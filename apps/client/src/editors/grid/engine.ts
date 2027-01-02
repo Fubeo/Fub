@@ -685,7 +685,11 @@ export class GridEngine {
     this._viewport.addEventListener("paste", grid((event) => this._paste(event)), { signal });
     this._viewport.addEventListener("dblclick", grid((event) => this._doubleClick(event)), { signal });
     this._formulaHost.addEventListener("focusin", () => this._enterFormulaBar(), { signal });
-    this._formulaHost.addEventListener("focusout", () => this._commitAfterBlur("formula"), { signal });
+    // Come la cella qui sotto: chi va all'avviso sta scegliendo che cosa resta.
+    this._formulaHost.addEventListener("focusout", (event) => {
+      if (event.relatedTarget instanceof Node && this._draftNotice.contains(event.relatedTarget)) return;
+      this._commitAfterBlur("formula");
+    }, { signal });
     // In sola lettura la barra della formula non cambia, e lo dice come la
     // cella (il simulatore, `xlsx-edit.js`): non resta muta sotto le dita.
     this._formulaHost.addEventListener("beforeinput", () => {
@@ -782,15 +786,15 @@ export class GridEngine {
   /// formula o in una sessione a comandi): la promessa dice quando, e chi
   /// salva o chiude la sessione la aspetta. Rifiuta se ciò che si è premuto
   /// dopo un salto non è entrato: la formula che non si legge è ancora nella
-  /// cella aperta (`_heldWritten`).
-  commitPending(): Promise<void> | undefined {
+  /// cella aperta (`_heldWritten`). `keepOpen`: `_recordOpen`.
+  commitPending(keepOpen = false): Promise<void> | undefined {
     if (this._destroyed || !this._pendingNow()) return undefined;
     // Il testo tenuto da un salto si scrive quando è arrivato, e `done`
     // aspetta che sia applicato.
     const leap = this._leaping;
     if (leap && this.holding()) {
       const written = this._heldWritten(leap).then(() => {
-        const last = this.commitPending();
+        const last = this.commitPending(keepOpen);
         return last && this._inTime(last);
       });
       // Chi non la aspetta non lascia un rifiuto di nessuno.
@@ -801,9 +805,12 @@ export class GridEngine {
     // Una formula si prova anche qui: una che non si legge resta nella sua
     // cella aperta, e chi salva lo sa (`grid.leap.formula`).
     const editing = this._editing;
-    if (editing) this._notGiven(() => this._confirmChecked(editing, () => this._finishEditing(true, "input", false)));
+    if (editing) {
+      const writing = keepOpen && this._writingIn(editing);
+      this._notGiven(() => this._confirmChecked(editing, () => keepOpen ? this._recordOpen(writing) : this._finishEditing(true, "input", false)));
+    }
     this._notGiven(() => this._finishObjectText(true));
-    if (this._leaping && this.holding()) return this.commitPending();
+    if (this._leaping && this.holding()) return this.commitPending(keepOpen);
     if (this._leapWrites) {
       const written = this._inTime(this._writesSettled());
       written.catch(() => {});
@@ -874,6 +881,10 @@ export class GridEngine {
     }
     return () => this._pendingWatchers.delete(listener);
   }
+
+  /// Se c'è del testo battuto e non ancora scritto, in una cella o in una
+  /// casella: Annulla lo toglie anche quando la cartella non ha passi.
+  hasPending(): boolean { return !this._destroyed && this._pendingNow(); }
 
   _pendingNow(): boolean {
     const editing = this._editing;
@@ -959,6 +970,8 @@ export class GridEngine {
     const changed = readOnly !== this._readOnly;
     this._readOnly = readOnly;
     this._readOnlyNotice = readOnly ? notice : null;
+    // Lo zoom della Visualizzazione era solo da guardare: si torna a quello del file.
+    if (changed && !readOnly) this.previewZoom(null);
     // Una cella bloccata resta bloccata anche tornando in Modifica.
     const locked = !readOnly && this._workbook ? Boolean(this._workbookCell(this._active())?.bytes?.lock) : false;
     this._formulaEditor.setReadOnly(readOnly || locked);
@@ -1229,6 +1242,29 @@ export class GridEngine {
     const cell = this._viewport.querySelector<HTMLElement>(".grid-cell.active");
     const box = (cell ?? this._viewport).getBoundingClientRect();
     return { left: box.left, top: box.top, right: box.right, bottom: box.bottom };
+  }
+
+  /// La cella `position` del foglio mostrato è letta: la si può aprire.
+  cellRead(position: GridPosition): boolean {
+    return this._workbook !== null && this._windowAt(position) !== undefined;
+  }
+
+  /// Apre in scrittura la cella `reference` del foglio `sheet`, che può non
+  /// essere quello mostrato: `params` sono quelli di `selection.set` che ci
+  /// porta. Finché il provider non risponde la griglia mostra la cella di
+  /// prima: l'apertura è il primo gesto della coda, che aspetta la risposta e
+  /// le celle; ciò che si preme dopo viene dopo. Se non ci si arriva non si
+  /// apre niente. Falso se non si può nemmeno chiedere.
+  openCell(sheet: string, reference: string, params: string): boolean {
+    if (!this.writable()) return false;
+    this._viewport.focus({ preventScroll: true });
+    if (!this.command("selection.set", params)) return false;
+    const open = (): void => {
+      const refs = this.selectionRefs();
+      if (refs.sheet === sheet && refs.active === reference) this._beginEditing("cell", this._active(), undefined, "edit");
+    };
+    if (!this._afterLeap(open, { moves: true })) open();
+    return true;
   }
 
   /// Si scrive nelle celle: una cartella letta e un documento non in sola

@@ -80,7 +80,7 @@ suo posto, legge `.fub-demo.json` da quella cartella aperta e la svuota
 attraverso lo stesso handle; poi toglie per nome la radice rimasta vuota. Una
 cartella messa al posto della demo dopo il controllo non si svuota, e la
 rimozione finale la rifiuta perché non è vuota. Il marcatore si toglie per
-ultimo: un azzeramento fermato a metà lascia una demo che il prossimo finisce.
+ultimo, e una cartella vuota o col solo marcatore a metà si riprende (`own_demo_root`).
 Su Windows cap-std (cap-primitives 4.0.3) fa rename, `remove_file` e
 `remove_dir_all` ricostruendo il percorso dall'handle aperto: qui e
 nell'export in una cartella resta una finestra stretta fino all'operazione.
@@ -147,8 +147,8 @@ una cartella in sviluppo, solo in modalità sviluppatore e con la cartella scelt
 nella finestra nativa: permesso, porte, sostituzione di un id installato e tema
 collegato in [Temi da una cartella](theme-folder-security.md).
 
-Il client rivalida fogli, skin, asset, ruoli e contrasto prima del mount (non
-un bundle uguale per contenuto, mai per id, a quello montato: `MountedBundle`).
+Il client rivalida fogli, skin, asset, ruoli e contrasto, anche in ogni `@media`,
+prima del mount (non un bundle uguale per contenuto, mai per id: `MountedBundle`).
 Una preview non cambia la scelta persistente: annullarla o chiuderla rimonta il
 tema autorevole; un bundle illeggibile o rifiutato non si monta a metà.
 
@@ -215,11 +215,11 @@ Alcuni intenti `Custom` fanno eseguire alla shell un'azione con un privilegio
 del processo: scrivere negli appunti (`fub.clipboard.text`,
 `settings.export`), ricaricare la finestra dopo un ripristino
 (`fub.vault.restored`), modificare il testo della nota aperta come una
-battuta dell'utente (`fub.editor.action`) e aprire una pagina web
-(`fub.web.open`, soltanto `http` e `https`). L'elenco è
-`fub_abi::ui::privileged_intent`. Il kernel
-accetta questi intenti soltanto da provider `Core`, sia come `ViewUpdate` di
-una view sia come `CommandEffect` di un comando, nel percorso sincrono e in
+battuta dell'utente (`fub.editor.action`), aprire una pagina web
+(`fub.web.open`, soltanto `http` e `https`) e portare in Fub ciò che
+un'importazione ha letto (`fub.settings.imported`). L'elenco è
+`fub_abi::ui::privileged_intent`. Il kernel accetta questi intenti soltanto da
+provider `Core`, sia come `ViewUpdate` di una view sia come `CommandEffect` di un comando, nel percorso sincrono e in
 quello staccato. Da un provider di altro grado l'esito è `PermissionDenied` e
 la shell non riceve niente. Gli intenti `Custom` senza privilegio restano
 aperti a tutti.
@@ -294,21 +294,21 @@ label. Nega le nuove finestre e i download.
   credenziali nell'URL, e mai `javascript:`, `data:`, `file:`, `blob:` o gli
   schemi delle risorse del vault. La stessa regola vale per ogni navigazione
   della pagina.
-- **Siti approvati.** Un host si apre soltanto se sta in `viewer.hosts`, una
-  lista di macchina. La shell lo aggiunge dopo il sì dell'utente a una
-  conferma, e le impostazioni lo mostrano e lo tolgono. Un sottodominio è un
-  sito a parte.
-- **Navigazione fermata.** Una pagina che porta su un sito non approvato viene
-  fermata. La finestra principale riceve l'evento `fub://viewer` e chiede di
-  nuovo; un sito rifiutato non si richiede nella stessa sessione.
+- **Siti approvati.** Si apre solo un host in `viewer.hosts` (lista di macchina): la shell lo aggiunge
+  dopo il sì dell'utente e le impostazioni lo mostrano e tolgono. Si confronta nella forma canonica del
+  parser URL (minuscole, accenti in punycode), come la finestra nativa: `https://città.example` si salva
+  come `xn--citt-3na.example` e un sito con accenti approvato si apre. Un sottodominio è un sito a parte. Una domanda alla volta: un altro sito aperto intanto ha la sua dopo, un redirect resta fermo.
+- **Navigazione fermata.** Una pagina che porta su un sito non approvato viene fermata. La finestra
+  principale riceve l'evento `fub://viewer` e chiede; un sito rifiutato non si richiede solo finché
+  la pagina mostrata continua a rimandarci, poi si richiede se il visore cambia pagina o si chiude.
 - **Barra.** Indirizzo, indietro, avanti, ricarica, porta davanti e chiudi
   stanno nella finestra principale e arrivano al visore con `viewer_control`.
   Quel comando esegue soltanto tre script scritti nel codice nativo.
 - **Salvataggio come nota.** `web.clip` è un comando dell'host. Rilegge da sé
   `viewer.hosts`, riscarica la pagina dalla rete dell'host, che non segue i
-  redirect, e scrive Markdown con la fonte, attraverso la cattura. Una
-  risposta non 2xx, non HTML o oltre 2 MiB (tetto portato al filo con
-  `fetch_limited`) non scrive niente e lo dice. In prova non chiama la rete.
+  redirect, la legge con la sua codifica e scrive Markdown con la fonte,
+  attraverso la cattura. Una risposta non 2xx, non HTML o oltre 2 MiB (tetto
+  al filo: `fetch_limited`) non scrive niente e lo dice. In prova non usa la rete.
 
 Un link `https` di una nota va al browser di sistema. Va al visore con Alt+clic
 o quando `viewer.links` è acceso. Un indirizzo `http` che il visore non apre
@@ -329,13 +329,15 @@ test ferma un `fetch` senza quelle opzioni.
 ## Clipper del browser
 
 Il clipper ha un solo canale autenticato, l'host nativo `fub-clipper-host`
-abbinato con `fub-cli pair`. `fub://capture` e il file `.fubcapture.json`
-sono importazioni non autenticate: qualunque pagina apre un `fub://`, e
-l'origine che la cattura dichiara è un'etichetta. Una cattura da lì chiede
-sempre conferma, con limiti di coda e di `nonce`. L'estensione non ha
-permessi di host all'installazione, e la chiave dell'assistente sta di serie
-nella memoria di sessione del browser. Le regole sono in
-[Il clipper del browser](web-clipper.md).
+abbinato con `fub-cli pair pair`; un abbinamento limitato a una cartella si
+controlla sul documento che si scriverà, non sui campi della richiesta, e uno
+senza vault raggiunge soltanto i vault che Fub conosce già su questo computer.
+`fub://capture` e il file `.fubcapture.json` sono importazioni non autenticate:
+qualunque pagina apre un `fub://`, e l'origine che la cattura dichiara è
+un'etichetta. Una cattura da lì chiede sempre conferma, con limiti di coda e di
+`nonce`. L'estensione non ha permessi di host all'installazione, e la chiave
+dell'assistente sta di serie nella memoria di sessione del browser. Le regole
+sono in [Il clipper del browser](web-clipper.md).
 
 ## Server MCP
 
@@ -421,14 +423,17 @@ regolare, eseguibile e non riscrivibile dal gruppo o dagli altri; su Windows
 dalla cartella che dà il sistema (`GetSystemWindowsDirectoryW`), mai da
 `SystemRoot`, che sceglie chi avvia Fub. Se non c'è, l'esito è «nessun
 programma» e la shell lo dice. Un file del vault che si eseguirebbe aprendolo
-si mostra e non si apre.
+si mostra e non si apre. Dove manca `xdg-open` si usa `gio open`.
+
+Un **indirizzo** esce solo da `link_esterni.rs`: la finestra principale rifiuta
+ogni finestra nuova e passa al sistema (`ShellExecuteW` su Windows) gli `http`,
+`https` e `mailto` fino a 8 KiB; se nessun programma lo prende, un avviso lo dice.
 
 La regola vale per il **primo** programma, non per quelli che lancia lui.
 `xdg-open` è uno script che cerca `gio`, `kde-open` e i loro pari nel `PATH`
-ereditato, come fa l'`Exec=` dei file `.desktop`; il `PATH` del figlio resta
-quello dell'utente, perché restringerlo romperebbe le app in `~/.local/bin`.
-Chi scrive in una cartella di quel `PATH` sceglie quindi l'app che apre il
-file.
+ereditato, come l'`Exec=` dei `.desktop`; il `PATH` resta quello dell'utente, o
+le app in `~/.local/bin` non partirebbero. Chi scrive in una cartella di quel
+`PATH` sceglie quindi l'app che apre il file.
 
 ## Supply chain
 
@@ -528,13 +533,9 @@ Chiavi del vault, ruoli, login e quote dei servizi di sync e pubblicazione:
 
 ## Segnalazioni
 
-La procedura per vulnerabilità è in [`../../SECURITY.md`](../../SECURITY.md).
-Questo documento descrive l'architettura; non sostituisce la policy di
-segnalazione.
+La procedura per le vulnerabilità è in [`SECURITY.md`](../../SECURITY.md).
 
 ## Checklist per un nuovo servizio
-
-Prima di aggiungere una host function:
 
 1. definire il dato minimo;
 2. decidere capability e parametri;

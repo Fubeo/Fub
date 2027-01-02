@@ -3,7 +3,7 @@
   "sha256": "65aeb1340bef7006873385687f79195bbc6f02ec33094cc8504ecd5c7709b4e8",
   "open": {
     "readonly": null,
-    "projection": "e51b035fcfc1478354c6ed4ef4d6204ed635edf4bda7e92df8699df819259228",
+    "projection": "b07274b43d7db4451f2da2bd669eefc691b1e58ad4f7a8d3cdf5db81d9c91432",
     "blocks": 1,
     "comments": 0
   },
@@ -23,7 +23,7 @@
   "export": {
     "html": [],
     "txt": [
-      "la copia Testo semplice non porta: 1 link"
+      "links that are no longer links in the TXT copy: 1 of 1"
     ],
     "latex": [],
     "rtf": [],

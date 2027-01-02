@@ -14,12 +14,13 @@
 // tetto non entra in nessuna parte: torna in `oversized`, e chi chiama lo
 // dice, invece di perderla in silenzio.
 import { t } from "../i18n/strings";
+import { crc32 } from "./folder-zip";
 
 /// Una voce della directory centrale.
 export interface ZipEntry {
-  /// Il nome come byte: si copia identico, qualunque codifica dica il flag.
+  /// Il nome in UTF-8, come lo si riscrive nella parte.
   readonly nameBytes: Uint8Array;
-  /// Il nome per chi legge: UTF-8 se il flag lo dice, altrimenti byte per byte.
+  /// Il nome per chi legge: dal campo Unicode, come UTF-8 o in pagina codici 850.
   readonly name: string;
   readonly flags: number;
   readonly method: number;
@@ -65,6 +66,8 @@ const ZIP64_EOCD = 0x06064b50;
 const CENTRAL = 0x02014b50;
 const LOCAL = 0x04034b50;
 const FULL32 = 0xffffffff;
+/// Il bit che dice che il nome di una voce è UTF-8.
+const UTF8 = 0x0800;
 
 async function bytesOf(blob: Blob, start: number, end: number): Promise<Uint8Array> {
   return new Uint8Array(await blob.slice(start, end).arrayBuffer());
@@ -76,13 +79,31 @@ function u64(view: DataView, at: number): number {
   return value;
 }
 
-/// Il nome leggibile di una voce.
-function nameOf(bytes: Uint8Array, flags: number): string {
-  if (flags & 0x0800) return new TextDecoder().decode(bytes);
+/// La metà alta della pagina codici 850, quella delle «cartelle compresse» di
+/// Windows in Europa occidentale: la stessa di `fub-importers/src/zip.rs`.
+const CP850 =
+  "ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜø£Ø×ƒáíóúñÑªº¿®¬½¼¡«»░▒▓│┤ÁÂÀ©╣║╗╝¢¥┐└┴┬├─┼ãÃ╚╔╩╦╠═╬¤ðÐÊËÈıÍÎÏ┘┌█▄¦Ì▀ÓßÔÒõÕµþÞÚÛÙýÝ¯´\u00ad±‗¾¶§÷¸°¨·¹³²■\u00a0";
+
+/// Il nome di una voce, con la regola di `fub-importers/src/zip.rs`: il campo
+/// Unicode (`0x7075`) se il suo CRC è di questo nome, UTF-8 se lo è, altrimenti
+/// la pagina codici 850.
+function nameOf(bytes: Uint8Array, flags: number, unicode: Uint8Array | null): string {
+  if (unicode !== null && unicode.length > 5 && unicode[0] === 1) {
+    const of = new DataView(unicode.buffer, unicode.byteOffset).getUint32(1, true);
+    const name = of === crc32(bytes) ? strictUtf8(unicode.subarray(5)) : null;
+    if (name !== null) return name;
+  }
+  const name = strictUtf8(bytes);
+  if (name !== null) return name;
+  if (flags & UTF8) return new TextDecoder().decode(bytes);
+  return Array.from(bytes, (byte) => (byte < 0x80 ? String.fromCharCode(byte) : CP850[byte - 0x80]!)).join("");
+}
+
+function strictUtf8(bytes: Uint8Array): string | null {
   try {
-    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
   } catch {
-    return Array.from(bytes, (byte) => String.fromCharCode(byte)).join("");
+    return null;
   }
 }
 
@@ -139,7 +160,7 @@ export async function readDirectory(blob: Blob): Promise<ZipEntry[]> {
   let at = 0;
   for (let index = 0; index < count; index++) {
     if (at + 46 > directory.length || view.getUint32(at, true) !== CENTRAL) throw new Error(t("errors.zip.bad_entry"));
-    const flags = view.getUint16(at + 8, true);
+    const written = view.getUint16(at + 8, true);
     const nameLength = view.getUint16(at + 28, true);
     const extraLength = view.getUint16(at + 30, true);
     const commentLength = view.getUint16(at + 32, true);
@@ -150,8 +171,8 @@ export async function readDirectory(blob: Blob): Promise<ZipEntry[]> {
     const extraStart = nameStart + nameLength;
     const next = extraStart + extraLength + commentLength;
     if (next > directory.length) throw new Error(t("errors.zip.truncated_entry"));
-    const nameBytes = directory.slice(nameStart, extraStart);
-    const name = nameOf(nameBytes, flags);
+    const rawName = directory.slice(nameStart, extraStart);
+    let unicode: Uint8Array | null = null;
     // I campi pieni stanno nel campo esteso ZIP64, in quest'ordine.
     const extraEnd = extraStart + extraLength;
     for (let extra = extraStart; extra + 4 <= extraEnd; ) {
@@ -159,7 +180,8 @@ export async function readDirectory(blob: Blob): Promise<ZipEntry[]> {
       const length = view.getUint16(extra + 2, true);
       // Un campo che esce dal suo spazio leggerebbe la voce seguente, o oltre
       // la directory.
-      if (extra + 4 + length > extraEnd) throw new Error(t("errors.zip.bad_extra", { name }));
+      if (extra + 4 + length > extraEnd) throw new Error(t("errors.zip.bad_extra", { name: nameOf(rawName, written, null) }));
+      if (id === 0x7075) unicode ??= directory.subarray(extra + 4, extra + 4 + length);
       if (id === 0x0001) {
         let field = extra + 4;
         if (uncompressed === FULL32 && field + 8 <= extra + 4 + length) {
@@ -174,10 +196,13 @@ export async function readDirectory(blob: Blob): Promise<ZipEntry[]> {
       }
       extra += 4 + length;
     }
+    // Le parti non portano i campi estesi: il nome ci va già letto, in UTF-8.
+    const name = nameOf(rawName, written, unicode);
+    const nameBytes = new TextEncoder().encode(name);
     found.push({
       nameBytes,
       name,
-      flags,
+      flags: written | UTF8,
       method: view.getUint16(at + 10, true),
       time: view.getUint16(at + 12, true),
       date: view.getUint16(at + 14, true),

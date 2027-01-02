@@ -14,6 +14,8 @@ const box = vi.hoisted(() => ({
   notify: vi.fn(),
   tooltips: new Map<HTMLElement, string>(),
   maps: 0,
+  applied: [] as unknown[][],
+  onConfirm: () => {},
   gap: null as { language: string; name: string; dictionary: string } | null,
   gapAsked: 0,
 }));
@@ -25,6 +27,7 @@ vi.mock("../host/ipc", () => ({
       get: (_target, name: string) => (...args: unknown[]) => {
         if (!box.host) throw new Error("host finto non montato");
         if (name === "componentsMap") box.maps++;
+        if (name === "componentsApply") box.applied.push(args);
         const method = box.host.module.api[name as keyof typeof box.host.module.api] as (
           ...values: unknown[]
         ) => unknown;
@@ -37,6 +40,7 @@ vi.mock("../host/ipc", () => ({
 vi.mock("../platform/confirm", () => ({
   confirm: (message: string, opts: ConfirmOptions) => {
     box.asked.push({ message, opts });
+    box.onConfirm();
     return Promise.resolve(box.confirm);
   },
 }));
@@ -101,6 +105,8 @@ beforeEach(() => {
   box.confirm = true;
   box.asked = [];
   box.maps = 0;
+  box.applied = [];
+  box.onConfirm = () => {};
   box.gap = null;
   box.gapAsked = 0;
   box.tooltips.clear();
@@ -226,6 +232,17 @@ describe("la pagina «Componenti»", () => {
     await vi.waitFor(() => expect(toggle("fub.penna").checked).toBe(false));
     expect(toggle("fub.lavagna").checked).toBe(false);
     expect(toggle("fub.pdf").checked).toBe(false);
+  });
+
+  it("se intanto si apre un altro vault, la scelta confermata vale in quello della domanda", async () => {
+    await mount();
+    $<HTMLButtonElement>('[data-group="supporto"] .components-group-toggle')!.click();
+    box.onConfirm = () => {
+      state.vaultRoot = "/altro";
+    };
+    toggle("fub.penna").click();
+    await settled();
+    expect(box.applied.map(([, apply, vault]) => [apply, vault])).toEqual([[false, "/vault"], [true, "/vault"]]);
   });
 
   it("il nucleo rifiutato e un errore del comando rimettono l'interruttore e lo dicono", async () => {

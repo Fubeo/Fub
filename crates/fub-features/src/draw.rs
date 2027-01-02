@@ -107,7 +107,7 @@ use fub_abi::text::{Arg, StringCatalog, Text};
 use fub_abi::traits::{FolderScope, IndexQuery, IndexResult, ReadApi};
 use fub_abi::transfer::{
     ArtifactHandle, ArtifactSink, ExportProvider, ExportReport, ExportRequest, ExportTarget,
-    TransferNote, PLUGIN_EXPORT_LIMIT,
+    NoteLevel, TransferNote, PLUGIN_EXPORT_LIMIT,
 };
 use fub_abi::ui::UiOption;
 use fub_format_svg::FORMAT_ID;
@@ -115,7 +115,6 @@ use fub_scene::export::print::{self, Setup};
 use fub_scene::export::{
     clean, embed_images, measure, Board, DeriveError, Scope, Size, Source, AREA_MAX, SIDE_MAX,
 };
-use fub_scene::ReadError;
 use image::codecs::jpeg::{JpegEncoder, PixelDensity};
 use image::{GenericImageView, Rgb};
 use resvg::tiny_skia::{Pixmap, Transform};
@@ -128,6 +127,7 @@ mod create;
 mod fonts;
 mod index;
 mod interop;
+mod phrases;
 mod templates;
 mod typefaces;
 
@@ -140,7 +140,15 @@ use choice::{
     board_label, print_setup, raster_size, Choice, Names, Part, EXPORTED_SUFFIX, E_BOARD, E_OBJECT,
     E_ONE_DRAWING,
 };
+use phrases::{counted, not_utf8, unreadable, Reason};
 use typefaces::{Typefaces, VaultFonts};
+
+/// Le frasi che un rapporto d'export di un disegno può portare come chiave
+/// (chiave, italiano, inglese): da qui esce il catalogo del client.
+pub fn transfer_phrases(
+) -> impl Iterator<Item = &'static (&'static str, &'static str, &'static str)> {
+    phrases::PHRASES.iter().chain(annotated::ERRORS)
+}
 
 /// Id del componente.
 pub const DRAW_ID: &str = "fub.draw";
@@ -382,7 +390,7 @@ pub fn catalog() -> Vec<StringCatalog> {
             E_NONE_EXPORTED,
             "Non ho esportato nessun disegno: «{doc}» non è riuscito ({reason}).",
         )
-        .with(E_WRITE, "Non ho scritto «{path}»: {reason}")
+        .with(E_WRITE, "Non ho scritto «{path}»: l'immagine non si è potuta comporre. Prova una misura più piccola o un altro formato.")
         .with(S_GROUP, "Disegni")
         .with(S_WORKSPACE, "Spazio di lavoro")
         .with(
@@ -455,7 +463,7 @@ pub fn catalog() -> Vec<StringCatalog> {
             E_NONE_EXPORTED,
             "No drawing was exported: «{doc}» failed ({reason}).",
         )
-        .with(E_WRITE, "Could not write «{path}»: {reason}")
+        .with(E_WRITE, "Could not write «{path}»: the image could not be made. Try a smaller size or another format.")
         .with(S_GROUP, "Drawings")
         .with(S_WORKSPACE, "Workspace")
         .with(
@@ -557,11 +565,10 @@ pub(crate) mod per_il_pdf {
     /// Il file di un carattere di Fub per nome (`inter-latin-wght-normal.woff2`).
     pub(crate) use super::typefaces::fub_file as file_di_fub;
 
-    /// I caratteri di serie di Fub (Inter, Literata, JetBrains Mono), per il
-    /// testo dentro un vettore: sono quelli dei diagrammi.
-    pub(crate) fn caratteri_di_serie() -> std::sync::Arc<resvg::usvg::fontdb::Database> {
-        std::sync::Arc::clone(super::embed::fub_fonts())
-    }
+    /// Le opzioni con cui si legge un SVG: le immagini che ha dentro, nessun
+    /// file, e i caratteri di serie di Fub (Inter, Literata, JetBrains Mono),
+    /// che sono quelli dei diagrammi.
+    pub(crate) use super::embed::closed_options as opzioni_svg;
 }
 
 /// La famiglia di `serif` fra quelle di [`facce`].
@@ -577,11 +584,10 @@ mod pdf;
 mod write;
 
 use embed::{
-    data_uri, external_note, fub_fonts, glyphs_note, heading, listed, lock, missing_glyphs,
-    options, title, vault_note, vault_path, LeftOut, Refused, VaultImages, HREF_SHOWN, MONO, SANS,
-    SERIF, UNBLED_NOTE,
+    closed_options, data_uri, fub_fonts, glyphs_note, heading, lock, missing_glyphs, options,
+    title, vault_note, vault_path, LeftOut, Refused, VaultImages, HREF_SHOWN, MONO, SANS, SERIF,
 };
-use export::{check_target, not_utf8, unreadable, Drawing, File, Format, Outcome, Page};
+use export::{check_target, Drawing, File, Format, Outcome, Page};
 pub use export::{DrawioExport, ExcalidrawExport, JpegExport, PdfExport, PngExport, SvgExport};
 /// Il PNG di un SVG che un altro comando ha scritto: l'anteprima della lavagna.
 pub(crate) use write::svg_png;
@@ -620,6 +626,67 @@ use embed::{raster, FACES};
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Un disegno rovinato non si copia, e lo dice senza la prosa del parser.
+    #[test]
+    fn a_damaged_drawing_is_not_copied_and_says_why_in_words() {
+        use crate::refusal::tests::{plain, speaking};
+        use fub_abi::command::InvokeMode;
+        use fub_abi::format::{DocumentFormat, FormatCapabilities};
+        use fub_abi::traits::CommandProvider;
+        use fub_abi::FormatProvider;
+        for (language, expected) in [("it", "il file è rovinato"), ("en", "the file is damaged")] {
+            let mut host = speaking(language)
+                .with_format(
+                    "svg",
+                    DocumentFormat {
+                        descriptor: fub_format_svg::SvgProvider::new().descriptor(),
+                        capabilities: FormatCapabilities::default(),
+                    },
+                )
+                .with_document("Rotto.svg", "<svg><g></svg>");
+            let args = serde_json::json!({ "name": "Nuovo", "from": "Rotto.svg" });
+            let error = DrawCommands
+                .invoke(DRAWING_CREATE, args, InvokeMode::Apply, &mut host)
+                .expect_err("non si copia");
+            let text = plain(&host, &catalog(), error.message());
+            assert!(text.ends_with('.') && text.contains(expected), "{text}");
+        }
+    }
+
+    /// L'SVG di un altro crate mostra le immagini che ha dentro, e nient'altro:
+    /// né un file che nomina, né un SVG dentro un `data:`.
+    #[test]
+    fn a_foreign_svg_shows_only_the_images_inside_it() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("rosso.png");
+        let mut red = Pixmap::new(4, 4).unwrap();
+        red.fill(resvg::tiny_skia::Color::from_rgba8(255, 0, 0, 255));
+        let red = red.encode_png().unwrap();
+        std::fs::write(&file, &red).unwrap();
+        let nested = r##"<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="#ff0000"/></svg>"##;
+        for (what, href, shown) in [
+            ("un file", file.display().to_string(), false),
+            (
+                "un'immagine dentro",
+                format!("data:image/png;base64,{}", BASE64.encode(&red)),
+                true,
+            ),
+            (
+                "un SVG dentro",
+                format!("data:image/svg+xml;base64,{}", BASE64.encode(nested)),
+                false,
+            ),
+        ] {
+            let svg = format!(
+                "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"8\" height=\"8\">\
+                 <image width=\"8\" height=\"8\" href=\"{href}\"/></svg>"
+            );
+            let png = svg_png(&svg, "prova").unwrap();
+            let image = image::load_from_memory(&png).unwrap().to_rgba8();
+            assert_eq!(image.get_pixel(4, 4).0[3] == 255, shown, "{what}");
+        }
+    }
 
     /// Un testo come lo legge chi guarda, nella lingua data.
     fn said(text: &Text, language: &str) -> String {

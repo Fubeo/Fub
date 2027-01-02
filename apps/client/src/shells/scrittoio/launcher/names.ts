@@ -92,3 +92,16 @@ export function homonymPlaces(docs: readonly string[], root: string): Map<string
   }
   return places;
 }
+
+/// L'alias per cui una nota è fra i risultati: il primo che contiene tutte le
+/// parole scritte, e solo se il nome non le contiene già. L'indice cerca nome e
+/// alias insieme, senza accenti; qui si ritrova soltanto quale dei due spiega la riga.
+export function matchedAlias(doc: string, aliases: string[], text: string): string | undefined {
+  const terms = searchKey(text).split(/\s+/).filter(Boolean);
+  const holds = (name: string) => {
+    const lower = searchKey(name);
+    return terms.every((term) => lower.includes(term));
+  };
+  if (terms.length === 0 || holds(pageName(doc))) return undefined;
+  return aliases.find(holds);
+}

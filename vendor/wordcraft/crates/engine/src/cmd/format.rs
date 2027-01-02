@@ -98,7 +98,7 @@ pub fn specs() -> Vec<CommandSpec> {
             .params(r#"{"value"?: bool}"#),
         // Note: off clears the direct property only; a border inherited from a character style stays on.
         CommandSpec::new("format.border", "Character Border", "Home › Font", |s, v| {
-            toggle(s, v, |r| r.border.is_some(), |c, on| c.border = on.then(|| Border::single(0.5)))
+            toggle(s, v, |r| r.border.is_some(), |c, on| (c.border, c.border_theme) = (on.then(|| Border::single(0.5)), None))
         })
         .params(r#"{"value"?: bool}"#),
         CommandSpec::new("format.doubleStrikethrough", "Double Strikethrough", "Home › Font › Font", |s, v| {
@@ -157,7 +157,7 @@ pub fn specs() -> Vec<CommandSpec> {
             .key(super::non_mac("Mod+Alt+H")),
         CommandSpec::new("format.shading", "Character Shading", "Home › Font", |s, v| {
             let c = p::str(v, "color").and_then(Rgb::parse);
-            apply(s, &|x| x.shading = c)
+            apply(s, &|x| (x.shading, x.shading_theme) = (c, None))
         })
         .params(r#"{"color": "RRGGBB" | null}"#),
         CommandSpec::new("format.changeCase", "Change Case", "Home › Font", change_case)
@@ -427,8 +427,8 @@ fn font(s: &mut Session, v: &Value) -> CmdResult {
     });
     apply(s, &|c| {
         if let Some(n) = &name {
-            c.font = Some(n.clone());
-            c.font_cs = Some(n.clone());
+            c.set_font(Some(n.clone()));
+            c.set_font_cs(Some(n.clone()));
         }
         if let Some(n) = &ea {
             c.font_ea = Some(n.clone());
@@ -523,14 +523,13 @@ fn resize(s: &mut Session, next: &dyn Fn(f32) -> Option<f32>) -> CmdResult {
             if to == p.len() && (from == 0 || path != a.path) {
                 let style = p.mark.style.clone();
                 format(&mut p.mark);
-                if p.mark.link.take().is_some() {
+                if p.mark.link.is_some() {
+                    p.mark.set_link(None);
                     p.mark.style = style.filter(|s| s != "Hyperlink");
                 }
+                // An empty paragraph has only its mark, which needs a new layout too.
+                p.touch();
             }
-        }
-        // An empty selected cell has only its paragraph mark, which needs a new layout too.
-        if a == b {
-            s.doc.para_mut(a.story, &a.path)?.touch();
         }
     }
     sel_result(s)
@@ -539,7 +538,7 @@ fn resize(s: &mut Session, next: &dyn Fn(f32) -> Option<f32>) -> CmdResult {
 fn color(s: &mut Session, v: &Value) -> CmdResult {
     let c = p::req_str(v, "color")?;
     let tc = TextColor::parse(c).ok_or_else(|| CmdError::Params("color must be RRGGBB or auto".into()))?;
-    apply(s, &|x| x.color = Some(tc))
+    apply(s, &|x| (x.color, x.color_theme) = (Some(tc), None))
 }
 
 /// `format.underlineColor`: the underline's own colour (`w:u w:color`), or `auto` to drop it so the
@@ -550,7 +549,7 @@ fn underline_color(s: &mut Session, v: &Value) -> CmdResult {
         TextColor::Auto => None,
         TextColor::Rgb(rgb) => Some(rgb),
     };
-    apply(s, &|x| x.underline_color = rgb)
+    apply(s, &|x| (x.underline_color, x.underline_color_theme) = (rgb, None))
 }
 
 /// Test the entire highlight target without the formatting-state query's run cap.

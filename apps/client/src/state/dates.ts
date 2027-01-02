@@ -8,7 +8,7 @@
 
 import { resolvedLanguage, catalogLanguage, languageCurrent } from "../i18n/strings";
 import { settings, vaultEntries } from "../host/query";
-import { DAILY_FOLDERS, dailyFolderOf } from "../rules/mirrored";
+import { DAILY_FOLDERS, dailyFolderOf, trimmed } from "../rules/mirrored";
 import type { Weekday } from "../host/contract";
 import { Race } from "../ui/race";
 import type { Lifetime } from "../ui/lifetime";
@@ -20,8 +20,9 @@ const TEMPLATE_PLUGIN = "fub.template";
 export const DAILY_FOLDER_KEY = "daily.folder";
 export const DAILY_FORMAT_KEY = "daily.format";
 export const FIRST_DAY_KEY = "locale.first-day-of-week";
+const TIMEZONE_KEY = "locale.timezone";
 const DEFAULT_FORMAT = "YYYY-MM-DD";
-const WATCHED = new Set([DAILY_FOLDER_KEY, DAILY_FORMAT_KEY, FIRST_DAY_KEY]);
+const WATCHED = new Set([DAILY_FOLDER_KEY, DAILY_FORMAT_KEY, FIRST_DAY_KEY, TIMEZONE_KEY]);
 
 const WEEKDAYS: readonly Weekday[] = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 
@@ -32,6 +33,7 @@ let written = "";
 let diary: string | null = null;
 let format = DEFAULT_FORMAT;
 let firstDay: Weekday | null = null;
+let timezone = "";
 const race = new Race();
 
 const MONTHS_IT = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
@@ -237,10 +239,15 @@ export function firstWeekday(): number {
   return WEEKDAYS.indexOf(chosen) + 1 || 1;
 }
 
+/// Il fuso scelto per il vault; vuoto = quello della macchina.
+export function vaultTimezone(): string {
+  return timezone;
+}
+
 /// La cartella scritta come `valid_folder` la legge: senza spazi e barre ai
 /// bordi; vuota o assente è `""`, cioè «di serie».
 export function writtenDailyFolder(value: unknown): string {
-  return typeof value === "string" ? value.trim().replace(/^\/+|\/+$/g, "") : "";
+  return typeof value === "string" ? trimmed(value).replace(/^\/+|\/+$/g, "") : "";
 }
 
 /// La prima cartella di serie che contiene già una nota, a qualunque
@@ -273,6 +280,8 @@ async function refresh(): Promise<void> {
     format = dailyFormat(value(DAILY_FORMAT_KEY));
     const day = value(FIRST_DAY_KEY);
     firstDay = WEEKDAYS.includes(day as Weekday) ? (day as Weekday) : null;
+    const zone = value(TIMEZONE_KEY);
+    timezone = typeof zone === "string" ? zone.trim() : "";
     if (JSON.stringify([written, diary, format, firstDay]) !== before) emit("dates");
   });
 }
@@ -298,6 +307,7 @@ export function mountDates(lifetime: Lifetime): void {
     diary = null;
     format = DEFAULT_FORMAT;
     firstDay = null;
+    timezone = "";
   });
   if (openVaultRoot() !== undefined) again();
 }

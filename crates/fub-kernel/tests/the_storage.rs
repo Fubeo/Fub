@@ -479,6 +479,11 @@ const CALLERS: &[(&str, &str, &str)] = &[
         "the tasks e2e bench, with the search index behind the view",
     ),
     (
+        "crates/fub-features/tests/backlinks_view_e2e.rs",
+        "SEARCH_ID",
+        "the backlinks e2e bench, with the search index behind the view",
+    ),
+    (
         "crates/fub-features/tests/dashboard_e2e.rs",
         "fub_features::SEARCH_ID",
         "the desk e2e bench, with the search index behind today's tasks and calendar",

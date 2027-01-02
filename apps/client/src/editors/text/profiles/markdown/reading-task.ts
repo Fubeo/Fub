@@ -1,5 +1,7 @@
 import { t } from "../../../../i18n/strings";
 import { taskChecked } from "../../../../rules/mirrored";
+import { symbolEnd } from "./task-toggle";
+import { dueLook, localDay, projectedDue, readingProjection, taskDueClass } from "./task-due";
 
 /// Una casella cliccata in Lettura cambia un solo carattere: si cambia quella
 /// casella sul posto, senza rifare la pagina (immagini, diagrammi e formule
@@ -24,6 +26,10 @@ export function patchReadingTask(reading: HTMLElement, offset: number, insert: s
   const key = done ? "editor.task.completed" : "editor.task.pending";
   box.dataset.i18nLabel = key;
   box.setAttribute("aria-label", t(key));
+  // La scadenza di un compito fatto non è più urgente, e torna a esserlo.
+  const pill = [...item.querySelectorAll<HTMLElement>(".task-due")].find((each) => each.closest("li") === item.closest("li"));
+  const due = pill && projectedDue(readingProjection(item).projection);
+  if (due) pill.className = taskDueClass(dueLook(due, done, localDay()));
   return true;
 }
 
@@ -31,14 +37,15 @@ export function patchReadingTask(reading: HTMLElement, offset: number, insert: s
 /// `x`), o `null` se lì non c'è più una casella `[?]`.
 export function taskToggleAt(text: string, offset: number): string | null {
   if (!Number.isSafeInteger(offset) || offset < 1 || offset >= text.length) return null;
-  if (!/^\[[^\]\r\n]\]$/u.test(text.slice(offset - 1, offset + 2))) return null;
-  return taskChecked(text[offset] ?? "") ? " " : "x";
+  if (!/^\[[^\]\r\n]\]$/u.test(text.slice(offset - 1, symbolEnd(text, offset) + 1))) return null;
+  return taskChecked(text.slice(offset, symbolEnd(text, offset))) ? " " : "x";
 }
 
 /// La casella cliccata in Lettura, finché la sua battuta passa: `during` la
 /// annota attorno al comando, `applied` la cambia sul posto se il testo nuovo
 /// è proprio quello col solo simbolo cambiato (la ricorrenza, che aggiunge la
-/// volta dopo, no: lì si ridisegna).
+/// volta dopo, no: lì si ridisegna; e così un simbolo di due unità, che
+/// sposta tutto ciò che segue).
 export function readingTaskPatcher() {
   let task: { offset: number; insert: string; expected: string } | null = null;
   return {

@@ -15,6 +15,7 @@ from datetime import datetime
 # e senza questa riga `prove-rosse` cadeva sull'import e il passo si saltava.
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import telemetria_assetti as assetti  # noqa: E402
+import telemetria_condizioni as condizioni  # noqa: E402
 import telemetria_contesto as contesto  # noqa: E402
 import telemetria_lavori as lavori  # noqa: E402
 import telemetria_metodo as metodo  # noqa: E402
@@ -164,6 +165,10 @@ def raccogli_subagenti(cur):
 
 def raccogli_estesi(cur):
     return lavori.raccogli_estesi()
+
+
+def raccogli_condizioni(cur):
+    return condizioni.raccogli_e_avvisa(registri_agente())
 
 
 def raccogli_assetti(cur):
@@ -432,7 +437,7 @@ def raccogli_fonti():
     cur = carica("cursore.json", {})
     esiti = []
     for f in (raccogli_ci, raccogli_rossi, raccogli_pr, raccogli_agente, raccogli_contesto, raccogli_subagenti, raccogli_estesi,
-              raccogli_riparazioni, raccogli_assetti, raccogli_prestazioni, raccogli_qualita, raccogli_notte):
+              raccogli_riparazioni, raccogli_assetti, raccogli_condizioni, raccogli_prestazioni, raccogli_qualita, raccogli_notte):
         try:
             esiti.append(f(cur))
         except Exception as e:  # una fonte giù non ferma le altre
@@ -608,7 +613,7 @@ def consigli(q, giorni):
                      f"({mediana(x['eseguiti']) or 0:.0f} job eseguiti): la CI non salta i job che non le riguardano.")
     u = (q.get("notte") or [{}])[-1]
     if u.get("conferme"):
-        c.append(f"Notte su main: {len(u['conferme'])} misure più lente due notti di fila sul PC Debian, "
+        c.append(f"Notte su main: {len(u['conferme'])} misure più lente due notti di fila sullo stesso PC, "
                  f"la prima {u['conferme'][0]} ({u['peggiori'][u['conferme'][0]][0]:g} → {u['peggiori'][u['conferme'][0]][1]:g} ms): "
                  "cerca la PR che l'ha portata fra le ultime unite.")
     sf = sfuggiti(q["da"], ORA, rossi)
@@ -852,6 +857,7 @@ def rapporto(giorni):
     q = calcola(giorni)
     dal = datetime.fromtimestamp(q["da"]).strftime("%d/%m %H:%M")
     r = [f"# Telemetria del flusso di lavoro: ultimi {giorni} giorni (dal {dal})"]
+    r += ["", "## Le sette domande sul modo di lavorare", ""] + condizioni.domande(q["da"])
     r += ["", "## Assetto e lavori", ""] + assetti.sezione(q["da"]) + lavori.sezione(q["da"])
 
     r += ["", "## Cluster", ""]
@@ -1051,6 +1057,17 @@ def rapporto(giorni):
     return "\n".join(r) + "\n"
 
 
+def stesso_pc(notti):
+    """Le notti fatte sullo stesso PC dell'ultima: quelle di un altro (o di
+    prima che il referto dicesse quale) hanno altri tempi e altra memoria."""
+    return [x for x in notti if x.get("macchina") == notti[-1].get("macchina")]
+
+
+def nome_pc(m):
+    return ", ".join(str(x) for x in (m.get("processore"), m.get("core") and f"{m['core']} core",
+                                      m.get("memoria_gib") and f"{m['memoria_gib']} GiB", m.get("scheda")) if x)
+
+
 def notte(q):
     """Le righe della notte su main: l'ultima notte, i peggioramenti confermati
     e la tendenza delle misure principali sulle ultime notti."""
@@ -1058,6 +1075,7 @@ def notte(q):
     if not n:
         return ["- Notte su main: ancora nessuna notte raccolta (notte.sh)."]
     u = n[-1]
+    tutte, n = n, stesso_pc(n)
     quando = datetime.fromtimestamp(u["t"]).strftime("%d/%m %H:%M")
     esiti = (u.get("esiti") or {}).items()
     fermi = [k for k, e in esiti if e.get("rc") and (e["rc"] == 124 or e.get("referti") == 0)]
@@ -1069,6 +1087,8 @@ def notte(q):
              + (f"; banchi non arrivati in fondo: {', '.join(fermi)}" if fermi else "")
              + (f"; banchi rossi per le loro soglie: {', '.join(rossi)}" if rossi else "")
              + (f"; simulatore {sim['righe']} righe di differenza ({sim.get('nuove', '—')} nuove, {sim.get('tolte', '—')} tolte)" if sim else "")
+             + (f"; PC: {nome_pc(u['macchina'])}" if u.get("macchina") else "")
+             + (f" ({len(tutte) - len(n)} notti di altri PC fuori dalla tendenza)" if len(tutte) > len(n) else "")
              + "."]
     if u.get("conferme"):
         righe.append("- Più lente due notti di fila: " + "; ".join(
@@ -1085,7 +1105,7 @@ def notte(q):
         righe.append("- Giro lungo nell'app vera (memoria ed elementi della pagina per giro, schede chiuse): " + "; ".join(
             f"{c} {g.get('giri', '?')} giri, memoria {g.get('giri.pendenza.MiB', 0):+.1f} MiB, "
             f"elementi {g.get('giri.elementi.pendenza', 0):+.1f}" for c, g in giri[-4:]) + ".")
-    rifatte = [i for x in n for i in x.get("instabili") or []]
+    rifatte = [i for x in tutte for i in x.get("instabili") or []]
     if rifatte:
         righe.append("- Rossi a caso rifatti di notte sotto carico: " + "; ".join(
             [f"{i['prova']} rosso {i['rossi']} volte su {i['giri']}" for i in rifatte if i["rossi"]][-6:]

@@ -283,6 +283,77 @@ describe("color_guide: le letture della guida", () => {
     await vi.waitFor(() => expect(testo(ctx.corpo)).toContain(t("draw.guida.errore")));
   });
 
+  it("dopo un errore il giro seguente rilegge la guida, con lo stesso colore", async () => {
+    let rotto = true;
+    const { motore } = motoreFinto((r) => (r.id === "disegno.color.harmony" && rotto ? ({ ...esito(null), refused: "unsupported" } as DrawingOutcome) : rispostaDiBase(r)));
+    const { deps, vita } = dipendenze(motore as never);
+    const sezione = sezioneGuidaColori(vi.fn(), () => deps, vita, { lato: "fill" });
+    const ctx = contesto("#ff0000");
+    sezione.disegna(ctx);
+    await vi.waitFor(() => expect(testo(ctx.corpo)).toContain(t("draw.guida.errore")));
+    rotto = false;
+    sezione.disegna(ctx);
+    await vi.waitFor(() => expect(passi(ctx.corpo).length).toBeGreaterThan(0));
+  });
+
+  it("niente scelto: un colore attivo nuovo rifà la guida, e intanto resta quella di prima", async () => {
+    let rosso = false;
+    const { motore } = motoreFinto((r) =>
+      r.id === "disegno.paint.proxies" && rosso ? esito({ fill: { type: "solid", color: { model: "rgb", r: 1, g: 0, b: 0 } } }) : rispostaDiBase(r),
+    );
+    const { deps, vita } = dipendenze(motore as never, []);
+    const sezione = sezioneGuidaColori(vi.fn(), () => deps, vita, { lato: "fill" });
+    const ctx = contesto(null);
+    sezione.disegna(ctx);
+    await vi.waitFor(() => expect(passi(ctx.corpo)[0]?.title).toBe("#ffffff"));
+    rosso = true;
+    sezione.disegna(ctx);
+    expect(passi(ctx.corpo)[0]?.title).toBe("#ffffff");
+    await vi.waitFor(() => expect(passi(ctx.corpo)[0]?.title).toBe("#ff0000"));
+  });
+
+  it("col limite ai campioni del documento, un campione cambiato rifà la guida", async () => {
+    let colore = "#111111";
+    const { motore } = motoreFinto((r) => {
+      if (r.id === "disegno.swatch.list") return esito(CON_UN_CAMPIONE);
+      return r.id === "disegno.color.harmony" && r.value.limitTo === LIMITE ? esito(armonia(colore)) : rispostaDiBase(r);
+    });
+    const { deps, vita } = dipendenze(motore as never);
+    const sezione = sezioneGuidaColori(vi.fn(), () => deps, vita, { lato: "fill" });
+    const ctx = contesto("#ff0000");
+    sezione.disegna(ctx);
+    await vi.waitFor(() => expect(passi(ctx.corpo).length).toBeGreaterThan(0));
+    [...ctx.corpo.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.includes(t("draw.guida.limite.titolo")))!.click();
+    const scelta = await vi.waitFor(() => {
+      const select = document.querySelector<HTMLSelectElement>('[role="dialog"] select, dialog select');
+      expect([...(select?.options ?? [])].some((o) => o.value === LIMITE && !o.disabled)).toBe(true);
+      return select!;
+    });
+    scelta.value = LIMITE;
+    scelta.dispatchEvent(new Event("change", { bubbles: true }));
+    document.querySelector<HTMLButtonElement>('[data-action="ok"]')!.click();
+    await vi.waitFor(() => expect(passi(ctx.corpo)[0]?.title).toBe("#111111"));
+    colore = "#222222";
+    sezione.disegna(ctx);
+    await vi.waitFor(() => expect(passi(ctx.corpo)[0]?.title).toBe("#222222"));
+  });
+
+  it("un clic rifà la griglia, e il fuoco va al colore di partenza nuovo", async () => {
+    const { motore } = motoreFinto(rispostaDiBase);
+    const { deps, vita } = dipendenze(motore as never);
+    const sezione = sezioneGuidaColori(vi.fn(), () => deps, vita, { lato: "fill" });
+    const ctx = contesto("#ff0000");
+    sezione.disegna(ctx);
+    await vi.waitFor(() => expect(passi(ctx.corpo).length).toBeGreaterThan(0));
+    passi(ctx.corpo)[0]!.focus();
+    passi(ctx.corpo)[0]!.click();
+    sezione.disegna({ ...ctx, colori: { riempimento: { valore: "#00ff00" } } } as unknown as ContestoSezione);
+    await vi.waitFor(() => expect(passi(ctx.corpo)[0]?.title).toBe("#00ff00"));
+    const attivo = document.activeElement as HTMLElement;
+    expect(attivo.classList.contains("draw-guide-swatch")).toBe(true);
+    expect(attivo.dataset.base).toBe("");
+  });
+
   it("la sezione si registra con id color_guide nel registro del Completo", () => {
     const registrate: Array<{ id: string; scheda: string }> = [];
     const sezioni = { registra: (s: { id: string; scheda: string }) => (registrate.push(s), true) } as unknown as Sezioni;

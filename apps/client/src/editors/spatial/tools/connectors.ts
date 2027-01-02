@@ -1031,16 +1031,6 @@ export function connectorElem(id: string, kind: ConnectorKind, points: readonly 
   return { tag: "path", attrs };
 }
 
-/// Ciò che fa «Collega le forme scelte»: gli `ident` degli oggetti che
-/// ricevono un id, da fare per primi; gli `add` dei connettori; i loro id, e
-/// quante coppie erano già unite.
-export interface Connected {
-  readonly idents: readonly Op[];
-  readonly adds: readonly Op[];
-  readonly lines: readonly string[];
-  readonly skipped: number;
-}
-
 /// Un capo di un connettore del disegno, nella scena.
 export interface LineEnd {
   readonly line: ElementPart;

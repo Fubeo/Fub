@@ -3,7 +3,7 @@
 // contesto che i pezzi condividono.
 
 import { identifier } from "../../../../ui/a11y";
-import { ariaBinding, displayBinding } from "../../../../ui/commands";
+import { ariaTasto, tastoCheVale } from "./tasto-che-vale";
 import { iconEl } from "../../../../ui/icons";
 import { linkName } from "../../describe";
 import { t, type DrawKey } from "../../strings";
@@ -17,6 +17,8 @@ export interface BarCommand {
   readonly label: () => string;
   readonly icon: string;
   readonly binding: string | null;
+  /// Il comando del motore che fa lo stesso, se c'è.
+  readonly engine?: string;
   readonly control: HTMLButtonElement;
   readonly run: () => void;
 }
@@ -24,7 +26,7 @@ export interface BarCommand {
 /// Ciò che le barre della selezione, dei nodi, del gruppo isolato e dei tracciati dà agli altri pezzi dell'editor.
 export interface BarsContext {
   arrangeBar: HTMLDivElement;
-  nameArrange: (control: HTMLButtonElement, text: string, binding: string | null) => void;
+  nameArrange: (control: HTMLButtonElement, text: string, binding: string | null, engine?: string) => void;
   arrangeButtons: HTMLButtonElement[];
   /// Le azioni della barra per il catalogo dei comandi: si vedono quando il
   /// loro pulsante si vede.
@@ -83,9 +85,11 @@ export function installBars(ctx: EditorContext): void {
   arrangeBar.hidden = true;
   relabels.push(() => arrangeBar.setAttribute("aria-label", t("draw.arrange")));
   /// Il nome di un pulsante della barra, e nel suggerimento la scorciatoia.
-  const nameArrange = (control: HTMLButtonElement, text: string, binding: string | null): void => {
+  const nameArrange = (control: HTMLButtonElement, text: string, binding: string | null, engine?: string): void => {
+    const key = binding === null ? null : tastoCheVale(ctx, binding, engine);
     control.setAttribute("aria-label", text);
-    control.title = binding === null ? text : `${text} (${displayBinding(binding)})`;
+    control.title = key === null ? text : `${text} (${key.scritta})`;
+    ariaTasto(ctx, control, binding, engine);
   };
   ctx.nameArrange = nameArrange;
   /// I pulsanti della barra: se nessuno si vede, la barra non c'è.
@@ -94,21 +98,19 @@ export function installBars(ctx: EditorContext): void {
   ctx.barCommands = [];
   /// Un pulsante della barra; il nome è una chiave, o una funzione per quelli
   /// che cambiano nome con la selezione.
-  const arrangeButton = (label: DrawKey | (() => string), iconName: string, binding: string | null, run: () => void): HTMLButtonElement => {
+  const arrangeButton = (label: DrawKey | (() => string), iconName: string, binding: string | null, run: () => void, engine?: string): HTMLButtonElement => {
     const text = typeof label === "function" ? label : () => t(label);
     const control = button(arrangeBar, "draw-button", text, iconName, run);
     arrangeButtons.push(control);
-    ctx.barCommands.push({ id: typeof label === "string" ? label : `draw.bar.${iconName}`, label: text, icon: iconName, binding, control, run });
-    // Un tasto senza modificatori, come F2, si scrive com'è.
-    if (binding !== null) control.setAttribute("aria-keyshortcuts", ariaBinding(binding) || binding);
-    relabels.push(() => nameArrange(control, text(), binding));
+    ctx.barCommands.push({ id: typeof label === "string" ? label : `draw.bar.${iconName}`, label: text, icon: iconName, binding, ...(engine === undefined ? {} : { engine }), control, run });
+    relabels.push(() => nameArrange(control, text(), binding, engine));
     return control;
   };
-  const duplicateButton = arrangeButton("draw.duplicate", "draw-duplicate", "Mod-d", () => ctx.duplicateSelection());
+  const duplicateButton = arrangeButton("draw.duplicate", "draw-duplicate", "Mod-d", () => ctx.duplicateSelection(), "edit.duplicate");
   ctx.duplicateButton = duplicateButton;
-  const groupButton = arrangeButton("draw.group", "draw-group", "Mod-g", () => ctx.groupSelection());
+  const groupButton = arrangeButton("draw.group", "draw-group", "Mod-g", () => ctx.groupSelection(), "object.group");
   ctx.groupButton = groupButton;
-  const ungroupButton = arrangeButton("draw.ungroup", "draw-ungroup", "Mod-Shift-g", () => ctx.ungroupSelection());
+  const ungroupButton = arrangeButton("draw.ungroup", "draw-ungroup", "Mod-Shift-g", () => ctx.ungroupSelection(), "object.ungroup");
   ctx.ungroupButton = ungroupButton;
   // Il collegamento scelto da solo: dove porta, e il suo nome. Il pulsante
   // che collega lo cambia, e quello che apre lo nomina.

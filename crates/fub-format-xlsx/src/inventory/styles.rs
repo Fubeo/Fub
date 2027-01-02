@@ -47,6 +47,9 @@ pub(super) struct Styles {
     pub(super) cells: Vec<String>,
     /// Ogni formato differenziale (`dxfs`).
     pub(super) dxfs: Vec<String>,
+    /// Gli stili di tabella e di tabella pivot della cartella, con i formati
+    /// che nominano, e quelli predefiniti quando non sono i soliti.
+    pub(super) tables: Vec<String>,
 }
 
 /// Gli elementi di un carattere sono un insieme: l'ordine non conta, e una
@@ -168,23 +171,67 @@ pub(super) fn read_styles(node: &Node) -> Styles {
         for kid in &dxf.kids {
             out.push_str(&match kid.name.as_str() {
                 "font" => format!("<font {}>", font_canonical(kid)),
-                "numFmt" => format(
-                    kid.attr("numFmtId")
-                        .and_then(|id| id.parse().ok())
-                        .unwrap_or(0),
-                )
-                .replace(
-                    "fmt #",
-                    &format!("fmt {:?} #", kid.attr("formatCode").unwrap_or("")),
-                ),
+                // Il codice è scritto qui: l'id è solo un numero, che spesso
+                // l'elenco della cartella non ha.
+                "numFmt" => match kid.attr("formatCode") {
+                    Some(code) => format!("fmt {code:?}"),
+                    None => format(
+                        kid.attr("numFmtId")
+                            .and_then(|id| id.parse().ok())
+                            .unwrap_or(0),
+                    ),
+                },
                 _ => canonical(kid, &mut |_, _, _| None),
             });
         }
         out
     };
-    let dxfs = node
+    let dxfs: Vec<String> = node
         .child("dxfs")
         .map(|list| list.children("dxf").map(dxf).collect())
         .unwrap_or_default();
-    Styles { cells, dxfs }
+    let tables = node
+        .child("tableStyles")
+        .map(|list| table_styles(list, &dxfs))
+        .unwrap_or_default();
+    Styles {
+        cells,
+        dxfs,
+        tables,
+    }
+}
+
+fn table_styles(list: &Node, dxfs: &[String]) -> Vec<String> {
+    let mut out: Vec<String> = [
+        ("defaultTableStyle", "TableStyleMedium2"),
+        ("defaultPivotStyle", "PivotStyleLight16"),
+    ]
+    .into_iter()
+    .filter_map(|(attr, usual)| Some((attr, list.attr(attr).filter(|name| *name != usual)?)))
+    .map(|(attr, name)| format!("{attr} {name:?}"))
+    .collect();
+    let on = |node: &Node, attr: &str| node.attr(attr).and_then(boolean).unwrap_or(true);
+    out.extend(list.children("tableStyle").filter_map(|style| {
+        let mut text = format!(
+            "{:?} table={} pivot={}",
+            style.attr("name")?,
+            on(style, "table"),
+            on(style, "pivot")
+        );
+        for element in style.children("tableStyleElement") {
+            // Un elemento senza un formato della cartella non mostra niente.
+            let format = element
+                .attr("dxfId")
+                .and_then(|id| dxfs.get(id.parse::<usize>().ok()?));
+            if let Some(format) = format {
+                text.push_str(&format!(
+                    " {}x{} {format}",
+                    element.attr("type").unwrap_or(""),
+                    element.attr("size").unwrap_or("1")
+                ));
+            }
+        }
+        Some(text)
+    }));
+    out
 }

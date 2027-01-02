@@ -18,7 +18,7 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-async function open(display: boolean) {
+async function open(display: boolean, inTable = false) {
   Object.defineProperty(document, "compatMode", { configurable: true, value: "CSS1Compat" });
   const life = openLifetime();
   lives.push(life);
@@ -27,6 +27,7 @@ async function open(display: boolean) {
   const editor = new MathEditor({
     tex: "",
     display,
+    inTable,
     start: "end",
     onChange: (tex) => written.push(tex),
     onLeave: (reason) => left.push(reason),
@@ -135,6 +136,74 @@ describe("il LaTeX scritto a mano nella formula che si tocca", () => {
   });
 });
 
+describe("un comando che vuole altro per dire quale è", () => {
+  it.each([
+    ["\\mathbb{Z}", "\\mathbb{Z}"],
+    ["x\\in\\mathbb{Z}+1", "x\\in\\mathbb{Z}+1"],
+    ["\\left[a\\right]", "\\left[a\\right]"],
+    ["\\left|x\\right|+1", "\\left|x\\right|+1"],
+    ["\\left(a\\right]", "\\left(a\\right]"],
+    ["\\left\\{a\\right\\}", "\\left\\{a\\right\\}"],
+    ["\\left\\langle a\\right\\rangle b", "\\left\\langle a\\right\\rangle b"],
+    ["\\sqrt[3]{x}+1", "\\sqrt[3]{x}+1"],
+    ["\\sqrt{x}", "\\sqrt{x}"],
+    ["\\begin{cases}a & b \\\\ c & d\\end{cases}+1", "\\begin{cases}a&b\\\\c&d\\end{cases}+1"],
+    ["\\begin{array}{c|c}a&b\\end{array}", "\\begin{array}{c|c}a&b\\end{array}"],
+    ["\\sin(x)", "\\sin(x)"],
+    ["\\frac{a}{b}", "\\frac{a}{b}"],
+    ["a\\{b\\}", "a\\{b\\}"],
+  ])("%s resta la formula scritta", async (typed, wanted) => {
+    const formula = await open(true);
+    await formula.type(typed);
+    expect(formula.tex()).toBe(wanted);
+  });
+
+  it("la formula si disegna anche a metà del comando", async () => {
+    const formula = await open(true);
+    await formula.type("a+b\\begin{ca");
+    expect(document.querySelector("[data-fubcmd]")?.textContent).toContain("begin{ca");
+    expect(formula.tex()).toBe("a+b");
+  });
+
+  it("dopo un comando Ctrl+Z torna indietro ogni volta", async () => {
+    const formula = await open(true);
+    await formula.type("a+\\alpha ");
+    expect(formula.tex()).toBe("a+\\alpha");
+    await formula.press("z", { ctrlKey: true });
+    expect(formula.tex()).toBe("a+");
+    await formula.press("z", { ctrlKey: true });
+    expect(formula.tex()).toBe("a");
+  });
+
+  it("incollare con un comando che non conosco lo dice, e non perde niente", async () => {
+    const formula = await open(true);
+    await formula.type("a+\\foo");
+    const data = new DataTransfer();
+    data.setData("text/plain", "b");
+    const field = document.querySelector("textarea")!;
+    field.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+    await settle();
+    expect(formula.tex()).toBe("a+");
+    expect(document.querySelector("[role=status]")!.textContent).toContain("foo");
+    await formula.press("Escape");
+    await formula.press("Escape");
+    field.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+    await settle();
+    expect(formula.tex()).toBe("a+b");
+  });
+
+  it("una `$` sola si scrive dov'era, anche se poi il cursore va altrove", async () => {
+    const formula = await open(true);
+    await formula.type("ab$");
+    const surface = document.querySelector<HTMLElement>(".cm-fub-mx-surface")!;
+    surface.dispatchEvent(new MouseEvent("mousedown", { button: 0, clientX: 0, clientY: 0, bubbles: true, cancelable: true }));
+    await settle();
+    expect(formula.tex()).toBe("ab\\$");
+    await formula.type("c");
+    expect(formula.tex().match(/\\\$/g)).toHaveLength(1);
+  });
+});
+
 describe("la barra della divisione (UX-719)", () => {
   it("«c = a / b» con gli spazi resta una barra, nella formula in riga e nel blocco", async () => {
     for (const display of [false, true]) {
@@ -148,5 +217,66 @@ describe("la barra della divisione (UX-719)", () => {
     const formula = await open(false);
     await formula.type("a/b");
     expect(formula.tex()).toBe("\\frac{a}{b}");
+  });
+});
+
+describe("i comandi scritti con ciò che li segue", () => {
+  const written = async (text: string) => {
+    const formula = await open(false);
+    await formula.type(text);
+    return formula.tex();
+  };
+
+  it("un insieme prende la lettera scritta, non quella del catalogo", async () => {
+    expect(await written("\\mathbb{Z}+1")).toBe("\\mathbb{Z}+1");
+    expect(await written("\\mathbb{R}")).toBe("\\mathbb{R}");
+  });
+
+  it("le parentesi che crescono sono quelle scritte, e `\\right` ne esce", async () => {
+    expect(await written("\\left[a\\right]+1")).toBe("\\left[a\\right]+1");
+    expect(await written("\\left(a\\right)b")).toBe("\\left(a\\right)b");
+    expect(await written("\\left|a\\right|b")).toBe("\\left|a\\right|b");
+    expect(await written("\\left\\{a\\right\\}b")).toBe("\\left\\{a\\right\\}b");
+  });
+
+  it("nell'indice di una radice anche gli spazi e i pedici si scrivono", async () => {
+    const formula = await open(false);
+    await formula.type("\\sqrt[n_1 + 1]{x}");
+    expect(formula.tex()).toBe("\\sqrt[n_1 + 1]{x}");
+  });
+
+  it("dentro `\\begin{` nessuna proposta prende il posto di ciò che è scritto", async () => {
+    const formula = await open(false);
+    await formula.type("\\begin{c");
+    expect(document.querySelector<HTMLElement>("[role=listbox]")?.hidden ?? true).toBe(true);
+    await formula.type("ases}");
+    expect(formula.tex()).toContain("\\begin{cases}");
+  });
+
+  it("in una cella `\\left|…\\right|` si chiude come altrove", async () => {
+    const formula = await open(false, true);
+    await formula.type("\\left|a\\right|+1");
+    expect(formula.tex().replace(/\s+/g, " ")).toBe("\\left\\vert a\\right\\vert +1");
+  });
+
+  it("una radice con l'indice", async () => {
+    expect(await written("\\sqrt[3]{x}+1")).toBe("\\sqrt[3]{x}+1");
+    expect(await written("\\sqrt{x}+1")).toBe("\\sqrt{x}+1");
+  });
+
+  it("un ambiente è quello col suo nome; uno sconosciuto si ferma lì", async () => {
+    expect(await written("\\begin{cases}x")).toBe("\\begin{cases}x\\end{cases}");
+    expect(await written("\\begin{pmatrix}1")).toBe("\\begin{pmatrix}1\\end{pmatrix}");
+    expect(await written("\\begin{bmatrix}1")).toBe("\\begin{bmatrix}1\\end{bmatrix}");
+    expect(await written("\\begin{aligned}x")).toMatch(/^\\begin\{aligned\} *x *\\end\{aligned\}$/);
+    expect(await written("a+\\begin{boh}")).toBe("a+");
+  });
+
+  it("Ctrl Z toglie il comando intero", async () => {
+    const formula = await open(false);
+    await formula.type("a+\\left[");
+    expect(formula.tex()).toBe("a+\\left[\\right]");
+    await formula.press("z", { ctrlKey: true });
+    expect(formula.tex()).toBe("a+");
   });
 });

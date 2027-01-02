@@ -111,6 +111,11 @@ export function enterVault(root: string): boolean {
   return leftVaults.delete(root);
 }
 
+/// Se `root` è un vault che la finestra ha lasciato e non riaperto.
+export function isLeftVault(root: string): boolean {
+  return leftVaults.has(root);
+}
+
 /// Il notice è di questa finestra? Un fatto senza vault (della macchina)
 /// sempre; uno di un vault lasciato no — tranne l'apertura e la chiusura, che
 /// nominano la loro radice e servono proprio a chi segue un vault che se ne

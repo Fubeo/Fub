@@ -22,6 +22,7 @@ import { ZOOM_STEP } from "./zoom-view";
 import { mountAudioView, mountVideoView } from "./player-view";
 import type { PdfAnnotationHost } from "../pdf/annotation-session";
 import { pdfIdWithoutFragment } from "./pdf-ids";
+import { vaultLink } from "./vault-link";
 import type { PdfEngineLoader } from "./pdf-engine";
 import { openWithChoices, shellOpenWith, type OpenWithHost } from "../../state/external-editors";
 import { readShotData } from "./exif";
@@ -363,7 +364,7 @@ export function mediaMenu(mounted: Mounted, at: SurfacePoint | null, id: string,
       },
     );
   }
-  if (deps.copyText) context.push({ id: "media.copy_embed", label: t("media_menu.copy_embed"), run: () => copy(`![[${id}]]`) });
+  if (deps.copyText) context.push({ id: "media.copy_embed", label: t("media_menu.copy_embed"), run: () => copy(vaultLink(id, { embed: true })) });
   const tail: (SurfaceMenuItem | string)[] = [];
   if (deps.openExternal) tail.push(openWithItem(id, deps.openExternal, deps.openWith ?? shellOpenWith));
   tail.push("shell.explorer.reveal");

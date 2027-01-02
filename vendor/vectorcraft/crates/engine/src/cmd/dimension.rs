@@ -100,7 +100,7 @@ fn recipe(s: &Session, p: &Value) -> Result<Dimension> {
 fn insert(doc: &mut Document, parent: Option<NodeId>, dim: Dimension) -> Result<NodeId> {
     let id = doc.alloc_id();
     let mut group = Node::new(id, NodeKind::Group { children: vec![], clip: false });
-    group.name = Some(format!("Dimension · {}", dim.label().map_err(error)?));
+    group.name = Some(format!("Dimension · {}", dim.label(doc.dimension_px).map_err(error)?));
     group.kind = NodeKind::Group { children: artwork(doc, &dim, &[])?, clip: false };
     doc.dimensions = true;
     group.extras_mut().dimension = Some(Box::new(dim));
@@ -110,7 +110,7 @@ fn insert(doc: &mut Document, parent: Option<NodeId>, dim: Dimension) -> Result<
 
 fn create(s: &mut Session, p: &Value) -> Result<Value> {
     let dim = recipe(s, p)?;
-    let label = dim.label().map_err(error)?;
+    let label = dim.label(s.doc()?.doc.dimension_px).map_err(error)?;
     let parent = s.doc()?.insertion_parent();
     s.note_journal("options", serde_json::to_value(&dim.options).map_err(error)?);
     let id = s.edit("Create Dimension", |doc, sel| {
@@ -187,9 +187,10 @@ fn apply_to_all(s: &mut Session, p: &Value) -> Result<Value> {
 fn replace(doc: &mut Document, id: NodeId, dim: Dimension) -> Result<()> {
     let old: Vec<NodeId> = doc.node(id).and_then(Node::children).map(|ch| ch.iter().map(|n| n.id).collect()).unwrap_or_default();
     let children = artwork(doc, &dim, &old)?;
+    let px = doc.dimension_px;
     if let Some(n) = doc.node_mut(id) {
         n.kind = NodeKind::Group { children, clip: false };
-        n.name = Some(format!("Dimension · {}", dim.label().map_err(error)?));
+        n.name = Some(format!("Dimension · {}", dim.label(px).map_err(error)?));
         n.extras_mut().dimension = Some(Box::new(dim));
     }
     Ok(())
@@ -338,7 +339,7 @@ fn artwork(doc: &mut Document, d: &Dimension, old: &[NodeId]) -> Result<Vec<Arc<
     d.validate().map_err(error)?;
     let o = &d.options;
     let mode = doc.color_mode;
-    let label = d.label().map_err(error)?;
+    let label = d.label(doc.dimension_px).map_err(error)?;
     let mut paths: Vec<(BezPath, Appearance)> = Vec::new();
     let mut angle = 0.0;
     let text_at;

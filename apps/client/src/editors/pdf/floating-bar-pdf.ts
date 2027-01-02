@@ -18,6 +18,7 @@ import type {
   FloatingBarModule,
   FloatingBarTabConfig,
 } from "../../kit/floating-bar/types";
+import { PDF_TOOL_KEYS } from "./tool-keys";
 
 export type PdfBarToolId =
   | "select"
@@ -134,24 +135,23 @@ type PdfShortKey =
 interface PdfToolMeta {
   readonly icon: string;
   readonly labelKey: PdfShortKey;
-  readonly key: string;
   readonly writeOnly: boolean;
 }
 
 const PDF_TOOL_META: Readonly<Record<PdfBarToolId, PdfToolMeta>> = {
-  select: { icon: "cursor", labelKey: "barra.pdf.short.select", key: "V", writeOnly: false },
-  hand: { icon: "hand", labelKey: "barra.pdf.short.hand", key: "H", writeOnly: false },
-  zoom: { icon: "zoom-in", labelKey: "barra.pdf.short.zoom", key: "Z", writeOnly: false },
-  pen: { icon: "pen-biro", labelKey: "barra.pdf.short.pen", key: "P", writeOnly: true },
-  hi: { icon: "highlighter", labelKey: "barra.pdf.short.hi", key: "M", writeOnly: true },
-  eraser: { icon: "eraser", labelKey: "barra.pdf.short.eraser", key: "E", writeOnly: true },
-  lasso: { icon: "lasso", labelKey: "barra.pdf.short.lasso", key: "L", writeOnly: true },
-  rect: { icon: "rect", labelKey: "barra.pdf.short.rect", key: "R", writeOnly: true },
-  ellipse: { icon: "ellipse", labelKey: "barra.pdf.short.ellipse", key: "O", writeOnly: true },
-  line: { icon: "line", labelKey: "barra.pdf.short.line", key: "", writeOnly: true },
-  arrow: { icon: "arrow-up-right", labelKey: "barra.pdf.short.arrow", key: "A", writeOnly: true },
-  note: { icon: "sticky", labelKey: "barra.pdf.short.note", key: "N", writeOnly: true },
-  cover: { icon: "cover", labelKey: "barra.pdf.short.cover", key: "C", writeOnly: true },
+  select: { icon: "cursor", labelKey: "barra.pdf.short.select", writeOnly: false },
+  hand: { icon: "hand", labelKey: "barra.pdf.short.hand", writeOnly: false },
+  zoom: { icon: "zoom-in", labelKey: "barra.pdf.short.zoom", writeOnly: false },
+  pen: { icon: "pen-biro", labelKey: "barra.pdf.short.pen", writeOnly: true },
+  hi: { icon: "highlighter", labelKey: "barra.pdf.short.hi", writeOnly: true },
+  eraser: { icon: "eraser", labelKey: "barra.pdf.short.eraser", writeOnly: true },
+  lasso: { icon: "lasso", labelKey: "barra.pdf.short.lasso", writeOnly: true },
+  rect: { icon: "rect", labelKey: "barra.pdf.short.rect", writeOnly: true },
+  ellipse: { icon: "ellipse", labelKey: "barra.pdf.short.ellipse", writeOnly: true },
+  line: { icon: "line", labelKey: "barra.pdf.short.line", writeOnly: true },
+  arrow: { icon: "arrow-up-right", labelKey: "barra.pdf.short.arrow", writeOnly: true },
+  note: { icon: "sticky", labelKey: "barra.pdf.short.note", writeOnly: true },
+  cover: { icon: "cover", labelKey: "barra.pdf.short.cover", writeOnly: true },
 };
 
 const PDF_CATALOG_IDS: readonly string[] = [
@@ -244,7 +244,7 @@ export function mountPdfFloatingBar(
         group: "hist",
         label: t("barra.modifica.annulla"),
         fullLabel: t("barra.modifica.annulla"),
-        key: "Ctrl Z",
+        key: t("pen_case.undo.key"),
         icon: iconHtml("undo"),
         on: false,
         disabled: Boolean(lockedWhy) || !host.penCase.canUndo(),
@@ -260,7 +260,7 @@ export function mountPdfFloatingBar(
         group: "hist",
         label: t("canvas.commands.redo"),
         fullLabel: t("canvas.commands.redo"),
-        key: "Ctrl Maiusc Z",
+        key: t("pen_case.redo.key"),
         icon: iconHtml("redo"),
         on: false,
         disabled: Boolean(lockedWhy) || !host.penCase.canRedo(),
@@ -366,7 +366,7 @@ export function mountPdfFloatingBar(
       label,
       short: label,
       fullLabel: label,
-      key: meta.key,
+      key: t(PDF_TOOL_KEYS[toolId].shown),
       icon: iconHtml(penIcon),
       on: activeNow,
       disabled,

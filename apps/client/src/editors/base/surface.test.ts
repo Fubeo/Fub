@@ -105,6 +105,44 @@ describe("Base table windows", () => {
     }
   });
 
+  it("le frecce tengono la riga fra l'intestazione e il piede, e «Nuova nota» tiene il fuoco mentre si scorre", async () => {
+    // Una finestra di 257 px, con 34 d'intestazione e 32 di piede appiccicati.
+    const tall = (heights: Record<string, number>) => function (this: HTMLElement) {
+      return Object.entries(heights).find(([selector]) => this.matches(selector))?.[1] ?? 0;
+    };
+    const client = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(tall({ ".base-table-viewport": 257 }));
+    const offset = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(tall({ thead: 34, tfoot: 32 }));
+    const host = document.createElement("div");
+    document.body.append(host);
+    const surface = mountBaseSurface("base", { paneId: "base-test", documentId: "views/all.base", parent: host }, {
+      queryIndex: vi.fn(query),
+      invokeCommand: vi.fn(async () => ({})),
+      viewState: async () => null,
+      setViewState: async () => {},
+      onOpenDocument: () => {},
+    });
+    try {
+      surface.buffer.setDoc("views:\n  - {name: Table, type: table}\n");
+      await vi.waitFor(() => expect(host.querySelectorAll(".base-table tbody tr[data-doc]").length).toBeGreaterThan(8));
+      const viewport = host.querySelector<HTMLElement>(".base-table-viewport")!;
+      host.querySelector('tr[data-index="0"] > td[data-cell="0"]')!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
+      viewport.focus();
+      for (let row = 1; row <= 7; row++) viewport.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", shiftKey: true, bubbles: true }));
+      // Otto righe da 38, meno i 191 px liberi fra intestazione e piede.
+      expect(viewport.scrollTop).toBe(8 * 38 - 191);
+      const add = host.querySelector<HTMLButtonElement>(".base-add-row-button")!;
+      add.focus();
+      viewport.scrollTop = 10_000 * 38;
+      viewport.dispatchEvent(new Event("scroll"));
+      expect(document.activeElement).toBe(add);
+    } finally {
+      surface.destroy();
+      host.remove();
+      client.mockRestore();
+      offset.mockRestore();
+    }
+  });
+
   it("al primo disegno mostra le righe che stanno nel tetto, anche se la finestra vuota è bassa", async () => {
     // Una finestra con l'altezza del contenuto: vuota, è alta quanto
     // l'intestazione. Prima la Base disegnava allora tre righe su otto.
@@ -130,109 +168,6 @@ describe("Base table windows", () => {
       host.remove();
       height.mockRestore();
     }
-  });
-});
-
-describe("Base, la vista Mappa", () => {
-  const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).buffer;
-  const mapQuery = async (request: IndexQuery): Promise<IndexResult> => {
-    if (request.kind === "documents") return { kind: "documents", value: { total: 1, offset: 0, items: [{ doc: "pin.md", properties: [] }] } };
-    if (request.kind !== "custom" || typeof request.query !== "object" || !request.query) throw new Error("unexpected");
-    if (!("op" in request.query) || typeof request.query.op !== "string") throw new Error("malformed operation");
-    const op = request.query.op;
-    if (op === "parse") return { kind: "custom", value: { views: ["Map"] } };
-    if (op === "plan") return { kind: "custom", value: {
-      view: "Map", view_type: "map", columns: [], column_labels: {}, required_props: [], all_properties: false,
-      group: null, limit: null, create_defaults: {},
-      map: { lat_key: "lat", lon_key: "lon", label_key: null, color_key: null,
-        provider: { kind: "raster", network: true, url_template: "https://tiles.example.test/{z}/{x}/{y}.png", attribution: "Tiles" } },
-    } };
-    return { kind: "custom", value: { rows: [{ doc: "pin.md", values: { lat: { kind: "number", value: 0 }, lon: { kind: "number", value: 0 } } }], summaries: {} } };
-  };
-  const mount = (hosts: readonly string[], tile: (url: string, kind: "raster" | "vector") => Promise<ArrayBuffer>, openSettings?: (key: string) => void, onOpenDocument: (doc: string) => void = () => {}) => {
-    const host = document.createElement("div");
-    document.body.append(host);
-    const fetchSpy = vi.fn(async () => { throw new Error("la webview non scarica tessere"); });
-    vi.stubGlobal("fetch", fetchSpy);
-    const surface = mountBaseSurface("base", { paneId: "base-map", documentId: "views/map.base", parent: host }, {
-      queryIndex: mapQuery, invokeCommand: vi.fn(async () => ({})), viewState: async () => null,
-      setViewState: async () => {}, onOpenDocument,
-      mapTiles: { hosts: async () => hosts, tile, ...(openSettings ? { openSettings } : {}) },
-    });
-    surface.buffer.setDoc("views:\n  - {name: Map, type: map}\n");
-    return { host, fetchSpy, done: () => { surface.destroy(); host.remove(); vi.unstubAllGlobals(); } };
-  };
-
-  it("è un'applicazione coi suoi tasti, e Invio o Spazio su un segnaposto sono un clic solo che apre la nota", async () => {
-    const opened = vi.fn();
-    const { host, done } = mount([], vi.fn(async () => PNG), undefined, opened);
-    try {
-      await vi.waitFor(() => expect(host.querySelector(".base-map-marker")).not.toBeNull());
-      // Un'immagine con dentro dei pulsanti non sarebbe raggiungibile: la mappa li contiene.
-      expect(host.querySelector(".base-map-atlas")!.getAttribute("role")).toBe("application");
-      const marker = host.querySelector<SVGElement>(".base-map-marker")!;
-      const clicks = vi.fn();
-      marker.addEventListener("click", clicks);
-      for (const key of ["Enter", " "]) marker.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
-      expect(clicks).toHaveBeenCalledTimes(2);
-      expect(opened.mock.calls.map(([doc]) => doc)).toEqual(["pin.md", "pin.md"]);
-    } finally { done(); }
-  });
-
-  it("con l'elenco vuoto dice «tessere non ammesse», rimanda alle Impostazioni e non chiede niente", async () => {
-    const tile = vi.fn(async () => PNG);
-    const openSettings = vi.fn();
-    const { host, fetchSpy, done } = mount([], tile, openSettings);
-    try {
-      await vi.waitFor(() => expect(host.querySelector(".base-map-attribution")?.textContent).toContain("Tessere non ammesse"));
-      expect(host.querySelector(".base-map-attribution")!.textContent).toContain("tiles.example.test");
-      expect(host.querySelector(".base-map-enable")).toBeNull();
-      host.querySelector<HTMLButtonElement>(".base-map-settings")!.click();
-      expect(openSettings).toHaveBeenCalledWith("map.tile-hosts");
-      expect(tile).not.toHaveBeenCalled();
-      expect(fetchSpy).not.toHaveBeenCalled();
-    } finally { done(); }
-  });
-
-  it("con l'host ammesso chiede le tessere all'host solo dopo «Attiva», e le dipinge", async () => {
-    const tile = vi.fn(async (_url: string, _kind: "raster" | "vector") => PNG);
-    const { host, fetchSpy, done } = mount(["tiles.example.test"], tile);
-    try {
-      await vi.waitFor(() => expect(host.querySelector(".base-map-enable")).not.toBeNull());
-      expect(tile).not.toHaveBeenCalled();
-      host.querySelector<HTMLButtonElement>(".base-map-enable")!.click();
-      // Livello 1: quattro tessere, dall'host e non da `fetch`.
-      await vi.waitFor(() => expect(host.querySelectorAll(".base-map-tiles image").length).toBe(4));
-      expect(tile.mock.calls.map(([url]) => url).sort()).toEqual([
-        "https://tiles.example.test/1/0/0.png", "https://tiles.example.test/1/0/1.png",
-        "https://tiles.example.test/1/1/0.png", "https://tiles.example.test/1/1/1.png",
-      ]);
-      expect(tile.mock.calls.every(([, kind]) => kind === "raster")).toBe(true);
-      expect(fetchSpy).not.toHaveBeenCalled();
-      expect(host.querySelector(".base-map-attribution")!.textContent).toBe("Tiles");
-      expect(host.querySelector<HTMLImageElement>(".base-map-tiles image")!.getAttribute("href")).toMatch(/^blob:/);
-    } finally { done(); }
-  });
-
-  it("un rifiuto dell'host torna «non ammesse»; un guasto si dice e si riprova", async () => {
-    let answer: () => Promise<ArrayBuffer> = async () => { throw { kind: "permission_denied", message: "no" }; };
-    const tile = vi.fn(() => answer());
-    const { host, done } = mount(["tiles.example.test"], tile, () => {});
-    try {
-      await vi.waitFor(() => expect(host.querySelector(".base-map-enable")).not.toBeNull());
-      host.querySelector<HTMLButtonElement>(".base-map-enable")!.click();
-      await vi.waitFor(() => expect(host.querySelector(".base-map-attribution")!.textContent).toContain("Tessere non ammesse"));
-      expect(host.querySelector(".base-map-settings")).not.toBeNull();
-    } finally { done(); }
-    answer = async () => { throw { kind: "io", message: "tiles.example.test non risponde" }; };
-    const again = mount(["tiles.example.test"], tile);
-    try {
-      await vi.waitFor(() => expect(again.host.querySelector(".base-map-enable")).not.toBeNull());
-      again.host.querySelector<HTMLButtonElement>(".base-map-enable")!.click();
-      await vi.waitFor(() => expect(again.host.querySelector(".base-map-attribution")!.textContent).toContain("non risponde"));
-      expect(again.host.querySelector<HTMLButtonElement>(".base-map-enable")!.hidden).toBe(false);
-      expect(again.host.querySelectorAll(".base-map-tiles image").length).toBe(0);
-    } finally { again.done(); }
   });
 });
 
@@ -288,6 +223,18 @@ describe("Base raggruppata", () => {
       expect(host.querySelector(".base-group-toggle")!.getAttribute("aria-expanded")).toBe("false");
       host.querySelector<HTMLButtonElement>(".base-group-toggle")!.click();
       expect(docs()).toEqual(["a.md", "c.md", "b.md", "d.md"]);
+    } finally { done(); }
+  });
+
+  it.each(["table", "cards"])("chiuso con la tastiera, il titolo del gruppo tiene il fuoco (%s)", async (type) => {
+    const { host, done } = mount(type);
+    try {
+      await vi.waitFor(() => expect(toggles(host)).toHaveLength(3));
+      const second = () => host.querySelectorAll<HTMLButtonElement>(".base-group-toggle")[1]!;
+      second().focus();
+      second().click();
+      expect(second().getAttribute("aria-expanded")).toBe("false");
+      expect(document.activeElement).toBe(second());
     } finally { done(); }
   });
 
@@ -494,7 +441,7 @@ describe("la barra della Base scrive solo la chiave toccata", () => {
       if (args!.value === undefined) delete keys[key];
       else keys[key] = JSON.parse(args!.value as string);
       revision++;
-      return { notify: `${key} scritto`, effect: { kind: "custom", ns: "fub.base", payload: { revision: `r${revision}` } }, undo: { label: `Rimetti ${key}` } };
+      return { notify: `${key} scritto`, effect: { kind: "custom", ns: "fub.base", payload: { revision: `r${revision}` } }, undo: { label: `Rimetti ${key}`, steps: [{ kind: "command" as const, command: "base.view.set", args: { key } }] } };
     });
     const surface = mountBaseSurface("base", { paneId: "base-gesti", documentId: "Opere.base", parent: host }, {
       queryIndex, invokeCommand, viewState: async () => null, setViewState: async () => {}, onOpenDocument: onOpenDocument ?? (() => {}),
@@ -798,32 +745,41 @@ describe("la barra della Base scrive solo la chiave toccata", () => {
     } finally { done(); }
   });
 
-  it("un gesto salva prima il .base, annuncia la sua scrittura e offre Annulla", async () => {
+  it("un gesto salva prima il .base e offre Annulla", async () => {
     const order: string[] = [];
-    const withdraw = vi.fn();
-    const documentWrites: BaseDocumentWrites = {
-      flush: vi.fn(async () => { order.push("flush"); return []; }),
-      expect: vi.fn((doc: string) => { order.push(`expect ${doc}`); return withdraw; }),
-    };
+    const documentWrites: BaseDocumentWrites = { flush: async () => { order.push("flush"); return []; } };
     const { host, invokeCommand, deliver, done } = mount({}, { documentWrites });
     notified.length = 0;
     try {
       await ready(host);
       await sortBy(host, "stato");
       await vi.waitFor(() => expect(notified.map((each) => each.message)).toEqual(["sort scritto"]));
-      expect(order).toEqual(["flush", "expect Opere.base"]);
-      // Annunciata prima del comando: il suo evento arriva mentre scrive.
-      expect(vi.mocked(documentWrites.expect).mock.invocationCallOrder[0]!).toBeLessThan(invokeCommand.mock.invocationCallOrder[0]!);
-      // Il comando ha scritto: l'annuncio lo consuma l'evento, non si ritira.
-      expect(withdraw).not.toHaveBeenCalled();
+      expect(order).toEqual(["flush"]);
       const action = notified[0]!.action as NoticeAction;
       expect(action.label).toBe("Annulla");
       expect(action.hint).toBe("Rimetti sort");
       deliver();
       await settled(host);
       await action.run();
-      expect(invokeCommand).toHaveBeenLastCalledWith("vault.undo");
-      expect(documentWrites.expect).toHaveBeenCalledTimes(2);
+      expect(invokeCommand).toHaveBeenLastCalledWith("vault.undo", undefined, undefined, [{ kind: "command", command: "base.view.set", args: { key: "sort" } }]);
+    } finally { done(); }
+  });
+
+  it("un «Annulla» che non riesce dice di quale documento parla", async () => {
+    const { host, invokeCommand, deliver, done } = mount({});
+    notified.length = 0;
+    try {
+      await ready(host);
+      const edit = { kind: "edit", value: { doc: "Opere.base", edit: {} } };
+      const write = invokeCommand.getMockImplementation()!;
+      invokeCommand.mockImplementationOnce(async (...call) => ({ ...await write(...call), undo: { label: "Rimetti", steps: [edit] } }) as never);
+      await sortBy(host, "stato");
+      await vi.waitFor(() => expect(notified.map((each) => each.message)).toEqual(["sort scritto"]));
+      deliver();
+      await settled(host);
+      invokeCommand.mockRejectedValueOnce(new Error("il disco è pieno"));
+      await (notified[0]!.action as NoticeAction).run();
+      await vi.waitFor(() => expect(notified[notified.length - 1]!.message).toBe("L'annullamento su «Opere» non è riuscito: il disco è pieno"));
     } finally { done(); }
   });
 
@@ -854,15 +810,13 @@ describe("la barra della Base scrive solo la chiave toccata", () => {
     } finally { done(); }
   });
 
-  it("un gesto che non scrive ritira l'annuncio, e uno col .base non salvato non parte", async () => {
-    const withdraw = vi.fn();
+  it("un gesto col .base non salvato non parte", async () => {
     let unsaved: string[] = [];
-    const documentWrites: BaseDocumentWrites = { flush: async () => unsaved, expect: () => withdraw };
+    const documentWrites: BaseDocumentWrites = { flush: async () => unsaved };
     const { host, invokeCommand, done } = mount({}, { documentWrites, unchanged: true });
     try {
       await ready(host);
       await sortBy(host, "stato");
-      await vi.waitFor(() => expect(withdraw).toHaveBeenCalledTimes(1));
       await settled(host);
       unsaved = ["Opere.base"];
       const sets = invokeCommand.mock.calls.length;
@@ -880,7 +834,7 @@ describe("la barra della Base scrive solo la chiave toccata", () => {
     const held = new Promise<void>((resolve) => { release = resolve; });
     let announce: () => void = () => {};
     const reached = new Promise<void>((resolve) => { announce = resolve; });
-    const documentWrites: BaseDocumentWrites = { flush: async () => { announce(); await held; return []; }, expect: () => () => {} };
+    const documentWrites: BaseDocumentWrites = { flush: async () => { announce(); await held; return []; } };
     return { documentWrites, reached, release };
   };
   const addSort = (host: HTMLElement): Promise<void> => sortBy(host, "stato");
@@ -970,6 +924,20 @@ describe("la barra della Base scrive solo la chiave toccata", () => {
       expect(pop.querySelector<HTMLSelectElement>(".base-filter-subject")!.value).toBe("artista");
       expect(pop.querySelector<HTMLInputElement>(".base-filter-value")!.value).toBe("Elena Sala");
       expect(lastSet(invokeCommand)).toBeUndefined();
+    } finally { done(); }
+  });
+
+  it("una condizione appena aggiunta conta come bozza: il file cambiato altrove non la butta", async () => {
+    const { host, changeElsewhere, done } = mount({ filters: { condition: { property: "stato", op: "contains", value: "Arrivata" } } });
+    try {
+      await ready(host);
+      host.querySelector<HTMLButtonElement>(".base-tool-filter")!.click();
+      const pop = popover("base-filter-popover");
+      press(pop, "Aggiungi una condizione");
+      changeElsewhere((keys) => { keys.filters = { condition: { property: "artista", op: "is", value: "Elena Sala" } }; });
+      await vi.waitFor(() => expect(pop.querySelector<HTMLElement>(".base-filter-stale")!.hidden).toBe(false));
+      expect(popover("base-filter-popover")).toBe(pop);
+      expect(pop.querySelectorAll(".base-filter-row")).toHaveLength(2);
     } finally { done(); }
   });
 
@@ -1165,37 +1133,6 @@ describe("la barra della Base scrive solo la chiave toccata", () => {
       await settled(host);
       expect(host.querySelector<HTMLElement>(".base-table-viewport")!.scrollTop).toBe(0);
     } finally { done(); }
-  });
-
-  it("Annulla ritira il suo annuncio se l'evento del .base non arriva, e subito se la Base si chiude", async () => {
-    const withdraws: ReturnType<typeof vi.fn>[] = [];
-    const documentWrites: BaseDocumentWrites = {
-      flush: async () => [],
-      expect: () => { const withdraw = vi.fn(); withdraws.push(withdraw); return withdraw; },
-    };
-    const { host, deliver, done } = mount({}, { documentWrites });
-    notified.length = 0;
-    let closed = false;
-    try {
-      await ready(host);
-      await sortBy(host, "stato");
-      await vi.waitFor(() => expect(notified.length).toBe(1));
-      deliver();
-      await settled(host);
-      const action = notified[0]!.action as NoticeAction;
-      // «Annulla» ha annullato un'altra cosa (o niente): nessun evento del
-      // .base, e l'annuncio non resta a zittire un cambio vero.
-      await action.run();
-      expect(withdraws).toHaveLength(2);
-      expect(withdraws[1]).not.toHaveBeenCalled();
-      await vi.waitFor(() => expect(withdraws[1]).toHaveBeenCalledTimes(1), { timeout: 4000 });
-      expect(withdraws[0]).not.toHaveBeenCalled();
-      // Chiusa la Base, l'attesa non resta appesa.
-      await action.run();
-      done();
-      closed = true;
-      expect(withdraws[2]).toHaveBeenCalledTimes(1);
-    } finally { if (!closed) done(); }
   });
 });
 

@@ -15,7 +15,7 @@ import { drawingCreateSpec } from "../host/fake";
 import { allCommands, registerCommandForm, resetCommandForms, type CommandEntry } from "./commands";
 import { state } from "../state/store";
 import { commitFields, fieldsHold } from "../state/open-fields";
-import { closeCommandPalette, deliverOutcome, DOCUMENT_ASK_DELAY_MS, openCommandPalette, startCommand } from "./palette";
+import { closeCommandPalette, deliverOutcome, DOCUMENT_ASK_DELAY_MS, openCommandPalette, openSlashPalette, startCommand } from "./palette";
 
 function command(id: string, title: string): CommandSpec {
   return {
@@ -151,6 +151,23 @@ describe("combobox della palette", () => {
     expect(fake.invokeCommand).toHaveBeenCalledWith("cmd.beta", {}, "apply");
   });
 
+  it("un piano senza una frase sua dice che cosa fa il comando", async () => {
+    fake.invokeCommand.mockResolvedValue({
+      notify: null,
+      effect: { kind: "plan", summary: "", docs: [], edits: [] },
+      undo: null,
+      partial: null,
+    });
+    const { overlay, input } = await openPalette([{
+      ...command("vault.cmd", "Sul vault"),
+      description: "Scrive un rapporto in un file.",
+      scope: { writes: true, reach: "vault", reversible: false },
+    }]);
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    await vi.waitFor(() => expect(overlay.querySelector(".palette-summary")).not.toBeNull());
+    expect(overlay.querySelector(".palette-summary")?.textContent).toBe("Scrive un rapporto in un file.");
+  });
+
   it("un piano sul vault senza note si approva e poi si applica", async () => {
     const vaultCommand: CommandSpec = {
       ...command("vault.cmd", "Sul vault"),
@@ -267,9 +284,57 @@ describe("combobox della palette", () => {
 
     expect(overlay.querySelector(".palette-error")?.textContent).toContain("Modelli/Riunione.md");
     expect(apply.disabled).toBe(false);
+    // Detto una volta sola, qui, e annunciato: niente avviso con la stessa frase.
+    expect(overlay.querySelector(".palette-error")?.getAttribute("role")).toBe("alert");
+    expect(host.notify).not.toHaveBeenCalled();
     apply.click();
     await vi.waitFor(() => expect(applies).toBe(2));
     expect(fake.invokeCommand.mock.calls.map((call) => call[2])).toEqual(["dry_run", "apply", "apply"]);
+  });
+
+  it("un rifiuto arrivato a palette chiusa resta un avviso", async () => {
+    let refuse: (error: unknown) => void = () => undefined;
+    fake.invokeCommand.mockImplementation(() => new Promise((_, reject) => { refuse = reject; }));
+    const { input } = await openPalette([
+      { ...command("vault.cmd", "Sul vault"), scope: { writes: true, reach: "vault", reversible: true } },
+    ]);
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    await vi.waitFor(() => expect(fake.invokeCommand).toHaveBeenCalled());
+    closeCommandPalette();
+    refuse({ kind: "not_found", message: "Il modello non c'è" });
+    await vi.waitFor(() => expect(host.notify).toHaveBeenCalledWith(expect.stringContaining("Il modello non c'è"), "guasto"));
+  });
+
+  it("una copia completa chiude prima le finestre di documento, e se una resta non parte", async () => {
+    const snapshot: CommandSpec = {
+      ...command("vault.snapshot.apply", "Ripristina"),
+      scope: { writes: true, reach: "vault", reversible: false },
+    };
+    const steps: string[] = [];
+    fake.invokeCommand.mockImplementation(async (_id: string, _args: unknown, mode: string) => {
+      steps.push(mode);
+      return mode === "dry_run"
+        ? { notify: null, effect: { kind: "plan", summary: "Ripristina", docs: [], edits: [] }, undo: null, partial: null }
+        : { notify: null, effect: { kind: "done" }, undo: null, partial: null };
+    });
+    let closes = false;
+    const closing = vi.fn(async () => { steps.push("finestre"); return closes; });
+    Object.assign(host, { closeDocumentWindows: closing });
+    try {
+      const { overlay, input } = await openPalette([snapshot]);
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+      await vi.waitFor(() => expect(overlay.querySelector(".palette-summary")).not.toBeNull());
+      const apply = overlay.querySelector<HTMLButtonElement>(".palette-actions button")!;
+      const button = [...overlay.querySelectorAll<HTMLButtonElement>(".palette-actions button")].find((one) => one.classList.contains("danger")) ?? apply;
+      button.click();
+      await vi.waitFor(() => expect(button.disabled).toBe(false));
+      expect(steps).toEqual(["dry_run", "finestre"]);
+      closes = true;
+      button.click();
+      await vi.waitFor(() => expect(steps).toEqual(["dry_run", "finestre", "finestre", "apply"]));
+    } finally {
+      Reflect.deleteProperty(host, "closeDocumentWindows");
+    }
   });
 
   it("un comando da simulare che non dà un piano si chiude prima di consegnare l'esito: la nota aperta tiene il fuoco", async () => {
@@ -338,6 +403,54 @@ describe("combobox della palette", () => {
   });
 });
 
+describe("la scatola accanto al cursore", () => {
+  it("dice quanto posto ha dal suo lato, e non lo lascia alla palette seguente", async () => {
+    const slash = { ...command("cmd.slash", "Slash"), surfaces: ["slash" as const] };
+    fake.listCommands.mockResolvedValue([slash]);
+    fake.settings.mockResolvedValue([]);
+    const owner = document.createElement("div");
+    document.body.append(owner);
+    const open = (top: number) =>
+      openSlashPalette(owner, "", () => true, { ...host, publishContext: async () => {} }, undefined, {
+        left: 100, right: 101, top, bottom: top + 20,
+      });
+    const box = () => document.querySelector<HTMLElement>("#command-palette .palette-box")!;
+    await open(100);
+    expect(box().style.getPropertyValue("--caret-room")).toBe(`${window.innerHeight - 126 - 6}px`);
+    await open(window.innerHeight - 40);
+    expect(box().style.getPropertyValue("--caret-room")).toBe(`${window.innerHeight - 40 - 6 - 6}px`);
+    await openPalette();
+    expect(box().style.getPropertyValue("--caret-room")).toBe("");
+  });
+});
+
+describe("un comando scelto dal menu del tasto destro", () => {
+  it("dà il fuoco al primo campo del modulo quando la scatola si vede", async () => {
+    const asks: CommandSpec = {
+      ...command("cmd.asks", "Asks"),
+      surfaces: ["slash" as const],
+      params: [{ name: "name", title: "Nome", description: "", kind: { type: "text" }, required: false }],
+    } as unknown as CommandSpec;
+    fake.listCommands.mockResolvedValue([asks]);
+    fake.settings.mockResolvedValue([]);
+    const owner = document.createElement("div");
+    document.body.append(owner);
+    // Un browser non dà il fuoco a ciò che è nascosto; jsdom sì.
+    const real = HTMLElement.prototype.focus;
+    const spy = vi.spyOn(HTMLElement.prototype, "focus").mockImplementation(function (this: HTMLElement, options) {
+      if (!this.closest("[hidden]")) real.call(this, options);
+    });
+    try {
+      await openSlashPalette(owner, "", () => true, { ...host, publishContext: async () => {} }, undefined, null, "cmd.asks");
+      const field = document.querySelector("#command-palette .palette-form input");
+      expect(field).not.toBeNull();
+      expect(document.activeElement).toBe(field);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
 describe("il modulo proprio di un comando", () => {
   /// La voce di `drawing.create` come la vede la tastiera.
   function creation(): CommandEntry {
@@ -368,6 +481,43 @@ describe("il modulo proprio di un comando", () => {
     expect(opened).toEqual([{ folder: "Schemi" }]);
     expect(document.getElementById("command-palette")).toBeNull();
     expect(fake.invokeCommand).not.toHaveBeenCalled();
+  });
+
+  it("un comando che crea e apre chiede prima alla scheda che si vede: rifiutato, non c'è né modulo né file", async () => {
+    let gives = false;
+    const leavesForNew = vi.fn(async () => gives);
+    Object.assign(host, { leavesForNew });
+    const opened: Record<string, string>[] = [];
+    registerCommandForm("drawing.create", (prefill) => opened.push({ ...prefill }));
+    const daily: CommandSpec = { ...command("note.daily", "Nota del giorno"), scope: { writes: true, reach: "document", reversible: true } };
+    const entry = (spec: CommandSpec): CommandEntry => ({ ...creation(), id: spec.id, title: spec.title, spec });
+    try {
+      startCommand(creation(), host);
+      startCommand(entry(daily), host);
+      await vi.runAllTimersAsync();
+      expect(leavesForNew).toHaveBeenCalledTimes(2);
+      expect(opened).toEqual([]);
+      expect(fake.invokeCommand).not.toHaveBeenCalled();
+      expect(document.getElementById("command-palette")).toBeNull();
+
+      const { input } = await openPalette([daily]);
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+      await vi.runAllTimersAsync();
+      expect(fake.invokeCommand).not.toHaveBeenCalled();
+      expect(document.getElementById("command-palette")).toBeNull();
+
+      startCommand(entry(command("cmd.alpha", "Alpha")), host);
+      await vi.runAllTimersAsync();
+      expect(leavesForNew).toHaveBeenCalledTimes(3);
+      expect(fake.invokeCommand).toHaveBeenCalledTimes(1);
+
+      gives = true;
+      startCommand(creation(), host);
+      await vi.runAllTimersAsync();
+      expect(opened).toEqual([{}]);
+    } finally {
+      Reflect.deleteProperty(host, "leavesForNew");
+    }
   });
 
   it("se la palette era aperta, la chiude e apre il modulo una volta sola", async () => {
@@ -413,6 +563,46 @@ describe("il modulo proprio di un comando", () => {
     );
   });
 
+  it("una casella facoltativa nasce né sì né no: intatta non si manda, spenta vale «no»", async () => {
+    const spec = {
+      ...command("note.merge", "Unisci"),
+      params: [{ name: "trash", title: "Cestina", description: "", kind: { kind: "bool" as const }, required: false }],
+    };
+    const send = async (clicks: number) => {
+      fake.invokeCommand.mockClear();
+      startCommand({ id: spec.id, title: spec.title, spec } as unknown as CommandEntry, host);
+      const box = document.querySelector<HTMLInputElement>('#command-palette input[type="checkbox"]')!;
+      expect(box.indeterminate).toBe(true);
+      for (let i = 0; i < clicks; i += 1) {
+        box.checked = i % 2 === 0;
+        box.indeterminate = false;
+      }
+      document.querySelector("#command-palette form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+      await vi.waitFor(() => expect(fake.invokeCommand).toHaveBeenCalled());
+      const sent = fake.invokeCommand.mock.calls[0]![1];
+      closeCommandPalette();
+      vi.runAllTimers();
+      return sent;
+    };
+    expect(await send(0)).not.toHaveProperty("trash");
+    expect(await send(1)).toMatchObject({ trash: true });
+    expect(await send(2)).toMatchObject({ trash: false });
+  });
+
+  it("un elenco di note obbligatorio non dice che vuoto vale tutto il vault", () => {
+    const hint = (required: boolean) => {
+      const docs = { name: "docs", title: "Note", description: "", kind: { kind: "documents" as const }, required };
+      const spec = { ...command("vault.archive", "Archivia"), params: [docs] };
+      startCommand({ id: spec.id, title: spec.title, spec } as unknown as CommandEntry, host);
+      const text = document.querySelector<HTMLTextAreaElement>("#command-palette textarea")!.placeholder;
+      closeCommandPalette();
+      vi.runAllTimers();
+      return text;
+    };
+    expect(hint(false)).toContain("vault");
+    expect(hint(true)).not.toContain("vault");
+  });
+
   it("un comando di shell non ha moduli: parte com'è", () => {
     const run = vi.fn();
     registerCommandForm("shell.qualcosa", () => {
@@ -432,6 +622,15 @@ describe("consegnare l'esito di un comando", () => {
     await deliverOutcome({ notify: "Creato", effect, undo: null, partial: null }, host, "drawing.create");
     expect(host.notify).toHaveBeenCalledWith("Creato", "info", undefined);
     expect(host.onEffect).toHaveBeenCalledWith(effect);
+  });
+
+  it("un «Annulla» che non riesce dice di quale documento parla", async () => {
+    const undo = { label: "Togli", steps: [{ kind: "command" as const, command: "note.trash", args: { doc: "Schemi/Disegno.svg" } }] };
+    await deliverOutcome({ notify: "Creato", effect: { kind: "done" }, undo, partial: null }, host);
+    const notify = vi.mocked(host.notify);
+    fake.invokeCommand.mockRejectedValueOnce(new Error("il disco è pieno"));
+    await (notify.mock.calls[notify.mock.calls.length - 1]![2] as { run: () => unknown }).run();
+    expect(notify).toHaveBeenLastCalledWith("L'annullamento su «Disegno» non è riuscito: il disco è pieno", "guasto");
   });
 
   it("un esito a metà si avvisa col tono del guasto", async () => {
@@ -504,6 +703,34 @@ describe("i suggerimenti dei campi documento (#237 R06)", () => {
   const settle = async () => {
     for (let i = 0; i < 5; i += 1) await Promise.resolve();
   };
+
+  it("il documento obbligatorio parte da quello aperto, scelto per intero", async () => {
+    const withOpen = { ...host, listDocuments: async () => [], activeDocument: () => "Note/aperta.md" };
+    startCommand(moveEntry(), withOpen);
+    await settle();
+    const field = documentField();
+    expect(field.value).toBe("Note/aperta.md");
+    expect([field.selectionStart, field.selectionEnd]).toEqual([0, field.value.length]);
+    // La proposta non è testo dell'utente: chiudere non chiede niente.
+    expect(fieldsHold()).toBe(false);
+    closeCommandPalette();
+
+    // Ciò che il chiamante sa già vince sulla nota aperta.
+    startCommand(moveEntry(), withOpen, { doc: "Note/scelta.md" });
+    await settle();
+    expect(documentField().value).toBe("Note/scelta.md");
+    closeCommandPalette();
+
+    // Un campo facoltativo o con un altro nome resta com'era.
+    for (const change of [{ required: false }, { name: "to" }]) {
+      const entry = moveEntry();
+      entry.spec!.params[0] = { ...entry.spec!.params[0]!, ...change };
+      startCommand(entry, withOpen);
+      await settle();
+      expect(documentField().value).toBe("");
+      closeCommandPalette();
+    }
+  });
 
   it("un modulo a metà ferma chi chiude Fub, vuoto no, ed Esc lo lascia", async () => {
     startCommand(moveEntry(), { ...host, listDocuments: async () => [] });
@@ -657,6 +884,19 @@ describe("la nota nuova da un modello si sceglie da un elenco (UX-311, UX-414)",
     expect(fake.invokeCommand).not.toHaveBeenCalled();
     // Nessun campo documento: la finestra dei documenti non si chiede.
     expect(host.listDocuments).not.toHaveBeenCalled();
+  });
+
+  it("Invio subito dopo aver riscritto non rimette la proposta scelta prima", async () => {
+    startCommand(fromTemplate(), { ...host, listFolderNotes: folderNotes() });
+    await settle();
+    const field = picker()!;
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    expect(field.hasAttribute("aria-activedescendant")).toBe(true);
+    field.value = "Altrove/Mio modello.md";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(field.hasAttribute("aria-activedescendant")).toBe(false);
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    expect(field.value).toBe("Altrove/Mio modello.md");
   });
 
   it("scrivere il percorso a mano va ancora", async () => {

@@ -37,6 +37,9 @@ export interface VoceIndice {
   readonly effetto: EffettoVoce;
   /// Se la voce apre una finestra (lo schema è nella sua famiglia).
   readonly finestra: boolean;
+  /// Vuole i valori del suo strumento o del suo pannello (un punto, un nome, un
+  /// colore): menu e ricerca non la mostrano, lì non potrebbe che rifiutarsi.
+  readonly valori?: true;
   /// La feature del motore senza cui la voce non c'è.
   readonly sotto?: string;
 }

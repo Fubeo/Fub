@@ -39,6 +39,9 @@ export interface DrawingLink {
   history(step: "undo" | "redo"): boolean;
   /// Il testo dell'ultima versione buona; `null` senza editor.
   good(): string | null;
+  /// Se il testo di adesso non si legge e il disegno è rimasto all'ultima
+  /// versione buona.
+  keeps(): boolean;
   /// Se il disegno si modifica e ha una sua cronologia: un SVG non fatto in
   /// Fub, o un testo che il motore apre soltanto, no. Allora Ctrl Z nella
   /// sorgente resta del testo.
@@ -125,6 +128,8 @@ export function withSourceMode(
   let module: SvgSourceModule | null = null;
   let loading: Promise<void> | null = null;
   let destroyed = false;
+  /// Il nome del disegno adesso (`followRename`).
+  let doc = context.documentId;
   let readOnly = false;
   let theme: Theme | null = null;
   let focusWanted = false;
@@ -189,7 +194,7 @@ export function withSourceMode(
     const said = (problem.kind === "parse" && problem.line !== null
       ? t("vector.source.error_line", { line: problem.line, reason: problem.reason })
       : module.problemText(problem)).replace(/[.\s]+$/, "");
-    errorLine.textContent = hadGood ? t("vector.source.error_bar", { problem: said }) : `${said}.`;
+    errorLine.textContent = hadGood || options.drawing?.keeps() === true ? t("vector.source.error_bar", { problem: said }) : `${said}.`;
     errorAt = problem.kind === "parse" && problem.line !== null ? byteOfLine(text, problem.line, problem.column ?? 1) : null;
     source.markError(problem.kind === "parse" ? problem.line : null);
     goButton.textContent = t("vector.source.go_line");
@@ -237,6 +242,10 @@ export function withSourceMode(
       toDrawing(source.buffer!.getDoc());
     }
     cancel();
+    // La selezione di testo non resta nella sorgente nascosta: i browser
+    // mandano lì la copia, il taglia e l'incolla, anche col fuoco sul disegno.
+    const selection = document.getSelection();
+    if (selection !== null && sourceHost.contains(selection.anchorNode)) selection.removeAllRanges();
     sourceHost.hidden = true;
     vectorHost.hidden = false;
     hints.changed();
@@ -297,7 +306,7 @@ export function withSourceMode(
   const ensureSource = (): void => {
     loading ??= load().then((loaded) => {
       if (destroyed) return;
-      const mounted = loaded.mountSvgSurface({ ...context, parent: sourceHost }, {
+      const mounted = loaded.mountSvgSurface({ ...context, documentId: doc, parent: sourceHost }, {
         onChange: (change) => {
           typed = true;
           dropped = null;
@@ -328,7 +337,7 @@ export function withSourceMode(
       judge();
       const wanted = revealWanted;
       revealWanted = null;
-      if (wanted !== null && mode === SOURCE && mounted.reveal?.(wanted) !== true) notify(t("document.reveal_unavailable", { doc: docTitle(context.documentId) }), "info");
+      if (wanted !== null && mode === SOURCE && mounted.reveal?.(wanted) !== true) notify(t("document.reveal_unavailable", { doc: docTitle(doc) }), "info");
       else if (wanted === null && mode === SOURCE) toError();
       // Il fuoco solo se è ancora qui: nel frattempo si può essere andati
       // altrove (l'albero, la palette).
@@ -377,7 +386,7 @@ export function withSourceMode(
         // non ci arriva.
         const wanted = leaving ? revealWanted : null;
         revealWanted = null;
-        if (wanted !== null && inner.reveal?.(wanted) !== true) notify(t("document.reveal_unavailable", { doc: docTitle(context.documentId) }), "info");
+        if (wanted !== null && inner.reveal?.(wanted) !== true) notify(t("document.reveal_unavailable", { doc: docTitle(doc) }), "info");
         return;
       }
       if (mode === SOURCE) return;
@@ -452,6 +461,11 @@ export function withSourceMode(
       readOnly = next;
       inner.setReadOnly?.(next);
       source?.setReadOnly?.(next);
+    },
+    followRename(to) {
+      doc = to;
+      inner.followRename?.(to);
+      source?.followRename?.(to);
     },
     setTheme(next) {
       theme = next;

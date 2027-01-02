@@ -115,10 +115,24 @@ impl FsStorage {
         }
         // `optional` e non `.ok()`: **non c'è** è una risposta, «non si è potuto
         // guardare» no — e da qui dipende la scelta di come scrivere.
-        let existing = crate::error::optional(what_c_and(path))?;
-        let link = existing
+        let mut existing = crate::error::optional(what_c_and(path))?;
+        let mut link = existing
             .as_ref()
             .is_some_and(|metadata| metadata.file_type().is_symlink());
+        // Dietro un collegamento c'è un file vero, e si sostituisce quello: il
+        // collegamento resta, e un disco pieno o un crash lasciano il contenuto
+        // di prima. Dove il file vero non c'è ancora o non è un file normale si
+        // resta sul posto.
+        let followed = link.then(|| real_file(path)).flatten();
+        let through_link = followed.is_some();
+        let path = match &followed {
+            Some((real, metadata)) => {
+                existing = Some(metadata.clone());
+                link = false;
+                real.as_path()
+            }
+            None => path,
+        };
         let count = match (&existing, link) {
             (None, _) => FileNames::None,
             // Su un collegamento il conteggio non si chiede: la risposta non
@@ -128,28 +142,30 @@ impl FsStorage {
             (Some(metadata), false) => names(path, metadata),
         };
         // Un file in sola lettura non si sovrascrive, né sul posto né con la
-        // rename (PA T59). Su un collegamento i bit sono quelli del link, che
-        // non dicono niente: lì la scrittura sul posto apre il file vero, e il
-        // permesso lo controlla il sistema.
+        // rename (PA T59). Su un collegamento che non porta a un file normale i
+        // bit sono quelli del link, che non dicono niente: lì il permesso lo
+        // controlla il sistema.
         if let (Some(metadata), false) = (&existing, link) {
             refuse_read_only(path, WriteBits::of_std(metadata))?;
         }
         let how = how_to_write(link, count);
         if how == WriteMode::InPlace {
-            let mut file = std::fs::File::create(path)?;
-            file.write_all(bytes)?;
-            if fsync {
-                file.sync_all()?;
-            }
-            return Ok((how, stat_with(EntryKind::File, &file.metadata()?)));
+            return Ok((how, write_in_place(path, bytes, fsync)?));
         }
 
         let tmp = tmp_path(path);
-        let written = (|| -> io::Result<Stat> {
+        let mut file = match create_temporary_at(&tmp, existing.as_ref()) {
+            Ok(file) => file,
+            // La cartella del file vero può non essere di chi scrive, mentre il
+            // file sì: chi passa da un collegamento lì scriveva già.
+            Err(error) if through_link && folder_is_closed(&error) => {
+                return Ok((WriteMode::InPlace, write_in_place(path, bytes, fsync)?));
+            }
             // Una cartella chiusa in scrittura rifiuta il temporaneo: lo si dice
             // con la cartella, non con la prosa del sistema (UX-039).
-            let mut file = std::fs::File::create(&tmp)
-                .map_err(|error| folder_refuses(path.parent().unwrap_or(path), error))?;
+            Err(error) => return Err(folder_refuses(path.parent().unwrap_or(path), error)),
+        };
+        let written = (|| -> io::Result<Stat> {
             file.write_all(bytes)?;
             if let Some(metadata) = &existing {
                 // Best-effort: un filesystem che non sa di permessi (FAT su una
@@ -162,7 +178,9 @@ impl FsStorage {
             // La data si chiede **al descrittore, prima della rename**: dopo, il
             // path può già essere di qualcun altro, e la rename non cambia
             // l'mtime del file che porta con sé.
-            Ok(stat_with(EntryKind::File, &file.metadata()?))
+            let stat = stat_with(EntryKind::File, &file.metadata()?);
+            drop(file);
+            Ok(stat)
         })();
         let stat = match written {
             Ok(stat) => stat,
@@ -211,6 +229,97 @@ impl FsStorage {
             sync_folder(&dir);
         }
         Ok(())
+    }
+}
+
+/// Il file normale a cui porta il collegamento `link`, coi suoi metadati.
+fn real_file(link: &Utf8Path) -> Option<(Utf8PathBuf, std::fs::Metadata)> {
+    let real = link.canonicalize_utf8().ok()?;
+    let metadata = std::fs::symlink_metadata(&real).ok()?;
+    metadata.is_file().then_some((real, metadata))
+}
+
+fn folder_is_closed(error: &io::Error) -> bool {
+    matches!(
+        error.kind(),
+        io::ErrorKind::PermissionDenied | io::ErrorKind::ReadOnlyFilesystem
+    )
+}
+
+/// Scrive dentro il file che c'è, senza cambiargli inode.
+fn write_in_place(path: &Utf8Path, bytes: &[u8], fsync: bool) -> io::Result<Stat> {
+    let mut file = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(path)?;
+    if file.metadata()?.is_file() {
+        overwrite(&mut file, bytes, |file, bytes| file.write_all(bytes))?;
+    } else {
+        file.write_all(bytes)?;
+    }
+    if fsync {
+        file.sync_all()?;
+    }
+    Ok(stat_with(EntryKind::File, &file.metadata()?))
+}
+
+/// Mette `bytes` al posto del contenuto di `file`, e se non ci riesce rimette
+/// quello di prima.
+///
+/// Il file non si svuota mai. La parte che lo allunga si scrive **per prima**:
+/// è l'unica che chiede spazio nuovo, quindi un disco pieno si scopre quando il
+/// contenuto di prima è ancora tutto lì e basta togliere la coda. Un crash a
+/// metà può ancora lasciare un misto dei due: è il prezzo di chi non può
+/// sostituire il file.
+pub(super) fn overwrite(
+    file: &mut std::fs::File,
+    bytes: &[u8],
+    write: impl Fn(&mut std::fs::File, &[u8]) -> io::Result<()>,
+) -> io::Result<()> {
+    use std::io::{Read as _, Seek as _, SeekFrom};
+
+    let mut before = Vec::new();
+    file.read_to_end(&mut before)?;
+    let shared = before.len().min(bytes.len());
+    let replaced = (|| {
+        file.seek(SeekFrom::Start(shared as u64))?;
+        write(file, &bytes[shared..])?;
+        file.seek(SeekFrom::Start(0))?;
+        write(file, &bytes[..shared])?;
+        file.set_len(bytes.len() as u64)
+    })();
+    if let Err(error) = replaced {
+        let restored = file
+            .seek(SeekFrom::Start(0))
+            .and_then(|_| file.write_all(&before))
+            .and_then(|()| file.set_len(before.len() as u64))
+            .and_then(|()| file.sync_all());
+        if let Err(and) = restored {
+            tracing::error!(target: "fub.storage", error = %and,
+                "il contenuto di prima non è tornato al suo posto");
+        }
+        return Err(error);
+    }
+    Ok(())
+}
+
+/// Le misure di una voce elencata. Di ciò che non è né una cartella né un file,
+/// come un collegamento, si dice solo che c'è: non lo si segue e non si misura.
+pub(crate) fn stat_listed(
+    is_dir: bool,
+    is_file: bool,
+    measure: impl FnOnce(EntryKind) -> std::io::Result<Stat>,
+) -> std::io::Result<Stat> {
+    match (is_dir, is_file) {
+        (true, _) => measure(EntryKind::Dir),
+        (_, true) => measure(EntryKind::File),
+        _ => Ok(Stat {
+            kind: EntryKind::Other,
+            size: 0,
+            mtime: 0,
+        }),
     }
 }
 

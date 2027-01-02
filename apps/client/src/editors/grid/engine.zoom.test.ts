@@ -107,6 +107,22 @@ describe("lo zoom del foglio", () => {
     b.engine.destroy();
   });
 
+  it("cambiare foglio mentre la molla corre non zooma quello nuovo", async () => {
+    const b = await mounted();
+    b.engine.zoomTo(200);
+    driver.advance(48);
+    const other = b.engine.sheetNames()[1]!;
+    const tab = [...b.host.querySelectorAll<HTMLElement>("[role=tab]")].find((each) => each.textContent?.includes(other))!;
+    tab.click();
+    await settle();
+    expect(b.engine.activeSheetId()).not.toBe("s1");
+    driver.advance(3000);
+    await settle();
+    expect(b.engine.zoomPercent()).toBe(100);
+    expect(b.zooms()).toEqual([]);
+    b.engine.destroy();
+  });
+
   it("Ctrl e la rotella vanno a passi del 10% e scrivono una volta, dopo la quiete", async () => {
     const b = await mounted();
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
@@ -138,13 +154,27 @@ describe("lo zoom del foglio", () => {
     b.engine.destroy();
   });
 
-  it("in sola lettura, o dove lo zoom non c'è, la rotella non zooma", async () => {
-    const reading = await mounted();
-    reading.engine.previewZoom(140);
-    reading.engine.setReadOnly(true);
-    expect(reading.engine.zoomPercent()).toBe(100);
-    expect(reading.wheel(-120).defaultPrevented).toBe(false);
-    reading.engine.destroy();
+  it("in sola lettura la rotella ingrandisce ciò che si vede, senza scriverlo, fino al ritorno in Modifica", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true, advanceTimeDelta: 1 });
+    const b = await mounted();
+    b.engine.previewZoom(140);
+    b.engine.setReadOnly(true);
+    expect(b.engine.zoomPercent()).toBe(100);
+    const before = b.left();
+    expect(b.wheel(-120).defaultPrevented).toBe(true);
+    expect(b.engine.zoomPercent()).toBeGreaterThan(100);
+    expect(b.left()).toBeGreaterThan(before);
+    await vi.advanceTimersByTimeAsync(ZOOM_QUIET_MS * 3);
+    expect(b.zooms()).toEqual([]);
+    expect(b.engine.zoomPercent()).toBeGreaterThan(100);
+    b.engine.setReadOnly(false);
+    expect(b.engine.zoomPercent()).toBe(100);
+    await vi.advanceTimersByTimeAsync(ZOOM_QUIET_MS * 3);
+    expect(b.zooms()).toEqual([]);
+    b.engine.destroy();
+  });
+
+  it("dove lo zoom non c'è la rotella non zooma", async () => {
     const card = await mounted({ drop: ["view.zoom"] });
     expect(card.wheel(-120).defaultPrevented).toBe(false);
     expect(card.engine.zoomPercent()).toBe(100);

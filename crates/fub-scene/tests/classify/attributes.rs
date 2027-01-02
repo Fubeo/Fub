@@ -123,6 +123,9 @@ fn style_says_only_the_blend_and_on_a_container_the_isolation() {
         r#"<g style="isolation: isolate"></g>"#,
         r#"<g style="mix-blend-mode: difference; isolation: isolate"></g>"#,
         r#"<a href="Note.md" style="isolation: auto"></a>"#,
+        r#"<g style="opacity: 0.5"></g>"#,
+        r#"<g style="display:none"></g>"#,
+        r#"<a href="Note.md" style="opacity:.5;display:inline;isolation:isolate"></a>"#,
     ] {
         assert!(first(body).is_some(), "{body}");
     }
@@ -135,8 +138,30 @@ fn style_says_only_the_blend_and_on_a_container_the_isolation() {
         r#"<rect width="1" height="1" style="mix-blend-mode: plus-lighter"/>"#,
         r#"<rect width="1" height="1" style="mix-blend-mode: multiply; opacity: 0.5"/>"#,
         r#"<text><tspan style="mix-blend-mode: multiply">a</tspan></text>"#,
+        // Opacità e `display` li dice così soltanto un contenitore.
+        r#"<g style="visibility: hidden"></g>"#,
+        r#"<g style="opacity: 50%"></g>"#,
+        r#"<g style="opacity: 0.5 !important"></g>"#,
+        r#"<g style="opacity: 0.5; filter: blur(2px)"></g>"#,
+        r#"<path d="M0 0" style="display: none"/>"#,
     ] {
         assert_eq!(first(body), None, "{body}");
+    }
+}
+
+#[test]
+fn a_group_is_hidden_as_its_style_says() {
+    for (attributes, hidden) in [
+        (r#"style="display:none""#, true),
+        (r#"display="inline" style="display:none""#, true),
+        (r#"display="none" style="display:inline""#, false),
+        (r#"display="none" style="opacity:0.5""#, true),
+    ] {
+        let scene = load(&doc(&format!(r#"<g {attributes}></g>"#)));
+        assert_eq!(at(&scene, &[0]).unwrap().hidden, hidden, "{attributes}");
+        let scene = load(&doc(&format!(r#"<g fub:layer="L" {attributes}></g>"#)));
+        let layer = at(&scene, &[0]).unwrap().layer.as_ref().unwrap();
+        assert_eq!(layer.hidden, hidden, "{attributes}");
     }
 }
 

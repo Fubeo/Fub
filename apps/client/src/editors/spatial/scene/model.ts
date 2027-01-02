@@ -44,7 +44,6 @@ import { SourceText, type Span } from "./text";
 import {
   isSpace,
   NS_NONE,
-  NS_SVG,
   parseXml,
   SVG_NS,
   valueOf,
@@ -1086,9 +1085,4 @@ export function deriveItems(model: DocumentModel, source: SourceText, memo: Scen
   }
   flush(pending, null);
   return items;
-}
-
-/// Vero se `element`, letto, è nel namespace SVG.
-export function isSvgNode(element: ElementNode): boolean {
-  return element.ns === NS_SVG;
 }

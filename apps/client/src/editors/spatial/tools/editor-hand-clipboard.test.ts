@@ -540,6 +540,21 @@ describe("gli appunti", () => {
     expect(banco.editor.engine.text).toBe(SOURCE);
   });
 
+  it("incollare con uno strumento del motore che disegna torna alla Selezione", async () => {
+    mount(SOURCE, { workspace: "full" });
+    size(1000, 500);
+    banco.editor.select([ID]);
+    const svg = copied();
+    banco.editor.setTool("select");
+    banco.editor.setEngineTool("rectangle");
+    expect(banco.editor.engineTool).toBe("rectangle");
+    clip("paste", holding(svg));
+    await settle();
+    expect(banco.editor.selection).toHaveLength(1);
+    expect(banco.editor.engineTool).not.toBe("rectangle");
+    expect(banco.editor.tool).toBe("select");
+  });
+
   it("senza il cursore va al centro della vista; Ctrl+Maiusc+V nello stesso punto", async () => {
     mount();
     size(1000, 500);
@@ -701,6 +716,67 @@ describe("gli appunti", () => {
     expect(document.activeElement).toBe(surface());
     expect(banco.changes).toEqual([]);
     expect(banco.editor.engine.text).toBe(SOURCE);
+  });
+
+  it("Esc ferma anche le immagini lasciate insieme agli SVG", async () => {
+    // Se le immagini entrassero lo stesso, il disegno direbbe che non si leggono.
+    mount(SOURCE, { workspace: "simple" });
+    const picture = new File([new Uint8Array([1])], "foto.png", { type: "image/png" });
+    drop([new File([heavy(256)], "Grande.svg", { type: "image/svg+xml" }), picture], 150, 120);
+    for (let i = 0; i < 50 && bar().hidden; i++) await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(bar().hidden).toBe(false);
+    key("Escape");
+    await settle();
+    expect(spoken()).toBe("Incolla interrotto: il disegno non è cambiato.");
+    expect(banco.changes).toEqual([]);
+    expect(banco.editor.engine.text).toBe(SOURCE);
+  });
+
+  it("ciò che si è lasciato su un disegno non entra in quello aperto intanto", async () => {
+    mount(SOURCE, { workspace: "simple" });
+    const other = SOURCE.replace('id="o1a2b3c4d"', 'id="o9a9b9c9d"');
+    const picture = new File([new Uint8Array([1])], "foto.png", { type: "image/png" });
+    // Mentre si leggono i file, prima che l'incolla cominci.
+    drop([new File([heavy(4)], "Logo.svg", { type: "image/svg+xml" }), picture], 150, 120);
+    banco.editor.load(SceneEngine.open(other));
+    await settle();
+    expect(banco.changes).toEqual([]);
+    expect(banco.editor.engine.text).toBe(other);
+    // Con l'incolla già a metà: neanche le immagini che lo seguono.
+    const said = spoken();
+    drop([new File([heavy(256)], "Grande.svg", { type: "image/svg+xml" }), picture], 150, 120);
+    for (let i = 0; i < 50 && bar().hidden; i++) await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(bar().hidden).toBe(false);
+    const reading = spoken();
+    expect(reading).not.toBe(said);
+    banco.editor.load(SceneEngine.open(SOURCE));
+    await settle();
+    expect(spoken()).toBe(reading);
+    expect(banco.changes).toEqual([]);
+    expect(banco.editor.engine.text).toBe(SOURCE);
+  });
+
+  it("Esc su un incolla da Excalidraw dice che è interrotto, non che cosa sarebbe cambiato", async () => {
+    mount(SOURCE, { workspace: "simple" });
+    const look = {
+      angle: 0, strokeColor: "#1e1e1e", backgroundColor: "transparent", fillStyle: "hachure", strokeWidth: 2, strokeStyle: "solid",
+      roughness: 1, opacity: 100, groupIds: [], roundness: null, isDeleted: false, locked: false, link: null, boundElements: null,
+    };
+    // Il tratto a schizzo si direbbe; il testo lungo fa vedere la barra.
+    const elements = [
+      { type: "rectangle", id: "r", x: 0, y: 0, width: 100, height: 50, ...look },
+      ...Array.from({ length: 40 }, (_, i) => ({
+        type: "text", id: `t${i}`, x: 0, y: i * 30, width: 100, height: 25, ...look, text: "x".repeat(32768), originalText: "x".repeat(32768),
+        fontSize: 20, fontFamily: 1, textAlign: "left", verticalAlign: "top", containerId: null, lineHeight: 1.25,
+      })),
+    ];
+    clip("paste", holding(JSON.stringify({ type: "excalidraw/clipboard", elements, files: {} })));
+    for (let i = 0; i < 2000 && bar().hidden; i++) await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(bar().hidden).toBe(false);
+    key("Escape");
+    await settle();
+    expect(spoken()).toBe("Incolla interrotto: il disegno non è cambiato.");
+    expect(banco.changes).toEqual([]);
   });
 
   it("dal menu: copia col comando del browser, incolla dagli appunti che legge; dove non può lo dice", async () => {

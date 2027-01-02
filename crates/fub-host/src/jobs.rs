@@ -87,12 +87,20 @@ use fub_kernel::workspace::{
     PreparedPluginDataIo,
 };
 use fub_kernel::{
-    authorize_query, filter_query_result, IndexBatchStep, PreparedReadOnlyCommand, ReadOnly,
-    RenameRecoveryPosition, Workspace,
+    authorize_query, filter_query_result, IndexBatchStep, KernelError, PreparedReadOnlyCommand,
+    ReadOnly, RenameRecoveryPosition, Workspace,
 };
 
 mod porte_host;
 mod porte_vault;
+
+/// Com'è andato il recupero delle rinomine interrotte.
+pub(crate) struct RenameRecovery {
+    /// Ciò che un'altra apertura può ancora completare: l'intent resta.
+    pub failures: Vec<PluginError>,
+    /// Una riga per ogni nota i cui link non si aggiornano più.
+    pub stale_links: Vec<String>,
+}
 
 /// L'[`HostApi`] di un job: intestato a un plugin, servito da un workspace
 /// condiviso, **senza tenerlo**.
@@ -158,6 +166,11 @@ pub struct JobHost {
     /// non ci finiscono: la loro ricorsione la rifiuta la pila condivisa, che
     /// col turno è di chi la usa.
     chain: Vec<String>,
+    /// La lingua in cui questo host dice di no. Si prende quando l'host nasce
+    /// e non al momento del rifiuto: chi aspetta il turno si accorge
+    /// dell'annullamento tenendo il registro delle attese, e da lì il
+    /// workspace non si può chiedere.
+    locale: Arc<Locale>,
 }
 
 impl JobHost {
@@ -177,7 +190,14 @@ impl JobHost {
             cancelled: Arc::new(AtomicBool::new(false)),
             outer_stops: Vec::new(),
             chain: Vec::new(),
+            locale: Arc::new(Locale::default()),
         }
+    }
+
+    /// La lingua dei rifiuti di questo host e di quelli che ne nascono.
+    pub(crate) fn speaking(mut self, locale: Locale) -> Self {
+        self.locale = Arc::new(locale);
+        self
     }
 
     /// Usa `mode` per le capacità annidate. I job normali restano `Apply`;
@@ -228,6 +248,7 @@ impl JobHost {
             cancelled: Arc::clone(&self.cancelled),
             outer_stops: self.outer_stops.clone(),
             chain: self.chain.clone(),
+            locale: Arc::clone(&self.locale),
         }
     }
 
@@ -266,7 +287,9 @@ impl JobHost {
     }
 
     fn cancelled_error(&self) -> PluginError {
-        PluginError::Cancelled(format!("the job of `{}` has been cancelled", self.plugin).into())
+        let mut error = PluginError::Cancelled(Text::key("host.job.cancelled"));
+        crate::job_phrases::speak_core(&self.locale, &mut error);
+        error
     }
 
     /// Il turno di scrittura per **un job**, cioè per chi sta dentro il codice di
@@ -524,13 +547,18 @@ impl JobHost {
 
     /// Completa gli intent di rinomina rimasti da un'interruzione, senza
     /// tenere `Custody<Workspace>` durante I/O o riscritture provider-owned.
-    pub(crate) fn recover_explicit_renames(&mut self) -> Result<Vec<PluginError>, PluginError> {
+    ///
+    /// Un backlink cambiato dopo l'interruzione non si riscrive più, né ora né
+    /// alla prossima apertura: si dice una volta e l'intent si chiude. Resta
+    /// aperto soltanto ciò che un altro tentativo può completare.
+    pub(crate) fn recover_explicit_renames(&mut self) -> Result<RenameRecovery, PluginError> {
         let scan = self.workspace.read()?.prepare_rename_recovery_scan();
         let (pending, scan_failures) = scan.invoke().map_err(PluginError::from)?.into_parts();
         let mut failures = scan_failures
             .into_iter()
             .map(PluginError::from)
             .collect::<Vec<_>>();
+        let mut stale_links = Vec::new();
         for recovery in pending {
             let position = match recovery.classify() {
                 Ok(position) => position,
@@ -540,7 +568,7 @@ impl JobHost {
                 }
             };
             match position {
-                RenameRecoveryPosition::Cancelled => {
+                RenameRecoveryPosition::Cancelled | RenameRecoveryPosition::Gone => {
                     if let Err(error) = recovery.clear() {
                         failures.push(PluginError::from(error));
                     }
@@ -561,36 +589,43 @@ impl JobHost {
                     let from = recovery.from().clone();
                     let to = recovery.to().clone();
                     // `persist` riconosce lo stesso record: il retry non apre mai
-                    // una finestra senza intent fra due avvii.
-                    if let Err(error) = self.rename_document(&from, &to) {
-                        failures.push(error);
+                    // una finestra senza intent fra due avvii. Con il file
+                    // cambiato il record è un altro, e questo si toglie dopo.
+                    match self.rename_document(&from, &to) {
+                        Ok(()) => {
+                            if let Err(error) = recovery.clear() {
+                                failures.push(PluginError::from(error));
+                            }
+                        }
+                        Err(error) => failures.push(error),
                     }
                 }
                 RenameRecoveryPosition::Destination => {
-                    let mut failure = None;
+                    // Una sorgente che non si riscrive non ferma le altre.
+                    let mut retry = false;
                     for rewrite in recovery.rewrites() {
                         let source = rewrite.source();
                         let current = match self.document_revision(source) {
                             Ok(current) => current,
+                            // Cancellata nel frattempo: non ha più link.
+                            Err(PluginError::NotFound(_)) => continue,
                             Err(error) => {
-                                failure = Some(error);
-                                break;
+                                failures.push(error);
+                                retry = true;
+                                continue;
                             }
                         };
                         if &current == rewrite.result() {
                             continue;
                         }
                         if current != rewrite.request().base {
-                            failure = Some(PluginError::Conflict(
-                                format!(
-                                    "{} è cambiato durante il recupero della rinomina {} → {}",
-                                    source,
-                                    recovery.from(),
-                                    recovery.to()
-                                )
-                                .into(),
+                            stale_links.push(format!(
+                                "{source} è cambiato dopo la rinomina interrotta {} → {}: \
+                                 i suoi collegamenti possono avere ancora il nome vecchio",
+                                recovery.from(),
+                                recovery.to()
                             ));
-                            break;
+                            continue;
                         }
                         if let Err(error) =
                             self.apply_edit_detached_inner(source, rewrite.request().clone())
@@ -601,16 +636,16 @@ impl JobHost {
                             match self.document_revision(source) {
                                 Ok(after) if &after == rewrite.result() => {}
                                 _ => {
-                                    failure = Some(error);
-                                    break;
+                                    failures.push(error);
+                                    retry = true;
                                 }
                             }
                         }
                     }
-                    if let Some(error) = failure {
-                        failures.push(error);
-                    } else if let Err(error) = recovery.clear() {
-                        failures.push(PluginError::from(error));
+                    if !retry {
+                        if let Err(error) = recovery.clear() {
+                            failures.push(PluginError::from(error));
+                        }
                     }
                 }
                 RenameRecoveryPosition::Conflict(message) => {
@@ -618,7 +653,10 @@ impl JobHost {
                 }
             }
         }
-        Ok(failures)
+        Ok(RenameRecovery {
+            failures,
+            stale_links,
+        })
     }
 
     /// Una lettura: prestito **condiviso**, e N job che leggono non si aspettano
@@ -701,9 +739,24 @@ pub(crate) fn with_event_drain<R>(
     Ok(result)
 }
 
+/// Appende le righe dell'anagrafe accodate da una rinomina, **fuori** dal
+/// prestito esclusivo (IMP-1805).
+pub(crate) fn append_entry_rows(workspace: &Custody<Workspace>) -> Result<(), PluginError> {
+    let rows = workspace.read()?.pending_entry_rows();
+    if let Some(rows) = rows {
+        rows.append();
+    }
+    Ok(())
+}
+
 /// Drena gli handler un notice alla volta, lasciando il workspace libero
 /// durante entrambe le callback esterne (`subscribed` e `handle`).
+///
+/// Prima degli eventi vanno al file le righe dell'anagrafe che la rinomina
+/// appena finita ha accodato: ogni rinomina dell'host passa di qui, e la
+/// prossima non deve spostare i suoi dati prima che ci siano.
 pub(crate) fn drain_events(workspace: &Custody<Workspace>) -> Result<(), PluginError> {
+    append_entry_rows(workspace)?;
     let mut drain = EventDrain::new();
     loop {
         let prepared = {
@@ -797,7 +850,19 @@ pub(crate) fn run_detached_rebuild_index(
             let prepared_scan = {
                 let ws = workspace.read()?;
                 ws.prepare_scan_vault().map_err(|error| {
-                    PluginError::Internal(format!("l'indice non si è rifatto: {error}").into())
+                    // Sparita la cartella intera, controllare un file non serve.
+                    let gone = matches!(&error, KernelError::Io { path, source }
+                        if path == ws.root() && source.kind() == std::io::ErrorKind::NotFound);
+                    let mut error = PluginError::Internal(Text::message(
+                        if gone {
+                            "host.job.vault_folder_gone"
+                        } else {
+                            "host.job.index_not_rebuilt"
+                        },
+                        vec![Arg::text("reason", error.to_string())],
+                    ));
+                    crate::job_phrases::speak_core(&ws.locale(), &mut error);
+                    error
                 })?
             };
             let completed_scan = prepared_scan.invoke();

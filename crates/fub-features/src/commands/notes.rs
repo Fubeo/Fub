@@ -103,17 +103,16 @@ pub(super) fn notes_create(
         _ => name.to_string(),
     };
     let id = match requested {
-        Some(name) => DocId::new(crate::formats::with_extension(
-            host,
-            &placed(name),
-            &extension,
+        // Il nome che la nota avrà sul disco: il kernel lo scrive normalizzato,
+        // e chi riceve l'esito deve poterla riaprire con quello.
+        Some(name) => DocId::new(fub_abi::rules::path_policy::normalized(
+            &crate::formats::with_extension(host, &placed(name), &extension),
         )),
         // Il nome libero lo chiede all'host: la convenzione D3 è una sola, e
         // sta nel vault che è l'unico a sapere cosa è occupato.
-        None => host.free_name(&DocId::new(placed(&format!(
-            "{}.{extension}",
-            untitled(host)
-        )))),
+        None => host.free_name(&DocId::new(fub_abi::rules::path_policy::normalized(
+            &placed(&format!("{}.{extension}", untitled(host))),
+        ))),
     };
     // Le proprietà iniziali sono un frontmatter: davanti a un `.base` o a un
     // canvas corromperebbero il file che nasce.
@@ -242,9 +241,10 @@ pub(super) fn notes_rename(
     // non porta più qui; si riscrivono dopo, col nome nuovo (IMP-2805).
     let found = super::relink::property_links_to(&*host, std::slice::from_ref(&doc))?;
     let report = host.rename_document_reporting(&doc, &to)?;
-    let (property_links, failures) =
-        super::relink::rewrite_property_links_counted(host, &found, &[(doc.clone(), to.clone())]);
-    let renamed = renamed_effect(&doc, &to, report, property_links);
+    let relinked =
+        super::relink::rewrite_property_links(host, &found, &[(doc.clone(), to.clone())]);
+    let failures = relinked.failures;
+    let renamed = renamed_effect(&doc, &to, report, relinked.links);
     // L'inverso di una rinomina è **la rinomina all'incontrario**, e con essa
     // torna indietro gratis anche tutto ciò che la rinomina si era portata
     // dietro: i wikilink riscritti nelle sorgenti, l'organizzazione, lo stato
@@ -288,7 +288,7 @@ pub(super) fn notes_rename(
         vec![
             Arg::text(A_DOC, doc.as_str()),
             Arg::text(A_TO, to.as_str()),
-            Arg::text(A_FAILED, why(&failures)),
+            Arg::text(A_FAILED, why(host, &failures)),
         ],
     );
     let done = attempted.saturating_sub(failures.len());
@@ -470,7 +470,24 @@ pub(super) fn notes_subpage(
             ),
             None => one(P_CREATE, A_DOC, child.as_str()),
         };
-        return Ok(plan(summary, docs));
+        let mut outcome = plan(summary, docs);
+        // Lo spostamento riscrive i link verso la nota: la prova annidata, a
+        // cui l'host propaga il modo, dice in quali documenti.
+        if let Some(page) = &moved {
+            let args = serde_json::json!({ "doc": doc.as_str(), "to": page.as_str() });
+            let renamed = host.run_command(NOTES_RENAME, args)?.effect;
+            if let (CommandEffect::Plan(plan), CommandEffect::Plan(renamed)) =
+                (&mut outcome.effect, renamed)
+            {
+                for doc in renamed.docs {
+                    if !plan.docs.contains(&doc) {
+                        plan.docs.push(doc);
+                    }
+                }
+                plan.edits.extend(renamed.edits);
+            }
+        }
+        return Ok(outcome);
     }
 
     if let Some(page) = &moved {
@@ -558,7 +575,9 @@ pub(super) fn trash_restore(
             .into_iter()
             .find(|and| and.id == entry)
             .ok_or_else(|| PluginError::BadArgs(one(AND_NOT_IN_TRASH, A_ENTRY, entry.as_str())))?;
-        let target = to.unwrap_or(entry.original);
+        // Il ripristino altrove toglie la nota anche dal posto d'origine, che
+        // il cestino le tiene: il piano nomina tutti e due, la meta per prima.
+        let target = to.unwrap_or_else(|| entry.original.clone());
         let summary = Text::message(
             P_RESTORE,
             vec![
@@ -566,7 +585,7 @@ pub(super) fn trash_restore(
                 Arg::text(A_DOC, target.as_str()),
             ],
         );
-        return Ok(plan(summary, vec![target]));
+        return Ok(plan(summary, vec![target, entry.original]));
     }
 
     let target = host.restore_document(&entry, to)?;
@@ -628,7 +647,7 @@ pub(super) fn vault_undo(
                 what,
                 Arg::int(A_DONE, replay.done as i64),
                 Arg::int(A_ATTEMPTED, replay.attempted as i64),
-                Arg::text(A_FAILED, why(&replay.failures)),
+                Arg::text(A_FAILED, why(host, &replay.failures)),
             ],
         ),
         (None, Some(operation)) => Text::message(
@@ -653,29 +672,10 @@ pub(super) fn vault_undo(
 /// [`PermissionDenied`](PluginError::PermissionDenied) resta un permesso negato
 /// invece di appiattirsi in una stringa, e chi mostra l'esito può dire
 /// «l'amministratore l'ha bloccata» invece di «qualcosa è andato storto».
-pub(super) fn skipped_key(key: &str, mut and: PluginError) -> Failure {
-    let within = and.message().to_string();
-    *and.message_mut() = format!("`{key}` ({within})").into();
-    Failure::other(and)
-}
-
-/// I perché dei guasti, in una riga: `«nota.md» (il documento è cambiato…)`.
-///
-/// Restano in italiano come le ragioni dell'import delle impostazioni, e per la
-/// stessa ragione scritta lì: metà di queste frasi vengono dal kernel, che
-/// scrive italiano cablato, e tradurre l'altra metà lascerebbe un messaggio
-/// mezzo in una lingua e mezzo nell'altra. Ciò che *è* traducibile viaggia
-/// intanto come dato, in [`CommandOutcome::partial`], dove chi disegna lo trova
-/// intero.
-pub(super) fn why(failures: &[Failure]) -> String {
-    failures
-        .iter()
-        .map(|g| match &g.subject {
-            Some(doc) => format!("«{doc}» ({})", g.error),
-            None => g.error.to_string(),
-        })
-        .collect::<Vec<_>>()
-        .join("; ")
+pub(super) fn skipped_key(host: &dyn HostApi, key: &str, mut error: PluginError) -> Failure {
+    let within = crate::refusal::reason(&error, &catalog(), host);
+    *error.message_mut() = format!("`{key}` ({within})").into();
+    Failure::other(error)
 }
 
 pub(super) fn trash_empty(
@@ -683,7 +683,7 @@ pub(super) fn trash_empty(
     host: &mut dyn HostApi,
 ) -> Result<CommandOutcome, PluginError> {
     if mode.is_dry_run() {
-        let entries = host.list_trash()?;
+        let entries = host.list_emptiable_trash()?;
         return Ok(plan(
             count_text(P_EMPTY_TRASH, entries.len()),
             entries.into_iter().map(|and| and.id).collect(),
@@ -691,8 +691,168 @@ pub(super) fn trash_empty(
     }
 
     let count = host.empty_trash()?;
-    Ok(CommandOutcome::notify(count_text(
-        D_EMPTY_TRASH,
-        count as usize,
+    // Ciò che resta è di chi Fub non ha visto cestinare: lo si dice, invece di
+    // chiamare «svuotato» un cestino che non lo è. Se non si sa contare, la
+    // distruzione è comunque avvenuta e il conto si tace.
+    let kept = host.list_trash().map_or(0, |entries| entries.len());
+    if kept == 0 {
+        return Ok(CommandOutcome::notify(count_text(
+            D_EMPTY_TRASH,
+            count as usize,
+        )));
+    }
+    Ok(CommandOutcome::notify(Text::message(
+        D_EMPTY_TRASH_KEPT,
+        vec![
+            Arg::int(A_COUNT, count as i64),
+            Arg::int(A_KEPT, kept as i64),
+        ],
     )))
+}
+
+/// Le stringhe di ciò che svuotare il cestino lascia dov'è.
+pub(super) fn catalog_it(catalog: StringCatalog) -> StringCatalog {
+    catalog
+        .with(
+        D_EMPTY_TRASH_KEPT,
+        "Voci cancellate per sempre: {count} · Restano: {kept}, che Fub non ha cestinato \
+             o che stanno ancora arrivando",
+    )
+        .with(
+            E_ARCHIVE_CHANGED,
+            "«{doc}», o il suo posto «{to}», è cambiata dopo la richiesta: controllala e archiviala di nuovo",
+        )
+        .with(
+            E_ARCHIVE_TWICE,
+            "è scelta due volte: lasciala una volta sola e riprova",
+        )
+        .with(
+            E_ARCHIVE_ALREADY,
+            "è già in quella cartella: toglila dalla scelta e riprova",
+        )
+        .with(
+            E_ARCHIVE_SAME_NAME,
+            "più note finirebbero in «{to}»: rinominane una, o archiviale in cartelle diverse",
+        )
+        .with(
+            E_SETTING_REFUSED,
+            "`{key}` non si può impostare così: {reason}.",
+        )
+        .with(
+            E_SETTING_UNKNOWN,
+            "qui questa impostazione non c'è: forse è di un componente spento o di un'altra versione di Fub",
+        )
+        .with(
+            E_SETTING_PROTECTED,
+            "la cambia solo la persona, dalle impostazioni",
+        )
+        .with(
+            E_SETTING_UNREADABLE,
+            "il valore non si legge: serve un testo, un numero, un sì o no, o un elenco di testi",
+        )
+        .with(
+            E_SETTING_KIND,
+            "il valore non è del tipo che questa impostazione vuole: guardala nelle impostazioni",
+        )
+        .with(
+            E_SETTING_RANGE,
+            "il valore deve stare fra {min} e {max}",
+        )
+        .with(
+            E_SETTING_MIN,
+            "il valore deve essere almeno {min}",
+        )
+        .with(
+            E_SETTING_MAX,
+            "il valore deve essere al massimo {max}",
+        )
+        .with(
+            E_SETTING_CHOICE,
+            "il valore deve essere uno fra: {choices}",
+        )
+        .with(
+            E_LINKS_LEFT,
+            "si è spostata, ma qualche collegamento porta ancora il nome di prima: cercalo e correggilo",
+        )
+        .with(
+            E_LINKS_LEFT_IN,
+            "si è spostata, ma i collegamenti di {docs} portano ancora il nome di prima: correggili lì",
+        )
+        .with(
+            E_FOLDER_KEPT,
+            "«{folder}» (contiene file che il vault non mostra, ed è rimasta)",
+        )
+}
+
+pub(super) fn catalog_en(catalog: StringCatalog) -> StringCatalog {
+    catalog
+        .with(
+        D_EMPTY_TRASH_KEPT,
+        "Entries deleted for good: {count} · Left: {kept}, which Fub did not trash or \
+             which are still arriving",
+    )
+        .with(
+            E_ARCHIVE_CHANGED,
+            "“{doc}”, or its place “{to}”, changed after the request: check it and archive it again",
+        )
+        .with(
+            E_ARCHIVE_TWICE,
+            "it is chosen twice: keep it once and try again",
+        )
+        .with(
+            E_ARCHIVE_ALREADY,
+            "it is already in that folder: take it out of the choice and try again",
+        )
+        .with(
+            E_ARCHIVE_SAME_NAME,
+            "more than one note would end up in “{to}”: rename one of them, or archive them in different folders",
+        )
+        .with(
+            E_SETTING_REFUSED,
+            "`{key}` cannot be set this way: {reason}.",
+        )
+        .with(
+            E_SETTING_UNKNOWN,
+            "this setting does not exist here: it may belong to a plugin that is off or to another version of Fub",
+        )
+        .with(
+            E_SETTING_PROTECTED,
+            "only the person can change it, from the settings",
+        )
+        .with(
+            E_SETTING_UNREADABLE,
+            "the value cannot be read: it takes a text, a number, a yes or no, or a list of texts",
+        )
+        .with(
+            E_SETTING_KIND,
+            "the value is not of the type this setting takes: look at it in the settings",
+        )
+        .with(
+            E_SETTING_RANGE,
+            "the value must be between {min} and {max}",
+        )
+        .with(
+            E_SETTING_MIN,
+            "the value must be at least {min}",
+        )
+        .with(
+            E_SETTING_MAX,
+            "the value must be at most {max}",
+        )
+        .with(
+            E_SETTING_CHOICE,
+            "the value must be one of: {choices}",
+        )
+        .with(
+            E_LINKS_LEFT,
+            "it moved, but some links still have the old name: look for them and fix them",
+        )
+        .with(
+            E_LINKS_LEFT_IN,
+            "it moved, but the links in {docs} still have the old name: fix them there",
+        )
+        .with(
+            E_FOLDER_KEPT,
+            "“{folder}” (it holds files the vault does not show, and it stayed)",
+        )
 }

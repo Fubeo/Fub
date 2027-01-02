@@ -48,7 +48,18 @@ leggono con la sintassi `fub:comments` accesa, la stessa dei commenti
   nome», col pallino grigio. Esc chiude, e il fuoco torna dove stava.
 - Se la nota cambia mentre la discussione è aperta, la discussione segue il
   suo passo; se il commento non c'è più (cancellato, o cambiato sul disco),
-  si chiude e un avviso lo dice.
+  un avviso lo dice e la discussione si chiude. Con una risposta scritta e non
+  inviata resta aperta, così il testo si può copiare; un commento o una
+  risposta che non si possono scrivere restano nel loro campo.
+- Una risposta non inviata non va persa se si apre un'altra discussione, si
+  chiude questa o si usa «Risolvi» o «Elimina»: riaprendo la discussione (dopo
+  «Annulla», se era risolta o eliminata) torna nel suo campo, anche se la nota
+  è diventata di sola lettura. Torna alla sua discussione anche se nel frattempo
+  ne è cambiato il primo messaggio; se Fub non può dire quale sia (la sua è
+  stata tolta e ce n'è una uguale), resta in un riquadro senza commento, da
+  copiare. Esc nel campo la lascia; Esc da un pulsante o dalla nota chiude
+  soltanto il riquadro. Finché c'è, chiudere la nota, il vault o Fub si ferma
+  come con un campo aperto, e la riporta davanti.
 
 ## Scrivere un commento
 
@@ -57,10 +68,14 @@ leggono con la sintassi `fub:comments` accesa, la stessa dei commenti
   formato e i menu, e il comando «Commenta la selezione» del lanciatore
   (`shell.comment.selection`, senza accordo suo). Si apre il primo
   messaggio, con la citazione e, in fondo, ciò che finirà nel file
-  (`{==…==}{>>…<<}`). Senza selezione il commento va sul punto del cursore.
+  (`{==…==}{>>…<<}`). Senza selezione si commenta tutto il testo del blocco
+  col cursore.
   Ctrl Invio o «Commenta» lo scrivono, e l'avviso «Commento scritto nel
   testo» mostra il pezzo di Markdown scritto (il messaggio lungo si accorcia).
-  Un clic fuori dal campo lo chiude senza scrivere, come Esc.
+  Esc lo chiude senza scrivere (fuori dal campo, con del testo, torna prima nel
+  campo), e un clic fuori fa lo stesso se è vuoto. Un
+  testo cominciato resta aperto con un avviso, anche quando si apre un'altra
+  discussione o si comincia un altro commento.
 - Una selezione su più blocchi diventa un commento sul primo blocco, e il
   primo messaggio lo dice. Nel codice e nelle formule un commento non sta: va
   su un punto, subito dopo il blocco, e il primo messaggio lo dice.
@@ -81,10 +96,13 @@ leggono con la sintassi `fub:comments` accesa, la stessa dei commenti
 
 - **Risolvi** toglie i segni (il passo resta testo della nota) e archivia la
   discussione in fondo alla nota, in commenti `%%` che la Scrittura e la
-  Lettura non mostrano: il formato è in
+  Lettura non mostrano. Un blocco lasciato aperto in fondo alla nota, come un
+  codice senza la riga che lo chiude, si chiude prima, e così per un commento
+  scritto dopo quel blocco. Il formato è in
   [Convenzioni delle note](../reference/note-conventions.md#larchivio-dei-risolti).
   In Scrittura l'archivio torna a vista quando il cursore ci entra; in
-  Sorgente si vede sempre.
+  Sorgente si vede sempre. Un archivio d'esempio dentro un blocco di codice è
+  testo: non si legge, non si nasconde e «Svuota i risolti» non lo tocca.
 - **Elimina** toglie tutto: segni e messaggi.
 - **Link** copia un link al punto del commento, `[[Nota#^id]]`: porta al
   blocco che contiene il commento. Se il blocco non ha ancora un id, Fub lo
@@ -105,8 +123,9 @@ Nell'ispettore, accanto agli altri pannelli della nota. Elenca prima i
 commenti aperti, in ordine di testo, con la citazione, chi e quando, il primo
 messaggio e il numero delle risposte; poi «Risolti», le discussioni
 dell'archivio, con la citazione e il numero dei messaggi. Un clic (o Invio)
-su un aperto porta al passo e apre la discussione. «Svuota i risolti»
-toglie l'archivio, ed è un passo d'annullamento. Il pannello legge il testo
+su un aperto porta al passo e apre la discussione; chiusa con Esc, il fuoco
+torna alla scheda. «Svuota i risolti» toglie l'archivio, ed è un passo
+d'annullamento: il fuoco torna nel testo. Il pannello legge il testo
 della nota che si sta scrivendo, senza passare dal kernel, e si aggiorna poco
 dopo l'ultima battuta.
 
@@ -161,6 +180,9 @@ dopo l'ultima battuta.
   finestra perde il focus o si nasconde e quando gli appunti hanno un altro
   testo, così un commento non si attacca mai a un testo copiato da un'altra
   app.
+- Taglia del tasto destro toglie il testo che ha messo negli appunti, anche se
+  mentre si scrivevano si è scelto altro; se in quel momento la nota è
+  cambiata non toglie niente.
 - Un taglio mostra un avviso solo, quello del taglio; Canc e Backspace quello
   del commento tolto.
 - L'HTML che va verso altre app è quello della Lettura: niente segni, niente
@@ -187,7 +209,8 @@ Il segno, la discussione e il pannello stanno in `comments/`: `model.ts`
 (leggere le discussioni, la firma, dove va un commento nuovo), `resolve.ts`
 (Risolvi, Elimina, l'archivio), `margin.ts` (il margine, il segno nel testo,
 l'archivio nascosto), `thread.ts` (il riquadro della discussione e del primo
-messaggio), `discussions.ts` (i gesti, l'annullamento, gli avvisi; i testi
+messaggio), `spot.ts` (il posto di una discussione nel testo che cambia),
+`discussions.ts` (i gesti, l'annullamento, gli avvisi; i testi
 degli avvisi in `notice.ts`), `link.ts` (il link al commento), `count.ts` (il
 numero per la riga dei dati),
 `inspector.ts` (il pannello) e `author.ts` (la firma dalle impostazioni);
@@ -207,8 +230,7 @@ la discussione e il pannello in `theme/scrittoio/skin/document-meta.css`, compon
 - Con modifiche non ancora salvate la riga «Selezione» del pannello delle
   statistiche toglie solo i commenti che il file salvato ha già: un commento
   appena scritto si conta coi suoi segni fino al salvataggio.
-- In Lettura un commento su un punto non ha segno: si apre dal pannello.
-- Una riga che ha la forma dell'archivio dentro un blocco di codice si legge
-  come archivio nel pannello.
+- In Lettura un commento su un punto non ha segno: si apre dal pannello, che
+  porta al blocco dove sta.
 - In Vim `l` e `h` attraversano un segno nascosto un carattere alla volta (una
   coda lunga chiede decine di battute), come gli indirizzi nascosti dei link.

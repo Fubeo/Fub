@@ -13,6 +13,7 @@ import { wikilink } from "../../../../rules/syntax";
 import type { ElementMarks } from "./cursor-elements";
 import { elementsTouching, type FormatElement } from "./format-toggle";
 import { inlineHtmlPartner } from "./render-inline";
+import { ANCHOR_CHAR } from "../../../core/section-anchor";
 
 export const FORMATS: readonly FormatElement[] = ["strong", "em", "strike", "underline", "sup", "sub", "highlight"];
 
@@ -29,7 +30,7 @@ export type Unit = ElementMarks;
 /// Chi dice i tratti nascosti fra `from` e `to` in uno stato: lo dà la Live.
 export type HiddenIn = (state: EditorState, from: number, to: number) => readonly Span[];
 
-const BLOCK_ID = /[ \t]*\^[\p{L}\p{N}_-]+[ \t]*$/u;
+const BLOCK_ID = new RegExp(`[ \\t]*\\^${ANCHOR_CHAR}+[ \\t]*$`, "u");
 const LEADING = new Set(["HeaderMark", "QuoteMark"]);
 
 /// Il paragrafo di `pos`, o la sua riga se non è in un paragrafo: un elemento

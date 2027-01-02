@@ -257,6 +257,29 @@ describe("una modale non lascia uscire il fuoco", () => {
     }
   });
 
+  it("ciò che si batte con il fuoco sulla superficie non arriva al testo di sotto", () => {
+    const note = document.createElement("div");
+    note.setAttribute("contenteditable", "true");
+    const modal = document.createElement("div");
+    modal.tabIndex = -1;
+    const field = document.createElement("input");
+    modal.append(field);
+    document.body.append(note, modal);
+    const releaseTrap = trapFocus(modal, () => {});
+    const typed = (target: HTMLElement) => {
+      const event = new InputEvent("beforeinput", { bubbles: true, cancelable: true, inputType: "insertText", data: " " });
+      target.dispatchEvent(event);
+      return !event.defaultPrevented;
+    };
+    modal.focus();
+    expect(typed(note)).toBe(false);
+    expect(typed(field)).toBe(true);
+    releaseTrap();
+    expect(typed(note)).toBe(true);
+    note.remove();
+    modal.remove();
+  });
+
   it("con `moveFocus: false` il fuoco lo mette il chiamante, una volta sola", () => {
     document.body.innerHTML = `
       <button id="fuori">Apri</button>
@@ -321,6 +344,21 @@ describe("una modale non lascia uscire il fuoco", () => {
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, bubbles: true }));
     expect(document.activeElement?.id).toBe("b");
     releaseTrap();
+  });
+
+  // WebKitGTK passa Maiusc+Tab (`ISO_Left_Tab` per GTK) senza nome, col tasto fisico.
+  it("nemmeno Maiusc+Tab come lo passa WebKitGTK esce dalla modale", () => {
+    document.body.innerHTML = `
+      <button id="fuori">Apri</button>
+      <div id="modale" tabindex="-1"><button id="a">A</button><button id="b">B</button></div>`;
+    const releaseTrap = trapFocus(document.querySelector<HTMLElement>("#modale")!, () => {});
+    try {
+      document.querySelector<HTMLElement>("#a")!.focus();
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Unidentified", code: "Tab", shiftKey: true, bubbles: true }));
+      expect(document.activeElement?.id).toBe("b");
+    } finally {
+      releaseTrap();
+    }
   });
 
   it("salta le tab non selezionate anche agli estremi della trappola", () => {

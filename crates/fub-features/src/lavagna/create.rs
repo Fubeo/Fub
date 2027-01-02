@@ -15,7 +15,8 @@
 //!   c'è ancora: nasce col file); un path resta dov'è;
 //! - il nome si scrive nella forma dei nomi che nascono (NFC, segmenti senza
 //!   spazi ai bordi) e deve passare la regola dei nomi nuovi del contratto
-//!   ([`path_policy::check`] con [`Naming::New`]).
+//!   ([`path_policy::check`](fub_abi::rules::path_policy::check) con
+//!   [`Naming::New`](fub_abi::rules::path_policy::Naming::New)).
 //!
 //! Il testo lo scrive il nucleo: è il sorgente nuovo di una lavagna vuota
 //! (R6 di `docs/reference/canvas-format.md`, rientrato di due spazi e chiuso
@@ -28,18 +29,17 @@
 //! L'annullamento lo manda nel cestino, anche se nel frattempo è cambiato: dal
 //! cestino si ripristina con quello che aveva.
 
-use fub_abi::command::{Args, CommandEffect, CommandOutcome, CommandPlan, InvokeMode, Undo};
+use fub_abi::command::{Args, CommandOutcome, InvokeMode};
 use fub_abi::error::PluginError;
 use fub_abi::model::DocId;
-use fub_abi::rules::folders;
-use fub_abi::rules::path_policy::{self, NameFault, Naming, MAX_SEGMENT_BYTES};
-use fub_abi::text::{Arg, Strings, Text};
+use fub_abi::text::{Arg, Text};
 use fub_abi::traits::HostApi;
 use fub_canvas_core::commit::Core;
 use fub_canvas_core::source::patch_source;
 use fub_canvas_core::Canvas;
 
 use super::*;
+use crate::new_names::{self, one, Refusals, Said};
 
 /// L'id del formato delle lavagne, lo stesso che `apply` confronta: la
 /// feature non dipende dal formato, ne nomina soltanto l'id del contratto.
@@ -48,13 +48,25 @@ const CANVAS_FORMAT: &str = "canvas";
 /// L'estensione delle lavagne, quella che il formato delle lavagne rivendica.
 const EXTENSION: &str = "canvas";
 
-/// L'inverso di «crea» è «cestina», come per una nota e per un disegno. Id
-/// letterale e non import: i moduli di feature non si nominano fra loro.
-const TRASH: &str = "note.trash";
+/// Come si rifiuta il nome di una lavagna.
+pub(super) const REFUSALS: Refusals = Refusals {
+    taken: E_TAKEN,
+    empty: E_NAME_EMPTY,
+    traversal: E_NAME_TRAVERSAL,
+    machine: E_NAME_MACHINE,
+    control: E_NAME_CONTROL,
+    reserved: E_NAME_RESERVED,
+    device: E_NAME_DEVICE,
+    trailing_dot: E_NAME_TRAILING_DOT,
+    hidden: E_NAME_HIDDEN,
+    too_long: E_NAME_TOO_LONG,
+};
 
-/// La lingua del nome libero quando chi crea non ne ha detta una: quella con
-/// cui l'host monta i cataloghi dei bundle ufficiali.
-const FALLBACK_LANGUAGE: &str = "it";
+const SAID: Said = Said {
+    plan: P_CREATE,
+    done: N_CREATED,
+    undo: U_CREATE,
+};
 
 pub(super) fn canvas_create(
     args: Args<'_>,
@@ -63,21 +75,7 @@ pub(super) fn canvas_create(
 ) -> Result<CommandOutcome, PluginError> {
     let doc = target(args.text(NAME), args.text(FOLDER), host)?;
     let source = empty_source(&doc)?;
-    if mode.is_dry_run() {
-        let plan = CommandPlan::of_edits(one(P_CREATE, &doc), Vec::new()).with_doc(doc);
-        return Ok(CommandOutcome::done().with_effect(CommandEffect::Plan(plan)));
-    }
-    // `create_document` e non `write_document`: se nel frattempo qualcuno ha
-    // preso il nome, la lavagna non nasce al posto suo.
-    host.create_document(&doc, &source)?;
-    let undo = Undo::by_command(
-        one(U_CREATE, &doc),
-        TRASH,
-        serde_json::json!({ "doc": doc.as_str() }),
-    );
-    Ok(CommandOutcome::notify(one(N_CREATED, &doc))
-        .undoable(undo)
-        .with_effect(CommandEffect::Navigate { doc }))
+    new_names::create(host, mode, doc, &source, &SAID)
 }
 
 /// Il sorgente di una lavagna vuota, come lo scrive il nucleo per un file
@@ -88,6 +86,16 @@ pub(super) fn empty_source(doc: &DocId) -> Result<String, PluginError> {
     let source = patch_source("", &empty, &empty).map_err(|error| unwritable(doc, &error))?;
     Core::open(source.as_str()).map_err(|error| unwritable(doc, &error))?;
     Ok(source)
+}
+
+/// Il percorso che gli argomenti di `canvas.create` scrivono: un nome semplice
+/// va nella cartella, un nome con una cartella sua ci resta. `None` se il nome
+/// è vuoto. Il percorso non è ancora controllato né ha per forza l'estensione.
+///
+/// È pubblica per chi giudica la cartella prima che il comando parta: il
+/// percorso giudicato è quello che il comando legge.
+pub fn placed(name: &str, folder: Option<&str>) -> Option<String> {
+    new_names::placed(name, &new_names::chosen_folder(folder))
 }
 
 /// La lavagna che nasce dagli argomenti, dopo ogni controllo che si può fare
@@ -106,64 +114,16 @@ fn target(
     if !canvas(&DocId::new(format!("x.{EXTENSION}"))) {
         return Err(PluginError::BadArgs(Text::key(E_NO_FORMAT)));
     }
-    let folder = folder.map(path_policy::from_outside);
-    let folder = folder
-        .as_deref()
-        .map(folders::normalized)
-        .filter(|folder| !folder.is_empty());
-    let placed = |name: &str| match folder {
-        Some(folder) if !name.contains('/') => format!("{folder}/{name}"),
-        _ => name.to_string(),
-    };
-    let name = name
-        .map(path_policy::from_outside)
-        .filter(|name| !name.is_empty());
-    let doc = match name {
-        Some(name) => {
-            let written = placed(&name);
-            // «Idee/» non nomina una lavagna: senza questo controllo
-            // diventerebbe «Idee/.canvas», e il guasto sarebbe il punto in
-            // testa di un nome che nessuno ha scritto.
-            if written
-                .rsplit('/')
-                .next()
-                .is_some_and(|last| last.trim().is_empty())
-            {
-                return Err(bad_name(&written, &NameFault::Empty));
-            }
-            new_name(&crate::formats::with_extension(host, &written, EXTENSION))?
+    let stem = new_names::phrase(host, &catalog(), N_UNTITLED);
+    let folder = new_names::chosen_folder(folder);
+    let named = (stem.as_str(), EXTENSION);
+    new_names::new_file(host, name, &folder, named, &REFUSALS, |doc| {
+        if canvas(doc) {
+            Ok(())
+        } else {
+            Err(PluginError::BadArgs(one(E_NAME_NOT_CANVAS, doc)))
         }
-        None => {
-            let stem = untitled(host);
-            host.free_name(&new_name(&placed(&format!("{stem}.{EXTENSION}")))?)
-        }
-    };
-    if !canvas(&doc) {
-        return Err(PluginError::BadArgs(one(E_NAME_NOT_CANVAS, &doc)));
-    }
-    // Il controllo che `create_document` rifarà, detto prima: il piano non
-    // promette una lavagna che non può nascere. Un nome scelto da `free_name`
-    // lo passa per costruzione; un nome dato può essere di qualcun altro.
-    if host.free_name(&doc) != doc {
-        return Err(PluginError::AlreadyExists(one(E_TAKEN, &doc)));
-    }
-    Ok(doc)
-}
-
-/// Il nome nella forma con cui nasce sul disco, se la regola dei nomi nuovi
-/// lo ammette. È la forma che `create_document` scriverà, quindi il piano e
-/// `Navigate` nominano il file che c'è davvero.
-fn new_name(written: &str) -> Result<DocId, PluginError> {
-    path_policy::check(written, Naming::New).map_err(|fault| bad_name(written, &fault))?;
-    Ok(DocId::new(path_policy::normalized(written)))
-}
-
-/// Il nome di una lavagna senza nome nella lingua di chi la crea, dal
-/// catalogo del componente: la stessa voce che la sua descrizione promette.
-fn untitled(host: &dyn HostApi) -> String {
-    let locale = host.user_locale();
-    let catalogs = catalog();
-    Strings::new(&catalogs, FALLBACK_LANGUAGE, &locale).render(&Text::key(N_UNTITLED))
+    })
 }
 
 /// Il guasto di una lavagna che non si è potuta scrivere: non è colpa degli
@@ -178,46 +138,15 @@ fn unwritable(doc: &DocId, reason: &dyn std::fmt::Display) -> PluginError {
     ))
 }
 
-/// Il guasto di un nome, nella frase del catalogo. Il `match` è esaustivo di
-/// proposito: un guasto nuovo nel contratto non compila finché non ha la sua
-/// frase.
-pub(super) fn bad_name(written: &str, fault: &NameFault) -> PluginError {
-    let key = match fault {
-        NameFault::Empty => E_NAME_EMPTY,
-        NameFault::Traversal { .. } => E_NAME_TRAVERSAL,
-        NameFault::Machine { .. } => E_NAME_MACHINE,
-        NameFault::Control { .. } => E_NAME_CONTROL,
-        NameFault::Reserved { .. } => E_NAME_RESERVED,
-        NameFault::Device { .. } => E_NAME_DEVICE,
-        NameFault::TrailingDot { .. } => E_NAME_TRAILING_DOT,
-        NameFault::Hidden { .. } => E_NAME_HIDDEN,
-        NameFault::TooLong { .. } => E_NAME_TOO_LONG,
-    };
-    let mut args = vec![Arg::text("doc", written)];
-    if let Some(segment) = fault.segment() {
-        args.push(Arg::text("segment", segment));
-    }
-    match fault {
-        NameFault::Reserved { ch, .. } | NameFault::Control { ch, .. } => {
-            args.push(Arg::text("ch", ch.to_string()));
-        }
-        NameFault::TooLong { .. } => args.push(Arg::int("max", MAX_SEGMENT_BYTES as i64)),
-        _ => {}
-    }
-    PluginError::BadArgs(Text::message(key, args))
-}
-
-/// Un messaggio sulla lavagna.
-fn one(key: &str, doc: &DocId) -> Text {
-    Text::message(key, vec![Arg::text("doc", doc.as_str())])
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use fub_abi::command::{CommandReach, CommandSpec, UndoStep};
+    use crate::new_names::{FALLBACK_LANGUAGE, TRASH};
+    use fub_abi::command::{CommandEffect, CommandReach, CommandSpec, UndoStep};
     use fub_abi::format::{DocumentFormat, FormatCapabilities, FormatDescriptor};
     use fub_abi::locale::Locale;
+    use fub_abi::rules::path_policy::{self, Naming, MAX_SEGMENT_BYTES};
+    use fub_abi::text::Strings;
     use fub_abi::traits::{CommandProvider, VaultRead};
     use fub_sdk::testing::MemoryHost;
     use serde_json::json;

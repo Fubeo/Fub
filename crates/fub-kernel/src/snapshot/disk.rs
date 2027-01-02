@@ -11,7 +11,10 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use camino::{Utf8Path, Utf8PathBuf};
 
 use super::recovery::RecoveryRecord;
-use super::{validate_relative_path, SnapshotError, LOCK_SUFFIX, TRANSACTION_SEQUENCE};
+use super::{
+    validate_relative_path, FileDate, SnapshotError, SnapshotExtras, INNER_WRITER_LOCK,
+    LOCK_SUFFIX, TRANSACTION_SEQUENCE,
+};
 
 pub(super) fn acquire_lock(root: &Utf8Path) -> Result<File, SnapshotError> {
     let parent = root
@@ -33,10 +36,17 @@ pub(super) fn acquire_lock(root: &Utf8Path) -> Result<File, SnapshotError> {
     Ok(file)
 }
 
+/// Che cosa la raccolta ha trovato nel vault.
+#[derive(Default)]
+pub(super) struct Collected {
+    pub(super) files: BTreeMap<String, Vec<u8>>,
+    pub(super) extras: SnapshotExtras,
+}
+
 pub(super) fn collect_authoritative(
     root: &Utf8Path,
     directory: &Utf8Path,
-    files: &mut BTreeMap<String, Vec<u8>>,
+    found: &mut Collected,
 ) -> Result<(), SnapshotError> {
     let mut entries = Vec::new();
     let read_dir = fs::read_dir(directory.as_std_path())
@@ -58,7 +68,12 @@ pub(super) fn collect_authoritative(
             }
             let child = Utf8PathBuf::from_path_buf(path)
                 .map_err(|path| SnapshotError::InvalidPath(path.to_string_lossy().into_owned()))?;
-            collect_authoritative(root, &child, files)?;
+            let before = found.files.len() + found.extras.folders.len();
+            collect_authoritative(root, &child, found)?;
+            if found.files.len() + found.extras.folders.len() == before {
+                // Nessuna voce la nomina: senza dirlo, sparirebbe.
+                found.extras.folders.insert(relative);
+            }
             continue;
         }
         if !metadata.is_file() {
@@ -70,7 +85,10 @@ pub(super) fn collect_authoritative(
         let child = Utf8PathBuf::from_path_buf(path)
             .map_err(|path| SnapshotError::InvalidPath(path.to_string_lossy().into_owned()))?;
         let bytes = read_regular_file(&child)?;
-        files.insert(relative, bytes);
+        if let Some(date) = metadata.modified().ok().and_then(FileDate::of) {
+            found.extras.modified.insert(relative.clone(), date);
+        }
+        found.files.insert(relative, bytes);
     }
     Ok(())
 }
@@ -161,8 +179,8 @@ fn is_derived_directory(root: &Utf8Path, path: &str) -> Result<bool, SnapshotErr
     }
 }
 
-fn is_derived_file(path: &str) -> bool {
-    path == ".fub/data/entries.json"
+pub(super) fn is_derived_file(path: &str) -> bool {
+    path == ".fub/data/entries.json" || path == INNER_WRITER_LOCK
 }
 
 pub(super) fn create_private_directory(path: &Utf8Path) -> io::Result<()> {
@@ -228,6 +246,16 @@ pub(super) fn read_regular_file(path: &Utf8Path) -> Result<Vec<u8>, SnapshotErro
 }
 
 pub(super) fn write_regular_file(path: &Utf8Path, bytes: &[u8]) -> Result<(), SnapshotError> {
+    write_dated_file(path, bytes, None)
+}
+
+/// Come [`write_regular_file`], con la data di modifica. Un disco che non la
+/// accetta non ferma il ripristino: il contenuto vale più della sua data.
+pub(super) fn write_dated_file(
+    path: &Utf8Path,
+    bytes: &[u8],
+    modified: Option<SystemTime>,
+) -> Result<(), SnapshotError> {
     if let Ok(metadata) = fs::symlink_metadata(path.as_std_path()) {
         if !metadata.is_file() {
             return Err(SnapshotError::UnsupportedFile(path.to_string()));
@@ -240,7 +268,12 @@ pub(super) fn write_regular_file(path: &Utf8Path, bytes: &[u8]) -> Result<(), Sn
         .map_err(|source| io_error("create snapshot payload", path, source))?;
     if let Err(source) = set_private_file_permissions(&file, path)
         .and_then(|_| file.write_all(bytes))
-        .and_then(|_| file.sync_all())
+        .and_then(|_| {
+            if let Some(Err(error)) = modified.map(|date| file.set_modified(date)) {
+                tracing::warn!(target: "fub.snapshot", %path, "data di modifica non scritta: {error}");
+            }
+            file.sync_all()
+        })
     {
         let _ = fs::remove_file(path.as_std_path());
         return Err(io_error("write snapshot payload", path, source));

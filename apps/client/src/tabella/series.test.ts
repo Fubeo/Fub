@@ -17,12 +17,25 @@ describe("il riempimento di serie", () => {
     expect(fillSeries(["0.1", "0.2"], 2, false, "it")).toEqual(["0.3", "0.4"]);
   });
 
+  it("i numeri lunghi crescono con tutte le loro cifre, e uno enorme non ferma la serie", () => {
+    expect(fillSeries(["9007199254740993"], 2)).toEqual(["9007199254740994", "9007199254740995"]);
+    expect(fillSeries(["Pacco 8001234567890123456"], 1)).toEqual(["Pacco 8001234567890123457"]);
+    expect(fillSeries(["0", `1${"0".repeat(308)}`], 1)).toEqual([`2${"0".repeat(308)}`]);
+    expect(fillSeries(["0,5", "0,75"], 1, true)).toEqual(["0,25"]);
+  });
+
   it("all'indietro la serie scende", () => {
     expect(fillSeries(["3", "4"], 2, true)).toEqual(["2", "1"]);
   });
 
   it("un testo con un numero in fondo cresce, con gli zeri davanti", () => {
     expect(fillSeries(["Voce 08"], 3)).toEqual(["Voce 09", "Voce 10", "Voce 11"]);
+  });
+
+  it("un codice di sole cifre tiene i suoi zeri davanti", () => {
+    expect(fillSeries(["001", "002"], 2)).toEqual(["003", "004"]);
+    expect(fillSeries(["009"], 2)).toEqual(["010", "011"]);
+    expect(fillSeries(["0,5"], 1)).toEqual(["1,5"]);
   });
 
   it("il resto si ripete in ciclo", () => {
@@ -52,6 +65,7 @@ describe("il riempimento di serie", () => {
   it("tiene le maiuscole e ignora gli accenti scritti male", () => {
     expect(fillSeries(["Lun"], 2)).toEqual(["Mar", "Mer"]);
     expect(fillSeries(["GEN"], 1)).toEqual(["FEB"]);
+    expect(fillSeries(["Lun", "mar"], 2)).toEqual(["Mer", "Gio"]);
     expect(fillSeries(["Lunedi"], 1)).toEqual(["Martedì"]);
   });
 

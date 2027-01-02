@@ -24,8 +24,7 @@ export const menuApi = {
     const edge = node ? null : element ? this._edgeAt(element) : this._edgeSelection[0] ?? null;
     const chosen = node ? !this._selection.includes(node) : edge ? !this._edgeSelection.includes(edge) : at !== null && (this._selection.length > 0 || this._edgeSelection.length > 0);
     if (chosen) {
-      this._selection = node ? [node] : [];
-      this._edgeSelection = edge ? [edge] : [];
+      this._choose(node ? [node] : [], edge ? [edge] : []);
       this._options.onSelectionChange();
       this._displaySelection();
     }
@@ -55,6 +54,9 @@ export const menuApi = {
       };
     };
     const writable = !this._readOnly;
+    // Una voce che apre altre voci, spenta, dice perché come i comandi: la
+    // shell toglie dal menu quelle spente senza un perché.
+    const changes = writable ? { enabled: true } : { enabled: false, description: t("canvas.commands.why.read_only") };
     // «Colore ›» (T47): Nessuno e i sei di JSON Canvas col loro pallino,
     // «Colori delle note ›» coi nove, «Altro…» che apre il selettore. Tutte
     // scelte esclusive, segnata quella di adesso; `null` (colori diversi) non
@@ -75,7 +77,7 @@ export const menuApi = {
       return {
         id: "canvas.color",
         label: t("canvas_menu.color"),
-        enabled: writable,
+        ...changes,
         items: [
           choice("none"),
           ...JSON_CANVAS_COLORS.map(choice),
@@ -83,7 +85,7 @@ export const menuApi = {
           {
             id: "canvas.color.notes",
             label: t("canvas_menu.color.notes"),
-            enabled: writable,
+            ...changes,
             items: NOTE_COLORS.map((color) => choice(color.id)),
           },
           choice("other"),
@@ -118,7 +120,7 @@ export const menuApi = {
         {
           id: "canvas.order",
           label: t("canvas_menu.order"),
-          enabled: writable,
+          ...changes,
           items: [entry("canvas.bring_front"), entry("canvas.send_back")],
         },
         entry("canvas.fit_selection", undefined, false),
@@ -142,7 +144,7 @@ export const menuApi = {
         {
           id: "canvas.add",
           label: t("canvas_menu.add_here"),
-          enabled: writable,
+          ...changes,
           items: [
             // La scheda nasce in scrittura (IMP-042): il fuoco resta nel suo testo.
             entry("canvas.add.text", here, false),
@@ -155,7 +157,7 @@ export const menuApi = {
         {
           id: "canvas.arrange",
           label: t("canvas_menu.arrange"),
-          enabled: writable,
+          ...changes,
           items: CANVAS_LAYOUTS.map((kind) => entry(`canvas.layout.${kind}`)),
         },
         entry("canvas.copy_code"),

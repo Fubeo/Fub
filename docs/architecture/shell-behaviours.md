@@ -74,6 +74,11 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   `slot` senza entrare nello storico né nei non letti, restando annunciato allo
   screen reader. Un vault senza watcher lo dice in testa al centro (`.at-pin`) con «Riapri il
   vault», che salva il sospeso, chiude e riapre il vault nell'host.
+- **«Annulla» accanto a un esito vale per quel gesto.** Manda `vault.undo` con
+  `undoes`, i passi di `outcome.undo`: se intanto l'ultima operazione del vault
+  è un'altra, anche una che stava finendo, o quella è già stata annullata,
+  l'host rifiuta con `conflict` (`Host::invoke_undo_of`). Senza `undoes`, come dalla
+  palette e dal tasto, `vault.undo` disfa l'ultima operazione.
 - **Scrittura.** La barra di formato ha tre forme (`editor.toolbar`:
   `compatta`, `completa`, `nascosta`; `chrome.formatbar.visible` spento da
   un Fub di prima vale `nascosta` finché quella non c'è). La shell la mette
@@ -151,15 +156,66 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   (`needsPlan` in `apps/client/src/ui/palette.ts`). Il pulsante del modulo
   dice l'azione: «Crea» per i comandi che creano un file, una cartella o una
   nota (`createsSomething` in `ui/commands.ts`: il record `command-spec`
-  0.2.0 non porta un verbo), «Esegui» per gli altri (`confirmLabel`). Un comando con un modulo
-  proprio salta il modulo generico: «Nuova cartella» (`folder.create`) apre il
-  campo del nome nell'albero, dove la cartella nascerà, e Invio la crea in un
-  passo (una cartella vuota nuova non cambia niente che c'era).
+  0.2.0 non porta un verbo), «Esegui» per gli altri (`confirmLabel`). Una casella
+  facoltativa nasce né sì né no e decide il comando; spenta a mano vale «no».
+  Un comando con un modulo proprio salta il modulo generico: «Nuova cartella»
+  (`folder.create`) apre il campo del nome nell'albero, e Invio la crea in un passo.
 - **Cerca.** Il cassetto espone le opzioni che la porta regge (maiuscole,
   regex, tolleranza, parola intera) e «Sostituisci nel vault»: prima il piano
   (`vault.replace` in `dry_run`), poi «Applica». La sostituzione è letterale e
-  sensibile alle maiuscole, solo sulle note dei risultati. Una ricerca si
-  salva come segnalibro.
+  sensibile alle maiuscole, solo sulle note dei risultati; il piano nomina
+  quelle che non si leggono. Fermata a metà, dice quali ha già cambiato e si
+  annulla. Una ricerca si salva come segnalibro.
+- **Segnalibri.** Ogni modifica (`editBookmarks` in `state/bookmarks.ts`)
+  rilegge l'elenco dal disco, lo ritocca e lo riscrive, una alla volta e per il
+  vault in cui è stata chiesta. Un elenco non letto, rotto o di una versione
+  futura non si copre mai: la modifica non passa, chi l'ha chiesta lo dice, e
+  il pannello offre «Riprova» per una lettura fallita. «Salvato» si dice solo
+  quando la scrittura è arrivata. L'import da Obsidian è una scrittura sola.
+  Un gesto che aspetta un nome o una conferma vale per il vault in cui è
+  cominciato (`stillInVault`): se intanto se ne è aperto un altro non si scrive
+  in nessuno dei due, e lo si dice. Lo stesso l'import da Obsidian, che si ferma
+  dov'è arrivato (segnalibri, frammenti CSS, workspace) e lo dice una volta.
+  Una nota o un file rinominato o spostato è seguito dal suo segnalibro e dalle
+  schede salvate in un segnalibro (`renameInBookmarks`); il titolo cambia solo
+  finché è ancora quello automatico. Una rinomina la cui scrittura fallisce
+  aspetta la prossima modifica o lettura dell'elenco. Il segnalibro di una
+  cartella non segue.
+- **Workspace.** L'elenco (`state/workspaces.ts`) segue la regola dei
+  segnalibri: ogni modifica rilegge il disco, in fila (`inStateTurn` in
+  `state/store.ts`), e quello che ha scritto un'altra finestra resta. «Salvato»
+  si dice solo a scrittura arrivata. Una rinomina di file che non è riuscita a
+  entrare nell'elenco aspetta la prossima lettura.
+- **Stato di vista.** `readState` e `writeState` (`state/store.ts`) nominano il
+  vault dell'istante in cui si chiede, e la coda coalesce per vault e chiave: un
+  cambio di vault nel mezzo non sposta niente nell'altro. Chi riscrive un elenco
+  della persona usa `readStateStrict`, che distingue «non letto» da «non c'è», e
+  `writeStateStrict`, che rende l'esito. Cartelle aperte, ordine, spazio, penne
+  salvate e disposizione passano da `VaultMemory`: di un vault non si scrive
+  niente finché non si è letto il suo valore. Un gesto fatto intanto si unisce a
+  ciò che si legge e va nel suo vault; dopo una lettura fallita la fa riprovare.
+  Un gesto sull'albero del vault di prima, ancora disegnato mentre il nuovo si
+  legge, non vale per nessuno dei due: né lo stato di vista, né
+  l'organizzazione, né un file spostato, rinominato o cestinato. Così un gesto che
+  finisce quando il vault è un altro (`treeGestureHolds`): il comando non ancora
+  partito non parte. Riaprendo un vault con una scrittura ancora
+  senza risposta si parte dal valore di quella, senza aspettarla; e una lettura
+  arrivata da una permanenza passata non copre ciò che si è scritto dopo.
+  La disposizione no: prima della lettura i riquadri sono ancora del vault di
+  prima, e dopo una lettura fallita quella sul disco resta com'è fino alla
+  riapertura. Anche recenti e ricerche (`state/recent.ts`) sono di un vault: una
+  cronologia non letta non si copre, si dice una volta, e la cosa da ricordare dopo
+  riprova; a memoria spenta si cancella anche ciò che non si è potuto leggere.
+  Una cancellazione che il disco rifiuta si dice come tale, mai «cancellate».
+  Finché non si è letto l'interruttore di **quel** vault non si scrive e non si
+  cancella niente. I comandi recenti e preferiti (`state/command-memory.ts`) sono anch'essi di un vault.
+- **Lasciare un vault, chiudere la finestra.** `flushViewState`
+  (`state/flush-view.ts`) scrive punti di lettura, pagine lette, margine e
+  l'ultimo pezzo di una registrazione, che ferma; `settleStateWrites` aspetta le
+  scritture di stato del vault; ciascuno al più `LEAVE_WAIT_MS`. Se l'host tace il vault si lascia lo stesso e un avviso dice
+  che cosa può non essere salvato; la finestra si rifiuta di chiudersi una volta,
+  con l'avviso, e la chiusura dopo passa. L'avviso vale per le scritture di cui
+  parla: se dopo se ne fermano altre, la finestra lo ridice.
 - **Scrivania.** Il riquadro vuoto offre nota nuova, nota del giorno, da
   modello (solo se il comando è nel registro), recenti, bozze da recuperare e
   «Da sistemare» (una riga per nota con collegamenti rotti, da
@@ -297,8 +353,8 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   e le frecce della cronologia a sinistra (senza pillola centrale né menubar
   orizzontale); il marchio `#brand-menu` sta in cima al binario (`#rail`) e al
   clic o al tasto `Alt` apre un menu unico con le voci rapide (Nuova nota,
-  Nuovo disegno, Cerca o esegui, Apri il grafo, Impostazioni, Aiuto) seguite
-  dai cinque sottomenu (`appSubmenus`: File, Modifica, Vista, Vai, Strumenti).
+  Nuovo disegno, Cerca o esegui, Apri il grafo, Impostazioni, Aiuto), senza
+  sottomenu: gli altri comandi si trovano con «Cerca o esegui».
   Sul telefono il marchio e la pillola restano quelli della cornice mobile.
 - **Il menu del vault** (`frame/vault-chip.ts`). Senza un vault il chip apre
   subito la scelta di una cartella. Con un vault aperto apre, nell'ordine del
@@ -358,7 +414,8 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   aspetta. La testata di ogni pagina ha «Ripristina gruppo» quando qualcosa è
   cambiato (`panels/settings-page-reset.ts`): riporta ai valori di serie
   senza chiedere conferma e offre «Annulla» nell'avviso, che rimette solo le
-  voci rimaste di serie. Le Scorciatoie hanno il loro filtro sotto la
+  voci rimaste di serie; una scrittura fallita non ferma le altre, e un
+  «Annulla» non riuscito offre «Riprova». Le Scorciatoie hanno il loro filtro sotto la
   testata, e lì Mod+F porta a lui. Non c'è più l'indice «In questa pagina».
   La guida `.sel-glide.settings-tab-glide` (`createGlider`, molla `soft`)
   scivola sulla pagina corrente, con la tacca che si allunga mentre corre
@@ -388,5 +445,5 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   (`chrome.panes.max`, `2–8`, di serie `4`) ed emette `fub:chrome-prefs` al
   cambio; valori invalidi tornano al predefinito senza riscrivere il file.
 - **Fogli affiancati.** `canSplit` (`state/layout-limits.ts`) limita `split` a `paneMax()` con avviso `finestra.panes.max_reached` (disposizioni salvate più grandi restano intere, D7); `swapPanes`/`movePane` (`state/layout-moves.ts`) scambiano o spostano un riquadro; `createPaneBar` (`panels/pane-bar.ts`) disegna la barra sul bordo destro (`data-pane-bar-host`).
-- **Linguetta della shell.** `Tab` ammette `{ k: "shell", shell }` (`state/shell-tabs.ts`, id `^[a-z][a-z0-9.-]{0,63}$`, singola per finestra): esclusa da `persistableLayout`, workspace e segnalibri; id ignoti chiudono la scheda con avviso. Le Impostazioni (`panels/settings-tab.ts`) sono così, anche sul telefono: `#open-settings` e Ctrl+, le aprono o le portano davanti dove già sono, e senza una finestra modale le scorciatoie valgono anche lì (Ctrl+N crea una nota, Ctrl+W chiude solo loro). Il testo non salvato di un campo: [`page-leaving.md`](page-leaving.md#i-campi-aperti).
+- **Linguetta della shell.** `Tab` ammette `{ k: "shell", shell }` (`state/shell-tabs.ts`, id `^[a-z][a-z0-9.-]{0,63}$`, singola per finestra): esclusa da `persistableLayout`, workspace e segnalibri; id ignoti chiudono la scheda con avviso. Le Impostazioni (`panels/settings-tab.ts`) sono così, anche sul telefono: `#open-settings` e Ctrl+, le aprono o le portano davanti dove già sono, e senza una finestra modale le scorciatoie valgono anche lì (Ctrl+N crea una nota, Ctrl+W chiude solo loro). Il testo non salvato di un campo: [`setting-values.md`](setting-values.md#il-testo-non-salvato).
 - **Binario.** `#rail` (largo `--rail-w`, bersagli `--rail-target`, piede `--chrome-btn`) muove `.sel-glide.rail-glide` (`createGlider`) sulla vista attiva e raccoglie in `.rail-overflow` («Viste del binario») le icone che eccedono l'altezza senza toccare `chrome.rail.hidden`.

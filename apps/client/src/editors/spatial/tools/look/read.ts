@@ -248,12 +248,6 @@ export function partsFrom(nodes: readonly ElementPart[]): Parts {
   return out;
 }
 
-/// I testi di `units` che la sezione «Testo» cambia: quelli scelti, e
-/// quelli dentro i gruppi scelti, etichette comprese, tranne i bloccati.
-export function textNodesOf(model: DocumentModel, units: readonly Unit[]): ElementPart[] {
-  return partsOf(model, units).texts.map((part) => part.node);
-}
-
 /// Il valore comune di `values`, se c'è.
 export function shared<T>(values: readonly (T | null)[]): Shared<T> {
   const first = values[0] ?? null;
@@ -344,6 +338,20 @@ export function opacityOf(model: DocumentModel, units: readonly Unit[]): Shared<
   return shared(nodesOf(model, units).flatMap((node) => (node.details?.role === undefined ? [] : [opacityIn(ownOf(node))])));
 }
 
+/// Il riempimento comune di `parts`, da solo: «Scegli simili» lo legge di
+/// ogni oggetto del disegno. Come `lookOf(...).fill`; così gli altri due.
+export function fillOf(parts: Parts): Shared<string> {
+  return shared(parts.fills.map((part) => (part.role === "text" ? textOne(part, "fill", paintText) : paintText(seen(part, "fill")))));
+}
+
+export function strokeOf(parts: Parts): Shared<string> {
+  return shared(parts.strokes.map((part) => paintText(seen(part, INKED.has(part.role) ? "fill" : "stroke"))));
+}
+
+export function outlineWidthOf(parts: Parts): Shared<number> {
+  return shared([...parts.outlines.map(({ outline }) => outline.width), ...parts.widths.map(widthOf)]);
+}
+
 /// L'aspetto di `units`.
 export function lookOf(model: DocumentModel, units: readonly Unit[]): Look {
   const parts = partsOf(model, units);
@@ -352,8 +360,8 @@ export function lookOf(model: DocumentModel, units: readonly Unit[]): Look {
     return size === null ? null : Number(place(size));
   };
   const several = parts.texts.filter((part) => (richOfPart(part)?.lines.length ?? 0) > 1);
-  const fill = shared(parts.fills.map((part) => (part.role === "text" ? textOne(part, "fill", paintText) : paintText(seen(part, "fill")))));
-  const stroke = shared(parts.strokes.map((part) => paintText(seen(part, INKED.has(part.role) ? "fill" : "stroke"))));
+  const fill = fillOf(parts);
+  const stroke = strokeOf(parts);
   const samples = new Map<string, PaintSample>();
   let resources: Map<string, LeafNode> | null = null;
   for (const value of [fill.value, stroke.value]) {
@@ -367,7 +375,7 @@ export function lookOf(model: DocumentModel, units: readonly Unit[]): Look {
     fill,
     stroke,
     samples,
-    width: shared([...parts.outlines.map(({ outline }) => outline.width), ...parts.widths.map(widthOf)]),
+    width: outlineWidthOf(parts),
     opacity: shared(parts.chosen.map((part) => opacityIn(part.own))),
     blend: shared(parts.chosen.flatMap((part) => {
       const style = blendOf(part);

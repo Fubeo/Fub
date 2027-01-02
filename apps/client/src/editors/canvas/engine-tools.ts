@@ -376,8 +376,7 @@ export const toolsMethods = {
       }
       picker.value = this._edgeSelection[0] ?? "";
       picker.addEventListener("change", () => {
-        this._edgeSelection = picker.value ? [picker.value] : [];
-        this._selection = [];
+        this._choose([], picker.value ? [picker.value] : []);
         this._options.onSelectionChange();
         this._displaySelection();
         // Il campo del nome, nella riga delle opzioni (IMP-715), se si vede;

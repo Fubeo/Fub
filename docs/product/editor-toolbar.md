@@ -28,9 +28,10 @@ nome sul velo d'accento:
 | Blocco | Gesti |
 | --- | --- |
 | Compito | Scadenza (il calendario, che scrive `📅 AAAA-MM-GG`), Promemoria |
-| Riquadro | il tipo, Ripiegabile (scrive o toglie il `+` dopo il tipo) |
+| Riquadro | il tipo, Ripiegabile (scrive o toglie il `+` dopo il tipo); di riquadri annidati, quello più interno che contiene il cursore. Le colonne non hanno un gruppo |
 | Base | A tutta pagina |
-| Trasclusione | Apri l'origine (la nota, al titolo o al blocco) |
+| Trasclusione | Apri l'origine (la nota, al titolo o al blocco), Modifica qui (una sezione) o Scrivi qui (un blocco sincronizzato) |
+| Scheda (un file mostrato nella nota) | Apri, Attiva, Annota, Mostra come, Larghezza, Affianca, Togli dalla nota: [Schede vive](live-cards.md) |
 | Tabella | Riga (sotto la riga attiva), Ordina (crescente, sulla colonna attiva), In foglio |
 | Codice | il linguaggio, Copia |
 | Diagramma (un recinto `mermaid` disegnato) | Stile (il menu dello stile, sotto il pulsante), Sorgente (lo apre o lo chiude), Ingrandisci |
@@ -62,6 +63,10 @@ da 340 anche gli elenchi (restano nel «/» e in «Inserisci»):
 questi due gruppi non scendono in «…». La sbirciata, sotto i 620 px, lascia
 a vista solo una striscia di 40 px della nota. Al telefono valgono le regole
 sue.
+
+Un'immagine, il richiamo di una nota o un collegamento scelto dalle proposte,
+inseriti col cursore dentro un wikilink o un incorporamento, vanno subito dopo
+la sua chiusura, senza spezzarlo. Lì il pulsante del link è spento.
 
 ## Le forme della barra
 

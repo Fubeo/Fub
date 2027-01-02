@@ -40,6 +40,10 @@ pub use fub_host::{
     BundleInfo, EmbedContent, ThemeInfo, ThemePayload, UnreadDoc, VaultEntry, VaultInfo,
 };
 pub use fub_wasm_host::managed::InstalledPluginInfo;
+/// Pubblico per la prova che conta le arene (`tests/allocatore.rs`).
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+#[doc(hidden)]
+pub mod allocatore;
 /// I tipi degli appunti GTK senza proprietario, che fanno morire WebKitGTK:
 /// il `gtk_clipboard_request_targets` che l'eseguibile esporta (`main.rs`)
 /// chiama [`appunti_gtk::gtk_clipboard_request_targets`].
@@ -55,6 +59,7 @@ mod document_windows;
 mod domande;
 mod frame_rate;
 mod ipc;
+mod link_esterni;
 mod live;
 mod mobile;
 /// L'orologio dei fotogrammi di GTK3 alla frequenza dello schermo nel modo
@@ -70,6 +75,8 @@ mod riga_di_comando;
 /// I segnali di uscita del sistema passano dalla chiusura della finestra.
 #[cfg(target_os = "linux")]
 mod segnali;
+#[cfg(target_os = "linux")]
+mod simboli;
 mod support;
 mod tree_access;
 mod web_viewer;
@@ -160,6 +167,9 @@ pub fn run() {
     if let Some(codice) = riga_di_comando::rispondi(std::env::args_os().skip(1)) {
         std::process::exit(codice);
     }
+    // Le arene dell'allocatore, prima di ogni thread (`allocatore.rs`).
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    let arene_limitate = allocatore::limita();
     // Il bootstrap sceglie la cartella canonica una volta sola. Log, host e
     // store installato ricevono lo stesso valore: nessun proprietario riapre
     // l'ambiente o deduce una seconda posizione.
@@ -193,6 +203,8 @@ pub fn run() {
     );
     let (levels, warning) = fub_host::install_logging(config_dir.as_deref());
     log_the_webview(webview);
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    tracing::info!(target: "fub.app", limited = arene_limitate, "malloc arenas");
     #[cfg(target_os = "linux")]
     vblank::scrivi_nel_log(&vblank);
     #[cfg(target_os = "linux")]
@@ -230,7 +242,10 @@ pub fn run() {
     let bridge = sink.clone();
     // La webview è già dichiarata (in cima): il livello macchina dell'host
     // riceve lo schema, e con lui il default delle animazioni, nel costruttore.
-    let mut host = Host::new();
+    // Il registro delle finestre nasce prima dell'host: è lui a dire se un
+    // vault si può chiudere e riaprire.
+    let finestre = document_windows::DocumentWindows::default();
+    let mut host = Host::new().with_reopen_guard(Arc::new(finestre.clone()));
     if let Some(dir) = config_dir.as_deref() {
         host = host.with_config_dir(dir);
     }
@@ -268,11 +283,12 @@ pub fn run() {
     // Keep the manager alive in `InstalledPlugins`; the startup source is the
     // sole host integration point and its snapshot also carries formats.
     if let InstalledAvailability::Ready(manager) = &installed_availability {
-        let source: Arc<dyn fub_host::StartupSource> = if let Some(reason) = &limited.reason {
-            manager.limited_startup(reason.clone())
-        } else {
-            manager.clone()
-        };
+        let source: Arc<dyn fub_host::StartupSource> =
+            if let Some(reason) = limited.spoken(&host).reason {
+                manager.limited_startup(reason.as_literal().unwrap_or_default())
+            } else {
+                manager.clone()
+            };
         host = host.with_startup_source(source);
     }
 
@@ -354,7 +370,7 @@ pub fn run() {
         .manage(ViewerConfig(config_dir.clone()))
         .manage(CatalogConfig(config_dir.clone()))
         .manage(limited)
-        .manage(document_windows::DocumentWindows::default())
+        .manage(finestre)
         .manage(domande::Corsie::default())
         .manage(live::LiveSessions::new())
         .on_window_event(|window, event| {
@@ -439,8 +455,20 @@ pub fn run() {
             }
         })
         .setup(move |app| {
-            // Le finestre della configurazione sono già nate; i thread che
-            // partono qui dentro nascono senza il blocco.
+            // La principale del desktop nasce qui (`create: false`) e non
+            // prima: solo chi la costruisce può dire dove va un indirizzo che
+            // chiede una finestra nuova (`link_esterni.rs`). Quelle dei
+            // telefoni, con la configurazione loro, sono già nate.
+            for config in app.config().app.windows.iter().filter(|config| !config.create) {
+                let window = tauri::WebviewWindowBuilder::from_config(app.handle(), config)?;
+                #[cfg(desktop)]
+                let window = {
+                    let handle = app.handle().clone();
+                    window.on_new_window(move |url, _| link_esterni::outside(&handle, url))
+                };
+                window.build()?;
+            }
+            // I thread che partono da qui in poi nascono senza il blocco.
             #[cfg(target_os = "linux")]
             let _sbloccati = segnali::sbloccati();
             let _ = bridge.0.set(app.handle().clone());
@@ -458,6 +486,7 @@ pub fn run() {
                 let events = app.handle().clone();
                 let host = app.state::<Host>();
                 host.set_theme_link_sink(std::sync::Arc::new(move |link| {
+                    let link = events.state::<Host>().localized_theme_link(link.clone());
                     if let Err(error) = events.emit_to("main", THEME_CHANGED, link) {
                         tracing::warn!(target: "fub.app", %error, "the linked theme event did not cross the IPC");
                     }

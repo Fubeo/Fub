@@ -645,12 +645,14 @@ describe("GridEngine con una cartella di Excel", () => {
     const field = card.querySelector<HTMLTextAreaElement>(".grid-comment-field")!;
     expect(document.body.querySelector(`label[for="${field.id}"]`)?.textContent).toBe(t("grid.comment.reply_field"));
     field.value = "Ricontrollato";
-    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    // Due Invio di fila mandano una risposta sola.
+    for (let press = 0; press < 2; press += 1) field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     await settle();
     // La risposta va alla cella indicata, non alla cella attiva (B3).
-    const reply = grid.given.find((request) => request.command.id === "review.replyComment")!;
-    expect(JSON.parse(reply.command.params)).toEqual({ cell: "A2", text: "Ricontrollato" });
-    expect(reply.command.active).toBe("B3");
+    const [reply, ...again] = grid.given.filter((request) => request.command.id === "review.replyComment");
+    expect(again).toEqual([]);
+    expect(JSON.parse(reply!.command.params)).toEqual({ cell: "A2", text: "Ricontrollato" });
+    expect(reply!.command.active).toBe("B3");
     expect(document.body.querySelector(".grid-comment-card")).toBeNull();
 
     const resolve = (await hover(cell(1, 0)!))!;

@@ -361,6 +361,7 @@ fn only_the_core_may_ask_the_shell_for_the_clipboard() {
     for ns in [
         fub_abi::ui::CLIPBOARD_TEXT_NS,
         fub_abi::ui::SETTINGS_EXPORT_NS,
+        fub_abi::ui::OBSIDIAN_IMPORTED_NS,
     ] {
         let plugin = format!("terzi.appunti{}", ns.len());
         let plugin: &'static str = Box::leak(plugin.into_boxed_str());

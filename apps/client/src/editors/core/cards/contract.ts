@@ -334,6 +334,10 @@ export interface CardEditor {
   /// scrivere niente (T43: la prima cella della parte che la nota mostra).
   /// Falso se l'editor non lo sa fare.
   select?(sheet: string, cell: string): boolean;
+  /// Apre in scrittura `cell` del foglio `sheet` (per nome), quando la griglia
+  /// li mostra davvero; se non ci arriva non apre niente. Falso se l'editor
+  /// non lo sa fare.
+  openCell?(sheet: string, cell: string): boolean;
   /// La superficie montata (per la sbirciata: le selezioni da portare al
   /// riquadro, la barra di formato che agisce su di lei), o `null` se
   /// l'editor è già smontato.

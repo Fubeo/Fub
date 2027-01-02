@@ -38,7 +38,12 @@ function carried(pairs: readonly EmptyPair[], tr: Transaction): EmptyPair[] {
     // resta, e qui sotto le due diventano una.
     const inner = opened.some((next) => from < next.from && next.from + next.open + next.close < to
       && to - from === pair.open + pair.close + next.open + next.close);
-    if (to - from === pair.open + pair.close) kept.push({ ...pair, from });
+    // Lunga uguale non basta: al posto dei segni può essere arrivato del testo.
+    // Se i segni cambiano per un gesto (`<u>^|^</u>` → `<u>~|~</u>`), la coppia
+    // aperta in lei lo dice.
+    const intact = tr.newDoc.sliceString(from, to) === tr.startState.doc.sliceString(pair.from, pair.from + pair.open + pair.close)
+      || opened.some((next) => from <= next.from && next.from + next.open + next.close <= to);
+    if (to - from === pair.open + pair.close && intact) kept.push({ ...pair, from });
     else if (inner) kept.push({ ...pair, from, close: to - from - pair.open });
   }
   // Un gesto che cambia una coppia (`^|^` → `~|~`) o la avvolge (`**^|^**`)

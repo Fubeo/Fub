@@ -19,13 +19,16 @@ import { ensureSyntaxTree } from "@codemirror/language";
 import { EditorSelection, EditorState } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { errorText } from "../../../../../host/errors";
+import { shortText } from "../../../../../rules/short-text";
 import { pickFromList } from "../../../../../ui/dialogs";
+import { openedFrom } from "../../../line-breaks";
 import { markdownSupport } from "../grammar";
 import { baseInsertion, revealEmbed, trackSlashRange } from "../slash";
 import { liveStrings } from "../strings";
 import { blockAnchor } from "./anchor";
 import { blockBytes, type MoveNote } from "./move-to";
 import { buildBlocks, kindName, WHOLE_TREE_MS, type Block } from "./model";
+import { ID_AT_END } from "../../../../core/section-anchor";
 
 /// Il blocco da sincronizzare in `to`, detto in byte del file.
 export interface SyncRequest {
@@ -114,11 +117,12 @@ export interface SyncCandidate {
 /// pochi millesimi (su una nota lunga, o un PC carico, a metà);
 /// `ensureSyntaxTree` finisce l'analisi ma non cambia quello stato: la
 /// transazione vuota ne fa uno con l'albero intero, che vale per chiunque lo
-/// legga (il modello, l'id del blocco).
+/// legga (il modello, l'id del blocco). Il testo si legge a righe qualunque
+/// siano i suoi a capo, e i byte dei blocchi restano quelli del file.
 export function stateOfSource(text: string): EditorState {
   const state = EditorState.create({
     doc: text,
-    extensions: [markdownSupport(), ...(text.includes("\r\n") ? [EditorState.lineSeparator.of("\r\n")] : [])],
+    extensions: [markdownSupport(), openedFrom(text, "\n")],
   });
   ensureSyntaxTree(state, state.doc.length, WHOLE_TREE_MS);
   return state.update({}).state;
@@ -132,11 +136,11 @@ export function syncCandidates(state: EditorState, blocks: readonly Block[]): Sy
     if (NOT_SYNCED.has(block.kind)) return;
     if (block.depth > 0 && !["bullet", "ordered", "task"].includes(block.kind)) return;
     const first = state.doc.lineAt(block.from).text
-      .replace(/^[\s>]*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/, "")
-      .replace(/\s\^[A-Za-z0-9-]+\s*$/, "")
+      .replace(/^[\s>]*(?:[-*+]|\d+[.)])\s+(?:\[[^\]\r\n]\]\s+)?/u, "")
+      .replace(ID_AT_END, "")
       .trim();
-    if (first === "" || /^\^[A-Za-z0-9-]+$/.test(first)) return;
-    out.push({ index, label: first.length > 80 ? `${first.slice(0, 79)}…` : first, detail: kindName(block) });
+    if (first === "") return;
+    out.push({ index, label: shortText(first, 80), detail: kindName(block) });
   });
   return out;
 }

@@ -3,7 +3,7 @@
 // FLIP, scorrere ai bordi, calamita, posa con rimbalzo, e trascinamento del bordo
 // in basso (`edgeDrag`) con guide d'incastro.
 import { reducedMotion } from "../theme/reduced-motion";
-import { openLifetime } from "./lifetime";
+import { openLifetime, type Lifetime } from "./lifetime";
 import { closeContextMenu } from "./menu";
 import { closeTooltip } from "./tooltip";
 
@@ -39,6 +39,7 @@ export interface LiftDragOptions {
   readonly drop?: (index: number, listIndex: number) => void;
   readonly dropOn?: (target: HTMLElement) => void;
   readonly click?: () => void;
+  readonly lifetime: Lifetime;
   readonly container?: HTMLElement | null;
 }
 
@@ -56,6 +57,8 @@ export interface EdgeDragOptions {
   readonly apply: (height: number) => void;
   readonly guide: (y: number | null, say: string) => void;
   readonly done: (height: number, snap: EdgeSnapCandidate | null) => void;
+  readonly cancel: () => void;
+  readonly lifetime: Lifetime;
   readonly container?: HTMLElement | null;
 }
 
@@ -97,6 +100,31 @@ interface LiftSession {
 }
 
 let lifting: LiftSession | null = null;
+
+/// Chiusure dei gesti in corso per ogni `Lifetime`: un solo gancio per vita,
+/// perché `Lifetime` non toglie i singoli smontaggi e i gesti finiti non devono
+/// accumularvisi.
+const activeGestures = new WeakMap<Lifetime, Set<() => void>>();
+
+function registerGesture(lifetime: Lifetime, abort: () => void): () => void {
+  let set = activeGestures.get(lifetime);
+  if (!set) {
+    const owned = new Set<() => void>();
+    set = owned;
+    activeGestures.set(lifetime, owned);
+    lifetime.add(() => {
+      activeGestures.delete(lifetime);
+      const pending = [...owned];
+      owned.clear();
+      for (const fn of pending) fn();
+    });
+  }
+  set.add(abort);
+  const group = set;
+  return () => {
+    group.delete(abort);
+  };
+}
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
@@ -392,7 +420,7 @@ function liftFrame(d: LiftSession): void {
   d.raf = requestAnimationFrame(() => liftFrame(d));
 }
 
-function liftEnd(d: LiftSession, cancel: boolean): void {
+function liftEnd(d: LiftSession, cancel: boolean, immediate = false): void {
   if (typeof cancelAnimationFrame === "function" && d.raf) cancelAnimationFrame(d.raf);
   lifting = null;
   delete d.root.dataset.lifting;
@@ -401,8 +429,8 @@ function liftEnd(d: LiftSession, cancel: boolean): void {
   d.hot?.el.classList.remove("drop");
 
   const liftC = d.lift.querySelector<HTMLElement>(".fub-lift-c");
-  const lr = (liftC ?? d.lift).getBoundingClientRect();
-  const before = liftRects(d.every);
+  const lr = immediate ? null : (liftC ?? d.lift).getBoundingClientRect();
+  const before = immediate ? null : liftRects(d.every);
 
   if (hot) {
     const q = hot.el.getBoundingClientRect();
@@ -442,7 +470,8 @@ function liftEnd(d: LiftSession, cancel: boolean): void {
   if (!cancel && (d.li !== d.li0 || d.s !== d.i0)) {
     o.drop?.(d.s, d.li);
   }
-  if (reducedMotion()) return;
+  // Nello smontaggio non c'è posa da attendere: il DOM resta subito pulito.
+  if (immediate || reducedMotion() || !before || !lr) return;
 
   liftFlip(d.every, before, LIFT.landMs, LIFT.land);
   if (typeof d.item.animate === "function") {
@@ -470,41 +499,64 @@ function liftEnd(d: LiftSession, cancel: boolean): void {
 
 /// Avvia un gesto di sollevamento dal `pointerdown` sulla maniglia (`lift.js` 16–25).
 export function liftDrag(e: PointerEvent, o: LiftDragOptions): void {
-  if (e.button !== 0 || lifting) return;
+  if (e.button !== 0 || lifting || o.lifetime.closed) return;
+  const pointerId = e.pointerId;
   const sx = e.clientX;
   const sy = e.clientY;
   let d: LiftSession | null = null;
+  let ended = false;
   const dragLife = openLifetime();
 
+  const stop = (teardown: boolean): void => {
+    if (ended) return;
+    ended = true;
+    unbind();
+    dragLife.close();
+    if (d) liftEnd(d, true, teardown);
+  };
+  const unbind = registerGesture(o.lifetime, () => stop(true));
+
   const move = (ev: PointerEvent): void => {
+    if (ev.pointerId !== pointerId) return;
     if (!d) {
       if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 4) return;
+      // Intanto un altro dito ha già sollevato: se ne porta uno solo alla volta.
+      if (lifting) {
+        stop(false);
+        return;
+      }
       d = lifting = liftStart(o, sx, sy);
     }
     liftTo(d, ev.clientX, ev.clientY);
   };
   const key = (ev: KeyboardEvent): void => {
-    if (ev.key === "Escape" && d) {
+    if (ev.key !== "Escape") return;
+    // Esc si consuma solo quando il sollevamento è davvero cominciato.
+    if (d) {
       ev.preventDefault();
       ev.stopPropagation();
-      dragLife.close();
-      liftEnd(d, true);
     }
+    stop(false);
   };
-  const up = (): void => {
+  const up = (ev: PointerEvent): void => {
+    if (ev.pointerId !== pointerId || ended) return;
+    ended = true;
+    unbind();
     dragLife.close();
     if (d) liftEnd(d, false);
     else o.click?.();
   };
-  const stop = (): void => {
-    dragLife.close();
-    if (d) liftEnd(d, true);
+  const cancelPointer = (ev: PointerEvent): void => {
+    if (ev.pointerId !== pointerId) return;
+    stop(false);
   };
+  const blur = (): void => stop(false);
 
   dragLife.listen(window, "pointermove", move);
   dragLife.listen(window, "pointerup", up);
-  dragLife.listen(window, "pointercancel", stop);
+  dragLife.listen(window, "pointercancel", cancelPointer);
   dragLife.listen(window, "keydown", key, { capture: true });
+  dragLife.listen(window, "blur", blur);
 }
 
 /// Spostamento da tastiera con FLIP dei vicini (`lift.js` 119–123).
@@ -516,21 +568,39 @@ export function liftStep(items: readonly HTMLElement[], change: () => void): voi
 
 /// Ridimensionamento del bordo in basso con calamita sulle guide (`lift.js` 126–137).
 export function edgeDrag(e: PointerEvent, o: EdgeDragOptions): void {
+  if (o.lifetime.closed) return;
+  const pointerId = e.pointerId;
   const root = appRoot(o.container);
   const y0 = e.clientY;
   const h0 = o.el.offsetHeight || Math.round(o.el.getBoundingClientRect().height);
   const maxH = o.max ?? 1600;
   let snap: EdgeSnapCandidate | null = null;
   let now = h0;
-  // Un clic senza muovere non è un ridimensionamento: `done` non si chiama.
+  // Un clic senza muovere non è un ridimensionamento: `done` e `cancel` non si chiamano.
   let moved = false;
+  let ended = false;
 
   o.el.dataset.sizing = "";
   root.dataset.resizing = "b";
   closeTooltip();
 
   const dragLife = openLifetime();
+  const finish = (cancelled: boolean): void => {
+    if (ended) return;
+    ended = true;
+    unbind();
+    dragLife.close();
+    delete o.el.dataset.sizing;
+    delete root.dataset.resizing;
+    o.guide(null, "");
+    if (!moved) return;
+    if (cancelled) o.cancel();
+    else o.done(now, snap);
+  };
+  const unbind = registerGesture(o.lifetime, () => finish(true));
+
   const mv = (ev: PointerEvent): void => {
+    if (ev.pointerId !== pointerId) return;
     if (!moved && ev.clientY === y0) return;
     moved = true;
     let h = clamp(h0 + ev.clientY - y0, o.min, maxH);
@@ -547,17 +617,30 @@ export function edgeDrag(e: PointerEvent, o: EdgeDragOptions): void {
     o.apply(now);
     o.guide(snap ? o.el.getBoundingClientRect().bottom : null, snap ? snap.say : "");
   };
-  const up = (): void => {
-    dragLife.close();
-    delete o.el.dataset.sizing;
-    delete root.dataset.resizing;
-    o.guide(null, "");
-    if (moved) o.done(now, snap);
+  const up = (ev: PointerEvent): void => {
+    if (ev.pointerId !== pointerId) return;
+    finish(false);
   };
+  const cancelPointer = (ev: PointerEvent): void => {
+    if (ev.pointerId !== pointerId) return;
+    finish(true);
+  };
+  const key = (ev: KeyboardEvent): void => {
+    if (ev.key !== "Escape") return;
+    // Esc si consuma solo se il bordo si è davvero spostato.
+    if (moved) {
+      ev.preventDefault();
+      ev.stopPropagation();
+    }
+    finish(true);
+  };
+  const blur = (): void => finish(true);
 
   dragLife.listen(window, "pointermove", mv);
-  dragLife.listen(window, "pointerup", up, { once: true });
-  dragLife.listen(window, "pointercancel", up, { once: true });
+  dragLife.listen(window, "pointerup", up);
+  dragLife.listen(window, "pointercancel", cancelPointer);
+  dragLife.listen(window, "keydown", key, { capture: true });
+  dragLife.listen(window, "blur", blur);
 }
 
 /// La maniglia con i due occhi che si chiudono quando si afferra (`lift.js` 139).

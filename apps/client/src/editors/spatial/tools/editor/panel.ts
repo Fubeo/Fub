@@ -21,11 +21,13 @@ import {
   type SelectionFacts,
 } from "../fields";
 import { lookOf as selectionLook, lookOps } from "../look";
-import type { FieldId } from "../properties";
+import { coloriDellaVista, type FieldId, type PropertiesView } from "../properties";
+import type { ColoriSelezione } from "../../completo/sezioni";
 import { documentSwatches, paperColor } from "../swatches";
 import { tipOps, tipsLookOf, type TipChange } from "../tips";
 import { angleOf, frameCenter, frameSize, movedFrame, normalized, resizeMatrix, rotationMatrix, scales, type Axis as FrameAxis, type Frame } from "../frame";
 import { fromUnit } from "../rulers";
+import type { LengthUnit } from "../../scene/rulers";
 import type { Unit } from "../hit";
 import { gradientSummary, paintedParts, type GradientSummary, type PaintChannel } from "../gradients";
 import { lockedAbove } from "../follow";
@@ -73,7 +75,7 @@ export function selectionGradients(model: DocumentModel, units: readonly Unit[])
 /// Ciò che il pannello delle proprietà, gli attributi e la descrizione delle immagini dà agli altri pezzi dell'editor.
 export interface PanelContext {
   askDescriptions: (keys: readonly string[]) => void;
-  closeDescriptions: () => void;
+  followDescriptions: (follow: (key: string) => string | null) => void;
   showDescription: () => void;
   syncDescriptions: () => void;
   moveInReading: (key: string, later: boolean, confirmed: boolean) => string | null;
@@ -85,6 +87,8 @@ export interface PanelContext {
   panelPending: boolean;
   showPanelByDefault: () => void;
   syncProperties: () => void;
+  /// Il riempimento e il contorno della selezione, anche col pannello chiuso.
+  selectionColors: () => ColoriSelezione;
   changeFromPanel: (label: DrawKey, ops: readonly Op[], keys: readonly string[] | null, extent?: Bounds | null) => string | null;
   withFaces: <R>(write: (late: () => boolean) => R, then?: (result: R) => void) => R;
   panelLater: (outcome: string | null) => void;
@@ -116,6 +120,22 @@ export function installPanel(ctx: EditorContext): void {
   /// Le immagini appena entrate a cui la barra chiede una descrizione, e
   /// quella di adesso.
   let asked: { readonly keys: readonly string[]; at: number } | null = null;
+  /// Vero mentre la barra stessa cambia l'immagine: ciò che c'è nel campo è
+  /// ciò che si scrive, o si è scelto di lasciarlo.
+  let answering = false;
+
+  /// Le parole nel campo che nessuno ha ancora scritto né lasciato.
+  const typed = (): string => (asked === null || answering ? "" : cleanName(describeInput.value));
+
+  /// Fa `change`, la risposta della barra all'immagine di adesso.
+  function answer(change: () => boolean): boolean {
+    answering = true;
+    try {
+      return change();
+    } finally {
+      answering = false;
+    }
+  }
 
   /// Vero se l'immagine `key` c'è, si sceglie e non ha né una descrizione né
   /// la dichiarazione di essere decorativa.
@@ -127,9 +147,18 @@ export function installPanel(ctx: EditorContext): void {
   };
 
   /// Chiede la descrizione delle immagini `keys`, appena entrate, se
-  /// l'interfaccia ha la verifica dell'accessibilità; il fuoco va al campo.
+  /// l'interfaccia ha la verifica dell'accessibilità; il fuoco va al campo. Se
+  /// se ne sta già chiedendo un'altra, quella resta, con le parole che ha nel
+  /// campo: le nuove vanno in coda.
   function askDescriptions(keys: readonly string[]): void {
     if (!has("accessibility") || !editable() || keys.length === 0) return;
+    if (asked !== null && undescribed(asked.keys[asked.at]!)) {
+      asked = { keys: [...asked.keys, ...keys], at: asked.at };
+      showDescription();
+      ctx.select([asked.keys[asked.at]!]);
+      describeInput.focus({ preventScroll: true });
+      return;
+    }
     asked = { keys, at: -1 };
     nextDescription(true);
   }
@@ -166,7 +195,14 @@ export function installPanel(ctx: EditorContext): void {
     }
     if (focused) surface.focus({ preventScroll: true });
   }
-  ctx.closeDescriptions = closeDescriptions;
+
+  /// Il disegno è stato riletto: la barra segue le sue immagini, con le parole
+  /// che ha nel campo. Di quella che non si ritrova si occupa `syncDescriptions`.
+  ctx.followDescriptions = (follow): void => {
+    if (asked === null) return;
+    const now = asked.keys.map((key) => follow(key) ?? "");
+    asked = { keys: now, at: asked.at };
+  };
 
   /// La barra, com'è adesso: il suo nome dice quale immagine, se sono più
   /// d'una.
@@ -183,12 +219,16 @@ export function installPanel(ctx: EditorContext): void {
   /// se l'interfaccia o il documento non la vogliono più.
   function syncDescriptions(): void {
     if (asked === null) return;
+    const text = typed();
     if (!has("accessibility") || !editable()) {
       closeDescriptions();
+      if (text !== "") ctx.announceToo(t("draw.describe.lost", { text }));
       return;
     }
     const current = asked.keys[asked.at];
-    if (current === undefined || !undescribed(current)) nextDescription(describeBar.contains(document.activeElement));
+    if (current !== undefined && undescribed(current)) return;
+    nextDescription(describeBar.contains(document.activeElement));
+    if (text !== "") ctx.announceToo(t("draw.access.describe.lost", { text }));
   }
   ctx.syncDescriptions = syncDescriptions;
 
@@ -202,7 +242,7 @@ export function installPanel(ctx: EditorContext): void {
       describeInput.focus({ preventScroll: true });
       return;
     }
-    if (!writeDescription(key, text)) {
+    if (!answer(() => writeDescription(key, text))) {
       describeInput.focus({ preventScroll: true });
       return;
     }
@@ -221,7 +261,7 @@ export function installPanel(ctx: EditorContext): void {
   life.listen(describeDecorative, "click", () => {
     const key = asked?.keys[asked.at];
     if (key === undefined) return;
-    if (!writeDecorative(key)) describeInput.focus({ preventScroll: true });
+    if (!answer(() => writeDecorative(key))) describeInput.focus({ preventScroll: true });
     else if (asked?.keys[asked.at] === key) nextDescription(true);
   });
   life.listen(describeSkip, "click", () => nextDescription(true));
@@ -437,8 +477,46 @@ export function installPanel(ctx: EditorContext): void {
   };
 
 
+  /// La vista del pannello per il disegno e la selezione di adesso.
+  const viewNow = (reading: PanelReading, unit: LengthUnit, canEdit: boolean): PropertiesView => {
+    const list = boardsNow();
+    const model = ctx.engine.model;
+    const units = ctx.selection.length === 0 || model === null ? [] : selectedUnits();
+    const swatches = model === null ? [] : documentSwatches(model);
+    const facts = units.length === 0 ? null : (reading.facts ??= selectionFacts(units));
+    // Con il motore del disegno, i campi dei comandi che lui adesso non sa
+    // fare si mostrano disattivati (`motore/colori.ts`).
+    return ctx.campiDelMotore(propertiesView({
+      features: ctx.features,
+      unit,
+      editable: canEdit,
+      selection: facts,
+      document: { page: ctx.scene.root.page, boards: list.length > 0, desc: ctx.rootText("desc") },
+      grid: ctx.grid,
+      bar: BAR_FEATURES.some(has),
+      exportSelection: ctx.options.onExport !== undefined && has("export"),
+      swatches,
+      recent: ctx.recentColors,
+      paper: model === null ? null : paperColor(model, facts?.frame ? frameCenter(facts.frame) : null),
+      fonts: { families: [], notes: drawingFonts.fontNotes(), shown: drawingFonts.shown },
+    }));
+  };
+  /// Riempimento e contorno della selezione letti dal disegno, anche col pannello chiuso: li chiede
+  /// Risorse, che sta in un'altra scheda. Una lettura per disegno e selezione.
+  let coloriLetti: { readonly index: object; readonly keys: string; readonly colori: ColoriSelezione } | null = null;
+  ctx.selectionColors = () => {
+    if (ctx.selection.length === 0) return {};
+    const index = currentIndex();
+    const keys = ctx.selection.join("\n");
+    if (coloriLetti === null || coloriLetti.index !== index || coloriLetti.keys !== keys) {
+      coloriLetti = { index, keys, colori: coloriDellaVista(viewNow({}, docUnit(), editable())) };
+    }
+    return coloriLetti.colori;
+  };
+
   /// Porta il pannello, se è aperto, al disegno e alla selezione di adesso.
   function syncProperties(): void {
+    ctx.syncResources();
     if (panel.element.hidden) return;
     const index = currentIndex();
     const keys = ctx.selection.join("\n");
@@ -473,29 +551,7 @@ export function installPanel(ctx: EditorContext): void {
         ? last.reading
         : {};
     ctx.panelShown = { index, keys, unit, editable: canEdit, grid: ctx.grid, features: ctx.features, ratio: ctx.ratioLock, kept: ctx.kept, drawing, recent: ctx.recentColors, reading };
-    const list = boardsNow();
-    const model = ctx.engine.model;
-    const units = ctx.selection.length === 0 || model === null ? [] : selectedUnits();
-    const swatches = model === null ? [] : documentSwatches(model);
-    const facts = units.length === 0 ? null : (reading.facts ??= selectionFacts(units));
-    // Con il motore del disegno, i campi dei comandi che lui adesso non sa
-    // fare si mostrano disattivati (`motore/colori.ts`).
-    panel.update(
-      ctx.campiDelMotore(propertiesView({
-        features: ctx.features,
-        unit,
-        editable: canEdit,
-        selection: facts,
-        document: { page: ctx.scene.root.page, boards: list.length > 0, desc: ctx.rootText("desc") },
-        grid: ctx.grid,
-        bar: BAR_FEATURES.some(has),
-        exportSelection: ctx.options.onExport !== undefined && has("export"),
-        swatches,
-        recent: ctx.recentColors,
-        paper: model === null ? null : paperColor(model),
-        fonts: { families: [], notes: drawingFonts.fontNotes(), shown: drawingFonts.shown },
-      })),
-    );
+    panel.update(viewNow(reading, unit, canEdit));
     ctx.designTesta.sync();
   }
   ctx.syncProperties = syncProperties;
@@ -615,10 +671,13 @@ export function installPanel(ctx: EditorContext): void {
   const transformFromPanel = (units: readonly Unit[], frame: Frame, m: Matrix, label: DrawKey): string | null => {
     const transformed = numericOps(units, m, newIds());
     if (transformed === null) return t("draw.transform.unwritable");
+    const hooked = ctx.hookedIn(units);
     const outcome = changeFromPanel(label, transformed.ops, transformed.keys, boundsAfter(units, m));
     if (outcome === null && transformed.changed > 0) {
       if (units.length > 1) keepFrame(movedFrame(frame, m));
       else ctx.kept = null;
+      const detached = ctx.detachedNote(hooked);
+      if (detached !== "") announce(detached);
     }
     return outcome;
   };

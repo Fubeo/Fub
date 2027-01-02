@@ -29,7 +29,7 @@ vi.mock("../../../host/ipc", () => ({
 const { createFakeHost, drawingCreateSpec } = await import("../../../host/fake");
 const { checkAccessibility, formatIssues } = await import("../../../ui/a11y-check");
 const { openCommandForm, registerCommandForm, resetCommandForms, newDrawing } = await import("../../../ui/commands");
-const { setCommandSpecs } = await import("../../../state/store");
+const { setCommandSpecs, state } = await import("../../../state/store");
 const { setReducedMotionPreference } = await import("../../../theme/reduced-motion");
 const { openGallery } = await import("./gallery");
 const { LANGS, TEMPLATE_IDS } = await import("./content");
@@ -491,6 +491,23 @@ describe("il gesto che crea", () => {
     expect(shell.onEffect).toHaveBeenCalledWith({ kind: "navigate", doc: "Lezioni/Atomo.svg" });
     expect(fake.files()["Lezioni/Atomo.svg"]).toContain("<title>Atomo</title>");
     expect(fake.files()["Lezioni/Atomo.svg"]).toContain('fub:board="');
+  });
+
+  it("crea nel vault in cui è nata, anche se intanto se ne apre un altro", async () => {
+    const before = state.vaultRoot;
+    try {
+      state.vaultRoot = "/A";
+      const fake = mount();
+      const shell = await open();
+      nameInput().value = "Atomo";
+      state.vaultRoot = "/B";
+      submit();
+      await until("la finestra chiusa", () => dialog() === null);
+      expect(fake.atGate("invokeCommand").map((call) => call.args)).toEqual([["drawing.create", { name: "Atomo" }, "apply", "/A"]]);
+      expect(shell.onEffect).toHaveBeenCalledWith({ kind: "navigate", doc: "Atomo.svg" }, "/A");
+    } finally {
+      state.vaultRoot = before;
+    }
   });
 
   it("senza niente di riempito chiama il comando senza argomenti: il vuoto è l'assenza di `template`", async () => {

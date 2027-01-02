@@ -3,11 +3,13 @@
 // fra due disegni; gli appunti di sistema restano SVG, PNG e testo, come nel
 // Semplice (`tools/clipboard.ts`, `tools/editor/clipboard-commands.ts`).
 //
-// - **Copia e taglia.** `edit.copy` (o `edit.cut`, che porta il suo passo),
-//   poi `clipboard.flavours`, e l'SVG, il PNG e il testo che il motore rende
-//   (`clipboard.exportSvg`, `exportPng`, `exportText`) vanno negli appunti di
-//   sistema con `writeClipboardData`. Il testo è quello del motore, o l'SVG se
-//   non ce n'è.
+// - **Copia e taglia.** `edit.copy`, poi `clipboard.flavours`, e l'SVG, il PNG
+//   e il testo che il motore rende (`clipboard.exportSvg`, `exportPng`,
+//   `exportText`) vanno negli appunti di sistema con `writeClipboardData`. Il
+//   testo è quello del motore, o l'SVG se non ce n'è. Taglia chiede prima
+//   l'anteprima di `edit.cut`: un taglio rifiutato lascia gli appunti di
+//   sistema com'erano. `edit.cut`, col suo passo, parte per ultimo, quando la
+//   copia è già negli appunti.
 // - **Impronta.** Il Completo ricorda l'SVG che ha messo negli appunti di
 //   sistema, e l'SVG che ha portato al motore. Se negli appunti di sistema c'è
 //   lo stesso, il motore ha ancora quegli oggetti: si fa solo `edit.paste`.
@@ -34,6 +36,7 @@ import { utf8Length } from "../scene/text";
 import { plural, t, type DrawKey } from "../strings";
 import type { MotoreDelDisegno } from "../motore/gesti";
 import { motivoDellaRisposta } from "../motore/in-viaggio";
+import { ACCANTO_AI_SCELTI, colLivello } from "../motore/livello-gesto";
 import type { ArgomentiRifiutati } from "../motore/sessione";
 import {
   cronologiaDi,
@@ -50,17 +53,31 @@ import {
 /// Quanto un comando aspetta la sessione del motore: come `esegui.ts`.
 const ATTESA_MOTORE_MS = 2_000;
 
+/// Dove va ciò che si incolla: il livello corrente, e gli oggetti scelti per chi incolla accanto.
+interface DoveIncolla {
+  readonly livello: string | null;
+  readonly accanto: readonly string[];
+}
+
 /// Ciò che il Completo dà alla sua copia degli appunti: il motore, la vita del
 /// disegno, la selezione, e come si mostra un esito (`applicaEsito` di
 /// `esegui.ts`, che porta il passo della cronologia).
 export interface DipendenzeAppunti {
   readonly motore: MotoreDelDisegno;
+  /// Il livello corrente e la regola di Fub, come in `DipendenzeComando`.
+  readonly livello?: () => string | null;
+  readonly diFub?: (id: string) => boolean;
   readonly vita: Lifetime;
   /// La selezione adesso, come id del motore.
   readonly selezione: () => readonly string[];
   /// Mostra un esito del motore: la selezione, le operazioni in un passo, il messaggio.
   readonly applica: (esito: DrawingOutcome, etichetta: string) => void;
+  /// Come `applica`, per ciò che è appena entrato: si sceglie e si muove con la
+  /// Selezione, anche se era preso uno strumento che disegna.
+  readonly applicaEntrato: (esito: DrawingOutcome, etichetta: string) => void;
   readonly annuncia: (testo: string) => void;
+  /// Dice perché una copia o un incolla non si è fatto, anche a chi guarda.
+  readonly rifiuta: (testo: string) => void;
 }
 
 /// Una sessione del motore, come la dà `pronta`.
@@ -123,6 +140,12 @@ function letturaDi(esito: DrawingOutcome | null): Record<string, unknown> | null
   return typeof letto === "object" && letto !== null && !Array.isArray(letto) ? (letto as Record<string, unknown>) : null;
 }
 
+/// Il motore non ha fatto il comando. `empty` non è un rifiuto: il comando è
+/// andato, e il disegno non è cambiato.
+function rifiutata(esito: DrawingOutcome): boolean {
+  return esito.refused !== null && esito.refused !== "empty";
+}
+
 /// Perché un SVG non si incolla, a parole; `null` se va bene.
 function problemaSvg(testo: string): DrawKey | null {
   const letto = readPaste(testo);
@@ -133,21 +156,21 @@ function problemaSvg(testo: string): DrawKey | null {
 /// chiama dove fa copia, taglia e incolla, mentre il Completo è aperto
 /// (`tools/clipboard.ts`); `esegui.ts` li chiama per il menu e la tavolozza.
 export function creaAppuntiCompleto(dipendenze: DipendenzeAppunti): AppuntiCompleto {
-  const { motore, vita, applica, annuncia } = dipendenze;
+  const { motore, vita, applica, applicaEntrato, annuncia, rifiuta } = dipendenze;
   /// L'SVG che gli appunti del motore e quelli di sistema hanno in comune; `null`
   /// se non c'è niente di sicuro.
   let impronta: string | null = null;
 
   /// Il comando al motore, come `esegui.ts`: gli argomenti rifiutati con la
   /// frase del motore; `null` se il motore non risponde.
-  async function risposta(id: string, valore: unknown, selezione: readonly string[], soloLettura = false): Promise<DrawingOutcome | ArgomentiRifiutati | null> {
+  async function risposta(id: string, valore: unknown, selezione: readonly string[], soloLettura = false, preview = false): Promise<DrawingOutcome | ArgomentiRifiutati | null> {
     try {
       const pronta: Promise<Sessione | null> = motore.pronta(ATTESA_MOTORE_MS);
       // Un motore che non si apre non ha fatto la modifica: chi chiude lo sa.
       if (!soloLettura) void motore.inViaggio?.segue(pronta, (sessione) => (sessione === null ? motivoDellaRisposta(null) : null));
       const sessione = await pronta;
       if (sessione === null) return null;
-      const richiesta = { id, selection: [...selezione], value: valore, preview: false };
+      const richiesta = { id, selection: [...selezione], value: valore, preview };
       const esito = await (soloLettura ? sessione.comando(richiesta, { nonScrive: true }) : sessione.comando(richiesta));
       if (esito === null || ("kind" in esito && esito.kind === "assente")) return null;
       return esito;
@@ -166,10 +189,11 @@ export function creaAppuntiCompleto(dipendenze: DipendenzeAppunti): AppuntiCompl
 
   /// Un comando che fa qualcosa: senza esito lo dice da sé, con la frase del
   /// motore se ne ha rifiutato gli argomenti, se no che non è riuscito; poi `null`.
-  async function fai(id: string, valore: unknown, selezione: readonly string[] = []): Promise<DrawingOutcome | null> {
-    const esito = await risposta(id, valore, selezione);
+  /// Con `prova` il motore dice solo se lo farebbe.
+  async function fai(id: string, valore: unknown, selezione: readonly string[] = [], prova = false): Promise<DrawingOutcome | null> {
+    const esito = await risposta(id, valore, selezione, prova, prova);
     if (esito !== null && !("kind" in esito)) return esito;
-    if (!vita.closed) annuncia(esito === null ? t("draw.completo.key.failed") : esito.message);
+    if (!vita.closed) rifiuta(esito === null ? t("draw.completo.key.failed") : esito.message);
     return null;
   }
 
@@ -190,27 +214,37 @@ export function creaAppuntiCompleto(dipendenze: DipendenzeAppunti): AppuntiCompl
 
   // --- Copia e taglia ---------------------------------------------------------
 
+  /// Copia la selezione; Taglia la toglie dal foglio solo quando la copia è negli
+  /// appunti di sistema: se no l'incolla dopo darebbe il contenuto di prima, e gli
+  /// oggetti tornerebbero solo con Annulla.
   async function copia(tipo: "copy" | "cut"): Promise<void> {
     const selezione = dipendenze.selezione();
     if (selezione.length === 0) {
-      annuncia(t("draw.selected.none"));
+      rifiuta(t("draw.selected.none"));
       return;
     }
     // Finché il motore non ha copiato, gli appunti di sistema non sono più la
     // sua copia: l'impronta vecchia non vale.
     impronta = null;
-    const esito = await fai(`disegno.edit.${tipo}`, {}, selezione);
-    if (vita.closed || esito === null) return;
+    // Un taglio che il motore rifiuta (sola lettura, un oggetto bloccato) si ferma
+    // prima di toccare gli appunti di sistema.
     if (tipo === "cut") {
-      applica(esito, t("draw.cut"));
-      if (esito.ops === null) return;
-    } else if (esito.refused !== null && esito.refused !== "empty") {
-      applica(esito, t("draw.copy"));
+      const prova = await fai("disegno.edit.cut", {}, selezione, true);
+      if (vita.closed || prova === null) return;
+      if (rifiutata(prova)) {
+        applica(prova, t("draw.cut"));
+        return;
+      }
+    }
+    const esito = await fai("disegno.edit.copy", {}, selezione);
+    if (vita.closed || esito === null) return;
+    if (rifiutata(esito)) {
+      applica(esito, t(tipo === "cut" ? "draw.cut" : "draw.copy"));
       return;
     }
     // Il motore dice che cosa sa dare agli appunti; `flavours` vuoto: niente.
     const elenco = stringheDi(letturaDi(await chiama("disegno.clipboard.flavours", {}))?.flavours);
-    if (elenco.length === 0 || vita.closed) return;
+    if (vita.closed) return;
     const svg = testoDi(letturaDi(await chiama("disegno.clipboard.exportSvg", {})), "svg");
     const png = elenco.includes("image/png") ? testoDi(letturaDi(await chiama("disegno.clipboard.exportPng", {})), "dataBase64") : null;
     const testo = testoDi(letturaDi(await chiama("disegno.clipboard.exportText", {})), "text") ?? svg;
@@ -219,15 +253,21 @@ export function creaAppuntiCompleto(dipendenze: DipendenzeAppunti): AppuntiCompl
     if (testo !== null) contenuto["text/plain"] = new Blob([testo], { type: "text/plain" });
     if (svg !== null && clipboardSupports(SVG_TYPE)) contenuto[SVG_TYPE] = new Blob([svg], { type: SVG_TYPE });
     if (png !== null && clipboardSupports("image/png")) contenuto["image/png"] = bytesDiBase64(png, "image/png");
-    if (Object.keys(contenuto).length === 0) return;
     try {
+      if (Object.keys(contenuto).length === 0) throw new Error("il motore non dà niente agli appunti");
       await writeClipboardData(contenuto);
     } catch {
-      annuncia(t("draw.copy.failed"));
+      if (!vita.closed) rifiuta(t("draw.copy.failed"));
       return;
     }
     if (vita.closed) return;
     impronta = svg;
+    if (tipo === "cut") {
+      const tolti = await fai("disegno.edit.cut", {}, selezione);
+      if (vita.closed || tolti === null) return;
+      applica(tolti, t("draw.cut"));
+      if (tolti.ops === null) return;
+    }
     annuncia(
       tipo === "cut"
         ? plural(selezione.length, "draw.cut.one", "draw.cut.other")
@@ -240,7 +280,7 @@ export function creaAppuntiCompleto(dipendenze: DipendenzeAppunti): AppuntiCompl
   /// Fa il comando d'incolla `comando` con quello che il motore ha negli appunti,
   /// dopo aver chiesto i conflitti di nomi: tutte le varianti vogliono la stessa
   /// scelta. `false` se il motore non ha niente da incollare.
-  async function incollaDalMotore(comando: ComandoIncolla, etichetta: string, viaggio: ReturnType<typeof tieni>): Promise<boolean> {
+  async function incollaDalMotore(comando: ComandoIncolla, etichetta: string, dove: DoveIncolla, viaggio: ReturnType<typeof tieni>): Promise<boolean> {
     const nomi = nomiDeiCampioni(letturaDi(await chiama("disegno.clipboard.conflicts", {})));
     let scelta: "merge" | "add" = "merge";
     if (nomi.length > 0) {
@@ -250,10 +290,11 @@ export function creaAppuntiCompleto(dipendenze: DipendenzeAppunti): AppuntiCompl
       viaggio.riprendi();
       scelta = risposta;
     }
-    const esito = await fai(`disegno.${comando}`, { swatchConflict: scelta });
+    const id = `disegno.${comando}`;
+    const esito = await fai(id, colLivello(id, { swatchConflict: scelta }, dove.livello), dove.accanto);
     if (vita.closed || esito === null) return true;
     if (esito.refused === "empty") return false;
-    applica(esito, etichetta);
+    applicaEntrato(esito, etichetta);
     return true;
   }
 
@@ -281,12 +322,22 @@ export function creaAppuntiCompleto(dipendenze: DipendenzeAppunti): AppuntiCompl
     try {
       const { pastedDrawing } = await import("../import/paste");
       const fatto = await pastedDrawing(testo);
-      if (fatto.notes.length > 0) annuncia(fatto.notes.join(" "));
+      if (fatto.notes.length > 0) rifiuta(fatto.notes.join(" "));
       return fatto.svg;
     } catch {
-      annuncia(t("draw.paste.foreign.failed"));
+      rifiuta(t("draw.paste.foreign.failed"));
       return null;
     }
+  }
+
+  /// Mette negli appunti del motore ciò che si incolla: `false`, detto qui, se
+  /// non lo prende. Incollare lo stesso darebbe gli oggetti della copia di prima.
+  async function importa(id: string, valore: unknown): Promise<boolean> {
+    const esito = await fai(id, valore);
+    if (esito === null) return false;
+    if (!rifiutata(esito)) return true;
+    if (!vita.closed) applica(esito, t("draw.paste"));
+    return false;
   }
 
   async function porta(lettura: LetturaAppunti): Promise<boolean> {
@@ -298,10 +349,10 @@ export function creaAppuntiCompleto(dipendenze: DipendenzeAppunti): AppuntiCompl
     if (svg !== null) {
       const problema = problemaSvg(svg);
       if (problema !== null) {
-        annuncia(t(problema, { limit: limite(MAX_EDIT_BYTES) }));
+        rifiuta(t(problema, { limit: limite(MAX_EDIT_BYTES) }));
         return false;
       }
-      if ((await fai("disegno.clipboard.importSvg", { svg })) === null) return false;
+      if (!(await importa("disegno.clipboard.importSvg", { svg }))) return false;
       // L'impronta è dell'SVG che sta anche negli appunti di sistema: un disegno
       // estero non ci sta, e allora non ne ha.
       impronta = lettura.svg;
@@ -310,22 +361,20 @@ export function creaAppuntiCompleto(dipendenze: DipendenzeAppunti): AppuntiCompl
     const immagine = lettura.immagini[0];
     if (immagine !== undefined) {
       if (immagine.byte.size > MAX_IMAGE_BYTES) {
-        annuncia(t("draw.paste.image_too_large", { limit: limite(MAX_IMAGE_BYTES) }));
+        rifiuta(t("draw.paste.image_too_large", { limit: limite(MAX_IMAGE_BYTES) }));
         return false;
       }
       const dataBase64 = await base64Di(immagine.byte);
-      if ((await fai("disegno.clipboard.importImage", { dataBase64, mime: immagine.tipo })) === null) return false;
-      return true;
+      return importa("disegno.clipboard.importImage", { dataBase64, mime: immagine.tipo });
     }
     if (lettura.testo !== null) {
       if (utf8Length(lettura.testo) > MAX_EDIT_BYTES) {
-        annuncia(t("draw.paste.too_large", { limit: limite(MAX_EDIT_BYTES) }));
+        rifiuta(t("draw.paste.too_large", { limit: limite(MAX_EDIT_BYTES) }));
         return false;
       }
-      if ((await fai("disegno.clipboard.importText", { text: lettura.testo })) === null) return false;
-      return true;
+      return importa("disegno.clipboard.importText", { text: lettura.testo });
     }
-    annuncia(lettura.altri.length > 0 ? t("draw.paste.format_unsupported") : t("draw.paste.nothing"));
+    rifiuta(lettura.altri.length > 0 ? t("draw.paste.format_unsupported") : t("draw.paste.nothing"));
     return false;
   }
 
@@ -344,13 +393,20 @@ export function creaAppuntiCompleto(dipendenze: DipendenzeAppunti): AppuntiCompl
   async function incollaIn(lettura: LetturaAppunti, opzioni: OpzioniIncolla, viaggio: ReturnType<typeof tieni>): Promise<void> {
     const comando = opzioni.comando ?? "edit.paste";
     const etichetta = opzioni.etichetta ?? t("draw.paste");
+    // Il livello corrente è nascosto o bloccato: lo si è detto, e non si incolla.
+    if (dipendenze.diFub?.(`disegno.${comando}`) === true) return;
+    // Dove si incolla lo dice il momento del comando, non quello in cui il motore risponde.
+    const dove: DoveIncolla = {
+      livello: dipendenze.livello?.() ?? null,
+      accanto: ACCANTO_AI_SCELTI.has(`disegno.${comando}`) ? [...dipendenze.selezione()] : [],
+    };
     // Gli stessi appunti di una copia del Completo: il motore ha già gli oggetti.
     if (lettura.svg !== null && impronta !== null && stessoTesto(impronta, lettura.svg)) {
-      if (await incollaDalMotore(comando, etichetta, viaggio)) return;
+      if (await incollaDalMotore(comando, etichetta, dove, viaggio)) return;
     }
     impronta = null;
     if (!(await porta(lettura)) || vita.closed) return;
-    await incollaDalMotore(comando, etichetta, viaggio);
+    await incollaDalMotore(comando, etichetta, dove, viaggio);
   }
 
   async function incollaDaMenu(opzioni: OpzioniIncolla = {}): Promise<void> {
@@ -358,7 +414,7 @@ export function creaAppuntiCompleto(dipendenze: DipendenzeAppunti): AppuntiCompl
     try {
       voci = await readClipboard();
     } catch {
-      if (!vita.closed) annuncia(t("draw.paste.keys", { key: displayBinding("Mod-v") }));
+      if (!vita.closed) rifiuta(t("draw.paste.keys", { key: displayBinding("Mod-v") }));
       return;
     }
     if (vita.closed) return;
@@ -381,9 +437,15 @@ export function creaAppuntiCompleto(dipendenze: DipendenzeAppunti): AppuntiCompl
       lifetime: vita,
     }).result;
     if (!confermato || vita.closed) return;
+    // Prima il motore: se non risponde, i passi restano tutti e lo si dice.
+    const esito = await fai("disegno.edit.clearHistory", {});
+    if (vita.closed || esito === null) return;
+    if (rifiutata(esito)) {
+      applica(esito, t("draw.clear_history.ok"));
+      return;
+    }
     cronologiaDi(motore)?.();
-    await risposta("disegno.edit.clearHistory", {}, []);
-    if (!vita.closed) annuncia(t("draw.clear_history.done"));
+    annuncia(t("draw.clear_history.done"));
   }
 
   return {

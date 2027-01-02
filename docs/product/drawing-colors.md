@@ -10,6 +10,8 @@ lo usano, e quelli scelti di recente. Il campo di un colore, nel [pannello
 delle proprietà](drawing-properties.md), li offre tutti. Senza scelta, il
 Design elenca i **colori usati** dal più usato, e un clic su uno lo cambia in
 tutto il disegno ([pannello delle proprietà, in cima](drawing-properties.md#in-cima-al-pannello)).
+Il cambio lascia com'è un oggetto bloccato, anche se il colore gli viene dal suo
+gruppo, e lo dice; il numero è quello degli oggetti.
 L'elenco segue il disegno a ogni passo, Annulla compreso; dopo un passo si
 riconta solo il livello che il passo ha toccato.
 Il **contagocce** (`I`) prende lo stile di una forma per ciò che si disegna dopo
@@ -40,7 +42,8 @@ colore solo, e chi lo usa scrive anche il colore, come ripiego.
   chi ne sceglie uno lo usa. Col Disegno completo si fanno e si cambiano da
   Risorse › Campioni (sotto).
 - **Ogni campione del file è globale**: cambiarlo cambia ogni oggetto che lo
-  usa. Il formato non ha tinte, colori spot né gruppi di colori.
+  usa. Il formato non ha tinte né colori spot; i campioni si possono
+  raccogliere in [gruppi di colori](drawing.md#campioni-e-gruppi-di-colori).
 - **I testi** usano un campione intero. Le righe e le parole non ne usano,
   perché il formato non dà loro riferimenti: quelle che scrivono un colore
   loro lo tengono.
@@ -65,7 +68,8 @@ carta**, con l'opacità degli oggetti se è una sola. Per il riempimento di un
 testo dà il livello di WCAG del testo normale e di quello grande, per il blu
 `#0072b2` sul bianco «Contrasto con la carta 5,18:1. Testo normale: AA;
 testo grande: AAA.»; per il resto dice se basta il 3:1 di una forma. La
-carta è la prima del disegno, o il bianco; la riga non c'è per nessun
+carta è quella della tavola su cui sta il centro della selezione; fuori da
+ogni tavola è la prima del disegno, o il bianco. La riga non c'è per nessun
 colore, un valore misto, una sfumatura o un motivo, e con una carta di
 colore ignoto.
 
@@ -74,7 +78,8 @@ colore ignoto.
 Il colore con cui si disegna si sceglie in una scheda sola, che galleggia
 sopra il pulsante che l'ha aperta: «+» («Altri colori») della fila delle
 opzioni, il campione «Riempimento e contorno» della barra, «Altri colori…»
-del menu radiale. Esc la chiude e rende il fuoco a quel pulsante. Il codice è
+del menu radiale. Esc, o un secondo clic su «+», la chiude; con Esc il fuoco torna
+a quel pulsante. Il codice è
 in `apps/client/src/editors/spatial/tools/editor/chrome/colore-scheda.ts`,
 sopra il selettore del kit (`apps/client/src/kit/color/picker.ts`).
 
@@ -87,15 +92,18 @@ sopra il selettore del kit (`apps/client/src/kit/color/picker.ts`).
   Radiale la scheda mostra la sfumatura dal colore schiarito al colore e dice
   che si disegna col colore pieno e che la sfumatura (punti, angolo) si fa con
   lo strumento Sfumatura (G). In fondo Predefiniti (bianco e nero).
-- **Tavolozza**: Nessuno (solo nel Completo), «Colore del testo» e i colori di
-  sempre. **In questo disegno**: fino a 12 colori usati, col conto dei
-  riempimenti e dei contorni nel nome, i campioni e «+» Salva come campione.
-  **Recenti**: gli ultimi 8.
+- **Tavolozza**: Nessuno (solo nel Completo) e i colori di sempre.
+  **In questo disegno**: fino a 12 colori usati, col conto dei riempimenti e
+  dei contorni nel nome, tutti i campioni salvati e «+» Salva come campione
+  (con Nessuno non salva, e lo dice). Un campione scelto qui dà il suo colore
+  a ciò che si disegna, senza legarlo al campione.
+  **Recenti**: gli ultimi 8, anche del riempimento; trascinando nel quadrato o
+  nella tinta ci entra solo il colore del rilascio.
 - **Colore a piacere** si apre e si chiude e la macchina lo ricorda, col modo
   del codice (HEX, RGB, HSL, OKLCH), nello stato di vista `draw.colorSheet`.
   Dentro: il quadrato e la tinta, che si muovono anche con le frecce; il
   contagocce; il codice; un avviso quando il contorno si legge poco sulla
-  carta (sotto il 3:1); la nota della carta di notte; l'opacità in
+  carta che sta al centro della vista (sotto il 3:1); la nota della carta di notte; l'opacità in
   percentuale, scritta o trascinata, con l'anteprima. Un codice che non si
   legge resta rosso e il colore non cambia. Un OKLCH che lo schermo non sa
   mostrare si porta al più vicino che mostra, e la scheda lo dice.
@@ -149,15 +157,17 @@ Completo, i campi tornano.
 - **Riempimento e Contorno**, uno sotto l'altro, col colore che il pannello ha
   già: un colore, «nessuno», una sfumatura o un motivo per nome. Uno dei due è
   il **lato attivo**, col bordo accento e il nome in grassetto; aprire il
-  colore dell'altro lo fa attivo, anche per i tasti del motore. Un colore
-  scelto va sul suo lato con un comando solo.
+  colore dell'altro lo fa attivo, anche per i tasti del motore. Il tasto X
+  passa all'altro lato e la sezione lo mostra; il tasto / toglie il colore del
+  lato attivo. Un colore scelto va sul suo lato con un comando solo.
 - **Scambia** scambia riempimento e contorno; **Nessuno** toglie il colore del
   lato attivo; **Di serie** rimette il riempimento bianco e il contorno nero;
   **Sfumatura** dà al lato attivo l’ultima sfumatura usata (la prima volta, dal
   bianco al nero), che poi si cambia dalla sezione Sfumatura
-  ([Disegni, pannello delle proprietà](drawing-properties.md#le-sezioni)). È
-  spento, col perché, senza niente di scelto, con soli testi, con un oggetto
-  bloccato o su un lato che la selezione non ha.
+  ([Disegni, pannello delle proprietà](drawing-properties.md#le-sezioni)). Un
+  pulsante che adesso non fa niente è spento e dice perché: tutti senza niente
+  di scelto, Nessuno e Sfumatura su un lato che la selezione non ha, Sfumatura
+  anche con soli testi o con un oggetto bloccato.
 - Senza niente di scelto la sezione è spenta; un lato che gli oggetti scelti
   non hanno si spegne da solo e dice «Nessuno», col perché nel suggerimento
   («Contorno: la selezione non ne ha»): un'immagine non ha contorno, e
@@ -168,33 +178,40 @@ Completo, i campi tornano.
 
 Nella scheda **Risorse** la sezione **Campioni** mostra i campioni del
 documento in una griglia, col conto («24 campioni»); con molti campioni la
-griglia scorre dentro la scheda.
+griglia scorre dentro la scheda. La scheda segue il disegno e la selezione
+mentre è aperta, e il fuoco resta dov'era.
 
 - **Un clic sceglie** un campione (il segno ✓) e, se ci sono oggetti scelti,
   lo dà al lato attivo della sezione Colore, riempimento o contorno, con un
   comando solo. Il doppio clic apre le opzioni. Le frecce, Inizio e Fine
   muovono il fuoco fra i campioni.
 - **Nuovo…** apre la finestra «Nuovo campione»: il nome, il colore col
-  selettore dei colori e la nota che il campione è globale. Un nome vuoto o
-  già di un altro campione tiene la finestra aperta e lo dice.
+  selettore dei colori e la nota che il campione è globale. Un nome vuoto, già
+  di un altro campione (anche con altre maiuscole), che è un colore (`#ff0000`)
+  o riservato (`[None]`, `[Registration]`) tiene la finestra aperta e lo dice.
 - **Opzioni…** apre «Opzioni del campione» per quello scelto: rinominarlo o
   cambiarne il colore cambia tutti gli oggetti che lo usano, in un passo.
+- Due campioni con lo stesso nome possono arrivare da un altro programma: i
+  comandi valgono sul primo, e il secondo si può scegliere ma non usare finché
+  il primo non cambia nome. Lo stesso per un campione col nome riservato. Le
+  azioni sono spente e dicono perché.
 - **Elimina** toglie il campione scelto: chi lo usava tiene il suo colore.
 - **Duplica** fa una copia del campione scelto, subito dopo di lui; il motore
   la chiama «… copy», e si rinomina con Opzioni. **Ordina per nome** mette i
-  campioni in ordine di nome, e il file salva quell'ordine. **Unisci campioni**
-  e **Sposta campione** sono nell'indice dei comandi (Ctrl+/), senza un'interfaccia
-  nella sezione: chiedono i campioni da unire o da spostare, e dicono che cosa manca.
-  «Ordina per specie» non cambia niente, perché ogni campione è un colore.
+  campioni in ordine di nome, e il file salva quell'ordine. Il motore sa
+  anche unire e spostare i campioni (`swatch.merge`, `swatch.move`), ma non c'è ancora
+  un'interfaccia: vogliono i campioni su cui lavorare, e Ctrl+/ non li mostra.
+  «Ordina per tipo» non cambia niente, perché ogni campione è un colore.
 - **Nuovo gruppo colori…** (Ctrl+/) apre la finestra «Nuovo gruppo colori»: il nome
-  (senza nome il gruppo si chiama «Gruppo colori») e, con una casella per campione, i
+  (senza nome il gruppo si chiama «Gruppo colori», o «Color group» in inglese) e, con una casella per campione, i
   campioni di colore pieno che ci entrano. OK li mette nel gruppo in un solo passo di
   Annulla. Un gruppo senza campioni non si salva: la finestra lo dice, e non parte
   niente. Gradienti, motivi e «Nessuno» non si mostrano.
 - **Aggiungi i colori usati** fa un campione per ogni colore degli oggetti
   scelti, o di tutto il disegno senza niente di scelto.
 - **Togli i non usati** elimina in un passo i campioni che nessun oggetto,
-  gruppo o altra risorsa usa; spento se sono usati tutti.
+  gruppo o altra risorsa usa; spento se sono usati tutti. Un campione che ha lo
+  stesso nome di uno usato resta.
 - **Librerie di campioni**: la finestra «Librerie di campioni» (Ctrl+/) elenca
   le librerie di base, mostra i campioni di quella scelta, col nome e il colore,
   e **Aggiungi tutti** o **Aggiungi quelli scelti** li copia nel disegno, come
@@ -247,12 +264,13 @@ finestra.
 
 - **Temi di colore (K6 T14, temi).** Nella scheda Risorse, il pannello «Temi di
   colore» elenca i temi della libreria con i loro colori. «Salva tema dai colori
-  scelti» prende il riempimento e il contorno della selezione (senza selezione il
-  pulsante è spento, con la frase); un nome vuoto o già di un tema si dice sotto il
-  campo prima del motore. «Togli tema» toglie quello scelto. La libreria sta nelle
+  scelti» prende il riempimento e il contorno della selezione, se sono colori pieni
+  e uguali per tutti gli oggetti scelti (se no il pulsante è spento, con la frase); un nome vuoto o già di un tema si dice sotto il
+  campo prima del motore. «Togli tema» toglie quello scelto. Se la lista non
+  arriva il pannello lo dice, con «Riprova». La libreria sta nelle
   preferenze del motore (`draw.motore`): salvare e togliere non cambiano il disegno,
-  restano accesi anche su un disegno di sola lettura. «Aggiungi ai campioni» non c'è
-  ancora: crea un gruppo di colori, e il formato non ne ha.
+  restano accesi anche su un disegno di sola lettura. Il pannello non ha
+  ancora «Aggiungi ai campioni», che il motore sa già fare (`colorTheme.addToSwatches`).
 
 La sezione è in `apps/client/src/editors/spatial/completo/colore-sezione.ts`,
 Campioni in `completo/campioni-sezione.ts`;
@@ -269,13 +287,15 @@ nuovo, col selettore del kit. **Riduci colori** e **Colori casuali** riempiono
 le righe con le proposte del motore: con lo stesso seme la proposta è sempre
 la stessa, con un seme diverso un'altra. Ogni cambio mostra l'anteprima sul
 foglio senza passi nella cronologia; **OK** scrive un solo passo, **Annulla**
-ed Esc non lasciano niente.
+ed Esc non lasciano niente. **Riprova** rilegge i colori degli oggetti e toglie
+l'anteprima.
 
 - Senza niente di scelto, con un oggetto bloccato o con un tratto
   dell'Inchiostro di Fub la voce è spenta, col perché.
 - Un testo cambia il colore del testo; un'immagine non ha colori da cambiare
   e viene rifiutata.
-- Un oggetto legato a un campione globale si stacca dal campione quando lo ricolori: il campione e gli altri oggetti che lo usano restano com'erano.
+- Un oggetto legato a un campione globale si stacca dal campione quando lo
+  ricolori: il campione e gli altri oggetti che lo usano restano com'erano.
 - Una sfumatura cambia il colore delle sue fermate, e resta una sfumatura.
 - Lo stesso colore su riempimento e contorno cambia su tutti e due.
 - Un gruppo scelto cambia i colori dei suoi oggetti.
@@ -295,6 +315,8 @@ cronologia.
   base del motore, o i campioni del documento. Se il disegno non ha campioni,
   quella scelta è spenta e la frase lo dice. Le librerie personali non ci sono
   ancora.
+- La guida segue il disegno: cambiando il colore attivo, o un campione quando
+  il limite sono i campioni del documento, si ridisegna.
 - Senza niente di scelto la guida parte dal colore attivo del lato, e i suoi
   passi sono spenti: scegli un oggetto per dargli il colore.
 - Le scelte della guida valgono per la pagina aperta: non si salvano nel file,

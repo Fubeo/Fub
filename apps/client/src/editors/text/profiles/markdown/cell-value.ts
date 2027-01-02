@@ -133,6 +133,9 @@ export interface CellValuePort {
   resolve(page: string, from: string): Promise<string | null>;
   /// Avvisa quando il file `path` cambia, sparisce o cambia nome.
   watch(path: string, changed: () => void): () => void;
+  /// Avvisa quando nel vault può essere comparso un file: i valori di un file
+  /// mancante riprovano il suo nome.
+  arrivals(arrived: () => void): () => void;
   /// Apre il file nella sua linguetta, alla parte (`#Budget!C7`).
   open(path: string, subpath: string | null): void;
 }
@@ -222,6 +225,10 @@ export class CellValues {
   /// Per ogni file risolto: come smettere di ascoltarlo e i valori che lo
   /// nominano.
   readonly #paths = new Map<string, { readonly stop: () => void; readonly entries: Set<Entry> }>();
+  /// I valori di un file che non c'è: finché ce n'è uno si ascoltano i file
+  /// che arrivano (`#stopArrivals`).
+  readonly #missing = new Set<Entry>();
+  #stopArrivals: (() => void) | null = null;
   readonly #queue = new Set<Entry>();
   #scheduled = false;
   #reader: Promise<CellValueReader | null> | null = null;
@@ -275,6 +282,8 @@ export class CellValues {
     this.#destroyed = true;
     for (const { stop } of this.#paths.values()) stop();
     this.#paths.clear();
+    this.#missing.clear();
+    this.#followArrivals();
     this.#entries.clear();
     this.#queue.clear();
   }
@@ -285,6 +294,21 @@ export class CellValues {
     this.#queue.delete(entry);
     entry.version += 1;
     this.#unlink(entry);
+    this.#missing.delete(entry);
+    this.#followArrivals();
+  }
+
+  /// Accende l'ascolto dei file che arrivano col primo valore mancante e lo
+  /// spegne con l'ultimo.
+  #followArrivals(): void {
+    if (this.#missing.size === 0) {
+      this.#stopArrivals?.();
+      this.#stopArrivals = null;
+      return;
+    }
+    this.#stopArrivals ??= this.#port.arrivals(() => {
+      for (const entry of this.#missing) this.#request(entry);
+    });
   }
 
   /// Toglie `entry` dall'ascolto del suo file; l'ultimo spegne l'ascolto.
@@ -325,12 +349,13 @@ export class CellValues {
     this.#queue.clear();
     const reader = await this.#loadReader();
     // Il nome di ogni file si risolve una volta per documento.
-    const resolving = new Map<string, Promise<string | null>>();
+    const resolving = new Map<string, Promise<string | null | undefined>>();
     const resolved = await Promise.all(batch.map(({ entry }) => {
       const key = `${entry.from}\u0000${entry.ref.page}`;
       let path = resolving.get(key);
       if (!path) {
-        path = this.#port.resolve(entry.ref.page, entry.from).catch(() => null);
+        // `undefined`: l'indice non risponde, e il file può esserci.
+        path = this.#port.resolve(entry.ref.page, entry.from).catch(() => undefined);
         resolving.set(key, path);
       }
       return path;
@@ -338,9 +363,17 @@ export class CellValues {
     if (this.#destroyed) return;
     const byPath = new Map<string, { entry: Entry; version: number }[]>();
     batch.forEach((item, index) => {
-      const path = resolved[index] ?? null;
+      const path = resolved[index];
       if (!this.#current(item.entry, item.version)) return;
+      if (path === undefined) {
+        // Si riprova all'arrivo di un file, come per uno mancante.
+        this.#missing.add(item.entry);
+        this.#apply(item.entry, item.version, { state: "unavailable" });
+        return;
+      }
       this.#link(item.entry, path);
+      if (path === null) this.#missing.add(item.entry);
+      else this.#missing.delete(item.entry);
       if (path === null) {
         this.#apply(item.entry, item.version, { state: "missing" });
         return;
@@ -353,6 +386,7 @@ export class CellValues {
       list.push(item);
       byPath.set(path, list);
     });
+    this.#followArrivals();
     if (reader === null) return;
     await Promise.all([...byPath].map(async ([path, items]) => {
       const parts = [...new Set(items.map(({ entry }) => entry.ref.part))];

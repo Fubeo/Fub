@@ -18,7 +18,7 @@ const ids = (menu: Menu) => (menu?.context ?? []).map((entry) => (typeof entry =
 const item = (menu: Menu, id: string) => entries(menu).find((entry) => entry.id === id);
 
 /// `targets`: il documento a cui l'indice risolve ogni pagina (`null` manca).
-function surface(targets: Record<string, string | null> = {}): { ed: MarkdownSurface; menuAt(doc: string): Menu; parent: HTMLElement } {
+function surface(targets: Record<string, string | null> = {}, asked: (path: string) => void = () => {}): { ed: MarkdownSurface; menuAt(doc: string): Menu; parent: HTMLElement } {
   const parent = document.createElement("div");
   document.body.appendChild(parent);
   const ed = mountMarkdownSurface({ paneId: "riquadro", documentId: "notes/current.md", parent }, {
@@ -27,6 +27,7 @@ function surface(targets: Record<string, string | null> = {}): { ed: MarkdownSur
     onOpenWikilink: () => {},
     onOpenWikilinkBeside: () => {},
     onOpenPath: () => {},
+    onOpenPathBeside: () => {},
     onPeekLink: () => {},
     onSearchTag: () => {},
     completions: { searchNotes: async () => [], listTags: async () => [] },
@@ -36,6 +37,11 @@ function surface(targets: Record<string, string | null> = {}): { ed: MarkdownSur
       target: (page, from) => {
         expect(from).toBe("notes/current.md");
         return page in targets ? targets[page] : undefined;
+      },
+      targetPath: (path, from) => {
+        expect(from).toBe("notes/current.md");
+        asked(path);
+        return path in targets ? targets[path] : undefined;
       },
       watch: () => () => {},
     },
@@ -67,9 +73,64 @@ describe("il menu di un link", () => {
     parent.remove();
   });
 
-  it("a un file per percorso: Apri, poi Sbircia", () => {
+  it("a un titolo di questa nota: Apri porta il cursore lì, senza cercare un file", () => {
     const { ed, menuAt, parent } = surface();
-    expect(ids(menuAt("[Rapporto](rapporto.md)\n")).slice(0, 2)).toEqual(["markdown.link.open", "markdown.link.peek"]);
+    const menu = menuAt("[giù](#due-parole)\n\n# Uno\n\n## Due parole\n\nfine\n");
+    expect(ids(menu)).not.toContain("markdown.link.peek");
+    item(menu, "markdown.link.open")!.run!();
+    const { state } = EditorView.findFromDOM(parent)!;
+    expect(state.doc.lineAt(state.selection.main.head).text).toBe("## Due parole");
+    ed.destroy();
+    parent.remove();
+  });
+
+  it("a un indirizzo che non si può seguire non offre di aprirlo", () => {
+    const { ed, menuAt, parent } = surface();
+    expect(ids(menuAt("[sito](//esempio.it/a)\n")).filter((id) => id.startsWith("markdown.link."))).toEqual(["markdown.link.copy", "markdown.link.remove"]);
+    ed.destroy();
+    parent.remove();
+  });
+
+  it("a un percorso che manca: lo dice, non lo apre e offre di cercarlo", () => {
+    const { ed, menuAt, parent } = surface({ "allegati/Bando gara.pdf#page=2": null, "capitoli/Uno.md#Titolo": null });
+    const pdf = menuAt("[Bando](allegati/Bando%20gara.pdf#page=2)\n");
+    expect(pdf?.target.label).toBe("PDF che manca");
+    expect(ids(pdf).slice(0, 2)).toEqual(["markdown.link.not_found", "markdown.link.search"]);
+    expect(item(pdf, "markdown.link.search")?.find).toEqual({ where: "vault", query: "Bando gara" });
+    const nota = menuAt("[Uno](capitoli/Uno.md#Titolo)\n");
+    for (const id of ["markdown.link.open", "markdown.link.beside", "markdown.link.peek", "markdown.link.create"]) {
+      expect(ids(pdf)).not.toContain(id);
+      expect(ids(nota)).not.toContain(id);
+    }
+    ed.destroy();
+    parent.remove();
+  });
+
+  it("il puntatore su un link a un percorso lo fa cercare, prima del menu", () => {
+    const asked: string[] = [];
+    const { ed, menuAt, parent } = surface({}, (path) => asked.push(path));
+    menuAt("[Uno](capitoli/Uno%20bis.md#Titolo)\n\nfine\n");
+    asked.length = 0;
+    ed.setMode("live_preview");
+    EditorView.findFromDOM(parent)!.dispatch({ selection: { anchor: 38 } });
+    const link = parent.querySelector(".cm-fub-link[data-fub-href]")!;
+    link.dispatchEvent(new Event("pointerover", { bubbles: true }));
+    expect(asked).toEqual(["capitoli/Uno bis.md#Titolo"]);
+    ed.destroy();
+    parent.remove();
+  });
+
+  it("un indirizzo di posta si apre, ma non «nel browser»", () => {
+    const { ed, menuAt, parent } = surface();
+    expect(item(menuAt("[Ada](mailto:ada@example.org)\n"), "markdown.link.web")?.label).toBe("Apri");
+    expect(item(menuAt("[Sito](https://example.org)\n"), "markdown.link.web")?.label).toBe("Apri nel browser");
+    ed.destroy();
+    parent.remove();
+  });
+
+  it("a un file per percorso: Apri, Apri a lato, poi Sbircia", () => {
+    const { ed, menuAt, parent } = surface();
+    expect(ids(menuAt("[Rapporto](rapporto.md)\n")).slice(0, 3)).toEqual(["markdown.link.open", "markdown.link.beside", "markdown.link.peek"]);
     ed.destroy();
     parent.remove();
   });
@@ -129,6 +190,29 @@ describe("il menu di un link", () => {
     expect(ids(menu).filter((id) => id.startsWith("markdown."))).toEqual(["markdown.link.create", "markdown.link.search", "markdown.link.copy", "markdown.link.remove"]);
     expect(item(menu, "markdown.link.create")?.label).toBe("Crea la nota");
     expect(item(menu, "markdown.link.search")?.find).toEqual({ where: "vault", query: "Idea nuova" });
+    ed.destroy();
+    parent.remove();
+  });
+
+  it("un punto nel nome di una nota che manca non ne taglia la ricerca", () => {
+    const { ed, menuAt, parent } = surface({ "Rapporto 1.5": null, "Rapporto 1.5.md": null });
+    for (const name of ["Rapporto 1.5", "Rapporto 1.5.md"]) {
+      expect(item(menuAt(`[[${name}]]\n`), "markdown.link.search")?.find).toEqual({ where: "vault", query: "Rapporto 1.5" });
+    }
+    ed.destroy();
+    parent.remove();
+  });
+
+  it.each([
+    ["[[Nota#Titolo]]", "Nota#Titolo"],
+    ["[[Nota#^b1]]", "Nota#^b1"],
+    ["[[Nota#Titolo|Nota]]", "Nota"],
+    ["[[Nota]]", "Nota"],
+    ["[[#Titolo]]", "Titolo"],
+  ])("«Togli il link» lascia ciò che si leggeva: %s", (link, left) => {
+    const { ed, menuAt, parent } = surface({});
+    item(menuAt(`${link}\n`), "markdown.link.remove")!.run!();
+    expect(EditorView.findFromDOM(parent)!.state.doc.toString()).toBe(`${left}\n`);
     ed.destroy();
     parent.remove();
   });

@@ -7,6 +7,7 @@
 
 use fub_abi::edit::Revision;
 use fub_abi::model::DocId;
+use fub_abi::rules::path_policy::is_dos_device;
 use fub_abi::text::Arg;
 use fub_abi::traits::HostApi;
 use fub_abi::transfer::{
@@ -16,6 +17,7 @@ use fub_abi::PluginError;
 
 use crate::notes;
 use crate::receipts;
+use crate::source_errors::{self as errors, bad_file};
 
 /// Largest single source accepted without an explicit chunked path.
 pub const MAX_SOURCE_BYTES: u64 = 64 * 1024 * 1024;
@@ -96,54 +98,125 @@ pub fn is_ident(s: &str) -> bool {
             .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
 }
 
-/// Minimal YAML scalar quoting, mirroring the clipper's `yamlScalar`.
-///
-/// Plain when safe, JSON-quoted otherwise (covers `:`, `#`, leading
-/// specials, surrounding whitespace, and `true`/`false`/`null`/numbers that
-/// YAML would otherwise retype).
-pub fn yaml_scalar(raw: &str) -> String {
-    if raw.is_empty() {
-        return "\"\"".to_string();
+/// Le etichette di un altro programma come proprietà `tags`: ognuna un tag
+/// solo, anche se il suo nome ha spazi. Quelle scritte in altro modo
+/// finiscono in `warnings`; una che non può essere un tag resta com'è.
+pub(crate) fn tags_property<'a>(
+    names: impl IntoIterator<Item = &'a str>,
+    warnings: &mut Vec<fub_abi::text::Message>,
+) -> String {
+    let mut out = String::new();
+    let mut changed = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for name in names {
+        let name = name.trim();
+        if name.is_empty() {
+            continue;
+        }
+        let tag = fub_abi::rules::tag::tag_from_name(name).unwrap_or_else(|| name.to_string());
+        if tag != name.trim_start_matches('#') {
+            changed.push(format!("{name} → #{tag}"));
+        }
+        if seen.insert(tag.clone()) {
+            out.push_str(&format!("  - {}\n", yaml_scalar(&tag)));
+        }
     }
-    let first = raw.chars().next().unwrap_or(' ');
-    let risky_first = matches!(
-        first,
-        ':' | '#'
-            | '['
-            | ']'
-            | '{'
-            | '}'
-            | ','
-            | '&'
-            | '*'
-            | '!'
-            | '|'
-            | '>'
-            | '\''
-            | '"'
-            | '%'
-            | '@'
-            | '`'
-            | '\n'
-            | '\r'
-    );
-    let risky_body = raw.contains('\n')
-        || raw.contains('\r')
-        || raw.contains(':')
+    if !changed.is_empty() {
+        warnings.push(crate::notes::message(
+            crate::notes::TAGS_RENAMED,
+            vec![fub_abi::text::Arg::text("names", changed.join(", "))],
+        ));
+    }
+    if out.is_empty() {
+        out
+    } else {
+        format!("tags:\n{out}")
+    }
+}
+
+/// Una destinazione dentro `](…)`: con spazi o parentesi regge solo fra `<>`.
+pub(crate) fn link_target(target: &str) -> std::borrow::Cow<'_, str> {
+    if target.contains([' ', '(', ')']) {
+        format!("<{target}>").into()
+    } else {
+        target.into()
+    }
+}
+
+/// Un testo come scalare YAML che si rilegge uguale: nudo quando si può, fra
+/// virgolette quando YAML lo taglierebbe (` #`, `:`), lo prenderebbe per un
+/// elenco (`- `, `? `) o un separatore (`---`), o ne cambierebbe il tipo
+/// (`true`, `no`, `~`, un numero). È la stessa regola di `yamlScalar` nel
+/// ritaglio delle pagine web (`apps/clipper/src/convert.js`).
+pub fn yaml_scalar(raw: &str) -> String {
+    let risky_first = raw
+        .chars()
+        .next()
+        .is_none_or(|first| ":#[]{},&*!|>'\"%@`".contains(first));
+    let risky_body = raw.contains(':')
+        || raw.chars().any(breaks_plain_text)
         || raw.starts_with(char::is_whitespace)
-        || raw.ends_with(char::is_whitespace);
-    let looks_typed = matches!(raw, "true" | "false" | "null" | "~")
-        || (raw.len() <= 64
-            && !raw.is_empty()
-            && raw
-                .bytes()
-                .all(|b| b.is_ascii_digit() || matches!(b, b'.' | b'+' | b'-' | b'e' | b'E'))
-            && raw.bytes().any(|b| b.is_ascii_digit()));
-    if risky_first || risky_body || looks_typed {
-        serde_json::to_string(raw).unwrap_or_else(|_| format!("{raw:?}"))
+        || raw.ends_with(char::is_whitespace)
+        || raw
+            .match_indices('#')
+            .any(|(at, _)| raw[..at].ends_with(char::is_whitespace));
+    let starts_structure = ["-", "?", "---", "..."].iter().any(|mark| {
+        raw.strip_prefix(mark)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with([' ', '\t']))
+    });
+    if risky_first || risky_body || starts_structure || looks_typed(raw) {
+        yaml_quoted(raw)
     } else {
         raw.to_string()
     }
+}
+
+/// I caratteri che YAML non lascia in uno scalare nudo, o legge come un a capo.
+fn breaks_plain_text(c: char) -> bool {
+    c.is_control() || matches!(c, '\u{2028}' | '\u{2029}')
+}
+
+/// Fra virgolette doppie. JSON lascia com'erano il DEL, i controlli da U+0080
+/// e i separatori di riga, che YAML invece rifiuta o piega: qui si scappano.
+fn yaml_quoted(raw: &str) -> String {
+    let json = serde_json::to_string(raw).expect("UTF-8 string is JSON-serializable");
+    let mut out = String::with_capacity(json.len());
+    for c in json.chars() {
+        if breaks_plain_text(c) {
+            out.push_str(&format!("\\u{:04x}", u32::from(c)));
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// Un testo che YAML 1.1 o 1.2 leggerebbe come booleano, nullo o numero.
+fn looks_typed(raw: &str) -> bool {
+    const WORDS: [&str; 9] = ["y", "n", "yes", "no", "on", "off", "true", "false", "null"];
+    if WORDS.iter().any(|word| raw.eq_ignore_ascii_case(word)) || matches!(raw, "~" | "=" | "<<") {
+        return true;
+    }
+    let number = raw
+        .strip_prefix(['+', '-'])
+        .unwrap_or(raw)
+        .to_ascii_lowercase();
+    if matches!(number.as_str(), ".inf" | ".nan") {
+        return true;
+    }
+    for (prefix, radix) in [("0x", 16), ("0o", 8), ("0b", 2)] {
+        if let Some(digits) = number.strip_prefix(prefix) {
+            return digits.chars().any(|c| c.is_digit(radix))
+                && digits.chars().all(|c| c == '_' || c.is_digit(radix));
+        }
+    }
+    number
+        .strip_prefix('.')
+        .unwrap_or(&number)
+        .starts_with(|c: char| c.is_ascii_digit())
+        && number
+            .bytes()
+            .all(|b| b.is_ascii_digit() || matches!(b, b'_' | b'.' | b'-' | b'+' | b'e'))
 }
 
 /// Un numero scritto col punto, senza zeri in testa né separatori delle
@@ -169,14 +242,14 @@ pub(crate) fn plain_number(value: &str) -> Option<&str> {
 /// proprietà di testo di Notion, dallo ZIP e dall'API.
 pub(crate) fn yaml_text(raw: &str) -> String {
     if raw.contains('#') || raw.chars().any(char::is_control) {
-        serde_json::to_string(raw).expect("UTF-8 string is JSON-serializable")
+        yaml_quoted(raw)
     } else {
         yaml_scalar(raw)
     }
 }
 
 /// A property name as a YAML key that reads back as the same text: bare when
-/// it is a plain name (`Stato di lettura`, `Città`), JSON-quoted when a `:`,
+/// it is a plain name (`Stato di lettura`, `Città`), quoted when a `:`,
 /// a `#`, a leading special character or a typed look (`2021`, `true`) would
 /// change what YAML reads.
 pub fn yaml_key(raw: &str) -> String {
@@ -187,7 +260,7 @@ pub fn yaml_key(raw: &str) -> String {
     if scalar == raw && !raw.contains('#') && !raw.chars().any(char::is_control) {
         raw.to_string()
     } else {
-        serde_json::to_string(raw).expect("UTF-8 string is JSON-serializable")
+        yaml_quoted(raw)
     }
 }
 
@@ -236,14 +309,11 @@ pub fn sanitize_component(raw: &str) -> Option<String> {
     }
     // Windows-reserved bare stems travel badly through sync; keep them
     // addressable by suffixing instead of refusing the whole entry.
-    const RESERVED: &[&str] = &[
-        "con", "prn", "aux", "nul", "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8",
-        "com9", "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
-    ];
-    let lower = t.to_ascii_lowercase();
-    let bare = lower.rsplit('.').next_back().unwrap_or(&lower);
-    if RESERVED.contains(&bare) {
-        return Some(format!("{t}_"));
+    // The suffix goes on the part Windows looks at, before the first dot:
+    // `con.old_` would still be the console.
+    if is_dos_device(t) {
+        let bare = t.find('.').unwrap_or(t.len());
+        return Some(format!("{}_{}", t[..bare].trim_end(), &t[bare..]));
     }
     Some(t.to_string())
 }
@@ -341,9 +411,13 @@ pub fn resolve_binary_destination(
     })
 }
 
-/// Write one document, honouring `Preview` (no writes) and propagating
-/// `Cancelled` as `Err`. Any other write failure becomes
-/// [`ImportOutcome::Failed`] so the import stays valid.
+/// Write one document, honouring `Preview` (no writes). A write that fails
+/// becomes [`ImportOutcome::Failed`] so the import stays valid.
+///
+/// `Err` means the import must stop: it was cancelled, or the write could not
+/// be announced or proven (its intention or receipt was not saved). Callers propagate it;
+/// turning it into a log note would make rollback take the target for one the
+/// import never touched, and drop the copy of what was there before.
 pub fn write_doc(
     host: &mut dyn HostApi,
     request: &ImportRequest,
@@ -357,32 +431,21 @@ pub fn write_doc(
     let writes = matches!(outcome, ImportOutcome::Created | ImportOutcome::Replaced)
         && request.mode == ImportMode::Apply;
     let outcome = if writes {
-        let res = match &outcome {
+        let done = if outcome == ImportOutcome::Replaced {
             // Condizionata alla revisione che il preflight ha visto, se il
             // commit l'ha detta: una modifica arrivata dopo non si copre.
-            ImportOutcome::Replaced => host
-                .write_document(doc, text, receipts::base_for(request, doc))
-                .map(Some),
-            _ => host.create_document(doc, text).map(|()| None),
+            let base = receipts::base_for(request, doc);
+            receipts::may_replace(request, doc).map_or_else(failed, |()| {
+                proven_write(host, request, doc, text.as_bytes(), |host| {
+                    host.write_document(doc, text, base).map(Some)
+                })
+            })
+        } else {
+            proven_write(host, request, doc, text.as_bytes(), |host| {
+                host.create_document(doc, text).map(|()| None)
+            })
         };
-        match res {
-            Ok(revision) => {
-                // La ricevuta subito dopo la scrittura, prima del bersaglio
-                // dopo: è ciò che dice al rollback che questa nota è dell'import.
-                // Una creazione non rende la revisione; la si rilegge soltanto
-                // se qualcuno la chiede.
-                if receipts::armed(request) {
-                    let revision = match revision {
-                        Some(revision) => revision,
-                        None => host.document_revision(doc)?,
-                    };
-                    receipts::record(host, request, doc, &revision)?;
-                }
-                outcome
-            }
-            Err(e) if is_cancelled(&e) => return Err(e),
-            Err(e) => ImportOutcome::Failed(e.to_string()),
-        }
+        done?.map_or_else(|error| notes::outcome(&error), |()| outcome)
     } else {
         outcome
     };
@@ -392,6 +455,53 @@ pub fn write_doc(
         entry: Some(entry.to_string()),
     });
     Ok(())
+}
+
+/// L'esito di una scrittura: `Err` ferma l'import, `Ok(Err)` è una riga
+/// [`ImportOutcome::Failed`] del rapporto.
+type Written = Result<Result<(), PluginError>, PluginError>;
+
+fn failed(error: PluginError) -> Written {
+    if is_cancelled(&error) {
+        Err(error)
+    } else {
+        Ok(Err(error))
+    }
+}
+
+/// Scrive `doc` fra l'intenzione e la ricevuta: in ogni istante il rollback sa
+/// quali note l'import può aver lasciato. Una creazione non rende la revisione: è
+/// quella dei byte scritti. Riletta dal disco potrebbe già essere quella di un
+/// altro programma, e il rollback butterebbe la sua modifica.
+fn proven_write(
+    host: &mut dyn HostApi,
+    request: &ImportRequest,
+    doc: &DocId,
+    bytes: &[u8],
+    write: impl FnOnce(&mut dyn HostApi) -> Result<Option<Revision>, PluginError>,
+) -> Written {
+    receipts::intend(host, request, doc, bytes)?;
+    match write(host) {
+        Ok(revision) => {
+            if receipts::armed(request) {
+                let written = revision.unwrap_or_else(|| Revision::of_bytes(bytes));
+                receipts::record(host, request, doc, &written)?;
+            }
+            Ok(Ok(()))
+        }
+        Err(error) => {
+            // Rifiutata perché lì c'è la nota di un altro: l'intenzione non la
+            // deve rivendicare. Con ogni altro errore non si sa se qualcosa è
+            // stato scritto, e l'intenzione resta a dirlo.
+            if matches!(
+                error,
+                PluginError::AlreadyExists(_) | PluginError::Conflict(_)
+            ) {
+                receipts::withdraw(host, request, doc)?;
+            }
+            failed(error)
+        }
+    }
 }
 
 /// Binary assets use the same preview/conflict semantics as notes, but byte
@@ -405,35 +515,27 @@ pub fn write_asset(
     entry: &str,
     report: &mut ImportReport,
 ) -> Result<(), PluginError> {
-    let outcome = if request.mode == ImportMode::Apply {
-        match outcome {
-            ImportOutcome::Created => match host.write_document_bytes(doc, bytes, None) {
-                Ok(revision) => {
-                    receipts::record(host, request, doc, &revision)?;
-                    ImportOutcome::Created
-                }
-                Err(e) if is_cancelled(&e) => return Err(e),
-                Err(e) => ImportOutcome::Failed(e.to_string()),
-            },
-            ImportOutcome::Replaced => {
-                // La revisione del preflight, se il commit l'ha detta; senza,
-                // quella di adesso (la guardia di sempre).
-                let result = match receipts::expected(request, doc) {
+    let writes = matches!(outcome, ImportOutcome::Created | ImportOutcome::Replaced)
+        && request.mode == ImportMode::Apply;
+    let outcome = if writes {
+        let base = if outcome == ImportOutcome::Replaced {
+            // La revisione del preflight, se il commit l'ha detta; senza,
+            // quella di adesso (la guardia di sempre).
+            receipts::may_replace(request, doc)
+                .and_then(|()| match receipts::expected(request, doc) {
                     Some(revision) => Ok(revision),
                     None => host.document_revision(doc),
-                }
-                .and_then(|revision| host.write_document_bytes(doc, bytes, Some(revision)));
-                match result {
-                    Ok(revision) => {
-                        receipts::record(host, request, doc, &revision)?;
-                        ImportOutcome::Replaced
-                    }
-                    Err(e) if is_cancelled(&e) => return Err(e),
-                    Err(e) => ImportOutcome::Failed(e.to_string()),
-                }
-            }
-            other => other,
-        }
+                })
+                .map(Some)
+        } else {
+            Ok(None)
+        };
+        let done = base.map_or_else(failed, |base| {
+            proven_write(host, request, doc, bytes, |host| {
+                host.write_document_bytes(doc, bytes, base).map(Some)
+            })
+        });
+        done?.map_or_else(|error| notes::outcome(&error), |()| outcome)
     } else {
         outcome
     };
@@ -547,11 +649,12 @@ impl fub_abi::transfer::ImportProvider for TextImport {
         request: &fub_abi::transfer::ImportRequest,
         host: &mut dyn HostApi,
     ) -> Result<fub_abi::transfer::ImportReport, PluginError> {
-        let text = source.text(host)?;
+        let (text, encoding) = crate::text::read(source, host, false)?;
         let stem = source
             .stem()
-            .ok_or_else(|| bad_args(format!("`{}` gives no usable document name", source.name)))?;
+            .ok_or_else(|| bad_file(errors::NAME_UNUSABLE, &source.name))?;
         let mut report = ImportReport::new(request.mode);
+        report.log.extend(encoding);
         let wanted = request.destination(&format!("{stem}.md"));
         let (doc, outcome) =
             resolve_destination(host, request, wanted, &source.name, &mut report.log);
@@ -580,6 +683,27 @@ impl fub_abi::transfer::ImportProvider for TextImport {
 }
 
 #[cfg(test)]
+mod name_tests {
+    use super::*;
+
+    /// The suffix must leave a name Windows can open: `con.old_` is still the
+    /// console, and so is `con .old`.
+    #[test]
+    fn a_reserved_name_is_changed_where_windows_looks() {
+        for (raw, safe) in [
+            ("con", "con_"),
+            ("CON.old", "CON_.old"),
+            ("con .old", "con_.old"),
+            ("COM¹", "COM¹_"),
+            ("Console", "Console"),
+        ] {
+            assert_eq!(sanitize_component(raw).as_deref(), Some(safe), "{raw}");
+            assert!(!is_dos_device(safe));
+        }
+    }
+}
+
+#[cfg(test)]
 mod base64_tests {
     use super::base64_decode;
 
@@ -595,6 +719,37 @@ mod base64_tests {
     fn rejects_incomplete_or_misplaced_input() {
         for bad in ["T", "TQ", "TWFu=", "TQ=A", "T===", "=TWF", "TW=u", "TWF\n"] {
             assert!(base64_decode(bad).is_err(), "`{bad}` must be rejected");
+        }
+    }
+}
+
+#[cfg(test)]
+mod receipt_tests {
+    use super::*;
+    use fub_abi::edit::WriteBase;
+    use fub_sdk::testing::MemoryHost;
+
+    /// Un altro programma salva la nota appena nata, prima della ricevuta: la
+    /// prova è dei byte dell'import, e il rollback non prende per sua la
+    /// modifica di quello.
+    #[test]
+    fn la_ricevuta_di_una_nota_nuova_e_dei_byte_scritti() {
+        let mut host = MemoryHost::new();
+        let mut request = ImportRequest::apply();
+        assert!(receipts::arm(&mut request, "job", []));
+        let doc = DocId::new("A.md");
+        proven_write(&mut host, &request, &doc, b"mia", |host| {
+            host.create_document(&doc, "mia")?;
+            host.write_document(&doc, "di un altro", WriteBase::Dictated)?;
+            Ok(None)
+        })
+        .unwrap()
+        .unwrap();
+        match receipts::read(&host, "job", &doc).unwrap() {
+            Some(receipts::Proof::Written(revision)) => {
+                assert_eq!(revision, Revision::of("mia"));
+            }
+            _ => panic!("manca la ricevuta"),
         }
     }
 }

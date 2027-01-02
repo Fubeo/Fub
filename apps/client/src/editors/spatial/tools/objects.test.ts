@@ -155,6 +155,17 @@ describe("le righe", () => {
     expect(treeEl().hasAttribute("aria-activedescendant")).toBe(false);
   });
 
+  it("dicono quando il disegno mostra solo parti di un altro programma", () => {
+    let ink = true;
+    const objects = mount([], [], { hasInk: () => ink });
+    const empty = host.querySelector<HTMLElement>(".draw-objects-empty")!;
+    expect(empty.hidden).toBe(false);
+    expect(empty.textContent).toBe("Qui ci sono solo parti di un altro programma: Fub le mostra e le lascia come sono.");
+    ink = false;
+    objects.update([], [], 0);
+    expect(empty.textContent).toBe("Il disegno è vuoto.");
+  });
+
   it("restano gli stessi nodi quando cambia soltanto la scelta", () => {
     mount();
     const before = rows();
@@ -598,6 +609,18 @@ describe("il filtro", () => {
     expect(formatIssues(checkAccessibility(host))).toBe("");
   });
 
+  it("Individua oggetto svuota il filtro che nasconde la riga, e lascia quello che la mostra", () => {
+    mount(FILTERED);
+    tree.setFiltering(true);
+    find("porta", "shape");
+    expect(tree.locate("p")).toBe(true);
+    expect([search().value, kind().value]).toEqual(["porta", "shape"]);
+    expect(active()?.dataset.key).toBe("p");
+    expect(tree.locate("t")).toBe(true);
+    expect([search().value, kind().value, status()]).toEqual(["", "all", ""]);
+    expect(active()?.dataset.key).toBe("t");
+  });
+
   it("la stessa voce ridata con un nome nuovo si cerca col nome nuovo", () => {
     // Chi fa l'albero ridà la stessa voce quando l'oggetto non cambia, ma
     // ciò che la descrive può cambiare (il colore che si vede).
@@ -941,6 +964,49 @@ describe("spostare", () => {
     pointer("pointermove", treeEl(), ROW_PX / 2);
     pointer("pointerup", treeEl(), ROW_PX / 2, { buttons: 0 });
     expect(moves).toEqual([[["l1"], { key: "l2", place: "top" }]]);
+  });
+
+  // Dal davanti: l1, s (sottolivello), s1, a, v (sottolivello vuoto).
+  const NESTED: readonly TreeEntry[] = [layer("l1", [layer("v", []), object("a"), layer("s", [object("s1")])])];
+
+  it("Alt con le frecce porta fuori da un sottolivello, come da un gruppo", () => {
+    mountMoving(["s1"]);
+    tree.update(NESTED, ["s1"], 3);
+    tree.focus();
+    expect(active()?.dataset.key).toBe("s1");
+    key("ArrowUp", { altKey: true });
+    expect(moves[moves.length - 1]).toEqual([["s1"], { key: "s", place: "before" }]);
+    key("ArrowDown", { altKey: true });
+    expect(moves[moves.length - 1]).toEqual([["s1"], { key: "s", place: "after" }]);
+    // Anche un sottolivello esce dal suo livello, al bordo.
+    key("ArrowUp", { ctrlKey: true });
+    expect(active()?.dataset.key).toBe("s");
+    key("ArrowDown", { altKey: true });
+    expect(moves[moves.length - 1]).toEqual([["s"], { key: "v", place: "after" }]);
+    key("ArrowUp", { altKey: true });
+    expect(moves[moves.length - 1]).toEqual([["s"], { key: "l1", place: "before" }]);
+    expect(edges).toEqual([]);
+  });
+
+  it("un oggetto si trascina sopra e sotto un sottolivello, e fuori da lui", () => {
+    layout();
+    mountMoving(["a"]);
+    tree.update(NESTED, ["a"], 3);
+    const to = (y: number, x = 100): TreeDrop | undefined => {
+      pointer("pointerdown", labelOf("a"), 3 * ROW_PX + 10);
+      pointer("pointermove", treeEl(), y, { clientX: x });
+      pointer("pointerup", treeEl(), y, { clientX: x, buttons: 0 });
+      return moves[moves.length - 1]?.[1];
+    };
+    // Bordo alto del sottolivello: davanti a lui, non in fondo al livello.
+    expect(to(ROW_PX + 2)).toEqual({ key: "s", place: "before" });
+    expect(to(ROW_PX + 22)).toEqual({ key: "s", place: "top" });
+    // Sotto la sua ultima riga: dentro, o più a sinistra dietro a lui.
+    expect(to(2 * ROW_PX + 40)).toEqual({ key: "s1", place: "after" });
+    expect(to(2 * ROW_PX + 40, 40)).toEqual({ key: "s", place: "after" });
+    // Un sottolivello vuoto in fondo: sul bordo basso, dietro a lui.
+    expect(to(4 * ROW_PX + 22)).toEqual({ key: "v", place: "top" });
+    expect(to(4 * ROW_PX + 42)).toEqual({ key: "v", place: "after" });
   });
 
   it("una riga scelta porta con sé le altre scelte, in ordine di documento", () => {

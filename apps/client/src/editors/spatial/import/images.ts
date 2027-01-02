@@ -9,6 +9,7 @@
 // - **un'immagine fuori dal file**, o che non si legge, resta fuori, e il
 //   rapporto lo dice.
 
+import { shortText } from "../../../rules/short-text";
 import { MAX_IMAGE_BYTES } from "../scene/analysis";
 import { href as hrefKind } from "../scene/values";
 import { browserCodec, dataBlob, dataUri, jpegOrientation, limitsFor, reduce, sniffRaster, type Decoded, type Encoded, type ImageCodec } from "../tools/images";
@@ -119,7 +120,7 @@ class Settler {
       if (sniffed === "same") return node;
     }
     if (kind.kind !== "data") {
-      this.notes.add("image", node.href.length > 80 ? `${node.href.slice(0, 79)}…` : node.href);
+      this.notes.add("image", shortText(node.href, 80));
       return null;
     }
     const [width, height] = [node.box.max[0] - node.box.min[0], node.box.max[1] - node.box.min[1]];
@@ -134,8 +135,12 @@ class Settler {
       this.notes.add("image", /^data:([^;,]*)/i.exec(node.href)?.[1] ?? "");
       return null;
     }
-    if (done.reduced) this.notes.add("reduced");
-    return { ...node, href: dataUri(done.encoded.type, done.encoded.bytes) };
+    const href = dataUri(done.encoded.type, done.encoded.bytes);
+    if (!done.reduced) return { ...node, href };
+    // Una volta per immagine, anche se si rimpicciolisce di nuovo per far
+    // stare il disegno nella sua misura.
+    if (node.reduced !== true) this.notes.add("reduced");
+    return { ...node, href, reduced: true };
   }
 
   /// `"same"` se il data URI `href` porta davvero un'immagine del tipo che

@@ -323,6 +323,21 @@ fn a_activate_that_fails_not_leaves_a_plugin_declared() {
     assert!(registry.ids().is_empty());
 }
 
+/// La causa di un'attivazione fallita resta una chiave: chi accende il
+/// componente la legge nella sua lingua, non col suo nome interno.
+#[test]
+fn a_typed_activation_failure_stays_translatable() {
+    let cause = fub_abi::Text::key("host.wasm.timeout");
+    let error = PluginError::from(BundleError::Activation {
+        id: "test.slow".into(),
+        error: PluginError::Internal(cause.clone()),
+    });
+    assert!(
+        matches!(&error, PluginError::Internal(said) if *said == cause),
+        "{error:?}"
+    );
+}
+
 #[test]
 fn a_prepare_panic_is_typed_and_leaves_no_residue_before_a_valid_mount() {
     const ID: &str = "com.acme.panicking-prepare";
@@ -821,7 +836,7 @@ impl fub_host::StartupSource for DiagnosticStartupSource {
         Ok(fub_host::StartupSnapshot {
             bundles: Vec::new(),
             formats: fub_host::PreparedFormatSource::empty(),
-            diagnostics: vec![PluginError::Io("diagnostic".into())],
+            diagnostics: vec![PluginError::Io("diagnostic".into()).into()],
             validity: None,
             lease: None,
         })
@@ -1077,6 +1092,80 @@ fn invalidation_waits_for_the_old_opening_lease_and_stale_publication_rolls_back
         ],
         "shutdown drains only after the old opening completed teardown"
     );
+    assert!(host.close().is_empty());
+}
+
+/// Un componente spento e riacceso riparte dal bundle consegnato adesso; uno
+/// montato resta quello che è.
+#[test]
+fn a_remembered_bundle_is_replaced_only_while_unmounted() {
+    const ID: &str = "test.runtime.renewed";
+    let dir = tempfile::tempdir().expect("tempdir");
+    let root = camino::Utf8PathBuf::from_path_buf(dir.path().to_path_buf()).expect("utf8");
+    let host = fub_host::Host::new().with_watcher(Box::new(fub_host::NoWatcher));
+    host.open(&root).expect("open vault");
+    let owner = fub_host::BundleClaim::new();
+    let (first, second, third) = (Journal::default(), Journal::default(), Journal::default());
+    let remember = |journal: &Journal| {
+        host.remember_claimed_bundle(None, Arc::new(BundleSpy::new(ID, journal)), &owner)
+            .expect("the owner remembers its bundle");
+    };
+    let active = |on: bool| {
+        assert!(host
+            .set_bundle_active(None, ID, &owner, on)
+            .expect("the owner toggles its bundle")
+            .is_empty());
+    };
+
+    remember(&first);
+    active(true);
+    let lived = first.lock().unwrap().len();
+    assert!(lived > 0, "the first bundle was mounted");
+    remember(&second);
+    active(false);
+    assert!(
+        first.lock().unwrap().len() > lived,
+        "the mounted one leaves"
+    );
+    assert!(
+        second.lock().unwrap().is_empty(),
+        "a mounted bundle is not replaced"
+    );
+    let left = first.lock().unwrap().len();
+    active(true);
+    active(false);
+    assert!(
+        first.lock().unwrap().len() > left && second.lock().unwrap().is_empty(),
+        "the bundle offered while mounted never took its place"
+    );
+
+    let ended = first.lock().unwrap().len();
+    remember(&third);
+    active(true);
+    assert!(
+        !third.lock().unwrap().is_empty(),
+        "the bundle given at the new start is the one mounted"
+    );
+    assert_eq!(first.lock().unwrap().len(), ended, "the old one stays out");
+    assert!(host.close().is_empty());
+}
+
+#[test]
+fn the_first_startup_bundle_of_an_id_is_the_one_mounted() {
+    const ID: &str = "test.startup.twice";
+    let dir = tempfile::tempdir().expect("tempdir");
+    let root = camino::Utf8PathBuf::from_path_buf(dir.path().to_path_buf()).expect("utf8");
+    let owner = fub_host::BundleClaim::new();
+    let (first, second) = (Journal::default(), Journal::default());
+    let startup = |journal: &Journal| {
+        fub_host::StartupBundle::new(Arc::new(BundleSpy::new(ID, journal)), true, owner.clone())
+    };
+    let host = fub_host::Host::new()
+        .with_watcher(Box::new(fub_host::NoWatcher))
+        .with_startup_source(Arc::new(vec![startup(&first), startup(&second)]));
+    host.open(&root).expect("open vault");
+    assert!(!first.lock().unwrap().is_empty(), "the first one mounts");
+    assert!(second.lock().unwrap().is_empty(), "the second stays out");
     assert!(host.close().is_empty());
 }
 

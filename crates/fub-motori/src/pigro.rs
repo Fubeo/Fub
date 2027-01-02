@@ -155,11 +155,19 @@ impl<T> Pigro<T> {
     /// niente e dà falso: la costruzione arriva in fondo. Il motore non si
     /// distrugge sotto lucchetto, e chi ne tiene un `Arc` lo tiene vivo.
     pub fn libera(&self) -> bool {
+        self.libera_se(|_| true)
+    }
+
+    /// Come [`Pigro::libera`], ma solo se il motore costruito è quello che
+    /// `chi` riconosce. Lo sguardo e il togliere stanno sotto lo stesso
+    /// lucchetto: un motore rinato intanto non si toglie per sbaglio.
+    pub fn libera_se(&self, chi: impl FnOnce(&T) -> bool) -> bool {
         let Ok(mut interno) = self.blocca() else {
             return false;
         };
-        if !matches!(interno.stato, Stato::Pronto(_)) {
-            return false;
+        match &interno.stato {
+            Stato::Pronto(motore) if chi(motore) => {}
+            _ => return false,
         }
         let tolto = std::mem::replace(&mut interno.stato, Stato::Vuoto);
         drop(interno);

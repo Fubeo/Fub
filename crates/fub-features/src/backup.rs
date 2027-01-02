@@ -3,8 +3,14 @@
 //! Non è un backup fuori dal vault: `HostApi` non scrive oltre il recinto, e
 //! `permission::EXTERNAL_FS` oggi non ha un consumatore. I byte stanno in
 //! `.fub/plugins/fub.backup/<data>/…` (o `<data>.1/…`, vedi sotto), che il vault
-//! non indicizza. Ripristino = i byte copiati dei documenti che nel vault non ci
+//! non indicizza. Ripristino = i byte copiati dei file che nel vault non ci
 //! sono più, scritti soltanto dove il nome è ancora libero.
+//!
+//! I file si prendono dall'**anagrafe** del vault, non dall'elenco dei
+//! documenti: lì mancano gli allegati, i tipi che nessuno riconosce e le note
+//! che non si leggono come testo, e un backup che li salta li perde in
+//! silenzio. Gli allegati si possono lasciare fuori
+//! ([`BACKUP_ATTACHMENTS_KEY`]), le note mai.
 //!
 //! Si copiano **byte**, mai testo: un `.docx`, un PDF o una nota con un encoding
 //! suo entrano nello snapshot come stanno sul disco. Un file che non si legge
@@ -14,7 +20,7 @@
 //! dello stesso giorno aveva di un file saltato passa nel nuovo, e se non si
 //! rilegge lo snapshot del giorno resta com'era ([`carry_over`]).
 //!
-//! Il manifest `snapshots.json` è il punto di commit. Un backup copia le note
+//! Il manifest `snapshots.json` è il punto di commit. Un backup copia i file
 //! nella cartella del giorno che il manifest **non** nomina, poi riscrive il
 //! manifest perché la nomini, e solo dopo cancella la cartella vecchia: un
 //! guasto a metà copia lascia lo snapshot precedente intero, e la copia
@@ -40,7 +46,7 @@
 //!
 //! Gli snapshot ruotano: dopo ogni backup riuscito restano i più recenti
 //! [`BACKUP_KEEP_KEY`] (10 di serie, `0` li tiene tutti). Senza, crescevano
-//! dentro il vault per sempre, e ognuno è una copia di tutte le note.
+//! dentro il vault per sempre, e ognuno è una copia di tutti i file.
 
 use crate::counted::counted;
 use fub_abi::command::{
@@ -56,8 +62,8 @@ use fub_abi::session::ContextMask;
 use fub_abi::settings::{SettingKind, SettingSpec};
 use fub_abi::text::{Arg, StringCatalog, Text};
 use fub_abi::traits::{
-    CommandProvider, HostApi, ReadApi, ViewInstance, ViewInterests, ViewProvider, ViewSpec,
-    ViewSurface,
+    CommandProvider, EntryKind, HostApi, IndexQuery, IndexResult, ReadApi, VaultEntry,
+    ViewInstance, ViewInterests, ViewProvider, ViewSpec, ViewSurface,
 };
 use fub_abi::ui::{ActionRef, Intent, UiAction, UiNode, ViewUpdate};
 use serde::{Deserialize, Serialize};
@@ -66,14 +72,16 @@ use serde::{Deserialize, Serialize};
 pub const BACKUP_ID: &str = "fub.backup";
 /// Id della `ViewSpec`.
 pub const BACKUP_VIEW: &str = "backup";
-/// Crea uno snapshot delle note.
+/// Crea uno snapshot dei file del vault.
 pub const VAULT_BACKUP: &str = "vault.backup";
-/// Ripristina le note mancanti da uno snapshot.
+/// Ripristina i file mancanti da uno snapshot.
 pub const VAULT_BACKUP_RESTORE: &str = "vault.backup.restore";
 
 /// Quanti snapshot restano dopo un backup; `0` li tiene tutti.
 pub const BACKUP_KEEP_KEY: &str = "backup.keep";
 const KEEP_DEFAULT: f64 = 10.0;
+/// Se lo snapshot prende anche ciò che non è un documento.
+pub const BACKUP_ATTACHMENTS_KEY: &str = "backup.attachments";
 
 const MANIFEST: &str = "snapshots.json";
 /// Lo schema del manifest. La 2 dà a ogni snapshot la cartella dei suoi file
@@ -91,10 +99,12 @@ const SNAPSHOT: &str = "snapshot";
 const E_MISSING: &str = "e_missing";
 const P_BACKUP: &str = "p_backup";
 const P_RESTORE: &str = "p_restore";
+const P_RESTORE_TAKEN: &str = "p_restore_taken";
 const FAILED: &str = "failed";
 const E_SCHEMA: &str = "e_schema";
 const E_DIR: &str = "e_dir";
 const E_DAMAGED: &str = "e_damaged";
+const E_COUNT: &str = "e_count";
 const E_INVENTORY: &str = "e_inventory";
 const E_PARTIAL: &str = "e_partial";
 const P_BACKUP_PARTIAL: &str = "p_backup_partial";
@@ -113,24 +123,36 @@ const SHOWN_SKIPPED: usize = 5;
 const S_GROUP: &str = "s_group";
 const S_KEEP: &str = "s_keep";
 const S_KEEP_DESC: &str = "s_keep_desc";
+const S_ATTACHMENTS: &str = "s_attachments";
+const S_ATTACHMENTS_DESC: &str = "s_attachments_desc";
 
-/// Lo schema delle impostazioni del backup: quanti snapshot tenere.
+/// Lo schema delle impostazioni del backup: quanti snapshot tenere e se
+/// copiare anche gli allegati.
 ///
-/// **Non** `program_writable`: abbassarla cancella snapshot al backup dopo, e
-/// un componente che potesse farlo da sé potrebbe togliere di mezzo le copie
-/// che l'utente conta di avere.
+/// **Non** `program_writable`: abbassare la prima cancella snapshot al backup
+/// dopo, spegnere la seconda lascia fuori dei file, e un componente che potesse
+/// farlo da sé potrebbe togliere di mezzo le copie che l'utente conta di avere.
 pub fn settings() -> Vec<SettingSpec> {
-    vec![SettingSpec::new(
-        BACKUP_KEEP_KEY,
-        Text::key(S_KEEP),
-        SettingKind::Number {
-            default: KEEP_DEFAULT,
-            min: Some(0.0),
-            max: None,
-        },
-    )
-    .describing(Text::key(S_KEEP_DESC))
-    .grouped(Text::key(S_GROUP))]
+    vec![
+        SettingSpec::new(
+            BACKUP_KEEP_KEY,
+            Text::key(S_KEEP),
+            SettingKind::Number {
+                default: KEEP_DEFAULT,
+                min: Some(0.0),
+                max: None,
+            },
+        )
+        .describing(Text::key(S_KEEP_DESC))
+        .grouped(Text::key(S_GROUP)),
+        SettingSpec::new(
+            BACKUP_ATTACHMENTS_KEY,
+            Text::key(S_ATTACHMENTS),
+            SettingKind::Toggle { default: true },
+        )
+        .describing(Text::key(S_ATTACHMENTS_DESC))
+        .grouped(Text::key(S_GROUP)),
+    ]
 }
 
 /// Le stringhe del pannello e dei comandi.
@@ -141,10 +163,15 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(EMPTY, "Nessuno snapshot.")
             .with(RUN_LABEL, "Backup ora")
             .with(RESTORE_LABEL, "Ripristina")
-            .with(SNAPSHOT, "{id} ({n} note)")
+            .with(SNAPSHOT, "{id} ({n} file)")
             .with(E_MISSING, "Nessuno snapshot «{id}».")
-            .with(P_BACKUP, "Salvate {n} note in «{id}»")
-            .with(P_RESTORE, "Ripristinate {n} note da «{id}»")
+            .with(P_BACKUP, "Salvati {n} file in «{id}»")
+            .with(P_RESTORE, "Ripristinati {n} file da «{id}»")
+            .with(
+                P_RESTORE_TAKEN,
+                "Ripristinati {n} file da «{id}». Nomi già occupati da qualcosa che Fub \
+                 non mostra, lasciati com'erano: {taken}",
+            )
             .with(FAILED, "Backup: {reason}")
             .with(
                 E_SCHEMA,
@@ -161,14 +188,19 @@ pub fn catalog() -> Vec<StringCatalog> {
                  {n} copie non tornano ({files}).",
             )
             .with(
+                E_COUNT,
+                "Lo snapshot «{id}» è incompleto o alterato, non ripristino niente: \
+                 dovrebbe avere {expected} file e ne risultano {found}.",
+            )
+            .with(
                 E_INVENTORY,
                 "Lo snapshot «{id}» ha perso l'elenco delle sue copie: non posso \
                  verificarlo, non ripristino niente.",
             )
             .with(
                 E_PARTIAL,
-                "Ripristino interrotto da «{id}»: create {done} note su {total}, \
-                 le altre no. {reason}",
+                "Ripristino interrotto da «{id}»: creati {done} file su {total}, \
+                 gli altri no. {reason}",
             )
             .with(
                 P_BACKUP_PARTIAL,
@@ -218,15 +250,22 @@ pub fn catalog() -> Vec<StringCatalog> {
                 "Dopo ogni backup riuscito si cancellano le copie più vecchie \
                  oltre questo numero. 0 le tiene tutte.",
             )
+            .with(S_ATTACHMENTS, "Copia anche gli allegati")
+            .with(
+                S_ATTACHMENTS_DESC,
+                "Immagini, PDF, audio e ogni altro file del vault. Ogni copia li \
+                 contiene per intero: con molti file grandi occupa molto spazio. \
+                 Le note si copiano sempre.",
+            )
             .with("vault.backup.title", "Backup del vault")
             .with(
                 "vault.backup.desc",
-                "Copia le note nello spazio dati del componente, per data.",
+                "Copia i file del vault nello spazio dati del componente, per data.",
             )
             .with("vault.backup.restore.title", "Ripristina backup")
             .with(
                 "vault.backup.restore.desc",
-                "Ricrea le note dello snapshot che nel vault non ci sono più.",
+                "Ricrea i file dello snapshot che nel vault non ci sono più.",
             )
             .with("vault.backup.restore.id.title", "Id")
             .with(
@@ -238,10 +277,15 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(EMPTY, "No snapshots.")
             .with(RUN_LABEL, "Back up now")
             .with(RESTORE_LABEL, "Restore")
-            .with(SNAPSHOT, "{id} ({n} notes)")
+            .with(SNAPSHOT, "{id} ({n} files)")
             .with(E_MISSING, "No snapshot «{id}».")
-            .with(P_BACKUP, "Saved {n} notes in «{id}»")
-            .with(P_RESTORE, "Restored {n} notes from «{id}»")
+            .with(P_BACKUP, "Saved {n} files in «{id}»")
+            .with(P_RESTORE, "Restored {n} files from «{id}»")
+            .with(
+                P_RESTORE_TAKEN,
+                "Restored {n} files from «{id}». Names already taken by something Fub \
+                 does not show, left as they were: {taken}",
+            )
             .with(FAILED, "Backup: {reason}")
             .with(
                 E_SCHEMA,
@@ -258,13 +302,18 @@ pub fn catalog() -> Vec<StringCatalog> {
                  copies do not match ({files}).",
             )
             .with(
+                E_COUNT,
+                "Snapshot «{id}» is incomplete or altered, nothing restored: it \
+                 should have {expected} files, {found} found.",
+            )
+            .with(
                 E_INVENTORY,
                 "Snapshot «{id}» lost the list of its copies: it cannot be \
                  verified, nothing restored.",
             )
             .with(
                 E_PARTIAL,
-                "Restore from «{id}» stopped: {done} of {total} notes created, the \
+                "Restore from «{id}» stopped: {done} of {total} files created, the \
                  rest were not. {reason}",
             )
             .with(
@@ -311,15 +360,22 @@ pub fn catalog() -> Vec<StringCatalog> {
                 "After each successful backup, the oldest snapshots beyond this \
                  number are deleted. 0 keeps them all.",
             )
+            .with(S_ATTACHMENTS, "Copy attachments too")
+            .with(
+                S_ATTACHMENTS_DESC,
+                "Images, PDFs, audio and every other file in the vault. Each copy \
+                 holds them in full: with many large files it takes a lot of \
+                 space. Notes are always copied.",
+            )
             .with("vault.backup.title", "Back up vault")
             .with(
                 "vault.backup.desc",
-                "Copies notes into the component data space, keyed by date.",
+                "Copies the vault files into the component data space, keyed by date.",
             )
             .with("vault.backup.restore.title", "Restore backup")
             .with(
                 "vault.backup.restore.desc",
-                "Recreates snapshot notes that are no longer in the vault.",
+                "Recreates snapshot files that are no longer in the vault.",
             )
             .with("vault.backup.restore.id.title", "Id")
             .with(
@@ -383,7 +439,12 @@ fn command_then_tree(
     args: serde_json::Value,
 ) -> Result<ViewUpdate, PluginError> {
     let notice = match host.run_command(id, args) {
-        Ok(outcome) => outcome.partial.as_ref().map(skipped_notice),
+        // Con qualche file saltato lo dice il conto dei saltati; se no che cosa
+        // ha fatto il comando, o il clic finirebbe nel silenzio.
+        Ok(outcome) => match &outcome.partial {
+            Some(partial) => Some(skipped_notice(partial)),
+            None => outcome.notify.map(UiNode::text),
+        },
         // La frase dell'errore, non la sua forma da log (`I/O error: …`): i
         // comandi di questo componente la scrivono dal catalogo.
         Err(and) => Some(UiNode::failed(
@@ -511,7 +572,12 @@ fn backup(mode: InvokeMode, host: &mut dyn HostApi) -> Result<CommandOutcome, Pl
     // Prima di tutto, anche in prova: un manifest che non si può riscrivere
     // ferma il backup prima che scriva qualcosa.
     let mut store = load(host)?;
-    let docs = host.list_documents(None)?.items;
+    let attachments = attachments(host);
+    let docs: Vec<DocId> = entries(host)?
+        .into_iter()
+        .filter(|entry| attachments || entry.kind == EntryKind::Document)
+        .map(|entry| entry.id)
+        .collect();
     let n = docs.len() as i64;
     if mode.is_dry_run() {
         return Ok(CommandOutcome::notify(Text::message(
@@ -608,8 +674,11 @@ fn backup(mode: InvokeMode, host: &mut dyn HostApi) -> Result<CommandOutcome, Pl
     persist(host, &store)?;
     // Le cartelle che il manifest non nomina più si cancellano dopo: un errore
     // lascia file orfani, mai un manifest che nomina uno snapshot sparito.
+    // E non è un backup fallito: la copia nuova c'è già, e il manifest la nomina.
     for old in &stale {
-        remove_snapshot_files(host, old)?;
+        if let Err(and) = remove_snapshot_files(host, old) {
+            tracing::warn!(dir = %old, error = %and, "backup: copia vecchia non tolta");
+        }
     }
     let partial = Partial::of(docs.len(), copied, skipped);
     Ok(CommandOutcome::notify(Text::message(
@@ -759,17 +828,15 @@ fn restore(
     };
     let dir = snapshot.dir();
     let prefix = format!("{dir}/");
-    let existing: std::collections::BTreeSet<String> = host
-        .list_documents(None)?
-        .items
-        .into_iter()
-        .map(|d| d.0)
-        .collect();
+    let existing: std::collections::BTreeSet<String> =
+        entries(host)?.into_iter().map(|entry| entry.id.0).collect();
     // Che cosa lo snapshot dice di contenere, e che cosa se ne può rileggere
     // adesso. Tutto si decide **prima** di creare una nota: un ripristino
     // fermato non lascia niente a metà.
     let mut from_create: Vec<(DocId, Vec<u8>)> = Vec::new();
     let mut damaged: Vec<String> = Vec::new();
+    // Quanti file risultano, quando non sono quelli che il manifest ricorda.
+    let mut counted: Option<usize> = None;
     if snapshot.inventory {
         let inventory = read_inventory(host, dir)?.ok_or_else(|| {
             PluginError::Internal(Text::message(E_INVENTORY, vec![Arg::text(ID, &id)]))
@@ -779,7 +846,7 @@ fn restore(
         // basta una che non torni per non credergli: i byte sarebbero giusti,
         // ma l'elenco delle note no.
         if inventory.files.len() != snapshot.n as usize {
-            damaged.push(format!("{} su {}", inventory.files.len(), snapshot.n));
+            counted = Some(inventory.files.len());
         }
         let known: std::collections::BTreeSet<&str> = inventory
             .files
@@ -816,10 +883,7 @@ fn restore(
             .filter_map(|path| path.strip_prefix(&prefix).map(str::to_owned))
             .collect();
         if listed.len() != snapshot.n as usize {
-            return Err(damaged_error(
-                &id,
-                &[format!("{} su {}", listed.len(), snapshot.n)],
-            ));
+            return Err(count_error(&id, listed.len(), snapshot.n));
         }
         for rel in listed {
             if existing.contains(&rel) {
@@ -837,6 +901,10 @@ fn restore(
     if !damaged.is_empty() {
         return Err(damaged_error(&id, &damaged));
     }
+    // Senza un nome da dire resta il numero.
+    if let Some(found) = counted {
+        return Err(count_error(&id, found, snapshot.n));
+    }
     let n = from_create.len() as i64;
     if mode.is_dry_run() {
         return Ok(CommandOutcome::notify(Text::message(
@@ -847,29 +915,70 @@ fn restore(
     // I byte tornano come sono stati copiati, senza passare dal testo: un
     // allegato o un `.docx` si ripristinano come le note. `None` crea soltanto:
     // un file comparso nel frattempo con quel nome non si sovrascrive.
-    for (done, (doc, bytes)) in from_create.iter().enumerate() {
-        if let Err(mut and) = host.write_document_bytes(doc, bytes, None) {
-            if done > 0 {
-                // Ciò che è già stato creato resta: lo si dice, o il resto del
-                // vault sembrerebbe intatto. La variante dell'errore non
-                // cambia, cambia la prosa.
-                *and.message_mut() = Text::message(
-                    E_PARTIAL,
-                    vec![
-                        Arg::text(ID, &id),
-                        Arg::int("done", done as i64),
-                        Arg::int("total", n),
-                        Arg::text("reason", and.message().to_string()),
-                    ],
-                );
+    //
+    // Un nome occupato che l'anagrafe non conosce (una cartella ora esclusa, un
+    // file che differisce per le maiuscole su un disco che non le distingue)
+    // non è un file mancante: si lascia com'è e si va avanti. Fermarsi lì
+    // teneva fuori per sempre le note dopo di lui, a ogni tentativo.
+    let mut done = 0i64;
+    let mut taken = 0i64;
+    for (doc, bytes) in &from_create {
+        match host.write_document_bytes(doc, bytes, None) {
+            Ok(_) => done += 1,
+            Err(PluginError::AlreadyExists(_)) => taken += 1,
+            Err(mut and) => {
+                if done > 0 {
+                    // Ciò che è già stato creato resta: lo si dice, o il resto
+                    // del vault sembrerebbe intatto. La variante dell'errore
+                    // non cambia, cambia la prosa.
+                    *and.message_mut() = Text::message(
+                        E_PARTIAL,
+                        vec![
+                            Arg::text(ID, &id),
+                            Arg::int("done", done),
+                            Arg::int("total", n),
+                            Arg::text("reason", and.message().to_string()),
+                        ],
+                    );
+                }
+                return Err(and);
             }
-            return Err(and);
         }
     }
-    Ok(CommandOutcome::notify(Text::message(
-        P_RESTORE,
-        vec![Arg::int("n", n), Arg::text(ID, id)],
-    )))
+    let mut said = vec![Arg::int("n", done), Arg::text(ID, id)];
+    if taken > 0 {
+        said.push(Arg::int("taken", taken));
+        return Ok(CommandOutcome::notify(Text::message(P_RESTORE_TAKEN, said)));
+    }
+    Ok(CommandOutcome::notify(Text::message(P_RESTORE, said)))
+}
+
+/// Ogni file del vault, documento o no.
+fn entries(host: &dyn HostApi) -> Result<Vec<VaultEntry>, PluginError> {
+    match host.query_index(IndexQuery::Entries {
+        of_kind: None,
+        within: None,
+        page: None,
+    })? {
+        IndexResult::Entries(paged) => Ok(paged.items),
+        // La risposta può nominare i file del vault: va nel log solo il fatto.
+        _ => {
+            tracing::error!("backup: l'anagrafe ha risposto con un'altra forma");
+            Err(PluginError::Internal(Text::message(
+                FAILED,
+                vec![Arg::text("reason", "index")],
+            )))
+        }
+    }
+}
+
+/// Se copiare anche ciò che non è un documento; un'impostazione che non si
+/// legge vale il suo valore di serie, che non lascia fuori niente.
+fn attachments(host: &dyn HostApi) -> bool {
+    host.setting(BACKUP_ATTACHMENTS_KEY)
+        .ok()
+        .and_then(|value| value.as_toggle())
+        .unwrap_or(true)
 }
 
 /// Quanti snapshot tenere, dall'impostazione; `0` = tutti.
@@ -905,6 +1014,18 @@ fn rotate(store: &mut Store, fresh: &str, keep: usize) -> Vec<String> {
         .collect();
     store.snapshots.retain(|s| !dropped.contains(&s.id));
     dirs
+}
+
+/// Il numero dei file dello snapshot non è quello che il manifest ricorda.
+fn count_error(id: &str, found: usize, expected: u32) -> PluginError {
+    PluginError::Internal(Text::message(
+        E_COUNT,
+        vec![
+            Arg::text(ID, id),
+            Arg::int("found", found as i64),
+            Arg::int("expected", i64::from(expected)),
+        ],
+    ))
 }
 
 /// L'errore di uno snapshot che non torna, con i primi path che non tornano:

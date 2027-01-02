@@ -565,6 +565,8 @@ export class VaultFonts {
   /// Le chiavi delle famiglie del catalogo che si possono usare.
   private known: ReadonlySet<string> = new Set();
   private loading: Promise<void> | null = null;
+  /// Vero dal primo elenco arrivato.
+  private answered = false;
   private stale = false;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private readonly described = new Map<string, Promise<FaceInfo[] | null>>();
@@ -584,9 +586,11 @@ export class VaultFonts {
     });
   }
 
-  /// Vero se il catalogo è già stato letto.
+  /// Vero se il catalogo è già stato letto. Un primo elenco fallito vale come
+  /// letto solo finché non si riprova: mentre si riprova non si sa ancora
+  /// quali famiglie ci sono.
   get loaded(): boolean {
-    return this.files !== null;
+    return this.files !== null && (this.answered || this.loading === null);
   }
 
   /// Cresce ogni volta che una faccia entra o esce: una misura fatta prima
@@ -626,6 +630,7 @@ export class VaultFonts {
       };
       await Promise.all(Array.from({ length: Math.min(READS, listed.length) }, worker));
       this.files = files;
+      this.answered = true;
     } else if (this.files === null) {
       this.files = [];
     }
@@ -633,7 +638,9 @@ export class VaultFonts {
     for (const { faces } of this.files) for (const face of faces ?? []) if (!isReserved(face)) for (const name of face.names) known.add(familyKey(name));
     this.known = known;
     this.loading = null;
-    for (const slot of this.slots.values()) this.resolve(slot);
+    // Se la lettura dell'elenco è fallita il catalogo è quello di prima: non
+    // si rilancia `resolve`, che vedrebbe `stale` e rileggerebbe a catena.
+    if (listed !== null) for (const slot of this.slots.values()) this.resolve(slot);
     this.emit();
     // Un file cambiato mentre si leggeva, e l'attesa già finita: si rilegge
     // ora.
@@ -815,13 +822,13 @@ export class VaultFonts {
     })();
   }
 
-  /// I byte della faccia scelta: il file com'è, se ha una faccia statica sola;
+  /// I byte della faccia scelta: il file com'è, se ha una faccia statica sola, la prima;
   /// se no la faccia fissata dall'host nei punti scelti.
   private async instance(file: CatalogFile, face: FaceInfo, choice: FaceChoice): Promise<Uint8Array | null> {
     try {
       const bytes = await this.port.read(file.file.id, MAX_FONT_BYTES);
       if (bytes === null) return null;
-      if (file.faces!.length === 1 && face.axes.length === 0 && choice.coordinates.length === 0) return bytes;
+      if (file.faces!.length === 1 && face.index === 0 && face.axes.length === 0 && choice.coordinates.length === 0) return bytes;
       const answer = await this.port.ask({ kind: "font_instance", version: 1, data: toBase64(bytes), index: face.index, coordinates: choice.coordinates });
       const data = (answer as { data?: unknown } | null)?.data;
       return typeof data === "string" ? fromBase64(data) : null;
@@ -947,10 +954,10 @@ export class DrawingFonts {
   /// `name`, se è una famiglia del vault che si vede; se no `null`.
   private readonly seen = (name: string): string | null => (this.vault === null || this.over.has(familyKey(name)) || this.vault.liveName(name) === null ? null : name);
 
-  /// Il menu dei caratteri vuole le famiglie del vault: il catalogo si legge,
-  /// se nessuno l'ha ancora letto.
+  /// Il menu dei caratteri vuole le famiglie del vault: il catalogo si legge
+  /// se manca o se una lettura precedente è fallita (quando è buono non fa nulla).
   catalog(): void {
-    if (this.vault !== null && !this.vault.loaded) void this.vault.catalog();
+    if (this.vault !== null) void this.vault.catalog();
   }
 
   /// I testi del disegno sono quelli di `scene`: le facce che chiedono si
@@ -965,6 +972,9 @@ export class DrawingFonts {
     if (this.vault === null) return;
     if (fonts.length === this.fonts.length && fonts.every((font, i) => keyOf(font) === keyOf(this.fonts[i]!))) return;
     this.fonts = fonts;
+    // Il catalogo si chiede qui e non in `update()`: un elenco fallito chiama
+    // `emit()`, che chiama `update()`, e lì rilancerebbe `catalog()` senza fine.
+    if (fonts.some((font) => vaultNames(font.family).length > 0)) void this.vault.catalog();
     this.update();
   }
 
@@ -974,15 +984,13 @@ export class DrawingFonts {
     const vault = this.vault!;
     this.memo.clear();
     const wanted = this.fonts.map((font) => [font, vaultNames(font.family)] as const).filter(([, names]) => names.length > 0);
-    if (wanted.length > 0 && !vault.loaded) void vault.catalog();
     const missing: string[] = [];
     const failed: string[] = [];
     const over = new Set<string>();
     const overNames: string[] = [];
     const held: Slot[] = [];
     if (vault.loaded) {
-      let total = 0;
-      const counted = new Set<string>();
+      const families = new Map<string, { readonly name: string; readonly faces: Map<string, number> }>();
       for (const [font, names] of wanted) {
         for (const name of names) {
           const key = familyKey(name);
@@ -993,15 +1001,27 @@ export class DrawingFonts {
           const slot = vault.want(name, { weight: font.weight, style: font.style, stretch: 100 });
           if (!held.includes(slot)) held.push(slot);
           if (slot.state === "failed" && !listed(failed, name)) failed.push(name);
-          if (slot.state !== "ready" || slot.source === null || counted.has(slot.source) || over.has(key)) continue;
-          if (total + slot.bytes > this.budget) {
-            over.add(key);
-            overNames.push(name);
-            continue;
-          }
-          total += slot.bytes;
-          counted.add(slot.source);
+          if (slot.state !== "ready" || slot.source === null) continue;
+          let family = families.get(key);
+          if (family === undefined) families.set(key, family = { name, faces: new Map() });
+          family.faces.set(slot.source, slot.bytes);
         }
+      }
+      // Una famiglia si conta intera, nell'ordine del documento: quella che non
+      // ci sta non toglie il posto alle altre. Una faccia di due famiglie pesa
+      // una volta sola.
+      let total = 0;
+      const counted = new Set<string>();
+      for (const [key, { name, faces }] of families) {
+        const fresh = [...faces].filter(([source]) => !counted.has(source));
+        const bytes = fresh.reduce((sum, [, size]) => sum + size, 0);
+        if (total + bytes > this.budget) {
+          over.add(key);
+          overNames.push(name);
+          continue;
+        }
+        total += bytes;
+        for (const [source] of fresh) counted.add(source);
       }
     }
     for (const slot of held) vault.hold(slot);

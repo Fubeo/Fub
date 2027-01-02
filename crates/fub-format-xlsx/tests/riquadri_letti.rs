@@ -293,3 +293,27 @@ fn una_selezione_sbagliata_e_rifiutata() {
     );
     assert!(out.is_err());
 }
+
+#[test]
+fn una_colonna_presa_dall_intestazione_e_una_colonna_intera() {
+    let bytes = book();
+    let (mut provider, session) = open(&bytes, &GridJournal::default());
+    let (rows, columns) = (session.sheets[0].row_count, session.sheets[0].column_count);
+    let last = gridcraft_core::col_to_letters(columns - 1);
+    for (selection, kind) in [
+        (format!("B1:B{rows}"), "columns"),
+        (format!("A2:{last}2"), "rows"),
+        (format!("A1:{last}{rows}"), "all"),
+        (format!("B2:B{rows}"), "range"),
+    ] {
+        let side = read(
+            &mut provider,
+            &session.instance,
+            &session.revision,
+            "fub.cellSide",
+            &selection,
+            "B2",
+        );
+        assert_eq!(side["label"]["kind"], kind, "{selection}");
+    }
+}

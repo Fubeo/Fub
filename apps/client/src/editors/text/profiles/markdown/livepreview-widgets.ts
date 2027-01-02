@@ -3,7 +3,7 @@ import { type EditorState, type Text } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, WidgetType } from "@codemirror/view";
 import type { SyntaxNode } from "@lezer/common";
 import { taskChecked } from "../../../../rules/mirrored";
-import { dispatchTaskToggles } from "./task-toggle";
+import { dispatchTaskToggles, symbolEnd } from "./task-toggle";
 import { resolvedLanguage, t } from "../../../../i18n/strings";
 import {
   alarmFigure,
@@ -13,11 +13,10 @@ import {
   reminderPassed,
   reminderTimeOf,
 } from "./task-reminder";
-import { isAllowedLink } from "../../../../ui/sanitize";
+import { localDay } from "./task-due";
 import { readPageMark } from "../../../../ui/page-mark";
 import { parseWikilinkInner } from "../../../../rules/syntax";
-import { decodeDestination, normalizeLabel, routeHref } from "./link-syntax";
-import { followPath, followWikilink, textLinkGesture } from "./link-gesture";
+import { decodeDestination, normalizeLabel } from "./link-syntax";
 import { FOOTNOTE_DEFINITION } from "./grammar";
 import { mountMarkdown } from "./mount";
 import { mountMathBlocks } from "./math";
@@ -38,9 +37,9 @@ import {
   type LiveDeco,
   type LiveDecoKind,
   type LivePreviewCallbacks,
-  activeLinesOf,
 } from "./livepreview-model";
 import { interactiveTarget } from "./livepreview-mapped";
+import { isStrictlyInsideCode } from "./parser";
 
 // ---------------------------------------------------------------------------
 // Da qui in giù: widget, gesti DOM, tema e lifecycle del plugin CM6.
@@ -224,10 +223,11 @@ class InlineImageWidget extends WidgetType {
   }
 }
 
-/// La linea resa al posto di `---`/`***` fuori dalla riga attiva.
 /// Ciò che la pastiglia di un collegamento dice: il dominio di un indirizzo,
 /// «nota › titolo» di un wikilink, il percorso di un file.
-export function pillLabel(destination: string): string {
+export function pillLabel(written: string): string {
+  // `[testo](<indirizzo con spazi>)`: le parentesi non sono dell'indirizzo.
+  const destination = /^<[^]*>$/.test(written) ? written.slice(1, -1) : written;
   if (destination.startsWith("[[") && destination.endsWith("]]")) {
     const target = parseWikilinkInner(destination.slice(2, -2));
     return [target.page, target.heading ?? (target.block ? `^${target.block}` : null)].filter(Boolean).join(" › ");
@@ -278,8 +278,9 @@ class FootnoteBackWidget extends WidgetType {
 }
 
 /// La fine del primo rimando a una nota (`[^etichetta]` che non sia la sua
-/// definizione), o `null` se nessun testo la chiama.
-export function firstFootnoteReference(doc: EditorState["doc"], label: string): number | null {
+/// definizione, né codice), o `null` se nessun testo la chiama.
+export function firstFootnoteReference(state: EditorState, label: string): number | null {
+  const { doc } = state;
   const wanted = normalizeLabel(label);
   for (let n = 1; n <= doc.lines; n++) {
     const line = doc.line(n);
@@ -287,12 +288,14 @@ export function firstFootnoteReference(doc: EditorState["doc"], label: string): 
     const definition = FOOTNOTE_DEFINITION.exec(line.text);
     for (const found of line.text.matchAll(/\[\^([^\] \t\r\n]+)\]/g)) {
       if (definition && found.index === 0) continue;
-      if (normalizeLabel(found[1]!) === wanted) return line.from + found.index! + found[0].length;
+      const from = line.from + found.index;
+      if (normalizeLabel(found[1]!) === wanted && !isStrictlyInsideCode(state, from + 1)) return from + found[0].length;
     }
   }
   return null;
 }
 
+/// La linea resa al posto di `---`/`***` fuori dalla riga attiva.
 class RulerWidget extends WidgetType {
   eq() {
     return true; // tutti i righelli sono uguali: il DOM si riusa sempre
@@ -394,8 +397,11 @@ const dueOverdueMark = Decoration.mark({ class: "cm-fub-due cm-fub-due-overdue" 
 /// dal gestore del `mousedown`); il passaggio dice quando suona, se è passato,
 /// se il compito è fatto e se le notifiche sono spente, letto al momento.
 class ReminderWidget extends WidgetType {
+  /// Il giorno in cui la pastiglia è nata: l'ora da sola vuol dire «oggi», e il
+  /// giorno dopo la stessa pastiglia si scrive da capo.
+  private readonly day = localDay();
   constructor(readonly data: string) { super(); }
-  eq(other: ReminderWidget) { return other.data === this.data; }
+  eq(other: ReminderWidget) { return other.data === this.data && other.day === this.day; }
   toDOM() {
     const [look, ...rest] = this.data.split(" ");
     const written = rest.join(" ");
@@ -578,7 +584,8 @@ export function inDecoration(d: LiveDeco, callbacks: LivePreviewCallbacks): Deco
   }
 }
 
-export function handleClick(e: MouseEvent, view: EditorView, cb: LivePreviewCallbacks): boolean {
+/// La casella di un compito. Link e tag del testo li segue `open-link.ts`.
+export function handleClick(e: MouseEvent, view: EditorView): boolean {
   if (e.button !== 0) return false;
   const target = e.target instanceof HTMLElement ? e.target : null;
   if (!target) return false;
@@ -594,9 +601,10 @@ export function handleClick(e: MouseEvent, view: EditorView, cb: LivePreviewCall
       return true;
     }
     const pos = view.posAtDOM(target);
-    const threeChars = view.state.doc.sliceString(pos, pos + 3);
-    if (/^\[[^\]\n]\]$/.test(threeChars)) {
-      const checked = !taskChecked(threeChars[1]);
+    // Il segno può essere un'emoji, che vale due.
+    const end = pos + 1 + symbolEnd(view.state.doc.sliceString(pos + 1, pos + 3), 0);
+    if (/^\[[^\]\r\n]\]$/u.test(view.state.doc.sliceString(pos, end + 1))) {
+      const checked = !taskChecked(view.state.doc.sliceString(pos + 1, end));
       const line = view.state.doc.lineAt(pos);
       // La spunta passa dalla ricorrenza (`task-toggle.ts`): un compito `🔁`
       // spuntato fa nascere il successivo nella stessa transazione.
@@ -610,49 +618,6 @@ export function handleClick(e: MouseEvent, view: EditorView, cb: LivePreviewCall
       return true;
     }
     return false;
-  }
-
-  if (e.type === "click") return false;
-
-  // Il clic che apre un link nel testo (Ctrl, Cmd sul Mac) e Alt col clic:
-  // la regola di `open-link.ts`, la stessa della Lettura e delle schede.
-  const gesture = textLinkGesture(e);
-  const wikilink = target.closest<HTMLElement>(".cm-fub-wikilink");
-  if (wikilink && gesture) {
-    // L'attributo porta il bersaglio come sta scritto nella sorgente: qui lo
-    // si ripassa dalla stessa grammatica di prima, invece di ri-serializzarlo.
-    const labelledBy = parseWikilinkInner(wikilink.getAttribute(ATTR_WIKILINK) ?? "");
-    void followWikilink(cb, labelledBy.page, labelledBy.heading, labelledBy.block, gesture);
-    e.preventDefault();
-    return true;
-  }
-
-  const link = target.closest<HTMLElement>(".cm-fub-link");
-  if (link && gesture) {
-    const href = link.getAttribute(ATTR_HREF);
-    // Naviga solo ciò che il sanitizzatore lascia passare (stessa policy di
-    // Lettura): `javascript:…`, `data:…` e i protocol-relative restano fermi.
-    if (!href || !isAllowedLink(href)) return false;
-    const route = routeHref(href);
-    if (route.kind === "path") {
-      if (!cb.openPath || route.path === "") return false;
-      void followPath(cb, route.path, gesture);
-      e.preventDefault();
-      return true;
-    }
-    if (gesture === "peek") return false;
-    window.open(href, "_blank", "noopener,noreferrer");
-    e.preventDefault();
-    return true;
-  }
-
-  const tag = target.closest<HTMLElement>(".cm-fub-tag");
-  if (tag && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
-    const pos = view.posAtDOM(tag);
-    if (activeLinesOf(view.state).has(view.state.doc.lineAt(pos).number)) return false;
-    cb.searchTag(tag.getAttribute(ATTR_TAG) ?? "");
-    e.preventDefault();
-    return true;
   }
   return false;
 }

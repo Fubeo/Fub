@@ -187,7 +187,7 @@ describe("il Pennello tondo nell'editor", () => {
     expect(chiamate).toHaveLength(1);
     expect(chiamate[0]!.selection).toEqual([]);
     expect(chiamate[0]!.preview).toBe(false);
-    expect(chiamate[0]!.value).toEqual({ points: [[40, 60], [80, 64], [120, 60]], color: "#ff0000" });
+    expect(chiamate[0]!.value).toEqual({ points: [[40, 60], [80, 64], [120, 60]], color: "#ff0000", layer: "l1a2b3c4d" });
     expect(chiamate[0]!.value).not.toHaveProperty("size");
     expect(gesti(fake)).toHaveLength(0);
   });
@@ -218,7 +218,7 @@ describe("il Pennello tondo nell'editor", () => {
     await drag(editor, [[40, 60]]);
     const chiamate = comandi(fake);
     expect(chiamate).toHaveLength(1);
-    expect(chiamate[0]!.value).toEqual({ points: [[40, 60]], color: "#ff0000" });
+    expect(chiamate[0]!.value).toEqual({ points: [[40, 60]], color: "#ff0000", layer: "l1a2b3c4d" });
   });
 
   it("due colpi di fila sono due comandi, nell'ordine, col colore di ciascuno", async () => {
@@ -284,6 +284,16 @@ describe("il Pennello tondo nell'editor", () => {
     await settle(ATTESA_APERTURA_MS, 2);
     expect(spoken()).toBe(t("draw.pennello.assente"));
     expect(editor.canUndo).toBe(false);
+  });
+
+  it("un colpo a vuoto lo dice con la frase del pennello, e le parti che il motore non tiene si elencano", async () => {
+    const losses = [{ element: "x1", kind: "filter", message: "un filtro" }] as unknown as DrawingOutcome["losses"];
+    const fake = createFakeHost({ drawing: motoreFinto(() => esito([], { refused: "empty", losses })) });
+    const editor = await mount(fake);
+    editor.setEngineTool("blobBrush");
+    await drag(editor, TRATTO);
+    expect(spoken()).toBe(t("draw.pennello.vuoto"));
+    expect(motore!.perdite()).toEqual(losses);
   });
 
   it("un colpo sopra un testo o un gruppo parte come gli altri: il motore decide cosa dipingere", async () => {

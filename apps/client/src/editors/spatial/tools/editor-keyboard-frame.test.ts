@@ -653,6 +653,39 @@ describe("l'albero degli oggetti", () => {
     }
   });
 
+  it("la prima scelta con le proprietà aperte conta il disegno in un compito e le riempie nel successivo (issue #588)", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "requestAnimationFrame", "cancelAnimationFrame"] });
+    try {
+      mount();
+      banco.editor.setTool("select");
+      banco.host.querySelector<HTMLButtonElement>('button[aria-label^="Proprietà"]')!.click();
+      const subject = (): string => banco.host.querySelector(".draw-properties-subject")!.textContent ?? "";
+      const press = (type: "pointerdown" | "pointerup"): void => {
+        surface().dispatchEvent(pointer(type, { ...MOUSE, button: 0, buttons: type === "pointerdown" ? 1 : 0, pressure: 0.5, clientX: 60, clientY: 70, timeStamp: (banco.clock += 8) }));
+      };
+      const before = subject();
+      press("pointerdown");
+      expect(banco.editor.selection).toEqual(["o1a2b3c4d"]);
+      vi.advanceTimersToNextFrame();
+      vi.advanceTimersToNextTimer();
+      expect(subject()).toBe(before);
+      vi.advanceTimersToNextTimer();
+      const chosen = subject();
+      expect(chosen).not.toBe(before);
+      press("pointerup");
+      // Lo stesso disegno è già contato: la scelta dopo ha un compito solo.
+      key("Escape");
+      expect(subject()).toBe(before);
+      press("pointerdown");
+      vi.advanceTimersToNextFrame();
+      vi.advanceTimersToNextTimer();
+      expect(subject()).toBe(chosen);
+      press("pointerup");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("segue il disegno: un oggetto nuovo ci entra, uno eliminato ne esce", () => {
     mount();
     button().click();

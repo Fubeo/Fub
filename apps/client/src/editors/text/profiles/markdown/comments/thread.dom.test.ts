@@ -73,7 +73,7 @@ describe("un testo non inviato, a chi porta via la pagina", () => {
 
   it("la risposta resta nel campo, col fuoco, finché non la si invia; vuota non ferma", async () => {
     const life = openLifetime();
-    const reply = vi.fn();
+    const reply = vi.fn(() => true);
     const view = discussionView(
       { quote: "passo", messages: [] } as unknown as Parameters<typeof discussionView>[0],
       "Anna",

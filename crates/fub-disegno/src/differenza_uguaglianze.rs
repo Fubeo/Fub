@@ -34,8 +34,8 @@ pub(super) fn gruppo_di_prima(n: &Node, prima: &Posti<'_>, riscritti: &HashSet<N
 /// un `g` vuoto e i suoi pezzi dentro.
 ///
 /// Il nome che il motore copia da un oggetto della copia (Crea profili dà al
-/// gruppo dei contorni il nome del testo, che è il suo id nel file) non è una
-/// proprietà del gruppo: il gruppo prende un id nuovo. Un altro nome (il
+/// gruppo dei contorni il nome del testo, che è il suo id nel file), o la copia
+/// da un estraneo (un `<use>`), non è una proprietà del gruppo: il gruppo prende un id nuovo. Un altro nome (il
 /// «Symbol Set» dello Spruzzatore di simboli) è il `title` del gruppo.
 ///
 /// `Some` col nome da scrivere, se ce n'è uno.
@@ -44,10 +44,11 @@ pub(super) fn gruppo_tutto_nuovo<'n>(
     prima: &Posti<'_>,
     mappa: &Mappa,
 ) -> Option<Option<&'n str>> {
-    let nome = n
-        .name
-        .as_deref()
-        .filter(|nome| mappa.dell_id(nome).is_none() && !nome.trim().is_empty());
+    let nome = n.name.as_deref().filter(|nome| {
+        mappa.dell_id(nome).is_none()
+            && mappa.titoli_dell_estraneo(nome).is_none()
+            && !nome.trim().is_empty()
+    });
     let mut senza_nome = n.clone();
     senza_nome.name = None;
     let n = &senza_nome;
@@ -161,6 +162,20 @@ pub(super) fn punti(n: &Node, out: &mut Vec<Point>) {
     }
 }
 
+/// La matrice che porta `b` in `a`, se una sola porta davvero ogni punto:
+/// `None` se i punti sono cambiati a mano.
+pub(crate) fn movimento(b: &Node, a: &Node) -> Option<Affine> {
+    let (mut p, mut q) = (Vec::new(), Vec::new());
+    punti(b, &mut p);
+    punti(a, &mut q);
+    let porta = |m: &Affine| {
+        let mut coppie = p.iter().zip(&q).map(|(p, q)| (*m * *p, *q));
+        coppie.all(|(p, q)| vicini(p.x, q.x) && vicini(p.y, q.y))
+    };
+    let intera = adatta(b, a).filter(porta);
+    intera.or_else(|| retta_mossa(b, a).filter(porta))
+}
+
 /// La matrice che porta i punti di `b` su quelli di `a`, ai minimi quadrati;
 /// `None` se i punti non sono gli stessi o non bastano a fissarla.
 pub(super) fn adatta(b: &Node, a: &Node) -> Option<Affine> {
@@ -212,6 +227,34 @@ pub(super) fn adatta(b: &Node, a: &Node) -> Option<Affine> {
     let f_ = dy - b_ * cx - d_ * cy;
     let m = Affine::new([a_, b_, c_, d_, e_, f_]);
     m.is_finite().then_some(m)
+}
+
+/// La similitudine che porta i punti di `b` su quelli di `a` quando stanno
+/// tutti su una retta (un connettore dritto senza punta), dove [`adatta`] non
+/// ha una matrice sola: la fissano i due punti più lontani. Chi la usa
+/// controlla che porti anche gli altri.
+pub(super) fn retta_mossa(b: &Node, a: &Node) -> Option<Affine> {
+    let (mut p, mut q) = (Vec::new(), Vec::new());
+    punti(b, &mut p);
+    punti(a, &mut q);
+    let p0 = *p.first().filter(|_| p.len() == q.len())?;
+    let lontano = |i: &usize| (p[*i] - p0).hypot();
+    let i = (0..p.len()).max_by(|i, j| lontano(i).total_cmp(&lontano(j)))?;
+    let (v, w) = (p[i] - p0, q[i] - q[0]);
+    let quadrato = v.x * v.x + v.y * v.y;
+    let (re, im) = (
+        (v.x * w.x + v.y * w.y) / quadrato,
+        (v.x * w.y - v.y * w.x) / quadrato,
+    );
+    let m = Affine::new([
+        re,
+        im,
+        -im,
+        re,
+        q[0].x - re * p0.x + im * p0.y,
+        q[0].y - im * p0.x - re * p0.y,
+    ]);
+    (m.is_finite() && m.determinant().abs() > 1e-9).then_some(m)
 }
 
 /// `n` mosso da `m` come lo muovono gli strumenti; `None` se il motore va in

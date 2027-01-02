@@ -135,6 +135,10 @@ describe("apici, pedici, elenchi e note", () => {
     expect(ofKind(decorate(doc, [1, 4]), "list-bullet")).toEqual([
       { from: 6, to: 7, kind: "list-bullet" },
     ]);
+    // Anche la casella con uno stato scelto è già il segno della voce.
+    expect(ofKind(decorate("- [/] in corso"), "list-bullet")).toEqual([
+      { from: 0, to: 1, kind: "list-bullet", data: "task" },
+    ]);
   });
 
   it("il rimando a una nota definita diventa il suo apice; senza definizione resta testo", () => {
@@ -438,18 +442,41 @@ describe("commenti, formule in riga, ID di blocco ed embed dimensionati", () => 
     expect(decorate(doc, [1])).toEqual([{ from: 2, to: 17, kind: "highlight", data: "comment" }]);
   });
 
-  it("un commento non contiene un wikilink o un tag: come nel provider, non c'è", () => {
-    const doc = "a %%[[Nota]] #tag%% b";
-    expect(ofKind(decorate(doc), "hide").map((d) => [d.from, d.to])).toEqual([[4, 6], [10, 12]]);
-    expect(ofKind(decorate(doc), "wikilink").map((d) => [d.from, d.to])).toEqual([[6, 10]]);
-    expect(ofKind(decorate(doc), "tag").map((d) => [d.from, d.to])).toEqual([[13, 17]]);
-    expect(ofKind(decorate(doc, [1]), "highlight")).toEqual([]);
+  it("un commento nasconde tutto ciò che ha dentro; aperto, tiene i suoi tag e i suoi link", () => {
+    const doc = "a %%[[Nota]] #tag **g** $x$%% b";
+    expect(decorate(doc)).toEqual([{ from: 2, to: 29, kind: "hide" }]);
+    const open = decorate(doc, [1]);
+    expect(ofKind(open, "highlight")).toEqual([{ from: 2, to: 29, kind: "highlight", data: "comment" }]);
+    expect(ofKind(open, "wikilink").map((d) => [d.from, d.to])).toEqual([[6, 10]]);
+    expect(ofKind(open, "tag").map((d) => [d.from, d.to])).toEqual([[13, 17]]);
+  });
+
+  it("un commento su più righe si nasconde riga per riga, e si mostra intero", () => {
+    const doc = "a %%uno #x\ndue%% b\nfine";
+    expect(decorate(doc)).toEqual([{ from: 2, to: 10, kind: "hide" }, { from: 11, to: 16, kind: "hide" }]);
+    expect(ofKind(decorate(doc, [2]), "highlight").map((d) => [d.from, d.to])).toEqual([[2, 10], [11, 16]]);
+    // Il `>` della seconda riga è della citazione, non del commento.
+    expect(ofKind(decorate("> a %%uno #x\n> due%% b"), "hide").map((d) => [d.from, d.to])).toContainEqual([15, 20]);
   });
 
   it("una formula in riga diventa widget fuori dalla riga attiva, non dentro il codice", () => {
     const math = ofKind(decorate("x $e^{i\\pi}$ e `$no$`"), "math");
     expect(math).toEqual([{ from: 2, to: 12, kind: "math", data: "e^{i\\pi}" }]);
     expect(ofKind(decorate("x $a$", [1]), "math")).toEqual([]);
+  });
+
+  it("dentro una formula aperta la barra di `\\\\`, `\\,` e `&amp;` restano come sono scritti", () => {
+    for (const doc of ["$$\n1 & 2 \\\\ 3 \\, 4 &amp; 5\n$$", "x $a \\, b \\{ c$ y", "> $$\n> a \\\\ b\n> $$"]) {
+      for (const policy of ["mai", "elemento"] as RevealPolicy[]) {
+        const open = state(doc, { anchor: doc.indexOf("$") + 1 });
+        const inside = computeDecorations(open, revealOf(open, policy))
+          .filter((d) => (d.kind === "hide" || d.kind === "entity") && !/^[>\s]*$/.test(doc.slice(d.from, d.to)));
+        expect(inside, `${doc} ${policy}`).toEqual([]);
+      }
+    }
+    // Fuori da una formula la barra si nasconde come prima.
+    const outside = state("a \\# b $x$", { anchor: 0 });
+    expect(ofKind(computeDecorations(outside, revealOf(outside, "elemento")), "hide")).toEqual([{ from: 2, to: 3, kind: "hide" }]);
   });
 
   it("le formule si leggono per paragrafo, e diventano widget quelle su una riga", () => {
@@ -495,11 +522,11 @@ describe("commenti, formule in riga, ID di blocco ed embed dimensionati", () => 
     expect(decorate("https://e.it/$x c$ y")).toEqual([{ from: 13, to: 18, kind: "math", data: "x c" }]);
   });
 
-  it("un wikilink aperto prima vince sulla formula; un evidenziato o un commento non la attraversano", () => {
-    // Come nel provider: evidenziato e commento stanno in un testo del
-    // modello, e la formula non lo è.
+  it("un wikilink aperto prima vince sulla formula; un evidenziato non la attraversa, un commento la nasconde", () => {
+    // Come nel provider: un evidenziato sta in un testo del modello, e la
+    // formula non lo è.
     expect(decorate("==a $b== c$ y")).toEqual([{ from: 4, to: 11, kind: "math", data: "b== c" }]);
-    expect(decorate("%%a $b$ c%% y")).toEqual([{ from: 4, to: 7, kind: "math", data: "b" }]);
+    expect(decorate("%%a $b$ c%% y")).toEqual([{ from: 0, to: 11, kind: "hide" }]);
     expect(decorate("==a $b$ c== y")).toEqual([{ from: 4, to: 7, kind: "math", data: "b" }]);
     expect(decorate("$a ==b$ c $d== e$ y").map((d) => [d.kind, d.data])).toEqual([["math", "a ==b"], ["math", "d== e"]]);
     // Un wikilink e un'immagine non leggono la formula che racchiudono.
@@ -552,14 +579,14 @@ describe("commenti, formule in riga, ID di blocco ed embed dimensionati", () => 
       ["==a <b>x</b> c== z", "==a <b>x</b> c== z"],
       ["==a [^1] c== z\n\n[^1]: n", "==a ^(1)^ c== z"],
       ["==a [^no] c== z", "==a [^no] c== z"],
-      ["%%a *b* c%% z", "%%a *b* c%% z"],
+      ["%%a *b* c%% z", " z"],
       ["*a %%b* c%% z", "*a %%b* c%% z"],
       ["%%a *b%% c* z", "%%a *b%% c* z"],
-      ["%%a [[b]] c%% z", "%%a [[b]] c%% z"],
+      ["%%a [[b]] c%% z", " z"],
       ["[[a %%b]] c%% z", "[[a %%b]] c%% z"],
       ["%%a [[b%% c]] z", "%%a [[b%% c]] z"],
-      ["%%a $b$ c%% z", "%%a $b$ c%% z"],
-      ["%%a #b c%% z", "%%a #b c%% z"],
+      ["%%a $b$ c%% z", " z"],
+      ["%%a #b c%% z", " z"],
       ["^[a $b] c$ z", "^[a $b] c$ z"],
       ["^[a](u) z", "^[a] z"],
       ["==a ^[b== c] z", "==a ^[b== c] z"],
@@ -572,9 +599,9 @@ describe("commenti, formule in riga, ID di blocco ed embed dimensionati", () => 
       ["[==a==](u) z", "[=(a)=] z"],
       ["==a *b* c== d== z", "==a *b* c=( d)= z"],
       ["==a\nb== c== z", "==a\nb=( c)= z"],
-      ["==a %%b%% c== z", "=(a %%b%% c)= z"],
-      ["%%a ==b== c%% z", "%%a =(b)= c%% z"],
-      ["==a %%b== c%% z", "=(a %%b)= c%% z"],
+      ["==a %%b%% c== z", "==a  c== z"],
+      ["%%a ==b== c%% z", " z"],
+      ["==a %%b== c%% z", "==a  z"],
       ["[[a$]] ==b$ c== z", "[[a$]] =(b$ c)= z"],
       ["*a ==b `c` d== e* z", "*a ==b c d== e* z"],
       ["==a *b== $c* d$ z", "=(a *b)= $c* d$ z"],
@@ -598,6 +625,12 @@ describe("commenti, formule in riga, ID di blocco ed embed dimensionati", () => 
     const hidden = ofKind(decorate(doc), "hide");
     expect(hidden).toContainEqual({ from: 17, to: 20, kind: "hide" });
     expect(hidden.some((d) => d.from === 5)).toBe(false);
+  });
+
+  it("l'ID di un titolo sottolineato si nasconde, sopra i suoi segni", () => {
+    const doc = "Su due\ntitolo ^cap\n---\n\naltro";
+    const at = doc.indexOf("^cap");
+    expect(ofKind(decorate(doc), "hide")).toContainEqual({ from: at, to: at + 4, kind: "hide" });
   });
 
   it("un embed con dimensione mostra il bersaglio e nasconde la misura", () => {
@@ -751,8 +784,11 @@ describe("la politica di rivelazione", () => {
     expect(ofKind(at(doc, def + 2, "elemento"), "near").map((d) => doc.slice(d.from, d.to))).toEqual(["[^", "]:"]);
     expect(kinds(def + 8, "elemento")).toEqual(rendered);
     expect(kinds(def + 8, "riga")).toEqual([["footnote-label", "a"]]);
-    expect(firstFootnoteReference(state(doc).doc, "a")).toBe(7);
-    expect(firstFootnoteReference(state("[^a]: sola").doc, "a")).toBeNull();
+    expect(firstFootnoteReference(state(doc), "a")).toBe(7);
+    expect(firstFootnoteReference(state("[^a]: sola"), "a")).toBeNull();
+    // Nel codice `[^a]` è testo: il ↩ porta al rimando vero.
+    const coded = "```\nx[^a]\n```\n\n`[^a]` uno[^a]\n\n[^a]: la nota";
+    expect(firstFootnoteReference(state(coded), "a")).toBe(coded.indexOf("uno[^a]") + 7);
   });
 
   it("la punteggiatura dopo un pezzo sostituito non va a capo da sola (E2)", () => {
@@ -765,6 +801,8 @@ describe("la politica di rivelazione", () => {
     expect(glued("da ==ricordare==, poi", 0, "mai")).toEqual(["==,"]);
     expect(glued("vale $x$; poi", 0, "mai")).toEqual(["$x$;"]);
     expect(glued("x **bo** poi", 12, "mai")).toEqual([]);
+    // La lettera prima è un'emoji: si prende intera, non a metà.
+    expect(glued("vale 🌿$x$; poi", 0, "mai")).toEqual(["🌿$x$;"]);
   });
 
   it("citazione: il segno sulla riga del cursore, come il prefisso di un titolo", () => {
@@ -806,6 +844,7 @@ describe("la politica di rivelazione", () => {
     expect(hidden(link, 14, "riga", 5, 6)).toBe(false);
     expect(pillLabel("https://www.esempio.it/a")).toBe("esempio.it");
     expect(pillLabel("mailto:a@b.it")).toBe("a@b.it");
+    expect(pillLabel("<https://www.esempio.it/a b>")).toBe("esempio.it");
     expect(pillLabel("[[Viaggio#Lisbona]]")).toBe("Viaggio › Lisbona");
     expect(pillLabel("../capitoli/Uno%20due.md")).toBe("../capitoli/Uno due.md");
   });
@@ -863,5 +902,14 @@ describe("la politica di rivelazione", () => {
     const current = state(doc, { anchor: 0, head: 9 });
     const hides = computeDecorations(current, revealOf(current, "elemento")).filter((d) => d.kind === "hide");
     expect(hides.map((d) => d.from)).toEqual([10, 12]);
+  });
+});
+
+describe("un riquadro dentro una citazione", () => {
+  it("non veste da riquadro le righe della citazione di fuori", () => {
+    const decos = decorate("> > [!note] Titolo\n> > testo\n>\n> fuori", [1]);
+    expect(ofKind(decos, "callout-line")).toEqual([]);
+    expect(ofKind(decos, "callout-type")).toEqual([]);
+    expect(ofKind(decos, "quote-line").length).toBeGreaterThanOrEqual(4);
   });
 });

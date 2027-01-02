@@ -733,16 +733,31 @@ impl Host {
         // La radice prima di scrivere: il rimontaggio la vuole canonica, e
         // `vault` può essere un altro nome dello stesso vault.
         let root = self.session_root(vault)?;
+        // E il permesso di rimontare, anche lui prima di scrivere: un rifiuto
+        // a scritture fatte lascerebbe la scelta a metà.
+        let permesso = if esito.scritture.iter().any(|s| s.id == LAVAGNA) {
+            Some(
+                self.reopen_permit(&root)
+                    .map_err(|errore| self.localized_error(Some(root.as_str()), errore))?,
+            )
+        } else {
+            None
+        };
         let vault = Some(root.as_str());
-        for scrittura in esito.scritture.iter().filter(|s| s.bundle) {
-            let errori = self.set_plugin_enabled(vault, &scrittura.id, scrittura.acceso)?;
-            esito.avvisi.extend(errori);
-        }
-        if !piano.chiavi.is_empty() {
-            self.write_vault_settings(vault, piano.chiavi)?;
-        }
-        if esito.scritture.iter().any(|s| s.id == LAVAGNA) {
-            esito.avvisi.extend(self.remount(&root)?);
+        let righe: Vec<&Scrittura> = esito.scritture.iter().filter(|s| s.bundle).collect();
+        let errori = tutte_o_nessuna(
+            &righe,
+            |id, acceso| self.set_plugin_enabled(vault, id, acceso),
+            || {
+                if !piano.chiavi.is_empty() {
+                    self.write_vault_settings(vault, piano.chiavi)?;
+                }
+                Ok(())
+            },
+        )?;
+        esito.avvisi.extend(errori);
+        if let Some(permesso) = permesso {
+            esito.avvisi.extend(self.remount(&root, permesso)?);
         }
         // Il motore del disegno spento (a mano, o con i disegni): le sue
         // istanze nel vault si chiudono. Riacceso, l'host non riapre niente:
@@ -758,6 +773,37 @@ impl Host {
         esito.applicato = true;
         Ok(Ok(esito))
     }
+}
+
+/// Applica le righe con `scrivi` e poi `chiudi`: se un passo fallisce, le righe
+/// già scritte tornano com'erano, quella fallita compresa (la sua preferenza
+/// può essere già sul disco), e l'errore è quello del passo.
+///
+/// Il ritorno è al meglio: una riga che non torna resta nel log, perché il
+/// primo errore è quello che spiega gli altri.
+fn tutte_o_nessuna(
+    righe: &[&Scrittura],
+    mut scrivi: impl FnMut(&str, bool) -> Result<Vec<PluginError>, PluginError>,
+    chiudi: impl FnOnce() -> Result<(), PluginError>,
+) -> Result<Vec<PluginError>, PluginError> {
+    let mut avvisi = Vec::new();
+    let mut provate = 0;
+    let esito = righe
+        .iter()
+        .try_for_each(|riga| {
+            provate += 1;
+            scrivi(&riga.id, riga.acceso).map(|errori| avvisi.extend(errori))
+        })
+        .and_then(|()| chiudi());
+    let Err(errore) = esito else {
+        return Ok(avvisi);
+    };
+    for riga in righe[..provate].iter().rev() {
+        if let Err(error) = scrivi(&riga.id, !riga.acceso) {
+            tracing::warn!(target: "fub.host", id = %riga.id, %error, "un componente non torna com'era");
+        }
+    }
+    Err(errore)
 }
 
 /// **I testi della mappa nella lingua di chi guarda**: nomi e descrizioni
@@ -846,6 +892,43 @@ mod tests {
     use super::*;
 
     const PENNA: &str = "fub.penna";
+
+    /// Le chiamate fatte quando `guasta` fallisce la prima volta (`chiudi` è
+    /// l'ultimo passo), e se la scelta è riuscita.
+    fn chiamate(guasta: &str) -> (String, bool) {
+        let righe = [("a", false), ("b", true), ("c", false)].map(|(id, acceso)| Scrittura {
+            id: id.into(),
+            acceso,
+            bundle: true,
+        });
+        let mut viste: Vec<String> = Vec::new();
+        let guasto = || PluginError::Conflict("no".into());
+        let esito = tutte_o_nessuna(
+            &righe.iter().collect::<Vec<_>>(),
+            |id, acceso| {
+                let prima = !viste.iter().any(|vista| vista.ends_with(id));
+                viste.push(format!("{}{id}", if acceso { '+' } else { '-' }));
+                if id == guasta && prima {
+                    return Err(guasto());
+                }
+                Ok(Vec::new())
+            },
+            || {
+                if guasta == "chiudi" {
+                    return Err(guasto());
+                }
+                Ok(())
+            },
+        );
+        (viste.join(" "), esito.is_ok())
+    }
+
+    #[test]
+    fn una_riga_che_fallisce_riporta_com_erano_le_altre() {
+        assert_eq!(chiamate(""), ("-a +b -c".into(), true));
+        assert_eq!(chiamate("b"), ("-a +b -b +a".into(), false));
+        assert_eq!(chiamate("chiudi"), ("-a +b -c +c -b +a".into(), false));
+    }
 
     fn in_lingua(lingua: &str) -> fub_abi::locale::Locale {
         fub_abi::locale::Locale {

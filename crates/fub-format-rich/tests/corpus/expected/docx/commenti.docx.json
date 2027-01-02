@@ -3,7 +3,7 @@
   "sha256": "2498f0cf20f155faf38c7bd07016074baa61092896cfaa1e79486f87fb1cf072",
   "open": {
     "readonly": null,
-    "projection": "1e5c601095bccc4674b1f352d6c8ed3e3057b8037fd388e1d32bff05b6341ae5",
+    "projection": "1d62db38000116c28e6f4c7544b484000a1dec30069dc44e3a88a9417cc2b6c5",
     "blocks": 2,
     "comments": 3
   },
@@ -24,13 +24,13 @@
   },
   "export": {
     "html": [
-      "la copia HTML non porta: 3 commenti"
+      "comments missing from the HTML copy: 3 of 3"
     ],
     "txt": [
-      "la copia Testo semplice non porta: 3 commenti"
+      "comments missing from the TXT copy: 3 of 3"
     ],
     "latex": [
-      "la copia LaTeX non porta: 3 commenti"
+      "comments missing from the LaTeX copy: 3 of 3"
     ],
     "rtf": [],
     "odt": [],

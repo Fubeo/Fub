@@ -8,11 +8,14 @@
 Il riempimento e il contorno di un oggetto possono essere una
 **sfumatura**: lineare, lungo una linea da un capo all'altro, o radiale, dal
 centro al bordo di un cerchio o di un'ellisse. I suoi **punti** dicono quale
-colore, e quanto opaco, sta dove. L'editor non ne fa più e non le cambia: lo
-strumento Sfumatura e la sezione «Sfumatura» del pannello delle proprietà se
-ne sono andati col livello Standard (decisione 0231). Le sfumature che un
-file ha già restano e si vedono uguali, sul foglio, in Visualizzazione e
-nell'export. Il modello è in
+colore, e quanto opaco, sta dove.
+
+Si fanno e si cambiano col [Disegno completo](drawing.md) acceso: nella
+sezione «Sfumatura» del [pannello delle
+proprietà](drawing-properties.md#le-sezioni) e con lo strumento Sfumatura
+della colonna (`G`). Senza il Completo l'editor non ne fa e non le cambia: le
+sfumature che un file ha già restano e si vedono uguali, sul foglio, in
+Visualizzazione e nell'export (decisione 0231). Il modello è in
 `apps/client/src/editors/spatial/tools/gradients.ts`.
 
 ## Ogni oggetto ha la sua

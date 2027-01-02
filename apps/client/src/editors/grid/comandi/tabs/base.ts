@@ -6,19 +6,13 @@ import type { GridBook, GridCellStyle, GridObject, GridSheetView, GridTable } fr
 import { resultList } from "../../dialogs/result";
 import type { RibbonKey } from "../strings";
 import type {
-  ButtonControl as KitButtonControl,
   CheckControl as KitCheckControl,
   ControlBase,
-  FieldControl as KitFieldControl,
   KitControl,
   MenuControl as KitMenuControl,
   MenuEntry as KitMenuEntry,
   Params,
-  RibbonColumn as KitRibbonColumn,
-  RibbonGroup as KitRibbonGroup,
   RibbonTab as KitRibbonTab,
-  SelectControl as KitSelectControl,
-  SplitControl as KitSplitControl,
   Text as KitText,
 } from "../../../../kit/ribbon/types";
 
@@ -52,15 +46,8 @@ export type MenuEntry = KitMenuEntry<RibbonKey>;
 
 export type Base = ControlBase<RibbonView, RibbonKey>;
 
-/// Un pulsante che dà un comando; `pressed` lo fa interruttore. Con `shell`
-/// (`exportPdf`) chiede l'esportazione in PDF, che è un comando dell'host e
-/// non della cartella.
-export type ButtonControl = KitButtonControl<RibbonView, RibbonKey>;
-export type SplitControl = KitSplitControl<RibbonView, RibbonKey>;
 export type MenuControl = KitMenuControl<RibbonView, RibbonKey>;
-export type SelectControl = KitSelectControl<RibbonView, RibbonKey>;
 export type CheckControl = KitCheckControl<RibbonView, RibbonKey>;
-export type FieldControl = KitFieldControl<RibbonView, RibbonKey>;
 
 /// Un colore: la parte grande ripete l'ultimo, la freccia apre la tavolozza.
 export interface ColorControl extends Base {
@@ -89,11 +76,6 @@ export interface GalleryControl extends Base {
 export type GridExtraControl = ColorControl | GalleryControl;
 
 export type RibbonControl = KitControl<RibbonView, RibbonKey> | GridExtraControl;
-
-/// Una colonna di un gruppo: un controllo grande, o righe di controlli piccoli.
-export type RibbonColumn = KitRibbonColumn<RibbonControl>;
-
-export type RibbonGroup = KitRibbonGroup<RibbonControl, RibbonKey>;
 
 export interface RibbonTab extends KitRibbonTab<RibbonControl, RibbonKey> {
   /// Una scheda che c'è soltanto quando la selezione è in una tabella, o
@@ -264,8 +246,8 @@ export async function recentEntries(view: RibbonView): Promise<readonly MenuEntr
 }
 
 /// Un menu di funzioni di una categoria.
-export function functionMenu(label: RibbonKey, icon: string, keytip: string, category: string): MenuControl {
-  return { kind: "menu", label, icon, keytip, size: "large", requires: [FUNCTIONS], items: (view) => functionEntries(view, category) };
+export function functionMenu(label: RibbonKey, icon: string, category: string): MenuControl {
+  return { kind: "menu", label, icon, requires: [FUNCTIONS], later: true, items: (view) => functionEntries(view, category) };
 }
 
 export const style = (view: RibbonView) => view.style;
@@ -275,12 +257,11 @@ export const toggle = (on: boolean) => ({ on });
 export const inTable = (view: RibbonView) => ({ table: view.table?.name ?? "" });
 
 /// Le voci di un'opzione di stile della tabella.
-export function tableOption(id: string, label: RibbonKey, keytip: string, read: (table: GridTable) => boolean): CheckControl {
+export function tableOption(id: string, label: RibbonKey, read: (table: GridTable) => boolean): CheckControl {
   return {
     kind: "check",
     id,
     label,
-    keytip,
     checked: (view) => (view.table ? read(view.table) : false),
     params: (on, view) => ({ ...inTable(view), on }),
   };

@@ -27,14 +27,16 @@ use std::sync::{Arc, Condvar, Mutex};
 
 use camino::{Utf8Path, Utf8PathBuf};
 use fub_abi::{PluginError, Severity};
-use fub_kernel::workspace::{ParsedExternalDocumentRename, PreparedExternalDocumentRename};
+use fub_kernel::workspace::{
+    ParsedExternalDocumentRename, PreparedExternalDocumentRename, RenameToRemember,
+};
 use fub_kernel::{
     ExternalRenamePlan, ParsedChange, ParsedExternalAssetRename, ParsedExternalRename,
     PreparedCatchUp, PreparedExternalAssetRename, PreparedIgnoreCheck, SyncPlan, Workspace,
 };
 
 use crate::custody::{Custody, WriteTurn};
-use crate::jobs::{drain_events, with_event_drain};
+use crate::jobs::{append_entry_rows, drain_events, with_event_drain};
 
 /// Un rilevatore vivo: si tiene, e quando cade smette di guardare.
 ///
@@ -69,6 +71,17 @@ pub trait VaultWatcher: Send + Sync {
     /// `VaultStatus.watching`, perché è lo stesso `AtomicBool`: due copie
     /// sarebbero due verità, e la seconda mentirebbe in silenzio.
     fn is_watching(&self) -> bool;
+
+    /// Perché l'avvio non è riuscito, se non è riuscito.
+    ///
+    /// Una fabbrica il cui avvio fallisce **dopo** che un suo thread può essere
+    /// già entrato rende il rilevatore com'è, con questo messaggio, invece di
+    /// un errore: fermarlo vuol dire aspettare quel thread, che a sua volta
+    /// aspetta il turno di chi apre. L'apertura fallisce lo stesso, ma lo ferma
+    /// dopo avere lasciato il turno.
+    fn start_failure(&self) -> Option<String> {
+        None
+    }
 }
 
 /// Chi sa avviare un rilevatore su una radice.
@@ -135,6 +148,16 @@ impl RunningWatcher {
                 false
             }
         }
+    }
+
+    fn start_failure(&self) -> Option<String> {
+        let watcher = self.watcher.as_ref()?;
+        fub_kernel::safety::external(
+            "il watcher è andato in panico mentre diceva com'era partito",
+            |message| PluginError::Internal(message.into()),
+            || Ok(watcher.start_failure()),
+        )
+        .unwrap_or_else(|error| Some(error.to_string()))
     }
 
     /// Ferma esplicitamente il watcher e conserva l'errore per chi chiude.
@@ -228,8 +251,15 @@ impl<'a> OpeningWatcher<'a> {
             self.watcher.is_none(),
             "an opening can start exactly one watcher"
         );
-        self.watcher = Some(start_safely(factory, root, workspace, watching)?);
-        Ok(())
+        let running = start_safely(factory, root, workspace, watching)?;
+        let failure = running.start_failure();
+        self.watcher = Some(running);
+        match failure {
+            // Chi apre lascia cadere questo tratto: prima il turno, poi il
+            // rilevatore.
+            Some(message) => Err(PluginError::Io(message.into())),
+            None => Ok(()),
+        }
     }
 
     /// Pubblica il watcher solo dopo avere liberato il writer turn.
@@ -491,6 +521,24 @@ impl PreflightedWatcherChange {
         }
     }
 
+    /// Il piano, o il rinvio: una rinomina di cui il lotto ha già toccato un
+    /// nome si pianifica quando tocca a lei, sullo stato lasciato da chi viene
+    /// prima. Adesso troverebbe occupato un nome che si sta per liberare.
+    fn plan_in_turn(
+        self,
+        workspace: &Workspace,
+        seen: &mut BTreeSet<Utf8PathBuf>,
+    ) -> Vec<PlannedWatcherChange> {
+        let names: Vec<Utf8PathBuf> = self.paths().into_iter().cloned().collect();
+        let later = matches!(self, PreflightedWatcherChange::Rename { .. })
+            && names.iter().any(|name| seen.contains(name));
+        seen.extend(names);
+        match later {
+            true => vec![PlannedWatcherChange::Later(self)],
+            false => self.plan(workspace),
+        }
+    }
+
     fn plan(self, workspace: &Workspace) -> Vec<PlannedWatcherChange> {
         match self {
             PreflightedWatcherChange::Sync { path, admitted } => {
@@ -510,16 +558,18 @@ impl PreflightedWatcherChange {
                 &to,
                 to_admitted,
             ) {
-                ExternalRenamePlan::Asset(plan) => {
-                    vec![PlannedWatcherChange::Asset(*plan)]
-                }
-                ExternalRenamePlan::Document(plan) => {
-                    vec![PlannedWatcherChange::Document(Box::new(*plan))]
-                }
-                ExternalRenamePlan::Sync(plans) => plans
-                    .into_iter()
-                    .map(|(path, plan)| PlannedWatcherChange::Sync(path, plan))
-                    .collect(),
+                ExternalRenamePlan::Asset(plan) => vec![PlannedWatcherChange::Asset(
+                    Box::new(*plan),
+                    workspace.rename_to_remember(&from, &to),
+                )],
+                ExternalRenamePlan::Document(plan) => vec![PlannedWatcherChange::Document(
+                    Box::new(*plan),
+                    workspace.rename_to_remember(&from, &to),
+                )],
+                ExternalRenamePlan::Sync(plans) => vec![PlannedWatcherChange::Apart(
+                    workspace.rename_to_remember(&from, &to),
+                    plans,
+                )],
             },
         }
     }
@@ -527,34 +577,42 @@ impl PreflightedWatcherChange {
 
 enum PlannedWatcherChange {
     Sync(Utf8PathBuf, Option<SyncPlan>),
-    Asset(PreparedExternalAssetRename),
-    Document(Box<PreparedExternalDocumentRename>),
+    Asset(Box<PreparedExternalAssetRename>, RenameToRemember),
+    Document(Box<PreparedExternalDocumentRename>, RenameToRemember),
+    /// Una rinomina che si applica come due path toccati.
+    Apart(RenameToRemember, Vec<(Utf8PathBuf, Option<SyncPlan>)>),
+    Later(PreflightedWatcherChange),
 }
 
 enum InvokedWatcherChange {
     Sync(Utf8PathBuf, Option<ParsedChange>),
-    Asset(ParsedExternalAssetRename),
-    Document(ParsedExternalDocumentRename),
+    Asset(ParsedExternalAssetRename, RenameToRemember),
+    Document(ParsedExternalDocumentRename, RenameToRemember),
+    Apart(RenameToRemember, Vec<(Utf8PathBuf, Option<ParsedChange>)>),
+    Later(PreflightedWatcherChange),
 }
 
 impl PlannedWatcherChange {
-    fn invoke(self) -> Vec<InvokedWatcherChange> {
+    fn invoke(self) -> InvokedWatcherChange {
         match self {
             PlannedWatcherChange::Sync(path, plan) => {
-                vec![InvokedWatcherChange::Sync(path, plan.map(SyncPlan::invoke))]
+                InvokedWatcherChange::Sync(path, plan.map(SyncPlan::invoke))
             }
-            PlannedWatcherChange::Asset(plan) => match plan.invoke() {
-                ParsedExternalRename::Asset(parsed) => {
-                    vec![InvokedWatcherChange::Asset(*parsed)]
-                }
-                ParsedExternalRename::Sync(changes) => changes
-                    .into_iter()
-                    .map(|(path, parsed)| InvokedWatcherChange::Sync(path, parsed))
-                    .collect(),
+            PlannedWatcherChange::Asset(plan, rename) => match (*plan).invoke() {
+                ParsedExternalRename::Asset(parsed) => InvokedWatcherChange::Asset(*parsed, rename),
+                ParsedExternalRename::Sync(changes) => InvokedWatcherChange::Apart(rename, changes),
             },
-            PlannedWatcherChange::Document(plan) => {
-                vec![InvokedWatcherChange::Document((*plan).invoke())]
+            PlannedWatcherChange::Document(plan, rename) => {
+                InvokedWatcherChange::Document((*plan).invoke(), rename)
             }
+            PlannedWatcherChange::Apart(rename, plans) => InvokedWatcherChange::Apart(
+                rename,
+                plans
+                    .into_iter()
+                    .map(|(path, plan)| (path, plan.map(SyncPlan::invoke)))
+                    .collect(),
+            ),
+            PlannedWatcherChange::Later(change) => InvokedWatcherChange::Later(change),
         }
     }
 }
@@ -729,6 +787,9 @@ impl ExternalSync {
         }
         // Fino alla fine, durevolezza compresa: la fila non è in silenzio.
         let _running = self.progress.enter();
+        let Some(rules_changed) = self.refresh_gitignore(changes) else {
+            return SyncDisposition::Fatal;
+        };
         // Fase 1a — politica e handle owned, senza I/O, sotto read.
         let preflights = {
             let ws = match self.workspace.read() {
@@ -738,7 +799,7 @@ impl ExternalSync {
                     return SyncDisposition::Fatal;
                 }
             };
-            changes
+            renames::settle(&ws, changes)
                 .iter()
                 .map(|change| match change {
                     ExternalChange::Touched(path) => WatcherPreflight::Sync {
@@ -778,13 +839,16 @@ impl ExternalSync {
                     return SyncDisposition::Fatal;
                 }
             };
+            let mut seen = BTreeSet::new();
             let planned = preflighted
                 .into_iter()
-                .flat_map(|change| change.plan(&ws))
+                .flat_map(|change| change.plan_in_turn(&ws, &mut seen))
                 .collect::<Vec<_>>();
             let scopes = admitted
                 .iter()
                 .map(|path| ws.prepare_catch_up_within(path))
+                // Con regole nuove i file riammessi non hanno un evento loro.
+                .chain(rules_changed.then(|| ws.prepare_catch_up()))
                 .collect::<Vec<_>>();
             (planned, scopes)
         };
@@ -797,13 +861,11 @@ impl ExternalSync {
         };
         // Fase 1d — stat/read/parse e side-data restano fuori da Custody.
         let job = self.progress.begin(planned.len() + folders.len());
-        let invoked =
-            planned
+        let invoked = planned.into_iter().map(PlannedWatcherChange::invoke).chain(
+            folders
                 .into_iter()
-                .flat_map(PlannedWatcherChange::invoke)
-                .chain(folders.into_iter().map(|(path, plan)| {
-                    InvokedWatcherChange::Sync(path, plan.map(SyncPlan::invoke))
-                }));
+                .map(|(path, plan)| InvokedWatcherChange::Sync(path, plan.map(SyncPlan::invoke))),
+        );
         let apply = self.apply_batch_prepared(invoked, job);
         // Fase 3 — la durevolezza è un finally soltanto dopo una mutazione:
         // un errore di prepare pulito non ha feed staged da flushare.
@@ -868,6 +930,31 @@ impl ExternalSync {
             .filter(|(path, _)| !named.contains(path) && seen.insert(path.clone()))
             .collect();
         Some((plans, failed))
+    }
+
+    /// Rilegge il `.gitignore` se il lotto lo nomina, prima di chiedere quali
+    /// path ammettere: `true` se le regole sono cambiate. Un file che non si
+    /// legge lascia le regole di prima e un avviso nel log. `None` vuol dire
+    /// workspace inservibile, già riferito come guasto.
+    fn refresh_gitignore(&self, changes: &[ExternalChange]) -> Option<bool> {
+        let prepared = match self.workspace.read() {
+            Ok(ws) => changes.iter().find_map(|change| match change {
+                ExternalChange::Touched(path) => ws.prepare_gitignore(path),
+                ExternalChange::Renamed { from, to } => ws
+                    .prepare_gitignore(from)
+                    .or_else(|| ws.prepare_gitignore(to)),
+            }),
+            Err(error) => {
+                self.report_fatal(error);
+                return None;
+            }
+        };
+        Some(prepared.is_some_and(|prepared| {
+            prepared.invoke().unwrap_or_else(|error| {
+                tracing::warn!(target: "fub.host", "le regole del .gitignore restano quelle di prima: {error}");
+                false
+            })
+        }))
     }
 
     /// **Il primo lotto del rilevatore, calcolato per differenza** (§15.7).
@@ -1006,73 +1093,7 @@ impl ExternalSync {
                     }
                     sliced += 1;
                 }
-                match change {
-                    InvokedWatcherChange::Sync(path, parsed) => {
-                        self.apply_sync(&path, parsed, &mut mutated, &mut path_failure)?;
-                    }
-                    InvokedWatcherChange::Asset(parsed) => {
-                        let pending = self
-                            .workspace
-                            .write()?
-                            .prepare_external_asset_rename(parsed);
-                        let Some(pending) = pending else {
-                            continue;
-                        };
-                        let completed = pending.invoke();
-                        match self
-                            .workspace
-                            .write()?
-                            .finish_external_asset_rename(completed)
-                        {
-                            Ok(true) => mutated = true,
-                            Ok(false) => continue,
-                            Err(failure) => {
-                                let (error, completed) = *failure;
-                                drop(completed);
-                                return Err(error);
-                            }
-                        }
-                    }
-                    InvokedWatcherChange::Document(parsed) => {
-                        let (from, to) = parsed.paths();
-                        let pending = self
-                            .workspace
-                            .write()?
-                            .prepare_external_document_rename(parsed)?;
-                        let Some(pending) = pending else {
-                            // Non convalidata, ma il file si è spostato lo
-                            // stesso: i due path si riconciliano come due
-                            // `Touched`, pianificati adesso. Un piano fatto
-                            // prima del lotto potrebbe essere già superato.
-                            let plans = {
-                                let ws = self.workspace.read()?;
-                                [from, to].map(|path| {
-                                    let plan = ws.plan_sync_admitted(&path);
-                                    (path, plan)
-                                })
-                            };
-                            for (path, plan) in plans {
-                                let parsed = plan.map(SyncPlan::invoke);
-                                self.apply_sync(&path, parsed, &mut mutated, &mut path_failure)?;
-                            }
-                            continue;
-                        };
-                        let completed = pending.invoke();
-                        match self
-                            .workspace
-                            .write()?
-                            .finish_external_document_rename(completed)
-                        {
-                            Ok(true) => mutated = true,
-                            Ok(false) => continue,
-                            Err(failure) => {
-                                let (error, completed) = *failure;
-                                drop(completed);
-                                return Err(error);
-                            }
-                        }
-                    }
-                }
+                self.apply_change(change, &mut mutated, &mut path_failure)?;
             }
             if let Some(job) = job {
                 self.progress
@@ -1093,6 +1114,104 @@ impl ExternalSync {
             outcome_reported,
         }
     }
+
+    /// Applica un cambiamento del lotto, sotto il turno di chi chiama.
+    fn apply_change(
+        &self,
+        change: InvokedWatcherChange,
+        mutated: &mut bool,
+        path_failure: &mut Option<PluginError>,
+    ) -> Result<(), PluginError> {
+        match change {
+            InvokedWatcherChange::Sync(path, parsed) => {
+                self.apply_sync(&path, parsed, mutated, path_failure)
+            }
+            InvokedWatcherChange::Later(change) => {
+                let planned = change.plan(&*self.workspace.read()?);
+                for change in planned {
+                    self.apply_change(change.invoke(), mutated, path_failure)?;
+                }
+                Ok(())
+            }
+            InvokedWatcherChange::Apart(rename, changes) => {
+                self.apply_apart(rename, changes, mutated, path_failure)
+            }
+            InvokedWatcherChange::Asset(parsed, rename) => {
+                let pending = self
+                    .workspace
+                    .write()?
+                    .prepare_external_asset_rename(parsed);
+                let Some(pending) = pending else {
+                    return self.apply_unverified(rename, mutated, path_failure);
+                };
+                let completed = pending.invoke();
+                let finished = self
+                    .workspace
+                    .write()?
+                    .finish_external_asset_rename(completed);
+                // Una riga per rinomina, prima che la prossima sposti i suoi
+                // dati: il drenaggio è a fine lotto.
+                append_entry_rows(&self.workspace)?;
+                *mutated |= finished.map_err(|failure| failure.0)?;
+                Ok(())
+            }
+            InvokedWatcherChange::Document(parsed, rename) => {
+                let pending = self
+                    .workspace
+                    .write()?
+                    .prepare_external_document_rename(parsed)?;
+                let Some(pending) = pending else {
+                    return self.apply_unverified(rename, mutated, path_failure);
+                };
+                let completed = pending.invoke();
+                let finished = self
+                    .workspace
+                    .write()?
+                    .finish_external_document_rename(completed);
+                // Come sopra: la riga prima della prossima mossa.
+                append_entry_rows(&self.workspace)?;
+                *mutated |= finished.map_err(|failure| failure.0)?;
+                Ok(())
+            }
+        }
+    }
+
+    /// Una rinomina non convalidata: il file si è spostato lo stesso, e i due
+    /// path si riconciliano come due `Touched`, pianificati adesso. Un piano
+    /// fatto prima del lotto potrebbe essere già superato.
+    fn apply_unverified(
+        &self,
+        rename: RenameToRemember,
+        mutated: &mut bool,
+        path_failure: &mut Option<PluginError>,
+    ) -> Result<(), PluginError> {
+        let plans = {
+            let ws = self.workspace.read()?;
+            rename.paths().map(|path| {
+                let plan = ws.plan_sync_admitted(path);
+                (path.to_owned(), plan)
+            })
+        };
+        let changes = plans.map(|(path, plan)| (path, plan.map(SyncPlan::invoke)));
+        self.apply_apart(rename, changes, mutated, path_failure)
+    }
+
+    /// I due path di una rinomina che nessuno porta dietro, e poi il ricordo di
+    /// chi era il nome sparito: senza, la raccolta ne cancellerebbe i dati.
+    fn apply_apart(
+        &self,
+        rename: RenameToRemember,
+        changes: impl IntoIterator<Item = (Utf8PathBuf, Option<ParsedChange>)>,
+        mutated: &mut bool,
+        path_failure: &mut Option<PluginError>,
+    ) -> Result<(), PluginError> {
+        for (path, parsed) in changes {
+            self.apply_sync(&path, parsed, mutated, path_failure)?;
+        }
+        self.workspace.write()?.remember_rename(rename);
+        append_entry_rows(&self.workspace)
+    }
+
     /// Porta nel workspace un path già letto fuori da `Custody`.
     ///
     /// Un guasto di quel path — il kernel l'ha già annotato e riferito — resta
@@ -1251,6 +1370,7 @@ pub use notify_watcher::NotifyWatcher;
 #[cfg(feature = "notify-watcher")]
 mod folders;
 mod progress;
+mod renames;
 
 #[cfg(feature = "notify-watcher")]
 mod notify_watcher;

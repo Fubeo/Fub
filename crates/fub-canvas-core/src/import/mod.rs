@@ -235,7 +235,12 @@ pub(crate) fn arrange(sketch: &Sketch) -> Arranged {
             })
             .collect();
         let way = if block == root { top } else { direction[block] };
-        let at = arrange::tree(&sizes, &links[block], way, GAP);
+        // Un genitore centrato sui figli può cadere a una frazione di pixel: si
+        // arrotonda qui, così anche le misure dei blocchi restano intere.
+        let at: Vec<(f64, f64)> = arrange::tree(&sizes, &links[block], way, GAP)
+            .into_iter()
+            .map(|(x, y)| (x.round(), y.round()))
+            .collect();
         let extent = at
             .iter()
             .zip(&sizes)
@@ -260,7 +265,7 @@ pub(crate) fn arrange(sketch: &Sketch) -> Arranged {
     for block in std::iter::once(root).chain(outer_first.iter().copied()) {
         let (ox, oy) = origin[block];
         for (item, &(x, y)) in members[block].iter().zip(&inner[block]) {
-            let (x, y) = ((ox + x).round(), (oy + y).round());
+            let (x, y) = (ox + x, oy + y);
             match *item {
                 End::Node(node) => {
                     let (width, height) = node_sizes[node];

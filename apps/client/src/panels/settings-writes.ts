@@ -248,6 +248,20 @@ export function forgetRowError(target: EventTarget | null): void {
   view.stale(key);
 }
 
+/// Una scrittura per voce: una che fallisce non ferma le altre. Il primo errore
+/// arriva a chi chiama quando il giro è finito; `false` da `one` lo ferma.
+export async function writeEach<T>(entries: readonly T[], one: (entry: T) => Promise<boolean>): Promise<void> {
+  const errors: unknown[] = [];
+  for (const entry of entries) {
+    try {
+      if (!(await one(entry))) break;
+    } catch (error) {
+      errors.push(error);
+    }
+  }
+  if (errors.length > 0) throw errors[0];
+}
+
 /// Scrive senza una riga (banner dei tasti proposti, catalogo dei temi,
 /// registro dei vault): qui non c'è un controllo a cui legare l'esito, e
 /// l'errore resta nel toast come prima.

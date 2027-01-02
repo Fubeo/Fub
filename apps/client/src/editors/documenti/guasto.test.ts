@@ -342,12 +342,12 @@ describe("il file cambia da fuori mentre si scrive, o insieme al guasto", () => 
     expect(r.file()).toBe("altro");
   });
 
-  it("con una bozza di un'altra revisione messa da parte la battitura torna lo stesso", async () => {
+  it("sopra una bozza di un'altra revisione la battitura torna lo stesso", async () => {
     const r = await rig("ciao", (state) => void state.drafts.set(DOC, { base: "vecchia", bytes: new TextEncoder().encode("d'altri") } as never));
-    expect(r.lease.notice()).toBe("draft-kept");
+    expect(r.lease.notice()).toBe("recovered");
     await r.type("ab");
     await r.crash();
-    expect(await r.text()).toBe("abciao");
+    expect(await r.text()).toBe("abd'altri");
     expect(r.sessions.isDirty(DOC)).toBe(true);
   });
 

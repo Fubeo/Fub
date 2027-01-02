@@ -1,6 +1,15 @@
 //! Avvisi della sessione, chiusura del vault e accesso alla sessione corrente.
 
+use std::collections::BTreeSet;
+use std::time::{Duration, Instant};
+
 use super::*;
+
+/// Quanto la chiusura dell'app aspetta uno snapshot in corso. Oltre si esce lo
+/// stesso: ciò che resta a metà lo completa o lo annulla la prossima apertura.
+const CLOSE_PATIENCE: Duration = Duration::from_secs(30);
+/// Ogni quanto si riguarda se lo snapshot ha finito.
+const CLOSE_RECHECK: Duration = Duration::from_millis(20);
 
 impl Host {
     /// **Scrivere si dice**, anche quando a scrivere non è stato un vault.
@@ -149,10 +158,7 @@ impl Host {
     pub(super) fn remember_seen_keys(&self, vault: Option<&str>) -> Result<(), PluginError> {
         let (root, seen) = self.in_session(vault, |session| {
             let ws = session.workspace.read()?;
-            let suspended = ws.suspended_settings();
-            let mut seen = ws.vault_keybindings();
-            seen.retain(|key, _| !suspended.contains(key));
-            Ok((session.root.clone(), seen))
+            Ok((session.root.clone(), seen_keys_of(&ws)))
         })?;
         self.vaults.handle().notes_keys_seen(&root, seen)
     }
@@ -164,6 +170,12 @@ impl Host {
     /// Se era il corrente, corrente diventa un altro dei vault aperti — o
     /// nessuno, se non ne restano.
     pub fn close_vault(&self, root: &Utf8Path) -> Result<Vec<PluginError>, PluginError> {
+        self.close_noting_place(root).map(|(_, faults)| faults)
+    }
+
+    /// [`close_vault`](Self::close_vault) che torna anche il posto che il vault
+    /// aveva nell'ordine d'uso (`VaultSession::used`), per chi lo riaprirà.
+    fn close_noting_place(&self, root: &Utf8Path) -> Result<(u64, Vec<PluginError>), PluginError> {
         // **Fuori dal prestito esclusivo**, perché nel ramo che non conosce il
         // nome dato questa riga chiede al disco: e il lock che ferma ogni
         // comando dell'host non attraversa una domanda al filesystem.
@@ -189,19 +201,21 @@ impl Host {
                 SessionSlot::Applying(_) => return Err(applying_conflict(&root)),
             }
         };
+        let used = session.used;
         // I disegni del vault cadono con lui, fuori dal lock delle sessioni;
         // un gesto in corso tiene il suo finché non finisce.
         self.drawings.forget_vault(&session.root);
         // Il claim conserva il marker, ma non la guardia della mappa: watcher,
         // runner e provider terminano tutti fuori dal lock delle sessioni.
-        Ok(CloseClaim {
+        let faults = CloseClaim {
             sessions: &self.sessions,
             resources: Some(&self.resources),
             root,
             token,
             session: Some(session),
         }
-        .close())
+        .close();
+        Ok((used, faults))
     }
 
     /// Chiude **tutti** i vault aperti: è ciò che fa chi spegne l'app.
@@ -213,32 +227,95 @@ impl Host {
     /// conoscono, non condividono provider e non condividono spazio dati.
     /// L'ordine che conta è dentro ciascuno — l'inverso della dichiarazione dei
     /// suoi plugin — e lo tiene [`Workspace::close`].
+    ///
+    /// Un vault occupato da uno snapshot non ferma la chiusura degli altri: si
+    /// chiudono subito, poi si aspetta lui, al più [`CLOSE_PATIENCE`], e si
+    /// chiude anche lui se alla fine si è riaperto.
     pub fn close(&self) -> Vec<PluginError> {
-        let claimed =
-            {
-                let mut sessions = match self.sessions.write() {
-                    Ok(sessions) => sessions,
-                    Err(and) => return vec![and],
-                };
-                if let Some(root) = sessions.slots.iter().find_map(|(root, slot)| {
-                    matches!(slot, SessionSlot::Applying(_)).then_some(root)
-                }) {
-                    return vec![applying_conflict(root)];
+        self.close_within(CLOSE_PATIENCE)
+    }
+
+    pub(super) fn close_within(&self, patience: Duration) -> Vec<PluginError> {
+        let limit = Instant::now() + patience;
+        let mut troubles = Vec::new();
+        let mut awaited = BTreeSet::new();
+        loop {
+            troubles.extend(self.close_open_sessions());
+            match self.busy_roots(&mut awaited) {
+                Ok(busy) if busy.is_empty() => break,
+                Ok(busy) if Instant::now() >= limit => {
+                    troubles.extend(busy.iter().map(|root| applying_conflict(root)));
+                    break;
                 }
-                let mut claimed = Vec::new();
-                for (root, slot) in &mut sessions.slots {
-                    if matches!(slot, SessionSlot::Open(_)) {
-                        let token = Arc::new(ClosingToken);
-                        let SessionSlot::Open(session) =
-                            std::mem::replace(slot, SessionSlot::Closing(Arc::clone(&token)))
-                        else {
-                            unreachable!("lo slot verificato era aperto")
-                        };
-                        claimed.push((root.clone(), token, *session));
-                    }
+                Ok(_) => std::thread::sleep(CLOSE_RECHECK),
+                Err(error) => {
+                    troubles.push(error);
+                    break;
                 }
-                claimed
+            }
+        }
+        // Chi spegne l'app non perde l'ultima apertura dai recenti: la sua riga
+        // si scrive dopo l'apertura (UX-1800), e qui la si aspetta.
+        self.vaults.flush();
+        troubles
+    }
+
+    /// I vault che qualcun altro sta chiudendo o tiene chiusi per uno snapshot.
+    ///
+    /// Fra il lavoro sul disco e la riapertura lo slot sparisce per un momento:
+    /// chi è già in `awaited` resta occupato finché qualcuno ne tiene il lease
+    /// di scrittura. Un vault che si sta solo aprendo non si aspetta.
+    fn busy_roots(
+        &self,
+        awaited: &mut BTreeSet<Utf8PathBuf>,
+    ) -> Result<Vec<Utf8PathBuf>, PluginError> {
+        let sessions = self.sessions.read()?;
+        awaited.extend(
+            sessions
+                .slots
+                .iter()
+                .filter(|(_, slot)| !matches!(slot, SessionSlot::Open(_)))
+                .map(|(root, _)| root.clone()),
+        );
+        let slots: BTreeSet<_> = sessions.slots.keys().cloned().collect();
+        drop(sessions);
+        let writers = self
+            .writers
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        Ok(awaited
+            .iter()
+            .filter(|root| {
+                slots.contains(*root)
+                    || writers
+                        .get(*root)
+                        .is_some_and(|lease| lease.strong_count() > 0)
+            })
+            .cloned()
+            .collect())
+    }
+
+    /// Chiude ciò che è aperto adesso, e basta.
+    fn close_open_sessions(&self) -> Vec<PluginError> {
+        let claimed = {
+            let mut sessions = match self.sessions.write() {
+                Ok(sessions) => sessions,
+                Err(and) => return vec![and],
             };
+            let mut claimed = Vec::new();
+            for (root, slot) in &mut sessions.slots {
+                if matches!(slot, SessionSlot::Open(_)) {
+                    let token = Arc::new(ClosingToken);
+                    let SessionSlot::Open(session) =
+                        std::mem::replace(slot, SessionSlot::Closing(Arc::clone(&token)))
+                    else {
+                        unreachable!("lo slot verificato era aperto")
+                    };
+                    claimed.push((root.clone(), token, *session));
+                }
+            }
+            claimed
+        };
         let claimed: Vec<_> = claimed
             .into_iter()
             .map(|(root, token, session)| CloseClaim {
@@ -253,19 +330,20 @@ impl Host {
         // Costruire prima tutti i claim è parte della garanzia di unwind: se
         // una chiusura panica, gli elementi non ancora visitati vengono
         // comunque lasciati cadere e ritirano ciascuno il proprio marker.
-        let troubles = claimed.into_iter().flat_map(CloseClaim::close).collect();
-        // Chi spegne l'app non perde l'ultima apertura dai recenti: la sua riga
-        // si scrive dopo l'apertura (UX-1800), e qui la si aspetta.
-        self.vaults.flush();
-        troubles
+        claimed.into_iter().flat_map(CloseClaim::close).collect()
     }
 
-    /// Restituisce la diagnostica tipizzata conservata dall'apertura del vault.
+    /// Restituisce la diagnostica tipizzata conservata dall'apertura del vault,
+    /// nella lingua di adesso.
     pub fn startup_diagnostics(
         &self,
         vault: Option<&str>,
     ) -> Result<Vec<PluginError>, PluginError> {
-        self.with_session(vault, VaultSession::startup_diagnostics)
+        let found = self.with_session(vault, VaultSession::startup_diagnostics)?;
+        Ok(found
+            .into_iter()
+            .map(|diagnostic| diagnostic.said(|text| self.localize_core(vault, text)))
+            .collect())
     }
 
     /// I vault aperti, in ordine di path.
@@ -391,9 +469,37 @@ impl Host {
     }
 
     /// Chiude e riapre il vault di `root` (canonica), per ciò che si decide
-    /// solo montando: i formati registrati, come la lavagna. Il lease di
-    /// scrittura resta di questo processo fra la chiusura e la riapertura,
-    /// come per lo snapshot; il corrente resta quello di prima.
+    /// solo montando: i formati registrati, come la lavagna. Il permesso lo
+    /// chiede chi chiama, prima delle scritture che il rimontaggio completa.
+    pub(crate) fn remount(
+        &self,
+        root: &Utf8Path,
+        permit: ReopenPermit,
+    ) -> Result<Vec<PluginError>, PluginError> {
+        self.close_and_reopen(root, permit, || Ok(()))
+            .map(|(faults, ())| faults)
+    }
+
+    /// «Chiudi, fai, riapri»: `work` lavora sul vault di `root` (canonica)
+    /// mentre è chiuso. La sola strada dell'host per riaprire un vault che
+    /// stava aperto: il rimontaggio, creare e applicare uno snapshot. Torna i
+    /// guasti della chiusura e ciò che `work` ha prodotto.
+    ///
+    /// Il lease di scrittura resta di questo processo fra la chiusura e la
+    /// riapertura: senza, un altro scrittore potrebbe entrare nel mezzo.
+    ///
+    /// Il vault riaperto riprende il posto che aveva nell'ordine d'uso: era il
+    /// corrente e lo resta, non lo era e non lo diventa. Un vault scelto nel
+    /// frattempo è venuto dopo, e corrente resta quello: il lavoro non disfa la
+    /// scelta e non può fallire per lei. I recenti non cambiano.
+    ///
+    /// `permit` è il permesso di [`ReopenGuard`]: chiedendolo per argomento
+    /// nessuno arriva qui senza averlo, e resta in mano per tutto il lavoro.
+    ///
+    /// Si riapre **anche se `work` fallisce**, per la via normale: la sua
+    /// recovery completa o annulla ciò che uno snapshot interrotto ha lasciato.
+    /// L'errore che torna è quello di `work`; quello della riapertura, in quel
+    /// caso, va nel log.
     ///
     /// **E lo dice a chi guarda.** La chiusura esce dal ponte come
     /// `VaultClosed`; il `VaultOpened` della riapertura invece no, perché il
@@ -403,13 +509,34 @@ impl Host {
     /// lo si emette sul bus del vault riaperto, che lo porta soltanto agli
     /// abbonati (il ponte, cioè `fub://event`) e non agli handler dei plugin,
     /// che il loro `VaultOpened` l'hanno già ricevuto dal kernel. Vale per
-    /// ogni strada che arriva qui: `components_apply` dell'app e il canale di
-    /// controllo (CLI, MCP).
-    pub(crate) fn remount(&self, root: &Utf8Path) -> Result<Vec<PluginError>, PluginError> {
-        let current = self.current();
+    /// ogni strada che arriva qui: i comandi dell'app e il canale di controllo
+    /// (CLI, MCP).
+    pub(super) fn close_and_reopen<R>(
+        &self,
+        root: &Utf8Path,
+        permit: ReopenPermit,
+        work: impl FnOnce() -> Result<R, PluginError>,
+    ) -> Result<(Vec<PluginError>, R), PluginError> {
+        let _permit = permit;
         let _writer = self.writer_lease(root)?;
-        let faults = self.close_vault(root)?;
-        self.open(root)?;
+        let (used, faults) = self.close_noting_place(root)?;
+        let done = work();
+        let reopened = self.reopen_and_tell(root, used);
+        match (done, reopened) {
+            (Ok(done), Ok(())) => Ok((faults, done)),
+            (Ok(_), Err(error)) => Err(error),
+            (Err(error), reopened) => {
+                if let Err(reopen) = reopened {
+                    tracing::error!(target: "fub.host", "riapertura dopo errore: {reopen}");
+                }
+                Err(error)
+            }
+        }
+    }
+
+    fn reopen_and_tell(&self, root: &Utf8Path, used: u64) -> Result<(), PluginError> {
+        self.open_in_place(root)?;
+        self.sessions.write()?.take_back_place(root, used);
         self.read_workspace(Some(root.as_str()), |workspace| {
             workspace
                 .bus()
@@ -417,11 +544,7 @@ impl Host {
                     root: workspace.root().to_string(),
                 }));
             Ok(())
-        })?;
-        if let Some(current) = current.filter(|current| current != root) {
-            self.set_current(&current)?;
-        }
-        Ok(faults)
+        })
     }
 
     /// Esegue una lettura breve sul workspace selezionato. La custodia non
@@ -464,4 +587,15 @@ impl Host {
     ) -> Result<Custody<Workspace>, PluginError> {
         self.with_session(vault, |session| session.workspace.clone())
     }
+}
+
+/// Le scorciatoie del profilo in uso che qualcuno ha guardato: ciò che il file
+/// porta meno ciò che resta sospeso.
+pub(super) fn seen_keys_of(
+    ws: &fub_kernel::Workspace,
+) -> std::collections::BTreeMap<String, String> {
+    let suspended = ws.suspended_settings();
+    let mut seen = ws.vault_keybindings();
+    seen.retain(|key, _| !suspended.contains(key));
+    seen
 }

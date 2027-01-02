@@ -44,12 +44,16 @@ vi.mock("../platform/confirm", () => ({ confirm: vi.fn(async () => true) }));
 vi.mock("../editors/spatial/completo", async () => {
   fake.caricamenti++;
   const tasti = await vi.importActual<typeof import("../editors/spatial/completo/tasti")>("../editors/spatial/completo/tasti");
+  const montaggio = await vi.importActual<typeof import("../editors/spatial/completo/montaggio-tasti")>(
+    "../editors/spatial/completo/montaggio-tasti",
+  );
   const tastiUtente = await vi.importActual<typeof import("../editors/spatial/completo/tasti-utente")>(
     "../editors/spatial/completo/tasti-utente",
   );
   return {
     indiceDeiComandi: async () => ({ voci: fake.voci }),
     risolviTasti: tasti.risolviTasti,
+    regolaDelCompleto: montaggio.regolaDelCompleto,
     tastoFub: tasti.tastoFub,
     percorsoPosto: (posto: string) => posto,
     tastiUtente,
@@ -101,7 +105,7 @@ async function openShortcuts(): Promise<HTMLDetailsElement> {
       <button id="settings-close"></button>
       <div id="settings-body"></div>
     </section>`;
-  mountSettings({ openVault: async () => {}, reloadProvider: async () => {} });
+  mountSettings({ openVault: async () => "opened", reloadProvider: async () => {} });
   document.querySelector<HTMLButtonElement>("#open-settings")!.click();
   document.querySelector<HTMLButtonElement>('[data-settings-page="scorciatoie"]')!.click();
   await vi.waitFor(() => expect(document.querySelector("details.drawing-keys")).not.toBeNull());
@@ -147,6 +151,25 @@ describe("la sezione Disegno completo delle scorciatoie", () => {
     expect(rigaDi("c").querySelector<HTMLInputElement>("input")!.value).toBe("Mod-P");
     expect(rigaDi("c").hasAttribute("data-issue")).toBe(true);
     expect(rigaDi("c").querySelector(".setting-diagnostic")!.textContent).toContain("Fub");
+  });
+
+  it("un tasto che lo Standard dà a Fub, e che nel Completo è del motore, non è coperto", async () => {
+    fake.voci = [voce("a", "Cmd+G"), voce("b", "Cmd+D"), voce("c", null)];
+    await openSection();
+    for (const id of ["a", "b"]) expect(rigaDi(id).querySelector(".setting-diagnostic")!.textContent, id).toBe("");
+    // La diagnosi mentre si scrive è la stessa: «Cerca i comandi» è della finestra.
+    const input = rigaDi("c").querySelector<HTMLInputElement>("input")!;
+    input.value = "Mod-Shift-/";
+    input.dispatchEvent(new Event("input"));
+    expect(rigaDi("c").querySelector(".setting-diagnostic")!.textContent).toContain("Fub");
+  });
+
+  it("dice anche il conflitto con una voce del menu che non è un comando del motore", async () => {
+    fake.voci = [voce("a", "Cmd+J"), { ...voce("view.rulers", "Cmd+R"), fonte: "interfaccia", chiamata: { client: "view.rulers" } }];
+    fake.entries = [drawKeys(valore({ a: "Mod-r" }))];
+    await openSection();
+    expect(rigaDi("a").querySelector(".setting-diagnostic")!.textContent).toContain("Comando view.rulers");
+    expect(rigaDi("view.rulers")).toBeNull();
   });
 
   it("dice il conflitto fra due comandi, e vince l'ultimo assegnato", async () => {
@@ -245,6 +268,22 @@ describe("la sezione Disegno completo delle scorciatoie", () => {
     expect(cambia({ insieme: "classico", tasti: { b: "Mod-9" } })).toEqual({ insieme: null, tasti: { a: "Mod-Alt-U" } });
   });
 
+  it("un insieme che non si riesce a salvare non si dice importato", async () => {
+    await openSection();
+    vi.mocked(api.setSetting).mockRejectedValueOnce(new Error("disco pieno"));
+    const buono = JSON.stringify({ format: "vectorcraft-shortcuts", version: 1, set: "Custom", overrides: { a: "Cmd+Alt+U" } });
+    const scelta = vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(function (this: HTMLInputElement) {
+      Object.defineProperty(this, "files", { value: [new File([buono], "insieme.json")] });
+      this.dispatchEvent(new Event("change"));
+    });
+    [...document.querySelectorAll<HTMLButtonElement>(".drawing-keys-set button")].find((b) => b.textContent?.startsWith("Importa"))!.click();
+    await vi.waitFor(() => expect(notify).toHaveBeenCalled());
+    scelta.mockRestore();
+    expect(vi.mocked(notify).mock.lastCall![0]).toContain("disco pieno");
+    await new Promise((ok) => setTimeout(ok, 20));
+    expect(document.querySelector(".drawing-keys")!.textContent).not.toMatch(/importat[oi]/i);
+  });
+
   it("esporta l'insieme con la finestra di salvataggio dell'host", async () => {
     fake.entries = [drawKeys(valore({ a: "Mod-Alt-u" }))];
     await openSection();
@@ -256,6 +295,6 @@ describe("la sezione Disegno completo delle scorciatoie", () => {
     const [nome, tipo, bytes] = vi.mocked(api.saveArtifact).mock.calls[0]!;
     expect(nome).toBe("tasti-disegno-completo.json");
     expect(tipo).toBe("application/json");
-    expect(JSON.parse(new TextDecoder().decode(new Uint8Array(bytes as number[]))).overrides).toEqual({ a: "Cmd+Alt+U" });
+    expect(JSON.parse(new TextDecoder().decode(bytes)).overrides).toEqual({ a: "Cmd+Alt+U" });
   });
 });

@@ -578,3 +578,19 @@ describe("l'indice dopo una modifica", () => {
     expect(after.get("tx")?.bounds?.min[1]).toBe((before.get("tx")?.bounds?.min[1] ?? 0) + 10);
   });
 });
+
+describe("la regola di riempimento ereditata", () => {
+  it("cambiata sul gruppo, il buco si apre e si chiude nell'indice", () => {
+    const opened = open(doc(`${LAYER}<g id="g"><path id="i" d="M0 0 H40 V40 H0 Z M10 10 H30 V30 H10 Z" fill="#d55e00"/></g></g>`));
+    expect(opened.reindex().at([20, 20], 0)).not.toBeNull();
+    expect(opened.engine.apply({ op: "set", id: "g", attrs: { "fill-rule": "evenodd" } }).outcome).toBe("applied");
+    expect(opened.reindex().at([20, 20], 0)).toBeNull();
+  });
+
+  it("anche cambiata sul livello, dove l'oggetto si ritrova da prima", () => {
+    const opened = open(doc(`${LAYER}<path id="i" d="M0 0 H40 V40 H0 Z M10 10 H30 V30 H10 Z" fill="#d55e00"/></g>`));
+    expect(opened.reindex().at([20, 20], 0)).not.toBeNull();
+    expect(opened.engine.apply({ op: "set", id: "l1", attrs: { "fill-rule": "evenodd" } }).outcome).toBe("applied");
+    expect(opened.reindex().at([20, 20], 0)).toBeNull();
+  });
+});

@@ -257,10 +257,13 @@ function blankOf(kind: string | null): PropertyWrite {
 /// Dà alla nota il tipo `type` nel testo: `tipo` diventa il suo link, e le
 /// proprietà del tipo che mancano arrivano vuote, in fondo; niente si toglie,
 /// come `note.type.set`. Una modifica sola, da annullare in un passo. `null`
-/// se il frontmatter non si legge (allora non si scrive niente).
+/// se il frontmatter non si legge, o se `tipo` è scritto in una forma che la
+/// riscrittura perderebbe (un commento, un'ancora): allora non si scrive niente.
 export function typedChanges(state: EditorState, type: NoteType): ChangeSet | null {
   const block = propertyBlock(state);
   if (block?.unreadable) return null;
+  const typed = block ? lastEntry(block.entries, TYPE_KEY) : undefined;
+  if (typed && !typed.simple) return null;
   let current = state;
   let changes = ChangeSet.empty(state.doc.length);
   const apply = (key: string, value: PropertyWrite): void => {

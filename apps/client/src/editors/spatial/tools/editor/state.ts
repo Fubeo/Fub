@@ -187,6 +187,8 @@ export interface StateContext {
   strokeOpacity: number;
   fillColor: string | null;
   strokeNone: boolean;
+  /// Che cosa si colora con uno strumento che ha un riempimento (`bersaglioColore`).
+  paintTarget: "fill" | "stroke";
   syncShapeFill?: () => void;
   /// Ultima mossa nel Semplice (Alt copia, Ctrl+D ripete; Piano 8 T5).
   lastSimpleMove: SimpleMoveTracker;
@@ -403,6 +405,7 @@ export function installState(ctx: EditorContext): void {
   ctx.strokeOpacity = 1;
   ctx.fillColor = null;
   ctx.strokeNone = false;
+  ctx.paintTarget = "fill";
   ctx.lastSimpleMove = createSimpleMoveTracker();
   ctx.keepLastSimpleMove = false;
   ctx.moveFeedback = null;

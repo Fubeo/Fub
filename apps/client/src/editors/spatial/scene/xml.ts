@@ -564,19 +564,10 @@ function parseDoctype(source: string, start: number, end: number): Map<string, E
     return [source.slice(i + 1, close), close + 1];
   };
   /// `SYSTEM "…"` oppure `PUBLIC "…" "…"`: l'indice dopo l'identificatore.
-  /// Rust salta sei byte senza guardarli, anche quando la parola è un'altra:
-  /// qui si saltano sei byte UTF-8, e un salto che cade dentro un carattere
-  /// non trova lo spazio che deve seguire.
   const externalId = (from: number): number | null => {
     const isPublic = startsWith("PUBLIC", from);
-    let i = from;
-    for (let bytes = 0; bytes < 6; ) {
-      if (i >= limit) return null;
-      const c = codePoint(source, i);
-      bytes += c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4;
-      i += c > 0xffff ? 2 : 1;
-      if (bytes > 6) return null;
-    }
+    if (!isPublic && !startsWith("SYSTEM", from)) return null;
+    let i = from + 6;
     let next = space(i);
     if (next === i) return null;
     let literal = quoted(next);
@@ -618,7 +609,7 @@ function parseDoctype(source: string, start: number, end: number): Map<string, E
     if (c === 0x22 || c === 0x27) {
       const literal = quoted(i);
       if (literal === null) return null;
-      i = literal[1];
+      i = space(literal[1]);
       const replacement = replacementText(literal[0]);
       if (replacement === null) return null;
       entity = replacement;

@@ -11,6 +11,10 @@ export interface Reading {
   readonly value: number;
   readonly places: number;
   readonly grouped: boolean;
+  /// Il numero in unità dell'ultimo decimale: «12,50» è 1250 con due
+  /// decimali. Somma e serie contano con questo, che resta esatto oltre le 15
+  /// cifre che un numero del computer regge.
+  readonly units: bigint;
 }
 
 const SIGN = /^([-+−]?)(.*)$/u;
@@ -30,12 +34,14 @@ function markOf(text: string): DecimalMark | null {
   // Lo stesso segno due volte separa le migliaia: i decimali sono l'altro.
   if (parts.length > 2) return mark === "." ? "," : ".";
   // Un segno solo: decimali, se non può separare le migliaia.
-  if (parts[0]!.length > 3 || parts[0] === "0" || parts[1]!.length !== 3) return mark;
+  if (parts[0]!.length > 3 || parts[0]!.startsWith("0") || parts[1]!.length !== 3) return mark;
   return null;
 }
 
 /// Il numero che `text` dice col segno dei decimali `decimal` (le migliaia
 /// con l'altro segno, a gruppi di tre), o `null` se non è soltanto un numero.
+/// Le migliaia non cominciano da zero: «0.123» in una colonna con la virgola
+/// non è centoventitré.
 export function readNumber(text: string, decimal: DecimalMark): Reading | null {
   const match = SIGN.exec(text.trim())!;
   const body = match[2]!;
@@ -44,10 +50,12 @@ export function readNumber(text: string, decimal: DecimalMark): Reading | null {
   if (extra !== undefined || whole === "") return null;
   if (fraction !== undefined && !/^\d+$/.test(fraction)) return null;
   const grouped = whole.includes(group);
-  if (grouped ? !new RegExp(`^\\d{1,3}(?:\\${group}\\d{3})+$`).test(whole) : !/^\d+$/.test(whole)) return null;
+  if (grouped ? !new RegExp(`^[1-9]\\d{0,2}(?:\\${group}\\d{3})+$`).test(whole) : !/^\d+$/.test(whole)) return null;
   const value = Number(`${whole.split(group).join("")}.${fraction ?? "0"}`);
   if (!Number.isFinite(value)) return null;
-  return { value: match[1] === "-" || match[1] === "−" ? -value : value, places: fraction?.length ?? 0, grouped };
+  const negative = match[1] === "-" || match[1] === "−";
+  const units = BigInt(body.replace(/[.,]/g, ""));
+  return { value: negative ? -value : value, places: fraction?.length ?? 0, grouped, units: negative ? -units : units };
 }
 
 /// Se `text` è un numero, all'italiana o all'inglese: il completamento non
@@ -94,8 +102,8 @@ export function sumAbove(above: readonly string[], language: string): string | n
   }
   if (readings.length === 0) return null;
   const places = Math.max(...readings.map((reading) => reading.places));
-  const total = readings.reduce((sum, reading) => sum + reading.value, 0);
-  return writeNumber(total, places, decimal, readings.some((reading) => reading.grouped));
+  const total = readings.reduce((sum, each) => sum + unitsAt(each, places), 0n);
+  return writeUnits(total, places, decimal, readings.some((reading) => reading.grouped));
 }
 
 /// Ciò che `readNumbers` legge: i numeri e il segno dei decimali del gruppo.
@@ -119,13 +127,19 @@ export function readNumbers(texts: readonly string[], language: string): NumberG
   return { decimal, numbers };
 }
 
-/// Un numero scritto col segno dei decimali `decimal`, `places` decimali e,
-/// se `grouped`, le migliaia separate dall'altro segno.
-export function writeNumber(value: number, places: number, decimal: DecimalMark, grouped: boolean): string {
-  const fixed = Math.abs(value).toFixed(places);
-  const [whole = "0", fraction] = fixed.split(".");
+/// Le unità di `reading` contate con `places` decimali, che non sono meno dei
+/// suoi.
+export function unitsAt(reading: Reading, places: number): bigint {
+  return reading.units * 10n ** BigInt(places - reading.places);
+}
+
+/// Un numero in unità dell'ultimo dei suoi `places` decimali, scritto col
+/// segno dei decimali `decimal` e, se `grouped`, le migliaia separate
+/// dall'altro segno.
+export function writeUnits(units: bigint, places: number, decimal: DecimalMark, grouped: boolean): string {
+  const written = (units < 0n ? -units : units).toString().padStart(places + 1, "0");
+  const whole = written.slice(0, written.length - places);
   const group = decimal === "," ? "." : ",";
   const digits = grouped ? whole.replace(/\B(?=(\d{3})+(?!\d))/g, group) : whole;
-  const negative = value < 0 && Number(fixed) !== 0;
-  return `${negative ? "-" : ""}${digits}${fraction !== undefined ? `${decimal}${fraction}` : ""}`;
+  return `${units < 0n ? "-" : ""}${digits}${places > 0 ? `${decimal}${written.slice(-places)}` : ""}`;
 }

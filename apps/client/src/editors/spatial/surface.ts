@@ -64,7 +64,7 @@ import type { DrawingLink } from "./vector-source";
 import { imageInfo, svgSize } from "../media/image-view";
 import { mountZoomView, type ZoomView } from "../media/zoom-view";
 import { drawPaperTone, holdPaper, onPaperChange } from "../pdf/paper";
-import { countObjects, describe, keyOf, linkName, outline, sceneTargets, type LinkTargets, type OutlineNode } from "./describe";
+import { countObjects, describe, keyOf, linkName, outline, sceneTargets, type GroupPieces, type LinkTargets, type OutlineNode } from "./describe";
 import { familyKey } from "./fonts/faces";
 import { DrawingFonts, markupFonts, vaultFontsOf, type FontNotes, type VaultFontPort } from "./fonts/vault";
 import { VECTOR_EXPORTS, VECTOR_MODES, VECTOR_PROFILE } from "./modes";
@@ -82,6 +82,7 @@ import {
   readRecentColors,
   readSavedPens,
   saveSavedPens,
+  watchSavedPens,
   currentSavedPens,
   saveExportMemory,
   saveGrid,
@@ -104,6 +105,7 @@ import { SourceText } from "./scene/text";
 import { href as parseHref } from "./scene/values";
 import { parseXml, XmlError } from "./scene/xml";
 import { linkTarget, nodeOf } from "./tools/arrange";
+import { bodyItems } from "./tools/body-pieces";
 import { createDrawEditor, type DrawEditor, type DrawExport, type DrawImages, type DrawLinks, type DrawPlace, type SpazioSalvatoLayout } from "./tools/editor";
 import { cardChrome, inspectorChrome, type InspectorChrome } from "./tools/editor/chrome/hosts";
 import { exportDialog } from "./tools/export-dialog";
@@ -262,6 +264,13 @@ function targetsOf(engine: SceneEngine): LinkTargets {
   return sceneTargets(readScene(engine.text));
 }
 
+/// I pezzi dei gruppi che il motore ha riscritto, se il documento ha un
+/// modello: uno che si guarda soltanto non ne ha.
+function piecesOf(engine: SceneEngine): GroupPieces {
+  const model = engine.model;
+  return (item) => (model === null ? [] : bodyItems(model, nodeOf(model, item), item));
+}
+
 /// I percorsi dei collegamenti di `nodes`, una volta ciascuno, nell'ordine
 /// del disegno.
 function linkTargetsIn(nodes: readonly OutlineNode[], out: string[] = []): string[] {
@@ -300,6 +309,8 @@ export interface VectorSurface extends EditorSurface {
 
 export function mountVectorSurface(context: SurfaceMountContext, options: VectorSurfaceOptions): VectorSurface {
   const life = openLifetime();
+  /// Il nome del disegno adesso: rinominato, resta montato (`followRename`).
+  let documentId = context.documentId;
   /// Montata in una scheda (T46, la nota): gli strumenti in una fila sopra il
   /// foglio, lo spazio Semplice con la barra della selezione, niente «Esporta»
   /// e niente pannelli nell'ispettore, che è della nota; lo spazio e la
@@ -465,7 +476,6 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
   let colorsChosen = false;
   /// Le penne salvate, come i colori.
   let pens = currentSavedPens();
-  let pensChosen = false;
   /// I suggerimenti, come il livello.
   let suggested = currentSuggested();
 
@@ -490,7 +500,7 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
           choose: async (current) => {
             try {
               const doc = await pick(current);
-              return doc === null ? null : linkHref(context.documentId, doc);
+              return doc === null ? null : linkHref(documentId, doc);
             } catch (error) {
               notify(errorText(error), "guasto");
               return null;
@@ -514,7 +524,7 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
               choose: async () => {
                 try {
                   const doc = await pickImage();
-                  return doc === null ? null : linkHref(context.documentId, doc);
+                  return doc === null ? null : linkHref(documentId, doc);
                 } catch (error) {
                   notify(errorText(error), "guasto");
                   return null;
@@ -526,8 +536,8 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
   /// Dove sta il disegno nel vault: gli `href` che gli appunti portano da un
   /// disegno all'altro si leggono e si riscrivono da qui.
   const place: DrawPlace = {
-    locate: (href) => resolveAgainst(context.documentId, href),
-    refer: (doc) => linkHref(context.documentId, doc),
+    locate: (href) => resolveAgainst(documentId, href),
+    refer: (doc) => linkHref(documentId, doc),
   };
 
   life.listen(aboutLinksList, "click", (event) => {
@@ -570,9 +580,9 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
   const inViaggio = new InViaggio();
   const openMotore = (): MotoreAperto | null => {
     if (motore !== null) return motore;
-    const session = documentSessions.get(context.documentId);
+    const session = documentSessions.get(documentId);
     if (session === undefined) return null;
-    const vault = documentSessions.vaultFor(context.documentId) ?? null;
+    const vault = documentSessions.vaultFor(documentId) ?? null;
     const opened = motoreDa(() => apriSessione(api, session.id, session.text(), session, { vault, inViaggio }), inViaggio);
     motore = opened;
     // Le parti che restano come sono si sanno col motore aperto: il chip lo
@@ -616,7 +626,7 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
     inBuild: (id) => {
       const known = components();
       // La mappa di un altro vault, o nessuna: non si sa, e il motore c'è.
-      const vault = documentSessions.vaultFor(context.documentId) ?? null;
+      const vault = documentSessions.vaultFor(documentId) ?? null;
       if (known === null || known.map === null || (vault !== null && known.root !== vault)) return true;
       return known.row(id) !== undefined;
     },
@@ -669,7 +679,7 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
     if (made !== null) holdPaper(editorLifetime);
     // Il livello corrente è del disegno: gli altri riquadri sullo stesso
     // documento, e l'editor rimontato, ritrovano lo stesso.
-    const session = documentSessions.get(context.documentId);
+    const session = documentSessions.get(documentId);
     const mounted = createDrawEditor(drawHost, engine, editorLifetime, {
       ...(session === undefined ? {} : { livello: cellaLivelloDi(session) }),
       ...(made === null
@@ -715,7 +725,6 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
       pens,
       onPensChange: (next) => {
         pens = next;
-        pensChosen = true;
         saveSavedPens(next);
       },
       suggestions: suggested,
@@ -764,12 +773,16 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
       chrome = made;
       // Il foglio per la sessione live, finché l'editor c'è. Non quello di
       // una scheda: la sessione live segue il disegno aperto in un riquadro.
-      editorLifetime.add(offerStage(context.documentId, { root, stage: mounted.stage, visible: () => !drawHost.hidden }));
+      editorLifetime.add(offerStage(documentId, { root, stage: mounted.stage, visible: () => !drawHost.hidden, editable: drawingEditable }));
     }
     editorLife = editorLifetime;
     editor = mounted;
     return mounted;
   };
+
+  /// Se il disegno è di Fub e si modifica, in qualunque modalità sia.
+  const drawingEditable = (): boolean =>
+    editor !== null && !readOnly && editor.engine.status === "fubdraw" && editor.engine.model !== null;
 
   const unmountEditor = (): void => {
     const had = editor !== null && editor.selection.length > 0;
@@ -841,7 +854,7 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
     return null;
   };
 
-  const drawingName = (): string => rootText("title") ?? fileName(context.documentId);
+  const drawingName = (): string => rootText("title") ?? fileName(documentId);
 
   /// La descrizione e il conteggio sotto l'immagine; l'elenco si costruisce
   /// quando lo si apre, e ogni volta che il testo cambia mentre è aperto.
@@ -851,7 +864,7 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
   const outlineShown = (): readonly OutlineNode[] => {
     const engine = shownEngine();
     if (engine === null) return [];
-    if (outlined?.text !== text) outlined = { text, nodes: outline(engine.scene(), options.onOpenPath === undefined ? undefined : targetsOf(engine)) };
+    if (outlined?.text !== text) outlined = { text, nodes: outline(engine.scene(), options.onOpenPath === undefined ? undefined : targetsOf(engine), piecesOf(engine)) };
     return outlined.nodes;
   };
 
@@ -1151,11 +1164,12 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
     colors = next;
     editor?.setRecentColors(next);
   });
-  void readSavedPens().then((next) => {
-    if (life.closed || pensChosen) return;
+  // Una penna salvata prima della lettura torna qui unita a quelle del vault.
+  life.add(watchSavedPens((next) => {
     pens = next;
     editor?.setSavedPens(next);
-  });
+  }));
+  void readSavedPens();
   life.add(watchSuggested((next) => {
     suggested = next;
     editor?.setSuggestions(next);
@@ -1206,7 +1220,7 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
       // Ciò che l'editor ha chiesto vale per questa apertura soltanto.
       const asked = exportAsked;
       exportAsked = null;
-      const remembered = await readExportMemory(context.documentId);
+      const remembered = await readExportMemory(documentId);
       const memory = asked === null ? remembered : asking(remembered, asked);
       if (life.closed || shownEngine() === null) return null;
       const base = text;
@@ -1224,15 +1238,16 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
         ...(imagePort === undefined ? {} : { read: (path: string, limit: number) => imagePort.read(path, limit) }),
       });
       if (choice === null || life.closed) return null;
-      if (choice.memory.what === "selection" && offer.naming !== null) {
-        // Gli id sono quelli del testo di quando la finestra si è aperta.
-        if (text !== base || editor === null || !editor.perform("draw.action.export_ids", offer.naming)) {
+      if (choice.memory.what === "selection") {
+        // Il riquadro e gli id sono quelli del testo di quando la finestra si
+        // è aperta: su un altro testo ritaglierebbero il posto di prima.
+        if (text !== base || (offer.naming !== null && editor?.perform("draw.action.export_ids", offer.naming) !== true)) {
           notify(t("vector.export.changed"), "guasto");
           return null;
         }
-        editor.select(offer.scene.selection!.ids);
+        if (offer.naming !== null) editor?.select(offer.scene.selection!.ids);
       }
-      void saveExportMemory(context.documentId, choice.memory);
+      void saveExportMemory(documentId, choice.memory);
       return { target: choice.target, label: () => choice.label, detail: () => "", options: () => choice.options };
     },
   };
@@ -1275,6 +1290,9 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
         text = next;
         show(open(next), false);
       },
+      // Due modifiche lontane fra loro possono comporre un testo che non si
+      // legge (un attributo scritto due volte nella radice): quello non entra.
+      reads: (next) => open(next).kind !== "unreadable" && wholeTextError(next) === null,
       getDoc: () => text,
       // Senza `pendingText`: il testo che si scrive è nel motore, e per la bozza
       // vale l'ultimo disegno accettato. Per questo una ricarica chiede sempre.
@@ -1302,7 +1320,8 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
         return true;
       },
       good: () => editor?.engine.text ?? null,
-      editable: () => editor !== null && !readOnly && editor.engine.status === "fubdraw" && editor.engine.model !== null,
+      keeps: () => broken !== null,
+      editable: drawingEditable,
     },
     focus: focusShown,
     // F6: la tela, la colonna degli strumenti, poi la barra in alto con le
@@ -1367,6 +1386,20 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
       readOnly = next;
       editor?.setReadOnly(next || broken !== null);
       paint();
+    },
+    // Il motore, la vista e i passi di annulla restano: la `DocumentSession`
+    // porta già il nome nuovo, qui servono i percorsi relativi al disegno.
+    followRename: (to) => {
+      const folder = (path: string): string => path.slice(0, path.lastIndexOf("/") + 1);
+      const moved = folder(to) !== folder(documentId);
+      documentId = to;
+      if (!moved) return;
+      // Da un'altra cartella lo stesso `href` nomina un altro file: le immagini
+      // della Lettura si rileggono, e una lettura partita prima non conta.
+      readImages.clear();
+      imagesRound++;
+      shownText = null;
+      if (!readHost.hidden) showImage();
     },
     // In una scheda a tutta pagina c'è il resto degli strumenti (T46): lo
     // spazio Completo, sempre nella fila sopra il foglio.

@@ -10,6 +10,7 @@
 // - senza `annotationHost` (prove, shell senza sessioni) lo store resta in sola lettura (`writable() === false`).
 import { isDocumentDeletedDuringRead, type DocumentSessionCollection } from "../../state/document-session";
 import type { PdfFacts } from "../spatial/pdf/pages";
+import { isErrorKind } from "../../host/errors";
 import { notify } from "../../ui/notify";
 import { t } from "../../i18n/strings";
 import { heldReason } from "../../state/document-session-held";
@@ -33,7 +34,7 @@ export interface AnnotationSessionOptions {
   readonly fubannId?: string;
   readonly host?: PdfAnnotationHost;
   readonly pageSize?: (page: number) => readonly [number, number];
-  readonly pdfFacts?: PdfFacts;
+  readonly pdfFacts?: () => PdfFacts | null;
   /// Crea il file `.fubann` nel vault del gesto (`api.invokeCommand("pdf.annotate", { pdf }, "apply", vault)` senza `applyIntent`).
   readonly createFile?: (pdfId: string, vault?: string) => Promise<void>;
   /// Testo iniziale già letto (se presente, evita una lettura prima di `open`).
@@ -43,9 +44,13 @@ export interface AnnotationSessionOptions {
 export interface PdfAnnotationSession {
   readonly fubannId: string;
   readonly store: AnnotationStore;
+  /// Se il `.fubann` c'è: lo store da solo non lo dice, senza file ha un foglio vuoto.
+  exists(): boolean;
   open(): Promise<void>;
   add(page: number, draft: PdfMarkDraft): Promise<PdfMark | null>;
   del(page: number, ids: ReadonlySet<string>): Promise<boolean>;
+  /// Toglie i segni di più pagine in un passo d'annulla solo.
+  erase(doomed: ReadonlyMap<number, ReadonlySet<string>>): Promise<boolean>;
   set(page: number, changes: readonly PdfMarkChange[]): Promise<boolean>;
   swap(page: number, ids: ReadonlySet<string>, drafts: readonly PdfMarkDraft[]): Promise<PdfMark[]>;
   retract(page: number, id: string): Promise<boolean>;
@@ -66,8 +71,9 @@ export interface PdfAnnotationSession {
 }
 
 const EMPTY_PLACEHOLDER = (pdfId: string): string => {
-  const name = pdfId.slice(pdfId.lastIndexOf("/") + 1);
-  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:fub="https://fubeo.github.io/ns/scene/1" fub:version="1" fub:annotates="${encodeURI(name)}"></svg>\n`;
+  // Come lo scrive il vault: un link percent-codificato, dentro un attributo XML.
+  const name = encodeURI(pdfId.slice(pdfId.lastIndexOf("/") + 1)).replace(/[#?]/g, encodeURIComponent).replace(/&/g, "&amp;");
+  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:fub="https://fubeo.github.io/ns/scene/1" fub:version="1" fub:annotates="${name}"></svg>\n`;
 };
 
 let surfaceSeq = 0;
@@ -197,9 +203,12 @@ export function createAnnotationSession(options: AnnotationSessionOptions): PdfA
       const read = await host.readForSurface(fubannId);
       if (disposed) return;
       if (read && typeof read.text === "string") adopt(read.text);
-    } catch {
-      // Il file `.fubann` non esiste ancora: nascerà al primo gesto.
+    } catch (error) {
+      // Senza il file `.fubann` non c'è niente da dire: nascerà al primo gesto.
+      // Un file che c'è e non si legge sì, o il PDF sembra mai annotato.
       if (!detachSurface) hasFile = false;
+      if (disposed || host.vaultFor(fubannId) !== home || isErrorKind(error, "not_found") || isDocumentDeletedDuringRead(error)) return;
+      notify(t("pdf.ann.unread", { doc: options.pdfId.slice(options.pdfId.lastIndexOf("/") + 1), reason: heldReason(error) }), "guasto");
     }
   }
 
@@ -329,6 +338,7 @@ export function createAnnotationSession(options: AnnotationSessionOptions): PdfA
   return {
     fubannId,
     store,
+    exists: () => hasFile,
     open,
 
     async add(page, draft) {
@@ -347,6 +357,10 @@ export function createAnnotationSession(options: AnnotationSessionOptions): PdfA
 
     async del(page, ids) {
       return change(() => store.del(page, ids));
+    },
+
+    async erase(doomed) {
+      return change(() => store.erase(doomed));
     },
 
     async set(page, changes) {

@@ -36,7 +36,7 @@
 //! `[t](nota%20uno.md)` e `[t](<nota uno.md>)` sono lo stesso link, e devono
 //! essere lo stesso arco.
 
-use crate::model::DocId;
+use crate::model::{DocId, LinkTarget};
 use crate::rules::composition::composed;
 
 /// La chiave con cui una stringa entra nella risoluzione: trim, NFC, minuscolo.
@@ -245,9 +245,14 @@ pub fn relative_ref(src: &DocId, to: &DocId) -> String {
         out.push_str("../");
     }
     out.push_str(&to_segments[common..].join("/"));
-    // Un link che comincia col nome di una cartella è relativo; uno che
-    // comincia con `../` pure. Nessuno dei due ha bisogno di `./`.
-    percent_encode_path(&out)
+    // Un link che comincia col nome di una cartella è relativo, e uno che
+    // comincia con `../` pure: `./` serve solo dove il primo segmento si
+    // leggerebbe come lo schema di un indirizzo (`nota:1.png`).
+    let out = percent_encode_path(&out);
+    match LinkTarget::classify(&out) {
+        LinkTarget::Url(_) => format!("./{out}"),
+        _ => out,
+    }
 }
 
 /// I segmenti della cartella che contiene `id`.
@@ -319,6 +324,12 @@ mod tests {
     #[test]
     fn relative_ref_walks_up_and_down() {
         let r = |src: &str, to: &str| relative_ref(&DocId::new(src), &DocId::new(to));
+        // I due punti nel primo segmento non diventano uno schema.
+        assert_eq!(r("img/a.md", "img/nota:1.png"), "./nota:1.png");
+        assert_eq!(r("a.md", "nota:1/x.md"), "./nota:1/x.md");
+        assert_eq!(r("a.md", "img/nota:1.png"), "img/nota:1.png");
+        assert_eq!(r("a/b.md", "nota:1.png"), "../nota:1.png");
+        assert_eq!(r("a.md", "c:1.png"), "c:1.png");
         assert_eq!(r("a.md", "note/altra.md"), "note/altra.md");
         assert_eq!(r("note/a.md", "altra.md"), "../altra.md");
         assert_eq!(r("x/y/a.md", "x/z/altra.md"), "../z/altra.md");

@@ -21,7 +21,7 @@ export interface TrayEngine {
   book(): GridBook | null;
   hiddenSheets(): readonly { readonly id: string; readonly name: string }[];
   viewportSize(): { width: number; height: number };
-  selection(): { readonly focus: { readonly row: number; readonly column: number }; readonly anchor?: { readonly row: number; readonly column: number } };
+  selection(): { readonly focus: { readonly row: number; readonly column: number }; readonly anchor?: { readonly row: number; readonly column: number }; readonly active?: { readonly row: number; readonly column: number } };
   /// La cella attiva ha un commento (il menu del vassoio dice «Apri il commento»).
   activeComment?(): boolean;
   /// L'oggetto selezionato sul foglio, o `null` se la selezione è di celle.
@@ -64,6 +64,9 @@ export interface TrayEngine {
   /// Ciò che i riquadri del vassoio chiedono in più (`vassoio/pop-*.ts`): se
   /// si sta scrivendo una cella, dov'è la cella attiva, quale foglio si vede.
   editMode?(): GridEditMode;
+  /// Se c'è del testo battuto e non ancora scritto: Annulla lo toglie anche
+  /// quando la cartella non ha passi.
+  hasPending?(): boolean;
   activeCellBox?(): { left: number; top: number; right: number; bottom: number } | null;
   activeSheetId?(): string | null;
 }

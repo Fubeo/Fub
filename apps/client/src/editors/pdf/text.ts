@@ -155,7 +155,13 @@ export function wireText(state: PdfViewState, life: Lifetime): void {
   let idleTimer: ReturnType<typeof setTimeout> | null = null;
 
   const hydrateVisible = (): void => {
-    if (!state.on || state.zooming || !state.laid) return;
+    if (!state.on || !state.laid) return;
+    // Il gesto dello zoom finisce senza un evento: il testo delle pagine che ha
+    // portato in vista si posa appena è fermo.
+    if (state.zooming) {
+      scheduleHydrate();
+      return;
+    }
     const st = state.els.scroll.scrollTop;
     const ch = state.ch || state.els.scroll.clientHeight || 600;
     for (const rec of state.pages.values()) {

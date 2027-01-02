@@ -661,6 +661,23 @@ describe("«Apri come sorgente accanto» su un disegno", () => {
     await waitFor("il disco torna com'era", () => last(written(host, "casa.svg")) === HOUSE);
     expect(host.atGate("readDocument").filter((call) => call.args[0] === "casa.svg")).toHaveLength(reads);
   });
+
+  it("rotto il testo a destra, «Sorgente» a sinistra dice che il disegno resta all'ultima versione buona", async () => {
+    const host = await start();
+    await open("casa.svg");
+    await run("shell.doc.source.side");
+    const [left] = panes();
+    const [editor] = mountedTextEditors();
+    const at = editor!.state.doc.toString().indexOf("  </g>");
+    editor!.dispatch({ changes: { from: at, insert: "    <rect\n" } });
+    await settle();
+    [...left!.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Sorgente")!.click();
+    const said = (): string => left!.querySelector(".vector-source-error-text")?.textContent ?? "";
+    await waitFor("la riga dell'errore", () => said() !== "");
+    expect(said()).toMatch(/^Riga \d+: .+\. Il disegno resta all'ultima versione buona\.$/);
+    // Il salvataggio in attesa finirebbe nell'host della prova dopo.
+    await waitFor("il testo scritto arriva al disco", () => (last(written(host, "casa.svg")) ?? "").includes("    <rect\n"));
+  });
 });
 
 // Le risposte del motore alla copia, come nel banco delle righe per un disegno in
@@ -972,7 +989,8 @@ describe("«Esporta…» su un disegno", () => {
     await open("Benvenuto.md");
     expect(await offered(EXPORT_COMMANDS)).toEqual(EXPORT_COMMANDS);
     const other = await noteEntry(t("pane.menu.export_more"));
-    expect(other.querySelector(".menu-description")?.textContent).toBe(t("markdown.export.html"));
+    expect(other.querySelector(".menu-description")?.textContent)
+      .toBe(`${t("markdown.export.html")}, ${t("markdown.export.html_comments")}`);
     const pdf = [...document.querySelectorAll("#context-menu .menu-label")].filter((label) => /PDF/.test(label.textContent ?? ""));
     expect(pdf.map((label) => label.textContent)).toEqual([t("pane.export_pdf")]);
     other.click();
@@ -980,7 +998,10 @@ describe("«Esporta…» su un disegno", () => {
     // e il PDF, che nel menu ha la sua voce, qui non si ripete (UX-617).
     await waitFor("la scelta del formato si apre", () => choices().length > 0);
     expect(requests(host)).toEqual([]);
-    expect(choices().map((li) => li.querySelector(".palette-title")?.textContent)).toEqual([t("markdown.export.html")]);
+    expect(choices().map((li) => li.querySelector(".palette-title")?.textContent)).toEqual([
+      t("markdown.export.html"),
+      t("markdown.export.html_comments"),
+    ]);
     choices()[0]!.click();
     await waitFor("l'export è chiesto", () => requests(host).length === 1);
     expect(requests(host)).toEqual([
@@ -998,7 +1019,11 @@ describe("«Esporta…» su un disegno", () => {
     expect(document.querySelector(".shell-dialog")?.textContent).toContain(t("document.export.title", { doc: "Benvenuto" }));
     const titles = () => choices().map((li) => li.querySelector(".palette-title")?.textContent);
     const selected = () => choices().find((li) => li.getAttribute("aria-selected") === "true")?.querySelector(".palette-title")?.textContent;
-    expect(titles()).toEqual([t("document.export.pdf"), t("markdown.export.html")]);
+    expect(titles()).toEqual([
+      t("document.export.pdf"),
+      t("markdown.export.html"),
+      t("markdown.export.html_comments"),
+    ]);
     expect(selected(), "la prima volta il PDF, come nel menu").toBe(t("document.export.pdf"));
     choices()[1]!.click();
     await waitFor("l'export è chiesto", () => requests(host).length === 1);
@@ -1008,12 +1033,18 @@ describe("«Esporta…» su un disegno", () => {
     await run("shell.doc.export");
     await waitFor("la scelta si riapre", () => choices().length > 0);
     expect(selected(), "l'ultimo formato usato").toBe(t("markdown.export.html"));
+    choices()[2]!.click();
+    await waitFor("l'export con i commenti è chiesto", () => requests(host).length === 2);
+    expect(requests(host)[1]).toMatchObject({ target: "importers.html", options: { comments: true } });
+    await run("shell.doc.export");
+    await waitFor("la scelta si riapre ancora", () => choices().length > 0);
+    expect(selected(), "lo stesso target con altre opzioni è un'altra voce").toBe(t("markdown.export.html_comments"));
     // Esc: nessun export in più.
     document.querySelector<HTMLElement>(".shell-dialog .palette-input")!
       .dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     await settle();
     expect(choices()).toEqual([]);
-    expect(requests(host)).toHaveLength(1);
+    expect(requests(host)).toHaveLength(2);
   });
 
   it("«Esporta…» dalla palette, scelto il PDF, apre lo spazio «Esporta in PDF» senza un secondo dialogo (UX-617)", async () => {

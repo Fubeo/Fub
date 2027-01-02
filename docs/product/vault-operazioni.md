@@ -6,10 +6,13 @@
 
 ## Destinazione delle nuove note
 
-`files.new-note-folder` è un'impostazione del vault. Di serie vale `./`: Ctrl+N
-crea la nota nella cartella della nota aperta, come «Nuova nota qui» nel menu
-della cartella, e nella radice se nessuna nota del vault è aperta. Il valore
-vuoto crea le note sempre nella radice (è il valore che scrive l'import da
+Ctrl+N crea la nota nel primo di questi posti che c'è: la cartella scelta
+nell'esploratore; con il valore `./` di `files.new-note-folder`, la cartella
+della nota aperta; lo spazio attivo; la cartella di `files.new-note-folder`.
+
+`files.new-note-folder` è un'impostazione del vault e di serie vale `./`: se
+nessuna nota del vault è aperta e niente è scelto, la nota nasce nella radice.
+Il valore vuoto vuol dire la radice (è il valore che scrive l'import da
 Obsidian quando Obsidian le metteva lì); un altro nome è una cartella fissa.
 Un nome semplice viene creato nella cartella configurata, mentre un path
 esplicito conserva la propria cartella. Chi aveva scritto un valore lo tiene;
@@ -51,6 +54,37 @@ nuovi prima di scrivere, un nome preso da un altro file è un errore, e un nome
 che non finisce con `.pdf` o un PDF che non c'è non si annotano. Il PDF non si
 scrive mai. Impronta e numero di pagine li scrive l'editor col primo gesto,
 come racconta [Annotazioni dei PDF](pdf-annotations.md).
+
+## Estrarre e unire note
+
+«Estrai in una nota» sposta il testo scelto, «Unisci note» aggiunge una o più
+note a un'altra, in coda o in testa. In tutti e due i casi:
+
+- le **note a piè di pagina** seguono il testo che le richiama. Se la nota di
+  arrivo ha già quell'etichetta, chi entra ne riceve una libera; una
+  definizione richiamata anche da ciò che resta è copiata, non tolta;
+- i **link**, wiki e Markdown, verso un titolo o un blocco spostato, nella nota
+  di partenza e nelle altre, passano alla nota di arrivo;
+- la simulazione mostra il testo che poi si trova, e un annullamento solo
+  riporta tutto com'era;
+- se la nota di arrivo è in un'altra **cartella**, i link e le immagini col
+  percorso relativo sono riscritti da lì, e aprono ancora lo stesso file. Uno
+  che non portava a niente resta com'è; uno scritto con una barra rovesciata nel
+  percorso non si riscrive: il gesto si ferma prima di toccare le note, e lo dice.
+
+«Sposta in…» porta i blocchi in un'altra nota con le stesse regole.
+
+Unendo, le proprietà di una nota che entra non diventano testo: quelle che
+mancano passano fra le proprietà della nota di arrivo, scritte com'erano, e agli
+elenchi presenti in tutte e due si aggiungono le voci nuove. Dove i valori sono
+diversi resta quello della nota di arrivo, e così il suo `title`: il messaggio
+nomina le proprietà lasciate fuori. Proprietà che non si leggono, o che il
+formato della nota di arrivo non ha, restano nel testo parola per parola.
+
+Le note che citano quella unita, nel testo o in una proprietà, passano a citare
+la nota di arrivo prima che l'altra vada nel cestino. Un collegamento che non si
+può riscrivere ferma l'unione prima di toccare le note, e il messaggio dice
+quale; con `trash: false` le note unite restano, e i collegamenti con loro.
 
 ## Explorer e cartelle
 
@@ -107,11 +141,14 @@ volta.
 `uri.pending` descrive ogni collegamento: l'azione, se scrive, il vault chiesto
 con la sua radice e se è quello aperto. Un vault si riconosce dalla radice o da
 un nome unico fra i vault noti. Un collegamento non valido, o con una callback,
-arriva con il motivo e non si esegue.
+arriva con il motivo e non si esegue. Il motivo è nella lingua dell'app: nomina
+il parametro com'è scritto nel collegamento e dice che cosa cambiare. Lo stesso
+vale per una cattura o una nota nuova rifiutate dall'app; la riga di comando
+tiene le sue ragioni tecniche.
 
 - `open` apre la nota al titolo o al blocco chiesti, nel riquadro col fuoco,
-  in uno nuovo (`split`) o in una finestra (`window`). Una nota che non c'è si
-  dice e non si crea.
+  in uno nuovo (`split`) o in una finestra (`window`), che nasce già su quel
+  punto. Una nota che non c'è si dice e non si crea.
 - `search` apre la ricerca con il testo e i filtri `tag:` e `folder:`.
 - `new`, `daily`, `unique` e `capture` scrivono con `uri.apply`, dopo la prova
   a vuoto (quale nota nascerà, l'inizio di una cattura) e la conferma.
@@ -122,7 +159,10 @@ arriva con il motivo e non si esegue.
 
 Un collegamento per un altro vault noto apre quel vault dopo una conferma, con
 lo stesso flusso del pulsante. Se il vault non si apre, il collegamento si
-ferma. Un vault sconosciuto non si apre mai da un collegamento.
+ferma. Più collegamenti arrivati insieme si eseguono in fila, ognuno nel suo
+vault: quale sia aperto si guarda quando tocca a lui. Un vault sconosciuto non si apre mai da un collegamento. Un
+collegamento che scrive e non nomina un vault scrive in quello di chi esegue
+`uri.apply`: nell'app, quello aperto davanti.
 
 Dal terminale, `fub --version` (o `-V`) scrive la versione e `fub --help` (o
 `-h`) un aiuto breve: le opzioni, le azioni dei collegamenti `fub://` e il
@@ -135,7 +175,8 @@ una console sua e scrive in quella del terminale che l'ha lanciata.
 
 Una bozza protegge testo che non è ancora diventato una scrittura riuscita sul
 documento. Le bozze appartengono al vault e non sostituiscono il file
-autorevole.
+autorevole. Se all'apertura la cartella delle bozze non si legge, il vault si apre
+lo stesso e un avviso lo dice: un testo non salvato può essere ancora lì.
 
 Il lifecycle dell'editor deve eseguire flush, eventuale persistenza della bozza
 e teardown nell'ordine previsto quando si chiude l'ultima superficie.
@@ -148,7 +189,10 @@ scelto un path assoluto, l'utente può usare i comandi generici `mount.add`
 (`name`, `target`, `namespace`), `mount.list` e `mount.remove` (`name`).
 L'elenco restituisce rotte tipizzate con namespace stabile e target, e le dice
 anche in un messaggio, con le cartelle configurate che non si raggiungono; i
-tre comandi confermano l'esito anche dalla palette. I path
+tre comandi confermano l'esito anche dalla palette. Un rifiuto, e l'elenco per
+ogni cartella che non si raggiunge, dicono nella lingua dell'app che cosa non va
+(nome o namespace già preso, cartella assente, dentro il vault, sovrapposta a
+un'altra…) e che cosa fare. I path
 relativi risolti nel namespace restano recintati, senza attraversare `..`,
 separatori Windows o symlink. Alla registrazione gli antenati del path scelto
 si risolvono una volta (su macOS `/var` è `/private/var`) e si salva il path
@@ -189,6 +233,27 @@ strutturati modificano la sola chiave interessata e conservano commenti, ordine,
 virgolette, terminatori e corpo; rinominare o togliere una chiave da tutto il
 vault (`property.key.rename`, `property.key.delete`, `property.keys.migrate`)
 si vede in anteprima e si annulla. YAML non rappresentabile resta sorgente.
+
+- Prima di scrivere, il frontmatter cambiato si rilegge: se un'altra proprietà
+  ne uscirebbe diversa, o se quello che c'è non si legge, Fub rifiuta e la nota
+  resta com'è. Lo stesso vale per i tag rinominati e per le proprietà di un
+  modello. Confermare un campo senza cambiarlo non scrive niente.
+- Due `---` attaccati in testa sono un frontmatter vuoto, e la proprietà nuova
+  va lì dentro. Una frase o un elenco fra due `---` è testo della nota: la
+  proprietà va in un blocco nuovo sopra, e «Togli tutte» non toglie quel testo.
+- Ciò che si scrive in un campo resta tutto: `nota: importante`, `# titolo` o
+  `voto #1` sono testi, e nel file vanno fra virgolette. Numeri, sì/no, date ed
+  elenchi fra parentesi tengono il loro tipo; un campo vuoto, `null` e `~`
+  scrivono un valore vuoto.
+- Una proprietà che ha dentro altre voci non si sostituisce con un valore
+  semplice: si cambia nel sorgente.
+- Rinominare una proprietà in tutto il vault porta con sé tipo, opzioni e
+  bersaglio. Il registro cambia solo se è cambiata almeno una nota. «Annulla» rimette le note e toglie dal registro ciò che la
+  rinomina ha dato al nome nuovo, se nessuno l'ha cambiato; il resto del
+  registro non si tocca.
+
+Rinominare un file o un tag aggiorna anche i link e i tag scritti in una nota a
+piè di pagina che nessun richiamo usa.
 
 ## Importare ed esportare
 

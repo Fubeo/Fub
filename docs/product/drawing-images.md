@@ -115,8 +115,9 @@ Per finire:
   di annulla.
 - Un riquadro uguale a ciò che si vede non cambia niente.
 - Esc lascia l'immagine com'era.
-- Cambiare la scelta, aprire un altro disegno o passare alla sola lettura
-  chiudono il riquadro senza scrivere.
+- Cambiare la scelta o lo strumento, un Annulla che cambia l'immagine, aprire
+  un altro disegno o passare alla sola lettura chiudono il riquadro senza
+  scrivere.
 
 Un'immagine ruotata o inclinata gira insieme al suo riquadro.
 
@@ -144,4 +145,9 @@ Se un file non si legge, nessuna immagine cambia, e l'editor dice quale file
 manca. Il disegno non cambia neanche se, mentre si legge, viene aperto un altro
 disegno o passa alla sola lettura. Tutte le immagini incorporate insieme si
 annullano con un solo passo.
+
+Un file che si legge ma non è un'immagine lascia la sua immagine collegata:
+le altre si incorporano, e l'editor dice quale file è rimasto fuori. Se il
+disegno cambia mentre i file si leggono, si incorporano solo le immagini
+con un id che portano ancora allo stesso file.
 

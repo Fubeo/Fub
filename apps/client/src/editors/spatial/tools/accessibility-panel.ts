@@ -11,8 +11,7 @@
 //   solo, che si annulla, e il pulsante dice che cosa farà: il colore con il
 //   suo campione e il contrasto che avrà, il corpo in pixel. Mai il solo
 //   colore: la gravità è un'icona e una parola. Due colori che si
-//   distinguono soltanto per la tinta si vedono accanto al testo, e la
-//   correzione dà una campitura a tutte le aree del colore.
+//   distinguono soltanto per la tinta si vedono accanto al testo.
 // - **Il fuoco resta dove si lavora.** Dopo una correzione la riga se ne va,
 //   e il fuoco passa alla riga che prende il suo posto, sullo stesso genere
 //   di pulsante: i problemi si correggono uno dopo l'altro con Invio.
@@ -63,14 +62,14 @@ export interface AccessView {
 export interface AccessPanelOptions {
   /// Sceglie l'oggetto `key` e lo mostra.
   onGo(key: string): void;
-  /// Applica la correzione di `problem`: un colore, un corpo, il titolo, una
-  /// campitura.
+  /// Applica la correzione di `problem`: un colore, un corpo, il titolo.
   onFix(problem: Problem): void;
   /// Scrive la descrizione `text` dell'immagine `key`, già pulita.
   onDescribe(key: string, text: string): void;
-  /// L'immagine di cui si scriveva la descrizione non c'è più, o ne ha già una:
-  /// `text` è rimasto fuori.
-  onDescribeLost?(text: string): void;
+  /// La descrizione `text` che si scriveva è rimasta fuori: il disegno è
+  /// passato in sola lettura (`readOnly`), o la sua immagine non c'è più, non si
+  /// sceglie più o ne ha già una.
+  onDescribeLost?(text: string, readOnly: boolean): void;
   /// Dichiara decorativa l'immagine `key`.
   onDecorative(key: string): void;
   /// Sposta l'oggetto `key` nell'ordine di lettura, dopo il vicino seguente
@@ -384,15 +383,15 @@ export function createAccessPanel(life: Lifetime, options: AccessPanelOptions): 
     if (write && text !== "") options.onDescribe(key, text);
   };
 
-  /// L'immagine della descrizione in scrittura non c'è più, o non ne ha più
-  /// bisogno: il campo se ne va, e ciò che c'era scritto si dice.
-  const loseDescribing = (): void => {
+  /// La descrizione in scrittura non ha più dove andare: il campo se ne va, e
+  /// ciò che c'era scritto si dice, col perché.
+  const loseDescribing = (readOnly = false): void => {
     if (describing === null) return;
     const { field } = describing;
     describing = null;
     if (document.activeElement === field) heading.focus({ preventScroll: true });
     const text = cleanName(field.value);
-    if (text !== "") options.onDescribeLost?.(text);
+    if (text !== "") options.onDescribeLost?.(text, readOnly);
   };
 
   life.listen(list, "click", (event) => {
@@ -634,8 +633,9 @@ export function createAccessPanel(life: Lifetime, options: AccessPanelOptions): 
       const before = view;
       view = next;
       // La descrizione in scrittura resta finché la sua immagine ha il
-      // problema; il resto si ridisegna.
-      if (describing !== null && !next.problems.some((problem) => problem.code === "S012" && problem.key === describing!.key)) loseDescribing();
+      // problema e si corregge da qui; il resto si ridisegna.
+      const wanted = (problem: Problem): boolean => problem.code === "S012" && problem.key === describing?.key && problem.fix !== null;
+      if (describing !== null && (!next.editable || !next.problems.some(wanted))) loseDescribing(!next.editable);
       const typing = describing !== null && document.activeElement === describing.field;
       settling = true;
       if (before?.problems !== next.problems && next.problems.length <= PAGE) shown = PAGE;

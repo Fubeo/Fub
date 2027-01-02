@@ -16,7 +16,7 @@
 //
 // Che cosa c'è nella scheda lo dicono le proprietà della nota: `icon:`,
 // `description:`, `cover:` e la prima data fra `date:`, `updated:`,
-// `modified:` e `created:`; poi quante note la citano. Il titolo è il nome
+// `modified:` e `created:`; poi quanti collegamenti la citano. Il titolo è il nome
 // della nota.
 //
 // La resa è di `editors/text/profiles/markdown/link-card.ts`.
@@ -27,6 +27,8 @@ import { backlinkCount, resolvedReference } from "../host/query";
 import type { NoteCard, NoteCardView } from "../editors/text/profiles/markdown/link-card";
 import { resolvedLanguage } from "../i18n/strings";
 import { pageName } from "../rules/mirrored";
+import { plainProperty } from "../rules/property-value";
+import { shortText } from "../rules/short-text";
 import { iconValue } from "./page-icons";
 import type { Lifetime } from "../ui/lifetime";
 import { onEvent } from "./kernel";
@@ -72,7 +74,7 @@ export function cardDate(value: unknown, language = resolvedLanguage()): string 
 /// La scheda di una nota dalla risposta dell'indice e dal conto dei suoi
 /// collegamenti; esportata per i test.
 export function noteCardOf(doc: string, match: DocumentMatch | undefined, links = 0, language = resolvedLanguage()): NoteCard {
-  const property = (key: string): unknown => match?.properties?.find((p) => p.key === key)?.value;
+  const property = (key: string): unknown => plainProperty(match?.properties?.find((p) => p.key === key)?.value);
   const description = text(property("description"));
   let date = "";
   for (const key of DATE_KEYS) {
@@ -83,7 +85,7 @@ export function noteCardOf(doc: string, match: DocumentMatch | undefined, links 
     doc,
     title: pageName(doc),
     icon: iconValue(property("icon")) ?? "",
-    description: description.length > MAX_DESCRIPTION ? `${description.slice(0, MAX_DESCRIPTION - 1)}…` : description,
+    description: shortText(description, MAX_DESCRIPTION),
     date,
     cover: text(property("cover")),
     links,
@@ -96,7 +98,7 @@ export interface NoteCardQueries {
   resolve(page: string, from: string | undefined): Promise<string | null>;
   /// Le proprietà delle note `docs`, in una domanda sola.
   documents(docs: readonly string[]): Promise<readonly DocumentMatch[]>;
-  /// Quante note citano `doc`.
+  /// Quanti collegamenti citano `doc`.
   links(doc: string): Promise<number>;
   /// Il vault aperto adesso: una risposta di un altro vault non entra.
   vault(): string | null;

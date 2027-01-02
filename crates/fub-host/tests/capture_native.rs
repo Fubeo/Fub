@@ -1,9 +1,10 @@
+use fub_abi::model::DocId;
 use fub_host::automation::{
-    nm_attachment_write_gate, nm_frame_to_str, nm_write_gate, pair_allows, read_nm_frame,
-    validate_capture_v1, validate_envelope, validate_nm_attachment_begin,
-    validate_nm_attachment_chunk, validate_nm_attachment_commit, validate_nm_request,
-    write_nm_frame, AttachmentMeta, AutomationKind, CaptureEnvelope, CaptureMode, CapturePayloadV1,
-    CaptureTarget, NmAttachmentBegin, NmAttachmentChunk, NmAttachmentCommit, NmRequest, PairEntry,
+    nm_frame_to_str, nm_pairing_gate, read_nm_frame, validate_callback, validate_capture_v1,
+    validate_envelope, validate_nm_attachment_begin, validate_nm_attachment_chunk,
+    validate_nm_attachment_commit, validate_nm_request, write_nm_frame, AttachmentMeta,
+    AutomationKind, CallbackPolicy, CaptureEnvelope, CaptureMode, CapturePayloadV1, CaptureTarget,
+    NmAttachmentBegin, NmAttachmentChunk, NmAttachmentCommit, NmRequest, PairEntry, PairScope,
     ATTACHMENT_MAX_BYTES, NM_ATTACHMENT_BEGIN_KIND, NM_ATTACHMENT_CHUNK_KIND,
     NM_ATTACHMENT_COMMIT_KIND, NM_REQUEST_KIND,
 };
@@ -110,42 +111,94 @@ fn capture_and_envelope_fail_closed_on_cross_transport_payloads() {
 #[test]
 fn pairing_is_bound_to_extension_vault_and_folder_boundary() {
     let paired = pairs();
-    assert!(pair_allows(
-        &paired,
-        "clipper@fub.local",
-        Some("main"),
-        "Clips/Web"
-    ));
-    assert!(!pair_allows(
-        &paired,
-        "other@fub.local",
-        Some("main"),
-        "Clips/Web"
-    ));
-    assert!(!pair_allows(
-        &paired,
-        "clipper@fub.local",
-        Some("private"),
-        "Clips/Web"
-    ));
-    assert!(!pair_allows(
-        &paired,
-        "clipper@fub.local",
-        Some("main"),
-        "ClipsExtra"
-    ));
-    assert!(!pair_allows(&paired, "clipper@fub.local", Some("main"), ""));
-    assert!(nm_write_gate(&paired, &envelope(), &payload()).is_ok());
-    let mut e = envelope();
-    e.extension_id = None;
-    assert!(nm_write_gate(&paired, &e, &payload()).unwrap_err().1);
-    assert!(nm_attachment_write_gate(&paired, &envelope(), &target()).is_ok());
-    let mut outside = target();
-    outside.folder = Some("Private".into());
-    assert!(
-        nm_attachment_write_gate(&paired, &envelope(), &outside)
-            .unwrap_err()
-            .1
+    let scope = nm_pairing_gate(&paired, &envelope(), Some("main"), true).unwrap();
+    assert_eq!(scope, PairScope::Folders(vec!["Clips".into()]));
+    // Un'altra estensione, un altro vault o nessuna estensione: manca il
+    // consenso.
+    let mut other = envelope();
+    other.extension_id = Some("other@fub.local".into());
+    assert!(nm_pairing_gate(&paired, &other, Some("main"), true).is_err());
+    other.extension_id = None;
+    assert!(nm_pairing_gate(&paired, &other, Some("main"), true).is_err());
+    assert!(nm_pairing_gate(&paired, &envelope(), Some("private"), true).is_err());
+    // Il vault scelto da chi ha abbinato non dipende dall'elenco di Fub; quello
+    // scelto dalla richiesta sì, con e senza cartella.
+    assert!(nm_pairing_gate(&paired, &envelope(), Some("main"), false).is_ok());
+    for folder in [None, Some("Clips".to_string())] {
+        let anywhere = [PairEntry {
+            vault: None,
+            folder,
+            ..paired[0].clone()
+        }];
+        assert!(nm_pairing_gate(&anywhere, &envelope(), Some("main"), true).is_ok());
+        assert!(nm_pairing_gate(&anywhere, &envelope(), Some("main"), false).is_err());
+    }
+
+    let root = tempfile::tempdir().unwrap();
+    let admits = |scope: &PairScope, doc: &str| scope.admits(root.path(), &DocId::new(doc));
+    for doc in ["Clips/a.md", "Clips/Web/a.md"] {
+        assert!(admits(&scope, doc).is_ok(), "{doc}");
+    }
+    for doc in [
+        "a.md",
+        "Clips.md",
+        "ClipsExtra/a.md",
+        "clips/a.md",
+        "Altra/Clips/a.md",
+    ] {
+        let refused = admits(&scope, doc).unwrap_err();
+        assert_eq!(refused.kind(), AutomationKind::Denied, "{doc}");
+        assert!(refused.message().contains("«Clips»"), "{doc}");
+    }
+
+    let paired_to = |folders: &[Option<&str>]| {
+        let pairs: Vec<PairEntry> = folders
+            .iter()
+            .map(|folder| PairEntry {
+                extension_id: "clipper@fub.local".into(),
+                vault: None,
+                folder: folder.map(str::to_string),
+            })
+            .collect();
+        PairScope::of(&pairs, "clipper@fub.local", Some("main"), true).unwrap()
+    };
+    assert_eq!(paired_to(&[None]), PairScope::WholeVault);
+    assert_eq!(paired_to(&[Some("Clips"), Some("")]), PairScope::WholeVault);
+    // Solo una cartella che manca, o vuota davvero, è tutto il vault: una che
+    // si svuota normalizzandola è scritta male e non permette niente.
+    for blank in ["/", "/ /", " ", " / ", "\\", "//"] {
+        let pair = PairEntry {
+            extension_id: "clipper@fub.local".into(),
+            vault: None,
+            folder: Some(blank.into()),
+        };
+        assert_eq!(
+            PairScope::of(&[pair], "clipper@fub.local", None, true),
+            None,
+            "{blank:?}"
+        );
+        let beside = paired_to(&[Some(blank), Some("Clips")]);
+        assert!(admits(&beside, "Altra/a.md").is_err(), "{blank:?}");
+        assert!(admits(&beside, "Clips/a.md").is_ok(), "{blank:?}");
+    }
+    // Le forme di cortesia di una cartella scritta a mano, e due cartelle.
+    let both = paired_to(&[Some(" /Clips/ "), Some("Note\\Web")]);
+    assert!(admits(&both, "Clips/a.md").is_ok());
+    assert!(admits(&both, "Note/Web/a.md").is_ok());
+    assert!(admits(&both, "Note/a.md").is_err());
+    // Una cartella accoppiata in forma scomposta: una nota nuova nasce composta.
+    let accented = paired_to(&[Some("Caffe\u{301}")]);
+    assert!(admits(&accented, "Caffe\u{301}/a.md").is_ok());
+    assert!(admits(&accented, "Caff\u{e8}/a.md").is_err());
+    assert!(admits(&accented, "Caff\u{e9}/a.md").is_ok());
+    // Una cartella che non è una cartella non apre il vault.
+    let unreadable = PairEntry {
+        folder: Some("\\".into()),
+        ..pairs().remove(0)
+    };
+    assert_eq!(
+        PairScope::of(&[unreadable], "clipper@fub.local", Some("main"), true),
+        None
     );
 }
 
@@ -255,4 +308,99 @@ fn native_attachment_requires_digest_safe_name_scope_and_bounded_ordered_wire() 
         validate_nm_attachment_commit(&commit).unwrap_err().kind(),
         AutomationKind::BadArgs
     );
+}
+
+#[test]
+fn a_callback_never_carries_a_secret_in_its_query() {
+    let policy = CallbackPolicy {
+        allowed_schemes: vec!["app".into()],
+        ..CallbackPolicy::deny_all()
+    };
+    let callback = |name: &str| validate_callback(&format!("app://fatto?{name}=x"), &policy);
+    for name in [
+        "token",
+        "secret",
+        "password",
+        "bearer",
+        "access_token",
+        "api_key",
+        "key",
+        "apikey",
+        "auth",
+        "API-Key",
+        "authorization",
+        "client_secret",
+        "refresh_token",
+        "id_token",
+        "private_key",
+        "passphrase",
+        "jwt",
+        "sig",
+        "signature",
+        "%6Bey",
+    ] {
+        assert_eq!(
+            callback(name).map_err(|error| error.kind()),
+            Err(AutomationKind::BadArgs),
+            "{name}"
+        );
+    }
+    for name in [
+        "id", "note", "title", "state", "x-source", "keyword", "keyboard", "author", "design",
+        "tokens", "monkey",
+    ] {
+        assert!(callback(name).is_ok(), "{name}");
+    }
+}
+
+#[test]
+fn a_callback_never_carries_a_secret_elsewhere_in_the_address() {
+    let policy = CallbackPolicy {
+        allowed_schemes: vec!["app".into()],
+        ..CallbackPolicy::deny_all()
+    };
+    let callback = |rest: &str| validate_callback(&format!("app://fatto{rest}"), &policy);
+    for rest in [
+        // Le grafie dello stesso nome.
+        "?accessToken=x",
+        "?ACCESS-TOKEN=x",
+        "?refreshToken=x",
+        "?idToken=x",
+        "?clientSecret=x",
+        "?x=1&apiKey=x",
+        "?token[]=x",
+        "?token%5B%5D=x",
+        "?%20token=x",
+        "?%252574oken=x",
+        // `;` separa come `&`.
+        "?id=1;token=x",
+        // Il frammento, anche con una query sua.
+        "#access_token=x",
+        "#id=1&token=x",
+        "#/fatto?token=x",
+        "?id=1#token=x",
+        // Un indirizzo dentro il valore, codificato o no.
+        "?next=https%3A%2F%2Fa.example%2F%3Ftoken%3Dx",
+        "?next=https%253A%252F%252Fa.example%252F%253Fid%253D1%2526token%253Dx",
+        "?next=https%3A%2F%2Fa.example%2F%23access_token%3Dx",
+        "?next=%2Ffatto%3Ftoken%3Dx",
+        "#next=https%3A%2F%2Fa.example%2F%3Ftoken%3Dx",
+    ] {
+        assert_eq!(
+            callback(rest).map_err(|error| error.kind()),
+            Err(AutomationKind::BadArgs),
+            "{rest}"
+        );
+    }
+    for rest in [
+        "?session=mattina",
+        "#token",
+        "#sezione",
+        "?id=token",
+        "?next=https%3A%2F%2Fa.example%2F%3Fid%3D1",
+        "?testo=Vedi%3F%20token%3D1",
+        "/token/abc",
+    ] {
+        assert!(callback(rest).is_ok(), "{rest}");
+    }
 }

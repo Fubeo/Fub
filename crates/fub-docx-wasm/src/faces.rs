@@ -68,12 +68,16 @@ pub fn standalone(data: &[u8], index: u32) -> Option<Vec<u8>> {
     let directory = 12 + 16 * tables;
     let mut out = data.get(offset..offset.checked_add(12)?)?.to_vec();
     let mut body: Vec<u8> = Vec::new();
+    let mut room = data.len();
     for t in 0..tables {
         let record = offset.checked_add(12 + 16 * t)?;
         let tag = data.get(record..record.checked_add(8)?)?;
         let from = usize::try_from(be32(data, record + 8)?).ok()?;
         let len = usize::try_from(be32(data, record + 12)?).ok()?;
         let table = data.get(from..from.checked_add(len)?)?;
+        // Le tabelle di una faccia non si ripetono: insieme stanno nel file.
+        // Un indice che punta mille volte agli stessi byte non è un carattere.
+        room = room.checked_sub(len)?;
         let at = u32::try_from(directory.checked_add(body.len())?).ok()?;
         out.extend_from_slice(tag);
         out.extend_from_slice(&at.to_be_bytes());
@@ -167,6 +171,22 @@ mod tests {
         let mut huge = ttc.clone();
         huge[8..12].copy_from_slice(&u32::MAX.to_be_bytes());
         assert_eq!(standalone(&huge, 5), None);
+    }
+
+    /// Mille etichette sugli stessi byte: la copia sarebbe mille volte il file.
+    #[test]
+    fn tables_repeated_on_the_same_bytes_give_nothing() {
+        let table = vec![7; 4096];
+        let repeated: Vec<(&[u8; 4], &[u8])> = (0..1000).map(|_| (b"glyf", &b""[..])).collect();
+        let mut ttc = collection(&[sfnt(&repeated)]);
+        let from = u32::try_from(ttc.len()).unwrap().to_be_bytes();
+        ttc.extend_from_slice(&table);
+        for t in 0..1000 {
+            let record = 16 + 12 + 16 * t;
+            ttc[record + 8..record + 12].copy_from_slice(&from);
+            ttc[record + 12..record + 16].copy_from_slice(&4096u32.to_be_bytes());
+        }
+        assert_eq!(standalone(&ttc, 0), None);
     }
 
     #[test]

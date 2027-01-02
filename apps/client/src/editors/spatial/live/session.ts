@@ -37,8 +37,10 @@ import type {
 import { confirm } from "../../../platform/confirm";
 import { errorText } from "../../../host/errors";
 import { api } from "../../../host/ipc";
+import { viewStateHere } from "../../../state/here";
 import { t } from "../../../i18n/strings";
 import { documentSessions, type DocumentSession, type DocumentSurfaceUpdate } from "../../../state/document-session";
+import { lentTo } from "../../../state/lend";
 import { openLifetime } from "../../../ui/lifetime";
 import { notify } from "../../../ui/notify";
 import { SceneEngine, type Outcome } from "../scene/engine";
@@ -153,14 +155,14 @@ function titleOf(doc: string): string {
 
 async function flag(key: string): Promise<boolean> {
   try {
-    return (await api.viewState<boolean>(key)) === true;
+    return (await viewStateHere().read<boolean>(key)) === true;
   } catch {
     return false;
   }
 }
 
 function remember(key: string, value: boolean): void {
-  void api.setViewState(key, value).catch(() => {});
+  void viewStateHere().write(key, value).catch(() => {});
 }
 
 const windows = (): boolean => typeof navigator !== "undefined" && /^win/i.test(navigator.platform ?? "");
@@ -247,6 +249,7 @@ class LiveSession implements LiveHandle, LiveControl {
     this.#announcer.setAttribute("aria-live", "polite");
     document.body.append(this.#announcer);
     this.#life.add(() => this.#announcer.remove());
+    this.#life.add(() => this.#panel?.close());
 
     this.#life.add(doc.attachSurface({
       id: this.#surface,
@@ -316,7 +319,6 @@ class LiveSession implements LiveHandle, LiveControl {
       if (this.#panel === panel) this.#panel = null;
     });
     this.#panel = panel;
-    this.#life.add(() => panel.close());
   }
 
   setFollow(on: boolean): void {
@@ -599,7 +601,9 @@ class LiveSession implements LiveHandle, LiveControl {
       if (result.kind === "untracked") break;
       this.#reload(result.text);
     }
-    return { t: "nack", reason: "read-only", detail: t("live.not_editable"), index: null };
+    const app = lentTo(this.#doc.id);
+    const detail = app === null ? t("live.not_editable") : t("lend.notice", { app });
+    return { t: "nack", reason: "read-only", detail, index: null };
   }
 
   // --- Le modifiche fatte sul PC ----------------------------------------------

@@ -146,3 +146,148 @@ fn an_unreadable_pairing_file_is_not_replaced() {
     assert!(added.is_err(), "an unreadable file was replaced");
     assert_eq!(std::fs::read(&path).unwrap(), before);
 }
+
+/// La risposta di un comando `pair`.
+fn asked(global: &GlobalArgs, action: PairAction) -> serde_json::Value {
+    let answer = std::cell::RefCell::new(serde_json::Value::Null);
+    pairing(global, &OutputFormat::Json, action, |value| {
+        *answer.borrow_mut() = value.clone();
+    })
+    .unwrap();
+    answer.into_inner()["data"].take()
+}
+
+fn pair_to(vault: Option<&str>, folder: Option<&str>) -> PairAction {
+    PairAction::Add {
+        extension_id: "clip".into(),
+        vault: vault.map(str::to_string),
+        folder: folder.map(str::to_string),
+    }
+}
+
+/// Una voce che non si capisce non dà niente, ma è di chi l'ha scritta: un
+/// altro abbinamento la lascia dov'è, `pairs` dice che cosa non va, e
+/// `unpair` la toglie con le altre.
+#[test]
+fn a_pairing_entry_that_is_not_understood_is_kept_and_told() {
+    let vault = tempfile::tempdir().unwrap();
+    let config = tempfile::tempdir().unwrap();
+    let global = global_on(vault.path(), config.path());
+    let path = config.path().join("clipper-pairing.json");
+    let wrong = serde_json::json!({ "extension_id": "clip", "Folder": "Clips" });
+    let other = serde_json::json!({ "extension_id": "altra", "folder": null });
+    std::fs::write(
+        &path,
+        serde_json::json!({ "pairs": [wrong, other] }).to_string(),
+    )
+    .unwrap();
+
+    asked(&global, pair_to(None, Some("Web")));
+    let listed = asked(&global, PairAction::List);
+    assert_eq!(listed["items"][0]["entry"], wrong, "{listed}");
+    let why = listed["items"][0]["invalid"].as_str().unwrap();
+    assert!(why.contains("Folder"), "{why}");
+    assert_eq!(listed["items"][1]["entry"], other, "{listed}");
+    assert_eq!(
+        listed["items"][2],
+        serde_json::json!({ "extension_id": "clip", "folder": "Web" })
+    );
+
+    let removed = asked(
+        &global,
+        PairAction::Remove {
+            extension_id: "clip".into(),
+        },
+    );
+    assert_eq!(removed["removed"], 2);
+    let left: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    assert_eq!(left, serde_json::json!({ "pairs": [other] }));
+}
+
+/// Un abbinamento a una cartella non restringe quello più largo che c'è già:
+/// il comando lo dice, con il modo di toglierlo, e non lo toglie da sé.
+#[test]
+fn a_wider_pairing_already_there_is_told() {
+    let whole = pair_to(None, None);
+    let clips = pair_to(None, Some("Clips"));
+    let in_main = |folder| pair_to(Some("main"), folder);
+    for (first, then, told) in [
+        (whole.clone(), clips.clone(), true),
+        (in_main(None), clips.clone(), true),
+        (clips.clone(), pair_to(None, Some("Clips/Web")), true),
+        (whole.clone(), in_main(None), true),
+        (clips.clone(), in_main(Some("Clips")), true),
+        (clips.clone(), whole.clone(), false),
+        (clips.clone(), clips.clone(), false),
+        (clips.clone(), pair_to(None, Some("ClipsWeb")), false),
+        (in_main(None), pair_to(Some("altro"), Some("Clips")), false),
+    ] {
+        let vault = tempfile::tempdir().unwrap();
+        let config = tempfile::tempdir().unwrap();
+        let global = global_on(vault.path(), config.path());
+        assert!(asked(&global, first.clone())["warning"].is_null());
+        let answer = asked(&global, then.clone());
+        let warning = answer["warning"].as_str();
+        assert_eq!(warning.is_some(), told, "{first:?} {then:?}: {answer}");
+        if let Some(warning) = warning {
+            assert!(
+                warning.contains("fub-cli pair unpair --extension-id clip"),
+                "{warning}"
+            );
+        }
+        let kept = asked(&global, PairAction::List)["total"].clone();
+        let same = format!("{first:?}") == format!("{then:?}");
+        assert_eq!(kept, if same { 1 } else { 2 });
+    }
+}
+
+/// Una prova di `pair` dice che cosa farebbe, e il file degli abbinamenti
+/// resta com'è: abbinava e toglieva davvero.
+#[test]
+fn a_dry_run_pairs_and_unpairs_nothing() {
+    let vault = tempfile::tempdir().unwrap();
+    let config = tempfile::tempdir().unwrap();
+    let global = global_on(vault.path(), config.path());
+    let trial = GlobalArgs {
+        dry_run: true,
+        ..global.clone()
+    };
+    let path = config.path().join("clipper-pairing.json");
+    let unpair = PairAction::Remove {
+        extension_id: "clip".into(),
+    };
+
+    let answer = asked(&trial, pair_to(None, Some("Web")));
+    assert_eq!(answer["would_pair"], "clip", "{answer}");
+    assert!(!path.exists(), "a dry run paired");
+
+    asked(&global, pair_to(None, Some("Web")));
+    let before = std::fs::read(&path).unwrap();
+    let answer = asked(&trial, unpair.clone());
+    assert_eq!(answer["would_remove"], 1, "{answer}");
+    assert_eq!(std::fs::read(&path).unwrap(), before);
+    assert_eq!(asked(&global, unpair)["removed"], 1);
+}
+
+#[test]
+fn a_property_that_is_there_is_asked_with_a_question_mark() {
+    use fub_abi::{PropertyFilter, PropertyTest, QueryPredicate};
+    let read = |raw: &str| match parse_property_flag(raw) {
+        Ok(QueryPredicate::Property {
+            filter: PropertyFilter { key, test },
+        }) => (key, test),
+        other => panic!("{raw}: {:?}", other.is_ok()),
+    };
+    for raw in ["stato?", " stato? ", "stato?=exists", "stato=exists"] {
+        assert_eq!(read(raw), ("stato".into(), PropertyTest::Exists), "{raw}");
+    }
+    assert_eq!(
+        read("stato!=exists"),
+        ("stato".into(), PropertyTest::Missing)
+    );
+    // Il `?` fa parte del nome quando si confronta un valore.
+    assert_eq!(read("fatto?=si").0, "fatto?");
+    for raw in ["?", "?=exists", "stato"] {
+        assert!(parse_property_flag(raw).is_err(), "{raw}");
+    }
+}

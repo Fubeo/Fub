@@ -18,7 +18,7 @@
 
 import { openDialog } from "../../../kit/dialog";
 import { formBody, formError, formNote } from "../../../kit/form";
-import { openLifetime, type Lifetime } from "../../../ui/lifetime";
+import type { Lifetime } from "../../../ui/lifetime";
 import { motivoDelRifiuto } from "../motore/rifiuto";
 import { t } from "../strings";
 import { applicaEsito, chiama, chiamaConArgomenti, type DipendenzeComando } from "./esegui";
@@ -162,13 +162,14 @@ export type ParoleDati = (chiave: string, valori?: Readonly<Record<string, strin
 
 /// Apre la finestra. `vita` è quella del Completo: chiuso il disegno, la finestra si chiude da sola.
 export function apriFinestraDatiGrafico(porta: PortaDatiGrafico, parola: ParoleDati, vita: Lifetime): void {
-  const own = openLifetime();
-  vita.add(() => own.close());
+  const own = vita.child();
 
   let foglio: Foglio = { serie: [""], categorie: [""], celle: [[""]] };
   let tipo: string | null = null;
   let generazione = 0;
   let occupato = false;
+  /// Una lettura è in viaggio: ciò che si scrivesse adesso, la risposta lo coprirebbe.
+  let inLettura = false;
 
   const tabella = document.createElement("table");
   tabella.className = "draw-graph-data-table";
@@ -207,6 +208,7 @@ export function apriFinestraDatiGrafico(porta: PortaDatiGrafico, parola: ParoleD
     campo.type = "text";
     campo.className = "kit-form-input draw-graph-data-cell";
     campo.value = valore;
+    campo.readOnly = occupato || inLettura;
     campo.setAttribute("aria-label", nome);
     const suInput = (): void => {
       cambiato = true;
@@ -238,37 +240,49 @@ export function apriFinestraDatiGrafico(porta: PortaDatiGrafico, parola: ParoleD
     aggiornaTasti();
   };
 
+  /// Il pulsante premuto si è spento (l'ultima riga, il limite): il fuoco va a quello accanto, non
+  /// alla pagina, da dove il tasto dopo ricomincerebbe dall'inizio della finestra.
+  const cediFuoco = (premuto: HTMLButtonElement, vicino: HTMLButtonElement): void => {
+    if (premuto.disabled && (document.activeElement === premuto || document.activeElement === document.body)) vicino.focus({ preventScroll: true });
+  };
   const aggiungiRiga = (): void => {
     if (foglio.categorie.length >= MAX_RIGHE) return;
     foglio.categorie.push("");
     foglio.celle.push(foglio.serie.map(() => ""));
     mostra();
+    cediFuoco(piu, meno);
   };
   const togliRiga = (): void => {
     if (foglio.categorie.length <= 1) return;
     foglio.categorie.pop();
     foglio.celle.pop();
     mostra();
+    cediFuoco(meno, piu);
   };
   const aggiungiColonna = (): void => {
     if (foglio.serie.length >= MAX_COLONNE) return;
     foglio.serie.push("");
     for (const riga of foglio.celle) riga.push("");
     mostra();
+    cediFuoco(piuColonna, menoColonna);
   };
   const togliColonna = (): void => {
     if (foglio.serie.length <= 1) return;
     foglio.serie.pop();
     for (const riga of foglio.celle) riga.pop();
     mostra();
+    cediFuoco(menoColonna, piuColonna);
   };
 
   /// Legge il grafico: la risposta che non è più l'ultima si butta.
   const rileggi = async (): Promise<void> => {
     const mia = ++generazione;
     dire("");
-    const letto = await porta.leggi();
+    inLettura = true;
+    aggiornaTasti();
+    const letto = await porta.leggi().catch(() => null);
     if (own.closed || mia !== generazione) return;
+    inLettura = false;
     if (letto === null) {
       dire(parola("dati:nessunGrafico"));
       aggiornaTasti();
@@ -282,6 +296,11 @@ export function apriFinestraDatiGrafico(porta: PortaDatiGrafico, parola: ParoleD
     mostra();
   };
 
+  const ridaiFuoco = (premuto: Element | null): void => {
+    const perso = document.activeElement === null || document.activeElement === document.body || document.activeElement === finestra?.element;
+    if (!own.closed && perso && premuto instanceof HTMLElement && premuto.isConnected) premuto.focus({ preventScroll: true });
+  };
+
   /// Manda il foglio, con uno scambio se c'è; poi rilegge. `true` se i dati sono entrati.
   const manda = async (scambio?: "transpose" | "switchXY"): Promise<boolean> => {
     const dati = datiDelFoglio(foglio);
@@ -289,17 +308,22 @@ export function apriFinestraDatiGrafico(porta: PortaDatiGrafico, parola: ParoleD
       dimmi(parola("dati:nonNumero", { riga: String(dati.riga), colonna: String(dati.colonna) }));
       return false;
     }
+    // Il pulsante premuto si spegne mentre il motore lavora: il fuoco gli torna alla fine.
+    const premuto = document.activeElement;
     occupato = true;
     aggiornaTasti();
-    const esito = await porta.manda({ csv: csvDi(dati), ...(scambio === undefined ? {} : { [scambio]: true as const }) });
+    const esito = await porta.manda({ csv: csvDi(dati), ...(scambio === undefined ? {} : { [scambio]: true as const }) }).catch(() => null);
     occupato = false;
     if (own.closed) return false;
     if (esito === null || esito.rifiuto !== null) {
       dimmi(parola("dati:errore", { motivo: esito?.rifiuto ?? t("draw.reason.engine_stopped") }));
       aggiornaTasti();
+      ridaiFuoco(premuto);
       return false;
     }
+    cambiato = false;
     await rileggi();
+    ridaiFuoco(premuto);
     return true;
   };
 
@@ -314,15 +338,20 @@ export function apriFinestraDatiGrafico(porta: PortaDatiGrafico, parola: ParoleD
   fila.append(piu, meno, piuColonna, menoColonna, trasponi, scambia);
 
   function aggiornaTasti(): void {
-    piu.disabled = occupato || foglio.categorie.length >= MAX_RIGHE;
-    meno.disabled = occupato || foglio.categorie.length <= 1;
-    piuColonna.disabled = occupato || foglio.serie.length >= MAX_COLONNE;
-    menoColonna.disabled = occupato || foglio.serie.length <= 1;
-    trasponi.disabled = occupato || foglio.categorie.length > MAX_COLONNE;
+    const fermo = occupato || inLettura;
+    for (const campo of tabella.querySelectorAll("input")) campo.readOnly = fermo;
+    piu.disabled = fermo || foglio.categorie.length >= MAX_RIGHE;
+    meno.disabled = fermo || foglio.categorie.length <= 1;
+    piuColonna.disabled = fermo || foglio.serie.length >= MAX_COLONNE;
+    menoColonna.disabled = fermo || foglio.serie.length <= 1;
+    trasponi.disabled = fermo || foglio.categorie.length > MAX_COLONNE;
     // Scambia x e y vale per la dispersione (VectorCraft: «Switch x/y is for scatter graphs»).
-    scambia.disabled = occupato || tipo !== "scatter";
+    scambia.disabled = fermo || tipo !== "scatter";
     const applica = finestra?.element.querySelector<HTMLButtonElement>('[data-action="apply"]');
-    if (applica) applica.disabled = occupato;
+    if (applica) applica.disabled = fermo;
+    // Ripristina resta: una lettura che non arriva si può chiedere di nuovo.
+    const ripristina = finestra?.element.querySelector<HTMLButtonElement>('[data-action="revert"]');
+    if (ripristina) ripristina.disabled = occupato;
   }
 
   const corpo = document.createElement("div");

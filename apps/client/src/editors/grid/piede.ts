@@ -10,6 +10,8 @@ import { createGlider } from "../../moto/glider";
 import { motionLevel } from "../../moto/level";
 import { SPRINGS } from "../../moto/spring";
 import { declareField } from "../../state/open-fields";
+import { composingKey } from "../../kit/ime";
+import { keepFieldHistory } from "../../ui/field-history";
 import { iconEl } from "../../ui/icons";
 import { openLifetime, type Lifetime } from "../../ui/lifetime";
 import { piedeText } from "./piede-strings";
@@ -148,6 +150,10 @@ export function mountFooter(host: HTMLElement, deps: FooterDeps): FooterControll
   let statsShown = "";
   let lastStats: FooterSelectionStats | null = null;
   let editingId: string | null = null;
+  /// Il campo del nome aperto: `cancel` lo chiude senza dare il nome,
+  /// `forget` smette soltanto di dichiararlo.
+  let renaming: { readonly cancel: () => void; readonly forget: () => void } | null = null;
+  life.add(() => renaming?.forget());
 
   const relabel = () => {
     tabsEl.setAttribute("aria-label", piedeText("sheets"));
@@ -217,25 +223,30 @@ export function mountFooter(host: HTMLElement, deps: FooterDeps): FooterControll
     }
   };
 
+  /// Le linguette dei fogli di adesso. Quella di un foglio che c'era resta il
+  /// suo pulsante, e se l'ordine è lo stesso non si muove: chi preme una
+  /// linguetta mentre un nome si chiude perderebbe il clic.
   const renderTabs = () => {
-    const buttons: HTMLButtonElement[] = [];
-    for (const s of sheets) {
-      const btn = doc.createElement("button");
+    const kept = new Map([...tabsEl.querySelectorAll<HTMLButtonElement>(".xl-st")].map((btn) => [btn.dataset.sheetId, btn]));
+    const buttons = sheets.map((s) => {
+      const btn = kept.get(s.id) ?? doc.createElement("button");
       btn.type = "button";
       btn.className = "xl-st";
       btn.setAttribute("role", "tab");
       btn.dataset.sheetId = s.id;
       btn.dataset.tip = s.name;
-      const dot = doc.createElement("i");
+      const dot = btn.querySelector<HTMLElement>(".xl-dot") ?? doc.createElement("i");
       dot.className = "xl-dot";
       paintDot(dot, tabColors.get(s.id) ?? null);
-      const label = doc.createElement("span");
+      const label = btn.querySelector<HTMLElement>(".xl-st-name") ?? doc.createElement("span");
       label.className = "xl-st-name";
+      label.removeAttribute("style");
       label.textContent = s.name;
-      btn.append(dot, label);
-      buttons.push(btn);
-    }
-    tabsEl.replaceChildren(thumbEl, ...buttons);
+      if (!kept.has(s.id)) btn.append(dot, label);
+      return btn;
+    });
+    const next = [thumbEl, ...buttons];
+    if (next.length !== tabsEl.children.length || next.some((el, at) => tabsEl.children[at] !== el)) tabsEl.replaceChildren(...next);
     markSelected();
     placeThumb(false);
   };
@@ -277,14 +288,18 @@ export function mountFooter(host: HTMLElement, deps: FooterDeps): FooterControll
         if (await asking === false) throw new Error(t("document.held_refused"));
       },
     });
-    life.add(undeclare);
+    /// Chi ha lasciato il nome per un altro campo: il fuoco è suo, non della griglia.
+    let gone: Element | null = null;
     const close = () => {
       over = true;
       undeclare();
+      renaming = null;
       editingId = null;
       if (life.closed) return;
+      const there = doc.activeElement === doc.body ? gone : doc.activeElement;
+      const elsewhere = there !== null && there.isConnected && !host.contains(there);
       renderTabs();
-      deps.onDone?.();
+      if (!elsewhere) deps.onDone?.();
     };
     const end = (save: boolean) => {
       if (over || asking) return;
@@ -293,7 +308,7 @@ export function mountFooter(host: HTMLElement, deps: FooterDeps): FooterControll
         close();
         return;
       }
-      asking = Promise.resolve(name ? deps.onRenameSheet?.(sheetId, name) : false).then(
+      asking = Promise.resolve(deps.onRenameSheet?.(sheetId, name) ?? false).then(
         (taken) => {
           asking = null;
           if (life.closed || over) return true;
@@ -316,8 +331,23 @@ export function mountFooter(host: HTMLElement, deps: FooterDeps): FooterControll
       );
     };
 
+    renaming = {
+      // Anche mentre il foglio sta rispondendo: la sua risposta non trova più
+      // un campo da chiudere o da rimettere a fuoco.
+      cancel: () => {
+        if (!over) close();
+      },
+      // Il foglio non c'è più: una risposta in ritardo non deve chiudere il
+      // campo di un'altra linguetta.
+      forget: () => {
+        over = true;
+        undeclare();
+      },
+    };
+
     input.addEventListener("keydown", (ev) => {
       ev.stopPropagation();
+      if (composingKey(ev) || keepFieldHistory(ev)) return;
       if (ev.key === "Enter") {
         ev.preventDefault();
         end(true);
@@ -334,7 +364,10 @@ export function mountFooter(host: HTMLElement, deps: FooterDeps): FooterControll
       span.style.minWidth = "36px";
       placeThumb(false);
     });
-    input.addEventListener("blur", () => end(true));
+    input.addEventListener("blur", (ev) => {
+      gone = ev.relatedTarget instanceof Element ? ev.relatedTarget : null;
+      end(true);
+    });
     input.addEventListener("click", (ev) => ev.stopPropagation());
     input.addEventListener("dblclick", (ev) => ev.stopPropagation());
   };
@@ -470,8 +503,11 @@ export function mountFooter(host: HTMLElement, deps: FooterDeps): FooterControll
       const added = sheets.length > 0 && !before.has(nextActiveId);
       sheets = nextSheets;
       activeId = nextActiveId;
-      if (editingId && !nextSheets.some((s) => s.id === editingId)) editingId = null;
-      if (editingId) return;
+      if (editingId && nextSheets.some((s) => s.id === editingId)) return;
+      // Il foglio che si rinominava non c'è più: il suo campo se ne va.
+      renaming?.forget();
+      renaming = null;
+      editingId = null;
       renderTabs();
       // Il foglio appena inserito entra con la molla `soft`, come in `xlSheetAdd`.
       const fresh = added ? tabOf(nextActiveId) : null;
@@ -488,6 +524,9 @@ export function mountFooter(host: HTMLElement, deps: FooterDeps): FooterControll
     setReadOnly(ro) {
       readOnly = ro;
       syncAddButton();
+      // Un nome a metà non si può più dare: il campo aperto rifiuterebbe ogni
+      // uscita e terrebbe il riquadro.
+      if (ro) renaming?.cancel();
     },
     relabel() {
       relabel();

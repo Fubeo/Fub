@@ -15,7 +15,7 @@
 //!   short-read/timeout = 400/408; deadline ASSOLUTA dall'accettazione
 //!   (10 s testata, +50 s corpo): slowloris non trattiene i worker;
 //! - pool 8 worker + coda bounded 32, oltre = 503 immediato;
-//! - PBKDF2 (210k round) MAI sotto il lock globale: register/login calcolano
+//! - PBKDF2 MAI sotto il lock globale: register/login calcolano
 //!   l'hash fuori dal lock (snapshot + `insert_prepared`/`check_hash`);
 //!   la password dei siti è verificata fuori dal lock (record da fs);
 //! - un lock per sito e uno per vault, presi prima di quello globale: staging,
@@ -232,6 +232,10 @@ fn read_request(stream: &mut TcpStream, accepted: Instant) -> Result<Parsed, Htt
         let mut headers = [httparse::EMPTY_HEADER; 64];
         let mut req = httparse::Request::new(&mut headers);
         match req.parse(&buf) {
+            // Il tetto dei 64 header è un limite nostro, non una testata rotta.
+            Err(httparse::Error::TooManyHeaders) => {
+                return Err(HttpResponse::err(431, "headers too large"));
+            }
             Err(_) => return Err(HttpResponse::err(400, "bad request")),
             Ok(httparse::Status::Partial) => {
                 if buf.len() > MAX_HEAD {
@@ -574,11 +578,12 @@ fn handle_static(
             return HttpResponse::err(404, "static not found");
         }
     }
-    let (bytes, _) = match site_api::read_static(data_dir, site_id, clean) {
+    // Il tipo è quello del file servito: un indirizzo tolto rimanda a una pagina
+    // che può averne un altro.
+    let (bytes, content_type) = match site_api::read_static(data_dir, site_id, clean) {
         Err(_) => return HttpResponse::err(404, "static not found"),
         Ok(found) => found,
     };
-    let content_type = site_api::static_content_type(clean);
     match fub_services::site_isolation::serve_headers(
         data_dir,
         site_id,

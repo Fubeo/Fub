@@ -42,6 +42,13 @@ export interface GrafoChartEvents {
   focus(id: string | null): void;
 }
 
+/// Ciò che un grafo ricorda di sé fra due montaggi: dove stanno i nodi e quali
+/// sono fissati.
+export interface GraphLayout {
+  at: ReadonlyMap<string, [number, number]>;
+  pins: ReadonlySet<string>;
+}
+
 export interface GrafoChartOptions {
   conf: GraphConf;
   events: GrafoChartEvents;
@@ -50,7 +57,7 @@ export interface GrafoChartOptions {
   cancel?: (id: number) => void;
   pacer?: FramePacer;
   path?: PathLayer;
-  layout?: ReadonlyMap<string, [number, number]>;
+  layout?: GraphLayout;
 }
 
 export interface GrafoChart {
@@ -86,7 +93,7 @@ export interface GrafoChart {
   setPath(layer: PathLayer | null): void;
   setA11yLabel(text: string): void;
   nodeCount(): number;
-  snapshot(): Map<string, [number, number]>;
+  snapshot(): GraphLayout;
   pulse(): { data: Float32Array; at: number };
   state(): GraphState;
 }
@@ -347,7 +354,16 @@ export function createGrafoChart(options: GrafoChartOptions): GrafoChart {
     doKick(0);
   }
 
+  let toldFocus: string | null = null;
+
   function refreshSay(): void {
+    // Chi sposta il fuoco fra i nodi (le frecce, Esc, il clic sul vuoto) passa
+    // sempre di qui: la frase e il segno nell'elenco dicono la stessa nota.
+    const focus = s.meta[s.focus]?.id ?? null;
+    if (focus !== toldFocus) {
+      toldFocus = focus;
+      events.focus(focus);
+    }
     const i = s.hover >= 0 ? s.hover : s.focus;
     events.say(i >= 0 && s.meta[i] ? formatNodeSays(s, i, payload) : "");
   }
@@ -625,7 +641,6 @@ export function createGrafoChart(options: GrafoChartOptions): GrafoChart {
         s.follow = false;
         s.to = { x: s.w.x[i]!, y: s.w.y[i]!, k: Math.max(s.cam.k, 1) };
       }
-      events.focus(i >= 0 ? s.meta[i]!.id : null);
       refreshSay();
       doKick(0);
     },
@@ -663,11 +678,11 @@ export function createGrafoChart(options: GrafoChartOptions): GrafoChart {
       return s.w.n;
     },
 
-    snapshot(): Map<string, [number, number]> {
+    snapshot(): GraphLayout {
       savePositions();
-      const out = new Map<string, [number, number]>();
-      for (const [id, pt] of s.pos) out.set(id, [pt[0], pt[1]]);
-      return out;
+      const at = new Map<string, [number, number]>();
+      for (const [id, pt] of s.pos) at.set(id, [pt[0], pt[1]]);
+      return { at, pins: new Set(s.pins) };
     },
 
     pulse(): { data: Float32Array; at: number } {

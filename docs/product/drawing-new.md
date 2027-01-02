@@ -58,7 +58,7 @@ anche senza colore; col movimento ridotto non c'è nessuna transizione.
 | Modello | Che cosa c'è |
 | --- | --- |
 | Vuoto | il foglio di 1600 × 1000 con «Livello 1», come un disegno nuovo di sempre |
-| A4 verticale | la pagina A4 in verticale, come la scrive «Dimensione della pagina» |
+| A4 verticale | la pagina A4 in verticale, come la scrive «Formato della pagina» |
 | A4 orizzontale | la stessa pagina, in orizzontale |
 | Diapositiva 16:9 | una [tavola](drawing-boards.md) di 1920 × 1080, «Diapositiva 1», con un titolo e un sottotitolo da cambiare |
 | Diagramma di flusso | un piccolo schema di partenza: inizio, un passo, una decisione col «Sì» verso la fine e il «No» verso un secondo passo che torna indietro |

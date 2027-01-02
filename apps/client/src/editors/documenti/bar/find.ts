@@ -245,7 +245,7 @@ export function mount(ctx: DxPartContext): Disposer {
     const own = openLifetime();
     canReplace = writable();
     const made = createOfficeFindRow({
-      placeholder: t("find.row"),
+      placeholder: () => t("find.row"),
       canReplace,
       onSearch: status,
       onNext: () => step(1),

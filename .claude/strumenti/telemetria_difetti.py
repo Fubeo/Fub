@@ -192,7 +192,8 @@ def raccogli_riparazioni(cur, al_piu=30):
 def sfuggiti(da, a, rossi=None, entro=7):
     """Le PR unite in [da, a) di cui si sanno i file, coi difetti sfuggiti:
     main rosso non a caso alla corsa che prova la loro unione (a parte, in
-    `main_caso`, quello verde alla corsa dopo: probabilmente a caso); in `corr`
+    `main_caso`, quello verde alla corsa dopo, probabilmente a caso, o fatto
+    solo di prove che instabili.txt conosce già); in `corr`
     le PR di correzione (fix, revert) unite entro `entro` giorni che riparano
     righe scritte da questa PR (`ripara`); in `vicine` quelle che ritoccano gli
     stessi file non generici e basta, che di solito riguardano altro."""
@@ -200,9 +201,12 @@ def sfuggiti(da, a, rossi=None, entro=7):
     unite = [p for p in prs if da <= p["t"] < a]
     rossi = rossi if rossi is not None else rossi_letti({"da": da - 86400})
     main_rossi, main_caso = defaultdict(list), defaultdict(list)
+    noti = instabili_noti()
     for r in rossi:
         if r["ramo"] == "main" and r["evento"] == "push" and not r["caso"]:
-            (main_caso if r.get("dopo") else main_rossi)[r["sha"]] += r["prove"] or [r["job"]]
+            nuove = [x for x in r["prove"] if not any(rx.search(x) for _, rx in noti)]
+            a_caso = r.get("dopo") or (r["prove"] and not nuove)
+            (main_caso if a_caso else main_rossi)[r["sha"]] += (r["prove"] if a_caso else nuove) or [r["job"]]
     corsa = provate_da(prs, leggi("ci", da - 86400))
     riparazioni = {c: {n for n, k in x.items() if k >= PARTE * sum(x.values())} for c, x in carica("riparazioni.json", {}).items()
                    if "errore" not in x}

@@ -35,9 +35,7 @@ fn mixed() -> Document {
 }
 
 fn shown(l: &DocLayout) -> String {
-    let mut index: Vec<_> = l.index.iter().collect();
-    index.sort();
-    format!("{:?} {index:?}", l.pages)
+    format!("{:?} {:?}", l.pages, l.index)
 }
 
 /// Lays `d` out with the cache of the layouts before it and from nothing.
@@ -138,7 +136,8 @@ fn neighbours_that_differ_in_one_thing_keep_their_own() {
 }
 
 /// The cost of laying a long document out again after one letter: it places each paragraph once
-/// and walks a style chain only where the formatting changes.
+/// walks a style chain only where the formatting changes, and looks for objects (whose walk over
+/// the lines counts its steps) in no paragraph that has none.
 #[test]
 fn a_letter_places_each_paragraph_once_and_resolves_few_styles() {
     for n in [400, 3200] {
@@ -150,11 +149,14 @@ fn a_letter_places_each_paragraph_once_and_resolves_few_styles() {
         let mut cache = LayoutCache::new();
         layout(&d, &mut cache, &LayoutOptions::default());
         d.insert_text(&Pos::body(n / 2, 0), "x", &CharProps::default()).unwrap();
+        // Il costo della passata intera: senza niente da cui riprendere ([`crate::resume`]).
+        cache.kept = None;
         let (placed, resolved, misses) = (cache.placed, cache.resolved, cache.misses);
-        layout(&d, &mut cache, &LayoutOptions::default());
+        let steps = crate::work::count(|| drop(layout(&d, &mut cache, &LayoutOptions::default())));
         let (placed, resolved, misses) = (cache.placed - placed, cache.resolved - resolved, cache.misses - misses);
         assert_eq!(placed, n as u64, "{n}");
         assert!(misses <= 2, "{n}: {misses} paragraphs broken into lines");
         assert!(resolved <= 8, "{n}: {resolved} style chains walked");
+        assert!(steps < n as u64 / 4, "{n}: {steps} steps of the walks");
     }
 }

@@ -195,6 +195,7 @@ export const objectTextMethods = {
     if (this._objectByKey(key)?.shape?.kind !== "text_box") return;
     // Mentre la cartella si riapre si apre lo stesso, come una cella: la
     // riapertura la ritrova (`_followObjectText`).
+    if (this._readOnly) this._noticeReadOnly();
     if (this._readOnly || !(this.commandable() || (this._bytesOpening && this._shownSession))) return;
     if (this._objectText?.key === key) {
       this._objectText.field.focus();

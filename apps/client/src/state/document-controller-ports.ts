@@ -17,6 +17,7 @@ import { DEFAULT_ATTACHMENT_FOLDER, relativeUrl, type AttachmentDeposit } from "
 import { formatKindOf } from "../ui/format-kind";
 import { mountMarkdown, type MarkdownMountOptions } from "../editors/text/profiles/markdown/mount";
 import { renderMarkdown } from "../editors/text/profiles/markdown/render";
+import { sourceTitle } from "../editors/text/profiles/markdown/page/title-source";
 import { renderPageHeader, type PageData, type PageHost } from "../editors/text/profiles/markdown/page/header";
 import { setSanitizedHtml } from "../ui/sanitize";
 import { linkedPageIcon } from "./page-icons";
@@ -240,23 +241,16 @@ const PREVIEW_HEADER_NOOP: PageHost = {
   more: { open: false, set: () => {} },
 };
 
-function previewFrontmatterTitle(text: string): string | null {
-  const m = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text);
-  if (!m) return null;
-  const line = /^title:\s*(.+?)\s*$/m.exec(m[1]!);
-  if (!line) return null;
-  return line[1]!.replace(/^["']|["']$/g, "").trim() || null;
-}
-
 function previewPageData(doc: string, text: string): PageData {
   const page = pageName(doc);
-  const title = previewFrontmatterTitle(text) ?? page;
+  const folder = /(?:^|\/)_index\.(?:md|markdown)$/i.test(doc);
+  const title = sourceTitle(text, folder) ?? page;
   return {
     title,
     titleFrom: title === page ? "file" : "property",
     page,
     titleStamp: null,
-    folder: /(?:^|\/)_index\.(?:md|markdown)$/i.test(doc),
+    folder,
     icon: linkedPageIcon(doc),
     cover: null,
     coverY: null,
@@ -412,11 +406,6 @@ export function peekDocument(doc: string): Promise<void> {
   return peekLink({ link: { kind: "path", path: `/${doc}` }, from: null });
 }
 
-/// La sbirciata, per chi la chiude o la guarda (i banchi, i comandi).
-export function notePeekState(): ReturnType<NotePeek["shown"]> {
-  return notePeek?.shown() ?? null;
-}
-
 /// I gruppi della barra di formato di una scheda (T41): tutti tranne la
 /// cronologia, perché sulla lavagna Annulla e Ripeti stanno in cima e,
 /// mentre si scrive, valgono per il testo.
@@ -556,20 +545,32 @@ export function sheetCellOf(subpath: string | null | undefined): { readonly shee
 /// di una scheda di foglio) sulla cella che la parte nomina, senza scrivere
 /// niente. Se la cartella non è ancora mostrata, lo fa alla prima cella
 /// attiva che la superficie annuncia; una superficie che non lo sa fare
-/// resta dov'è.
-function landOnSheetCell(path: string, subpath: string | null): void {
-  const target = formatKindOf(path) === "sheet" ? sheetCellOf(subpath) : null;
-  if (target === null) return;
+/// resta dov'è, e la risposta è falsa. Il nome del foglio può essere scritto
+/// come in un URL (`%20`).
+export function landOnSheetCell(path: string, subpath: string | null): boolean {
+  const target = formatKindOf(path) === "sheet" ? sheetCellOf(decodedPart(subpath)) : null;
+  if (target === null) return false;
   const shown = panes.get(layout.focus);
-  if (shown?.shown?.k !== "doc" || shown.shown.doc !== path) return;
+  if (shown?.shown?.k !== "doc" || shown.shown.doc !== path) return false;
   const source = shown.surface?.activeCell;
-  if (!source?.select) return;
-  if (source.select(target.sheet, target.cell)) return;
+  if (!source?.select) return false;
+  if (source.select(target.sheet, target.cell)) return true;
+  // La cartella è già in vista e non ci va: non c'è altro da aspettare.
+  if (source.read() !== null) return false;
   const stop = source.subscribe(() => {
     if (source.read() === null) return;
     stop();
     source.select?.(target.sheet, target.cell);
   });
+  return true;
+}
+
+function decodedPart(part: string | null): string | null {
+  try {
+    return part === null ? null : decodeURIComponent(part);
+  } catch {
+    return part;
+  }
 }
 
 /// «Apri con…» da una scheda della lavagna (T18): il menu delle app di N7

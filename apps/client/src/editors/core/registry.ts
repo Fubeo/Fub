@@ -199,6 +199,13 @@ export function selectionSetOf(
 export interface SurfaceBuffer {
   setDoc(text: string): void;
   syncDoc(update: DocumentUpdate | string): void;
+  /**
+   * Whether this surface can read `text` as its document. Asked before a
+   * change made on a stale text is merged into the current one: a merge the
+   * surface cannot read would leave the document broken. Without it any text
+   * is good, as for a note.
+   */
+  reads?(text: string): boolean;
   getDoc(): string;
   /**
    * The whole document with the text this surface still holds back (a board
@@ -224,9 +231,11 @@ export interface SurfaceBuffer {
    * Records the held-back text now, as the end of its pause would. A surface
    * whose record reaches the document through an asynchronous step (a grid
    * cell confirmed by its provider) returns the promise of that step: the
-   * session waits for it before it saves, reads the disk or closes.
+   * session waits for it before it saves, reads the disk or closes. With
+   * `keepOpen` the person is still writing (a save, a changed file): a surface
+   * that can leaves the field open.
    */
-  commitPending?(): CommitOutcome | Promise<CommitOutcome>;
+  commitPending?(keepOpen?: boolean): CommitOutcome | Promise<CommitOutcome>;
   /**
    * Calls `listener` each time the held-back text changes, with whether some
    * is left. The call does no other work: the session asks `pendingText` only
@@ -529,6 +538,12 @@ export interface SurfaceActiveCellSource {
    * the surface can't.
    */
   select?(sheet: string, cell: string): boolean;
+  /**
+   * Opens `cell` of the sheet named `sheet` for writing, once that sheet and
+   * that cell are really shown; opens nothing if the surface can't get there.
+   * `false` when the surface can't even try.
+   */
+  openCell?(sheet: string, cell: string): boolean;
 }
 
 /**

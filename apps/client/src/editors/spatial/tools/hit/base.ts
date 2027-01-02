@@ -105,6 +105,17 @@ export interface SymbolInfo {
   /// Per un simbolo che non si dipinge vivo, la scena in cui si è misurato:
   /// il suo gruppo non segue ciò che ha di estraneo. `null` per uno vivo.
   readonly scene: PaintScene | null;
+  /// Dove si è misurato, se lì qualcosa è rimasto fuori perché troppo
+  /// annidato: vale solo da quella profondità in giù. `null` se è intero.
+  readonly cutAt: number | null;
+}
+
+/// Il riquadro dell'originale di una copia, misurato una volta: `scene` e
+/// `cutAt` come in [`SymbolInfo`].
+export interface OriginalBox {
+  readonly box: Bounds | null;
+  readonly scene: PaintScene | null;
+  readonly cutAt: number | null;
 }
 
 /// Ciò che si vede di un oggetto in un punto: la forma, la sua geometria e

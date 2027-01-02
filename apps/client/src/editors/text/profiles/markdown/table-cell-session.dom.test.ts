@@ -4,84 +4,15 @@
 // bozza. Prima arrivava soltanto all'uscita dalla cella, e una chiusura non
 // pulita lo perdeva con la barra ferma su «Salvato» (IMP-6100).
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { EditorView } from "@codemirror/view";
-import { DocumentSessionCollection, DRAFT_MS, type DocumentSessionApi } from "../../../../state/document-session";
-import type { DocumentSource } from "../../../../host/contract";
+import { DRAFT_MS } from "../../../../state/document-session";
 import { blockSelection } from "./blocks/selection";
-import { mountMarkdownSurface, type MarkdownSurface } from "./surface";
 import { t } from "../../../../i18n/strings";
-
-const NOTE = "Paragrafo.\n\n| A | B |\n| --- | --- |\n|  |  |\n";
-const ID = "notes/tabella.md";
-
-function fakeApi(text: string): DocumentSessionApi {
-  const api: DocumentSessionApi = {
-    readDocument: vi.fn(async (): Promise<DocumentSource> => ({ text, revision: "rev-1", format_id: "markdown", source_kind: "text", text_kind: "source" })),
-    openDocument: vi.fn((id: string) => api.readDocument(id)),
-    writeDocument: vi.fn(async () => "rev-2"),
-    resourceWrite: vi.fn(async () => ({ revision: "rev-byte" })),
-    saveDraft: vi.fn(async () => {}),
-    discardDraft: vi.fn(async () => {}),
-    documentClosed: vi.fn(async () => {}),
-  };
-  return api;
-}
-
-const mounted: { ed: MarkdownSurface; parent: HTMLElement }[] = [];
+import { cellInput, ID, NOTE, press, setup, typeInto, unmountAll } from "./table-cell-test-support";
 
 afterEach(() => {
-  for (const { ed, parent } of mounted.splice(0)) {
-    ed.destroy();
-    parent.remove();
-  }
+  unmountAll();
   vi.useRealTimers();
 });
-
-async function setup(note = NOTE) {
-  const api = fakeApi(note);
-  const sessions = new DocumentSessionCollection(api);
-  await sessions.read(ID);
-  const parent = document.createElement("div");
-  document.body.appendChild(parent);
-  const ed = mountMarkdownSurface({ paneId: "riquadro", documentId: ID, parent }, {
-    onChange: (change) => {
-      expect(sessions.acceptSurfaceChange(ID, "riquadro", change)).toEqual({ kind: "accepted" });
-    },
-    onSelectionChange: () => {},
-    onOpenWikilink: () => {},
-    onOpenPath: () => {},
-    onSearchTag: () => {},
-    completions: { searchNotes: async () => [], listTags: async () => [] },
-  });
-  mounted.push({ ed, parent });
-  ed.buffer.setDoc(sessions.text(ID)!);
-  sessions.attachSurface(ID, {
-    id: "riquadro",
-    sync: (update) => ed.buffer.syncDoc(update.kind === "operation" ? { text: update.text, operation: update.operation } : update.text),
-  });
-  const view = EditorView.findFromDOM(parent)!;
-  const grid = parent.querySelector<HTMLElement>(".tb-grid")!;
-  return { api, sessions, ed, parent, view, grid };
-}
-
-function press(target: HTMLElement, key: string): void {
-  target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
-}
-
-/// Una lettera scritta nel campo della cella, come la scrive il browser.
-function typeInto(input: HTMLInputElement, text: string): void {
-  for (const char of text) {
-    input.value += char;
-    input.setSelectionRange(input.value.length, input.value.length);
-    input.dispatchEvent(new InputEvent("input", { inputType: "insertText", data: char, bubbles: true }));
-  }
-}
-
-function cellInput(parent: HTMLElement): HTMLInputElement {
-  const input = parent.querySelector<HTMLInputElement>(".tb-input");
-  if (!input) throw new Error("nessuna cella aperta");
-  return input;
-}
 
 describe("la cella della griglia e la sessione del documento", () => {
   it("ogni battuta nella cella arriva al buffer e sporca la sessione prima di uscire", async () => {

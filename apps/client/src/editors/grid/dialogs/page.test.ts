@@ -43,6 +43,13 @@ const SETTINGS = {
 };
 
 describe("i valori di Imposta pagina", () => {
+  it("tengono tutte le aree di stampa, e il punto e virgola le separa come la virgola", () => {
+    const values = setupValues({ ...SETTINGS, more_print_areas: [{ start: { row: 0, col: 7 }, end: { row: 4, col: 8 } }] });
+    expect(values.printArea).toBe("A1:F40,H1:I5");
+    expect(setupParams(values)).toMatchObject({ printArea: "A1:F40,H1:I5" });
+    expect(setupParams({ ...values, printArea: "A1:B2; D1:E2" })).toMatchObject({ printArea: "A1:B2, D1:E2" });
+  });
+
   it("leggono le impostazioni del provider in centimetri e in A1", () => {
     const values = setupValues(SETTINGS);
     expect(values).toMatchObject({
@@ -66,6 +73,13 @@ describe("i valori di Imposta pagina", () => {
 
   it("un foglio senza impostazioni ha quelle di Excel", () => {
     expect(setupValues(null)).toMatchObject({ orientation: "portrait", paper: "Letter", fit: "scale", scale: 100, left: 1.78, printArea: "" });
+  });
+
+  it("tiene le righe e gli spazi di un'intestazione", () => {
+    const settings = { ...SETTINGS, header: "&L Ditta\nVia Roma 1&CBilancio " };
+    const values = setupValues(settings);
+    expect(values).toMatchObject({ headerLeft: " Ditta\nVia Roma 1", headerCenter: "Bilancio " });
+    expect(setupParams(values)).toMatchObject({ header: settings.header });
   });
 
   it("tornano al provider in pollici, con una riga sola come intervallo", () => {
@@ -232,6 +246,38 @@ describe("le finestre della stampa", () => {
     const [id, params] = state.runs[0]!;
     expect(id).toBe("pageLayout.pageSetup");
     expect(params).toMatchObject({ orientation: "landscape", paper: "A4", titleRows: "1:2", titleCols: "A:A", printArea: "A1:F40" });
+  });
+
+  it("né l'OK né l'anteprima scrivono un numero sbagliato", async () => {
+    const state = fake();
+    state.answers["pageLayout.pageSetup"] = SETTINGS;
+    mounted = mountGridDialogs(state.engine);
+    mounted.open({ id: "pageSetup", params: "{}" });
+    await settle();
+    const write = (key: string, text: string): void => {
+      const input = mounted!.current()!.querySelector<HTMLInputElement>(`[data-key="${key}"]`)!;
+      input.value = text;
+      input.dispatchEvent(new Event("input"));
+    };
+    const cases = [
+      // Il motore legge soltanto pagine intere: una e mezza diventerebbe
+      // «automatico».
+      ["fitWidth", "1,5", t("grid.dialog.error.whole", { label: t("grid.dialog.page.fit_width").replace(/:$/, "") })],
+      ["left", "due", t("grid.dialog.error.number", { label: t("grid.dialog.page.margin.left").replace(/:$/, "") })],
+    ] as const;
+    for (const [key, wrong, reason] of cases) {
+      write(key, wrong);
+      for (const action of ["preview", "ok"]) {
+        press(mounted, action);
+        await settle();
+        expect(mounted.current()?.querySelector('[role="alert"]')?.textContent, `${key}: ${action}`).toBe(reason);
+      }
+      write(key, "1");
+    }
+    expect(state.runs).toEqual([]);
+    press(mounted, "preview");
+    await settle();
+    expect(state.runs).toMatchObject([["pageLayout.pageSetup", { fitWidth: 1 }]]);
   });
 
   it("l'anteprima disegna la prima pagina del PDF della sessione e smonta il lettore", async () => {

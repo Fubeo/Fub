@@ -6,6 +6,8 @@
 
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { CommandOutcome, RenderedDocument } from "../host/contract";
+import { t } from "../i18n/strings";
+import type { JobTeller } from "../panels/activity";
 import { printBlocks } from "./paginate/measure";
 import type { BlockSource, Scheduler } from "./paginate/slices";
 import { LISTEN_COMMAND, loadRun, parseRequest, QUEUE_LIMIT, REQUEST_TOPIC, startHeadlessExport, WRITE_COMMAND, type HeadlessDeps } from "./headless";
@@ -195,7 +197,14 @@ describe("l'esportazione fuori dallo schermo", () => {
     expect(list.pagine).toHaveLength(3);
     expect(list.larghezza).toBeGreaterThan(700);
     expect(list.titolo).toBe("Relazione");
-    expect(queued).toHaveBeenCalledWith("42", expect.objectContaining({ note: "Relazione.md" }));
+    expect(queued).toHaveBeenCalledWith("42", expect.objectContaining({ note: "Relazione.md" }), expect.any(Function));
+    // La fine dice ciò che il PDF non ha; senza avvisi resta quella generica.
+    const tell = queued.mock.calls[0]![2] as JobTeller;
+    const end = { ok: true, cancelled: false, reason: "" };
+    expect(tell(end)).toBeNull();
+    expect(tell({ ...end, warnings: [{ avviso: "immagine_mancante", file: "mare.jpg" }] })?.text).toBe(
+      "PDF salvato in «Relazione.pdf», ma diverso dalle pagine: manca un'immagine (mare.jpg)",
+    );
     // Niente resta nella pagina: né il palco né la resa misurata.
     expect(document.querySelector(".export-headless")).toBeNull();
     expect(document.querySelector(".export-measure")).toBeNull();
@@ -215,6 +224,26 @@ describe("l'esportazione fuori dallo schermo", () => {
     stop();
   });
 
+  it("i segnalibri sono i titoli senza il numero di un commento, e con un intervallo di pagine non escono", async () => {
+    const titles = ["Uno", "Due", "Tre"];
+    const html = titles.map((title, i) => `<h1 data-md-from="${i * 10}">${title}${i === 0 ? '<template class="comment-note" data-author="Anna">Chiarire</template>' : ""}</h1>`).join("");
+    // Un titolo alto quasi una pagina A4: ognuno ha la sua.
+    const measure = (page: HTMLElement): BlockSource => ({
+      count: printBlocks(page).length,
+      measure: (index) => ({ box: { kind: "heading", id: `blocco:${index}`, level: 1, height: 700 }, top: index * 710, bottom: index * 710 + 700, exact: true }),
+    });
+    for (const [pagine, expected] of [["", ["Relazione", "1 Uno", "2 Due", "3 Tre"]], ["2-3", []]] as const) {
+      const h = harness({ render: async () => ({ html, parts: [] }) as unknown as RenderedDocument, measure });
+      const stop = startHeadlessExport(h.deps);
+      const base = defaultProfile();
+      h.emit(REQUEST_TOPIC, payload({ profile: { ...base, contenuto: { ...base.contenuto, commenti: "in-fondo" }, frontespizio: { ...base.frontespizio, segnalibri: true }, uscita: { ...base.uscita, pagine } } }));
+      await vi.waitFor(() => expect(h.calls.some((c) => c.command === WRITE_COMMAND)).toBe(true), { timeout: 4_000 });
+      const list = JSON.parse(String(h.calls.find((c) => c.command === WRITE_COMMAND)?.args["pages"]));
+      expect(list.segnalibri.map((b: { titolo: string }) => b.titolo)).toEqual(expected);
+      stop();
+    }
+  });
+
   it("una nota che non si salva non si esporta, e l'avviso dice quale", async () => {
     const h = harness({ save: vi.fn(async () => Promise.reject(new Error("disco pieno"))) });
     const stop = startHeadlessExport(h.deps);
@@ -224,6 +253,47 @@ describe("l'esportazione fuori dallo schermo", () => {
     const failed = h.notices.find((n) => n.kind === "guasto");
     expect(failed?.message).toContain("Relazione");
     expect(failed?.message).toContain("disco pieno");
+    stop();
+  });
+
+  it("una Base che non arriva entro il limite non ferma il PDF, ma un avviso lo dice", async () => {
+    const h = harness({
+      render: vi.fn(async () => ({ html: `<p>uno</p><div data-custom-kind="base"></div>`, parts: [] }) as unknown as RenderedDocument),
+      settleLimitMs: 30,
+    });
+    const stop = startHeadlessExport(h.deps);
+    h.emit(REQUEST_TOPIC, payload());
+    await vi.waitFor(() => expect(h.order).toContain("write"), { timeout: 4_000 });
+    expect(h.notices.map((n) => n.message)).toContain(t("pdf_export.headless.base_late", { doc: "Relazione" }));
+    stop();
+  });
+
+  it("il PDF si scrive nel vault da cui arriva la richiesta", async () => {
+    const h = harness({ stay: () => ({ vault: "/primo", holds: () => true }) });
+    const stop = startHeadlessExport(h.deps);
+    h.emit(REQUEST_TOPIC, payload());
+    await vi.waitFor(() => expect(h.order).toContain("write"), { timeout: 4_000 });
+    expect(h.deps.invoke).toHaveBeenCalledWith(WRITE_COMMAND, expect.anything(), "apply", "/primo");
+    stop();
+  });
+
+  it("cambiato vault mentre si impagina, o mentre aspetta, non scrive niente e lo dice", async () => {
+    let here = true;
+    const h = harness({
+      stay: () => ({ vault: "/primo", holds: () => here }),
+      render: vi.fn(async () => {
+        here = false;
+        return note(8);
+      }),
+    });
+    const stop = startHeadlessExport(h.deps);
+    h.emit(REQUEST_TOPIC, payload());
+    h.emit(REQUEST_TOPIC, payload({ request: "1-2", note: "Altra.md" }));
+    await vi.waitFor(() => expect(h.notices.filter((n) => n.kind === "guasto")).toHaveLength(2), { timeout: 4_000 });
+    expect(h.calls.some((c) => c.command === WRITE_COMMAND)).toBe(false);
+    // La seconda non si salva nemmeno: sarebbe l'omonima dell'altro vault.
+    expect(h.deps.save).toHaveBeenCalledTimes(1);
+    expect(h.notices[h.notices.length - 1]?.message).toContain("Altra");
     stop();
   });
 

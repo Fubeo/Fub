@@ -47,6 +47,10 @@ class Refusal {
   constructor(readonly problem: QuantityProblem) {}
 }
 
+/// Quante parentesi e quanti segni si annidano al più: la grammatica scende di
+/// un livello per ciascuno, e oltre esaurirebbe la pila.
+const MAX_DEPTH = 100;
+
 /// I segni che arrivano incollati, come li legge la grammatica.
 const SIGNS: Readonly<Record<string, string>> = { "−": "-", "–": "-", "×": "*", "·": "*", "÷": "/" };
 
@@ -58,6 +62,7 @@ export function evaluate(input: string, measure: Measure): Quantity {
   const text = input.replace(/[−–×·÷]/g, (sign) => SIGNS[sign]!).toLowerCase();
   if (text.trim() === "") return { problem: "empty" };
   let at = 0;
+  let depth = 0;
 
   const skip = (): void => {
     while (at < text.length && /\s/.test(text[at]!)) at++;
@@ -88,13 +93,18 @@ export function evaluate(input: string, measure: Measure): Quantity {
   };
 
   const unary = (): number => {
+    if (++depth > MAX_DEPTH) throw new Refusal("syntax");
     const sign = peek();
+    let value: number;
     if (sign === "-" || sign === "+") {
       at++;
-      const value = unary();
-      return sign === "-" ? -value : value;
+      value = unary();
+      if (sign === "-") value = -value;
+    } else {
+      value = withUnit(primary());
     }
-    return withUnit(primary());
+    depth--;
+    return value;
   };
 
   const primary = (): number => {
@@ -123,8 +133,7 @@ export function evaluate(input: string, measure: Measure): Quantity {
       unit = word[0];
     }
     at += unit.length;
-    const factor = measure.units[unit];
-    if (factor !== undefined) return value * factor;
+    if (Object.prototype.hasOwnProperty.call(measure.units, unit)) return value * measure.units[unit]!;
     if (unit !== "%" || !measure.relative) throw new Refusal("unit");
     if (measure.current === null) throw new Refusal("relative");
     return (value / 100) * measure.current;

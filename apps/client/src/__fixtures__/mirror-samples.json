@@ -4128,6 +4128,17 @@
       "frame": null,
       "state": null,
       "reading": null
+    },
+    {
+      "revision": "18446744073709551614",
+      "preview": null,
+      "ops": null,
+      "selection": [],
+      "losses": [],
+      "refused": "loses_link",
+      "frame": null,
+      "state": null,
+      "reading": null
     }
   ],
   "DrawingCommandInfo": [

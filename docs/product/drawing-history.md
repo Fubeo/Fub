@@ -94,8 +94,9 @@ e nient'altro.
 
 Nel Completo, **«Cancella cronologia»** sta solo nella ricerca `Ctrl+/` (non nei
 menu). Chiede una conferma: poi svuota i passi di annulla e di ripeti di questa
-superficie, e i segni con loro. Il disegno resta com'è, e le versioni salvate
-del file restano come sono: cancellare la cronologia non è un passo di annulla.
+superficie, e i segni con loro. Il disegno resta com'è, la prima riga diventa
+«Inizio della cronologia», e le versioni salvate del file restano come sono:
+cancellare la cronologia non è un passo di annulla.
 
 ## Quando se ne va
 

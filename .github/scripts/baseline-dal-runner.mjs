@@ -16,7 +16,8 @@
 //   node baseline-dal-runner.mjs convalida <baseline del ramo> <baseline di main> <uscita> <zip>...
 //       legge gli artefatti `banco-visivo-*` senza estrarli alla cieca, copia in
 //       <uscita> (che non deve esistere) le foto da committare e le elenca su
-//       stdout, una per riga: `NUOVA <nome>` o `CAMBIATA <nome>`. Esce 1 e non
+//       stdout, una per riga: `NUOVA <nome>`, `CAMBIATA <nome>` o `RITOCCATA
+//       <nome>` (diversa sotto la soglia del banco). Esce 1 e non
 //       scrive niente se un artefatto non è come lo scrive `bench/photos.mjs`.
 //   node baseline-dal-runner.mjs riuso --corsa <json> --job <job> --genitori <file>
 //       --diff <file> --repo <owner/nome> --workflow-id <id> --ramo <ramo>
@@ -72,6 +73,7 @@ export const LIMITI = {
   voci: 10000,
   foto: 6000,
   png: 5 * 1024 * 1024,
+  scompattate: 600 * 1024 * 1024,
   lato: 8192,
 };
 
@@ -295,36 +297,44 @@ function fileRegolare(dir, nome) {
  * Le foto da committare, dall'artefatto `zip` (un Buffer). Come lo script a
  * mano: **nuova** se il ramo non ha la baseline, **cambiata** se il banco ha
  * scritto la differenza o se la misura non è più quella della baseline (il
- * banco non scrive la differenza fra due misure diverse). Una foto la cui
+ * banco non scrive la differenza fra due misure diverse), **ritoccata** se la
+ * differenza sta sotto la soglia ma sopra il rumore (`sottosoglia/`): da sola
+ * non fa cadere il banco e non porta qui, ma quando si rifanno le altre si
+ * rifà anche lei, se no resta indietro per sempre. Una foto la cui
  * baseline c'è soltanto su `main` è di una scena arrivata da `main`, non della
- * PR: si lascia stare. Restituisce `{ nuove, cambiate, uguali, ignorate, dati }`.
+ * PR: si lascia stare. Restituisce 
+ * `{ nuove, cambiate, ritoccate, uguali, soloInMain, ignorate, dati }`.
  */
 export function classifica(zips, baselineRamo, baselineMain) {
   const attuali = new Map();
   const differenze = new Set();
+  const sottosoglia = new Set();
   const ignorate = [];
+  const conto = { byte: 0 };
   // Un artefatto per luce: ognuno si legge da sé (una differenza vuole la sua
   // foto nello stesso artefatto), e una foto in due artefatti si rifiuta.
   for (const zip of Array.isArray(zips) ? zips : [zips]) {
-    const suoi = leggiArtefatto(zip, ignorate);
+    const suoi = leggiArtefatto(zip, ignorate, conto);
     for (const nome of suoi.attuali.keys()) {
       if (attuali.has(nome)) throw new Error(`attuale/${nome} in due artefatti`);
     }
     for (const [nome, foto] of suoi.attuali) attuali.set(nome, foto);
     for (const nome of suoi.differenze) differenze.add(nome);
+    for (const nome of suoi.sottosoglia) sottosoglia.add(nome);
   }
-  if (attuali.size + differenze.size > LIMITI.foto) throw new Error(`più di ${LIMITI.foto} foto negli artefatti`);
-  return confronta(attuali, differenze, ignorate, baselineRamo, baselineMain);
+  if (attuali.size + differenze.size + sottosoglia.size > LIMITI.foto) throw new Error(`più di ${LIMITI.foto} foto negli artefatti`);
+  return confronta(attuali, { differenze, sottosoglia }, ignorate, baselineRamo, baselineMain);
 }
 
-/** Le foto di un artefatto: `attuale/` e `differenze/`, convalidate. */
-function leggiArtefatto(zip, ignorate) {
+/** Le foto di un artefatto: `attuale/`, `differenze/` e `sottosoglia/`, convalidate. `conto` tiene il peso scompattato di tutti. */
+function leggiArtefatto(zip, ignorate, conto) {
   const voci = vociZip(zip);
   const attuali = new Map();
   const differenze = new Set();
+  const sottosoglia = new Set();
   for (const voce of voci) {
     const [cartella, ...resto] = voce.nome.split("/");
-    if (cartella !== "attuale" && cartella !== "differenze") {
+    if (cartella !== "attuale" && cartella !== "differenze" && cartella !== "sottosoglia") {
       ignorate.push(voce.nome);
       continue;
     }
@@ -334,6 +344,8 @@ function leggiArtefatto(zip, ignorate) {
     }
     if (resto.length !== 1 || !NOME_FOTO.test(resto[0])) throw new Error(`nome di foto non valido: ${voce.nome}`);
     const nome = resto[0];
+    conto.byte += voce.byte;
+    if (conto.byte > LIMITI.scompattate) throw new Error(`le foto scompattate pesano più di ${LIMITI.scompattate} byte`);
     const dati = datiVoce(zip, voce, LIMITI.png);
     const misura = misuraPng(dati);
     if (!misura) throw new Error(`${voce.nome} non è un PNG`);
@@ -341,19 +353,24 @@ function leggiArtefatto(zip, ignorate) {
       throw new Error(`${voce.nome}: misura ${misura.larghezza}×${misura.altezza} fuori dai limiti`);
     }
     if (cartella === "attuale") attuali.set(nome, { dati, misura });
-    else differenze.add(nome);
+    else if (cartella === "differenze") differenze.add(nome);
+    else sottosoglia.add(nome);
   }
-  if (attuali.size + differenze.size > LIMITI.foto) throw new Error(`più di ${LIMITI.foto} foto nell'artefatto`);
+  if (attuali.size + differenze.size + sottosoglia.size > LIMITI.foto) throw new Error(`più di ${LIMITI.foto} foto nell'artefatto`);
   for (const nome of differenze) {
     if (!attuali.has(nome)) throw new Error(`differenze/${nome} senza attuale/${nome}`);
   }
-  return { attuali, differenze };
+  for (const nome of sottosoglia) {
+    if (!attuali.has(nome)) throw new Error(`sottosoglia/${nome} senza attuale/${nome}`);
+  }
+  return { attuali, differenze, sottosoglia };
 }
 
 /** Le foto degli artefatti contro le baseline del ramo e di `main`. */
-function confronta(attuali, differenze, ignorate, baselineRamo, baselineMain) {
+function confronta(attuali, { differenze, sottosoglia }, ignorate, baselineRamo, baselineMain) {
   const nuove = [];
   const cambiate = [];
+  const ritoccate = [];
   const soloInMain = [];
   let uguali = 0;
   const dati = new Map();
@@ -381,9 +398,12 @@ function confronta(attuali, differenze, ignorate, baselineRamo, baselineMain) {
     if (differenze.has(nome) || altraMisura) {
       cambiate.push(nome);
       dati.set(nome, foto.dati);
+    } else if (sottosoglia.has(nome)) {
+      ritoccate.push(nome);
+      dati.set(nome, foto.dati);
     } else uguali++;
   }
-  return { nuove, cambiate, uguali, soloInMain, ignorate, dati };
+  return { nuove, cambiate, ritoccate, uguali, soloInMain, ignorate, dati };
 }
 
 /** `classifica`, poi scrive le foto in `uscita` (creata qui: non deve esistere). */
@@ -494,8 +514,9 @@ function main(args) {
     }
     for (const n of esito.nuove) console.log(`NUOVA ${n}`);
     for (const n of esito.cambiate) console.log(`CAMBIATA ${n}`);
+    for (const n of esito.ritoccate) console.log(`RITOCCATA ${n}`);
     console.error(
-      `${esito.nuove.length} nuove, ${esito.cambiate.length} cambiate, ${esito.uguali} uguali` +
+      `${esito.nuove.length} nuove, ${esito.cambiate.length} cambiate, ${esito.ritoccate.length} ritoccate, ${esito.uguali} uguali` +
         (esito.soloInMain.length ? `, ${esito.soloInMain.length} con la baseline soltanto su main (lasciate stare)` : "") +
         `, ${esito.ignorate.length} voci fuori da attuale/ e differenze/ ignorate`,
     );
@@ -503,8 +524,9 @@ function main(args) {
   }
   if (comando === "riuso") {
     const o = opzioni(resto);
+    const corsa = JSON.parse(fs.readFileSync(o.corsa, "utf8"));
     const esito = valutaRiuso({
-      corsa: JSON.parse(fs.readFileSync(o.corsa, "utf8")),
+      corsa,
       job: leggiElenco(fs.readFileSync(o.job, "utf8")),
       genitori: fs.readFileSync(o.genitori, "utf8"),
       diff: fs.readFileSync(o.diff, "utf8"),
@@ -513,7 +535,7 @@ function main(args) {
       ramo: o.ramo,
       predefinito: o.predefinito,
     });
-    const id = JSON.parse(fs.readFileSync(o.corsa, "utf8")).id;
+    const id = corsa.id;
     const riepilogo = esito.riuso
       ? `### Riuso della corsa ${id}\n\nIl commit cambia soltanto baseline del banco visivo: questi job contano come nella corsa ${id} sul commit padre, e qui gira soltanto il banco visivo.\n\n${esito.riusati.map((n) => `- ${n}`).join("\n")}\n`
       : `### Nessun riuso della corsa ${id}\n\nGira la CI completa, perché:\n\n${esito.motivi.map((m) => `- ${m}`).join("\n")}\n`;
@@ -637,6 +659,28 @@ function selfTest() {
         fs.readFileSync(path.join(uscita, "cambiata-dark.png")).equals(png(10, 10, 3))
       );
     });
+    prova("una foto diversa sotto la soglia si rifà con le altre", () => {
+      const e = classifica(
+        zipDi([
+          ["attuale/cambiata-dark.png", png(10, 10, 3)],
+          ["differenze/cambiata-dark.png", png()],
+          ["attuale/uguale-dark.png", png(10, 10, 2)],
+          ["sottosoglia/uguale-dark.png", png()],
+          ["sottosoglia.json", Buffer.from("[]")],
+        ]),
+        ramo,
+        null,
+      );
+      return (
+        e.cambiate.join() === "cambiata-dark.png" &&
+        e.ritoccate.join() === "uguale-dark.png" &&
+        e.uguali === 0 &&
+        e.dati.get("uguale-dark.png").equals(png(10, 10, 2))
+      );
+    });
+    prova("una differenza sotto la soglia senza la foto si rifiuta", () =>
+      rifiuta([["sottosoglia/x.png", png()]], ramo, /senza attuale/),
+    );
     prova("un PNG finto si rifiuta", () => rifiuta([["attuale/x.png", Buffer.from("non sono un png, davvero")]], ramo, /non è un PNG/));
     prova("un nome con .. si rifiuta", () => rifiuta([["attuale/../../etc/x.png", png()]], ramo, /pericoloso/));
     prova("un .. fuori da attuale/ si rifiuta lo stesso", () => rifiuta([["altro/../x", png()]], ramo, /pericoloso/));
@@ -649,6 +693,21 @@ function selfTest() {
     prova("un PNG oltre il limite si rifiuta", () =>
       rifiuta([["attuale/x.png", Buffer.concat([png(), Buffer.alloc(LIMITI.png)])]], ramo, /più di/),
     );
+    prova("le foto insieme oltre il limite si rifiutano, anche in due artefatti", () => {
+      const intero = LIMITI.scompattate;
+      const due = [zipDi([["attuale/x.png", png()]]), zipDi([["attuale/y.png", png()]])];
+      try {
+        LIMITI.scompattate = png().length * 2;
+        classifica(due, ramo, null);
+        LIMITI.scompattate -= 1;
+        classifica(due, ramo, null);
+        return false;
+      } catch (e) {
+        return LIMITI.scompattate === png().length * 2 - 1 && /scompattate/.test(e.message);
+      } finally {
+        LIMITI.scompattate = intero;
+      }
+    });
     prova("un CRC sbagliato si rifiuta", () => {
       const zip = zipDi([["attuale/x.png", png(), { metodo: 0 }]]);
       zip[30 + "attuale/x.png".length + 30] ^= 0xff;

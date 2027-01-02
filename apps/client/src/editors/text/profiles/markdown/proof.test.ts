@@ -97,6 +97,18 @@ describe("extractProse", () => {
     ]);
   });
 
+  it("una parentesi dentro il codice non spezza il segnaposto del codice", () => {
+    const o = PLACEHOLDER;
+    expect(prose("Scrivi `uno [[Nota]] speling` e `x[^1] y` qui.")).toEqual([`Scrivi ${o} e ${o} qui.`]);
+  });
+
+  it("una parentesi a cavallo di un codice o di un'immagine non porta via la prosa", () => {
+    const o = PLACEHOLDER;
+    expect(prose("Scrivi `[[a` speling `]]` qui.")).toEqual([`Scrivi ${o} speling ${o} qui.`]);
+    expect(prose("Vedi ![[Nota]](speling.png) qui.")).toEqual([`Vedi ${o} qui.`]);
+    expect(prose("Vedi [[A &amp; B]] qui.")).toEqual([`Vedi ${o} qui.`]);
+  });
+
   it("non legge codice, frontmatter e definizioni di riferimento", () => {
     expect(prose([
       "---",
@@ -118,6 +130,45 @@ describe("extractProse", () => {
 
   it("legge il testo di una nota a piè di pagina, non la sua etichetta", () => {
     expect(prose("Testo[^a].\n\n[^a]: La nota vera.")).toEqual([`Testo${PLACEHOLDER}.`, "La nota vera."]);
+  });
+
+  it("una formula è un segnaposto, comunque sia scritta", () => {
+    const o = PLACEHOLDER;
+    expect(prose("Prima.\n\n$$\n\\text{speling} x\n$$\n\nDopo.")).toEqual(["Prima.", "Dopo."]);
+    for (const formula of ["$$speling x$$", "$a_1 speling b_1$", "$\\{ speling \\}$", "$a *speling* b$", "$a\nspeling$"]) {
+      expect(prose(`Vale ${formula} qui.`), formula).toEqual([`Vale ${o} qui.`]);
+    }
+    expect(prose("| a |\n|---|\n| $x \\| speling$ |")).toEqual(["a"]);
+    expect(prose("Costa $5 e $6 in tutto.")).toEqual(["Costa $5 e $6 in tutto."]);
+  });
+
+  it("un commento è un segnaposto anche su più righe e con altro dentro", () => {
+    const o = PLACEHOLDER;
+    expect(prose("Un %%commento **con** speling%% qui.")).toEqual([`Un ${o} qui.`]);
+    expect(prose("Un %%commento\nsu due speling%% qui.")).toEqual([`Un ${o} qui.`]);
+  });
+
+  it("di una discussione legge il passo, non il messaggio", () => {
+    const doc = "Un {==pasò==}{>>messaggio speling<<} qui.";
+    expect(prose(doc)).toEqual(["Un pasò qui."]);
+    const s = state(doc);
+    const [segment] = extractProse(s, [{ from: 0, to: doc.length }]);
+    expect(locate(segment!, 3, 7)).toMatchObject({ from: 6, to: 10 });
+  });
+
+  it("non legge il tipo di un riquadro né la casella di uno stato personale", () => {
+    expect(prose("> [!warning] Titolo\n> Corpo.")).toEqual(["Titolo\nCorpo."]);
+    expect(prose("> [!warning]- Titolo\n> Corpo.")).toEqual(["Titolo\nCorpo."]);
+    expect(prose("> [!warning]\n> Corpo.")).toEqual(["Corpo."]);
+    expect(prose("- [/] in corso\n- [-] tolto")).toEqual(["in corso", "tolto"]);
+  });
+
+  it("una nota in riga non si attacca alla parola che la porta", () => {
+    expect(prose("Una parola^[nota qui] e altro.")).toEqual(["Una parola (nota qui) e altro."]);
+  });
+
+  it("pedici e apici non portano i loro segni", () => {
+    expect(prose("Un H~2~O e x^2^.")).toEqual(["Un H2O e x2."]);
   });
 
   it("scrive il carattere di un escape senza la barra", () => {
@@ -316,6 +367,21 @@ describe("markdownProof", () => {
     await settle();
     expect(p.invokeCommand).toHaveBeenCalledWith("proof.word.add", { word: "speling" });
     expect(diagnostics(view)).toHaveLength(0);
+    engine.destroy();
+    client.dispose();
+    vi.useRealTimers();
+  });
+
+  it("una parola che il dizionario non prende torna segnata", async () => {
+    const p = ports({ invokeCommand: vi.fn(async () => { throw new Error("disco pieno"); }) });
+    const client = new ProofClient(p);
+    const { engine, view } = mount("Uno speling.", client);
+    await settle();
+    const [found] = diagnostics(view);
+    found.actions!.find((action) => action.name === "Aggiungi al dizionario")!.apply(view, found.from, found.to);
+    await settle();
+    expect(p.invokeCommand).toHaveBeenCalled();
+    expect(diagnostics(view)).toHaveLength(1);
     engine.destroy();
     client.dispose();
     vi.useRealTimers();

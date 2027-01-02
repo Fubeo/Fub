@@ -68,6 +68,22 @@ function mathClose(text: string, from: number): number {
   return -1;
 }
 
+/// La `]` che chiude la `[` a `from`, saltando le coppie dentro e il codice in
+/// riga; `-1` se manca.
+function closingBracket(text: string, from: number): number {
+  let depth = 0;
+  for (let at = from; at < text.length; at++) {
+    if (text[at] === "\\") at++;
+    else if (text[at] === "`") {
+      const length = runLength(text, at, "`");
+      const close = runAt(text, at + length, "`", length);
+      at = (close >= 0 ? close : at) + length - 1;
+    } else if (text[at] === "[") depth++;
+    else if (text[at] === "]" && --depth === 0) return at;
+  }
+  return -1;
+}
+
 const CLOSE: Record<Opener["key"], string> = { "*": "*", "_": "_", "~~": "~~", "~": "~", "^": "^" };
 
 function openerMarks(opener: Opener): PendingMark[] {
@@ -140,7 +156,8 @@ export function pendingMarks(text: string, column: number): PendingMark[] {
         at = end < 0 ? at + 2 : end + 2;
         continue;
       }
-      const middle = text.indexOf("](", at + 1);
+      const closer = closingBracket(text, at);
+      const middle = text[closer + 1] === "(" ? closer : -1;
       if (middle >= 0) {
         const end = text.indexOf(")", middle + 2);
         if (end >= 0) jumps.set(middle, end + 1);

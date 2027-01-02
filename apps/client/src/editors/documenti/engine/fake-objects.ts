@@ -94,14 +94,15 @@ export function createFakeObjects(text: string, charWidth: number, first: readon
       const main = indexOf(now, offs[0] ?? -1);
       if (main < 0) return failure("failed", "no object is selected");
       const number = (key: string): number | undefined => (typeof params[key] === "number" ? (params[key] as number) : undefined);
-      const each = (change: (object: Omit<DocObject, "pos">) => FakeObject): void => {
+      const places = list(now);
+      const each = (change: (object: Omit<DocObject, "pos">, place: DocObject) => FakeObject): void => {
         for (const off of offs) {
           const i = indexOf(now, off);
-          if (i >= 0) objects[i] = { ...objects[i]!, ...change(objects[i]!) };
+          if (i >= 0) objects[i] = { ...objects[i]!, ...change(objects[i]!, places[i]!) };
         }
       };
       const self = objects[main]!;
-      const shown = list(now)[main]!;
+      const shown = places[main]!;
       switch (command) {
         case "arrange.bounds": {
           const moved = params.x !== undefined || params.y !== undefined;
@@ -114,16 +115,16 @@ export function createFakeObjects(text: string, charWidth: number, first: readon
           break;
         }
         case "arrange.nudge":
-          if (self.wrap === "inline") return failure("failed", "the object is in line with the text");
+          if (offs.every((off) => objects[indexOf(now, off)]?.wrap === "inline")) return failure("disabled", "the object is in line with the text");
           each((o) => (o.wrap === "inline" ? {} : { x: o.x + (number("dx") ?? 0), y: o.y + (number("dy") ?? 0) }));
           break;
         case "arrange.wrap":
           if (typeof params.wrap !== "string") return failure("params", "a wrap is needed");
-          objects[main] = { ...self, x: shown.x, y: shown.y, wrap: params.wrap as DocWrap };
+          each((_, place) => ({ x: place.x, y: place.y, wrap: params.wrap as DocWrap }));
           break;
         case "arrange.bringForward":
         case "arrange.sendBackward":
-          objects[main] = { ...self, x: shown.x, y: shown.y, wrap: command === "arrange.bringForward" ? "inFrontOfText" : "behindText" };
+          each((_, place) => ({ x: place.x, y: place.y, wrap: command === "arrange.bringForward" ? "inFrontOfText" : "behindText" }));
           break;
         case "arrange.rotate":
           each((o) => ({ deg: (o.deg + (params.direction === "left" ? 270 : 90)) % 360 }));

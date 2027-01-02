@@ -64,18 +64,18 @@ const MAXIMUM = 80;
 /// peggio che non proporlo. Chi chiama disegna il gesto solo se qui esce una
 /// stringa.
 export function searchedName(text: string): string | null {
-  const clean = text
+  const written = text
     .replace(FORBIDDEN, " ")
     // Gli spazi si accorpano **dopo** la sostituzione, non prima: è la
     // sostituzione a crearne di nuovi, e `a / b` deve dare `a b` e non `a  b`.
     .replace(/\s+/g, " ")
-    .trim()
+    .trim();
+  // Si taglia per caratteri interi, e **prima** di togliere i punti in coda:
+  // anche il taglio può lasciarne uno.
+  const clean = [...written].slice(0, MAXIMUM).join("")
     // I punti in coda se ne vanno, e non è pedanteria da Windows: un nome che
     // finisce per punto, con l'estensione appesa, dà `nota..md`.
-    .replace(/\.+$/, "")
-    .trim()
-    .slice(0, MAXIMUM)
-    .trim();
+    .replace(/[\s.]+$/, "");
   // Un nome che comincia per punto è un file nascosto, e nessuno che cerchi
   // qualcosa sta chiedendo una nota che poi non vede nell'albero.
   return clean === "" || clean.startsWith(".") ? null : clean;

@@ -1060,3 +1060,206 @@ fn a_granted_plugin_cannot_invoke_a_host_command_through_run_command() {
     .expect("the shell reaches the host command");
     assert!(vault.root.join("cartella").is_dir());
 }
+
+/// L'«Annulla» di un avviso, premuto mentre un'altra operazione sta finendo:
+/// aspetta il suo turno e poi rifiuta, invece di disfare quella.
+#[test]
+fn undoing_from_a_notice_waits_for_the_operation_still_running() {
+    let vault = vault();
+    let (host, workspace) = open(&vault);
+    let create = |path: &str| {
+        host.invoke_user_command(
+            None,
+            "note.create",
+            serde_json::json!({ "name": path }),
+            InvokeMode::Apply,
+        )
+        .expect("the note is created")
+    };
+    let first = create("Prima").undo.expect("creating undoes").steps;
+
+    std::thread::scope(|scope| {
+        let turn = workspace.write_turn();
+        let undoing = scope.spawn(|| {
+            host.invoke_undo_of(
+                None,
+                &first,
+                fub_features::VAULT_UNDO,
+                serde_json::Value::Null,
+                InvokeMode::Apply,
+            )
+        });
+        let since = Instant::now();
+        while workspace.queued() == 0 {
+            assert!(since.elapsed() < TIMEOUT, "the undo never asked for a turn");
+            std::thread::yield_now();
+        }
+        create("Seconda");
+        drop(turn);
+        let refused = undoing.join().expect("the undo returns");
+        assert!(
+            matches!(refused, Err(PluginError::Conflict(_))),
+            "{refused:?}"
+        );
+    });
+    assert!(vault.root.join("Prima.md").exists());
+    assert!(vault.root.join("Seconda.md").exists());
+}
+
+/// Un trasferimento fermato dall'annullamento del job lo dice con la frase del
+/// job, nella lingua dell'app; quello fermato dal solo chiamante tiene il
+/// testo del filo, che è per chi ha alzato la bandiera.
+#[test]
+fn a_transfer_stopped_by_the_job_says_so_in_the_language_of_the_app() {
+    use std::sync::atomic::AtomicBool;
+    let vault = vault();
+    let (_host, workspace) = open(&vault);
+    let _network = waiting_network(&workspace);
+
+    for (language, expected) in [
+        ("it", "L'operazione è stata fermata."),
+        ("en", "The operation was stopped."),
+    ] {
+        for door in 0..3 {
+            let flag = Arc::new(AtomicBool::new(false));
+            let job = JobHost::new(workspace.clone(), CALLER)
+                .speaking(fub_abi::Locale {
+                    language: language.into(),
+                    ..fub_abi::Locale::default()
+                })
+                .cancelled_by(Arc::clone(&flag));
+            let raiser = raise_later(flag);
+            let error = every_door(&job, &AtomicBool::new(false), door).unwrap_err();
+            raiser.join().unwrap();
+            assert_eq!(error.message().as_literal(), Some(expected), "{door}");
+        }
+    }
+
+    let caller = Arc::new(AtomicBool::new(false));
+    let raiser = raise_later(Arc::clone(&caller));
+    let job = JobHost::new(workspace.clone(), CALLER);
+    let error = every_door(&job, &caller, 1).unwrap_err();
+    raiser.join().unwrap();
+    assert_eq!(error.message().as_literal(), Some("stopped"));
+}
+
+/// Un comando che si trova annullato a metà lettura.
+struct StoppedInside(Arc<std::sync::atomic::AtomicBool>);
+
+impl CommandProvider for StoppedInside {
+    fn commands(&self) -> Vec<CommandSpec> {
+        vec![CommandSpec::new(COMMAND, "Stopped command probe")
+            .with_scope(CommandScope::read_only())]
+    }
+
+    fn invoke(
+        &self,
+        _: &str,
+        _: serde_json::Value,
+        _: InvokeMode,
+        host: &mut dyn HostApi,
+    ) -> Result<CommandOutcome, PluginError> {
+        self.0.store(true, Ordering::Relaxed);
+        host.read_document(&DocId::new("Note 0.md"))?;
+        Ok(CommandOutcome::done())
+    }
+}
+
+/// Il comando di sola lettura annidato prende la lingua dell'app anche quando
+/// l'host che lo chiama non ne porta una.
+#[test]
+fn a_nested_read_stopped_halfway_says_so_in_the_language_of_the_app() {
+    for (language, expected) in [
+        ("it", "L'operazione è stata fermata."),
+        ("en", "The operation was stopped."),
+    ] {
+        let vault = vault();
+        let (host, workspace) = open(&vault);
+        host.publish_locale(fub_abi::Locale {
+            language: language.into(),
+            ..fub_abi::Locale::default()
+        });
+        let flag = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        register_command(&workspace, Box::new(StoppedInside(Arc::clone(&flag))));
+        let error = JobHost::new(workspace.clone(), CALLER)
+            .cancelled_by(flag)
+            .run_command(COMMAND, serde_json::Value::Null)
+            .unwrap_err();
+        assert_eq!(error.message().as_literal(), Some(expected));
+    }
+}
+
+/// Rifare l'indice di un vault che non si legge tutto.
+#[test]
+fn a_rebuild_that_cannot_read_the_vault_says_so_in_the_language_of_the_app() {
+    for (language, expected) in [
+        (
+            "it",
+            "L'indice non è stato rifatto: Fub non riesce a leggere un file o una cartella del \
+             vault. Controlla che si possa aprire e riprova. Dettaglio: ",
+        ),
+        (
+            "en",
+            "The index was not rebuilt: Fub cannot read a file or folder of the vault. Check \
+             that it can be opened and try again. Detail: ",
+        ),
+    ] {
+        let vault = vault();
+        let (host, _workspace) = open(&vault);
+        host.publish_locale(fub_abi::Locale {
+            language: language.into(),
+            ..fub_abi::Locale::default()
+        });
+        // Le regole di esclusione sono la prima cosa che la rilettura legge.
+        std::fs::create_dir(vault.root.join(".gitignore")).unwrap();
+        let error = host
+            .invoke_user_command(
+                None,
+                fub_kernel::maintenance::VAULT_REBUILD_INDEX,
+                serde_json::Value::Null,
+                InvokeMode::Apply,
+            )
+            .unwrap_err();
+        let text = error.message().as_literal().expect("una frase");
+        assert!(text.starts_with(expected), "{text}");
+    }
+}
+
+/// Sparita la cartella intera, la frase non manda a cercare un file: dice di
+/// rimetterla, e l'indice resta quello di prima.
+#[cfg(unix)]
+#[test]
+fn a_rebuild_without_the_vault_folder_says_that_it_is_gone() {
+    for (language, expected) in [
+        (
+            "it",
+            "L'indice non è stato rifatto: la cartella del vault non c'è più, quindi Fub ha \
+             tenuto quello che aveva. Rimetti la cartella al suo posto, poi chiudi e riapri il \
+             vault.",
+        ),
+        (
+            "en",
+            "The index was not rebuilt: the vault folder is no longer there, so Fub kept what \
+             it had. Put the folder back in its place, then close and reopen the vault.",
+        ),
+    ] {
+        let vault = vault();
+        let (host, workspace) = open(&vault);
+        host.publish_locale(fub_abi::Locale {
+            language: language.into(),
+            ..fub_abi::Locale::default()
+        });
+        let before = workspace.read().unwrap().documents().len();
+        std::fs::remove_dir_all(&vault.root).unwrap();
+        let error = host
+            .invoke_user_command(
+                None,
+                fub_kernel::maintenance::VAULT_REBUILD_INDEX,
+                serde_json::Value::Null,
+                InvokeMode::Apply,
+            )
+            .unwrap_err();
+        assert_eq!(error.message().as_literal(), Some(expected));
+        assert_eq!(workspace.read().unwrap().documents().len(), before);
+    }
+}

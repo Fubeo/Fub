@@ -3,7 +3,7 @@
   "sha256": "c72ad55224f314f336eb42ca2fc6c4ab7ac7686f3e3b6e55879809116bf16e6b",
   "open": {
     "readonly": null,
-    "projection": "211560a818916220a0f7722f18f184e7353eb824220b82f8be90d851e57ebbc1",
+    "projection": "4ec8b65731c7aa3271c867ee155604b30c223995975fc61b594266ee45967e35",
     "blocks": 8,
     "comments": 0
   },
@@ -29,16 +29,23 @@
   },
   "export": {
     "html": [
-      "la copia HTML non porta: 1 nota a piè di pagina, 1 intestazione o piè di pagina, 1 campo"
+      "headers and footers missing from the HTML copy: 1 of 1",
+      "fields missing from the HTML copy: 1 of 1"
     ],
     "txt": [
-      "la copia Testo semplice non porta: 2 titoli, 2 voci d'elenco, 1 tabella, 37 caratteri in grassetto, 1 nota a piè di pagina, 1 intestazione o piè di pagina, 1 campo"
+      "headings that are no longer headings in the TXT copy: 2 of 2",
+      "list items that are no longer in a list in the TXT copy: 2 of 2",
+      "tables that are no longer tables in the TXT copy: 1 of 1",
+      "headers and footers missing from the TXT copy: 1 of 1",
+      "fields missing from the TXT copy: 1 of 1"
     ],
     "latex": [
-      "la copia LaTeX non porta: 37 caratteri in grassetto, 1 nota a piè di pagina, 1 intestazione o piè di pagina, 1 campo"
+      "headers and footers missing from the LaTeX copy: 1 of 1",
+      "fields missing from the LaTeX copy: 1 of 1"
     ],
     "rtf": [
-      "la copia RTF non porta: 15 caratteri in grassetto su 37, 1 intestazione o piè di pagina, 1 campo"
+      "headers and footers missing from the RTF copy: 1 of 1",
+      "fields missing from the RTF copy: 1 of 1"
     ],
     "odt": [],
     "wordxml": []

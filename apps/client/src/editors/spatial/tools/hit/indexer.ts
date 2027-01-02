@@ -12,9 +12,8 @@ import {
   type ElementPart,
   type LeafNode,
 } from "../../scene/model";
-import type { Elem } from "../../scene/serialize";
 import { reference } from "../../scene/values";
-import type { PaintAttr, PaintBuilder, PaintNode, PaintResource, PaintShape } from "../../painter/paint";
+import type { PaintAttr, PaintBuilder, PaintNode, PaintResource, PaintScene, PaintShape } from "../../painter/paint";
 import { Clip, needsBox, Region, sameMatrix, scaleOf, transformedBounds, type ClipLook } from "../clips";
 import {
   type Holder,
@@ -22,6 +21,7 @@ import {
   type LayerInfo,
   MAX_INSTANCE_PARTS,
   MAX_SYMBOL_DEPTH,
+  type OriginalBox,
   type Part,
   type ShapeCache,
   type Style,
@@ -30,13 +30,12 @@ import {
 } from "./base";
 import { ForeignShapes } from "./foreign";
 import { fixed, includeInflated, includeSeen } from "./geometry";
+import { bodyOf } from "../body-pieces";
 import { childLoop, defsChild, hasLink, Lookup, pickable, push, symbolPath } from "./lookup";
 import { SceneIndex } from "./scene-index";
 import {
   attr,
   clipLook,
-  elemBounds,
-  elemSegments,
   hidden,
   MARKED,
   MARKER_PROPERTIES,
@@ -136,7 +135,13 @@ export class SceneIndexer {
   /// cambia il contenuto.
   private symbolInfos = new WeakMap<PaintNode, SymbolInfo>();
   /// Il riquadro degli originali delle copie, per nodo dipinto.
-  private originalBoxes = new WeakMap<PaintNode, Bounds | null>();
+  private originalBoxes = new WeakMap<PaintNode | ElementPart, OriginalBox>();
+  /// Gli originali che nella scena `emptyIn` non danno forme (`parts`) o non
+  /// hanno geometria (`shapes`), con la profondità a cui si è visto: annidati
+  /// a coppie, attraversarli ogni volta raddoppierebbe le visite a ogni
+  /// livello.
+  private readonly empty = { parts: new Map<ElementPart, number>(), shapes: new Map<ElementPart, number>() };
+  private emptyIn: PaintScene | null = null;
   /// Gli oggetti già misurati che dipendono soltanto dal loro elemento e da
   /// dove stanno: dopo un tratto, l'indice nuovo misura di nuovo solo ciò
   /// che è cambiato.
@@ -146,6 +151,8 @@ export class SceneIndexer {
   private layerKept = new WeakMap<ContainerNode, KeptLayer>();
   /// Quanti simboli si stanno attraversando, uno dentro l'altro.
   private depth = 0;
+  /// Se misurando si è lasciato fuori un simbolo troppo annidato.
+  private cut = false;
   /// Mentre si misura un simbolo, quelli che il suo contenuto usa.
   private reached: Map<ContainerNode, PaintNode | undefined> | null = null;
   private readonly foreign: ForeignShapes;
@@ -297,26 +304,6 @@ export class SceneIndexer {
     return parts.length === 0 ? null : new ForeignBlock(path, parts, leaf);
   }
 
-  /// Il riquadro nella scena di `elem`, la forma che uno strumento scrive al
-  /// posto di `leaf`, come [`elemBounds`], con le punte che nomina, lette
-  /// fra le risorse del documento di `leaf`: come lo avrà la forma scritta.
-  writtenBounds(elem: Elem, matrix: Matrix, leaf: LeafNode): Bounds | null {
-    const bounds = elemBounds(elem, matrix);
-    const attrs: PaintAttr[] = Object.entries(elem.attrs);
-    if (bounds === null || !MARKED.has(elem.tag) || MARKER_PROPERTIES.every(([, name]) => attr(attrs, name) === undefined)) return bounds;
-    const style = styleOf(INITIAL, attrs);
-    const host: Part = { leaf, segments: elemSegments(elem, attrs, style), matrix, frameMatrix: matrix, fill: false, radius: 0, cache: null, flat: null, host: null, regions: null, via: null };
-    const tips: Part[] = [];
-    this.tips(host, attrs, style, tips);
-    const out = new BoundsBuilder();
-    includeInflated(out, bounds, 0);
-    for (const part of tips) {
-      const local = transformedBounds(part.segments, part.matrix);
-      if (local !== null) includeInflated(out, local, part.radius * scaleOf(part.matrix));
-    }
-    return out.finish();
-  }
-
   /// Vero se dentro `container`, un gruppo, un collegamento o un simbolo di
   /// `model`, si sceglie: se sta nel documento, e né lui né chi lo contiene
   /// è bloccato o nascosto. In un simbolo si entra soltanto da un'istanza di
@@ -337,6 +324,10 @@ export class SceneIndexer {
   links(model: DocumentModel): Unit[] {
     const units: Unit[] = [];
     const linked = new Map<ContainerNode, boolean>();
+    const shown = (node: ElementPart): boolean => {
+      const attrs = this.attrsOf(node);
+      return attrs !== null && !hidden(attrs);
+    };
     let depth = 0;
     const visit = (node: ElementPart, path: number[], layer: string | null, parent: Matrix, style: Style, clips: readonly Clip[] | null): void => {
       if (node.details === null || units.length >= MAX_INSTANCE_PARTS) return;
@@ -345,7 +336,7 @@ export class SceneIndexer {
         return;
       }
       const symbol = node.details.role === "instance" ? this.symbolNode(node, node.details.symbol!) : null;
-      if (node.kind !== "container" && (symbol === null || depth >= MAX_SYMBOL_DEPTH || !hasLink(symbol, linked))) return;
+      if (node.kind !== "container" && (symbol === null || depth >= MAX_SYMBOL_DEPTH || !hasLink(symbol, linked, shown))) return;
       const attrs = this.attrsOf(node);
       if (attrs === null || hidden(attrs)) return;
       const matrix = compose(parent, transformOf(attrs));
@@ -731,8 +722,11 @@ export class SceneIndexer {
   /// [`MAX_INSTANCE_PARTS`] forme nell'oggetto, il riquadro del simbolo.
   private instance(leaf: LeafNode, matrix: Matrix, frame: Matrix, style: Style, regions: readonly Region[] | null, out: Part[], via: Via): void {
     const symbol = this.symbolNode(leaf, leaf.details!.symbol!);
-    if (symbol === null || this.depth >= MAX_SYMBOL_DEPTH) return;
+    if (symbol === null || this.tooDeep()) return;
     const info = this.symbolInfo(symbol, style);
+    // Un simbolo senza forme non si attraversa: annidati a coppie, quelli
+    // vuoti raddoppierebbero le visite a ogni livello senza riempire `out`.
+    if (info.parts === 0) return;
     if (out.length + info.parts > MAX_INSTANCE_PARTS) {
       const box = info.box;
       if (box === null) return;
@@ -761,8 +755,11 @@ export class SceneIndexer {
     const at = compose(matrix, own);
     const atFrame = compose(frame, own);
     const below = this.regionsBelow(original!, attrs, at, atFrame, inner, regions);
+    if (this.isEmpty("parts", original!)) return;
     if (out.length < MAX_INSTANCE_PARTS) {
+      const before = out.length;
       this.collect(original!, at, atFrame, inner, below, out, via);
+      if (out.length === before) this.empty.parts.set(original!, this.depth);
       return;
     }
     const box = this.originalBox(original!, inner);
@@ -776,11 +773,51 @@ export class SceneIndexer {
   /// che lo chiede: conta soltanto per i testi.
   private originalBox(node: ElementPart, style: Style): Bounds | null {
     const [paint] = this.builder.paintsOf(node);
-    const known = paint === undefined ? undefined : this.originalBoxes.get(paint);
-    if (known !== undefined) return known;
-    const box = this.objectBox(node, style);
-    if (paint !== undefined) this.originalBoxes.set(paint, box);
+    const known = this.originalBoxes.get(paint ?? node);
+    if (known !== undefined && (known.scene === null || known.scene === this.builder.built) && this.holds(known.cutAt)) return known.box;
+    const { value: box, cutAt } = this.measured(() => this.objectBox(node, style));
+    // Il gruppo dipinto cambia col contenuto; l'elemento da solo no.
+    this.originalBoxes.set(paint ?? node, { box, scene: paint === undefined ? this.builder.built : null, cutAt });
     return box;
+  }
+
+  /// Vero se qui un simbolo è troppo annidato per attraversarlo; chi sta
+  /// misurando saprà che la sua misura non è intera.
+  private tooDeep(): boolean {
+    if (this.depth < MAX_SYMBOL_DEPTH) return false;
+    this.cut = true;
+    return true;
+  }
+
+  /// Vero se una misura presa con `cutAt` vale anche qui. Una non intera
+  /// presa più in alto dà più di quanto qui si vede, mai di meno.
+  private holds(cutAt: number | null): boolean {
+    if (cutAt === null) return true;
+    if (this.depth < cutAt) return false;
+    this.cut = true;
+    return true;
+  }
+
+  /// Ciò che dà `measure`, e a quale profondità si è misurato se qualcosa è
+  /// rimasto fuori.
+  private measured<T>(measure: () => T): { readonly value: T; readonly cutAt: number | null } {
+    const outer = this.cut;
+    this.cut = false;
+    const value = measure();
+    const cutAt = this.cut ? this.depth : null;
+    this.cut ||= outer;
+    return { value, cutAt };
+  }
+
+  /// Vero se in questa scena si è già visto che l'originale `node` è vuoto.
+  private isEmpty(of: "parts" | "shapes", node: ElementPart): boolean {
+    if (this.emptyIn !== this.builder.built) {
+      this.empty.parts.clear();
+      this.empty.shapes.clear();
+      this.emptyIn = this.builder.built;
+    }
+    const seen = this.empty[of].get(node);
+    return seen !== undefined && this.depth >= seen;
   }
 
   /// Quante forme dà il contenuto di `symbol`, a cascata, e il riquadro
@@ -791,28 +828,31 @@ export class SceneIndexer {
     const [paint] = this.builder.paintsOf(symbol);
     const outer = this.reached;
     const known = paint === undefined ? undefined : this.symbolInfos.get(paint);
-    if (known !== undefined && (known.scene === null || known.scene === this.builder.built) && [...known.uses].every(([node, group]) => this.builder.paintsOf(node)[0] === group)) {
+    if (known !== undefined && (known.scene === null || known.scene === this.builder.built) && [...known.uses].every(([node, group]) => this.builder.paintsOf(node)[0] === group) && this.holds(known.cutAt)) {
       if (outer !== null) for (const [node, group] of known.uses) outer.set(node, group);
       outer?.set(symbol, paint);
       return known;
     }
-    const parts: Part[] = [];
     const uses = new Map<ContainerNode, PaintNode | undefined>();
-    this.reached = uses;
-    this.depth++;
-    try {
-      this.children(symbol, IDENTITY, IDENTITY, style, null, parts, null);
-    } finally {
-      this.depth--;
-      this.reached = outer;
-    }
+    const { value: parts, cutAt } = this.measured(() => {
+      const found: Part[] = [];
+      this.reached = uses;
+      this.depth++;
+      try {
+        this.children(symbol, IDENTITY, IDENTITY, style, null, found, null);
+      } finally {
+        this.depth--;
+        this.reached = outer;
+      }
+      return found;
+    });
     const box = new BoundsBuilder();
     for (const part of parts) {
       if (part.host !== null) continue;
       const bounds = transformedBounds(part.segments, part.matrix);
       if (bounds !== null) includeInflated(box, bounds, 0);
     }
-    const info: SymbolInfo = { parts: parts.length, box: box.finish(), uses, scene: this.builder.drawsLive(symbol) ? null : this.builder.built };
+    const info: SymbolInfo = { parts: parts.length, box: box.finish(), uses, scene: this.builder.drawsLive(symbol) ? null : this.builder.built, cutAt };
     if (paint !== undefined) this.symbolInfos.set(paint, info);
     if (outer !== null) for (const [node, group] of uses) outer.set(node, group);
     outer?.set(symbol, paint);
@@ -877,36 +917,54 @@ export class SceneIndexer {
   /// quello che trasmette ai figli. `null` se non disegna niente.
   private objectBox(node: ElementPart, style: Style): Bounds | null {
     const out = new BoundsBuilder();
-    this.addGeometry(node, IDENTITY, style, out);
+    this.addGeometry(node, IDENTITY, style, out, { shapes: 0 });
     return out.finish();
   }
 
-  private addGeometry(node: ElementPart, matrix: Matrix, style: Style, out: BoundsBuilder): void {
+  /// `count` conta le forme misurate: oltre [`MAX_INSTANCE_PARTS`], di una
+  /// copia basta il riquadro del suo originale.
+  private addGeometry(node: ElementPart, matrix: Matrix, style: Style, out: BoundsBuilder, count: { shapes: number }): void {
     if (node.kind === "leaf") {
       if (node.details!.role === "instance") {
         // Il riquadro del simbolo, che si misura una volta.
         const symbol = this.symbolNode(node, node.details!.symbol!);
-        const box = symbol === null || this.depth >= MAX_SYMBOL_DEPTH ? null : this.symbolInfo(symbol, style).box;
-        if (box !== null) out.path(rectPath(box.min[0], box.min[1], box.max[0] - box.min[0], box.max[1] - box.min[1], 0, 0), matrix);
+        const box = symbol === null || this.tooDeep() ? null : this.symbolInfo(symbol, style).box;
+        if (box === null) return;
+        count.shapes++;
+        out.path(rectPath(box.min[0], box.min[1], box.max[0] - box.min[0], box.max[1] - box.min[1], 0, 0), matrix);
         return;
       }
       if (node.details!.role === "copy") {
         const original = originalOf(node);
         const attrs = original === null ? null : this.attrsOf(original);
-        if (attrs !== null && !hidden(attrs)) this.addGeometry(original!, compose(matrix, transformOf(attrs)), styleOf(style, attrs), out);
+        if (attrs === null || hidden(attrs) || this.isEmpty("shapes", original!)) return;
+        const at = compose(matrix, transformOf(attrs));
+        const inner = styleOf(style, attrs);
+        if (count.shapes < MAX_INSTANCE_PARTS) {
+          const before = count.shapes;
+          this.addGeometry(original!, at, inner, out, count);
+          if (count.shapes === before) this.empty.shapes.set(original!, this.depth);
+          return;
+        }
+        const box = this.originalBox(original!, inner);
+        if (box !== null) out.path(rectPath(box.min[0], box.min[1], box.max[0] - box.min[0], box.max[1] - box.min[1], 0, 0), at);
         return;
       }
+      count.shapes++;
       out.path(this.part(node, this.builder.shape(node)!, matrix, matrix, style, null).segments, matrix);
       return;
     }
     childLoop(node, (child) => {
       if (child.kind === "leaf" && child.details === null) {
-        for (const shape of this.foreign.shapes(child, style)) out.path(shape.segments, compose(matrix, shape.matrix));
+        for (const shape of this.foreign.shapes(child, style)) {
+          count.shapes++;
+          out.path(shape.segments, compose(matrix, shape.matrix));
+        }
         return;
       }
       const attrs = this.attrsOf(child);
       if (attrs === null || hidden(attrs)) return;
-      this.addGeometry(child, compose(matrix, transformOf(attrs)), styleOf(style, attrs), out);
+      this.addGeometry(child, compose(matrix, transformOf(attrs)), styleOf(style, attrs), out, count);
     });
   }
 
@@ -983,7 +1041,8 @@ export class SceneIndexer {
 
   /// La risorsa viva di id `id` nel documento di `from`; `null` se non c'è.
   private liveResource(from: ElementPart, id: string): PaintResource | null {
-    const node = this.holder === null ? this.resourceNode(from, id) : this.holder(id);
+    // Un pezzo di un gruppo riscritto usa le risorse del gruppo.
+    const node = bodyOf(from)?.resources.get(id) ?? (this.holder === null ? this.resourceNode(from, id) : this.holder(id));
     if (node === null || node.kind !== "leaf" || node.details?.role !== "resource") return null;
     return this.builder.resource(node);
   }
@@ -1006,9 +1065,8 @@ export class SceneIndexer {
   private textTrack(leaf: LeafNode): Track | null {
     const id = leaf.details?.textPath;
     if (id === undefined) return null;
-    const child = this.resourceNode(leaf, id);
-    if (child === null) return null;
-    const resource = this.builder.resource(child);
+    const resource = this.liveResource(leaf, id);
+    if (resource === null) return null;
     let track = this.tracks.get(resource);
     if (track === undefined) {
       const d = resource.attrs.find(([name]) => name === "d")?.[1];
@@ -1101,7 +1159,8 @@ function equalStyle(a: Style, b: Style): boolean {
       && a.anchor === b.anchor
       && a.family === b.family
       && a.weight === b.weight
-      && a.color === b.color)
+      && a.color === b.color
+      && a.evenodd === b.evenodd)
   );
 }
 

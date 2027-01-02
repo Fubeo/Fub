@@ -704,3 +704,32 @@ fn le_impostazioni_parlano_italiano_e_inglese() {
     let en = said(&specs[1].description, "en");
     assert!(en.contains("Two fingers always zoom."), "{en}");
 }
+
+/// Una lavagna che non si apre dice dove guardare, non la prosa del nucleo.
+#[test]
+fn a_whiteboard_that_does_not_open_says_why_in_words() {
+    use crate::refusal::tests::{plain, speaking};
+    let error = refusal(CANVAS_READ, json!({ "doc": "Rotta.canvas" }));
+    let limit = CanvasError::Limit {
+        what: "nodes",
+        limit: 10,
+    };
+    let limit = opening(&DocId::new("Grande.canvas"), &limit);
+    let invalid = CanvasError::Invalid("node id must be non-empty".into());
+    let invalid = opening(&DocId::new("Strana.canvas"), &invalid);
+    for (language, expected) in [
+        (
+            "it",
+            ["alla riga 1, colonna", "dividila", "Correggi il file"],
+        ),
+        ("en", ["at line 1, column", "split it", "Fix the file"]),
+    ] {
+        let host = speaking(language);
+        for (error, expected) in [&error, &limit, &invalid].into_iter().zip(expected) {
+            let text = plain(&host, &catalog(), error.message());
+            assert!(text.contains(expected), "{text}");
+            assert!(!text.contains("canvas JSON"), "{text}");
+            assert!(!text.contains("limit") && !text.contains("must"), "{text}");
+        }
+    }
+}

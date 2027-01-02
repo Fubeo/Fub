@@ -11,11 +11,12 @@ import { ChangeSet, EditorSelection, type EditorState, type Extension, type Line
 import type { Tree } from "@lezer/common";
 import { Decoration, type DecorationSet, EditorView } from "@codemirror/view";
 import { liveReveal } from "../../live-reveal";
+import { belowTitle } from "./blocks/header-guard";
 import { frontmatterRange } from "./render";
 import { containerMath, isMathContainer } from "./render-inline";
+import { ANCHOR_CHAR, LONE_ID_LINE } from "../../../core/section-anchor";
 
-const AT_END = /[ \t]\^[A-Za-z0-9-]+[ \t]*$/;
-const LONE = /^\^[A-Za-z0-9-]+[ \t]*$/;
+const AT_END = new RegExp(`[ \\t]\\^${ANCHOR_CHAR}+[ \\t]*$`, "u");
 const SKIP = new Set(["FencedCode", "CodeBlock", "InlineCode", "HTMLBlock", "CommentBlock", "HTMLTag", "Comment"]);
 
 const hiddenSign = Decoration.replace({});
@@ -41,7 +42,7 @@ function inOpaque(state: EditorState, pos: number, tree: Tree): boolean {
 
 /// Una riga che può portare un id, a guardare soltanto il suo testo.
 function candidate(text: string): boolean {
-  return text.includes("^") && (LONE.test(text) || AT_END.test(text));
+  return text.includes("^") && (LONE_ID_LINE.test(text) || AT_END.test(text));
 }
 
 /// Gli inizi delle righe candidate fra `from` e `to`, comprese.
@@ -55,6 +56,13 @@ function scan(state: EditorState, from: number, to: number): number[] {
   return out;
 }
 
+/// Il paragrafo che comincia con `line` ha altre righe.
+function continues(state: EditorState, line: Line): boolean {
+  if (line.number === state.doc.lines || !state.doc.line(line.number + 1).text.trim()) return false;
+  const node = syntaxTree(state).topNode.childAfter(line.from);
+  return node?.name === "Paragraph" && node.from <= line.from && node.to > line.to;
+}
+
 /// L'indirizzo della riga `n`: con lo spazio che lo stacca dal testo, o con la
 /// riga vuota sopra. `null` se non ne ha uno.
 function idOn(state: EditorState, n: number, yaml: number): (Span & { readonly at: number; readonly lone: boolean }) | null {
@@ -62,8 +70,9 @@ function idOn(state: EditorState, n: number, yaml: number): (Span & { readonly a
   const line = doc.line(n);
   if (line.from < yaml || !candidate(line.text)) return null;
   const at = line.from + line.text.lastIndexOf("^");
-  // Sotto un altro indirizzo non c'è un blocco: è testo.
-  if (LONE.test(line.text) && n > 2 && !doc.line(n - 1).text.trim() && doc.line(n - 2).text.trim() && !LONE.test(doc.line(n - 2).text)) {
+  // Sotto un altro indirizzo non c'è un blocco: è testo. E lo è la prima riga di
+  // un paragrafo che continua.
+  if (LONE_ID_LINE.test(line.text) && n > 2 && !continues(state, line) && !doc.line(n - 1).text.trim() && doc.line(n - 2).text.trim() && !LONE_ID_LINE.test(doc.line(n - 2).text)) {
     return inOpaque(state, at, syntaxTree(state)) ? null : { from: doc.line(n - 1).from, to: line.to, at, lone: true };
   }
   return AT_END.test(line.text) && !inOpaque(state, at, syntaxTree(state)) ? { from: at - 1, to: line.to, at, lone: false } : null;
@@ -191,7 +200,7 @@ export function textEnd(line: Line): number {
 }
 
 /// La riga è l'indirizzo del blocco sopra: un comando di riga la salta.
-export const isAddressLine = (text: string): boolean => LONE.test(text);
+export const isAddressLine = (text: string): boolean => LONE_ID_LINE.test(text);
 
 /// Il testo di `from..to` per farne una copia: senza gli indirizzi, che restano
 /// ai blocchi copiati. `place` porta una posizione di lì nella copia.
@@ -218,8 +227,11 @@ export function besideAddress<T extends Target>(command: (target: T) => boolean)
     const before = (id: Span) => (state.doc.lineAt(id.from).from === id.from ? Math.max(0, id.from - 1) : id.from);
     const { main } = state.selection;
     const alone = main.empty && state.selection.ranges.length === 1 ? after(main.head) : undefined;
-    if (alone && before(alone) < alone.from) {
-      const below = { changes: { from: alone.to, insert: state.lineBreak.repeat(2) }, selection: { anchor: alone.to + 2 }, userEvent: "input" };
+    const below = belowTitle(state)
+      ?? (alone && before(alone) < alone.from
+        ? { changes: { from: alone.to, insert: state.lineBreak.repeat(2) }, selection: { anchor: alone.to + 2 }, userEvent: "input" }
+        : null);
+    if (below?.changes) {
       let next: Transaction | null = null;
       command({ ...target, state: state.update({ ...below, filter: false }).state, dispatch: (tr: Transaction) => { next = tr; } });
       const { changes, newSelection: selection, effects } = (next ?? {}) as Partial<Transaction>;
@@ -236,8 +248,8 @@ export function besideAddress<T extends Target>(command: (target: T) => boolean)
       return range.anchor <= range.head ? EditorSelection.range(from, Math.max(from, to)) : EditorSelection.range(Math.max(from, to), from);
     });
     const selection = EditorSelection.create(ranges, state.selection.mainIndex);
-    if (selection.eq(state.selection)) return command(target);
-    const moved = state.update({ selection });
+    if (!below && selection.eq(state.selection)) return command(target);
+    const moved = state.update(below ?? { selection });
     target.dispatch(moved);
     // Una vista è già avanti; chi raccoglie la transazione parte da qui.
     return command(target.state === state ? { ...target, state: moved.state, dispatch: (tr: Transaction) => target.dispatch(tr) } : target);

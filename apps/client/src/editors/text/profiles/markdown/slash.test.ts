@@ -42,9 +42,9 @@ describe("dove si apre il «/» nel testo", () => {
 
 describe("i completamenti che una voce riapre", () => {
   it("il tipo di un callout, fra `[!` e `]`", () => {
-    expect(calloutTypeContext("> [!", "]")).toEqual({ from: 4, query: "" });
-    expect(calloutTypeContext("> [!war", "]")).toEqual({ from: 4, query: "war" });
-    expect(calloutTypeContext("Testo [!", "]")).toBeNull();
+    expect(calloutTypeContext("> [!")).toEqual({ from: 4, query: "" });
+    expect(calloutTypeContext("> [!war")).toEqual({ from: 4, query: "war" });
+    expect(calloutTypeContext("Testo [!")).toBeNull();
   });
 
   it("il linguaggio sulla riga d'apertura di un recinto, con niente dopo", () => {

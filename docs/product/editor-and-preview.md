@@ -54,8 +54,8 @@ interfaccia hanno caratteri propri; corpo, interlinea e misura sono preferenze.
 
 L'editor testuale supporta folding, selezioni multiple e rettangolari,
 indentazione, liste intelligenti, matching e chiusura delle parentesi. L'incolla
-da HTML passa dal sanitizzatore e diventa Markdown, tabelle, barrato ed elenchi
-di attività GFM compresi; testo semplice e Markdown dichiarato restano input
+da HTML passa dal sanitizzatore e diventa Markdown, anche da Google Docs, Word e VS Code: formati, elenchi coi livelli, attività,
+tabelle, codice con rientri e lingua, formule col loro TeX; le immagini remote restano il loro indirizzo; testo semplice e Markdown dichiarato restano input
 autorevole, e ciò che viene da una nota di Fub torna com'era, link interni compresi. Copiare
 o tagliare aggiunge l'HTML della selezione, senza link interni. Un allegato incollato o trascinato si incorpora se la lettura lo sa
 mostrare (immagini, audio, video, PDF), altrimenti diventa un link col suo nome;
@@ -75,7 +75,7 @@ Sorgente e Scrittura caricano la colorazione del linguaggio quando serve, senza
 caricare tutti i parser all'avvio.
 
 In Scrittura i recinti non si vedono: c'è una testata con la lingua (un menu con
-filtro, che riscrive soltanto l'info string), «A capo» (della vista, non del
+filtro; ciò che segue la lingua nel recinto resta), «A capo» (della vista, non del
 file) e «Copia». ↑ e ↓ escono dal blocco, Backspace lo toglie se è vuoto; con
 `elemento` i recinti tornano col cursore nel blocco, con `riga` restano.
 
@@ -139,10 +139,9 @@ di espansione e dimensione mostra un errore leggibile e conserva il testo.
 La resa condivisa supporta task, highlight, callout annidati e ripiegabili, wikilink con alias,
 heading e block id, tabelle, note a piè di pagina etichettate e inline. Nelle immagini Markdown il
 suffisso dell'alt `|larghezza` o `|larghezzaxaltezza` è una dimensione, non testo alternativo. I
-commenti `%%…%%` restano nel file, non nella resa; in Scrittura si vedono, attenuati, col cursore dentro o al bordo (con `mai` e `riga`, sulla sua riga). Dei
+[commenti `%%…%%`](../reference/note-conventions.md#i-commenti-), con tutto ciò che hanno dentro, restano nel file, non nella resa; in Scrittura si vedono, attenuati, col cursore dentro o al bordo (con `mai` e `riga`, sulla sua riga). Dei
 [commenti con la discussione](../reference/note-conventions.md) la resa mostra il passo, non i messaggi.
-Evidenziati e commenti non attraversano link, wikilink, tag, codice, enfasi,
-formule o note in riga; una nota attraversata si perde.
+Gli evidenziati non attraversano link, wikilink, tag, codice, enfasi, formule o note in riga; una nota attraversata si perde.
 
 `editor.live-reveal` dice quanto si vede dei segni. Con `elemento`, il predefinito,
 tornano a vista quelli dell'elemento del cursore, attenuati, e con `riga` quelli di
@@ -150,9 +149,10 @@ tutta la riga ([I segni al cursore](editor-writing.md#i-segni-al-cursore)). Con 
 `^…^`, `~…~`, `#` e `>` non si vedono col cursore dentro: la barra dice gli stili
 premuti, il cursore si ferma due volte al bordo, Backspace cancella oltre i segni o il
 prefisso. Un link ha una pastiglia col dominio: Mod-k o un clic aprono il riquadro del link;
-col cursore dentro `](…)`, mentre si scrive l'indirizzo a mano, resta sorgente. I gesti di formato, come in Word, a metà di una parola la formattano tutta, al bordo
+col cursore dentro `](…)`, mentre si scrive l'indirizzo a mano, resta sorgente. I gesti di formato, come in Word, a metà di una parola la formattano tutta (un wikilink, un tag, un codice o una formula attorno, mai dentro), al bordo
 aprono una coppia nascosta che sparisce se il cursore esce o con Esc prima di scrivere,
-in un elemento lo tolgono e alla fine ne escono. Segni che non reggono (`^a b^`) passano al tag gemello (`<sup>`);
+in un elemento lo tolgono e alla fine ne escono. Formato e colore prendono intero un collegamento, un indirizzo, un tag, un rimando, una formula in riga o del codice toccati a metà (del testo di un link solo quello scelto), e lasciano
+com'è un'immagine, un embed o una formula grande soli nella riga, le proprietà e i blocchi di codice. Segni che non reggono (`^a b^`) passano al tag gemello (`<sup>`);
 un taglio a metà elemento ne tiene i segni, e lo spazio chiude apice e pedice (Backspace lo annulla). Queste correzioni valgono solo con `mai`: a vista, i segni li
 cambia chi scrive. `~x~` è pedice (ADR 0228); un rimando `[^nota]` definito è un apice e la
 definizione ha un ↩. La guida (`editor.live-guide`) dà lo stile al testo dopo un segno
@@ -188,7 +188,7 @@ si cerca per nome. I byte arrivano dal protocollo `fub-asset`
 un lease chiuso quando la resa si smonta; un riferimento che non si risolve
 resta marcato come non risolto. In `![[file|120]]` e `![[file|200x100]]` il
 suffisso è una dimensione. Audio e video diventano un player, un PDF un link
-al visualizzatore; un media incorporato non ha la cornice delle trasclusioni.
+al visualizzatore, con la figura della prima pagina se ce n'è già l'anteprima; un media incorporato non ha la cornice delle trasclusioni.
 
 Un clic su un'immagine del vault in Lettura apre la lightbox, una finestra
 modale su fondo scuro: rotella, pizzico, `+` e `−` ingrandiscono, `0` adatta,
@@ -213,7 +213,7 @@ riquadro col TeX e l'anteprima. Con `elemento`, di serie, torna la sorgente, con
 la resa accanto e «Modifica» per il campo visuale. L'ID di blocco finale è nascosto.
 
 La vista Struttura può spostare una sezione fra fratelli adiacenti con una
-singola modifica protetta dalla revisione osservata. La vista Note a piè di
+singola modifica protetta dalla revisione osservata; se intanto la nota è cambiata, o la sezione sta in una citazione o in un elenco, non sposta niente e dice perché. Le righe vuote fra le due sezioni e in fondo restano dov'erano; un titolo sottolineato (`===`) ne ha sempre una sopra, e un blocco di codice lasciato aperto si chiude, così i titoli restano titoli. La vista Note a piè di
 pagina raggruppa riferimenti, definizioni, note nel testo e orfani; ogni voce
 mantiene lo span UTF-8 usato per rivelare la sorgente.
 
@@ -247,10 +247,10 @@ dell'altro. Il pannello collega e scollega le superfici visibili, ma non
 coordina il buffer, il salvataggio o il fan-out delle modifiche.
 
 Una nota che va a capo tutta CRLF (scritta su Windows, per esempio) resta
-tutta CRLF: l'editor la apre con quel separatore, e ogni a capo che scrive
-(Invio, le azioni della barra e del «/», le proprietà, la griglia delle
-tabelle, il completamento, l'incolla, il trascinamento, Vim) prende quello
-della nota. Una nota già mista si normalizza a LF, com'è sempre stato. Chi
+tutta CRLF: ogni a capo che l'editor scrive (Invio, barra, «/», proprietà,
+tabelle, completamento, incolla, trascinamento, Vim) prende quello della nota.
+Una nota già mista si normalizza a LF quando la si modifica; fino ad allora le
+posizioni date ai comandi si contano sul testo del file (`sourceText`). Chi
 compone un inserimento lo fa con `"\n"`, e un filtro sulle transazioni porta
 ogni a capo nudo al separatore della nota (`editors/text/line-breaks.ts`);
 Vim legge le righe unite da `"\n"` (`editors/text/vim-lines.ts`).

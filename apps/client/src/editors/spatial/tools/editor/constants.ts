@@ -94,12 +94,13 @@ export const UNITS_NOW: Readonly<Record<LengthUnit, DrawKey>> = {
   pt: "draw.units.now.pt",
 };
 
-/// Le voci dell'ordine, dalla cima al fondo, con le loro scorciatoie.
-export const ORDERS: ReadonlyArray<{ readonly order: Order; readonly label: DrawKey; readonly binding: string }> = [
-  { order: "front", label: "draw.order.front", binding: "Mod-Shift-]" },
-  { order: "forward", label: "draw.order.forward", binding: "Mod-]" },
-  { order: "backward", label: "draw.order.backward", binding: "Mod-[" },
-  { order: "back", label: "draw.order.back", binding: "Mod-Shift-[" },
+/// Le voci dell'ordine, dalla cima al fondo, con le loro scorciatoie e il comando
+/// del motore che fa lo stesso.
+export const ORDERS: ReadonlyArray<{ readonly order: Order; readonly label: DrawKey; readonly binding: string; readonly engine: string }> = [
+  { order: "front", label: "draw.order.front", binding: "Mod-Shift-]", engine: "object.arrange.bringToFront" },
+  { order: "forward", label: "draw.order.forward", binding: "Mod-]", engine: "object.arrange.bringForward" },
+  { order: "backward", label: "draw.order.backward", binding: "Mod-[", engine: "object.arrange.sendBackward" },
+  { order: "back", label: "draw.order.back", binding: "Mod-Shift-[", engine: "object.arrange.sendToBack" },
 ];
 
 /// Le voci dell'allineamento: prima i bordi e il centro in orizzontale, poi

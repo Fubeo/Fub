@@ -28,7 +28,7 @@
 
 import { workspaceMenuItems } from "../../../../core/workspace-menu";
 import { rovingToolbar } from "../../../../../kit/toolbar-keys";
-import { displayBinding } from "../../../../../ui/commands";
+import { suggerimento } from "../tasto-che-vale";
 import { iconEl } from "../../../../../ui/icons";
 import { openLifetime, type Lifetime } from "../../../../../ui/lifetime";
 import { closeContextMenu, showContextMenu, type MenuItem } from "../../../../../ui/menu";
@@ -36,7 +36,6 @@ import { setTooltip } from "../../../../../ui/tooltip";
 import { kindOf, type OutlineNode } from "../../../describe";
 import { ensureDrawIcons } from "../../../icons";
 import { t } from "../../../strings";
-import { turnTo } from "../../../view";
 import type { EditorContext } from "../context";
 import { apriPiuDelDisegno } from "./piu-disegno";
 
@@ -166,13 +165,14 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
   /// L'angolo della vista: segue la camera come lo zoom (4, 6, 5 la girano).
   /// Nel Semplice si vede solo con la vista girata.
   const paintAngle = () => {
-    const degrees = Math.round(((ctx.camera.angle % 360) + 360) % 360);
-    const hidden = ctx.workspace !== "full" && degrees % 360 === 0;
+    // Da -180 a 180, come lo dice l'annuncio di ogni passo.
+    const degrees = Math.round(ctx.camera.angle) || 0;
+    const hidden = ctx.workspace !== "full" && degrees === 0;
     if (angleBtn.hidden !== hidden) {
       angleBtn.hidden = hidden;
       keys.refresh();
     }
-    const text = `${degrees % 360}°`;
+    const text = `${degrees}°`;
     if (angleBtn.textContent !== text) angleBtn.textContent = text;
   };
 
@@ -350,16 +350,16 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
     }
     const items: MenuItem[] = [
       { label: "50 %", run: () => ctx.zoomBy(0.5 / ctx.camera.scale) },
-      { label: "100 %", hint: displayBinding("Mod-0"), run: () => ctx.zoomBy(1 / ctx.camera.scale) },
+      { label: "100 %", ...suggerimento(ctx, "Mod-0"), run: () => ctx.zoomBy(1 / ctx.camera.scale) },
       { label: "200 %", run: () => ctx.zoomBy(2 / ctx.camera.scale) },
-      { label: t("draw.cornice.band.fit"), hint: displayBinding("Shift-1"), separator: true, run: () => ctx.fit() },
-      { label: t("draw.fit.selection"), hint: displayBinding("Shift-2"), disabled: ctx.selection.length === 0, run: () => ctx.fitSelection() },
+      { label: t("draw.cornice.band.fit"), ...suggerimento(ctx, "Shift-1"), separator: true, run: () => ctx.fit() },
+      { label: t("draw.fit.selection"), ...suggerimento(ctx, "Shift-2"), disabled: ctx.selection.length === 0, run: () => ctx.fitSelection() },
     ];
     openMenu(zoomBtn, event, items, t("draw.cornice.band.zoom"), false);
   });
 
   life.listen(angleBtn, "click", () => {
-    ctx.setCamera(turnTo(ctx.camera, 0, ctx.viewCenter()));
+    ctx.turnView(0);
     sync();
   });
 
@@ -377,7 +377,7 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
     const items: MenuItem[] = [
       {
         label: t("draw.cornice.band.grid"),
-        hint: "#",
+        ...suggerimento(ctx, "#"),
         choice: "checkbox",
         checked: ctx.grid.shown,
         keep: true,
@@ -388,7 +388,7 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
       },
       {
         label: t("draw.cornice.band.snap_grid"),
-        hint: "%",
+        ...suggerimento(ctx, "%"),
         choice: "checkbox",
         checked: ctx.grid.snap,
         keep: true,
@@ -397,21 +397,22 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
           sync();
         },
       },
-      {
-        label: t("draw.cornice.band.guides"),
-        choice: "checkbox",
-        checked: ctx.grid.shapes,
-        keep: true,
-        run: () => {
-          ctx.changeGrid({ ...ctx.grid, shapes: !ctx.grid.shapes });
-          sync();
-        },
-      },
+      // Le guide sensibili sono degli strumenti del motore, come i contorni: solo nel Completo.
       ...(ctx.workspace === "full"
         ? [
             {
+              label: t("draw.cornice.band.guides"),
+              choice: "checkbox" as const,
+              checked: ctx.grid.smartGuidesOff !== true,
+              keep: true,
+              run: () => {
+                ctx.changeGrid({ ...ctx.grid, smartGuidesOff: ctx.grid.smartGuidesOff !== true });
+                sync();
+              },
+            },
+            {
               label: t("draw.cornice.band.outline"),
-              hint: displayBinding("Mod-y"),
+              ...suggerimento(ctx, "Mod-y"),
               choice: "checkbox" as const,
               checked: ctx.outline,
               keep: true,

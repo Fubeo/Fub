@@ -80,8 +80,8 @@ chiuse nascono con un riempimento leggero del loro colore («Tinta») e si posso
 passare a Vuoto o Pieno dalla
 [fila delle opzioni dello strumento](drawing-options.md).
 
-Tasto centrale, due dita, rotella e `Spazio` tenuto col mouse sul foglio
-muovono la vista. Ogni gesto si annuncia a chi usa un lettore di schermo.
+Tasto centrale, due dita, rotella e `Spazio` col mouse muovono la vista. Ogni
+gesto si annuncia ai lettori di schermo; se è rifiutato, un avviso dice perché.
 
 Con la selezione gli oggetti scelti stanno in una cornice, con le maniglie
 che li ridimensionano e li ruotano: [Disegni, trasformare](drawing-transform.md).
@@ -143,8 +143,9 @@ Di queste il Semplice tiene l'evidenziatore, «Altro colore…», «Immagine dal
 vault…», il pannello delle proprietà e la vista ruotata coi gesti; il resto
 sparisce dalla colonna.
 
-Il Lazo, la Tavola, il Contagocce, la Sfumatura, il Connettore, il Poligono e
-il Testo se ne sono andati con lo Standard di FubDraw (decisione 0231), con i
+Col motore acceso il Completo ha i suoi strumenti, fra cui Lazo, Tavola,
+Contagocce, Sfumatura, Poligono e Testo. Quelli che Fub aveva con gli stessi
+nomi, e il Connettore, se ne sono andati con lo Standard di FubDraw (decisione 0231), con i
 colori e gli stili del documento, le campiture, le guide, i righelli e le
 misure, la simmetria della penna, il ritaglio delle immagini, le raccolte di
 forme e la presentazione. Ciò che hanno scritto nei file resta e si vede:
@@ -198,15 +199,14 @@ e offre «Riprova». Chiudere il disegno chiude la finestra senza eseguire
 niente. I valori dell'ultima volta restano per la sessione, non vanno sul
 disco.
 
-Nessun comando dell'editor apre ancora questa finestra: la usano le funzioni
-del motore che arrivano con le loro famiglie.
-
 ## Disporre
 
 Nello spazio Completo, finché c'è qualcosa di scelto, accanto alla selezione
 galleggia la barra «Disponi», o in cima al foglio se lo si sceglie nelle
 proprietà: `Alt+F10` ci porta il fuoco ed `Esc` lo riporta al foglio. Ogni
-comando è un passo di annulla, e la selezione segue ciò che ha fatto.
+comando è un passo di annulla, e la selezione segue ciò che ha fatto. I tasti
+scritti qui valgono finché il motore non arriva; poi valgono i
+[suoi](drawing-keys.md), e barre, menu e «Tasti» mostrano quelli.
 
 - **Duplica** (`Ctrl+D`) mette le copie sopra gli originali, 24 pixel più in
   basso a destra, con id nuovi; la selezione passa alle copie, e un secondo
@@ -293,7 +293,7 @@ carta, gli oggetti restano dove sono, ed è un passo di annulla. La voce si
 spegne, e dice perché, quando il disegno è vuoto o la pagina è già adattata.
 
 Nel Semplice la griglia si vede e aggancia come nel Completo: si accende con
-`#` e l'aggancio con `%`.
+`#` e l'aggancio con `%` (col motore `Ctrl+'` e `Ctrl+Maiusc+'`).
 
 ## Testo
 
@@ -301,9 +301,10 @@ Un testo che il disegno porta, scritto da Fub o da un altro programma, si
 vede col suo carattere, il suo corpo, il suo colore e la sua trasformazione, e
 si sceglie, si sposta, si trasforma e si elimina come gli altri oggetti; i
 campi della sezione «Testo» delle proprietà ne cambiano il carattere, il corpo
-e l'allineamento. Il testo non si scrive più sul posto: lo strumento Testo e il
-campo in cui si scriveva se ne sono andati con lo Standard di FubDraw
-(decisione 0231), e le parole si cambiano con «Apri come sorgente». In Visualizzazione
+e l'allineamento. Nel Completo col motore un testo si scrive e si cambia sul
+posto, con lo strumento Testo ([nel Disegno
+completo](drawing-typography.md#nel-disegno-completo)); nel Semplice, e senza
+il motore, le parole si cambiano con «Apri come sorgente». In Visualizzazione
 e in una nota, dove il disegno è un'immagine, il testo ha i caratteri del
 foglio: l'immagine li porta dentro, fino a 384 KB, e il file non cambia. Come
 il file scrive un testo è in [Disegni, tipografia](drawing-typography.md).
@@ -315,7 +316,7 @@ verso un documento del vault: una nota, un altro disegno, un PDF. Gli altri
 programmi lo seguono come un link, e in Fub backlink e grafo contano i
 collegamenti dei disegni come quelli delle note.
 
-Nello spazio Completo, nella barra «Disponi»:
+Nello spazio Completo, nella barra «Disponi» (i tasti valgono senza motore):
 
 - **Collega a una nota…** (`Ctrl+K`) chiede il documento in un elenco dei
   file del vault, da filtrare per nome o percorso, e mette gli oggetti scelti
@@ -330,8 +331,11 @@ Nello spazio Completo, nella barra «Disponi»:
   selezione passa a loro. Come per Separa, le parti che Fub non sa
   scrivere si spostano come sono, con ciò che il collegamento dava loro.
 
-Ognuno è un passo di annulla. L'`href` è relativo alla cartella del disegno e si
-scrive come lo scrive Fub quando un documento cambia nome: le lettere accentate
+Un comando che fonde o consuma gli oggetti scelti non parte se farebbe sparire
+un indirizzo: [quali sono e come fare](drawing-shapes.md#fusioni-e-collegamenti).
+
+Collegare, cambiare e togliere sono un passo di annulla ciascuno. L'`href` è
+relativo alla cartella del disegno e si scrive come lo scrive Fub quando un documento cambia nome: le lettere accentate
 restano, gli spazi e gli altri caratteri che un URL non ammette diventano codici
 `%`, per esempio `../Note/Perché%20piove.md`, e un nome il cui primo segmento
 sembra uno schema (`nota:1.md`) prende `./` davanti. Quando il documento cambia
@@ -357,12 +361,11 @@ non ha segni né «Collega a una nota…», e un collegamento si toglie lo stess
 ## Campioni e gruppi di colori
 
 Nel Completo i campioni del disegno si raccolgono in gruppi di colori: Nuovo
-gruppo colori ne fa uno coi campioni scelti o con colori nuovi (senza nome si
-chiama «Gruppo colori»), Modifica gruppo colori ne cambia i colori e il nome, e
-chi usa un campione segue il nuovo colore, Separa gruppo colori lascia i
-campioni dove sono, senza gruppo. Un tema salvato si aggiunge ai campioni come
-un gruppo col suo nome. Un gruppo vuoto non si salva: Fub chiede di scegliere
-almeno un campione.
+gruppo colori… (Ctrl+/) ne fa uno coi campioni scelti, e senza nome si chiama
+«Gruppo colori». Un gruppo vuoto non si salva: Fub chiede di scegliere almeno
+un campione. Il motore sa anche cambiare un gruppo, separarlo e aggiungere un
+tema ai campioni come gruppo (`swatch.editGroup`, `swatch.ungroup`,
+`colorTheme.addToSwatches`), ma non c'è ancora un'interfaccia per farlo.
 
 Campioni predefiniti rimette i campioni di serie, coi nomi in italiano, i grigi
 e i colori brillanti in due gruppi; un campione che il disegno ha già non torna

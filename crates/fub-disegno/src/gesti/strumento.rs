@@ -38,8 +38,11 @@ use vectorcraft_engine::tools::{Cursor, Mods, Overlay, ToolKey};
 use vectorcraft_engine::{EngineError, Session, ViewInfo};
 use vectorcraft_geom::{Affine, BezPath, PathEl, Point};
 
-use super::testo::{TEXT_FAMILY, TEXT_FONT, TEXT_SIZE};
-use super::{esito_vuoto, evento, forme, selezione_di_fub, Banco, Contesto, InCorso};
+use super::difese::{inchiostro_toccato, rifiuto_prima_del_gesto, sposta_i_punti};
+use super::testo::{sul_tracciato, TEXT_FAMILY, TEXT_FONT, TEXT_SIZE};
+use super::{
+    esito_vuoto, evento, forme, misure, scelti, selezione_di_fub, Banco, Contesto, InCorso,
+};
 use crate::apertura::Copia;
 use crate::differenza::{self, numero};
 use crate::mappa::Posti;
@@ -57,7 +60,7 @@ pub(crate) struct Ponte {
     inizio: Option<Arc<Document>>,
     /// L'ultimo punto del puntatore, nel documento del motore: il cursore
     /// si chiede lì.
-    punto: Option<Point>,
+    pub(super) punto: Option<Point>,
     /// I modificatori dell'ultimo puntatore, con lo spazio tenuto.
     mods: Mods,
     /// Il corpo di un testo nuovo nel documento del motore: [`TEXT_SIZE`]
@@ -69,7 +72,10 @@ pub(crate) struct Ponte {
     ritoccati: Vec<NodeId>,
     /// Il gesto con cui la sessione si è preparata, senza eventi né fase
     /// ([`chiave`]): un passaggio del mouse o una pressione con una selezione,
-    /// dei punti, uno zoom o uno stile diversi la preparano di nuovo.
+    /// dei punti, uno zoom o uno stile diversi la preparano di nuovo, ma solo
+    /// senza un lavoro aperto né un testo in scrittura. Finché c'è lavoro
+    /// aperto la chiave vecchia resta, così alla chiusura la sessione si
+    /// prepara coi valori nuovi.
     chiave: Option<DrawingGesture>,
     /// Lo strumento a cui l'ultimo pezzo del gesto chiede di passare
     /// (`UiRequest::SwitchTool`, come il doppio clic su un testo), per lo
@@ -85,29 +91,6 @@ fn chiave(gesto: &DrawingGesture) -> DrawingGesture {
         events: Vec::new(),
         inputs: Vec::new(),
         ..gesto.clone()
-    }
-}
-
-/// Il rifiuto del Pennello tondo per il livello del gesto, come `forme::destinazione`: un livello scelto
-/// che non c'è, nascosto o bloccato si rifiuta; senza livello scelto va il più alto né nascosto né bloccato,
-/// e se non c'è né uno né l'altro si rifiuta come bloccato. `None` se il colpo può andare.
-fn livello_del_pennello(copia: &Copia, layer: Option<&str>) -> Option<DrawingRefusal> {
-    let livelli: Vec<_> = copia
-        .mappa
-        .elementi()
-        .iter()
-        .filter(|e| e.ruolo == fub_scene::Role::Layer)
-        .collect();
-    match layer {
-        Some(id) => match livelli.iter().find(|e| e.id.as_deref() == Some(id)) {
-            None => Some(DrawingRefusal::Locked),
-            Some(e) if e.nascosto => Some(DrawingRefusal::Hidden),
-            Some(e) if e.bloccato => Some(DrawingRefusal::Locked),
-            Some(_) => None,
-        },
-        None if livelli.is_empty() => None,
-        None if livelli.iter().rev().any(|e| !e.nascosto && !e.bloccato) => None,
-        None => Some(DrawingRefusal::Locked),
     }
 }
 
@@ -135,7 +118,11 @@ pub(crate) fn gesto(
     // Il Pennello tondo dipinge sul livello del gesto: un livello che non c'è, bloccato o nascosto si
     // rifiuta prima del motore, con la stessa parola della forma (`forme::destinazione`).
     if id == "blobBrush" {
-        if let Some(motivo) = livello_del_pennello(copia, gesto.layer.as_deref()) {
+        if let Some(motivo) = copia
+            .mappa
+            .livello_dove_disegnare(gesto.layer.as_deref())
+            .err()
+        {
             return rifiuta(banco, esito, motivo);
         }
     }
@@ -146,8 +133,8 @@ pub(crate) fn gesto(
     // Lo strumento resta vivo fra un passaggio del mouse e l'altro, e fra il
     // passaggio e la pressione (come in VectorCraft, dove l'hover va allo
     // strumento): si prepara di nuovo solo se il disegno è un altro, o se un
-    // passaggio o una pressione arrivano con un gesto diverso mentre lo
-    // strumento non ha niente in corso (un tracciato aperto della Penna resta).
+    // passaggio o una pressione arrivano con una chiave diversa senza un lavoro
+    // aperto (`lavoro_aperto`) né un testo in scrittura (`tool_wants_text`).
     let chiave_qui = chiave(gesto);
     let comincia = gesto.events.first().is_some_and(|e| {
         matches!(
@@ -155,11 +142,14 @@ pub(crate) fn gesto(
             fub_abi::DrawingPointerKind::Move | fub_abi::DrawingPointerKind::Down
         )
     });
-    let ricomincia = banco.in_corso.as_ref() != Some(&qui)
-        || (comincia
-            && banco.ponte.chiave.as_ref() != Some(&chiave_qui)
-            && !vectorcraft_engine::guard::catch_panic(|| banco.sessione.tool_busy())
-                .unwrap_or(false));
+    let chiave_diversa = comincia && banco.ponte.chiave.as_ref() != Some(&chiave_qui);
+    let aperto = chiave_diversa
+        && vectorcraft_engine::guard::catch_panic(|| {
+            let (sessione, ponte) = (&mut banco.sessione, &banco.ponte);
+            lavoro_aperto(sessione, ponte) || sessione.tool_wants_text()
+        })
+        .unwrap_or(false);
+    let ricomincia = banco.in_corso.as_ref() != Some(&qui) || (chiave_diversa && !aperto);
     let cx = Contesto::nuovo(gesto, copia, None, false);
     // Uno strumento che trasforma la selezione non tocca un oggetto bloccato: il rifiuto
     // è quello della finestra del comando (T13 giro 5), e vale anche per l'anteprima. Il
@@ -173,34 +163,68 @@ pub(crate) fn gesto(
             let e = sulla_griglia(*e, &cx);
             (copia.radice * Point::new(e.x, e.y), e.alt && !e.shift)
         });
-    if let Some(motivo) =
-        crate::famiglie::rifiuto_dello_strumento(id, copia, &gesto.selection, clic)
-    {
+    if let Some(motivo) = rifiuto_prima_del_gesto(id, copia, &gesto.selection, clic) {
         return rifiuta(banco, esito, motivo);
     }
     if ricomincia {
         if banco.in_corso.is_some() {
             banco.ripristina(copia);
         }
-        let (sessione, prefs) = (&mut banco.sessione, &banco.prefs);
-        match vectorcraft_engine::guard::catch_panic(|| prepara(sessione, prefs, id, &cx)) {
-            Ok(Ok(())) => {}
-            Ok(Err(r)) => return rifiuta(banco, esito, r),
-            Err(_) => {
-                banco.ripristina(copia);
-                return rifiuta(banco, esito, DrawingRefusal::Unsupported);
+        let prepara_sessione = |banco: &mut Banco| -> Result<(), DrawingRefusal> {
+            let (sessione, prefs) = (&mut banco.sessione, &banco.prefs);
+            match vectorcraft_engine::guard::catch_panic(|| prepara(sessione, prefs, id, &cx)) {
+                Ok(Ok(())) => Ok(()),
+                // Una preparazione fermata a metà lascerebbe la sessione sporca.
+                Ok(Err(r)) => {
+                    banco.ripristina(copia);
+                    Err(r)
+                }
+                Err(_) => {
+                    banco.ripristina(copia);
+                    Err(DrawingRefusal::Unsupported)
+                }
             }
+        };
+        if let Err(r) = prepara_sessione(banco) {
+            return rifiuta(banco, esito, r);
         }
         // I punti che lo strumento aveva scelti al commit di prima tornano scelti,
         // prima che il gesto cominci (e prima di `inizio`, così non contano come
-        // un cambio).
-        let scelti = banco.scelti_dello_strumento.take();
-        if let Some(scelti) = scelti.filter(|s| s.strumento == id) {
-            let sessione = &mut banco.sessione;
-            let _ = vectorcraft_engine::guard::catch_panic(|| {
-                rimetti_i_scelti(sessione, &scelti.punti, cx.vista)
-            });
-            banco.scelti_dello_strumento = Some(scelti);
+        // un cambio). Quelli che non sono più nel disegno si dimenticano senza clic.
+        let ricordati = banco.scelti_dello_strumento.take();
+        if let Some(mut ricordati) = ricordati.filter(|s| s.strumento == id) {
+            let preferite: Vec<NodeId> = banco
+                .sessione
+                .doc()
+                .map(|d| d.selection.objects.clone())
+                .unwrap_or_default();
+            let rimasti = vectorcraft_engine::guard::catch_panic(|| {
+                scelti::ancora_li(&banco.sessione, &ricordati, &preferite, cx.vista)
+            })
+            .unwrap_or_default();
+            if !rimasti.punti.is_empty() {
+                let sessione = &mut banco.sessione;
+                let _ = vectorcraft_engine::guard::catch_panic(|| {
+                    scelti::rimetti_i_scelti(sessione, &rimasti, cx.vista)
+                });
+                // I clic possono aver cambiato la selezione sulle maglie dei punti
+                // ricordati; la Fusione tiene invece quella lasciata dai clic.
+                if id != scelti::FUSIONE {
+                    let _ = scelti::imposta_selezione(&mut banco.sessione, &preferite);
+                }
+                // Per la Fusione, un oggetto sopra la fusione può prendere il clic:
+                // se non resta scelta esattamente una fusione, si dimenticano i
+                // punti e si riprepara da capo.
+                if id == scelti::FUSIONE && !scelti::una_fusione_scelta(&banco.sessione) {
+                    banco.ripristina(copia);
+                    if let Err(r) = prepara_sessione(banco) {
+                        return rifiuta(banco, esito, r);
+                    }
+                } else {
+                    ricordati.punti = rimasti.punti;
+                    banco.scelti_dello_strumento = Some(ricordati);
+                }
+            }
         }
         let al_motore = forme::destinazione(&cx)
             .map(|d| d.al_motore)
@@ -276,13 +300,14 @@ pub(crate) fn gesto(
     // Uno strumento dei tracciati (forbici, coltello, gomma, penna…), o un altro che ne
     // sposta i punti come Rimodella e i pennelli che deformano, non cambia un tratto della
     // penna di Fub: `unmapped`, e niente cambia.
-    let dei_tracciati = id == "reshape"
-        || crate::famiglie::STRUMENTI_LIQUEFA.contains(&id)
-        || crate::famiglie::riga(crate::famiglie::Fonte::Strumento, id).and_then(|r| r.famiglia)
-            == Some(crate::famiglie::Famiglia::Tracciati);
-    if dei_tracciati && crate::famiglie::inchiostro_toccato(copia, &dopo) {
+    let dei_tracciati = sposta_i_punti(id);
+    if dei_tracciati && inchiostro_toccato(copia, &dopo) {
         let _ = vectorcraft_engine::guard::catch_panic(|| banco.sessione.cancel_interaction());
         return rifiuta(banco, esito, DrawingRefusal::Unmapped);
+    }
+    if crate::collegamenti::perso(id, &copia.documento, &dopo) {
+        let _ = vectorcraft_engine::guard::catch_panic(|| banco.sessione.cancel_interaction());
+        return rifiuta(banco, esito, DrawingRefusal::LosesLink);
     }
     let selezione: Vec<NodeId> = banco
         .sessione
@@ -310,16 +335,11 @@ pub(crate) fn gesto(
         s.busy = sessione.tool_busy();
         s
     });
-    let scelti =
+    let ricordati =
         vectorcraft_engine::guard::catch_panic(|| scelti_da_tenere(sessione, id, cx.vista))
             .ok()
             .flatten()
-            .or_else(|| fusione_da_continuare(sessione, ponte, id));
-    banco.scelti_dello_strumento = scelti.map(|punti| Scelti {
-        strumento: id.to_string(),
-        punti,
-        vista: cx.vista,
-    });
+            .or_else(|| scelti::fusione_da_continuare(sessione, ponte, id));
     banco.ripristina(copia);
     let differenza = match differenza {
         Ok(Ok(d)) => d,
@@ -334,6 +354,12 @@ pub(crate) fn gesto(
         Ok(None) => esito.refused = Some(DrawingRefusal::Empty),
         Err(r) => return rifiuta(banco, esito, r.rifiuto()),
     }
+    // Solo di un gesto riuscito: i punti di uno rifiutato non sono nel disegno.
+    banco.scelti_dello_strumento = ricordati.map(|punti| scelti::Scelti {
+        strumento: id.to_string(),
+        punti,
+        vista: cx.vista,
+    });
     esito.selection = selezione_di_fub(copia, &differenza, &selezione);
     esito.state = dopo_commit.ok();
     esito
@@ -359,22 +385,30 @@ fn col_carattere_di_fub(
         return Ok(());
     };
     let serie = CharStyle::default();
-    let prima = Posti::di(&copia.documento);
-    let ora = Posti::di(&stato.doc);
-    let nuovi: Vec<NodeId> = stato
+    // Si guarda la scelta prima di `Posti::di`, che percorre tutto il documento: si passa di qui a
+    // ogni movimento del puntatore.
+    let testi: Vec<NodeId> = stato
         .selection
         .objects
         .iter()
         .copied()
-        .filter(|id| !prima.nodi.contains_key(id) && !ponte.ritoccati.contains(id))
+        .filter(|id| !ponte.ritoccati.contains(id))
         .filter(|id| {
-            ora.nodi.get(id).is_some_and(|p| match &p.nodo.kind {
+            stato.doc.node(*id).is_some_and(|n| match &n.kind {
                 NodeKind::Text(t) => t.runs.iter().all(|r| {
                     r.style.font_family == serie.font_family && r.style.size == serie.size
                 }),
                 _ => false,
             })
         })
+        .collect();
+    if testi.is_empty() {
+        return Ok(());
+    }
+    let prima = Posti::di(&copia.documento);
+    let nuovi: Vec<NodeId> = testi
+        .into_iter()
+        .filter(|id| !prima.nodi.contains_key(id))
         .collect();
     if nuovi.is_empty() {
         return Ok(());
@@ -412,6 +446,7 @@ pub(crate) fn scrivi_testo(nodo: &Node, locale: Affine) -> Option<(String, Map<S
     let primo = t.runs.first()?;
     let m = locale * t.xf;
     let ancora = m * Point::ZERO;
+    let decimali = differenza::decimali_nel(locale);
     // Un testo in area (lo strumento trascinato): `x` e `y` della sua prima
     // riga e la larghezza del riquadro, `fub:wrap` (K6 T16).
     // Un testo verticale: `x` e `y` della cima della sua prima colonna
@@ -421,9 +456,11 @@ pub(crate) fn scrivi_testo(nodo: &Node, locale: Affine) -> Option<(String, Map<S
         TextKind::Point if verticale => Some(differenza::righe_scritte(t, m, None).ok()?),
         _ => None,
     };
+    // Una sfumatura sul testo il formato non la scrive: meglio rifiutare che farla nera.
     let fill = match &primo.style.fill {
         Paint::Solid { color, .. } => color.to_hex(),
-        _ => "#000000".into(),
+        Paint::None => "none".into(),
+        _ => return None,
     };
     let mut attrs = Map::new();
     match &in_area {
@@ -438,8 +475,8 @@ pub(crate) fn scrivi_testo(nodo: &Node, locale: Affine) -> Option<(String, Map<S
         // `text` lo renderebbero estraneo (formato del testo, §5).
         None if su_tracciato => {}
         None => {
-            attrs.insert("x".into(), json!(numero(ancora.x, 2)));
-            attrs.insert("y".into(), json!(numero(ancora.y, 2)));
+            attrs.insert("x".into(), json!(numero(ancora.x, decimali)));
+            attrs.insert("y".into(), json!(numero(ancora.y, decimali)));
         }
     }
     if verticale {
@@ -455,7 +492,7 @@ pub(crate) fn scrivi_testo(nodo: &Node, locale: Affine) -> Option<(String, Map<S
     };
     attrs.insert("font-family".into(), json!(famiglia));
     let corpo = primo.style.size * forme::scala(m);
-    attrs.insert("font-size".into(), json!(numero(corpo, 2)));
+    attrs.insert("font-size".into(), json!(numero(corpo, decimali)));
     // Il peso, il corsivo, la spaziatura e l'allineamento, quando non sono
     // quelli di serie (K6 T16), come li scrive il pannello.
     let (peso, corsivo) = differenza::peso_e_corsivo(&primo.style.font_style);
@@ -472,8 +509,8 @@ pub(crate) fn scrivi_testo(nodo: &Node, locale: Affine) -> Option<(String, Map<S
         attrs.insert("font-style".into(), json!("italic"));
     }
     let spaziatura = primo.style.tracking / 1000.0 * corpo;
-    if spaziatura.abs() >= 0.005 {
-        attrs.insert("letter-spacing".into(), json!(numero(spaziatura, 2)));
+    if spaziatura.abs() >= 0.5 * 0.1_f64.powi(decimali as i32) {
+        attrs.insert("letter-spacing".into(), json!(numero(spaziatura, decimali)));
     }
     match t.para.justify {
         vectorcraft_doc::text::Justify::Center => {
@@ -495,7 +532,8 @@ fn righe_del_testo(t: &vectorcraft_doc::text::TextObject, x: &str, m: Affine) ->
         .first()
         .map(|r| r.style.effective_leading())
         .unwrap_or(0.0);
-    let dy = numero(interlinea * forme::scala(m), 2);
+    let decimali = differenza::decimali_nel(m * t.xf.inverse());
+    let dy = numero(interlinea * forme::scala(m), decimali);
     t.plain_text()
         .replace("\r\n", "\n")
         .split(['\n', '\r', '\u{2028}', '\u{2029}', '\u{3}'])
@@ -568,8 +606,13 @@ fn testo_in_scrittura(sessione: &Session, copia: &Copia) -> Option<Value> {
             xf: indietro * t.xf,
             ..(**t).clone()
         };
-        let (figlio, mut tracciato) =
-            sul_tracciato(&in_scena, path, *start, ID_TRACCIATO_IN_ANTEPRIMA);
+        let (figlio, mut tracciato) = sul_tracciato(
+            &in_scena,
+            path,
+            *start,
+            ID_TRACCIATO_IN_ANTEPRIMA,
+            differenza::decimali_nel(indietro),
+        );
         // Nell'anteprima l'id del tracciato è quello della sola anteprima.
         if let Some(a) = tracciato["attrs"].as_object_mut() {
             a.remove("fub:role");
@@ -591,7 +634,8 @@ fn testo_in_scrittura(sessione: &Session, copia: &Copia) -> Option<Value> {
         attrs.insert("id".into(), json!(id));
     }
     let x = attrs["x"].as_str().unwrap_or("0").to_string();
-    let figli = if t.vertical {
+    // Le righe di un testo in area sono quelle della sua cornice.
+    let figli = if t.vertical || matches!(t.kind, TextKind::Area { .. }) {
         differenza::righe_scritte(t, indietro * t.xf, None)
             .ok()?
             .righe
@@ -626,25 +670,30 @@ pub(crate) fn con_le_righe(
             return;
         }
         let elem = &mut op["elem"];
-        let Some(nodo) = elem["attrs"]["id"]
+        let Some((nodo, locale)) = elem["attrs"]["id"]
             .as_str()
             .and_then(|id| per_id.get(id))
-            .and_then(|n| dopo.node(*n))
+            .and_then(|n| Some((dopo.node(*n)?, *differenza.locali.get(n)?)))
         else {
             return;
         };
         let NodeKind::Text(t) = &nodo.kind else {
             return;
         };
+        let m = locale * t.xf;
         let x = elem["attrs"]["x"].as_str().unwrap_or("0").to_string();
         elem["children"] = match &t.kind {
             // Le righe di un testo in area e le colonne di uno verticale.
             TextKind::Area { .. } | TextKind::Point
                 if t.vertical || !matches!(t.kind, TextKind::Point) =>
             {
-                match differenza::righe_scritte(t, t.xf, None) {
+                match differenza::righe_scritte(t, m, None) {
                     Ok(r) => Value::Array(r.righe),
-                    Err(_) => return,
+                    // Senza le righe il testo scritto si perderebbe.
+                    Err(_) => {
+                        fallito = true;
+                        return;
+                    }
                 }
             }
             TextKind::OnPath { path, start, .. } => {
@@ -655,11 +704,21 @@ pub(crate) fn con_le_righe(
                     return;
                 };
                 presi.insert(id.clone());
-                let (figlio, tracciato) = sul_tracciato(t, path, *start, &id);
+                let nel_genitore = vectorcraft_doc::text::TextObject {
+                    xf: m,
+                    ..(**t).clone()
+                };
+                let (figlio, tracciato) = sul_tracciato(
+                    &nel_genitore,
+                    path,
+                    *start,
+                    &id,
+                    differenza::decimali_nel(locale),
+                );
                 tracciati.push(tracciato);
                 json!([figlio])
             }
-            _ => Value::Array(righe_del_testo(t, &x, t.xf)),
+            _ => Value::Array(righe_del_testo(t, &x, m)),
         };
         cambiato = true;
     };
@@ -703,23 +762,6 @@ pub(crate) fn con_le_righe(
         return Err(DrawingRefusal::TooLarge);
     }
     Ok(fuori)
-}
-
-/// Il `textPath` di un testo su tracciato nuovo e il tracciato che segue,
-/// una risorsa `id` privata (formato del testo, §5): il `d` nelle coordinate
-/// del testo, che non ha `transform`, e lo `startOffset` come distanza, che
-/// all'inizio del tracciato non si scrive.
-fn sul_tracciato(
-    t: &vectorcraft_doc::text::TextObject,
-    path: &vectorcraft_geom::PathData,
-    start: f64,
-    id: &str,
-) -> (Value, Value) {
-    let d = path.transformed(t.xf);
-    (
-        differenza::figlio_sul_tracciato(t, &d, start, id),
-        json!({ "tag": "path", "attrs": { "id": id, "fub:role": "private", "d": differenza::scrivi_d(&d) } }),
-    )
 }
 
 /// Annulla il gesto in corso: l'interazione del motore si ferma (lo
@@ -813,8 +855,8 @@ const ROMBO_SCELTO: f32 = 2.5;
 /// disegno è cambiato, come in VectorCraft, dove lo strumento resta vivo.
 /// `None` se non ne ha.
 fn scelti_da_tenere(sessione: &mut Session, id: &str, vista: ViewInfo) -> Option<Vec<Point>> {
-    if id == MAGLIA {
-        return punti_della_maglia(sessione);
+    if id == scelti::MAGLIA {
+        return scelti::punti_della_maglia(sessione);
     }
     if id != "width" {
         return None;
@@ -831,107 +873,6 @@ fn scelti_da_tenere(sessione: &mut Session, id: &str, vista: ViewInfo) -> Option
         })
         .collect();
     (!punti.is_empty()).then_some(punti)
-}
-
-/// La Fusione di VectorCraft continua la fusione appena fatta: il clic dopo
-/// la fonde con un altro oggetto (`BlendTool::chained`). Fub prepara lo
-/// strumento di nuovo a ogni gesto, e lo stato dello strumento si perde: il
-/// punto dell'ultimo clic, che ora cade sulla fusione (l'ultimo oggetto è una
-/// sua chiave), la sceglie di nuovo come primo oggetto. Solo se il gesto ha
-/// lasciato scelta una fusione sola, e lo strumento non ha niente in corso.
-fn fusione_da_continuare(sessione: &Session, ponte: &Ponte, id: &str) -> Option<Vec<Point>> {
-    if id != "blend" || sessione.tool_busy() {
-        return None;
-    }
-    let stato = sessione.doc().ok()?;
-    let [f] = stato.selection.objects.as_slice() else {
-        return None;
-    };
-    let fusione = stato
-        .doc
-        .node(*f)
-        .is_some_and(|n| matches!(n.kind, NodeKind::Blend { .. }));
-    fusione.then_some(vec![ponte.punto?])
-}
-
-/// I punti che lo strumento del motore ha scelti, con l'id e la vista del
-/// commit in cui li ha lasciati (vedi [`Banco::scelti_dello_strumento`]).
-#[derive(Clone, Debug)]
-pub(crate) struct Scelti {
-    pub(crate) strumento: String,
-    pub(crate) punti: Vec<Point>,
-    pub(crate) vista: ViewInfo,
-}
-
-/// Lo strumento Maglia del motore (`tools/src/meshedit.rs`).
-const MAGLIA: &str = "mesh";
-
-/// I comandi che leggono i punti scelti della Maglia (l'opzione `meshPoints`
-/// dello strumento attivo, `engine/src/cmd/paint.rs` `picked_mesh_points`): un
-/// colore pieno di riempimento li colora, la Trasparenza li sfuma e li legge.
-const LEGGONO_I_PUNTI_DELLA_MAGLIA: [&str; 3] =
-    ["paint.setFill", "transparency.set", "transparency.info"];
-
-/// Le posizioni dei punti che la Maglia ha scelti, nel documento del motore:
-/// li sceglie di nuovo un clic su ciascuno. `None` se non ne ha.
-fn punti_della_maglia(sessione: &Session) -> Option<Vec<Point>> {
-    let opzioni = sessione.tool_options();
-    let scelti = opzioni.get("meshPoints").and_then(Value::as_array)?;
-    let stato = sessione.doc().ok()?;
-    let punti: Vec<Point> = scelti
-        .iter()
-        .filter_map(|p| {
-            let id = NodeId(p.get("id").and_then(Value::as_u64)?);
-            let indice = usize::try_from(p.get("index").and_then(Value::as_u64)?).ok()?;
-            let griglia = vectorcraft_tools::meshedit::grid_of(stato.doc.node(id)?)?;
-            griglia.points.get(indice).map(|q| q.p)
-        })
-        .collect();
-    (!punti.is_empty()).then_some(punti)
-}
-
-/// Prima di un comando che legge i punti scelti della Maglia, quelli che lo
-/// strumento aveva al commit di prima tornano scelti nella sessione, come in
-/// VectorCraft, dove lo strumento resta vivo fra un gesto e un comando: il
-/// colore pieno va solo a quei punti. Per gli altri comandi, o senza punti
-/// scelti, non fa niente; la selezione degli oggetti del comando resta la sua.
-pub(crate) fn scelti_per_il_comando(
-    sessione: &mut Session,
-    comando: &str,
-    scelti: Option<&Scelti>,
-) -> Result<(), EngineError> {
-    let Some(scelti) = scelti.filter(|s| s.strumento == MAGLIA) else {
-        return Ok(());
-    };
-    if !LEGGONO_I_PUNTI_DELLA_MAGLIA.contains(&comando) {
-        return Ok(());
-    }
-    sessione.select_tool(MAGLIA, scelti.vista)?;
-    rimetti_i_scelti(sessione, &scelti.punti, scelti.vista)
-}
-
-/// Sceglie di nuovo i punti `punti` nello strumento appena preparato: un clic
-/// senza spostamento sul primo, e con Maiusc sugli altri, come li sceglie chi
-/// usa lo strumento. Un clic fermo non cambia il disegno.
-fn rimetti_i_scelti(
-    sessione: &mut Session,
-    punti: &[Point],
-    vista: ViewInfo,
-) -> Result<(), EngineError> {
-    for (i, p) in punti.iter().enumerate() {
-        let mods = Mods {
-            shift: i > 0,
-            ..Mods::default()
-        };
-        for kind in [
-            vectorcraft_engine::tools::PointerKind::Down,
-            vectorcraft_engine::tools::PointerKind::Up,
-        ] {
-            let ev = vectorcraft_engine::tools::PointerEvent::new(kind, p.x, p.y).with_mods(mods);
-            sessione.pointer(&ev, vista)?;
-        }
-    }
-    Ok(())
 }
 
 /// Prima del primo evento: le preferenze del motore come all'apertura (gli
@@ -1143,6 +1084,18 @@ pub(crate) fn tasto(key: &str, code: &str) -> Option<ToolKey> {
     }
 }
 
+/// Vero se lo strumento ha un lavoro aperto: un'interazione attiva nel motore
+/// (`tool_busy`) oppure il documento della sessione cambiato rispetto a
+/// `ponte.inizio`. `tool_busy` da solo non basta: fra due clic della Penna
+/// torna falso anche se il tracciato è ancora aperto nella sessione.
+fn lavoro_aperto(sessione: &mut Session, ponte: &Ponte) -> bool {
+    let cambiato = match (&ponte.inizio, sessione.doc()) {
+        (Some(prima), Ok(d)) => !Arc::ptr_eq(prima, &d.doc),
+        _ => false,
+    };
+    sessione.tool_busy() || cambiato
+}
+
 /// Lo stato dello strumento adesso. `busy` vale anche quando il gesto ha
 /// cambiato il documento e non è ancora chiuso (la penna fra un clic e
 /// l'altro, che il motore non conta come interazione in corso): il client
@@ -1153,14 +1106,10 @@ fn stato(
     copia: &Copia,
     vista: ViewInfo,
 ) -> DrawingToolState {
-    let cambiato = match (&ponte.inizio, sessione.doc()) {
-        (Some(prima), Ok(d)) => !Arc::ptr_eq(prima, &d.doc),
-        _ => false,
-    };
     let punto = ponte.punto.unwrap_or(copia.radice * Point::ORIGIN);
     let anchors = punti_scelti(sessione, copia);
     DrawingToolState {
-        busy: sessione.tool_busy() || cambiato,
+        busy: lavoro_aperto(sessione, ponte),
         transforming: sessione.tool_transforming(),
         wants_text: sessione.tool_wants_text(),
         composing: sessione.tool_composing(),
@@ -1411,12 +1360,12 @@ fn segno(o: Overlay, radice: Affine, sessione: &Session) -> Option<DrawingOverla
         },
         Overlay::Measure { p: q, text } => DrawingOverlay::Measure {
             at: p(q),
-            text: testo(text),
+            text: testo(misure::accanto(&text, radice)),
         },
         Overlay::Distance { a, b, text, color } => DrawingOverlay::Distance {
             a: p(a),
             b: p(b),
-            text: testo(text),
+            text: testo(misure::in_scena(&text, radice)),
             role: r(color),
         },
         Overlay::Highlight { quad, color } => DrawingOverlay::Highlight {
@@ -1534,15 +1483,14 @@ fn segni_nuovi(sessione: &Session, ponte: &Ponte, copia: &Copia) -> Vec<DrawingO
                 dashed: false,
             });
         }
-        for sp in &pd.subpaths {
-            for a in &sp.anchors {
-                fuori.push(DrawingOverlay::Anchor {
-                    at: in_scena(a.p, indietro),
-                    role: DrawingOverlayRole::Selection,
-                    filled: false,
-                    size: f64::from(sessione.prefs.anchor_size.max(1)) * 2.0 + 1.0,
-                });
-            }
+        let posto = (MAX_DRAWING_OVERLAYS / 2).saturating_sub(fuori.len());
+        for a in pd.subpaths.iter().flat_map(|sp| &sp.anchors).take(posto) {
+            fuori.push(DrawingOverlay::Anchor {
+                at: in_scena(a.p, indietro),
+                role: DrawingOverlayRole::Selection,
+                filled: false,
+                size: f64::from(sessione.prefs.anchor_size.max(1)) * 2.0 + 1.0,
+            });
         }
         if fuori.len() >= MAX_DRAWING_OVERLAYS / 2 {
             break;

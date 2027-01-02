@@ -43,8 +43,8 @@ use fub_abi::PluginError;
 use serde_json::{json, Value};
 
 use crate::automation::{
-    parse_fub_uri, validate_callback, validate_capture_v1, CallbackPolicy, CaptureMode,
-    CapturePayloadV1, CaptureTarget, FubUri,
+    decode_param, parse_fub_uri, validate_callback, validate_capture_v1, AutomationError,
+    CallbackPolicy, CaptureMode, CapturePayloadV1, CaptureTarget, FubUri,
 };
 use crate::Host;
 
@@ -209,6 +209,7 @@ pub(crate) fn specs() -> [CommandSpec; 2] {
 pub(crate) fn invoke(
     host: &Host,
     inbox: &UriInbox,
+    vault: Option<&str>,
     spec: &CommandSpec,
     args: Value,
     mode: InvokeMode,
@@ -226,13 +227,13 @@ pub(crate) fn invoke(
         .text(URI)
         .expect("spec validata")
         .to_string();
-    apply(host, inbox, &raw, mode)
+    apply(host, inbox, vault, &raw, mode)
 }
 
 /// L'URI letto con le regole di tutti, callback comprese: l'app non ne apre
 /// nessuna, quindi una callback è un rifiuto e non una promessa.
-fn parse(raw: &str) -> Result<FubUri, String> {
-    let parsed = parse_fub_uri(raw).map_err(|why| why.to_string())?;
+fn parse(raw: &str) -> Result<FubUri, AutomationError> {
+    let parsed = parse_fub_uri(raw)?;
     if let FubUri::Capture {
         success_callback,
         error_callback,
@@ -241,7 +242,7 @@ fn parse(raw: &str) -> Result<FubUri, String> {
     {
         for callback in [success_callback, error_callback].into_iter().flatten() {
             validate_callback(callback, &CallbackPolicy::deny_all())
-                .map_err(|why| why.to_string())?;
+                .map_err(AutomationError::callback_refused)?;
         }
     }
     Ok(parsed)
@@ -254,7 +255,8 @@ fn bad_uri(why: &str) -> PluginError {
     ))
 }
 
-fn vault_of(uri: &FubUri) -> Option<&str> {
+/// Il vault che l'URI nomina, com'è scritto: per radice o per nome.
+pub fn vault_of(uri: &FubUri) -> Option<&str> {
     match uri {
         FubUri::Open { vault, .. }
         | FubUri::New { vault, .. }
@@ -266,10 +268,26 @@ fn vault_of(uri: &FubUri) -> Option<&str> {
     }
 }
 
+/// Lo stesso URI senza il parametro `vault`: vale il vault di chi lo esegue.
+/// I nomi dei parametri si leggono come in [`parse_fub_uri`].
+pub fn without_vault(raw: &str) -> String {
+    let Some((action, query)) = raw.split_once('?') else {
+        return raw.to_string();
+    };
+    let kept: Vec<&str> = query
+        .split('&')
+        .filter(|pair| {
+            let key = pair.split_once('=').map_or(*pair, |(key, _)| key);
+            decode_param(key).trim() != "vault"
+        })
+        .collect();
+    format!("{action}?{}", kept.join("&"))
+}
+
 /// Il vault che l'URI nomina, fra quelli che questa macchina conosce: per la
 /// radice o per il nome che l'utente vede, che è il nome scelto o quello della
 /// cartella. Un nome che due vault condividono non sceglie nessuno dei due.
-fn known_root(host: &Host, asked: &str) -> Option<String> {
+pub fn known_root(host: &Host, asked: &str) -> Option<String> {
     let entries = host.known_vaults();
     if let Some(entry) = entries
         .iter()
@@ -294,7 +312,7 @@ fn known_root(host: &Host, asked: &str) -> Option<String> {
 fn describe(host: &Host, raw: &str) -> Value {
     let uri = match parse(raw) {
         Ok(uri) => uri,
-        Err(why) => return json!({ "raw": raw, "error": why }),
+        Err(why) => return json!({ "raw": raw, "error": why.said(host, None) }),
     };
     let current = host.current();
     let vault = vault_of(&uri).map(|asked| {
@@ -355,16 +373,18 @@ fn describe(host: &Host, raw: &str) -> Value {
     out
 }
 
-/// Esegue l'azione di un URI che scrive, nel vault che nomina se è aperto,
-/// altrimenti in quello corrente. Aprire un altro vault è un gesto della
+/// Esegue l'azione di un URI che scrive, nel vault che nomina se è aperto; se
+/// non ne nomina, in quello scelto da chi chiama (`selected`), o nel corrente
+/// se nessuno ha scelto. Aprire un altro vault è un gesto della
 /// shell, con la sua conferma: qui un vault non aperto è un rifiuto.
 fn apply(
     host: &Host,
     inbox: &UriInbox,
+    selected: Option<&str>,
     raw: &str,
     mode: InvokeMode,
 ) -> Result<CommandOutcome, PluginError> {
-    let uri = parse(raw).map_err(|why| bad_uri(&why))?;
+    let uri = parse(raw).map_err(|why| bad_uri(&why.said(host, selected)))?;
     let root = match vault_of(&uri) {
         None => None,
         Some(asked) => Some(known_root(host, asked).ok_or_else(|| {
@@ -374,7 +394,7 @@ fn apply(
             ))
         })?),
     };
-    let vault = root.as_deref();
+    let vault = root.as_deref().or(selected);
     if vault.is_none() && !host.has_current_vault() {
         return Err(PluginError::Unserved(Text::key("host.uri.no_vault")));
     }
@@ -408,22 +428,10 @@ fn apply(
             date.map(|date| json!({ "date": date }))
                 .unwrap_or_else(|| json!({})),
         ),
-        FubUri::Unique { folder, prefix, .. } => {
-            let stem = prefix
-                .as_deref()
-                .map(str::trim)
-                .filter(|stem| !stem.is_empty());
-            let mut args = json!({});
-            if let Some(stem) = stem {
-                let folder = fub_abi::rules::folders::normalized(folder.as_deref().unwrap_or(""));
-                let name = match folder {
-                    "" => format!("{stem}.md"),
-                    folder => format!("{folder}/{stem}.md"),
-                };
-                args = json!({ "name": name });
-            }
-            registry("note.unique", args)
-        }
+        FubUri::Unique { folder, prefix, .. } => registry(
+            "note.unique",
+            unique_args(folder.as_deref(), prefix.as_deref()),
+        ),
         FubUri::Capture {
             vault: asked,
             folder,
@@ -457,7 +465,7 @@ fn apply(
                     mode: capture_mode.unwrap_or(CaptureMode::Create),
                 },
             };
-            validate_capture_v1(&payload).map_err(|why| bad_uri(&why.to_string()))?;
+            validate_capture_v1(&payload).map_err(|why| bad_uri(&why.said(host, vault)))?;
             let replayed = || PluginError::Conflict(Text::key("host.uri.capture_replayed"));
             let doc = if mode.is_dry_run() {
                 if nonce.as_deref().is_some_and(|nonce| inbox.written(nonce)) {
@@ -479,6 +487,27 @@ fn apply(
             };
             Ok(planned_or_done(doc, mode))
         }
+    }
+}
+
+/// Gli argomenti di `note.unique` per un `fub://unique`, uguali nell'app e
+/// dalla riga di comando.
+///
+/// Il nome va al comando com'è nel link: l'estensione la mette lui, quella
+/// scelta per le note nuove o quella che il nome porta già.
+pub fn unique_args(folder: Option<&str>, prefix: Option<&str>) -> serde_json::Value {
+    let stem = prefix.map(str::trim).filter(|stem| !stem.is_empty());
+    // La cartella arriva da fuori come quella di `fub://new`: spazi ai bordi e
+    // barre rovesciate le accetta già la lettura del link.
+    let folder = folder
+        .map(fub_abi::rules::path_policy::from_outside)
+        .unwrap_or_default();
+    // Una barra in coda è la cartella senza un nome: lo dà il comando.
+    match (fub_abi::rules::folders::normalized(&folder), stem) {
+        ("", None) => json!({}),
+        ("", Some(stem)) => json!({ "name": stem }),
+        (folder, None) => json!({ "name": format!("{folder}/") }),
+        (folder, Some(stem)) => json!({ "name": format!("{folder}/{stem}") }),
     }
 }
 

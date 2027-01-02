@@ -60,13 +60,16 @@ fn a_theme_with_icons_installs_and_carries_the_set() {
 #[test]
 fn the_icon_set_must_be_a_json_asset_beside_the_manifest() {
     for (file, why) in [
-        ("manifest.json", "is not a theme asset"),
-        ("Icons.json", "is not a theme asset"),
-        ("icone/icons.json", "is not a theme asset"),
-        ("../icons.json", "is not a theme asset"),
-        ("theme://test.icone/icons.json", "is not a theme asset"),
-        ("icons.svg", "is not a theme asset"),
-        ("altre.json", "is not among the theme assets"),
+        ("manifest.json", "is not right as the icon file"),
+        ("Icons.json", "is not right as the icon file"),
+        ("icone/icons.json", "is not right as the icon file"),
+        ("../icons.json", "is not right as the icon file"),
+        (
+            "theme://test.icone/icons.json",
+            "is not right as the icon file",
+        ),
+        ("icons.svg", "is not right as the icon file"),
+        ("altre.json", "is not in the theme folder"),
     ] {
         let (_config_dir, config) = folders();
         let (_dir, root) = folders();
@@ -92,11 +95,11 @@ fn an_icon_accepts_only_path_data() {
         r#"{"search": [""]}"#,
         "{\"search\": [\"M0\u{a0}0\"]}",
     ] {
-        icons_refused(set, "accepts only SVG path data");
+        icons_refused(set, "can contain only the commands and numbers");
     }
-    icons_refused(r#"{"Search": ["M0 0h1"]}"#, "lowercase ASCII letters");
-    icons_refused(r#"{"search": "M0 0h1"}"#, "is not a list of path data");
-    icons_refused(r#"{"search": [1, 2]}"#, "is not a list of path data");
+    icons_refused(r#"{"Search": ["M0 0h1"]}"#, "lowercase letters");
+    icons_refused(r#"{"search": "M0 0h1"}"#, "is not a list of paths");
+    icons_refused(r#"{"search": [1, 2]}"#, "is not a list of paths");
     icons_refused(r#"["search"]"#, "is not a JSON object");
     icons_refused("{ non è json", "is not a JSON object");
 }
@@ -120,10 +123,7 @@ fn the_icon_set_limits_hold_at_their_edges() {
 
     accepted(&icon_set(1, 1, &"M".repeat(4096)));
     accepted(&icon_set(1, 2, &"M".repeat(2048)));
-    icons_refused(
-        &icon_set(1, 1, &"M".repeat(4097)),
-        "exceeds 4096 bytes of path data",
-    );
+    icons_refused(&icon_set(1, 1, &"M".repeat(4097)), "exceed 4 KiB");
 
     // 256 KB in tutto: spazi fra le voci portano il file al tetto esatto, poi
     // un byte oltre.
@@ -131,7 +131,7 @@ fn the_icon_set_limits_hold_at_their_edges() {
     let full = format!("{}{}", " ".repeat(256 * 1024 - base.len()), base);
     assert_eq!(full.len(), 256 * 1024);
     accepted(&full);
-    icons_refused(&format!(" {full}"), "exceeds 262144 bytes");
+    icons_refused(&format!(" {full}"), "exceeds 256 KiB");
 }
 
 /// `theme-1` è congelato e non impara le icone.
@@ -147,5 +147,5 @@ fn icons_need_theme_2() {
     );
     std::fs::write(root.join("icons.json"), r#"{"search": ["M0 0h1"]}"#).unwrap();
     let error = fub_host::theme::install_theme(&config, &root).expect_err("theme-1 has no icons");
-    malformed_because(error, "icons need `theme-2`");
+    malformed_because(error, "“icons” needs the “theme-2” engine");
 }

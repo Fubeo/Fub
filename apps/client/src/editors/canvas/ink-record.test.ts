@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { parseInkBrush, penOf, type Pf1Brush } from "../../ink/brush";
+import { isNib1, NIB1_DEFAULTS, parseInkBrush, penOf, type Pf1Brush } from "../../ink/brush";
 import type { InkSample } from "../../ink/sample";
 import { decodeInk } from "../spatial/ink/codec";
 import { InkPathCache } from "./ink-paint";
@@ -380,6 +380,16 @@ describe("l'inchiostro sulla pagina di un PDF (T19)", () => {
     const dry = toDry(record)!;
     expect(dry.page).toBe(2);
     expect(dry.ref).toEqual({ width: 595, height: 842 });
+  });
+
+  it("la punta piatta va tutta nelle unità dell'ancora, taglio compreso", () => {
+    const nib = { ...NIB1_DEFAULTS, size: 6, tip: 1.5 };
+    const look = { ...defaultInkLook(1, true), brush: nib };
+    const brush = parseInkBrush(written(strokeRecord(penStroke(160, 120), pdf, look, NOW, box)).brush);
+    if (!isNib1(brush)) throw new Error("non è una punta piatta");
+    expect(brush.size).toBeCloseTo(6 * k, 9);
+    expect(brush.tip).toBeCloseTo(1.5 * k, 9);
+    expect(brush.angle).toBe(nib.angle);
   });
 
   it("una pagina senza misura, o senza la scheda, è un errore di chi chiama", () => {

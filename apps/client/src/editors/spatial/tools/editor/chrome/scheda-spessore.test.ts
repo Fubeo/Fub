@@ -1,10 +1,22 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { openLifetime, type Lifetime } from "../../../../../ui/lifetime";
 import { openWidthCard } from "./scheda-spessore";
 
 describe("scheda dello spessore versione A (Piano 8 T11)", () => {
   afterEach(() => {
     document.body.innerHTML = "";
+  });
+
+  it("chiusa, non lascia niente nella vita dell'editor, che dura molto di più", () => {
+    const anchor = document.createElement("button");
+    document.body.append(anchor);
+    const owner = openLifetime();
+    const figlia = vi.spyOn(owner, "child");
+    const card = openWidthCard({ anchor, widthPx: 4, unit: "px", zoom: 1, color: "#c0392b", mine: [4], onWidthChange: vi.fn(), onUnitChange: vi.fn(), onMineChange: vi.fn(), lifetime: owner });
+    card.close();
+    expect(figlia.mock.results.map((r) => (r.value as Lifetime).closed)).toEqual([true]);
+    owner.close();
   });
 
   it("mostra numero, unità ciclabile, onda SVG allo zoom e i 6 spessori preferiti", () => {
@@ -61,6 +73,23 @@ describe("scheda dello spessore versione A (Piano 8 T11)", () => {
     card.syncZoom(2);
     expect(Number(wavePath.getAttribute("stroke-width"))).toBeCloseTo(32);
 
+    card.close();
+  });
+
+  it("uscire dal campo o cambiare unità senza scrivere non arrotonda lo spessore", () => {
+    const anchor = document.createElement("button");
+    document.body.append(anchor);
+    const onWidthChange = vi.fn();
+    const card = openWidthCard({ anchor, widthPx: 1, unit: "mm", zoom: 1, color: "#c0392b", mine: [1], onWidthChange, onUnitChange: vi.fn(), onMineChange: vi.fn() });
+    const input = card.element.querySelector<HTMLInputElement>(".draw-spessore-num input")!;
+    expect(input.value).toBe("0,26");
+    input.dispatchEvent(new FocusEvent("blur"));
+    card.element.querySelector<HTMLButtonElement>(".draw-spessore-num button")!.click();
+    expect(onWidthChange).not.toHaveBeenCalled();
+    expect(input.value).toBe("0,75");
+    input.value = "1,5";
+    input.dispatchEvent(new FocusEvent("blur"));
+    expect(onWidthChange).toHaveBeenLastCalledWith(2);
     card.close();
   });
 });

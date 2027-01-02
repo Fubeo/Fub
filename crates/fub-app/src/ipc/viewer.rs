@@ -43,8 +43,6 @@ pub(crate) async fn viewer_open(
     let dir = config.0.clone().ok_or_else(|| {
         PluginError::Unserved("viewer profile requires a machine configuration directory".into())
     })?;
-    // Il loader pdf.js atteso dalla shell resta quello in bundle locale, mai una fetch remota.
-    let _loader = resources::make_pdf_loader();
     let opened = resources::open_viewer(app, window, open, dir).await;
     for_the_shell(&host, None, opened)
 }
@@ -67,9 +65,11 @@ pub(crate) fn viewer_control(
     for_the_shell(&host, None, done)
 }
 
+/// Fuori dal thread principale e da quelli del runtime: aspetta la rete, poi il
+/// disco.
 #[tauri::command]
 pub(crate) async fn viewer_save(
-    host: State<'_, Host>,
+    app: AppHandle,
     window: tauri::WebviewWindow,
     url: String,
     title: String,
@@ -77,31 +77,32 @@ pub(crate) async fn viewer_save(
     vault: Option<String>,
     attachment_folder: String,
 ) -> Result<fub_host::resources::ResourceWriteReceipt, PluginError> {
-    let origin = for_the_shell(
-        &host,
-        None,
-        window
-            .url()
-            .map_err(|error| resources::viewer_failed("host.viewer.url_unavailable", error)),
-    )?;
-    // Il filo verso fuori è quello dell'host: lo stesso che i workspace
-    // montati usano, e lo stesso che un banco sostituisce.
-    let network = host.network().ok_or_else(|| {
-        PluginError::Unserved("this host has no network client for the viewer".into())
-    })?;
-    let saved = resources::viewer_save(
-        &*host,
-        &*network,
-        window.label(),
-        origin.as_str(),
-        &url,
-        &title,
-        &allowlist,
-        vault.as_deref(),
-        &attachment_folder,
-    )
-    .await;
-    for_the_shell(&host, vault.as_deref(), saved)
+    let origin = window
+        .url()
+        .map_err(|error| resources::viewer_failed("host.viewer.url_unavailable", error));
+    let label = window.label().to_owned();
+    documents::off_main(app, move |host| {
+        // Il filo verso fuori è quello dell'host: lo stesso che i workspace
+        // montati usano, e lo stesso che un banco sostituisce.
+        let saved = origin.and_then(|origin| {
+            let network = host.network().ok_or_else(|| {
+                PluginError::Unserved("this host has no network client for the viewer".into())
+            })?;
+            resources::viewer_save(
+                host,
+                &*network,
+                &label,
+                origin.as_str(),
+                &url,
+                &title,
+                &allowlist,
+                vault.as_deref(),
+                &attachment_folder,
+            )
+        });
+        for_the_shell(host, vault.as_deref(), saved)
+    })
+    .await
 }
 
 /// Una tessera della vista Mappa di una Base, come corpo IPC binario: la

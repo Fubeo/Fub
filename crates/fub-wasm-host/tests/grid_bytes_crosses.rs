@@ -289,6 +289,6 @@ fn unknown_grid_family_is_an_optional_binding_and_traps_stay_errors() {
     let error = trapped
         .window(&opened.instance, window(1, &opened.revision))
         .expect_err("a guest trap is a provider error");
-    assert!(error.to_string().contains("componente è caduto"));
+    assert!(error.to_string().contains("host.wasm.crashed"));
     let _ = trapped.shutdown();
 }

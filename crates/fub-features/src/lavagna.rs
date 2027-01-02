@@ -37,6 +37,7 @@
 mod apply;
 mod check;
 mod create;
+pub use create::placed;
 mod guide;
 mod note;
 #[cfg(feature = "draw")]
@@ -55,6 +56,8 @@ use fub_abi::text::Strings;
 use fub_abi::text::{Arg, StringCatalog, Text};
 use fub_abi::traits::{CommandProvider, HostApi};
 use fub_abi::ui::UiOption;
+#[cfg(feature = "draw")]
+use fub_canvas_core::commit::Core;
 use fub_canvas_core::ops::{chosen_pages, CanvasOp, CompileNote, SPREAD_GROUP_ABOVE};
 use fub_canvas_core::{Canvas, CanvasError};
 use serde_json::Value;
@@ -687,6 +690,37 @@ fn measure_ops(_host: &dyn HostApi, _canvas: &Canvas, _ops: &mut [CanvasOp]) -> 
     Vec::new()
 }
 
+/// I file del vault che la lista `ops`, com'è scritta, farebbe leggere sulla
+/// lavagna `source`: le immagini e i PDF che `canvas.check`, `canvas.apply` e
+/// `canvas.preview` misurano da sé. Per chi concede una parte sola del vault e
+/// deve giudicarli prima. Una lavagna o una lista che non si legge non fa
+/// leggere niente.
+#[cfg(feature = "draw")]
+pub fn files_measured(source: &str, ops: &str) -> Vec<String> {
+    let Ok(core) = Core::open(source) else {
+        return Vec::new();
+    };
+    // `canvas.apply` legge la lista dal testo, gli altri due passando per un
+    // `Value`: dove le due letture divergono (una chiave ripetuta) contano
+    // tutte e due.
+    let direct = serde_json::from_str::<Vec<CanvasOp>>(ops);
+    let through = serde_json::from_str::<Value>(ops).and_then(serde_json::from_value);
+    let mut files = Vec::new();
+    for ops in [direct, through].into_iter().flatten() {
+        for file in prefill::files_of(core.canvas(), &ops) {
+            if !files.contains(&file) {
+                files.push(file);
+            }
+        }
+    }
+    files
+}
+
+#[cfg(not(feature = "draw"))]
+pub fn files_measured(_source: &str, _ops: &str) -> Vec<String> {
+    Vec::new()
+}
+
 /// L'etichetta del gruppo di uno `spread_pages` che ne fa uno (oltre
 /// [`SPREAD_GROUP_ABOVE`] pagine) e non la dà: «N pagine» nella lingua di chi
 /// scrive, come `canvas.spread.group` della GUI. Il nucleo non ha lingua, e da
@@ -723,11 +757,15 @@ fn opening(doc: &DocId, error: &CanvasError) -> PluginError {
         CanvasError::Json(_) => E_OPEN_JSON,
         CanvasError::Invalid(_) => E_OPEN_INVALID,
     };
-    PluginError::BadArgs(about(
-        key,
-        doc,
-        vec![Arg::text("reason", error.to_string())],
-    ))
+    tracing::warn!(%doc, %error, "lavagna che non si apre");
+    let at = match error {
+        CanvasError::Json(json) => vec![
+            Arg::int("line", json.line() as i64),
+            Arg::int("column", json.column() as i64),
+        ],
+        _ => Vec::new(),
+    };
+    PluginError::BadArgs(about(key, doc, at))
 }
 
 /// Le frasi del componente, in italiano e in inglese: chiave, italiano,
@@ -812,18 +850,18 @@ const STRINGS: &[(&str, &str, &str)] = &[
     ),
     (
         E_OPEN_LIMIT,
-        "{doc} è troppo grande per una lavagna: {reason}",
-        "{doc} is too large for a whiteboard: {reason}",
+        "{doc} è troppo grande per una lavagna: dividila in più lavagne.",
+        "{doc} is too large for a whiteboard: split it into more whiteboards.",
     ),
     (
         E_OPEN_JSON,
-        "{doc} non è JSON leggibile: {reason}",
-        "{doc} is not readable JSON: {reason}",
+        "{doc} non è JSON leggibile: controlla il file alla riga {line}, colonna {column}.",
+        "{doc} is not readable JSON: check the file at line {line}, column {column}.",
     ),
     (
         E_OPEN_INVALID,
-        "{doc} non è una lavagna valida: {reason}",
-        "{doc} is not a valid whiteboard: {reason}",
+        "{doc} non è una lavagna valida: ha schede o collegamenti scritti in un modo che Fub non legge. Correggi il file, o riprendine una versione di prima.",
+        "{doc} is not a valid whiteboard: it has cards or connections written in a way Fub cannot read. Fix the file, or go back to an earlier version.",
     ),
     (
         E_OP_UNKNOWN_NODE,

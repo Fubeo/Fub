@@ -34,23 +34,41 @@ const IMPOSTA: &str = "addon.pathtools.cornerSet";
 pub(super) fn argomenti(id: &str, valore: Value) -> Result<Value, PluginError> {
     if id == IMPOSTA {
         match valore.get("radius").filter(|v| !v.is_null()) {
-            None => return Err(PluginError::BadArgs("Scegli il raggio dell'angolo, da 0 a 1000000 punti.".into())),
+            None => {
+                return Err(PluginError::BadArgs(
+                    "Scegli il raggio dell'angolo, da 0 a 1000000 punti.".into(),
+                ))
+            }
             Some(v) => match v.as_f64() {
                 Some(r) if r.is_finite() && (0.0..=RAGGIO_MASSIMO).contains(&r) => {}
-                Some(_) => return Err(PluginError::BadArgs("Il raggio va da 0 a 1000000 punti.".into())),
-                None => return Err(PluginError::BadArgs("Il raggio è un numero di punti, non un testo.".into())),
+                Some(_) => {
+                    return Err(PluginError::BadArgs(
+                        "Il raggio va da 0 a 1000000 punti.".into(),
+                    ))
+                }
+                None => {
+                    return Err(PluginError::BadArgs(
+                        "Il raggio è un numero di punti, non un testo.".into(),
+                    ))
+                }
             },
         }
         if let Some(kind) = valore.get("kind").filter(|v| !v.is_null()) {
             if !kind.as_str().is_some_and(|k| SMUSSI.contains(&k)) {
-                return Err(PluginError::BadArgs("L'angolo è «round», «invertedRound» o «chamfer».".into()));
+                return Err(PluginError::BadArgs(
+                    "L'angolo è «round», «invertedRound» o «chamfer».".into(),
+                ));
             }
         }
     }
     if let Some(punti) = valore.get("anchors").filter(|v| !v.is_null()) {
-        let interi = punti.as_array().is_some_and(|lista| lista.iter().all(|k| k.as_u64().is_some()));
+        let interi = punti
+            .as_array()
+            .is_some_and(|lista| lista.iter().all(|k| k.as_u64().is_some()));
         if !interi {
-            return Err(PluginError::BadArgs("I punti sono numeri interi, dal primo: 0, 1, 2…".into()));
+            return Err(PluginError::BadArgs(
+                "I punti sono numeri interi, dal primo: 0, 1, 2…".into(),
+            ));
         }
     }
     Ok(valore)
@@ -66,11 +84,20 @@ pub(super) fn senza_angoli(copia: &Copia, selezione: &[String], valore: &Value) 
         .get("anchors")
         .filter(|v| !v.is_null())
         .and_then(Value::as_array)
-        .map(|lista| lista.iter().filter_map(|k| k.as_u64().and_then(|k| usize::try_from(k).ok())).collect());
+        .map(|lista| {
+            lista
+                .iter()
+                .filter_map(|k| k.as_u64().and_then(|k| usize::try_from(k).ok()))
+                .collect()
+        });
     let mut c_e_un_angolo = false;
     for id in nodi {
-        let Some(nodo) = copia.documento.node(id) else { continue };
-        let Some(angoli) = angoli_di(nodo) else { continue };
+        let Some(nodo) = copia.documento.node(id) else {
+            continue;
+        };
+        let Some(angoli) = angoli_di(nodo) else {
+            continue;
+        };
         let n = angoli.base.anchor_count();
         match &punti {
             // Un punto che il tracciato non ha: il comando non va, la richiesta è vuota.
@@ -88,6 +115,10 @@ fn angoli_di(nodo: &Node) -> Option<LiveCorners<'_>> {
 }
 
 /// Il rifiuto degli angoli: `empty` quando non c'è niente da cambiare (vedi `senza_angoli`).
-pub(super) fn rifiuto(copia: &Copia, selezione: &[String], valore: &Value) -> Option<DrawingRefusal> {
+pub(super) fn rifiuto(
+    copia: &Copia,
+    selezione: &[String],
+    valore: &Value,
+) -> Option<DrawingRefusal> {
     senza_angoli(copia, selezione, valore).then_some(DrawingRefusal::Empty)
 }

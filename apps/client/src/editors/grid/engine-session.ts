@@ -38,6 +38,12 @@ import type { GridEngine } from "./engine";
 /// Quanto aspetta il secondo avviso della sola lettura (come il simulatore).
 const READ_ONLY_NOTICE_GAP = 1600;
 
+/// Le celle che il provider ha già preso, ma che aspettano la coda per andare al
+/// documento: restano in `_unpublished`, perché una riapertura le deve
+/// riportare, e un rifiuto dopo di loro non le perde. Riportate sono richieste
+/// nuove, da prendere di nuovo.
+const taken = new WeakSet<GridRequestPatch>();
+
 export const sessionMethods = {
   /// Se annulla e ripeti sono del provider: una cartella il cui catalogo li
   /// serve tiene la cronologia del documento, per celle e comandi insieme e
@@ -173,6 +179,9 @@ export const sessionMethods = {
     for (const write of this._carried) if (isObjectWrite(write)) write.entered = false;
     this._carriedTicket = this._bytesTickets;
     this._unpublished = [];
+    // I passi della sessione di prima non arrivano più. Quelli dati da qui
+    // contano fino alla loro risposta, anche se la cartella intanto si apre.
+    this._pendingCommandMode = 0;
     // Ciò che era in viaggio lo riscrive lei: fino ad allora resta in viaggio.
     const writes = !reset && (this._writesQueued > 0 || this._carried.length > 0);
     // Finita comunque sia finita: chi aspetta la cartella aspetta la coda del
@@ -243,7 +252,6 @@ export const sessionMethods = {
       const before = this._windows;
       this._windows = windows;
       this._bytesBase = base;
-      this._pendingCommandMode = 0;
       this._commands = session.commands;
       this._options.onCommands?.();
       this._bytesConflicts = session.conflicts.length;
@@ -564,7 +572,9 @@ export const sessionMethods = {
       if (position) this._showWritten(position, patch.after);
     }
     this._pendingCommandMode += runs.length;
-    for (const run of runs) this._unpublished.push(...(run instanceof Map ? run.values() : [run]));
+    // Prima di ciò che si è scritto mentre si riapriva: è più vecchio, e chi
+    // viene dopo nella stessa casella è il testo da tenere o da ridire.
+    this._unpublished.unshift(...runs.flatMap((run): (GridRequestPatch | ObjectWrite)[] => (run instanceof Map ? [...run.values()] : [run])));
     if (patches.length) this._showView(sheet.id, false);
     const edits = this._editEpoch;
     for (const [index, run] of runs.entries()) {
@@ -630,12 +640,14 @@ export const sessionMethods = {
       if (!current()) return;
       confirmed = this._confirm(applySourceEdit(this._confirmedJournal, commit.edit));
       state.session = { ...state.session, revision: commit.revision };
+      for (const patch of patches) taken.add(patch);
     } catch (error) {
       if (!current()) return;
       // Le modifiche in coda partivano da questa: non entrano neanche loro.
       this._editEpoch++;
-      // I testi delle caselle no: non dipendono da una cella.
-      const lost = this._unpublished.filter((write) => !isObjectWrite(write));
+      // I testi delle caselle no: non dipendono da una cella. Né quelle già
+      // prese, che vanno al documento col giornale.
+      const lost = this._unpublished.filter((write) => !isObjectWrite(write) && !taken.has(write));
       const out = [...patches, ...lost, ...this._beyond(this._confirmedJournal)];
       const text = refusedText(out, this._decimal);
       // Quelli già entrati vanno al documento qui sotto, col giornale.

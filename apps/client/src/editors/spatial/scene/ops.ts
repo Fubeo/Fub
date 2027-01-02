@@ -248,28 +248,39 @@ const OP_NAMES: ReadonlySet<string> = new Set(["add", "remove", "set", "text", "
 /// motore scrive e i messaggi troppo grandi.
 export function parseWireOp(value: unknown): { readonly op: Op } | { readonly reason: Reason; readonly detail: string } {
   let count = 0;
-  const check = (op: unknown): { reason: Reason; detail: string } | null => {
+  let batches = 0;
+  const check = (op: unknown, depth: number): { reason: Reason; detail: string } | null => {
     if (op === null || typeof op !== "object" || Array.isArray(op)) return { reason: "invalid-elem", detail: "operazione assente" };
     const record = op as Record<string, unknown>;
     if (typeof record.op !== "string" || !OP_NAMES.has(record.op)) {
-      return { reason: "invalid-elem", detail: `operazione sconosciuta: ${JSON.stringify(record.op)}` };
+      const name = typeof record.op === "string" ? JSON.stringify(record.op.slice(0, 40)) : typeof record.op;
+      return { reason: "invalid-elem", detail: `operazione sconosciuta: ${name}` };
     }
     if ("slot" in record || "gap" in record || "previous" in record || ("raw" in record && record.op !== "add")) {
       return { reason: "invalid-elem", detail: `forma di ${record.op} riservata al motore` };
     }
     if (record.op !== "batch") {
       count++;
-      if (utf8Length(JSON.stringify(op)) > MAX_OP_BYTES) return { reason: "limit", detail: `${record.op} oltre ${MAX_OP_BYTES} byte` };
+      let json: string;
+      try {
+        json = JSON.stringify(op);
+      } catch {
+        // Annidata più di quanto regga la pila: nessuna forma vera ci arriva.
+        return { reason: "limit", detail: `${record.op} annidata troppo` };
+      }
+      if (utf8Length(json) > MAX_OP_BYTES) return { reason: "limit", detail: `${record.op} oltre ${MAX_OP_BYTES} byte` };
       return null;
     }
     if (!Array.isArray(record.ops)) return { reason: "invalid-elem", detail: "batch senza ops" };
+    if (depth > MAX_NESTING) return { reason: "limit", detail: `batch annidati oltre ${MAX_NESTING} livelli` };
+    if (++batches > MAX_BATCH) return { reason: "limit", detail: `più di ${MAX_BATCH} batch` };
     for (const inner of record.ops) {
-      const problem = check(inner);
+      const problem = check(inner, depth + 1);
       if (problem !== null) return problem;
       if (count > MAX_BATCH) return { reason: "limit", detail: `batch oltre ${MAX_BATCH} operazioni` };
     }
     return null;
   };
-  const problem = check(value);
+  const problem = check(value, 1);
   return problem === null ? { op: value as Op } : problem;
 }

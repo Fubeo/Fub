@@ -16,7 +16,8 @@
 import type { GridBytesCell, GridBytesSession, GridBytesWindow } from "../../host/contract";
 import { isErrorKind } from "../../host/errors";
 import type { CellReading, CellValueReader } from "../text/profiles/markdown/cell-value";
-import { sheetPartAnswer, type SheetCardPort } from "./card";
+import type { SheetCardPort } from "./card";
+import { sheetPartAnswer } from "./card-part";
 import type { GridHost } from "./engine";
 import { mergeAnchor, parseCellA1 } from "./merges";
 import type { GridPosition } from "./model";

@@ -121,6 +121,21 @@ describe("exv-side: Livelli, Design e Cronologia", () => {
     expect(el(last(changes), "r2")["strokeColor"]).toBeUndefined();
   });
 
+  it("un valore scritto in un campo vale per la sua scelta anche se si preme altrove sul disegno", () => {
+    const { stage, changes, panel } = mount(file([ELEMENTS[0], { ...ELEMENTS[1], locked: false }]));
+    panel("layers").querySelector<HTMLElement>('[data-exl="r1"]')!.click();
+    const input = panel("design").querySelector<HTMLInputElement>("#exdf-x")!;
+    input.focus();
+    input.value = "77";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    const at = { bubbles: true, button: 0, buttons: 1, pointerId: 1, isPrimary: true, clientX: 28 + 330, clientY: 28 + 50 };
+    stage.dispatchEvent(new PointerEvent("pointerdown", at));
+    stage.dispatchEvent(new PointerEvent("pointerup", at));
+    expect(changes).toHaveLength(1);
+    expect(el(last(changes), "r1")["x"]).toBe(77);
+    expect(el(last(changes), "r2")["x"]).toBe(300);
+  });
+
   it("la Cronologia torna all'origine con una scrittura sola", () => {
     const { changes, panel } = mount();
     const before = file();
@@ -140,5 +155,66 @@ describe("exv-side-ops: i numeri dei campi", () => {
     expect(parseField("12,5 %")).toBe(12.5);
     expect(parseField(" -3° ")).toBe(-3);
     expect(parseField("1,2,3")).toBeNull();
+  });
+
+  it("una forma girata non si stira dal Design, come con le maniglie", () => {
+    const { panel } = mount(file([{ ...ELEMENTS[0], angle: Math.PI / 2 }]));
+    const design = panel("design");
+    panel("layers").querySelector<HTMLElement>('[data-exl="r1"]')!.click();
+    expect(["w", "h", "x", "a"].map((k) => design.querySelector<HTMLInputElement>(`#exdf-${k}`)!.disabled)).toEqual([true, true, false, false]);
+  });
+
+  it("la dimensione di un testo a larghezza fissa lo rimanda a capo e tiene la larghezza", () => {
+    const { changes, panel } = mount(file([
+      { id: "t1", type: "text", x: 10, y: 20, width: 100, height: 25, text: "uno due", originalText: "uno due", fontSize: 20, lineHeight: 1.25, autoResize: false },
+    ]));
+    const design = panel("design");
+    panel("layers").querySelector<HTMLElement>('[data-exl="t1"]')!.click();
+    enter(design.querySelector<HTMLInputElement>("#exdf-fs")!, "40");
+    const t1 = el(last(changes), "t1");
+    expect([t1["fontSize"], t1["width"], t1["text"], t1["height"]]).toEqual([40, 100, "uno\ndue", 100]);
+  });
+
+  it("il testo di una forma nascosta non si cancella con la gomma", () => {
+    const { surface, stage, changes, panel } = mount(file([
+      { ...ELEMENTS[0], boundElements: [{ id: "t1", type: "text" }] },
+      { id: "t1", type: "text", x: 30, y: 35, width: 60, height: 20, text: "Ciao", fontSize: 16, containerId: "r1" },
+    ]));
+    panel("layers").querySelector<HTMLElement>("#exl-eye-r1")!.click();
+    surface.setMode("draw");
+    const punta = (type: string, x: number, y: number): void => {
+      stage.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, buttons: 1, pointerId: 1, isPrimary: true, clientX: 28 + x, clientY: 28 + y }));
+    };
+    stage.closest(".exv")!.dispatchEvent(new KeyboardEvent("keydown", { key: "e", bubbles: true, cancelable: true }));
+    punta("pointerdown", 40, 45);
+    punta("pointermove", 60, 45);
+    punta("pointermove", 80, 45);
+    punta("pointerup", 80, 45);
+    expect(changes).toHaveLength(0);
+  });
+
+  it("il più dello spessore «Misto» parte dalla prima forma che ha un tratto", () => {
+    const { stage, changes, panel } = mount(file([
+      { id: "t1", type: "text", x: 10, y: 200, width: 60, height: 20, text: "Ciao", fontSize: 16, strokeWidth: 9 },
+      { ...ELEMENTS[0], strokeWidth: 2 },
+      { id: "r3", type: "rectangle", x: 200, y: 20, width: 60, height: 60, strokeWidth: 4 },
+    ]));
+    stage.closest(".exv")!.dispatchEvent(new KeyboardEvent("keydown", { key: "a", ctrlKey: true, bubbles: true, cancelable: true }));
+    panel("design").querySelector<HTMLButtonElement>('[data-exd="sw"] [data-exd-b="1"]')!.click();
+    expect([el(last(changes), "r1")["strokeWidth"], el(last(changes), "r3")["strokeWidth"]]).toEqual([3, 3]);
+  });
+
+  it("il più della dimensione «Misto» parte dal primo testo, anche se la prima forma non ne ha", () => {
+    const text = (id: string, x: number, fontSize: number) => ({ id, type: "text", x, y: 200, width: 60, height: 25, text: "a", originalText: "a", fontSize });
+    const { changes, panel } = mount(file([ELEMENTS[0], text("t1", 10, 20), text("t2", 100, 30)]));
+    const design = panel("design");
+    panel("layers").querySelector<HTMLElement>('[data-exl="r1"]')!.click();
+    document.querySelector<HTMLElement>(".exv")!.dispatchEvent(new KeyboardEvent("keydown", { key: "a", ctrlKey: true, bubbles: true, cancelable: true }));
+    return new Promise((done) => requestAnimationFrame(done)).then(() => {
+      design.querySelector<HTMLButtonElement>('[data-exd="fs"] [data-exd-b="1"]')!.click();
+      const size = el(last(changes), "t1")["fontSize"];
+      expect(size).toBeGreaterThan(20);
+      expect(el(last(changes), "t2")["fontSize"]).toBe(size);
+    });
   });
 });

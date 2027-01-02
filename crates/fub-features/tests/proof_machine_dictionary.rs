@@ -24,13 +24,22 @@ fn check(index: &ProofIndex, text: &str) -> Value {
 #[test]
 fn only_the_host_wiring_reads_the_machine_dictionary() {
     let dir = tempfile::tempdir().unwrap();
+    std::env::set_var("WORDCRAFT_DICTIONARIES", dir.path());
+
+    // Il dizionario non c'è ancora, e il motore se ne ricorda.
+    let machine = ProofIndex::with_machine_dictionaries();
+    let value = check(&machine, "Il gatto dormee sul divano.");
+    if value["language"]["missing_dictionary"].is_null() {
+        // Questa macchina ha già il suo: la prova riparte da quello scritto qui.
+        fub_features::proof::empty_dictionaries();
+    }
+
     std::fs::write(dir.path().join("it_IT.aff"), "SET UTF-8\n").unwrap();
     std::fs::write(
         dir.path().join("it_IT.dic"),
         "6\nil\ngatto\ndorme\nsul\ndivano\nperché\n",
     )
     .unwrap();
-    std::env::set_var("WORDCRAFT_DICTIONARIES", dir.path());
 
     // Senza il collegamento dell'host la feature non guarda il disco, anche
     // se il dizionario c'è: dice soltanto cosa manca.
@@ -40,7 +49,7 @@ fn only_the_host_wiring_reads_the_machine_dictionary() {
     assert_eq!(value["language"]["missing_dictionary"], "it_IT");
     assert_eq!(value["segments"][0], json!([]));
 
-    let machine = ProofIndex::with_machine_dictionaries();
+    // Installato con Fub aperto, si legge alla domanda dopo.
     let text = "Il gatto dormee sul divano, perché sì.";
     let value = check(&machine, text);
     assert_eq!(value["language"]["spelling"], true);

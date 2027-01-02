@@ -29,7 +29,8 @@ const GRUPPO: &str = "La marionetta non vale su un gruppo: scegli i suoi oggetti
 
 /// Il perché della marionetta su un rettangolo o un'ellisse primitivi: il file non li deforma (sono
 /// forme vive, e la marionetta vuole un tracciato).
-const PRIMITIVA: &str = "La marionetta non vale su un rettangolo o un'ellisse primitivi: il file non li deforma.";
+const PRIMITIVA: &str =
+    "La marionetta non vale su un rettangolo o un'ellisse primitivi: il file non li deforma.";
 
 /// Vero se il nodo è una forma viva (un rettangolo o un'ellisse primitivi).
 fn primitiva(nodo: &vectorcraft_doc::Node) -> bool {
@@ -37,7 +38,8 @@ fn primitiva(nodo: &vectorcraft_doc::Node) -> bool {
 }
 
 /// Il perché della marionetta senza spilli.
-const SENZA_SPILLI: &str = "servono gli spilli: `pins` e `moved`, uno per ogni punto, con almeno uno";
+const SENZA_SPILLI: &str =
+    "servono gli spilli: `pins` e `moved`, uno per ogni punto, con almeno uno";
 
 /// Quanto uno spillo può stare fuori dalla scatola dell'oggetto (in pt) prima di non contare.
 const TOLLERANZA: f64 = 1.0;
@@ -55,12 +57,21 @@ pub(super) fn spento(copia: &Copia, selezione: &[String]) -> Option<DrawingDisab
         Err(DrawingRefusal::Locked) => return Some(DrawingDisabledReason::ReadOnly),
         Err(_) => return Some(DrawingDisabledReason::Unmapped),
     };
-    if nodi.iter().any(|n| copia.documento.node(*n).is_some_and(|nodo| matches!(nodo.kind, NodeKind::Group { .. }))) {
-        return Some(DrawingDisabledReason::Other { text: GRUPPO.into() });
+    if nodi.iter().any(|n| {
+        copia
+            .documento
+            .node(*n)
+            .is_some_and(|nodo| matches!(nodo.kind, NodeKind::Group { .. }))
+    }) {
+        return Some(DrawingDisabledReason::Other {
+            text: GRUPPO.into(),
+        });
     }
     nodi.iter()
         .any(|n| copia.documento.node(*n).is_some_and(primitiva))
-        .then(|| DrawingDisabledReason::Other { text: PRIMITIVA.into() })
+        .then(|| DrawingDisabledReason::Other {
+            text: PRIMITIVA.into(),
+        })
 }
 
 /// Il rifiuto prima del motore: l'inchiostro è `unmapped`, un gruppo è `unsupported`.
@@ -70,12 +81,21 @@ pub(super) fn rifiuto(copia: &Copia, selezione: &[String]) -> Option<DrawingRefu
     }
     let nodi = nodi_scelti(copia, selezione).ok()?;
     nodi.iter()
-        .any(|n| copia.documento.node(*n).is_some_and(|nodo| matches!(nodo.kind, NodeKind::Group { .. }) || primitiva(nodo)))
+        .any(|n| {
+            copia
+                .documento
+                .node(*n)
+                .is_some_and(|nodo| matches!(nodo.kind, NodeKind::Group { .. }) || primitiva(nodo))
+        })
         .then_some(DrawingRefusal::Unsupported)
 }
 
 /// Gli spilli che stanno fuori dagli oggetti scelti non li toccano: `empty`.
-pub(super) fn rifiuto_valore(copia: &Copia, selezione: &[String], valore: &Value) -> Option<DrawingRefusal> {
+pub(super) fn rifiuto_valore(
+    copia: &Copia,
+    selezione: &[String],
+    valore: &Value,
+) -> Option<DrawingRefusal> {
     let spilli = punti(valore, "pins").ok()?;
     let nodi = nodi_scelti(copia, selezione).ok()?;
     let scatola = copia.documento.bounds_of(&nodi, false)?;
@@ -85,10 +105,10 @@ pub(super) fn rifiuto_valore(copia: &Copia, selezione: &[String], valore: &Value
             && p.y >= scatola.y0 - TOLLERANZA
             && p.y <= scatola.y1 + TOLLERANZA
     };
-    let indietro = copia.radice.inverse();
+    let radice = copia.radice;
     spilli
         .iter()
-        .any(|p| !dentro(indietro * *p))
+        .any(|p| !dentro(radice * *p))
         .then_some(DrawingRefusal::Empty)
 }
 
@@ -116,7 +136,10 @@ pub(super) fn argomenti(id: &str, copia: &Copia, mut valore: Value) -> Result<Va
 /// La lista di punti `[x, y]` della chiave `chiave`, in scena. Un errore in italiano se manca, è vuota
 /// o non è una lista di coppie di numeri finiti.
 fn punti(valore: &Value, chiave: &str) -> Result<Vec<Point>, &'static str> {
-    let lista = valore.get(chiave).and_then(Value::as_array).ok_or(SENZA_SPILLI)?;
+    let lista = valore
+        .get(chiave)
+        .and_then(Value::as_array)
+        .ok_or(SENZA_SPILLI)?;
     if lista.is_empty() {
         return Err(SENZA_SPILLI);
     }

@@ -81,13 +81,6 @@ export function toScene(view: View, [x, y]: Point): Point {
   return [cos * u + sin * v, cos * v - sin * u];
 }
 
-/// Una direzione della scena sullo schermo, senza la scala: dove punta,
-/// girata con il foglio.
-export function screenDirection(view: View, [x, y]: Point): Point {
-  const [cos, sin] = cosSin(view.angle);
-  return [cos * x - sin * y, sin * x + cos * y];
-}
-
 /// La direzione della scena che lo schermo vede andare verso `[dx, dy]`:
 /// l'asse della scena, col suo verso, più vicino. Le frecce spostano lungo
 /// gli assi del disegno, a passi interi, nella direzione in cui si vede

@@ -125,6 +125,42 @@ describe("un archivio diviso in parti", () => {
     expect(entries.map((entry) => entry.name)).toEqual(["a.md"]);
   });
 
+  it("i nomi che non sono UTF-8 si leggono, e le parti li portano in UTF-8", async () => {
+    // «Attività» scritto in cp850 dalle cartelle compresse di Windows, e un
+    // nome che un altro programma ripete nel campo Unicode della voce.
+    const source = await zip([
+      { name: "Attivit_.md", body: text("uno") },
+      { name: "Citt_.md", body: text("due") },
+    ]);
+    const start = new DataView(source.buffer).getUint32(source.length - 6, true);
+    source.set([0x85], 30 + 7);
+    source.set([0x85], start + 46 + 7);
+    source.set([0, 0], start + 8); // senza il bit che promette UTF-8
+    const real = text("Città.md");
+    const extra = new Uint8Array(9 + real.length);
+    const extraView = new DataView(extra.buffer);
+    extraView.setUint16(0, 0x7075, true);
+    extraView.setUint16(2, 5 + real.length, true);
+    extra[4] = 1;
+    extraView.setUint32(5, crc32(text("Citt_.md")), true);
+    extra.set(real, 9);
+    const end = source.length - 22;
+    const named = new Uint8Array(source.length + extra.length);
+    named.set(source.subarray(0, end));
+    named.set(extra, end);
+    named.set(source.subarray(end), end + extra.length);
+    const view = new DataView(named.buffer);
+    view.setUint16(end - 46 - 8 + 30, extra.length, true);
+    view.setUint32(named.length - 22 + 12, end - start + extra.length, true);
+    const blob = new Blob([named]);
+    const { parts } = planParts(await readDirectory(blob));
+    const part = await buildPart(blob, parts[0]!);
+    expect([...(await contents(part))]).toEqual([
+      ["Attività.md", "uno"],
+      ["Città.md", "due"],
+    ]);
+  });
+
   it("un archivio con byte in più dopo la fine si legge ancora", async () => {
     // Alcuni programmi lasciano byte dopo la fine dell'archivio: nessun
     // candidato porta esattamente alla fine del file, e vale il primo.

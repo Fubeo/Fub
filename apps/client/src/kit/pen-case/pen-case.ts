@@ -124,6 +124,8 @@ export interface PenCaseHandle {
   paint(): void;
   show(visible: boolean): void;
   closePop(): void;
+  /// Riscrive i nomi quando cambia la lingua; una finestrella aperta, coi nomi di prima, si chiude.
+  setText(text: PenCaseText): void;
 }
 
 export const PDK_FOLD = 532;
@@ -230,7 +232,8 @@ function makeGroup(children: HTMLElement[], extra = ""): HTMLSpanElement {
 }
 
 export function mountPenCase(options: PenCaseOptions): PenCaseHandle {
-  const { stage, text, read, life } = options;
+  const { stage, read, life } = options;
+  let { text } = options;
   life.add(usePenCaseIcons());
 
   const dock = document.createElement("div");
@@ -270,6 +273,10 @@ export function mountPenCase(options: PenCaseOptions): PenCaseHandle {
     const dim = side === "basso" ? stage.clientWidth : stage.clientHeight;
     return dim > 0 && dim < PDK_FOLD;
   };
+  /// Lo strumento che il pulsante delle forme mostra: ripiegata, la barra vi
+  /// raccoglie anche la nota e la copertura.
+  const shownShape = (snap: PenCaseSnapshot): PenCaseTool =>
+    isFolded(snap.side) && (snap.tool === "note" || snap.tool === "cover") ? snap.tool : snap.shape;
 
   let popLife: Lifetime | null = null;
   const closePop = (): void => {
@@ -642,9 +649,7 @@ export function mountPenCase(options: PenCaseOptions): PenCaseHandle {
           key === "nav"
             ? snap.nav
             : key === "shape"
-              ? isFolded(snap.side) && (snap.tool === "note" || snap.tool === "cover")
-                ? snap.tool
-                : snap.shape
+              ? shownShape(snap)
               : (key as PenCaseTool);
         const iconName = tool === "pen" ? PEN_ICON[snap.penKind] : TOOL_ICON[tool];
         if (snap.trace && (key === "pen" || key === "hi")) {
@@ -694,7 +699,7 @@ export function mountPenCase(options: PenCaseOptions): PenCaseHandle {
     } else if (key === "style") {
       openPop("style", btn, kb);
     } else if (key === "nav" || key === "shape") {
-      const shown = key === "nav" ? snap.nav : snap.shape;
+      const shown = key === "nav" ? snap.nav : shownShape(snap);
       if (snap.tool === shown) {
         openPop(key === "nav" ? "family-nav" : "family-shape", btn, kb);
       } else {
@@ -812,5 +817,12 @@ export function mountPenCase(options: PenCaseOptions): PenCaseHandle {
       if (!was) enterDock();
     },
     closePop,
+    setText(next: PenCaseText) {
+      text = next;
+      closePop();
+      dock.setAttribute("aria-label", text.toolbar);
+      grip.setAttribute("aria-label", text.move);
+      paint();
+    },
   };
 }

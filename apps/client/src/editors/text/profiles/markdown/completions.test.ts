@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
-import { EditorState } from "@codemirror/state";
-import { CompletionContext, type CompletionResult } from "@codemirror/autocomplete";
+import { EditorSelection, EditorState, type TransactionSpec } from "@codemirror/state";
+import type { EditorView } from "@codemirror/view";
+import { CompletionContext, insertCompletionText, type CompletionResult } from "@codemirror/autocomplete";
 import {
   blockContext,
   blockIds,
@@ -25,7 +26,6 @@ import {
   vaultHeadingContext,
   vaultHeadingSource,
   wikilinkContext,
-  wikilinkInsertText,
   wikilinkSource,
 } from "./completions";
 import type { VaultBlockNote, VaultBlockPort } from "./blocks/vault-blocks";
@@ -99,16 +99,6 @@ describe("tagContext", () => {
   });
 });
 
-describe("wikilinkInsertText", () => {
-  it("aggiunge ]] quando dopo il cursore non c'è", () => {
-    expect(wikilinkInsertText("Alpha", " e poi")).toBe("Alpha]]");
-  });
-
-  it("NON raddoppia ]] se è già subito dopo il cursore", () => {
-    expect(wikilinkInsertText("Alpha", "]] e poi")).toBe("Alpha");
-  });
-});
-
 describe("noteCompletions", () => {
   const docs = ["Alpha.md", "Progetti/Beta.md", "Progetti/Alpha.md", "Note.backup"];
 
@@ -124,8 +114,16 @@ describe("noteCompletions", () => {
   });
 
   it("con ]] già presente l'inserimento non chiude di nuovo", () => {
-    const beta = noteCompletions(docs, true).find((c) => c.label === "Beta");
-    expect(beta?.apply).toBe("Beta");
+    const beta = noteCompletions(docs, true).find((c) => c.label === "Beta")!;
+    expect(afterChoice("[[B]]", { from: 2, options: [beta] }, 3)).toBe("[[Beta]]¦");
+  });
+
+  it("una nota col # nel nome prende un link Markdown al posto di tutto il [[", () => {
+    const [open] = noteCompletions(["Corsi/C #.md"], false);
+    expect(afterChoice("vedi [[C", { from: 7, options: [open!] }, 8)).toBe("vedi [C #](/Corsi/C%20%23.md)¦");
+    const [closed] = noteCompletions(["Corsi/C #.md"], true);
+    expect(afterChoice("[[C]] e poi", { from: 2, options: [closed!] }, 3)).toBe("[C #](/Corsi/C%20%23.md)¦ e poi");
+    expect(afterChoice("[[C#Le basi|corso]]", { from: 2, options: [closed!] }, 3)).toBe("[corso](/Corsi/C%20%23.md#Le%20basi)¦");
   });
 
   it("il nome pagina segue la regola di pageName anche sui nomi ostili", () => {
@@ -143,6 +141,21 @@ describe("tagCompletions", () => {
   });
 });
 
+/// Il testo dopo la scelta della prima voce, col cursore al posto di `¦`.
+function afterChoice(doc: string, res: CompletionResult, pos: number): string {
+  const option = res.options[0]!;
+  const to = res.to ?? pos;
+  let state = EditorState.create({ doc, selection: { anchor: pos } });
+  if (typeof option.apply === "function") {
+    const view = { get state() { return state; }, dispatch(spec: TransactionSpec) { state = state.update(spec).state; } };
+    option.apply(view as unknown as EditorView, option, res.from, to);
+  } else {
+    state = state.update(insertCompletionText(state, option.apply ?? option.label, res.from, to)).state;
+  }
+  const text = state.doc.toString();
+  return `${text.slice(0, state.selection.main.head)}¦${text.slice(state.selection.main.head)}`;
+}
+
 describe("wikilinkSource (headless)", () => {
   const searchNotes = async () => ["Alpha.md", "Progetti/Beta.md"];
 
@@ -156,10 +169,37 @@ describe("wikilinkSource (headless)", () => {
     expect(res.options[0].apply).toBe("Alpha]]");
   });
 
-  it("con ]] subito dopo il cursore l'inserimento non chiude di nuovo", async () => {
+  it("con ]] subito dopo il cursore non chiude di nuovo, e il cursore esce dal link", async () => {
     const doc = "vedi [[Al]] fine";
     const res = (await wikilinkSource(searchNotes)(ctxAt(doc, 9))) as CompletionResult;
-    expect(res.options[0].apply).toBe("Alpha");
+    expect(afterChoice(doc, res, 9)).toBe("vedi [[Alpha]]¦ fine");
+    const alias = "vedi [[Al|lei]] fine";
+    const named = (await wikilinkSource(searchNotes)(ctxAt(alias, 9))) as CompletionResult;
+    expect(afterChoice(alias, named, 9)).toBe("vedi [[Alpha|lei]]¦ fine");
+  });
+
+  it("una nota col `#` nel nome resta fra le proposte scritto il `#`", async () => {
+    const notes = async () => ["Corsi/C #.md", "C.md"];
+    const at = async (doc: string) => wikilinkSource(notes)(ctxAt(doc, doc.length));
+    const res = (await at("vedi [[c #")) as CompletionResult;
+    expect(res.from).toBe(7);
+    expect(res.options.map((o) => o.label)).toEqual(["C #"]);
+    expect(await at("vedi [[C#Tit")).toBeNull();
+    expect(await at("vedi [[#")).toBeNull();
+    expect(await at("vedi [[C #|a")).toBeNull();
+  });
+
+  it("con più cursori la scelta vale per tutti, come prima", async () => {
+    const doc = "[[Al]]\n[[Al]]";
+    const res = (await wikilinkSource(searchNotes)(ctxAt(doc, 4))) as CompletionResult;
+    let state = EditorState.create({
+      doc,
+      selection: EditorSelection.create([EditorSelection.cursor(4), EditorSelection.cursor(11)]),
+      extensions: EditorState.allowMultipleSelections.of(true),
+    });
+    const view = { get state() { return state; }, dispatch(spec: TransactionSpec) { state = state.update(spec).state; } };
+    (res.options[0]!.apply as (...args: unknown[]) => void)(view, res.options[0], res.from, res.to);
+    expect(state.doc.toString()).toBe("[[Alpha]]\n[[Alpha]]");
   });
 
   it("fuori dalla prima riga il range resta sulla riga del cursore", async () => {
@@ -170,11 +210,59 @@ describe("wikilinkSource (headless)", () => {
     const res = (await wikilinkSource(searchNotes)(ctxAt(closed, atClose))) as CompletionResult;
     expect(res.from).toBe(closed.indexOf("[[") + 2);
     expect(res.to).toBe(atClose);
-    expect(res.options[0].apply).toBe("Alpha");
+    expect(afterChoice(closed, res, atClose)).toBe("prima riga\nvedi [[Alpha]]¦ fine");
 
     const open = "prima riga\nvedi [[Al";
     const tail = (await wikilinkSource(searchNotes)(ctxAt(open, open.length))) as CompletionResult;
     expect(tail.to).toBe(open.length);
+  });
+
+  /// La riga dopo la scelta della prima voce col cursore al `¦`; `null` senza proposte.
+  async function chosen(spec: string, source = wikilinkSource(searchNotes)): Promise<string | null> {
+    const at = spec.indexOf("¦");
+    const doc = spec.slice(0, at) + spec.slice(at + 1);
+    const res = (await source(ctxAt(doc, at))) as CompletionResult | null;
+    return res && afterChoice(doc, res, at).replace("¦", "");
+  }
+
+  it("dopo l'alias o dopo un titolo già scritto non propone note, che li cancellerebbero", async () => {
+    for (const spec of ["[[Nota|ali¦", "[[Nota|ali¦as]]", "[[Nota|¦]]", "[[Nota#Uno#Due¦]]", "[[Nota#^due parole¦]]", "[[Nota#Uno|ali¦]]"]) {
+      expect(await chosen(spec), spec).toBeNull();
+    }
+    // Sul nome, l'alias e il titolo che seguono restano.
+    expect(await chosen("[[Al¦|alias]] fine")).toBe("[[Alpha|alias]] fine");
+    expect(await chosen("[[A¦l#Uno]] fine")).toBe("[[Alpha#Uno]] fine");
+  });
+
+  it("un link aperto in mezzo a una riga non si porta via il testo che segue", async () => {
+    expect(await chosen("vedi [[Al¦ e poi altro")).toBe("vedi [[Alpha]] e poi altro");
+    expect(await chosen("vedi [[Al¦ e poi #tag")).toBe("vedi [[Alpha]] e poi #tag");
+    expect(await chosen("vedi [[Al¦ e [[Beta]]")).toBe("vedi [[Alpha]] e [[Beta]]");
+    const headings = headingSource(async () => [{ text: "Piano", level: 1 }]);
+    expect(await chosen("vedi [[Alpha#Pi¦ e poi altro", headings)).toBe("vedi [[Alpha#Piano]] e poi altro");
+    expect(await chosen("vedi [[Alpha#Pi¦ e [[Beta]]", headings)).toBe("vedi [[Alpha#Piano]] e [[Beta]]");
+    const blocks = blockSource(async () => [{ id: "abc", text: "x" }]);
+    expect(await chosen("vedi [[Alpha#^a¦ e poi altro", blocks)).toBe("vedi [[Alpha#^abc]] e poi altro");
+  });
+
+  it("in una cella di tabella la barra resta protetta: `\\|` finisce il campo dalla `\\`", async () => {
+    expect(await chosen(String.raw`| [[Al¦\|al]] | b |`)).toBe(String.raw`| [[Alpha\|al]] | b |`);
+    expect(await chosen(String.raw`| [[A¦l\|al]] | b |`)).toBe(String.raw`| [[Alpha\|al]] | b |`);
+    const headings = headingSource(async () => [{ text: "Piano", level: 1 }]);
+    expect(await chosen(String.raw`| [[Alpha#Pi¦\|al]] | b |`, headings)).toBe(String.raw`| [[Alpha#Piano\|al]] | b |`);
+    const vault = vaultHeadingSource(async () => [{ doc: "Alpha.md", text: "Piano", level: 1 }]);
+    expect(await chosen(String.raw`| [[##Pi¦\|al]] | b |`, vault)).toBe(String.raw`| [[Alpha#Piano\|al]] | b |`);
+    const blocks = blockSource(async () => [{ id: "abc", text: "x" }]);
+    expect(await chosen(String.raw`| [[Alpha#^a¦\|al]] | b |`, blocks)).toBe(String.raw`| [[Alpha#^abc\|al]] | b |`);
+  });
+
+  it("un titolo scelto prima di un altro titolo non chiude il link nel mezzo", async () => {
+    const headings = headingSource(async () => [{ text: "Piano", level: 1 }]);
+    expect(await chosen("[[Alpha#Pi¦#Sotto]] fine", headings)).toBe("[[Alpha#Piano#Sotto]] fine");
+  });
+
+  it("la barra della cella dopo un link non chiuso non è la sua: il link si chiude", async () => {
+    expect(await chosen("| [[Al¦| b |")).toBe("| [[Alpha]]| b |");
   });
 
   it("fuori contesto risponde null: nessun popup", async () => {
@@ -254,6 +342,15 @@ describe("tagSource (headless)", () => {
     const res = (await tagSource(listTags)(ctxAt(doc, doc.length))) as CompletionResult;
     expect(res.from).toBe(8);
     expect(res.to).toBe(doc.length);
+  });
+
+  it("dentro un link aperto non propone tag, dopo il link sì", async () => {
+    for (const doc of ["vedi [[C #", "vedi [[#ru", "vedi [[C #ru]]"]) {
+      const pos = doc.endsWith("]]") ? doc.length - 2 : doc.length;
+      expect(await tagSource(listTags)(ctxAt(doc, pos)), doc).toBeNull();
+    }
+    const after = "vedi [[C]] #ru";
+    expect(await tagSource(listTags)(ctxAt(after, after.length))).not.toBeNull();
   });
 
   it("dentro il codice inline non propone tag", async () => {
@@ -403,7 +500,7 @@ describe("titoli nei wikilink", () => {
     expect(result.options).toEqual([{ label: "Piano bozza", detail: "H2", apply: "Piano bozza]]", type: "text" }]);
     const closed = (await source(ctxAt("[[#]]", 3))) as CompletionResult;
     expect(asked[1]).toBe("");
-    expect(closed.options[0]!.apply).toBe("Piano bozza");
+    expect(afterChoice("[[#]]", closed, 3)).toBe("[[#Piano bozza]]¦");
   });
 
   it("dopo # la sorgente delle note tace", async () => {
@@ -460,6 +557,14 @@ describe("blocchi", () => {
       { id: "due", text: "un compito" },
       { id: "quattro", text: "Una citazione" },
     ]);
+  });
+
+  it("le proprietà si staccano come fa il modello, che gli id lì dentro non li conosce", () => {
+    const ids = (note: string) => blockIds(note).map((each) => each.id);
+    for (const note of ["\ufeff---\nid: ^finto\n---\nTesto ^uno", "---\nsenza due punti ^finto\n\n---\nTesto ^uno", "---\r\nid: ^finto\r\n---\r\nTesto ^uno"]) {
+      expect(ids(note), JSON.stringify(note)).toEqual(["uno"]);
+    }
+    expect(ids("---  \nTesto ^uno\n\n---\nAltro ^due")).toEqual(["uno", "due"]);
   });
 
   it("la sorgente propone gli id della nota nominata e chiude il link", async () => {

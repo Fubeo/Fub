@@ -89,14 +89,15 @@ impl Host {
             if let Some(read) =
                 crate::theme::read_linked_theme(self.config_dir.as_deref(), &folder, id, light)
             {
-                return read.map_err(Into::into);
+                return read.map_err(|error| self.localized_error(None, error.into()));
             }
         }
-        let dir = self
-            .config_dir
-            .as_deref()
-            .ok_or_else(|| PluginError::Unserved("theme inventory unavailable".into()))?;
-        crate::theme::read_theme(dir, id, light).map_err(Into::into)
+        let dir = self.config_dir.as_deref().ok_or_else(|| {
+            let refused = fub_abi::Text::key("host.theme_folder.unavailable");
+            self.localized_error(None, PluginError::Unserved(refused))
+        })?;
+        crate::theme::read_theme(dir, id, light)
+            .map_err(|error| self.localized_error(None, error.into()))
     }
 
     // --- il tema collegato (modalità sviluppatore) ---------------------------
@@ -135,7 +136,19 @@ impl Host {
             self.theme_keeper.revive();
         }
         link.watched = self.theme_keeper.is_watching(&folder);
+        self.localize_core_waiting(None, &mut link);
         Some(link)
+    }
+
+    /// Il tema collegato di un evento dell'osservatore, col rifiuto nella
+    /// lingua di chi guarda. Non aspetta il workspace: chi smonta l'osservatore
+    /// aspetta che questa consegna finisca.
+    pub fn localized_theme_link(
+        &self,
+        mut link: crate::theme::ThemeLink,
+    ) -> crate::theme::ThemeLink {
+        self.localize_core(None, &mut link);
+        link
     }
 
     /// Monta o smonta l'osservatore secondo la chiave e la modalità
@@ -205,7 +218,9 @@ impl Host {
                 )
             })?;
         if !recorded {
-            return Ok(crate::theme::ThemeFolderLink::Refused { link });
+            let mut refused = crate::theme::ThemeFolderLink::Refused { link };
+            self.localize_core_waiting(None, &mut refused);
+            return Ok(refused);
         }
         // La stessa cartella collegata di nuovo si guarda da capo; chi chiama è
         // già fuori dal thread principale.
@@ -288,7 +303,10 @@ impl Host {
     ) -> Result<crate::theme::ThemeFolderCheck, PluginError> {
         let generation = self.theme_folder_grant().forget();
         self.theme_folder_allowed()?;
-        let check = crate::theme::check_theme_folder(source);
+        let mut check = crate::theme::check_theme_folder(source);
+        if let Ok(check) = &mut check {
+            self.localize_core_waiting(None, check);
+        }
         if let Ok(crate::theme::ThemeFolderCheck::Ready {
             digest, manifest, ..
         }) = &check
@@ -342,11 +360,12 @@ impl Host {
             // Il «no» alla domanda: il permesso preso non torna.
             return Ok(crate::theme::ThemeFolderInstall::Unchecked);
         }
-        let outcome = crate::theme::install_theme_from_folder(dir, &pending, replace);
+        let mut outcome = crate::theme::install_theme_from_folder(dir, &pending, replace);
         if matches!(outcome, crate::theme::ThemeFolderInstall::Collision { .. }) && !replace {
             // Solo se niente ha controllato o scartato nel frattempo.
             self.theme_folder_grant().rearm(generation, pending);
         }
+        self.localize_core_waiting(None, &mut outcome);
         Ok(outcome)
     }
 }

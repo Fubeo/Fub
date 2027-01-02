@@ -16,7 +16,8 @@
 import { languageCurrent } from "../../../../../i18n/strings";
 import { numberField } from "../../../../../kit/number-field";
 import type { ContestoCompleto } from "../../carica";
-import { chiediNuovaTavola, nuovaTavolaDiSerie, valoriNuovaTavola } from "./nuova";
+import { DI_CHI } from "../../../tools/kept-focus";
+import { chiediNuovaTavola, nuovaTavolaDiSerie, postoDellaNuova, valoriNuovaTavola } from "./nuova";
 import { problemaDelNumero, type Etichette } from "../../opzioni";
 import type { ContestoSezione, Sezione, TavoleDocumento } from "../../sezioni";
 
@@ -190,6 +191,7 @@ function disegna(
   campi.className = "draw-artboards-fields";
   campi.hidden = tavola === null;
   if (tavola !== null && indice !== null) {
+    campi.setAttribute(DI_CHI, tavola.id);
     const etichetta = document.createElement("label");
     etichetta.className = "kit-number-label";
     etichetta.textContent = parola("tavole.nome");
@@ -268,7 +270,7 @@ function disegna(
   nota.hidden = true;
   const nuovaConOpzioni = (): void => {
     const diSerie = nuovaTavolaDiSerie(tavole);
-    const posto = elenco.length;
+    const posto = postoDellaNuova(tavole);
     void chiediNuovaTavola(diSerie, parola).then((campi) => {
       if (campi === null || vita.closed) return;
       ricordo.scelta = null;

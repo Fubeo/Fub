@@ -60,4 +60,3 @@ const EN: Record<keyof typeof IT, string> = {
 
 export const trayMenuStrings = catalog(IT, { en: EN });
 export const { t, plural } = trayMenuStrings;
-export type TrayMenuKey = keyof typeof IT;

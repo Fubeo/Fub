@@ -229,6 +229,8 @@ export interface ImageNode extends Base {
   readonly flip: Flip | null;
   /// Vero se getta un'ombra.
   readonly shadow?: boolean;
+  /// Vero se si è già rimpicciolita, e il rapporto l'ha già contata.
+  readonly reduced?: boolean;
 }
 
 /// Un gruppo, col suo nome se ne ha uno.
@@ -285,6 +287,8 @@ export type NoteKind =
   | "shadow"
   /// Un segnaposto di draw.io (`%nome%`) lasciato com'è.
   | "placeholder"
+  /// Un oggetto nascosto da solo, o dentro un contenitore ripiegato.
+  | "hidden"
   /// Un oggetto senza posizione nel file: una forma senza riquadro, un arco
   /// senza due capi.
   | "placeless";
@@ -352,19 +356,6 @@ export function hexColor(input: string | undefined | null): string | null {
   const rgb = /^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*(?:,\s*[\d.]+\s*)?\)$/.exec(text);
   if (rgb !== null) return `#${[rgb[1], rgb[2], rgb[3]].map((part) => Math.min(255, Number(part)).toString(16).padStart(2, "0")).join("")}`;
   return null;
-}
-
-/// L'opacità di un colore `#rrggbbaa` o `rgba()`, da 0 a 1; 1 senza alfa.
-export function alphaOf(input: string | undefined | null): number {
-  if (input === undefined || input === null) return 1;
-  const text = input.trim().toLowerCase();
-  const long = /^#[0-9a-f]{6}([0-9a-f]{2})$/.exec(text);
-  if (long !== null) return parseInt(long[1]!, 16) / 255;
-  const short = /^#[0-9a-f]{3}([0-9a-f])$/.exec(text);
-  if (short !== null) return parseInt(short[1]! + short[1]!, 16) / 255;
-  const rgba = /^rgba\(.*,\s*([\d.]+)\s*\)$/.exec(text);
-  if (rgba !== null) return Math.min(1, Math.max(0, Number(rgba[1])));
-  return 1;
 }
 
 /// I nomi di colore che i due programmi scrivono davvero.

@@ -25,7 +25,6 @@ function panel(transform?: SlashTransform, notes: SlashPanelDeps["notes"] = asyn
       this.dismissed++;
     },
     active: (id) => void active.push(id),
-    outline: () => [{ level: 1, text: "Statistica" }],
     palette(query) {
       this.palettes.push(query);
     },
@@ -33,7 +32,7 @@ function panel(transform?: SlashTransform, notes: SlashPanelDeps["notes"] = asyn
   };
   const favorites = new Set<string>();
   const deps: SlashPanelDeps = {
-    entries: (query, place) => slashMenuEntries(SPECS, query, ALL, place, { ...use, hidden: [...hidden] }),
+    entries: (query, place, fits) => slashMenuEntries(SPECS, query, ALL, place, { ...use, hidden: [...hidden] }, fits),
     favorite: (id) => favorites.has(id),
     toggleFavorite: (id) => (favorites.delete(id) ? false : (favorites.add(id), true)),
     hide: (entry) => void hidden.add(entry.id),
@@ -329,5 +328,34 @@ describe("i nomi brevi delle tessere", () => {
       const short = tileLabel(entry).toLocaleLowerCase("it").replace(/ \d$/u, "");
       expect([entry.id, short === entry.label.toLocaleLowerCase("it") || words(entry.label).has(short)]).toEqual([entry.id, true]);
     }
+  });
+});
+
+describe("il pannello del «/» col dito", () => {
+  it("dopo aver fatto scorrere l'elenco, un tocco su una tessera sceglie", () => {
+    const { made, chosen } = panel();
+    made.update("", EMPTY);
+    const touch = (target: Element, type: string, clientY: number) =>
+      target.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, pointerType: "touch", clientY }));
+    const row = made.dom.querySelector(".slash-group-label")!.parentElement!.querySelector("[data-index]")!;
+    touch(row, "pointerdown", 100);
+    touch(row, "pointermove", 40);
+    touch(row, "pointerup", 40);
+    const tile = made.dom.querySelector<HTMLElement>(".slash-tile")!;
+    touch(tile, "pointerdown", 10);
+    touch(tile, "pointerup", 10);
+    tile.click();
+    expect(chosen).toHaveLength(1);
+  });
+});
+
+describe("«Trasforma» cercando", () => {
+  it("le voci che qui non servono non tolgono posto a quelle che servono", () => {
+    const query = "t";
+    const all = slashMenuEntries(SPECS, query, ALL, EMPTY, use).entries.map((each) => each.id);
+    const last = slashMenuEntries(SPECS, query, ALL, EMPTY, use, (each) => !all.includes(each.id)).entries;
+    expect(all).toHaveLength(12);
+    expect(last.length).toBeGreaterThan(0);
+    expect(last.some((each) => all.includes(each.id))).toBe(false);
   });
 });

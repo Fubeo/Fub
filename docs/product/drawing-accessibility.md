@@ -42,7 +42,9 @@ un'icona e una parola, «Avviso» o «Nota», mai il solo colore.
 - **«Un’immagine non ha una descrizione»** (avviso): chi non la vede non sa
   che cosa mostra. **«Descrivi…»** apre il campo nella riga: `Invio` scrive la
   descrizione, che diventa il titolo dell'immagine; `Esc` lascia com'era, e
-  uscire dal campo la scrive anche lui. **«Decorativa»** dice allo screen
+  uscire dal campo la scrive anche lui. Se intanto l'immagine si blocca o se ne
+  va, o il disegno passa in sola lettura, il campo si chiude e un messaggio
+  ripete le parole non scritte. **«Decorativa»** dice allo screen
   reader di saltarla: per una cornice, uno sfondo, un ornamento.
 - **«Un testo è molto piccolo»** (nota): a grandezza naturale, con la scala
   dei gruppi che lo contengono, una sua riga sta sotto i 12 px.
@@ -101,10 +103,14 @@ campo: «Descrivi l’immagine appena aggiunta».
   foglio; alla fine tornano scelte tutte.
 - `Esc` chiude la barra per tutte: quelle rimaste senza descrizione restano
   fra i problemi del pannello.
+- Un'immagine che entra mentre se ne descrive un'altra aspetta il suo turno: le
+  parole già scritte nel campo restano.
 
 La barra non è una finestra: il foglio resta in uso mentre c'è. Se ne va da
 sola quando le immagini se ne vanno, con annulla o cancellandole, e quando il
-disegno passa in sola lettura o se ne apre un altro. Nel Semplice le
+disegno passa in sola lettura o se ne apre un altro; se il file cambia da un'altra
+parte resta, finché c'è l'immagine. Se nel campo c'erano parole
+non ancora scritte, un messaggio le ripete e dice perché. Nel Semplice le
 immagini entrano senza domande.
 
 ## Da tastiera e coi lettori di schermo
@@ -138,7 +144,9 @@ decorative. Come il formato le scrive, e come si misurano i problemi, sta in
 
 ## Da tastiera
 
-Ogni strumento funziona senza puntatore. Sul foglio le frecce muovono un
+Nel Disegno completo col motore del disegno i tasti sul foglio sono altri, e
+li dice il capoverso «Col motore», qui sotto. Nel Semplice, e nel Completo senza il
+motore, ogni strumento funziona senza puntatore. Sul foglio le frecce muovono un
 cursore, 10 pixel per volta, 50 con `Maiusc` e 1 con `Ctrl` o `⌘`; `Spazio`
 preme e, di nuovo, rilascia, e `Invio` rilascia anche lui. In mezzo il cursore
 traccia: un rettangolo, un tratto a penna, la gomma su ciò che attraversa, un
@@ -157,6 +165,15 @@ titolo, descrizione e pagina. `?` elenca i tasti, e `Ctrl+/` cerca fra i
 comandi ([come](drawing-view.md#cercare-un-comando)). Ridimensionare scrive un
 `transform`: anche lo spessore del contorno segue la scala, e il riquadro che
 si chiede è quello che l'oggetto occupa.
+
+Col motore le frecce spostano la selezione e non muovono un cursore, quindi
+gli strumenti che disegnano vogliono il puntatore. `Tab` nasconde e rimostra
+barra, colonna e pannelli, e `Maiusc+Tab` i soli pannelli: per uscire dal
+foglio si preme `Fine` e poi `Tab`. `Home`, `Spazio`, `PagSu` e `PagGiù`, `F2`,
+`?`, le cifre e le parentesi quadre e graffe non fanno ciò che dice questa
+pagina: gli oggetti si percorrono nell'albero degli oggetti, le misure e la
+rotazione stanno nelle proprietà. I comandi si cercano con `Ctrl+Maiusc+/`, e i
+tasti che valgono sono in [Disegni, tasti del motore](drawing-keys.md).
 
 «Oggetti», nella barra, apre accanto al foglio l'albero degli oggetti: i
 livelli e i loro oggetti, con la stessa selezione del foglio. Le frecce

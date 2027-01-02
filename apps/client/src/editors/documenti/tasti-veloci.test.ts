@@ -34,10 +34,10 @@ type Sent = Extract<DocWorkerRequest, { type: "cmd" }>;
  * Il worker finto, lento, con ciò che gli manca: il sottolineato, e un elenco
  * puntato nelle prime 10 lettere del testo (`para.list` dello stato).
  */
-function slowWorker(sent: Sent[], objects: FakeObject[]): FakeDocWorker {
+function slowWorker(sent: Sent[], objects: FakeObject[], onPost?: (request: DocWorkerRequest, worker: FakeDocWorker) => void): FakeDocWorker {
   const real = createFakeDocWorker({ delayMs: 3, objects });
   const inList = new Map<number, boolean>();
-  return {
+  const worker: FakeDocWorker = {
     ...real,
     post(envelope, transfer) {
       const { request } = envelope;
@@ -45,6 +45,7 @@ function slowWorker(sent: Sent[], objects: FakeObject[]): FakeDocWorker {
       if (request.type === "state") inList.set(envelope.id, (request.selection?.focus.off ?? 0) < 10);
       const known = request.type === "cmd" && /^(format\.underline|para\.bullets)$/.test(request.command);
       real.post(known ? { ...envelope, request: { ...request, command: "format.bold" } } : envelope, transfer);
+      onPost?.(request, worker);
     },
     onMessage: (handler) =>
       real.onMessage((reply) => {
@@ -54,6 +55,7 @@ function slowWorker(sent: Sent[], objects: FakeObject[]): FakeDocWorker {
         handler({ ...reply, result: { ...reply.result, state: { ...state, disabled: [], para: state.para && { ...state.para, list } } } });
       }),
   };
+  return worker;
 }
 
 const closing: (() => void)[] = [];
@@ -70,7 +72,7 @@ const clipboard = (written: string[], read?: () => Promise<string>): void => {
   closing.push(declareClipboard(async (text) => void written.push(text), rich));
 };
 
-async function bench(objects: FakeObject[] = [], text = TEXT) {
+async function bench(objects: FakeObject[] = [], text = TEXT, onPost?: (request: DocWorkerRequest, worker: FakeDocWorker) => void) {
   const sent: Sent[] = [];
   const saved: string[] = [];
   const workers: FakeDocWorker[] = [];
@@ -95,7 +97,7 @@ async function bench(objects: FakeObject[] = [], text = TEXT) {
     openKey: () => "chiave",
     engine: ({ crashed }) => new DocEngine({
       port: () => {
-        const worker = slowWorker(sent, objects);
+        const worker = slowWorker(sent, objects, onPost);
         workers.push(worker);
         return worker;
       },
@@ -842,21 +844,30 @@ describe("due riquadri, e il motore che cade", () => {
   });
 
   it("caduto a metà fila, i comandi rimasti non finiscono in un altro punto, e si riprende a scrivere", async () => {
-    const b = await bench();
+    let letters = 0;
+    let crashed!: () => void;
+    const fell = new Promise<void>((resolve) => (crashed = resolve));
+    const b = await bench([], TEXT, (request, worker) => {
+      if (letters >= 3 || request.type !== "cmd" || request.command !== "text.insert") return;
+      if (++letters === 3) {
+        queueMicrotask(() => {
+          worker.simulateCrash();
+          crashed();
+        });
+      }
+    });
     vi.spyOn(console, "warn").mockImplementation(() => {});
+    // Il guasto segue l'invio della terza lettera (non l'orologio): con il
+    // worker finto a timer le prime due hanno già avuto risposta, la terza no.
     b.press("End");
     for (const letter of "abcdef") b.type(letter);
-    await wait(12);
-    b.workers.slice(-1)[0]!.simulateCrash();
+    await fell;
     await wait(400);
     await b.quiet();
     const now = await b.text();
     // Il motore ripreso riparte dal file com'era e ritrova le lettere che quello
     // di prima aveva già scritto; quella senza risposta e le altre in fila no.
-    const back = now.slice(TEXT.length);
-    expect(back).not.toBe("");
-    expect(back).not.toBe("abcdef");
-    expect(now).toBe(`${TEXT}${"abcdef".slice(0, back.length)}`);
+    expect(now).toBe(`${TEXT}ab`);
     b.press("End");
     b.type("Z");
     await b.quiet();

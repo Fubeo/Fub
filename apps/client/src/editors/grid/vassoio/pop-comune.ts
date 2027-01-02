@@ -2,6 +2,8 @@
 // ritorno del fuoco alla griglia (`xlBack` del simulatore), lo stato di un
 // comando letto dal motore, il comando dato come lo dà una voce del vassoio.
 import { officePopNow, officePopOff } from "../../../kit/office-bar";
+import { t as shellT } from "../../../i18n/strings";
+import { perche } from "../motivi";
 import { commandUnavailable } from "../palette/commands";
 import type { TrayContext } from "./sezioni";
 
@@ -13,8 +15,11 @@ import type { TrayContext } from "./sezioni";
 export type TrayPop = (ctx: TrayContext, anchor: HTMLElement) => HTMLElement | null | Promise<HTMLElement | null>;
 
 /** Dove si lavora: il foglio e la cella attiva. */
-const where = (ctx: TrayContext): string => {
-  const { row, column } = ctx.engine.selection().focus;
+export const where = (ctx: TrayContext): string => {
+  // Come nel motore: senza una cella attiva sua, è quella da cui la
+  // selezione è partita, non quella a cui è arrivata.
+  const { focus, anchor, active } = ctx.engine.selection();
+  const { row, column } = active ?? anchor ?? focus;
   return `${ctx.engine.activeSheetId?.() ?? ""}!${row},${column}`;
 };
 
@@ -62,6 +67,20 @@ export const editing = (ctx: TrayContext): boolean => (ctx.engine.editMode?.() ?
 export function give(ctx: TrayContext, id: string, params: Readonly<Record<string, unknown>> = {}): void {
   if (!ctx.life.closed) ctx.give(id, JSON.stringify(params));
 }
+
+/**
+ * Dà il comando `id` e dice com'è andato: `null` se è entrato, se no la
+ * ragione. Per ciò che si è scritto in un riquadro, che resta finché il
+ * comando non è entrato.
+ */
+export async function ask(ctx: TrayContext, id: string, params: Readonly<Record<string, unknown>>): Promise<string | null> {
+  const run = await ctx.engine.run?.(id, JSON.stringify(params));
+  if (run?.ok) return null;
+  return (run && perche(run)) ?? shellT("grid.comment.lost");
+}
+
+/** Il perché senza il punto finale: la barra lo dice come «Nome: perché.». */
+export const bare = (reason: string): string => reason.replace(/[.。]\s*$/, "");
 
 /** Un pulsante del riquadro, col nome per chi legge lo schermo. */
 export function button(doc: Document, cls: string, label?: string): HTMLButtonElement {

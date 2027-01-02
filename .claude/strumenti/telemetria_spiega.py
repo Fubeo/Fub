@@ -36,6 +36,9 @@ SPIEGA = {
     "agente": ("registri di Claude Code di chi guida (agente.json)", "chiamate e token per giorno, senza subagenti", "i subagenti stanno in «subagente» e «token»"),
     "riempimento": ("registri di Claude Code (contesto.json)", "caratteri dei comandi Bash e Read e delle loro uscite", "caratteri, non token: circa 4 per token"),
     "difetti": ("fub telemetria difetto (difetti.jsonl)", "una riga per difetto, con chi l'ha trovato e se metteva a rischio i dati", "si scrivono a mano: zero annotati non vuol dire zero trovati"),
+    "condizioni": ("registri di Claude Code di chi guida e dei subagenti (condizioni.json), cluster.jsonl, ci.jsonl",
+                   "di ogni agente i tratti di lavoro, attesa e pausa; di un fatto la media sul suo intervallo: agenti attivi, quanti in attesa, prove e CI insieme, macchina, metodo",
+                   "dal giorno della prima raccolta; ciò che non si sa è «sconosciuto» e resta fuori dai confronti; chi scrive e chi rilegge si capisce da ciò che fa nel worktree"),
     "assetto": ("git, impostazioni della macchina, registri di Claude Code, fub telemetria cambio (cambi.jsonl)",
                 "un cambio apre un assetto; un fatto è di quello in cui comincia, e chi è a cavallo di un cambio resta fuori dal confronto", "prima del 23/12/2026 i cambi sono ricostruiti, e quelli della conf hanno solo il giorno"),
 }

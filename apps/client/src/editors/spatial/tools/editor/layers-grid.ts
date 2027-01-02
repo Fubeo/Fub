@@ -34,6 +34,7 @@ import {
   type Shift,
 } from "../layers";
 import { BAR_FEATURES } from "./constants";
+import { suggerimento } from "./tasto-che-vale";
 import type { EditorContext } from "./context";
 import { ricorda } from "./follow-layer";
 import { checkedGrid, layerRefusal, layerState, layerTitle, union } from "./helpers";
@@ -87,6 +88,11 @@ export interface LayersGridContext {
   moveIntoLayer: (layer: LayerInfo) => void;
   changeGrid: (next: Grid) => void;
   pageItems: () => MenuItem[];
+}
+
+/// I livelli che contengono ciò che sta in `path`, dal più esterno.
+export function layersAround<T extends { readonly path: readonly number[] }>(layers: readonly T[], path: readonly number[]): T[] {
+  return layers.filter((layer) => layer.path.length < path.length && layer.path.every((step, at) => step === path[at])).sort((a, b) => a.path.length - b.path.length);
 }
 
 /// Monta i livelli, la griglia e la pagina.
@@ -159,13 +165,13 @@ export function installLayersGrid(ctx: EditorContext): void {
           nativeNow();
           return;
         case "rifiuto":
-          announce(esito.motivo === null ? t("draw.unchanged") : t("draw.rejected", { reason: t(esito.motivo) }));
+          ctx.refuse(esito.motivo === null ? t("draw.unchanged") : t("draw.rejected", { reason: t(esito.motivo) }));
           return;
         case "fallito":
-          announce(t("draw.completo.key.failed"));
+          ctx.refuse(t("draw.completo.key.failed"));
           return;
         case "argomenti":
-          announce(esito.frase);
+          ctx.refuse(esito.frase);
           return;
         case "fatto":
           if (writeLayers(write.label, { ops: esito.ops, keys: [] }, write.engineKey(esito.ops))) announce(write.said());
@@ -230,8 +236,11 @@ export function installLayersGrid(ctx: EditorContext): void {
   function chooseLayer(layer: LayerInfo): void {
     if (!has("layers")) return;
     choose(layer);
-    const name = layerTitle(layer);
-    const refusal = layerRefusal(layer);
+    // Di un sottolivello diventa corrente il livello che lo contiene: si dice
+    // quello, perché è lì che si disegna.
+    const now = currentLayer() ?? layer;
+    const name = layerTitle(now);
+    const refusal = layerRefusal(now);
     announce(refusal === null ? t("draw.layer.chosen", { name }) : `${t("draw.layer.chosen", { name })} ${t(refusal, { name })}`);
   }
 
@@ -240,9 +249,10 @@ export function installLayersGrid(ctx: EditorContext): void {
     if (!has("layers") || !editable()) return;
     cancelGesture();
     const name = freshLayerName(currentIndex().layers, (n) => t("draw.layer.default", { n }));
+    const above = currentLayer();
     layerWrite({
       label: "draw.action.layer_add",
-      request: { kind: "nuovo", nome: name },
+      request: { kind: "nuovo", nome: name, sopra: above?.id ?? null },
       native: () => {
         const arranged = addLayerOps(ctx.engine.model!, currentLayer(), name, newIds());
         return { arranged, key: arranged.keys[0] ?? null };
@@ -438,7 +448,10 @@ export function installLayersGrid(ctx: EditorContext): void {
     if (group !== null) {
       const clips = plainAttributes(group.node).has("clip-path");
       const empty = !clips && group.node.kind === "container" && elementChildren(group.node).length === 0;
-      const off = frozen ?? (empty ? "draw.livelli.ritaglioGruppo.vuoto" : null);
+      // Il gruppo può stare in un livello che non è quello corrente: conta il
+      // blocco dei livelli che lo contengono.
+      const still = layersAround(currentIndex().layers, group.path).map(layerFrozen).find((why) => why !== null) ?? null;
+      const off = still ?? (empty ? "draw.livelli.ritaglioGruppo.vuoto" : null);
       return {
         label: t(clips ? "draw.livelli.ritaglioGruppo.rilascia" : "draw.livelli.ritaglioGruppo.crea"),
         ...(off === null ? {} : { disabled: true, description: t(off) }),
@@ -657,20 +670,20 @@ export function installLayersGrid(ctx: EditorContext): void {
       : [];
     const turnItems: MenuItem[] = has("gestures")
       ? [
-          { label: t("draw.turn.left"), hint: "4", separator: true, run: () => turnView(nextTurn(ctx.camera.angle, -1)) },
-          { label: t("draw.turn.right"), hint: "6", run: () => turnView(nextTurn(ctx.camera.angle, 1)) },
-          { label: t("draw.turn.straighten"), hint: "5", disabled: ctx.camera.angle === 0, run: () => turnView(0) },
+          { label: t("draw.turn.left"), ...suggerimento(ctx, "4"), separator: true, run: () => turnView(nextTurn(ctx.camera.angle, -1)) },
+          { label: t("draw.turn.right"), ...suggerimento(ctx, "6"), run: () => turnView(nextTurn(ctx.camera.angle, 1)) },
+          { label: t("draw.turn.straighten"), ...suggerimento(ctx, "5"), disabled: ctx.camera.angle === 0, run: () => turnView(0) },
           { label: t("draw.touch.dialog"), run: () => void touchSettings() },
         ]
       : [];
     if (!has("grid")) return [...recognizeItems, ...barItems, ...turnItems];
     return [
-      { label: t("draw.grid.show"), choice: "checkbox", checked: ctx.grid.shown, hint: "#", run: () => changeGrid({ ...ctx.grid, shown: !ctx.grid.shown }) },
+      { label: t("draw.grid.show"), choice: "checkbox", checked: ctx.grid.shown, ...suggerimento(ctx, "#"), run: () => changeGrid({ ...ctx.grid, shown: !ctx.grid.shown }) },
       {
         label: t("draw.grid.snap"),
         choice: "checkbox",
         checked: ctx.grid.snap,
-        hint: "%",
+        ...suggerimento(ctx, "%"),
         description: t("draw.grid.snap.free", { key: modifierName("Mod") ?? "Ctrl" }),
         run: () => changeGrid({ ...ctx.grid, snap: !ctx.grid.snap }),
       },
@@ -696,7 +709,7 @@ export function installLayersGrid(ctx: EditorContext): void {
     const name = layerTitle(layer);
     const refusal = layerRefusal(layer);
     if (refusal !== null) {
-      announce(t(refusal, { name }));
+      ctx.refuse(t(refusal, { name }));
       return;
     }
     const arranged = intoLayerOps(ctx.engine.model!, units, layer, newIds());

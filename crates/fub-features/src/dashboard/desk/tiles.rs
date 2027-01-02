@@ -295,6 +295,10 @@ fn base(host: &dyn ReadApi, entries: &[VaultEntry]) -> Result<TileData, PluginEr
             },
         ));
     } else if bases.is_empty() {
+        // La Base scelta può essere stata l'unica: si dice quale manca.
+        if !chosen.is_empty() {
+            out.push(missing_base(&chosen));
+        }
         out.push(empty(
             S_BASE_NO_FILES,
             Some(Text::key(S_BASE_NO_FILES_DETAIL)),
@@ -307,14 +311,7 @@ fn base(host: &dyn ReadApi, entries: &[VaultEntry]) -> Result<TileData, PluginEr
     } else if chosen.is_empty() {
         out.push(empty(S_BASE_NONE, Some(Text::key(S_BASE_NONE_DETAIL))));
     } else {
-        let name = DocId::new(chosen.clone()).page_name().to_string();
-        out.push(empty(
-            S_BASE_MISSING,
-            Some(Text::message(
-                S_BASE_MISSING_DETAIL,
-                vec![Arg::text("name", name)],
-            )),
-        ));
+        out.push(missing_base(&chosen));
     }
     let mut options = vec![UiOption::new("", Text::key(S_BASE_UNSET))];
     options.extend(
@@ -343,6 +340,18 @@ fn base(host: &dyn ReadApi, entries: &[VaultEntry]) -> Result<TileData, PluginEr
         data,
         fallback: out,
     })
+}
+
+/// La Base scelta che non c'è più, col suo nome.
+fn missing_base(chosen: &str) -> UiNode {
+    let name = DocId::new(chosen.to_string()).page_name().to_string();
+    empty(
+        S_BASE_MISSING,
+        Some(Text::message(
+            S_BASE_MISSING_DETAIL,
+            vec![Arg::text("name", name)],
+        )),
+    )
 }
 
 const BASE_FORMAT: &str = "base";

@@ -81,7 +81,7 @@ async function openPanel(entries: SettingEntry[]): Promise<void> {
       <div id="settings-body"></div>
     </section>`;
   mountSettings({
-    openVault: async () => {},
+    openVault: async () => "opened",
     reloadProvider: async () => {},
   });
   document.querySelector<HTMLButtonElement>("#open-settings")!.click();
@@ -276,6 +276,42 @@ describe("gli strumenti della colonna nel pannello", () => {
     expect(fake.setSetting).toHaveBeenLastCalledWith(TOOLBAR, ["highlighter", "select", "pen", "domani"]);
   });
 
+  it("vuota, la colonna di serie: tutte le caselle accese", async () => {
+    await openPanel([toolbar([], "default")]);
+    const boxes = [...document.querySelectorAll<HTMLInputElement>(`[id^="setting-${TOOLBAR}-"][type="checkbox"]`)];
+    expect(boxes.length).toBe(15);
+    expect(boxes.filter((each) => !each.checked)).toEqual([]);
+  });
+
+  it("tolto uno strumento dalla colonna di serie restano gli altri, nel suo ordine", async () => {
+    await openPanel([toolbar([])]);
+    box("hand").click();
+    await vi.waitFor(() => expect(fake.setSetting).toHaveBeenCalled());
+    expect(fake.setSetting).toHaveBeenLastCalledWith(TOOLBAR, ["select", "zoom", "eyedropper", "pen", "highlighter", "eraser", "rect", "roundedRect", "ellipse", "polygon", "star", "line", "arrow", "text"]);
+  });
+
+  it("uno strumento rimesso va in fondo", async () => {
+    await openPanel([toolbar(["select", "zoom", "eyedropper", "pen", "highlighter", "eraser", "rect", "roundedRect", "ellipse", "polygon", "star", "line", "arrow", "text"])]);
+    box("hand").click();
+    await vi.waitFor(() => expect(fake.setSetting).toHaveBeenCalled());
+    expect(fake.setSetting).toHaveBeenLastCalledWith(TOOLBAR, [...["select", "zoom", "eyedropper", "pen", "highlighter", "eraser", "rect", "roundedRect", "ellipse", "polygon", "star", "line", "arrow", "text"], "hand"]);
+  });
+
+  it("la Selezione c'è sempre: la sua casella è accesa e ferma, e tolto l'ultimo strumento resta lei", async () => {
+    await openPanel([toolbar(["pen"])]);
+    expect(box("select").checked).toBe(true);
+    expect(box("select").disabled).toBe(true);
+    box("pen").click();
+    await vi.waitFor(() => expect(fake.setSetting).toHaveBeenCalled());
+    expect(fake.setSetting).toHaveBeenLastCalledWith(TOOLBAR, ["select"]);
+  });
+
+  it("con soli nomi sconosciuti la colonna è quella di serie, e le caselle la mostrano", async () => {
+    await openPanel([toolbar(["domani"])]);
+    expect(box("pen").checked).toBe(true);
+    expect(box("hand").checked).toBe(true);
+  });
+
   it("il predefinito accanto a «Azzera» dice la colonna di serie", async () => {
     await openPanel([toolbar(["pen"])]);
     const row = document.querySelector<HTMLElement>(`[data-setting-key="${TOOLBAR}"]`)!;
@@ -315,6 +351,35 @@ describe("gli strumenti della colonna della lavagna nel pannello", () => {
   it("vuota, la colonna di serie: tutte le caselle accese", async () => {
     await openPanel([toolbar([])]);
     for (const tool of ALL_TOOLS) expect(box(tool).checked, tool).toBe(true);
+  });
+
+  it("tolto uno strumento dalla colonna di serie restano gli altri, nel suo ordine", async () => {
+    await openPanel([toolbar([])]);
+    box("hand").click();
+    await vi.waitFor(() => expect(fake.setSetting).toHaveBeenCalled());
+    expect(fake.setSetting).toHaveBeenLastCalledWith(CANVAS_TOOLBAR, ["select", "lasso", "pen", "highlighter", "eraser", "text", "connect"]);
+  });
+
+  it("uno strumento rimesso va in fondo", async () => {
+    await openPanel([toolbar(["select", "lasso", "pen", "highlighter", "eraser", "text", "connect"])]);
+    box("hand").click();
+    await vi.waitFor(() => expect(fake.setSetting).toHaveBeenCalled());
+    expect(fake.setSetting).toHaveBeenLastCalledWith(CANVAS_TOOLBAR, [...["select", "lasso", "pen", "highlighter", "eraser", "text", "connect"], "hand"]);
+  });
+
+  it("la Selezione c'è sempre: la sua casella è accesa e ferma, e tolto l'ultimo strumento resta lei", async () => {
+    await openPanel([toolbar(["pen"])]);
+    expect(box("select").checked).toBe(true);
+    expect(box("select").disabled).toBe(true);
+    box("pen").click();
+    await vi.waitFor(() => expect(fake.setSetting).toHaveBeenCalled());
+    expect(fake.setSetting).toHaveBeenLastCalledWith(CANVAS_TOOLBAR, ["select"]);
+  });
+
+  it("con soli nomi sconosciuti la colonna è quella di serie, e le caselle la mostrano", async () => {
+    await openPanel([toolbar(["domani"])]);
+    expect(box("pen").checked).toBe(true);
+    expect(box("hand").checked).toBe(true);
   });
 
   it("il predefinito accanto a «Azzera» dice quelli di serie", async () => {

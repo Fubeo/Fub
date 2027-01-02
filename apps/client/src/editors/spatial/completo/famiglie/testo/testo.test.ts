@@ -13,6 +13,7 @@ import { apri } from "../../index";
 import { indiceDi } from "../../indice";
 import indiceGenerato from "../../indice.generated.json";
 import type { Selezione, TestoSelezione } from "../../sezioni";
+import { testoDellaVista, type PropertiesView } from "../../../tools/properties";
 import { facciaDi, primaFamiglia, sceltaDelleFamiglie } from "../../testo-sezioni";
 import famiglia from "./index";
 
@@ -122,6 +123,31 @@ describe("Carattere (character)", () => {
     const numeri = [...corpo.querySelectorAll<HTMLInputElement>(".draw-type-sizes input")].map((campo) => campo.value);
     expect(numeri).toEqual(["24", "5"]);
     c.chiudi();
+  });
+
+  it("dice sotto la famiglia perché il testo si vede con un altro carattere, e toglie la riga quando torna", () => {
+    const { c, disegna } = completo();
+    const nota = "Roboto non è fra i caratteri del vault: il testo usa Inter.";
+    const corpo = disegna("character", { ...TESTO, nota });
+    const riga = corpo.querySelector<HTMLElement>(".draw-type-family .draw-properties-note")!;
+    expect(riga.textContent).toBe(nota);
+    expect(corpo.querySelector(".kit-font-button")!.getAttribute("aria-describedby")).toBe(riga.id);
+    const dopo = disegna("character");
+    expect(dopo.querySelector(".draw-properties-note")).toBeNull();
+    expect(dopo.querySelector(".kit-font-button")!.hasAttribute("aria-describedby")).toBe(false);
+    c.chiudi();
+  });
+
+  it("la vista del pannello gli porta la nota del carattere e il corsivo misto", () => {
+    const vista = (on: boolean | null) =>
+      ({
+        fields: {
+          family: { kind: "choice", label: "", value: "Roboto", options: [], note: "Roboto non c'è." },
+          emphasis: { kind: "toggles", label: "", options: [{ value: "italic", label: "", on }] },
+        },
+      }) as unknown as PropertiesView;
+    expect(testoDellaVista(vista(null))).toMatchObject({ nota: "Roboto non c'è.", corsivo: null });
+    expect(testoDellaVista(vista(true))!.corsivo).toBe(true);
   });
 
   it("un testo misto dice «più caratteri» e lo stile misto; il carattere di serie ha il suo nome", () => {

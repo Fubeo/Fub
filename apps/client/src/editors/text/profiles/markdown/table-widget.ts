@@ -15,7 +15,7 @@ import { isAllowedLink } from "../../../../ui/sanitize";
 import { notify } from "../../../../ui/notify";
 import { motionLevel } from "../../../../moto";
 import { concentrating } from "../../../../state/concentration";
-import { fileText, withLineBreaks } from "../../line-breaks";
+import { sourceText, withLineBreaks } from "../../line-breaks";
 import { armTabExit } from "../../tab-exit";
 import { followPath, followWikilink, textLinkGesture, type WikilinkFollow } from "./link-gesture";
 import { routeHref } from "./link-syntax";
@@ -91,6 +91,9 @@ const activeGrids = new WeakMap<EditorView, TableGrid>();
 /// La selezione da rimettere se una scrittura fa ridisegnare la griglia da
 /// capo invece di aggiornarla.
 const pending = new WeakMap<EditorView, { from: number; selection: GridSelection; focused: boolean }>();
+/// Se l'ultimo aggiornamento che ha cambiato il documento in questa vista era
+/// un annulla o un ripeti della vista stessa (e non un cambio da fuori).
+const ownHistory = new WeakMap<EditorView, boolean>();
 
 /// Le griglie di ogni vista, registrate quando il widget nasce e tolte quando
 /// muore: la selezione le guarda a ogni battuta e freccia, e cercarle nel DOM
@@ -104,6 +107,13 @@ function mounted(view: EditorView): TableController[] {
     if (controller.grid.element.isConnected) found.push(controller);
   }
   return found;
+}
+
+/// Dove comincia la tabella con la griglia attiva (la cella che ha il fuoco, o
+/// l'ha avuto per ultima); `null` senza griglia attiva, o col testo cambiato.
+export function activeTableFrom(view: EditorView): number | null {
+  const grid = activeGrids.get(view);
+  return (grid && mounted(view).find((each) => each.grid === grid)?.locate()?.from) ?? null;
 }
 
 class TableController {
@@ -150,7 +160,7 @@ class TableController {
     this.#parsed = parsed;
     const moves = motionLevel() !== "reduced" && this.grid.element.isConnected;
     const before = moves ? this.grid.element.offsetHeight : 0;
-    this.grid.update(parsed);
+    this.grid.update(parsed, ownHistory.get(this.#view) === true);
     if (moves) slideBelow(this.grid.element, this.grid.element.offsetHeight - before);
     this.#propose(parsed);
   }
@@ -191,11 +201,11 @@ class TableController {
     }
     const locale = frontmatterLanguage(view.state) ?? resolvedLanguage();
     const cells = sheetCells(located.parsed.rows, tableWidth(located.parsed), locale);
-    // I byte UTF-8 del file com'è sul disco: `sliceDoc` rende gli a capo del
-    // file, anche i `\r`.
+    // I byte UTF-8 del file com'è sul disco: `sourceText` rende gli a capo
+    // del file, anche misti.
     const encoder = new TextEncoder();
-    const start = encoder.encode(fileText(view.state, 0, located.from)).length;
-    const text = fileText(view.state, located.from, located.to);
+    const start = encoder.encode(sourceText(view.state, 0, located.from)).length;
+    const text = sourceText(view.state, located.from, located.to);
     const failed = await host.port.turn({ doc: host.doc(), at: [start, start + encoder.encode(text).length], text, cells });
     if (failed !== null) notify(failed, "guasto");
   }
@@ -713,6 +723,9 @@ export function tableGrids(callbacks: TableWidgetCallbacks): Extension {
   const plugin = ViewPlugin.fromClass(class {
     update(update: ViewUpdate): void {
       const view = update.view;
+      if (update.docChanged) {
+        ownHistory.set(view, update.transactions.some((tr) => tr.isUserEvent("undo") || tr.isUserEvent("redo")));
+      }
       if (update.focusChanged && view.hasFocus && activeGrids.has(view)) {
         activeGrids.delete(view);
         callbacks.tableGrid?.active(null);

@@ -1,6 +1,6 @@
 use super::char_props::PropChange;
-use super::color::Rgb;
-use super::para_props::{Align, Borders};
+use super::color::{Rgb, ThemeColor};
+use super::para_props::{Align, Borders, BordersTheme};
 use super::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
@@ -164,6 +164,15 @@ pub struct TableProps {
     pub space_before: Option<f32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub space_after: Option<f32>,
+    /// The theme colour `shading` comes from.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shading_theme: Option<ThemeColor>,
+    /// The theme colours `borders` come from.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub borders_theme: Option<Box<BordersTheme>>,
+    /// Space between the cells, points (`w:tblCellSpacing`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cell_spacing: Option<f32>,
 }
 
 /// Where a floating table sits; the text after it wraps around it.
@@ -219,6 +228,74 @@ pub enum HeightRule {
     Exact,
 }
 
+/// The parts of a table style a row, a cell or a paragraph in a cell is marked with
+/// (`w:cnfStyle`, ECMA-376 §17.4.7-8 and §17.3.1.8). Word works them out again when it opens the
+/// file, other programs format the table by them. Kept for the file, never by a style; the DOCX
+/// writer corrects marks that no longer hold where the text is now. Two bytes, as every
+/// paragraph has room for one: the parts in the low twelve bits, then the forms the file has them
+/// in (at least one, so never zero).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Cnf(std::num::NonZeroU16);
+
+impl Cnf {
+    /// Each part's attribute, in the order of `w:val`'s digits.
+    pub const ATTRS: [&'static str; 12] = [
+        "w:firstRow",
+        "w:lastRow",
+        "w:firstColumn",
+        "w:lastColumn",
+        "w:oddVBand",
+        "w:evenVBand",
+        "w:oddHBand",
+        "w:evenHBand",
+        "w:firstRowLastColumn",
+        "w:firstRowFirstColumn",
+        "w:lastRowLastColumn",
+        "w:lastRowFirstColumn",
+    ];
+    const ROWS: u16 = 0b0000_1100_0011;
+    const COLUMNS: u16 = 0b0000_0011_1100;
+    const CORNERS: u16 = 0b1111_0000_0000;
+    const PARTS: u16 = 0b1111_1111_1111;
+    const VAL: u16 = 1 << 12;
+    const EACH: u16 = 1 << 13;
+
+    /// The parts, one bit each (bit `i` is `Cnf::ATTRS[i]`, the `i`th digit of `w:val`), which the
+    /// file has as `w:val`'s twelve digits (`val`), as one attribute each (`attrs`) or both.
+    /// `None` when it has neither.
+    pub fn new(parts: u16, val: bool, attrs: bool) -> Option<Cnf> {
+        let forms = if val { Self::VAL } else { 0 } | if attrs { Self::EACH } else { 0 };
+        (forms != 0).then(|| std::num::NonZeroU16::new(parts & Self::PARTS | forms).map(Cnf)).flatten()
+    }
+
+    /// The parts, one bit each.
+    pub fn parts(self) -> u16 {
+        self.0.get() & Self::PARTS
+    }
+
+    /// Whether the file has them as `w:val`'s twelve digits.
+    pub fn val(self) -> bool {
+        self.0.get() & Self::VAL != 0
+    }
+
+    /// Whether the file has them as one attribute each.
+    pub fn attrs(self) -> bool {
+        self.0.get() & Self::EACH != 0
+    }
+
+    /// These marks where the parts `here` are the true ones: as they are while each still holds,
+    /// else the true ones of the kinds (rows, columns, corners) it marked.
+    pub fn at(self, here: u16) -> Cnf {
+        let parts = self.parts();
+        if parts & !here == 0 {
+            return self;
+        }
+        let kinds = [Self::ROWS, Self::COLUMNS, Self::CORNERS].into_iter().filter(|k| parts & k != 0).fold(0, |all, k| all | k);
+        Cnf::new(here & kinds, self.val(), self.attrs()).unwrap_or(self)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct RowProps {
@@ -248,6 +325,15 @@ pub struct RowProps {
     /// Tracked formatting change (`w:trPrChange`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fmt_change: Option<Box<PropChange<RowProps>>>,
+    /// The table style's parts it is marked with (`w:cnfStyle`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cnf: Option<Cnf>,
+    /// The row's own alignment (`w:jc`): Word writes the table's on every row.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub align: Option<Align>,
+    /// Space between the cells, points (`w:tblCellSpacing`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cell_spacing: Option<f32>,
 }
 
 fn is_zero(v: &u32) -> bool {
@@ -304,6 +390,15 @@ pub struct CellProps {
     /// none).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub picture: Option<Box<CellPicture>>,
+    /// The theme colour `shading` comes from.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shading_theme: Option<ThemeColor>,
+    /// The table style's parts it is marked with (`w:cnfStyle`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cnf: Option<Cnf>,
+    /// The theme colours `borders` come from.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub borders_theme: Option<Box<BordersTheme>>,
 }
 
 /// A cell's background picture: drawn at its own size where `align` puts it, tiled, or stretched

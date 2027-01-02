@@ -18,14 +18,20 @@
 use std::collections::{HashMap, HashSet};
 
 mod rename;
+#[cfg(feature = "lavagna")]
+mod rename_canvas;
 pub use rename::{OutlineCommands, HEADING_RENAME};
 
 use crate::counted::counted;
+use crate::footnotes::{footnotes_of, FootnoteKind, FootnoteOccurrence};
+use crate::source_lines::{closed_with, closer_of};
 use fub_abi::edit::{EditRequest, Revision, TextEdit};
 use fub_abi::error::PluginError;
 use fub_abi::event::{EventKind, EventMask};
-use fub_abi::model::{custom_kind, Block, DocId, Heading, Inline, ListItem, Span};
+use fub_abi::model::{DocId, Heading, Span};
 use fub_abi::options::syntax;
+use fub_abi::rules::path::resolution_key;
+use fub_abi::rules::text_policy::line_break;
 use fub_abi::session::{ContextKind, ContextMask, SelectionSet};
 use fub_abi::text::{Arg, StringCatalog, Text};
 use fub_abi::traits::{
@@ -276,7 +282,7 @@ impl ViewProvider for OutlineView {
             Some(active) if active.as_str() == drawn => {
                 if let Some(base) = action.payload.get(BASE).and_then(|value| value.as_str()) {
                     if host.document_revision(&active)?.0 != base {
-                        return Err(PluginError::Conflict("The shown span is stale.".into()));
+                        return Err(PluginError::Conflict(Text::key(E_STALE)));
                     }
                 }
                 Ok(ViewUpdate::Reveal {
@@ -328,17 +334,17 @@ fn move_section(action: &UiAction, host: &mut dyn HostApi) -> Result<(), PluginE
         .map(DocId::as_str)
         != Some(id)
     {
-        return Err(PluginError::Conflict("The active document changed.".into()));
+        return Err(PluginError::Conflict(Text::key(E_STALE)));
     }
     let doc = DocId::new(id);
     let base = Revision::new(base);
     if host.document_revision(&doc)? != base {
-        return Err(PluginError::Conflict("The outline is stale.".into()));
+        return Err(PluginError::Conflict(Text::key(E_STALE)));
     }
     let model = host.read_model(&doc)?;
     let headings = &model.outline;
     if headings.get(index).map(|heading| heading.span) != Some(span) {
-        return Err(PluginError::Conflict("The section changed.".into()));
+        return Err(PluginError::Conflict(Text::key(E_STALE)));
     }
     let up = action.action.0 == MOVE_UP;
     let neighbor = sibling(headings, index, up)
@@ -370,11 +376,20 @@ fn move_section(action: &UiAction, host: &mut dyn HostApi) -> Result<(), PluginE
         && headings[first].span.end <= b
         && headings[second].span.end <= c)
     {
-        return Err(PluginError::BadArgs(
-            "Section boundaries are invalid.".into(),
-        ));
+        return Err(PluginError::BadArgs(Text::key(E_NESTED)));
     }
-    let replacement = format!("{}{}", &source[b..c], &source[a..b]);
+    // Gli stacchi restano dov'erano: quello fra le due sezioni fra loro, quello
+    // in fondo in fondo, anche quando la nota finisce senza a capo.
+    let eol = line_break(&source);
+    let (upper, between) = split_tail(&source[a..b]);
+    let (lower, tail) = split_tail(&source[b..c]);
+    let mut replacement = match closer_of(&source, &model.body, b, c) {
+        Some(closer) => closed_with(lower, &closer, eol),
+        None => lower.to_string(),
+    };
+    push_apart(&mut replacement, between, upper, eol);
+    replacement.push_str(upper);
+    push_apart(&mut replacement, tail, &source[c..], eol);
     host.apply_edit(
         &doc,
         EditRequest::new(base, vec![TextEdit::replace(Span::new(a, c), replacement)]),
@@ -382,110 +397,19 @@ fn move_section(action: &UiAction, host: &mut dyn HostApi) -> Result<(), PluginE
     Ok(())
 }
 
-/// Il ruolo di una nota nel sorgente. Le note in linea portano la definizione
-/// dove stanno; richiami e definizioni con etichetta si ritrovano per
-/// etichetta.
-#[derive(Clone, Debug, PartialEq, Eq)]
-enum FootnoteKind {
-    Reference(String),
-    Definition(String),
-    Inline(String),
+/// Una sezione senza gli a capo in fondo, e quegli a capo.
+fn split_tail(section: &str) -> (&str, &str) {
+    section.split_at(section.trim_end_matches(['\r', '\n']).len())
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct FootnoteOccurrence {
-    kind: FootnoteKind,
-    span: Span,
-}
-
-/// Le note del modello, in ordine di sorgente: le definizioni sono
-/// `custom_kind::FOOTNOTE_DEFINITION`, i richiami (anche in linea)
-/// `custom_kind::FOOTNOTE_REFERENCE`. Codice, HTML e marcatori sotto escape non
-/// ci arrivano: li ha già scartati il parse del formato.
-fn footnotes_of(body: &[Block]) -> Vec<FootnoteOccurrence> {
-    let mut found = Vec::new();
-    blocks_footnotes(body, &mut found);
-    found.sort_by_key(|item| (item.span.start, item.span.end));
-    found.dedup_by(|right, left| right.span == left.span);
-    found
-}
-
-fn label_of(attrs: &serde_json::Value) -> Option<String> {
-    attrs
-        .get("label")
-        .and_then(|label| label.as_str())
-        .map(str::to_string)
-}
-
-fn blocks_footnotes(blocks: &[Block], out: &mut Vec<FootnoteOccurrence>) {
-    for block in blocks {
-        match block {
-            Block::Heading { inlines, .. } | Block::Paragraph { inlines, .. } => {
-                inlines_footnotes(inlines, out);
-            }
-            Block::List { items, .. } => {
-                for ListItem { blocks, .. } in items {
-                    blocks_footnotes(blocks, out);
-                }
-            }
-            Block::Quote { blocks, .. } => blocks_footnotes(blocks, out),
-            Block::Custom {
-                custom_kind: kind,
-                attrs,
-                blocks,
-                span,
-                ..
-            } => {
-                if kind == custom_kind::FOOTNOTE_DEFINITION {
-                    if let Some(label) = label_of(attrs) {
-                        out.push(FootnoteOccurrence {
-                            kind: FootnoteKind::Definition(label),
-                            span: *span,
-                        });
-                    }
-                }
-                blocks_footnotes(blocks, out);
-            }
-            Block::Table { head, rows, .. } => {
-                for row in head.iter().chain(rows) {
-                    for cell in &row.cells {
-                        inlines_footnotes(&cell.inlines, out);
-                    }
-                }
-            }
-            _ => {}
-        }
-    }
-}
-
-fn inlines_footnotes(inlines: &[Inline], out: &mut Vec<FootnoteOccurrence>) {
-    for inline in inlines {
-        match inline {
-            Inline::Custom {
-                custom_kind: kind,
-                attrs,
-                span,
-            } if kind == custom_kind::FOOTNOTE_REFERENCE => {
-                let Some(label) = label_of(attrs) else {
-                    continue;
-                };
-                let inline = attrs.get("inline").and_then(|value| value.as_bool()) == Some(true);
-                out.push(FootnoteOccurrence {
-                    kind: if inline {
-                        FootnoteKind::Inline(label)
-                    } else {
-                        FootnoteKind::Reference(label)
-                    },
-                    span: *span,
-                });
-            }
-            Inline::Emph(children)
-            | Inline::Strong(children)
-            | Inline::Superscript(children)
-            | Inline::Subscript(children)
-            | Inline::Strikethrough(children) => inlines_footnotes(children, out),
-            _ => {}
-        }
+/// Lo stacco `gap` fra `out` e la sezione `next`. Un titolo sottolineato
+/// (`===`) si prende come suo il paragrafo che lo tocca: gli serve una riga
+/// vuota sopra, che prima poteva non servire.
+fn push_apart(out: &mut String, gap: &str, next: &str, eol: &str) {
+    out.push_str(gap);
+    let underlined = !next.is_empty() && !next.starts_with('#');
+    if underlined && !out.ends_with("\n\n") && !out.ends_with("\n\r\n") {
+        out.push_str(eol);
     }
 }
 
@@ -498,14 +422,14 @@ fn build_footnotes_view(occurrences: &[FootnoteOccurrence], doc: &str, base: &st
     let defined: HashSet<String> = occurrences
         .iter()
         .filter_map(|item| match &item.kind {
-            FootnoteKind::Definition(label) => Some(label.to_lowercase()),
+            FootnoteKind::Definition(label) => Some(resolution_key(label)),
             _ => None,
         })
         .collect();
     let used: HashSet<String> = occurrences
         .iter()
         .filter_map(|item| match &item.kind {
-            FootnoteKind::Reference(label) => Some(label.to_lowercase()),
+            FootnoteKind::Reference(label) => Some(resolution_key(label)),
             _ => None,
         })
         .collect();
@@ -515,10 +439,10 @@ fn build_footnotes_view(occurrences: &[FootnoteOccurrence], doc: &str, base: &st
     let mut inline = Vec::new();
     for item in occurrences {
         let (label, role, bucket) = match &item.kind {
-            FootnoteKind::Reference(label) if defined.contains(&label.to_lowercase()) => {
+            FootnoteKind::Reference(label) if defined.contains(&resolution_key(label)) => {
                 (label.as_str(), REFERENCES, &mut references)
             }
-            FootnoteKind::Definition(label) if used.contains(&label.to_lowercase()) => {
+            FootnoteKind::Definition(label) if used.contains(&resolution_key(label)) => {
                 (label.as_str(), DEFINITIONS, &mut definitions)
             }
             FootnoteKind::Reference(label) => (label.as_str(), REFERENCES, &mut orphans),
@@ -589,6 +513,10 @@ fn placeholder(key: &str) -> UiNode {
 const VIEW_TITLE: &str = "view_title";
 /// Nessuna nota aperta: non è un errore, è uno stato.
 const NO_ACTIVE_DOC: &str = "no_active_doc";
+/// La nota è cambiata fra il disegno del pannello e il gesto.
+const E_STALE: &str = "e_stale";
+/// Il titolo non comincia a inizio riga: sta in una citazione o in un elenco.
+const E_NESTED: &str = "e_nested";
 /// La nota aperta non ha heading.
 const EMPTY: &str = "empty";
 
@@ -619,6 +547,11 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(INCOMING_MORE_ONE, "e un altro")
             .with(NO_ACTIVE_DOC, "Nessuna nota aperta.")
             .with(EMPTY, "Nessun titolo.")
+            .with(E_STALE, "Intanto la nota è cambiata: riprova.")
+            .with(
+                E_NESTED,
+                "Una sezione dentro una citazione o un elenco non si sposta da qui.",
+            )
             .with("heading.rename.title", "Rinomina titolo")
             .with(
                 "heading.rename.desc",
@@ -654,7 +587,7 @@ pub fn catalog() -> Vec<StringCatalog> {
             )
             .with(
                 rename::E_INVALID,
-                "Il titolo nuovo è vuoto o contiene [ ] | # ^.",
+                "Il titolo nuovo è vuoto, contiene [ ] | # ^ o si leggerebbe in un altro modo.",
             )
             .with(
                 rename::E_SAME,
@@ -692,6 +625,11 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(INCOMING_MORE_ONE, "and one more")
             .with(NO_ACTIVE_DOC, "No note open.")
             .with(EMPTY, "No headings.")
+            .with(E_STALE, "The note changed in the meantime: try again.")
+            .with(
+                E_NESTED,
+                "A section inside a quote or a list can't be moved from here.",
+            )
             .with("heading.rename.title", "Rename heading")
             .with(
                 "heading.rename.desc",
@@ -721,7 +659,7 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(rename::E_MISSING, "No heading “{heading}” in this note.")
             .with(
                 rename::E_INVALID,
-                "The new heading is empty or contains [ ] | # ^.",
+                "The new heading is empty, contains [ ] | # ^ or would be read differently.",
             )
             .with(
                 rename::E_SAME,

@@ -4,25 +4,40 @@
 // non è Markdown, e prenderebbe in mezzo gli indirizzi dei blocchi.
 import { EditorSelection, type EditorState, type SelectionRange, type StateCommand, Transaction, type TransactionSpec } from "@codemirror/state";
 import { blockGesture } from "./block-gesture";
-import { textParts } from "./format-toggle";
+import { blockParts } from "./format-toggle";
 
 /// `command` su ogni blocco di testo della scelta, in una modifica sola. Se
 /// qualcuno non ha ancora i segni li prende, e gli altri restano come sono; se
 /// li hanno tutti, li perdono tutti. `flows`: i segni vanno a capo dentro il
-/// paragrafo; se no li ha ogni riga.
-export function perBlock(command: StateCommand, flows = true): StateCommand {
+/// paragrafo; se no li ha ogni riga. `split` divide ancora un blocco dove i
+/// segni non possono stare attorno a tutto; il comando allora vale su ogni
+/// tratto, perché dice lui che cosa mettere (un colore) e non accende e spegne.
+/// Un'immagine o un incorporamento soli nella riga possono perdere i loro segni
+/// (`![[…]]`), ma non ne prendono: non sarebbero più un blocco.
+export function perBlock(
+  command: StateCommand, flows = true, split?: (state: EditorState, from: number, to: number) => readonly { from: number; to: number }[],
+): StateCommand {
   return (target) => {
     const { state } = target;
     const { ranges, mainIndex } = state.selection;
-    if (state.readOnly || ranges.every((range) => range.to <= state.doc.lineAt(range.from).to)) return command(target);
-    const parts = ranges.flatMap((range) => (range.empty ? [range] : [...textParts(state, range.from, range.to, flows)]));
-    const done = parts.flatMap(({ from, to }) => {
+    if (state.readOnly) return command(target);
+    const oneLine = ranges.every((range) => range.to <= state.doc.lineAt(range.from).to);
+    if (oneLine && (!split || ranges.length > 1 || ranges[0]!.empty || split(state, ranges[0]!.from, ranges[0]!.to).length < 2)) return command(target);
+    const parts = ranges.flatMap((range) => {
+      if (range.empty) return [{ from: range.from, to: range.to, alone: false }];
+      const texts = oneLine ? [{ from: range.from, to: range.to, alone: false }] : [...blockParts(state, range.from, range.to, flows)];
+      return split
+        ? texts.flatMap(({ from, to, alone }) => alone ? [] : split(state, from, to).map((piece) => ({ ...piece, alone })))
+        : texts;
+    });
+    const done = parts.flatMap(({ from, to, alone }) => {
       let out: Transaction | null = null;
       command({ state: choosing(state, from, to), dispatch: (tr) => { out = tr; } });
-      return out ? [out as Transaction] : [];
+      const tr = out as Transaction | null;
+      return tr && !(alone && tr.changes.newLength > tr.changes.length) ? [tr] : [];
     });
     if (!done.length) return false;
-    const adding = done.filter((tr) => tr.changes.newLength > tr.changes.length);
+    const adding = split ? [] : done.filter((tr) => tr.changes.newLength > tr.changes.length);
     const chosen = adding.length ? adding : done;
     const changes = state.changes(chosen.map((tr) => tr.changes));
     let shift = 0;

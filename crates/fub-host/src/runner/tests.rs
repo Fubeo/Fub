@@ -292,7 +292,8 @@ fn partial_spawn_cancels_and_joins_before_touching_the_opening() {
     assert_eq!(
         error,
         PluginError::Io(
-            "impossibile avviare il thread del pool: spawn di prova"
+            "Il vault non si apre: il sistema non lascia avviare altri lavori a Fub. Chiudi \
+             qualche programma e riprova. Dettaglio: spawn di prova"
                 .to_string()
                 .into()
         ),
@@ -798,6 +799,54 @@ fn the_two_families_coexist_in_the_same_quadrant() {
     );
 }
 
+/// Un intervallo oltre ciò che l'orologio sa contare non suona mai, e non
+/// ferma il thread dei lavori.
+#[test]
+fn an_interval_beyond_the_clock_never_rings_and_never_panics() {
+    let mut alarms = Alarms::default();
+    let now = Instant::now();
+    let declared = [
+        declare("sempre", TimerSchedule::Every { seconds: u64::MAX }),
+        declare("dopo", TimerSchedule::After { seconds: u64::MAX }),
+    ];
+    alarms.reconcile_with_cursors(&declared, now, "", &HashMap::new());
+    assert_eq!(alarms.time_until(now), None);
+    assert!(alarms.expired(now, "").is_empty());
+    assert_eq!(alarms.quadrants.len(), 2, "restano dichiarate");
+}
+
+/// L'orologio monotòno si ferma mentre il computer è sospeso: con una sveglia
+/// di parete l'attesa è corta e si riguarda l'ora vera. Una di trascorso no.
+#[test]
+fn a_wall_clock_alarm_rechecks_the_hour_after_a_suspension() {
+    let now = Instant::now();
+    let evening: jiff::Timestamp = "2026-06-01T20:00:00Z".parse().unwrap();
+    let morning: jiff::Timestamp = "2026-06-02T09:00:30Z".parse().unwrap();
+    let digest = declare(
+        "digest",
+        TimerSchedule::AtWallClock(WallClock::daily(9, 0).anchored("UTC")),
+    );
+    let mut alarms = Alarms::default();
+    alarms.reconcile_with_cursors_at(
+        std::slice::from_ref(&digest),
+        now,
+        "",
+        &HashMap::new(),
+        evening,
+    );
+    assert_eq!(alarms.time_until(now), Some(WALL_RECHECK));
+
+    // Un minuto di orologio monotòno, una notte di quello vero.
+    let woken = now + WALL_RECHECK;
+    let ringing = alarms.expired_at(woken, "", morning);
+    assert_eq!(ringing, vec![("test.sveglia".into(), "digest".into())]);
+
+    let mut hourly = Alarms::default();
+    let every = declare("battito", TimerSchedule::Every { seconds: 3600 });
+    hourly.reconcile_with_cursors(&[every], now, "", &HashMap::new());
+    assert_eq!(hourly.time_until(now), Some(Duration::from_secs(3600)));
+}
+
 /// **Un fuso che il database non conosce non fa suonare la sveglia.**
 ///
 /// E la voce resta in mappa a non suonare, invece di sparire: sparire
@@ -873,7 +922,17 @@ fn a_recovery_of_wall_is_preserves_and_is_drains_a_time() {
     }
 
     alarms.reconcile_with_cursors(&declared, now, "", &HashMap::new());
+    assert_eq!(
+        alarms.time_until(now),
+        Some(Duration::ZERO),
+        "un recupero non aspetta la prossima occorrenza"
+    );
+    assert!(
+        alarms.cursors().is_empty(),
+        "il cursore di un recupero si scrive quando suona, non prima"
+    );
     let fired = alarms.expired(now, "");
+    assert_eq!(alarms.cursors().len(), 1);
     assert_eq!(
         fired,
         vec![("test.sveglia".to_string(), "digest".to_string())],
@@ -981,4 +1040,149 @@ fn a_wall_clock_cursor_survives_a_restart_with_window_and_future_intact() {
     );
     let elapsed = &late.quadrants[&("test.sveglia".into(), "heartbeat".into())];
     assert_eq!(elapsed.next, Some(now + Duration::from_secs(3600)));
+}
+
+/// Le frasi degli esiti arrivati sul bus, nell'ordine.
+fn said(subscription: &fub_kernel::bus::Subscription) -> Vec<String> {
+    let mut texts = Vec::new();
+    while let Ok(notice) = subscription.try_recv() {
+        if let Event::JobDone {
+            result: Err(error), ..
+        } = notice.event
+        {
+            let text = error.message();
+            texts.push(
+                text.as_literal()
+                    .unwrap_or_else(|| panic!("una chiave: {text:?}"))
+                    .to_string(),
+            );
+        }
+    }
+    texts
+}
+
+/// Un vault da indicizzare dove chi guarda legge in `language`.
+fn a_vault_read_in(
+    language: &str,
+) -> (
+    tempfile::TempDir,
+    Arc<Shared>,
+    fub_kernel::bus::Subscription,
+) {
+    let (dir, shared, _) = a_vault_to_index();
+    let subscription = {
+        let ws = shared.workspace.read().unwrap();
+        ws.system_locale().publish(fub_abi::Locale {
+            language: language.into(),
+            ..fub_abi::Locale::default()
+        });
+        ws.bus().subscribe()
+    };
+    (dir, shared, subscription)
+}
+
+/// **L'esito di un lavoro che non parte è una frase nella lingua dell'app**,
+/// per ogni ragione che il runner conosce.
+#[test]
+fn a_job_that_does_not_start_says_why_in_the_language_of_the_app() {
+    for (language, missing, closing, vault, pool) in [
+        (
+            "it",
+            "Il componente «prova.componente» è spento o non c'è: accendilo nelle impostazioni e riprova.",
+            "L'operazione non è partita: il componente che la esegue si sta spegnendo. Riprova quando è di nuovo acceso.",
+            "L'operazione non è partita: il vault si sta chiudendo. Riaprilo e ripetila.",
+            "L'operazione non è partita: per un guasto Fub ha smesso di eseguire i lavori di questo vault. Chiudilo, riaprilo e ripetila.",
+        ),
+        (
+            "en",
+            "The component “prova.componente” is off or missing: turn it on in the settings and try again.",
+            "The operation did not start: the component that runs it is turning off. Try again when it is back on.",
+            "The operation did not start: the vault is closing. Reopen it and repeat.",
+            "The operation did not start: after a fault Fub stopped running the background work of this vault. Close it, reopen it and repeat.",
+        ),
+    ] {
+        let (_dir, shared, events) = a_vault_read_in(language);
+        shared.run(a_job(1)).unwrap();
+        assert_eq!(said(&events), [missing]);
+        // Chi ha chiesto il lavoro e lo aspetta riceve la stessa frase.
+        let direct = shared.run_direct(a_job(2)).unwrap_err();
+        assert_eq!(direct.message().as_literal(), Some(missing));
+        let _ = said(&events);
+
+        let stopped = shared.shutdown("prova.componente");
+        shared.run(a_job(3)).unwrap();
+        assert_eq!(said(&events), [closing]);
+        drop(stopped);
+
+        shared.stopping.store(true, Ordering::Release);
+        shared.batch(vec![a_job(4)]).unwrap();
+        assert_eq!(said(&events), [vault]);
+
+        poison(&shared.flags);
+        assert!(shared.batch(vec![a_job(5)]).is_err());
+        assert_eq!(said(&events), [pool]);
+    }
+}
+
+/// Chi invoca un componente che non c'è legge la stessa frase.
+#[test]
+fn invoking_a_missing_component_says_it_in_the_language_of_the_app() {
+    for (language, expected) in [
+        ("it", "Il componente «chi.manca» è spento o non c'è: accendilo nelle impostazioni e riprova."),
+        ("en", "The component “chi.manca” is off or missing: turn it on in the settings and try again."),
+    ] {
+        let (_dir, shared, _events) = a_vault_read_in(language);
+        let runner = JobRunner {
+            shared,
+            workers: Vec::new(),
+        };
+        let error = runner
+            .invoke_job("chi.manca", "lavoro", serde_json::Value::Null)
+            .unwrap_err();
+        assert!(matches!(error, PluginError::NotFound(_)), "{error:?}");
+        assert_eq!(error.message().as_literal(), Some(expected));
+    }
+}
+
+/// L'apertura fermata, e quella che non trova un thread.
+#[test]
+fn an_opening_that_stops_says_so_in_the_language_of_the_app() {
+    for (language, stopped, threads) in [
+        (
+            "it",
+            "La lettura del vault è stata fermata: la ricerca trova solo una parte delle note. Chiudi e riapri il vault per completarla.",
+            "Il vault non si apre: il sistema non lascia avviare altri lavori a Fub. Chiudi qualche programma e riprova. Dettaglio: niente",
+        ),
+        (
+            "en",
+            "Reading the vault was stopped: search finds only part of the notes. Close and reopen the vault to complete it.",
+            "The vault does not open: the system does not let Fub start more work. Close some programs and try again. Detail: niente",
+        ),
+    ] {
+        let (_dir, shared, events) = a_vault_read_in(language);
+        let refused = JobRunner::start_workers_with(Arc::clone(&shared), 1, |_, _| {
+            Err(std::io::Error::other("niente"))
+        })
+        .err()
+        .expect("nessun thread");
+        assert_eq!(refused.message().as_literal(), Some(threads));
+
+        shared.stopping.store(true, Ordering::Release);
+        while shared.advance_opening().unwrap() {}
+        assert_eq!(said(&events), [stopped]);
+    }
+}
+
+/// Un guasto che lascia l'apertura a metà.
+#[test]
+fn a_broken_opening_says_so_in_the_language_of_the_app() {
+    for (language, expected) in [
+        ("it", "La lettura del vault si è interrotta per un guasto: la ricerca può trovare solo una parte delle note. Chiudi e riapri il vault. Dettaglio: guasto del runner"),
+        ("en", "Reading the vault was interrupted by a fault: search may find only part of the notes. Close and reopen the vault. Detail: guasto del runner"),
+    ] {
+        let (_dir, shared, events) = a_vault_read_in(language);
+        let in_progress = shared.opening.write().unwrap().take().unwrap();
+        drop(shared::OpeningCompletion::new(&shared, &in_progress));
+        assert_eq!(said(&events), [expected]);
+    }
 }

@@ -52,7 +52,11 @@ const MASCHERA_SENZA_FORMA: &str =
 
 /// Perché un comando delle maschere non vale sugli oggetti scelti `nodi`
 /// (già controllati: mappati, non bloccati, nel disegno modificabile).
-pub(super) fn ritaglio_spento(id: &str, copia: &Copia, nodi: &[NodeId]) -> Option<DrawingDisabledReason> {
+pub(super) fn ritaglio_spento(
+    id: &str,
+    copia: &Copia,
+    nodi: &[NodeId],
+) -> Option<DrawingDisabledReason> {
     let doc = &copia.documento;
     match id {
         "object.clippingMask.make" => {
@@ -60,7 +64,10 @@ pub(super) fn ritaglio_spento(id: &str, copia: &Copia, nodi: &[NodeId]) -> Optio
                 return Some(DrawingDisabledReason::NeedsTwo);
             }
             // La carta e gli altri oggetti che il motore tiene bloccati non entrano in un gruppo.
-            if nodi.iter().any(|n| doc.node(*n).is_none_or(|nodo| nodo.locked)) {
+            if nodi
+                .iter()
+                .any(|n| doc.node(*n).is_none_or(|nodo| nodo.locked))
+            {
                 return Some(DrawingDisabledReason::ReadOnly);
             }
             let cima = il_piu_alto(copia, nodi).and_then(|n| doc.node(n));
@@ -73,9 +80,9 @@ pub(super) fn ritaglio_spento(id: &str, copia: &Copia, nodi: &[NodeId]) -> Optio
             // `clip-path` scritto sull'oggetto stesso: il motore lo mette in un gruppo di ritaglio
             // suo, che nel file non c'è.
             let sull_oggetto = nodi.iter().any(|n| {
-                doc.position(*n)
-                    .and_then(|(g, _, _)| g)
-                    .is_some_and(|g| doc.node(g).is_some_and(Node::clips) && copia.mappa.del_nodo(g).is_none())
+                doc.position(*n).and_then(|(g, _, _)| g).is_some_and(|g| {
+                    doc.node(g).is_some_and(Node::clips) && copia.mappa.del_nodo(g).is_none()
+                })
             });
             Some(if sull_oggetto {
                 DrawingDisabledReason::Other {
@@ -90,7 +97,8 @@ pub(super) fn ritaglio_spento(id: &str, copia: &Copia, nodi: &[NodeId]) -> Optio
             (!c_e).then(scegli_una_maschera)
         }
         "object.clippingMask.editMask" => {
-            let maschere: Vec<NodeId> = nodi.iter().filter_map(|n| maschera_di(copia, *n)).collect();
+            let maschere: Vec<NodeId> =
+                nodi.iter().filter_map(|n| maschera_di(copia, *n)).collect();
             if maschere.is_empty() {
                 return Some(scegli_una_maschera());
             }
@@ -113,10 +121,16 @@ pub(super) fn ritaglio_spento(id: &str, copia: &Copia, nodi: &[NodeId]) -> Optio
 /// Il rifiuto di un comando delle maschere che non vale: niente da fare
 /// (`empty`), o un oggetto in cima che il file non sa scrivere come
 /// tracciato di ritaglio (`unsupported`).
-pub(super) fn ritaglio_rifiutato(id: &str, copia: &Copia, nodi: &[NodeId]) -> Option<DrawingRefusal> {
+pub(super) fn ritaglio_rifiutato(
+    id: &str,
+    copia: &Copia,
+    nodi: &[NodeId],
+) -> Option<DrawingRefusal> {
     match ritaglio_spento(id, copia, nodi)? {
         DrawingDisabledReason::NeedsPath => Some(DrawingRefusal::Unsupported),
-        DrawingDisabledReason::Other { text } if text == RITAGLIO_SULL_OGGETTO || text == MASCHERA_SENZA_FORMA => {
+        DrawingDisabledReason::Other { text }
+            if text == RITAGLIO_SULL_OGGETTO || text == MASCHERA_SENZA_FORMA =>
+        {
             Some(DrawingRefusal::Unsupported)
         }
         DrawingDisabledReason::ReadOnly => Some(DrawingRefusal::Locked),

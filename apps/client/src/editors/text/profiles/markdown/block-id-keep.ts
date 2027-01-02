@@ -33,8 +33,10 @@ import { elementsTouching } from "./format-toggle";
 import { markdownGrammar } from "./grammar";
 import { paragraphAt } from "./hidden-units";
 import { typedInField } from "./math/field-span";
+import { ANCHOR_CHAR, ID_AT_END } from "../../../core/section-anchor";
 
-const ID_AT_END = /(?:^|[ \t])\^[A-Za-z0-9-]+[ \t]*$/;
+/// L'indirizzo in coda a un testo, con lo spazio o la riga vuota che lo stacca.
+const OWN_TAIL = new RegExp(`(?:\\n[ \\t]*\\n|[ \\t])\\^${ANCHOR_CHAR}+[ \\t]*$`, "u");
 /// I blocchi che un indirizzo in coda all'ultima riga guasterebbe.
 const NO_TAIL = new Set(["Table", "FencedCode", "CodeBlock", "HTMLBlock", "CommentBlock", "HorizontalRule"]);
 const NO_TAIL_LINE = /^[ \t]*(?:\$\$|`{3}|~{3})/;
@@ -506,7 +508,7 @@ const keep = EditorState.transactionFilter.of((tr) => {
 /// Quanto è lungo l'indirizzo in coda a un testo che si incolla, con lo spazio o
 /// la riga vuota che lo stacca. Un testo che è soltanto quello resta com'è.
 function ownTail(insert: string): number {
-  const found = /(?:\n[ \t]*\n|[ \t])\^[A-Za-z0-9-]+[ \t]*$/.exec(insert);
+  const found = OWN_TAIL.exec(insert);
   return found && insert.slice(0, found.index).trim() ? found[0].length : 0;
 }
 

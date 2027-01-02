@@ -53,8 +53,7 @@ tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 dentro() {
   g merge-base --is-ancestor "$1" origin/main && return 0
   local t
-  t=$(g merge-tree --write-tree origin/main "$1" 2>/dev/null) &&
-    [ "${t%%$'\n'*}" = "$(g rev-parse 'origin/main^{tree}')" ] && return 0
+  t=$(unita_in_main "$1") && [ "$t" = "$(g rev-parse 'origin/main^{tree}')" ] && return 0
   t=$(g rev-list --merges --count "origin/main..$1") && [ "$t" = 0 ] &&
     t=$(g cherry origin/main "$1") && ! grep -q '^+' <<<"$t"
 }
@@ -84,7 +83,8 @@ g worktree list --porcelain | awk -v r="$R" '
 while IFS=$'\t' read -r w b l; do
   n=$(basename "$w")
   [ -d "$w" ] || continue
-  if [ -n "$(git -C "$w" status --porcelain 2>/dev/null | grep -vx '?? apps/client/node_modules')" ]; then
+  t=$(git -C "$w" status --porcelain 2>/dev/null) || { echo "resta  $n ($b): stato non leggibile"; continue; }
+  if [ -n "$(grep -vx '?? apps/client/node_modules' <<<"$t")" ]; then
     echo "resta  $n ($b): modifiche nel worktree"; continue
   fi
   if [ "$l" = 1 ]; then
@@ -149,24 +149,27 @@ fi
 # Prima il bundle di quello che main non ha come commit identici, poi via.
 mkdir -p "$archivio"
 if [ -s "$tmp/refs" ]; then
-  b="$archivio/$(date +%F-%H%M).bundle"
+  b="$archivio/$(date +%F-%H%M%S)-$$.bundle"
   # Con la storia com'è: un bundle che contasse sugli innesti si aprirebbe solo qui.
   # shellcheck disable=SC2046
   git_vero bundle create -q "$b" $(sort -u "$tmp/refs") ^origin/main 2> /dev/null && git_vero bundle verify -q "$b" > /dev/null 2>&1 ||
     { rm -f "$b"; echo "bundle non riuscito, non tolgo niente: $b"; exit 1; }
 fi
 tolti=0
+# Fra l'elenco e adesso un ramo può aver preso un commit: si riguarda prima di toglierlo.
+ancora() { g merge-base --is-ancestor "$1" origin/main || dentro "$1" || { echo "resta  $1: ha un commit nuovo"; false; }; }
 while IFS=$'\t' read -r w b; do
+  [ "$b" = "(staccato)" ] || ancora "$b" || continue
   f="$(git -C "$w" rev-parse --git-dir 2> /dev/null)/locked"
   [ -f "$f" ] && g worktree unlock "$w"
   [ -L "$w/apps/client/node_modules" ] && unlink "$w/apps/client/node_modules"
   g worktree remove "$w" && tolti=$((tolti + 1)) && echo "tolto  $(basename "$w")"
   [ "$b" != "(staccato)" ] && g branch -D -q "$b" 2> /dev/null
 done < "$tmp/via-wt"
-while read -r b; do g branch -D -q "$b" && tolti=$((tolti + 1)) && echo "tolto  ramo $b"; done < "$tmp/via-rami"
+while read -r b; do ancora "$b" && g branch -D -q "$b" && tolti=$((tolti + 1)) && echo "tolto  ramo $b"; done < "$tmp/via-rami"
 if [ "${FUB_PULIZIA_GITHUB:-1}" != 0 ]; then
   while read -r b; do
-    g merge-base --is-ancestor "origin/$b" origin/main && g push -q origin --delete "$b" 2> /dev/null &&
+    g merge-base --is-ancestor "origin/$b" origin/main && g push -q --force-with-lease="refs/heads/$b:$(g rev-parse "origin/$b")" origin --delete "$b" 2> /dev/null &&
       tolti=$((tolti + 1)) && echo "tolto  GitHub $b"
   done < "$tmp/via-remoti"
 fi

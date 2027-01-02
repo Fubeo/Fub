@@ -26,14 +26,19 @@ export const FUNCTION_NAME_PATTERN = "[A-Za-zÀ-ÿ_][\\wÀ-ÿ.]*";
 
 const NAME_BEFORE = new RegExp(`(${FUNCTION_NAME_PATTERN})\\s*$`);
 
+/// Il nome di un foglio fra apici, col suo `!`.
+const SHEET_NAME = /^'(?:[^']|'')*'!/;
+
 /// Trova la funzione e l'indice (0-based) dell'argomento in cui si trova
 /// `cursorPos` dentro una formula che inizia con `=`, ignorando stringhe e
-/// chiamate annidate chiuse.
+/// chiamate annidate chiuse. Il nome di un foglio fra apici e una matrice
+/// costante (`{1;2}`) sono una cosa sola: i loro separatori non contano.
 export function activeCallAtCursor(formula: string, cursorPos: number): ActiveFormulaCall | null {
   if (!formula.startsWith("=")) return null;
   const end = Math.max(0, Math.min(cursorPos, formula.length));
   const stack: { name: string; argIndex: number }[] = [];
   let inQuotes = false;
+  let inArray = false;
 
   for (let i = 1; i < end; i++) {
     const ch = formula[i]!;
@@ -46,6 +51,13 @@ export function activeCallAtCursor(formula: string, cursorPos: number): ActiveFo
       continue;
     }
     if (inQuotes) continue;
+    if (ch === "'") {
+      const sheet = SHEET_NAME.exec(formula.slice(i))?.[0];
+      if (sheet) i += sheet.length - 1;
+      continue;
+    }
+    if (ch === "{" || ch === "}") inArray = ch === "{";
+    if (inArray) continue;
     if (ch === "(") {
       const before = formula.slice(1, i);
       const match = NAME_BEFORE.exec(before);

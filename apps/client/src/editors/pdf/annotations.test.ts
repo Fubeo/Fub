@@ -1,12 +1,14 @@
 // Prove per `editors/pdf/annotations.ts` (T17): tutti gli 8 tipi di segno, aggiungi/togli/cambia/scambia/ritira,
 // annulla/ripeti, conteggio, sync esterno e compatibilità col formato della lavagna.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { inkPath } from "../../ink/outline";
 import { penBrush } from "../../ink/pens";
 import { quantizeInk } from "../../ink/sample";
+import { SceneEngine } from "../spatial/scene/engine";
 import { strokeElem } from "../spatial/tools/edit";
 import { noteElem } from "../spatial/tools/note";
 import { box, createAnnotationStore, hit, moved, PDF_NOTE } from "./annotations";
+import * as backdropModule from "./backdrop";
 
 const EMPTY_FUBANN = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:fub="https://fubeo.github.io/ns/scene/1" fub:version="1" fub:annotates="Bando.pdf">
   <title>Bando</title>
@@ -100,6 +102,47 @@ describe("editors/pdf/annotations", () => {
     const beforeUndo = store.canUndo();
     store.sync(EMPTY_FUBANN);
     expect(store.canUndo()).toBe(beforeUndo);
+  });
+
+  it("dopo ogni gesto i segni sono quelli del file riletto, e il file non si riapre", () => {
+    const names = { fubannId: "Bando.pdf.fubann", pdfId: "Bando.pdf" };
+    const store = createAnnotationStore({ source: EMPTY_FUBANN, ...names });
+    const texts = [store.text()];
+    const step = (done: unknown): void => {
+      expect(done).toBeTruthy();
+      expect(open).not.toHaveBeenCalled();
+      expect(backdrop).not.toHaveBeenCalled();
+      const reread = createAnnotationStore({ source: store.text(), ...names });
+      open.mockClear();
+      backdrop.mockClear();
+      expect(store.count()).toBe(reread.count());
+      for (const page of [1, 2]) expect(store.items(page)).toEqual(reread.items(page));
+      expect(store.notices()).toEqual(reread.notices());
+      texts.push(store.text());
+    };
+    const open = vi.spyOn(SceneEngine, "open");
+    const backdrop = vi.spyOn(backdropModule, "readBackdrop");
+    try {
+      const pen = store.add(1, { k: "pen", c: "#111111", s: 2, pts: [10, 10, 40, 20, 80, 30] })!;
+      step(pen);
+      const note = store.add(2, { k: "note", c: "giallo", x: 10, y: 10, text: "uno & due" })!;
+      step(note);
+      step(store.set(2, [{ id: note.id, patch: { x: 30, text: "tre" } }]));
+      step(store.swap(1, new Set([pen.id]), [{ k: "rect", c: "#cc2222", s: 2, x: 1, y: 2, w: 30, h: 40 }]).length);
+      step(store.del(2, new Set([note.id])));
+      const written = [...texts];
+      for (let at = written.length - 2; at >= 0; at--) {
+        step(store.undo());
+        expect(store.text()).toBe(written[at]);
+      }
+      for (let at = 1; at < written.length; at++) {
+        step(store.redo());
+        expect(store.text()).toBe(written[at]);
+      }
+    } finally {
+      open.mockRestore();
+      backdrop.mockRestore();
+    }
   });
 
   it("bloccato dalla shell non cambia i segni, annulla compreso; sbloccato torna a scrivere", () => {
@@ -211,5 +254,89 @@ describe("editors/pdf/annotations", () => {
     expect(store.changedPage()).toBe(3);
     expect(store.count()).toBe(0);
     expect(store.canUndo()).toBe(false);
+  });
+
+  it("se il file non prende il foglietto finito, resta quello di prima col suo passo", () => {
+    let commits = 0;
+    const store = createAnnotationStore({
+      source: EMPTY_FUBANN, fubannId: "Bando.pdf.fubann", pdfId: "Bando.pdf", pageSize: () => [595, 842],
+      // Posa, toglie, e al rimettere dice di no.
+      onCommit: () => (++commits === 3 ? {} : null),
+    });
+    const nota = store.add(3, { k: "note", c: "rosa", x: 10, y: 10, text: "prima" })!;
+    expect(store.complete(3, nota.id, { text: "Ciao" })).toBe(false);
+    expect(store.items(3)).toMatchObject([{ id: nota.id, text: "prima", c: "rosa" }]);
+    // Il passo d'annulla è ancora quello della posa, e un altro tentativo riesce.
+    expect(store.complete(3, nota.id, { text: "Ciao" })).toBe(true);
+    expect(store.undo()).toBe(true);
+    expect(store.count()).toBe(0);
+  });
+
+  describe("la versione del PDF", () => {
+    const facts = (byte: string, pages: number) => ({ digest: "sha256:" + byte.repeat(64), pages });
+    const open = (source: string, now: { facts: ReturnType<typeof facts> | null }) =>
+      createAnnotationStore({ source, fubannId: "Bando.pdf.fubann", pdfId: "Bando.pdf", pageSize: () => [595, 842], pdfFacts: () => now.facts });
+    const COVER = { k: "cover", c: "carta", x: 10, y: 10, w: 50, h: 20 } as const;
+
+    it("il primo gesto la scrive nel file, nello stesso passo d'annulla", () => {
+      const store = open(EMPTY_FUBANN, { facts: facts("a", 3) });
+      store.add(1, COVER);
+      expect(store.text()).toContain(`fub:digest="sha256:${"a".repeat(64)}"`);
+      expect(store.text()).toContain('fub:pages="3"');
+      expect(store.pdfChange()).toBeNull();
+      expect(store.undo()).toBe(true);
+      expect(store.text()).toBe(EMPTY_FUBANN);
+    });
+
+    it("saputa dopo il primo segno, la scrive il gesto dopo, anche se sposta soltanto", () => {
+      const now: { facts: ReturnType<typeof facts> | null } = { facts: null };
+      const store = open(EMPTY_FUBANN, now);
+      const mark = store.add(1, COVER)!;
+      expect(store.text()).not.toContain("fub:digest");
+      now.facts = facts("a", 3);
+      expect(store.set(1, [{ id: mark.id, patch: { x: 20 } }])).toBe(true);
+      expect(store.text()).toContain("fub:digest");
+    });
+
+    it("un PDF cambiato si dice con le pagine, e un gesto non lo conferma da sé", () => {
+      const now = { facts: facts("a", 3) };
+      const store = open(EMPTY_FUBANN, now);
+      store.add(1, COVER);
+      now.facts = facts("b", 5);
+      expect(store.pdfChange()).toEqual({ before: 3, after: 5 });
+      store.add(1, { ...COVER, y: 60 });
+      expect(store.text()).toContain("a".repeat(64));
+      expect(store.pdfChange()).toEqual({ before: 3, after: 5 });
+    });
+  });
+
+  describe("le forme della lavagna", () => {
+    const withShape = (shape: string) =>
+      createAnnotationStore({
+        source: EMPTY_FUBANN.replace("</svg>", `  <g id="p0001" fub:page="1" fub:page-size="595 842">\n    ${shape}\n  </g>\n</svg>`),
+        fubannId: "Bando.pdf.fubann",
+        pdfId: "Bando.pdf",
+        pageSize: () => [595, 842],
+      });
+
+    it.each([
+      ['<rect id="s1" x="10" y="10" width="40" height="20" fill="#ffe066" fill-opacity="0.4" stroke="#cc2222" stroke-width="2"/>', { fill: "#ffe066", "fill-opacity": "0.4" }],
+      ['<ellipse id="s1" cx="30" cy="20" rx="20" ry="10" fill="#ffe066" stroke="#cc2222" stroke-width="2"/>', { fill: "#ffe066" }],
+      ['<line id="s1" x1="10" y1="10" x2="50" y2="20" stroke="#cc2222" stroke-width="2" stroke-opacity="0.5" stroke-dasharray="6 4"/>', { "stroke-opacity": "0.5", "stroke-dasharray": "6 4" }],
+      ['<rect id="s1" x="10" y="10" width="40" height="20" fill="#ffe066" fill-opacity="0.4"/>', { "fill-opacity": "0.4" }],
+    ])("tengono riempimento, opacità e tratteggio: %s", (shape, look) => {
+      const store = withShape(shape);
+      const [mark] = store.items(1);
+      expect(mark!.look).toEqual(look);
+      expect(store.set(1, [{ id: "s1", patch: { x: 12 } }])).toBe(true);
+      for (const [name, value] of Object.entries(look)) expect(store.text()).toContain(`${name}="${value}"`);
+      expect(store.items(1)[0]!.look).toEqual(look);
+    });
+
+    it.each(['transform="rotate(5)"', 'style="opacity:.2"', 'filter="url(#f)"'])("con %s restano nello sfondo", (extra) => {
+      const store = withShape(`<rect id="s1" x="10" y="10" width="40" height="20" fill="none" stroke="#cc2222" ${extra}/>`);
+      expect(store.items(1)).toEqual([]);
+      expect(store.backdrop(1)).toContain('id="s1"');
+    });
   });
 });

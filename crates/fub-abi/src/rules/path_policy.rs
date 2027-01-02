@@ -110,10 +110,13 @@ pub const RESERVED_CHARS: &[char] = &['<', '>', ':', '"', '|', '?', '*', '\\', '
 /// estensione**: `CON.md` è ancora la console.
 ///
 /// Sono vivi in ogni versione di Windows per compatibilità con MS-DOS, e la
-/// verifica guarda il nome fino al primo punto, senza distinzione di caso.
+/// verifica guarda il nome fino al primo punto, senza distinzione di caso e
+/// senza gli spazi in coda. Le cifre in apice sono di Windows: per lui `COM¹` è
+/// `COM1`.
 pub const DOS_DEVICES: &[&str] = &[
-    "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8",
-    "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+    "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$", "COM1", "COM2", "COM3", "COM4", "COM5",
+    "COM6", "COM7", "COM8", "COM9", "COM¹", "COM²", "COM³", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5",
+    "LPT6", "LPT7", "LPT8", "LPT9", "LPT¹", "LPT²", "LPT³",
 ];
 
 /// I nomi di cartella che sono **lo spazio macchina** di un vault, non il suo
@@ -133,7 +136,19 @@ pub const DOS_DEVICES: &[&str] = &[
 /// Il confronto è su **ogni** segmento, non solo sul primo, ed è il verso di
 /// `is_ignored`: un `.fub` a metà path è invisibile alla scansione esattamente
 /// quanto quello in radice, e ciò che non si vede non si scrive.
+///
+/// Le maiuscole non contano: su un disco che non le distingue (macOS, Windows)
+/// `.FUB` **è** `.fub`.
 pub const MACHINE_DIRS: &[&str] = &[".fub", ".trash"];
+
+/// Vero se il segmento nomina lo spazio macchina, comunque lo scriva. Il
+/// confronto è in maiuscolo, che unisce anche `ſ` e `s` come fa macOS.
+fn is_machine_dir(segment: &str) -> bool {
+    segment.starts_with('.') && {
+        let upper = segment.to_uppercase();
+        MACHINE_DIRS.iter().any(|dir| dir.to_uppercase() == upper)
+    }
+}
 
 /// Quale delle due domande si sta ponendo su un nome.
 ///
@@ -354,7 +369,7 @@ pub fn check(path: &str, naming: Naming) -> Result<(), NameFault> {
         // entrambe le domande, e per una che nasce arriva prima di `Hidden`:
         // `.fub/nota.md` non è «un nome che la scansione salterebbe», è la
         // cartella di Fub, e chi lo legge merita la frase giusta.
-        if MACHINE_DIRS.contains(&segment) {
+        if is_machine_dir(segment) {
             return Err(NameFault::Machine {
                 segment: segment.to_string(),
             });
@@ -588,12 +603,12 @@ fn drive_prefix(segment: &str) -> bool {
 }
 
 /// Il segmento è un device DOS? Si guarda il nome fino al primo punto, senza
-/// distinzione di caso: `con`, `CON.md` e `Con.txt.md` sono tutti la console.
-fn is_dos_device(segment: &str) -> bool {
+/// distinzione di caso: `con`, `CON.md` e `Con.txt.md` sono tutti la console. E
+/// lo è `CON .md`: Windows toglie gli spazi in coda a quel pezzo.
+pub fn is_dos_device(segment: &str) -> bool {
     let stem = segment.split('.').next().unwrap_or(segment);
-    DOS_DEVICES
-        .iter()
-        .any(|d| stem.len() == d.len() && stem.eq_ignore_ascii_case(d))
+    let stem = stem.trim_end_matches(' ');
+    DOS_DEVICES.iter().any(|d| stem.eq_ignore_ascii_case(d))
 }
 
 #[cfg(test)]
@@ -700,12 +715,17 @@ mod tests {
         assert_eq!(faults("NUL.txt.md", Naming::New), Some("device"));
         assert_eq!(faults("Progetti/COM1.md", Naming::New), Some("device"));
         assert_eq!(faults("LPT9.md", Naming::New), Some("device"));
+        for name in ["CON .md", "nul  .txt.md", "com¹.md", "LPT³", "conin$.md"] {
+            assert_eq!(faults(name, Naming::New), Some("device"), "{name}");
+        }
         // Il caso che una lettura con `starts_with` sbaglierebbe: un nome che
         // *comincia* come un device non è un device.
         assert_eq!(faults("CONtratto.md", Naming::New), None);
         assert_eq!(faults("Console.md", Naming::New), None);
         assert_eq!(faults("COM10.md", Naming::New), None);
         assert_eq!(faults("NULLO.md", Naming::New), None);
+        assert_eq!(faults("CON a.md", Naming::New), None);
+        assert_eq!(faults("COM⁴.md", Naming::New), None);
     }
 
     #[test]

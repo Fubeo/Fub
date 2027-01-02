@@ -187,13 +187,16 @@ pezzo di lavagna passa a un assistente, e le sue modifiche tornano.
   riassunto e un passo d'annulla. **Aggiorna le schede** (la proposta): ogni
   `add_card` con un id della lavagna diventa la `set` di quella scheda, al
   suo posto nell'ordine; ogni `connect` con l'id di un arco la `set`
-  dell'arco; un tratto cambiato si sostituisce con lo stesso id, uno uguale
-  resta. Il riassunto le conta come «schede aggiornate». Ciò che la lista non
+  dell'arco; un tratto cambiato si sostituisce con lo stesso id e resta sotto a
+  quelli che aveva sopra (se la lista cambia i tratti anche in altri modi, va
+  in cima), uno uguale resta. Il riassunto le conta come «schede aggiornate». Ciò che la lista non
   nomina resta com'è: una scheda che manca dalla lista non si toglie.
   **Aggiungi come copie**: le schede e gli archi coi nomi presi prendono un id
   nuovo, e le operazioni che li nominano lo seguono, solo nei campi che `OPS`
   di `spec.rs` dichiara id di schede o archi (`align.to` resta com'è; un test
-  confronta la tabella con `OPS`). Il blocco cade come un Ctrl+V: l'angolo
+  confronta la tabella con `OPS`). Anche i tratti liberi rinascono con un id
+  nuovo, e le operazioni della lista che poi li cancellano, li spostano o ne
+  cambiano l'aspetto toccano la copia, non l'originale. Il blocco cade come un Ctrl+V: l'angolo
   sul puntatore, sulla griglia, e un passo più in là se si incolla di nuovo
   lì. Una scelta che non cambia niente o che il nucleo
   rifiuta non ha il suo bottone, e la finestra ne dice il perché. Un id usato

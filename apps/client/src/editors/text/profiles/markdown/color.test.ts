@@ -3,6 +3,8 @@ import { EditorSelection, EditorState, type TransactionSpec } from "@codemirror/
 import { colorsAt, setContentColor, type ColorKind, type ContentColor } from "./color";
 import { colorClasses, renderInline } from "./render-inline";
 import { MARKDOWN_ACTIONS } from "./actions";
+import { markdown } from "@codemirror/lang-markdown";
+import { markdownGrammar } from "./grammar";
 
 // I colori del contenuto (K1): classi fisse, un tag che avvolge, una classe
 // che cambia al posto di un secondo tag.
@@ -90,6 +92,13 @@ describe("dare un colore", () => {
     }
   });
 
+  it("una riga vuota dentro un commento, un <pre> o un recinto non prende colore", () => {
+    for (const [before, after] of [["a\n\n<!--\n", "\n-->\n\nb"], ["<pre>\na\n", "\nb\n</pre>"], ["```\na\n", "\nb\n```"]] as const) {
+      const state = EditorState.create({ doc: before + after, selection: EditorSelection.cursor(before.length), extensions: [markdown({ base: markdownGrammar })] });
+      expect(color(state, "text", "red").doc, before).toBeNull();
+    }
+  });
+
   it("in una riga vuota scrive la coppia vuota col cursore dentro", () => {
     const result = color(at("", 0), "text", "purple");
     expect(result.doc).toBe('<span class="fub-color-purple"></span>');
@@ -139,5 +148,106 @@ describe("se il colore agirebbe", () => {
         }
       }
     }
+  });
+});
+
+describe("«Predefinito» coi tag intorno", () => {
+  it("col cursore dopo l'ultima chiusura della nota toglie il colore, e il cursore resta in fondo", () => {
+    const doc = '<span class="fub-color-red">due</span>';
+    const result = color(at(doc, doc.length), "text", null);
+    expect(result.doc).toBe("due");
+    expect(result.state!.selection.main.head).toBe(3);
+  });
+
+  it("il cursore resta sulla sua riga", () => {
+    const line = '<span class="fub-color-red">due</span>';
+    const result = color(at(`${line}\ntre`, line.length), "text", null);
+    expect(result.doc).toBe("due\ntre");
+    expect(result.state!.selection.main.head).toBe(3);
+  });
+
+  it("da un tratto colorato a un altro i tag restano appaiati", () => {
+    const doc = '<span class="fub-color-red">foo</span> bar <span class="fub-color-blue">baz</span>';
+    const pairs = (text: string) => {
+      let depth = 0;
+      for (const [tag] of text.matchAll(/<\/?span[^>]*>/g)) {
+        depth += tag.startsWith("</") ? -1 : 1;
+        if (depth < 0) return false;
+      }
+      return depth === 0;
+    };
+    const from = doc.indexOf("foo");
+    const to = doc.indexOf("baz") + 3;
+    const cleared = color(at(doc, from, to), "text", null);
+    expect(pairs(cleared.doc ?? doc), cleared.doc ?? "").toBe(true);
+    const green = color(at(doc, from, to), "text", "green");
+    expect(green.doc).toBe(`<span class="fub-color-green">${doc}</span>`);
+  });
+});
+
+describe("una scelta che comincia o finisce dentro un tratto colorato", () => {
+  const run = (state: EditorState, value: ContentColor | null) => {
+    let next = state;
+    const ran = MARKDOWN_ACTIONS.get(`markdown.color.${value ?? "default"}`)!.run!({ state, dispatch: (tr) => { next = tr.state; } });
+    return { ran, next, doc: next.doc.toString() };
+  };
+  const tag = (name: string, text: string) => `<span class="fub-color-${name}">${text}</span>`;
+  const ORANGE = `uno ${tag("orange", "bello due")} tre`;
+
+  it.each([
+    ["comincia", ORANGE.indexOf("due"), ORANGE.length, `uno ${tag("orange", `bello ${tag("brown", "due")}`)}${tag("brown", " tre")}`],
+    ["finisce", 0, ORANGE.indexOf("bello") + 5, `${tag("brown", "uno ")}${tag("orange", `${tag("brown", "bello")} due`)} tre`],
+  ])("%s: ogni parte prende il suo colore, e i tag non si incrociano", (_name, from, to, wanted) => {
+    const brown = run(at(ORANGE, from, to), "brown");
+    expect(brown.doc).toBe(wanted);
+    // Un altro colore sulla stessa scelta cambia quello, e «Predefinito» lo toglie.
+    expect(run(brown.next, "red").doc).toBe(wanted.replaceAll("brown", "red"));
+    expect(run(brown.next, "brown").ran).toBe(false);
+    expect(run(brown.next, null).doc).toBe(ORANGE);
+  });
+
+  it("senza testo da colorare fra i tag non fa niente", () => {
+    const doc = '- <mark class="fub-bg-red"> m</mark>';
+    for (const to of [doc.indexOf(" m") + 1, doc.indexOf(" m")]) {
+      const spaces = run(at(doc, 1, to), "brown");
+      expect(spaces.doc).toBe(doc);
+      expect(spaces.ran).toBe(false);
+      expect(MARKDOWN_ACTIONS.get("markdown.color.brown")!.applicable!(at(doc, 1, to))).toBe(false);
+    }
+  });
+});
+
+describe("il colore di una riga che non è solo testo", () => {
+  const line = (marked: string) => {
+    const head = marked.indexOf("|>");
+    const doc = marked.replace("|>", "");
+    return color(EditorState.create({ doc, selection: EditorSelection.cursor(head), extensions: [markdown({ base: markdownGrammar })] }), "text", "red");
+  };
+  const red = (text: string) => `<span class="fub-color-red">${text}</span>`;
+
+  it("di un richiamo colora il titolo, non il suo segno", () => {
+    expect(line("> [!note] Tito|>lo\n> testo").doc).toBe(`> [!note] ${red("Titolo")}\n> testo`);
+    expect(line("> [!note]- Tito|>lo").doc).toBe(`> [!note]- ${red("Titolo")}`);
+  });
+
+  it("di un compito colora il testo, non la casella, in qualunque stato", () => {
+    for (const box of ["[ ]", "[x]", "[/]", "[>]"]) expect(line(`- ${box} fa|>re`).doc).toBe(`- ${box} ${red("fare")}`);
+  });
+
+  it("di una tabella colora la cella del cursore, non le barre", () => {
+    expect(line("| a | b |\n|---|---|\n| uno | d|>ue |").doc).toBe(`| a | b |\n|---|---|\n| uno | ${red("due")} |`);
+    expect(line("| a | b |\n|--|>-|---|\n| uno | due |").ran).toBe(false);
+  });
+
+  it("proprietà, codice e formule restano come sono", () => {
+    for (const marked of ["---\ntito|>lo: x\n---\ntesto", "---\na: x\n|>\n---\ntesto", "```\nx|> = 1\n```", "$$\nx|>\n$$", "```\n|>\n```"]) {
+      expect(line(marked).ran, marked).toBe(false);
+    }
+  });
+
+  it("un paragrafo, una voce vuota e una riga vuota come prima", () => {
+    expect(line("- u|>no").doc).toBe(`- ${red("uno")}`);
+    expect(line("- |>").doc).toBe(`- ${red("")}`);
+    expect(line("uno\n\n|>").doc).toBe(`uno\n\n${red("")}`);
   });
 });

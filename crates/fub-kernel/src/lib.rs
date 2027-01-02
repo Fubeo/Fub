@@ -72,6 +72,7 @@ pub mod properties;
 mod providers;
 pub mod random;
 pub mod registry;
+mod rejoin;
 mod rename_recovery;
 pub mod renderer;
 pub mod safety;
@@ -103,7 +104,8 @@ pub use index::{RouteConflict, CORE_ID};
 pub use journal::{journal_path, JournalOp, JournalRead, JournalRecord};
 pub use locale::SystemLocale;
 pub use mounts::{
-    ExternalMount, MountDiagnostic, MountRegistry, MountRoute, MOUNTS_FILE, MOUNTS_SCHEMA_VERSION,
+    ExternalMount, MountDiagnostic, MountFault, MountRegistry, MountRoute, MOUNTS_FILE,
+    MOUNTS_SCHEMA_VERSION,
 };
 pub use organization::{organization_path, OrganizationStore};
 pub use plugins::{PluginInfo, PluginRegistry, Registration, RegistrationKind, RegistryError};
@@ -133,7 +135,7 @@ pub use workspace::{
     new_doc_id, valid_doc_id, Barred, CatchUpSnapshot, CompletedExternalAssetRename,
     CompletedRejoin, CompletedSyncChange, ExternalRenamePlan, GraphUpdate, IndexBatchStep,
     Indexing, JournalFailure, Opening, ParsedBatch, ParsedChange, ParsedExplicitRename,
-    ParsedExternalAssetRename, ParsedExternalRename, PendingExternalAssetRename,
+    ParsedExternalAssetRename, ParsedExternalRename, PendingEntryRows, PendingExternalAssetRename,
     PendingJournalRecord, PendingRejoin, PendingSyncChange, PlacedDocumentBytesWrite,
     PlacedDocumentWrite, PreparedCatchUp, PreparedDocumentBytesWrite, PreparedExplicitRename,
     PreparedExternalAssetRename, PreparedReadOnlyCommand, PreparedResourceOpen,

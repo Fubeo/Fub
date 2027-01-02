@@ -1,0 +1,45 @@
+diff --git a/crates/engine/src/cmd/edit.rs b/crates/engine/src/cmd/edit.rs
+index 2055a6f19..b9a54ae39 100644
+--- a/crates/engine/src/cmd/edit.rs
++++ b/crates/engine/src/cmd/edit.rs
+@@ -1591,7 +1591,8 @@ fn replace(s: &mut Session, p: &Json) -> Result<Json> {
+     let workbook = str_param(p, "within") == Some("workbook");
+     let active = s.doc()?.selection.active;
+     let n = edit(s, |cx| {
+-        let sheets: Vec<usize> = if workbook { (0..cx.wb.sheets.len()).collect() } else { vec![cx.wb.active_sheet] };
++        // One replacement is the active cell's: the other sheets have a cell with its address too.
++        let sheets: Vec<usize> = if all && workbook { (0..cx.wb.sheets.len()).collect() } else { vec![cx.wb.active_sheet] };
+         let mut n = 0;
+         for si in sheets {
+             let cells: Vec<(CellRef, String)> =
+diff --git a/crates/engine/src/tests.rs b/crates/engine/src/tests.rs
+index 83caf82c3..529ef0308 100644
+--- a/crates/engine/src/tests.rs
++++ b/crates/engine/src/tests.rs
+@@ -581,6 +581,26 @@ fn copy_paste_shifts_formulas() {
+     assert_eq!(f["formula"], "=E5+B1");
+ }
+ 
++#[test]
++fn replacing_one_match_in_the_workbook_changes_only_the_active_cell() {
++    let mut s = s();
++    s.execute("cell.set", json!({"cell": "A1", "input": "red"})).unwrap();
++    s.execute("home.insertSheet", json!({"name": "Two"})).unwrap();
++    s.execute("cell.set", json!({"cell": "A1", "input": "red"})).unwrap();
++    s.execute("sheet.activate", json!({"sheet": "Sheet1"})).unwrap();
++    let one = s.execute("edit.replace", json!({"what": "red", "with": "blue", "all": false, "within": "workbook"})).unwrap();
++    assert_eq!(one["replaced"], 1);
++    assert_eq!(v(&s, "A1"), Value::text("blue"));
++    s.execute("sheet.activate", json!({"sheet": "Two"})).unwrap();
++    assert_eq!(v(&s, "A1"), Value::text("red"));
++    // Every match still means every sheet.
++    s.execute("sheet.activate", json!({"sheet": "Sheet1"})).unwrap();
++    let every = s.execute("edit.replace", json!({"what": "red", "with": "green", "within": "workbook"})).unwrap();
++    assert_eq!(every["replaced"], 1);
++    s.execute("sheet.activate", json!({"sheet": "Two"})).unwrap();
++    assert_eq!(v(&s, "A1"), Value::text("green"));
++}
++
+ #[test]
+ fn text_that_looks_like_a_formula_leaves_as_text_and_numbers_stay_numbers() {
+     let mut s = s();

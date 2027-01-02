@@ -25,7 +25,7 @@ use std::collections::{BTreeSet, HashMap};
 
 use fub_abi::custom::{CustomBlock, CustomRenderer, CustomRendererSpec, CustomRendering};
 use fub_abi::format::{FormatProvider, RenderOptions};
-use fub_abi::model::{Block, DocumentModel};
+use fub_abi::model::{Block, DocumentModel, Inline};
 use fub_abi::options::OptionMap;
 use fub_abi::ui::UiNode;
 use serde::{Deserialize, Serialize};
@@ -266,19 +266,113 @@ fn slot_html(slot: u32, kind: &str) -> String {
     )
 }
 
-fn append_renderer_html(out: &mut String, kind: &str, span: fub_abi::model::Span, html: &str) {
-    std::fmt::Write::write_fmt(
-        out,
-        format_args!(
-            "<div{} data-fub-source-start=\"{}\" data-fub-source-end=\"{}\">",
-            fub_abi::html::attr("data-fub-renderer", kind),
-            span.start,
-            span.end,
-        ),
+fn renderer_html(kind: &str, span: fub_abi::model::Span, html: &str) -> String {
+    format!(
+        "<div{} data-fub-source-start=\"{}\" data-fub-source-end=\"{}\">{html}</div>",
+        fub_abi::html::attr("data-fub-renderer", kind),
+        span.start,
+        span.end,
     )
-    .expect("writing to a String cannot fail");
-    out.push_str(html);
-    out.push_str("</div>");
+}
+
+/// Un blocco della composizione: lo rende il provider, o l'ha già reso un
+/// renderer.
+enum Piece<'a> {
+    Block(&'a Block),
+    Html(String),
+}
+
+/// Il testo che tiene il posto della parte `n`: solo lettere e cifre, che
+/// nessun formato trasforma. Se la nota lo contiene già, [`whole`] rinuncia.
+const PLACE: &str = "fubpostodellaparte";
+
+fn place(n: usize) -> String {
+    format!("{PLACE}{n}fine")
+}
+
+/// Il corpo intero, con un paragrafo al posto di ogni parte già resa.
+///
+/// Il provider deve vedere la nota tutta insieme: l'indice elenca i titoli di
+/// tutta la nota e un ripiegabile si apre in un blocco e si chiude in un altro.
+fn with_places(pieces: &[Piece<'_>]) -> Vec<Block> {
+    let mut n = 0;
+    pieces
+        .iter()
+        .map(|piece| match piece {
+            Piece::Block(block) => (*block).clone(),
+            Piece::Html(_) => {
+                n += 1;
+                Block::Paragraph {
+                    inlines: vec![Inline::Text(place(n))],
+                    anchor: None,
+                    span: fub_abi::model::Span::new(0, 0),
+                }
+            }
+        })
+        .collect()
+}
+
+/// Mette le parti già rese al posto dei loro paragrafi, togliendo l'elemento
+/// che il provider ci ha messo intorno. `None` se un posto non è un elemento
+/// con dentro quel solo testo, o se non è uno: il testo della nota non decide
+/// dove finisce una parte.
+fn whole(pieces: &[Piece<'_>], rendered: String) -> Option<String> {
+    let done: Vec<&String> = pieces
+        .iter()
+        .filter_map(|piece| match piece {
+            Piece::Html(html) => Some(html),
+            Piece::Block(_) => None,
+        })
+        .collect();
+    if done.is_empty() {
+        return Some(rendered);
+    }
+    if rendered.matches(PLACE).count() != done.len() {
+        return None;
+    }
+    let mut out = String::with_capacity(rendered.len());
+    let mut rest = rendered.as_str();
+    for (n, html) in done.into_iter().enumerate() {
+        let place = place(n + 1);
+        let at = rest.find(&place)?;
+        let before = rest[..at].strip_suffix('>')?;
+        let open = before.rfind('<')?;
+        let tag = before[open + 1..].split_whitespace().next()?;
+        let after = rest[at + place.len()..]
+            .strip_prefix("</")?
+            .strip_prefix(tag)?
+            .strip_prefix('>')?;
+        out.push_str(&rest[..open]);
+        out.push_str(html);
+        rest = after;
+    }
+    out.push_str(rest);
+    Some(out)
+}
+
+/// Il ripiego per un provider che non rende un paragrafo come un elemento solo:
+/// i blocchi fra una parte e l'altra si rendono a gruppi.
+fn in_runs(
+    pieces: &[Piece<'_>],
+    render: impl Fn(Vec<Block>) -> Result<String, fub_abi::FormatError>,
+) -> Result<String, fub_abi::FormatError> {
+    let mut out = String::new();
+    let mut run: Vec<Block> = Vec::new();
+    for piece in pieces {
+        match piece {
+            Piece::Block(block) => run.push((*block).clone()),
+            Piece::Html(html) => {
+                if !run.is_empty() {
+                    out.push_str(&render(std::mem::take(&mut run))?);
+                }
+                out.push_str(html);
+            }
+        }
+    }
+    if !run.is_empty() {
+        out.push_str(&render(run)?);
+    }
+    Ok(out)
 }
 
 /// Rende un modello componendo provider e renderer registrati.
@@ -302,27 +396,9 @@ pub(crate) fn compose(
         )?));
     }
 
-    let mut out = RenderedDocument::default();
-    let mut run: Vec<Block> = Vec::new();
+    let mut parts: Vec<RenderedPart> = Vec::new();
+    let mut pieces: Vec<Piece<'_>> = Vec::new();
     let mut slot = 0u32;
-
-    // Rende con il provider i blocchi accumulati finora.
-    fn flush(
-        run: &mut Vec<Block>,
-        model: &DocumentModel,
-        provider_id: &str,
-        provider: &dyn FormatProvider,
-        opts: &RenderOptions,
-        out: &mut String,
-    ) -> Result<(), fub_abi::FormatError> {
-        if run.is_empty() {
-            return Ok(());
-        }
-        let mut piece = DocumentModel::empty(model.id.clone());
-        piece.body = std::mem::take(run);
-        out.push_str(&render_format(provider_id, provider, &piece, opts)?);
-        Ok(())
-    }
 
     for block in &model.body {
         let Block::Custom {
@@ -333,11 +409,11 @@ pub(crate) fn compose(
             span,
         } = block
         else {
-            run.push(block.clone());
+            pieces.push(Piece::Block(block));
             continue;
         };
         let Some(registered) = renderers.for_kind(custom_kind) else {
-            run.push(block.clone());
+            pieces.push(Piece::Block(block));
             continue;
         };
         let custom = CustomBlock {
@@ -360,26 +436,23 @@ pub(crate) fn compose(
         )
         .unwrap_or(CustomRendering::Fallback);
         match rendering {
-            CustomRendering::Fallback => run.push(block.clone()),
+            CustomRendering::Fallback => pieces.push(Piece::Block(block)),
             CustomRendering::Html(html) => {
-                flush(&mut run, model, provider_id, provider, opts, &mut out.html)?;
-                append_renderer_html(&mut out.html, custom_kind, *span, &html);
+                pieces.push(Piece::Html(renderer_html(custom_kind, *span, &html)));
             }
             CustomRendering::Ui(node) => {
                 // Stessa regola delle view: da chi non è il core, niente
                 // contenuto attivo, a qualunque profondità dell'albero.
                 if !registered.trust.allows_active_content() && node.validate_untrusted().is_err() {
-                    run.push(block.clone());
+                    pieces.push(Piece::Block(block));
                     continue;
                 }
-                flush(&mut run, model, provider_id, provider, opts, &mut out.html)?;
-                append_renderer_html(
-                    &mut out.html,
+                pieces.push(Piece::Html(renderer_html(
                     custom_kind,
                     *span,
                     &slot_html(slot, custom_kind),
-                );
-                out.parts.push(RenderedPart {
+                )));
+                parts.push(RenderedPart {
                     slot,
                     kind: custom_kind.clone(),
                     node: *node,
@@ -388,8 +461,16 @@ pub(crate) fn compose(
             }
         }
     }
-    flush(&mut run, model, provider_id, provider, opts, &mut out.html)?;
-    Ok(out)
+    let render = |body: Vec<Block>| {
+        let mut piece = DocumentModel::empty(model.id.clone());
+        piece.body = body;
+        render_format(provider_id, provider, &piece, opts)
+    };
+    let html = match whole(&pieces, render(with_places(&pieces))?) {
+        Some(html) => html,
+        None => in_runs(&pieces, render)?,
+    };
+    Ok(RenderedDocument { html, parts })
 }
 
 /// Il confine immediato di `FormatProvider::render_html`: un panico costa la

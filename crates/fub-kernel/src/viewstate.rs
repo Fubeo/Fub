@@ -54,7 +54,12 @@ use crate::storage::{do_not_overwrite, update_atomic};
 use fub_abi::schema::SchemaVersion;
 
 /// La versione di schema del file (§15.3).
-const SCHEMA_VERSION: SchemaVersion = SchemaVersion::new(1);
+pub const SCHEMA_VERSION: SchemaVersion = SchemaVersion::new(1);
+
+/// Il proprietario sotto cui va lo stato di vista della shell. Un id come quello
+/// di un plugin, e col prefisso del progetto: divide il recinto della shell da
+/// quello di chiunque altro, senza fare di lei un caso speciale nel formato.
+pub const SHELL_OWNER: &str = "fub.shell";
 
 /// chiave → valore, per un esemplare.
 type Keys = BTreeMap<String, serde_json::Value>;
@@ -106,6 +111,21 @@ impl ViewStates {
             path: None,
             vaults: RwLock::new(BTreeMap::new()),
         })
+    }
+
+    /// Riprende dal disco ciò che un altro Fub ha salvato dopo la nostra
+    /// apertura del file. Si chiama aprendo un vault: mentre è aperto è di un
+    /// solo processo, ma prima può averlo tenuto un altro. Un file illeggibile
+    /// lascia in memoria ciò che c'era.
+    pub fn refresh(&self) -> Result<(), String> {
+        let Some(path) = &self.path else {
+            return Ok(());
+        };
+        // Sotto il lock di scrittura: ogni nostra scrittura va prima su disco,
+        // quindi qui il file le contiene già tutte.
+        let mut vaults = self.vaults.write().expect("stato di vista");
+        *vaults = load(path)?;
+        Ok(())
     }
 
     /// Ciò che questo esemplare aveva salvato sotto questa chiave.
@@ -160,6 +180,51 @@ impl ViewStates {
                     keys.remove(key);
                 }
                 prune(next, vault, owner, instance);
+            }
+        })
+    }
+
+    /// Un documento ha cambiato nome: ciò che la **shell** ricordava di lui lo
+    /// segue.
+    ///
+    /// Le chiavi della shell che valgono per un documento sono
+    /// `<che cosa>:<documento>`, con in più `:<parte>` se ne ricordano un pezzo
+    /// (la vista di una Base). Quelle degli altri proprietari sono opache e non
+    /// si toccano: un plugin sente `DocumentRenamed` e decide da sé.
+    ///
+    /// Se il nome nuovo ricordava già qualcosa, era di un file che non c'è più:
+    /// lascia il posto. Chi non ricordava niente non costa una scrittura, perché
+    /// una rinomina di cartella passa di qui una volta per file.
+    pub fn follow_rename(&self, vault: &str, from: &str, to: &str) -> Result<(), String> {
+        let remembered = |keys: &Keys| keys.keys().any(|key| part_about(key, from).is_some());
+        if from == to
+            || !self
+                .vaults
+                .read()
+                .expect("stato di vista")
+                .get(vault)
+                .and_then(|owners| owners.get(SHELL_OWNER))
+                .is_some_and(|instances| instances.values().any(remembered))
+        {
+            return Ok(());
+        }
+        self.mutate(|next| {
+            let Some(instances) = next
+                .get_mut(vault)
+                .and_then(|owners| owners.get_mut(SHELL_OWNER))
+            else {
+                return;
+            };
+            for keys in instances.values_mut().filter(|keys| remembered(keys)) {
+                let (moved, mut kept): (Keys, Keys) = std::mem::take(keys)
+                    .into_iter()
+                    .partition(|(key, _)| part_about(key, from).is_some());
+                kept.retain(|key, _| part_about(key, to).is_none());
+                for (key, value) in moved {
+                    let (what, part) = part_about(&key, from).expect("appena scelta");
+                    kept.insert(format!("{what}:{to}{part}"), value);
+                }
+                *keys = kept;
             }
         })
     }
@@ -242,6 +307,14 @@ impl ViewStates {
     }
 }
 
+/// Se `key` parla di `doc`, che cosa ricorda e di quale parte (`:<parte>`, o
+/// niente se vale per tutto il documento).
+fn part_about<'a>(key: &'a str, doc: &str) -> Option<(&'a str, &'a str)> {
+    let (what, rest) = key.split_once(':')?;
+    let part = rest.strip_prefix(doc)?;
+    (part.is_empty() || part.starts_with(':')).then_some((what, part))
+}
+
 fn encode(vaults: &BTreeMap<String, Owners>) -> Result<Vec<u8>, String> {
     let file = ViewStateFile {
         version: SCHEMA_VERSION,
@@ -295,6 +368,23 @@ mod tests {
         let dir = tempfile::tempdir().expect("tempdir");
         let path = Utf8PathBuf::from_path_buf(dir.path().to_path_buf()).expect("path UTF-8");
         (dir, path)
+    }
+
+    #[test]
+    fn a_refresh_takes_what_another_fub_saved_meanwhile() {
+        let (_tmp, dir) = tempdir();
+        let path = dir.join("view-state.json");
+        let (states, _) = ViewStates::open(&path);
+        let (other, _) = ViewStates::open(&path);
+        let one = || Some(serde_json::json!(1));
+        other.set("/v", "p", "i", "k", one()).unwrap();
+        states.refresh().unwrap();
+        assert_eq!(states.get("/v", "p", "i", "k"), one());
+
+        // Un file che non si legge non svuota ciò che si sapeva.
+        std::fs::write(&path, "non è json").unwrap();
+        assert!(states.refresh().is_err());
+        assert_eq!(states.get("/v", "p", "i", "k"), one());
     }
 
     #[test]

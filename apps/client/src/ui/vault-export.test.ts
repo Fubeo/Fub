@@ -10,6 +10,7 @@ vi.mock("../host/ipc", () => ({ api: { invokeCommand: fake.invokeCommand } }));
 vi.mock("../host/query", () => ({ vaultFolders: () => Promise.resolve({ items: [{ path: "Diario" }], total: 1 }) }));
 vi.mock("../host/dialog", () => ({ pickFolder: vi.fn(), pickNewFolder: fake.pickNewFolder }));
 
+const { t } = await import("../i18n/strings");
 const { state } = await import("../state/store");
 const { openVaultExport, VAULT_EXPORT } = await import("./vault-export");
 
@@ -26,6 +27,8 @@ const spec = {
         value: [
           { value: "pdf.files", title: "PDF" },
           { value: "markdown.files", title: "Markdown (un file per nota)" },
+          { value: "importers.html", title: "HTML" },
+          { value: "importers.csv", title: "CSV" },
         ],
       },
       required: true,
@@ -85,7 +88,7 @@ describe("la finestra «Esporta»", () => {
     ui.switches[1]!.checked = false;
     ui.target.value = "/fuori/Export";
     fake.invokeCommand.mockResolvedValue({
-      notify: "Export scritto in «/fuori/Export»: 2 file, 1 avvisi su ciò che non è passato.",
+      notify: "Export scritto in «/fuori/Export». File: 2. Avvisi su ciò che non è passato: 1.",
       effect: {
         kind: "custom",
         ns: "fub.vault.exported",
@@ -110,7 +113,7 @@ describe("la finestra «Esporta»", () => {
       "apply",
     );
     const result = document.querySelector(".vault-export-result")!;
-    expect(result.textContent).toContain("2 file");
+    expect(result.textContent).toContain("File: 2.");
     expect(result.textContent).toContain("Diario/Oggi.md: allegato mancante");
   });
 
@@ -125,6 +128,52 @@ describe("la finestra «Esporta»", () => {
     fake.invokeCommand.mockResolvedValue({ notify: "ok", effect: { kind: "done" }, undo: null, partial: null } as CommandOutcome);
     await ui.submit();
     expect(fake.invokeCommand.mock.calls[0]![1]).toEqual({ format: "pdf.files", folder: "", target: "/fuori/Pdf" });
+  });
+
+  it.each([
+    ["importers.html", "comments", false],
+    ["importers.csv", "with_meta", true],
+  ])("%s offre la sua opzione e la manda come la si lascia", async (format, key, initial) => {
+    openVaultExport({}, host());
+    const ui = dialog();
+    ui.format.value = format;
+    ui.format.dispatchEvent(new Event("change"));
+    const [box, ...others] = dialog().switches;
+    expect(others).toEqual([]);
+    expect(box!.checked).toBe(initial);
+    box!.checked = !initial;
+    ui.target.value = "/fuori/X";
+    fake.invokeCommand.mockResolvedValue({ notify: "ok", effect: { kind: "done" }, undo: null, partial: null } as CommandOutcome);
+    await ui.submit();
+    expect(fake.invokeCommand.mock.calls[0]![1]).toMatchObject({ options_json: JSON.stringify({ [key]: !initial }) });
+  });
+
+  it("ciò che è solo da sapere non sta sotto «Avvisi: 0»", async () => {
+    openVaultExport({}, host());
+    const ui = dialog();
+    ui.target.value = "/fuori/X";
+    const entry = "Nota.md";
+    const exported = (levels: string[]) => ({
+      notify: "ok",
+      effect: {
+        kind: "custom",
+        ns: "fub.vault.exported",
+        payload: { target: "/fuori/X", artifacts: 1, log: levels.map((level) => ({ level, message: level, entry })) },
+      },
+      undo: null,
+      partial: null,
+    }) as unknown as CommandOutcome;
+    const titles = () => [...document.querySelectorAll(".vault-export-notes-title")].map((title) => title.textContent);
+    fake.invokeCommand.mockResolvedValue(exported(["info"]));
+    await ui.submit();
+    expect(titles()).toEqual([t("export.info", { count: 1 })]);
+    document.body.replaceChildren();
+    openVaultExport({}, host());
+    const again = dialog();
+    again.target.value = "/fuori/Y";
+    fake.invokeCommand.mockResolvedValue(exported(["info", "warning"]));
+    await again.submit();
+    expect(titles()).toEqual([t("export.notes", { count: 1 }), t("export.info", { count: 1 })]);
   });
 
   it("senza destinazione, o con note non salvate, non parte; un errore resta nella finestra", async () => {

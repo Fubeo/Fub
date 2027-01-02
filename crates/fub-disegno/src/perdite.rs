@@ -9,15 +9,16 @@
 //!   uguale all'export del motore: un filtro, una maschera, un testo su
 //!   tracciato. L'elemento si può soltanto spostare, ruotare o ridimensionare
 //!   (un `set` della sola `transform`): ogni altro cambio è rifiutato
-//!   ([`controlla`]).
+//!   ([`controlla`]). Si taglia, se gli appunti lo tengono com'è scritto.
 //! - **`unsupported`**: il documento intero non si modifica (sola lettura, non
 //!   è un disegno di Fub, il motore non lo apre); la parte si chiama `svg`.
 //!
 //! Gli elementi estranei della scena (quelli che `fub_scene` non classifica:
 //! `<style>`, `<foreignObject>`, gli elementi di altre app) non sono nella
-//! mappa e non sono parti: nessuno strumento di Fub li modifica, e un gesto
-//! su un oggetto del motore che viene da loro non torna nella mappa ed è
-//! rifiutato `unmapped` dalla differenza.
+//! mappa e non sono parti: nessuno strumento di Fub li modifica, un gesto su
+//! un oggetto del motore che viene da loro non torna nella mappa ed è
+//! rifiutato `unmapped` dalla differenza, e un gesto che riscriverebbe intero
+//! il gruppo che li contiene è rifiutato ([`dentro`]).
 //!
 //! Una parte resta com'è nel file: nessuna operazione la cambia oltre quanto
 //! [`controlla`] lascia passare. L'elenco del corpus e dei modelli sta in
@@ -27,17 +28,17 @@
 use std::collections::{HashMap, HashSet};
 
 use fub_abi::{DrawingLoss, DrawingLossKind, MAX_DRAWING_LOSSES};
-use fub_scene::Item;
+use fub_scene::{Item, Role};
 use serde_json::Value;
 
 use crate::apertura::{attributi, valore, Attributo};
 use crate::mappa::Mappa;
 
-/// Le parti raccolte, al più [`MAX_DRAWING_LOSSES`]: oltre si contano soltanto.
+/// Le parti raccolte. Si tengono tutte, perché [`controlla`] le protegga tutte; al client ne vanno
+/// al più [`MAX_DRAWING_LOSSES`] ([`da_mandare`]).
 #[derive(Clone, Debug, Default)]
 pub struct Perdite {
     voci: Vec<DrawingLoss>,
-    oltre: usize,
 }
 
 impl Perdite {
@@ -54,10 +55,6 @@ impl Perdite {
         kind: DrawingLossKind,
         detail: impl Into<String>,
     ) {
-        if self.voci.len() >= MAX_DRAWING_LOSSES {
-            self.oltre += 1;
-            return;
-        }
         let mut element = element.into();
         if element.is_empty() {
             element.push_str("svg");
@@ -84,20 +81,15 @@ impl Perdite {
         &self.voci
     }
 
-    /// Quante parti sono rimaste fuori dall'elenco perché era pieno.
-    pub fn oltre(&self) -> usize {
-        self.oltre
-    }
-
-    /// Quante parti in tutto, comprese quelle oltre il tetto.
-    pub fn quante(&self) -> usize {
-        self.voci.len() + self.oltre
-    }
-
-    /// L'elenco da mandare.
+    /// L'elenco intero.
     pub fn in_elenco(self) -> Vec<DrawingLoss> {
         self.voci
     }
+}
+
+/// Le parti di `perdite` che il client riceve.
+pub(crate) fn da_mandare(perdite: &[DrawingLoss]) -> Vec<DrawingLoss> {
+    perdite[..perdite.len().min(MAX_DRAWING_LOSSES)].to_vec()
 }
 
 /// Il nome di un elemento in una parte: il suo id, o il tag con il percorso
@@ -130,6 +122,7 @@ pub(crate) fn classifica(perdite: &mut Perdite, testo: &str, items: &[Item], map
     }
     for e in mappa.elementi() {
         if e.motivo == Some(crate::ricetta::COPERTO)
+            || e.solo_nel_corpo()
             || e.motivo == Some(crate::apertura::CARTA_FUORI)
             || e.motivo == Some(crate::mappa::RITAGLIO_LEGATO)
         {
@@ -241,7 +234,7 @@ fn nessuno(v: &str) -> bool {
 
 /// Vero se lo `style` dichiara la proprietà `nome` con un valore che non è
 /// `none`. Il nome si confronta esatto, come lo scrivono gli editor.
-fn dichiara(stile: &str, nome: &str) -> bool {
+pub(crate) fn dichiara(stile: &str, nome: &str) -> bool {
     stile.split(';').any(|d| {
         d.split_once(':').is_some_and(|(p, v)| {
             p.trim() == nome && !nessuno(v.trim().trim_end_matches("!important"))
@@ -277,13 +270,7 @@ pub(crate) fn controlla(perdite: &[DrawingLoss], ops: &[Value]) -> Result<(), St
     // Un passo solo sull'elenco, che può essere lungo: i tocchi sono pochi.
     let delicate: HashMap<&str, &DrawingLoss> = perdite
         .iter()
-        .filter(|p| {
-            matches!(
-                p.kind,
-                DrawingLossKind::Unmapped | DrawingLossKind::Approximated
-            ) && nominati.contains(p.element.as_str())
-                && !crate::ricetta::e_un_avviso(&p.detail)
-        })
+        .filter(|p| e_delicata(p) && nominati.contains(p.element.as_str()))
         .map(|p| (p.element.as_str(), p))
         .collect();
     for (nome, tocco) in &tocchi {
@@ -303,6 +290,65 @@ pub(crate) fn controlla(perdite: &[DrawingLoss], ops: &[Value]) -> Result<(), St
         ));
     }
     Ok(())
+}
+
+/// Vero se la parte `p` protegge il suo elemento da modifiche del motore:
+/// `unmapped` o `approximated`, e non un avviso di ricetta.
+fn e_delicata(p: &DrawingLoss) -> bool {
+    matches!(
+        p.kind,
+        DrawingLossKind::Unmapped | DrawingLossKind::Approximated
+    ) && !crate::ricetta::e_un_avviso(&p.detail)
+}
+
+/// Controlla che un gruppo riscritto intero, assorbito in un composto o rifuso
+/// in un altro oggetto (senza che le operazioni nominino i suoi figli) non
+/// contenga una parte protetta o un elemento estraneo che il motore non
+/// riscrive senza perdite: [`controlla`] vede solo gli elementi nominati dalle
+/// operazioni e lascia passare il `remove` di un gruppo eliminato davvero,
+/// mentre una riscrittura o una fusione perderebbe ciò che il motore non
+/// conosce.
+///
+/// Restituisce la frase del rifiuto, o `None` se il gruppo si può sostituire.
+pub(crate) fn dentro(perdite: &[DrawingLoss], mappa: &Mappa, percorso: &[usize]) -> Option<String> {
+    if !perdite.is_empty() {
+        let interni: Vec<String> = mappa
+            .elementi()
+            .iter()
+            .enumerate()
+            .filter(|(i, e)| {
+                e.percorso.len() > percorso.len()
+                    && e.percorso.starts_with(percorso)
+                    && !mappa.risali(*i).any(|a| {
+                        a.tag == "defs"
+                            || matches!(a.ruolo, Role::Defs | Role::Resource | Role::Symbol)
+                    })
+            })
+            .map(|(_, e)| nome(e.id.as_deref(), e.tag, &e.percorso))
+            .collect();
+        if !interni.is_empty() {
+            let nomi: HashSet<&str> = interni.iter().map(String::as_str).collect();
+            let delicate: HashMap<&str, &DrawingLoss> = perdite
+                .iter()
+                .filter(|p| e_delicata(p) && nomi.contains(p.element.as_str()))
+                .map(|p| (p.element.as_str(), p))
+                .collect();
+            for nome in &interni {
+                if let Some(parte) = delicate.get(nome.as_str()) {
+                    return Some(format!(
+                        "il gesto riscriverebbe il gruppo di «{nome}», che il motore non sa modificare ({})",
+                        parte.detail
+                    ));
+                }
+            }
+        }
+    }
+    if mappa.estranei.iter().any(|p| p.starts_with(percorso)) {
+        return Some(
+            "il gesto riscriverebbe un gruppo con dentro qualcosa che il motore non conosce".into(),
+        );
+    }
+    None
 }
 
 /// Come un'operazione tocca un elemento.
@@ -400,12 +446,14 @@ mod tests {
     #[test]
     fn tetto() {
         let mut p = Perdite::nuove();
-        for _ in 0..MAX_DRAWING_LOSSES + 3 {
-            p.non_mappato("x", "prova");
+        for i in 0..MAX_DRAWING_LOSSES + 3 {
+            p.non_mappato(format!("x{i}"), "prova");
         }
-        assert_eq!(p.voci().len(), MAX_DRAWING_LOSSES);
-        assert_eq!(p.oltre(), 3);
-        assert_eq!(p.quante(), MAX_DRAWING_LOSSES + 3);
+        let voci = p.in_elenco();
+        assert_eq!(da_mandare(&voci).len(), MAX_DRAWING_LOSSES);
+        // Una parte oltre il tetto è protetta come le altre.
+        let ultima = format!("x{}", MAX_DRAWING_LOSSES + 2);
+        assert!(controlla(&voci, &[json!({ "op": "remove", "target": ultima })]).is_err());
     }
 
     fn approssima(tag_aperto: &str) -> Option<&'static str> {

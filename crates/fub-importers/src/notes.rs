@@ -4,7 +4,7 @@
 //! Una riga del rapporto ([`TransferNote`]) porta la frase come chiave con i
 //! suoi argomenti tipizzati (`text`) e, come ripiego, la stessa frase già
 //! scritta in inglese (`message`). Il rapporto arriva alla shell come JSON
-//! nell'esito del job, e il kernel non lo risolve: la finestra d'import la
+//! nell'esito del job, e il kernel non lo risolve: il client la
 //! compone nella lingua di chi guarda con questo catalogo, che il client
 //! riceve generato in `apps/client/src/ui/transfer-notes.generated.json`
 //! (`UPDATE_MIRROR=1 cargo test -p fub-importers --test ts_transfer_notes`).
@@ -16,14 +16,14 @@
 //! le regole di `fub_abi::text`: un nome senza argomento resta a vista.
 //!
 //! Le chiavi cominciano con `transfer.`: il catalogo generato le somma a
-//! quelle dell'importatore Markdown (`markdown.`), e i due prefissi non si
-//! toccano.
+//! quelle degli altri rapporti (`markdown.`, `xlsx.`, `draw.`), e i prefissi
+//! non si toccano.
 
 use std::sync::OnceLock;
 
 use fub_abi::locale::Locale;
 use fub_abi::text::{Arg, Message, StringCatalog, Strings, Text};
-use fub_abi::transfer::{NoteLevel, TransferNote};
+use fub_abi::transfer::{ImportOutcome, NoteLevel, TransferNote};
 use fub_abi::PluginError;
 
 /// La lingua di ripiego per una lingua che il catalogo non ha: la stessa del
@@ -48,6 +48,8 @@ pub(crate) const LIMIT_ROWS: &str = "transfer.limit.rows_skipped";
 pub(crate) const LIMIT_REACHED: &str = "transfer.limit.reached";
 /// Un file binario entra identico: `{sha}` è la sua impronta SHA-256.
 pub(crate) const ASSET_KEPT: &str = "transfer.asset_kept";
+/// Etichette che un tag di Fub non può avere (spazi, segni): `{names}` dice come sono diventate.
+pub(crate) const TAGS_RENAMED: &str = "transfer.tags_renamed";
 /// Le note di un database Notion oltre il tetto dell'import: `{rows}` righe restano soltanto nel CSV, dopo `{limit}` note.
 pub(crate) const ARCHIVE_DATABASE_ROWS_LEFT_OUT: &str = "transfer.archive.database_rows_left_out";
 /// Una voce dell'archivio che uscirebbe dalla cartella di destinazione.
@@ -125,6 +127,11 @@ const COMMON: &[Phrase] = &[
         "stopped after {limit} notes",
     ),
     (
+        TAGS_RENAMED,
+        "Un tag non ha spazi né segni, quindi alcune etichette sono cambiate: {names}",
+        "a tag has no spaces or signs, so some labels changed: {names}",
+    ),
+    (
         ASSET_KEPT,
         "File entrato identico, byte per byte (sha256:{sha})",
         "binary asset preserved byte-for-byte (sha256:{sha})",
@@ -146,8 +153,8 @@ const COMMON: &[Phrase] = &[
     ),
     (
         NOTION_DATABASE_FAILED,
-        "Il database di Notion «{name}» resta un file e le sue righe non diventano note: {reason}",
-        "Notion database `{name}` kept as a file, its rows did not become notes: {reason}",
+        "Il database di Notion «{name}» resta un file e le sue righe non diventano note",
+        "Notion database `{name}` kept as a file, its rows did not become notes",
     ),
     (
         NOTION_DATABASE_NOT_TEXT,
@@ -235,13 +242,19 @@ const COMMON: &[Phrase] = &[
 /// frasi sue le dichiara accanto a chi le dice (`PHRASES` del suo modulo).
 const GROUPS: &[&[Phrase]] = &[
     COMMON,
+    crate::airtable::PHRASES,
+    crate::bundle::PHRASES,
     crate::connectors::PHRASES,
     crate::csv::PHRASES,
     crate::enex::PHRASES,
     crate::export_html::PHRASES,
     crate::html::PHRASES,
     crate::json_import::PHRASES,
-    crate::textpack::PHRASES,
+    crate::keep::PHRASES,
+    crate::outline::PHRASES,
+    crate::source_errors::PHRASES,
+    crate::text::PHRASES,
+    crate::tomboy::PHRASES,
     crate::xml_generic::PHRASES,
 ];
 
@@ -294,15 +307,10 @@ pub(crate) fn english(said: &Message) -> String {
 /// La riga del rapporto per una frase: la chiave in `text`, l'inglese in
 /// `message`.
 pub(crate) fn note(level: NoteLevel, said: Message) -> TransferNote {
-    let fallback = english(&said);
-    let note = match level {
-        NoteLevel::Warning => TransferNote::warning(fallback),
-        NoteLevel::Info | NoteLevel::Error => TransferNote {
-            level,
-            ..TransferNote::info(fallback)
-        },
-    };
-    note.said(said)
+    TransferNote {
+        level,
+        ..TransferNote::info(english(&said)).said(said)
+    }
 }
 
 /// Un avviso: [`note`] con [`NoteLevel::Warning`].
@@ -319,18 +327,41 @@ pub(crate) fn info(key: &str, args: Vec<Arg>) -> TransferNote {
 /// prefisso inglese della variante che `to_string` aggiungerebbe. Una chiave
 /// che nessuno qui sa risolvere resta la chiave, onesta e cercabile.
 pub(crate) fn reason(error: &PluginError) -> Arg {
-    Arg::text("reason", error.message().to_string())
+    let detail =
+        crate::source_errors::known(error).map_or_else(|| error.message().to_string(), english);
+    Arg::text("reason", detail)
+}
+
+/// Ciò che il rapporto dice di un'operazione fallita: la frase dell'errore
+/// quando ne ha una nel catalogo, che si legge nella lingua di chi guarda,
+/// altrimenti [`FAILED`] con il dettaglio. Una frase non si annida in un'altra:
+/// un argomento è testo già scritto, e resterebbe in una lingua sola.
+pub(crate) fn failure(error: &PluginError) -> Message {
+    match crate::source_errors::known(error) {
+        Some(said) => said.clone(),
+        None => message(FAILED, vec![reason(error)]),
+    }
 }
 
 /// Un'operazione su una voce fallita, come avviso.
 pub(crate) fn failed(error: &PluginError) -> TransferNote {
-    warning(FAILED, vec![reason(error)])
+    note(NoteLevel::Warning, failure(error))
+}
+
+/// L'esito di una voce fallita. Il contratto porta una stringa e non una
+/// chiave: è lo stesso inglese della riga di [`failed`], e da lì il client
+/// ritrova la frase nella lingua di chi guarda.
+pub(crate) fn outcome(error: &PluginError) -> ImportOutcome {
+    ImportOutcome::Failed(match crate::source_errors::known(error) {
+        Some(said) => english(said),
+        None => error.to_string(),
+    })
 }
 
 /// Un numero come argomento: le quantità del rapporto stanno tutte in un
 /// `i64`, e una che non ci stesse si legge come il massimo.
 pub(crate) fn count(name: &str, value: usize) -> Arg {
-    Arg::int(name, i64::try_from(value).unwrap_or(i64::MAX))
+    TransferNote::count(name, value)
 }
 
 #[cfg(test)]

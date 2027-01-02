@@ -7,6 +7,7 @@ import { defaultLayout, focusPane, layout, openIn, setLayout } from "../state/la
 import {
   _resetResumeForTest,
   arriveSpots,
+  dropPendingResume,
   expectArrival,
   loadSpots,
 } from "../state/resume";
@@ -100,6 +101,36 @@ describe("resume-pill (T14)", () => {
     expect(sheet.querySelector(".rp-pill")).toBeNull();
     setMotionDriver(null);
 
+    life.close();
+  });
+
+  it("se ne va quando un salto porta altrove", async () => {
+    vi.useFakeTimers();
+    setMotionDriver(createManualDriver());
+    setLayout(defaultLayout());
+    const p0 = layout.focus;
+    document.body.innerHTML = `<section class="pane" data-pane="${p0}"><div class="pane-sheet"></div></section>`;
+    openIn(p0, "note.md");
+    focusPane(p0);
+    const scrollLink: SurfaceScrollLink = {
+      point: () => ({ offset: 50, top: -200 }),
+      follow: () => {},
+      onScroll: () => () => {},
+    };
+    panes.set(p0, { id: p0, shown: { k: "doc", doc: "note.md" }, surface: { scrollLink } } as never);
+    const life = openLifetime();
+    mountResumePill(life, { root: document, initialEnabled: true });
+    await loadSpots();
+    expectArrival(p0, "note.md", null);
+    arriveSpots();
+    vi.advanceTimersByTime(32);
+    expect(document.querySelector(".rp-pill")).not.toBeNull();
+
+    dropPendingResume("altro");
+    expect(document.querySelector(".rp-pill")).not.toBeNull();
+    dropPendingResume(p0);
+    expect(document.querySelector(".rp-pill")).toBeNull();
+    setMotionDriver(null);
     life.close();
   });
 });

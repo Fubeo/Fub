@@ -42,6 +42,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine as _;
 use fub_abi::edit::Revision;
+use fub_abi::text::{Arg, Message, Text};
+use fub_abi::PluginError;
 use fub_host::registry::Bundle;
 use fub_kernel::Trust;
 
@@ -76,13 +78,15 @@ impl CatalogTrust {
         key_id: impl Into<String>,
         public_key_base64: &str,
     ) -> Result<Self, CatalogError> {
+        let key_id = key_id.into();
         let key = decode_b64(public_key_base64)?;
         if key.len() != 32 {
-            return Err(CatalogError::Invalid(
-                "chiave Ed25519 deve essere di 32 byte".into(),
-            ));
+            return Err(CatalogError::Invalid(said(
+                "host.wasm.catalog.key_invalid",
+                vec![Arg::text("key", key_id)],
+            )));
         }
-        self.keys.insert(key_id.into(), key);
+        self.keys.insert(key_id, key);
         Ok(self)
     }
 }
@@ -160,44 +164,160 @@ pub struct SignedFeed {
     pub key_id: String,
 }
 
-/// Errore tipizzato del catalogo: niente stringhe opache.
+/// Errore tipizzato del catalogo. Ogni rifiuto porta la chiave del catalogo del
+/// core: chi installa lo legge nella sua lingua.
 #[derive(Debug, thiserror::Error)]
 pub enum CatalogError {
     /// Feed illeggibile o schema non supportato.
-    #[error("catalogo non leggibile: {0}")]
-    Unreadable(String),
+    #[error("catalogo non leggibile: {}", .0.key)]
+    Unreadable(Message),
     /// Firma mancante, chiave sconosciuta o verifica fallita.
-    #[error("firma del catalogo non valida: {0}")]
-    Signature(String),
+    #[error("firma del catalogo non valida: {}", .0.key)]
+    Signature(Message),
     /// Generazione o scadenza non accettabili.
-    #[error("feed non corrente: {0}")]
-    Stale(String),
+    #[error("feed non corrente: {}", .0.key)]
+    Stale(Message),
     /// Chiave o voce malformata prima di qualunque verifica.
-    #[error("catalogo non valido: {0}")]
-    Invalid(String),
+    #[error("catalogo non valido: {}", .0.key)]
+    Invalid(Message),
     /// Voce non trovata o ritirata.
-    #[error("voce non disponibile: {0}")]
-    Unavailable(String),
+    #[error("voce non disponibile: {}", .0.key)]
+    Unavailable(Message),
     /// Byte scaricati non conformi alla voce (digest, dimensione, manifest).
-    #[error("artefatto non autentico: {0}")]
-    Integrity(String),
+    #[error("artefatto non autentico: {}", .0.key)]
+    Integrity(Message),
     /// Errore dello store sottostante.
     #[error(transparent)]
-    Store(#[from] InstallError),
+    Store(InstallError),
     /// Errore I/O grezzo (lettura feed o artefatto dalla capability).
     #[error("accesso al catalogo fallito: {0}")]
     Io(#[from] std::io::Error),
     /// Manager lifecycle o riconciliazione, senza perdere l'errore tipizzato.
     #[error(transparent)]
-    Manager(#[from] fub_abi::PluginError),
+    Manager(#[from] PluginError),
     /// Errore tipizzato dell'installer dei temi; non disfa una pubblicazione già avvenuta.
     #[error(transparent)]
     Theme(#[from] fub_host::theme::ThemeError),
 }
 
+/// I tetti di questa macchina non dicono niente dell'artefatto: restano
+/// l'errore dell'host, con le sue parole, e non un artefatto sospetto o un
+/// guasto del disco.
+impl From<InstallError> for CatalogError {
+    fn from(error: InstallError) -> Self {
+        match error {
+            InstallError::Component(limit) if limit.is_host_limit() => {
+                CatalogError::Manager(crate::managed::load_error(limit))
+            }
+            other => CatalogError::Store(other),
+        }
+    }
+}
+
+/// Il rifiuto come lo legge chi installa dal catalogo: la specie di sempre, e
+/// la chiave del catalogo del core che ogni variante porta con sé.
+impl From<CatalogError> for PluginError {
+    fn from(error: CatalogError) -> Self {
+        match error {
+            CatalogError::Manager(error) => error,
+            CatalogError::Signature(message) => PluginError::PermissionDenied(message.into()),
+            CatalogError::Stale(message) | CatalogError::Integrity(message) => {
+                PluginError::Conflict(message.into())
+            }
+            CatalogError::Unavailable(message) => PluginError::Unserved(message.into()),
+            CatalogError::Invalid(message) | CatalogError::Unreadable(message) => {
+                PluginError::BadArgs(message.into())
+            }
+            CatalogError::Io(error) => crate::installed::files_error(&error),
+            CatalogError::Store(error) => error.into(),
+            CatalogError::Theme(error) => error.into(),
+        }
+    }
+}
+
+fn said(key: &str, args: Vec<Arg>) -> Message {
+    Message {
+        key: key.into(),
+        args,
+    }
+}
+
+/// Il payload firmato ha una parte che questa versione non legge: il suo nome.
+fn unreadable(part: impl Into<String>) -> CatalogError {
+    CatalogError::Unreadable(said(
+        "host.wasm.catalog.unreadable",
+        vec![Arg::text("part", part)],
+    ))
+}
+
+fn bad_signature() -> CatalogError {
+    CatalogError::Signature(said("host.wasm.catalog.signature_bad", Vec::new()))
+}
+
+/// Una generazione più vecchia di quella che questa macchina accetta.
+pub(crate) fn stale(found: u64, seen: u64) -> CatalogError {
+    CatalogError::Stale(said(
+        "host.wasm.catalog.stale",
+        vec![
+            Arg::text("found", found.to_string()),
+            Arg::text("seen", seen.to_string()),
+        ],
+    ))
+}
+
+/// Il rifiuto di una voce che nomina soltanto il suo id.
+pub(crate) fn about(key: &str, id: &str) -> Message {
+    said(key, vec![Arg::text("id", id)])
+}
+
+/// Il rifiuto di una voce a una sua versione.
+pub(crate) fn about_release(key: &str, id: &str, version: &str) -> Message {
+    said(
+        key,
+        vec![Arg::text("id", id), Arg::text("version", version)],
+    )
+}
+
+pub(crate) fn withdrawn(id: &str) -> CatalogError {
+    CatalogError::Unavailable(about("host.wasm.catalog.withdrawn", id))
+}
+
+/// La provenienza firmata di un tema, che l'host tiene come JSON, non passa.
+pub(crate) fn bad_provenance(error: serde_json::Error) -> CatalogError {
+    CatalogError::Unreadable(said(
+        "host.wasm.catalog.provenance",
+        vec![Arg::text("error", error.to_string())],
+    ))
+}
+
+fn not_the_signed_one(key: &str) -> CatalogError {
+    CatalogError::Integrity(said(key, Vec::new()))
+}
+
+/// Dimensione e impronta dei byte scelti contro quelle firmate.
+fn verify_bytes(entry: &CatalogEntry, bytes: &[u8]) -> Result<(), CatalogError> {
+    verify_size(entry, bytes.len() as u64)?;
+    if Revision::of_bytes(bytes) != entry.digest {
+        return Err(not_the_signed_one("host.wasm.catalog.digest"));
+    }
+    Ok(())
+}
+
+fn verify_size(entry: &CatalogEntry, found: u64) -> Result<(), CatalogError> {
+    if found != entry.size {
+        return Err(CatalogError::Integrity(said(
+            "host.wasm.catalog.size",
+            vec![
+                Arg::text("expected", entry.size.to_string()),
+                Arg::text("found", found.to_string()),
+            ],
+        )));
+    }
+    Ok(())
+}
+
 fn decode_b64(s: &str) -> Result<Vec<u8>, CatalogError> {
-    B64.decode(s)
-        .map_err(|_| CatalogError::Signature("base64 non valido".into()))
+    B64.decode(s).map_err(|_| bad_signature())
 }
 
 /// Verifica la firma e decodifica il payload, senza fidarsi dell'endpoint.
@@ -211,26 +331,28 @@ pub fn verify_feed(
     feed: &SignedFeed,
     now_ms: u64,
 ) -> Result<CatalogPayload, CatalogError> {
-    let key = trust
-        .keys
-        .get(&feed.key_id)
-        .ok_or_else(|| CatalogError::Signature(format!("chiave sconosciuta `{}`", feed.key_id)))?;
+    let key = trust.keys.get(&feed.key_id).ok_or_else(|| {
+        CatalogError::Signature(said(
+            "host.wasm.catalog.key_unknown",
+            vec![Arg::text("key", feed.key_id.as_str())],
+        ))
+    })?;
     let signature = decode_b64(&feed.signature)?;
     if signature.len() != 64 {
-        return Err(CatalogError::Signature(
-            "firma Ed25519 deve essere di 64 byte".into(),
-        ));
+        return Err(bad_signature());
     }
-    verify_ed25519(key, &feed.payload, &signature).map_err(CatalogError::Signature)?;
+    if !verify_ed25519(key, &feed.payload, &signature) {
+        return Err(bad_signature());
+    }
     let payload = decode_payload(&feed.payload)?;
     if payload.generation < trust.min_generation {
-        return Err(CatalogError::Stale(format!(
-            "generazione {} precedente alla minima {}",
-            payload.generation, trust.min_generation
-        )));
+        return Err(stale(payload.generation, trust.min_generation));
     }
     if now_ms > payload.expires_at {
-        return Err(CatalogError::Stale("feed scaduto".into()));
+        return Err(CatalogError::Stale(said(
+            "host.wasm.catalog.expired",
+            Vec::new(),
+        )));
     }
     Ok(payload)
 }
@@ -301,41 +423,37 @@ fn escape(s: &str) -> String {
 }
 
 fn decode_payload(bytes: &[u8]) -> Result<CatalogPayload, CatalogError> {
-    let value: serde_json::Value = serde_json::from_slice(bytes)
-        .map_err(|error| CatalogError::Unreadable(error.to_string()))?;
+    let value: serde_json::Value =
+        serde_json::from_slice(bytes).map_err(|error| unreadable(error.to_string()))?;
     let schema = value
         .get("schema")
         .and_then(serde_json::Value::as_u64)
-        .ok_or_else(|| CatalogError::Unreadable("schema assente".into()))?;
+        .ok_or_else(|| unreadable("schema"))?;
     if schema != u64::from(CATALOG_SCHEMA) {
-        return Err(CatalogError::Unreadable(format!(
-            "schema {schema} non supportato"
-        )));
+        return Err(unreadable(format!("schema {schema}")));
     }
-    let object = value
-        .as_object()
-        .ok_or_else(|| CatalogError::Unreadable("payload non oggetto".into()))?;
+    let object = value.as_object().ok_or_else(|| unreadable("payload"))?;
     if object.keys().any(|key| {
         !matches!(
             key.as_str(),
             "schema" | "generation" | "expires_at" | "entries"
         )
     }) {
-        return Err(CatalogError::Unreadable("campi futuri nel payload".into()));
+        return Err(unreadable("payload"));
     }
     let generation = value
         .get("generation")
         .and_then(serde_json::Value::as_str)
         .and_then(|generation| generation.parse::<u64>().ok())
-        .ok_or_else(|| CatalogError::Unreadable("generation assente o non decimale".into()))?;
+        .ok_or_else(|| unreadable("generation"))?;
     let expires_at = value
         .get("expires_at")
         .and_then(serde_json::Value::as_u64)
-        .ok_or_else(|| CatalogError::Unreadable("expires_at assente".into()))?;
+        .ok_or_else(|| unreadable("expires_at"))?;
     let entries = value
         .get("entries")
         .and_then(serde_json::Value::as_array)
-        .ok_or_else(|| CatalogError::Unreadable("entries assenti".into()))?;
+        .ok_or_else(|| unreadable("entries"))?;
     let mut out = Vec::with_capacity(entries.len());
     for entry in entries {
         out.push(decode_entry(entry)?);
@@ -347,9 +465,10 @@ fn decode_payload(bytes: &[u8]) -> Result<CatalogPayload, CatalogError> {
             CatalogKind::Theme => 1,
         };
         if !unique.insert((kind, entry.id.as_str(), entry.version.as_str())) {
-            return Err(CatalogError::Unreadable(format!(
-                "voce duplicata `{}` versione `{}`",
-                entry.id, entry.version
+            return Err(CatalogError::Unreadable(about_release(
+                "host.wasm.catalog.duplicate",
+                &entry.id,
+                &entry.version,
             )));
         }
     }
@@ -366,11 +485,9 @@ fn decode_entry(value: &serde_json::Value) -> Result<CatalogEntry, CatalogError>
         value
             .get(key)
             .and_then(serde_json::Value::as_str)
-            .ok_or_else(|| CatalogError::Unreadable(format!("voce senza `{key}`")))
+            .ok_or_else(|| unreadable(key))
     };
-    let object = value
-        .as_object()
-        .ok_or_else(|| CatalogError::Unreadable("voce non oggetto".into()))?;
+    let object = value.as_object().ok_or_else(|| unreadable("entries"))?;
     if object.keys().any(|key| {
         !matches!(
             key.as_str(),
@@ -388,7 +505,7 @@ fn decode_entry(value: &serde_json::Value) -> Result<CatalogEntry, CatalogError>
                 | "revoked"
         )
     }) {
-        return Err(CatalogError::Unreadable("campi futuri nella voce".into()));
+        return Err(unreadable("entries"));
     }
     let digest = Revision(get("digest")?.to_string());
     if !digest
@@ -402,36 +519,36 @@ fn decode_entry(value: &serde_json::Value) -> Result<CatalogEntry, CatalogError>
         })
         .unwrap_or(false)
     {
-        return Err(CatalogError::Unreadable("digest non canonico".into()));
+        return Err(unreadable("digest"));
     }
     let permissions = value
         .get("permissions")
         .and_then(serde_json::Value::as_array)
-        .ok_or_else(|| CatalogError::Unreadable("permissions assenti".into()))?;
+        .ok_or_else(|| unreadable("permissions"))?;
     let mut granted = BTreeSet::new();
     for permission in permissions {
         granted.insert(
             permission
                 .as_str()
-                .ok_or_else(|| CatalogError::Unreadable("permesso non stringa".into()))?
+                .ok_or_else(|| unreadable("permissions"))?
                 .to_string(),
         );
     }
-    let kind = match value.get("kind").and_then(serde_json::Value::as_str) {
+    let kind = match value.get("kind") {
         // Assente = plugin: i feed v1 scritti prima della discriminante temi
         // restano leggibili senza reinterpretarli.
-        None | Some("plugin") => CatalogKind::Plugin,
-        Some("theme") => CatalogKind::Theme,
-        Some(other) => {
-            return Err(CatalogError::Unreadable(format!(
-                "specie di voce sconosciuta `{other}`"
-            )));
-        }
+        None => CatalogKind::Plugin,
+        Some(kind) => match kind.as_str() {
+            Some("plugin") => CatalogKind::Plugin,
+            Some("theme") => CatalogKind::Theme,
+            Some(other) => {
+                return Err(unreadable(format!("kind: {other}")));
+            }
+            None => return Err(unreadable("kind")),
+        },
     };
     if kind == CatalogKind::Theme && !granted.is_empty() {
-        return Err(CatalogError::Unreadable(
-            "una voce tema non dichiara permessi".into(),
-        ));
+        return Err(unreadable("permissions"));
     }
     Ok(CatalogEntry {
         id: get("id")?.to_string(),
@@ -444,7 +561,7 @@ fn decode_entry(value: &serde_json::Value) -> Result<CatalogEntry, CatalogError>
         size: value
             .get("size")
             .and_then(serde_json::Value::as_u64)
-            .ok_or_else(|| CatalogError::Unreadable("size assente".into()))?,
+            .ok_or_else(|| unreadable("size"))?,
         permissions: granted,
         license: get("license")?.to_string(),
         compatible: get("compatible")?.to_string(),
@@ -452,7 +569,7 @@ fn decode_entry(value: &serde_json::Value) -> Result<CatalogEntry, CatalogError>
         revoked: value
             .get("revoked")
             .and_then(serde_json::Value::as_bool)
-            .ok_or_else(|| CatalogError::Unreadable("revoked assente".into()))?,
+            .ok_or_else(|| unreadable("revoked"))?,
     })
 }
 
@@ -475,16 +592,32 @@ pub fn search<'a>(payload: &'a CatalogPayload, needle: &str) -> Vec<&'a CatalogE
 ///
 /// Il confronto è quello di `ring` (tempo costante sulla firma); la chiave
 /// arriva dalle chiavi attendibili configurate, mai dal feed.
-fn verify_ed25519(public_key: &[u8], message: &[u8], signature: &[u8]) -> Result<(), String> {
+fn verify_ed25519(public_key: &[u8], message: &[u8], signature: &[u8]) -> bool {
     use ring::signature::{UnparsedPublicKey, ED25519};
     UnparsedPublicKey::new(&ED25519, public_key)
         .verify(message, signature)
-        .map_err(|_| "verifica Ed25519 fallita".to_string())
+        .is_ok()
+}
+
+/// Perché il componente scaricato non si carica: un tetto della macchina, o i
+/// suoi byte.
+fn refused_candidate(error: crate::LoadError) -> CatalogError {
+    if error.is_host_limit() {
+        return InstallError::Component(error).into();
+    }
+    let error = crate::managed::load_error(error);
+    CatalogError::Integrity(match error.message() {
+        Text::Message(message) => message.clone(),
+        Text::Literal(detail) => said(
+            "host.wasm.install.not_a_component",
+            vec![Arg::text("detail", detail.as_str())],
+        ),
+    })
 }
 
 fn verify_candidate(entry: &CatalogEntry, bytes: &[u8]) -> Result<(), CatalogError> {
-    let bundle = crate::WasmBundle::from_bytes(bytes, Trust::Community)
-        .map_err(|error| CatalogError::Integrity(format!("componente non valido: {error}")))?;
+    let bundle =
+        crate::WasmBundle::from_bytes(bytes, Trust::Community).map_err(refused_candidate)?;
     let manifest = bundle.manifest();
     let permissions: BTreeSet<String> = manifest
         .permissions
@@ -497,9 +630,7 @@ fn verify_candidate(entry: &CatalogEntry, bytes: &[u8]) -> Result<(), CatalogErr
         || manifest.abi_version != entry.abi
         || permissions != entry.permissions
     {
-        return Err(CatalogError::Integrity(
-            "manifest reale (id, versione, ABI o permessi) diverso dalla voce di catalogo".into(),
-        ));
+        return Err(not_the_signed_one("host.wasm.catalog.manifest"));
     }
     Ok(())
 }
@@ -517,28 +648,15 @@ pub(crate) fn install_entry(
     provenance: CatalogProvenance,
 ) -> Result<InstalledPlugin, CatalogError> {
     if entry.kind != CatalogKind::Plugin {
-        return Err(CatalogError::Unreadable(
-            "questa voce è un tema: installarla passa da `install_theme_entry`".into(),
-        ));
+        return Err(CatalogError::Unreadable(about(
+            "host.wasm.catalog.is_theme",
+            &entry.id,
+        )));
     }
     if entry.revoked {
-        return Err(CatalogError::Unavailable(format!(
-            "voce `{}` revocata",
-            entry.id
-        )));
+        return Err(withdrawn(&entry.id));
     }
-    if bytes.len() as u64 != entry.size {
-        return Err(CatalogError::Integrity(format!(
-            "dimensione attesa {}, ricevuta {}",
-            entry.size,
-            bytes.len()
-        )));
-    }
-    if Revision::of_bytes(bytes) != entry.digest {
-        return Err(CatalogError::Integrity(
-            "digest dei byte diverso dalla voce".into(),
-        ));
-    }
+    verify_bytes(entry, bytes)?;
     verify_candidate(entry, bytes)?;
     Ok(store.install_bytes(base, bytes, Some(provenance))?)
 }
@@ -558,28 +676,15 @@ pub(crate) fn update_entry(
     provenance: CatalogProvenance,
 ) -> Result<InstalledPlugin, CatalogError> {
     if entry.kind != CatalogKind::Plugin {
-        return Err(CatalogError::Unreadable(
-            "questa voce è un tema: aggiornarla passa dal percorso temi".into(),
-        ));
+        return Err(CatalogError::Unreadable(about(
+            "host.wasm.catalog.is_theme",
+            &entry.id,
+        )));
     }
     if entry.revoked {
-        return Err(CatalogError::Unavailable(format!(
-            "voce `{}` revocata",
-            entry.id
-        )));
+        return Err(withdrawn(&entry.id));
     }
-    if bytes.len() as u64 != entry.size {
-        return Err(CatalogError::Integrity(format!(
-            "dimensione attesa {}, ricevuta {}",
-            entry.size,
-            bytes.len()
-        )));
-    }
-    if Revision::of_bytes(bytes) != entry.digest {
-        return Err(CatalogError::Integrity(
-            "digest dei byte diverso dalla voce".into(),
-        ));
-    }
+    verify_bytes(entry, bytes)?;
     verify_candidate(entry, bytes)?;
     Ok(store.update_bytes(base, current.installation, bytes, Some(provenance))?)
 }
@@ -643,35 +748,28 @@ fn verify_theme_entry(
     source_dir: &camino::Utf8Path,
 ) -> Result<(), CatalogError> {
     if entry.kind != CatalogKind::Theme {
-        return Err(CatalogError::Unreadable("la voce non è un tema".into()));
-    }
-    if entry.revoked {
-        return Err(CatalogError::Unavailable(format!(
-            "voce `{}` revocata",
-            entry.id
+        return Err(CatalogError::Unreadable(about(
+            "host.wasm.catalog.is_component",
+            &entry.id,
         )));
     }
+    if entry.revoked {
+        return Err(withdrawn(&entry.id));
+    }
     if fub_abi::theme::ThemeEngine::parse(&entry.abi).is_none() || !entry.permissions.is_empty() {
-        return Err(CatalogError::Unreadable(
-            "motore di tema o permessi non validi".into(),
-        ));
+        return Err(CatalogError::Unreadable(about(
+            "host.wasm.catalog.theme_entry",
+            &entry.id,
+        )));
     }
     let actual = fub_host::theme::theme_tree_digest(source_dir)?;
     let manifest = std::fs::symlink_metadata(source_dir.join("manifest.json").as_std_path())?;
     if !manifest.file_type().is_file() {
-        return Err(CatalogError::Integrity(
-            "manifest non è un file regolare".into(),
-        ));
+        return Err(not_the_signed_one("host.wasm.catalog.theme_manifest"));
     }
-    if manifest.len() != entry.size {
-        return Err(CatalogError::Integrity(
-            "dimensione del manifest diversa dalla voce".into(),
-        ));
-    }
+    verify_size(entry, manifest.len())?;
     if actual != entry.digest.0 {
-        return Err(CatalogError::Integrity(
-            "digest dell'albero tema diverso dalla voce".into(),
-        ));
+        return Err(not_the_signed_one("host.wasm.catalog.digest"));
     }
     // Il motore della voce è ciò che il catalogo mostra prima di installare:
     // deve essere quello che il manifest dichiara, come l'ABI di un plugin.
@@ -686,9 +784,37 @@ fn verify_theme_entry(
                 .unwrap_or_else(|| Some(fub_abi::theme::THEME_ENGINE.to_string()))
         });
     if declared.as_deref() != Some(entry.abi.as_str()) {
-        return Err(CatalogError::Integrity(
-            "motore del manifest diverso dalla voce".into(),
-        ));
+        return Err(not_the_signed_one("host.wasm.catalog.theme_engine"));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::budgets::TooManyInstances;
+    use crate::LoadError;
+
+    /// Un tetto della macchina non accusa l'artefatto né il disco: resta
+    /// l'errore dell'host con la chiave del suo testo.
+    #[test]
+    fn a_full_machine_is_not_a_bad_artifact() {
+        let full = || LoadError::TooManyInstances(TooManyInstances { max: 64 });
+        for error in [
+            refused_candidate(full()),
+            CatalogError::from(InstallError::Component(full())),
+        ] {
+            let CatalogError::Manager(error) = error else {
+                panic!("atteso l'errore dell'host: {error}");
+            };
+            assert_eq!(
+                error,
+                crate::component::too_many_instances(&TooManyInstances { max: 64 })
+            );
+        }
+        assert!(matches!(
+            refused_candidate(LoadError::Instantiation("byte sbagliati".into())),
+            CatalogError::Integrity(_)
+        ));
+    }
 }

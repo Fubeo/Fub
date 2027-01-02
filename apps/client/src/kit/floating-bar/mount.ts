@@ -29,6 +29,7 @@ import {
   triggerLocateHalo,
 } from "./springs";
 import {
+  MAX_FAV_ITEMS,
   addFavoriteItem,
   cloneTabs,
   floatingBarHub,
@@ -228,7 +229,9 @@ export function mountFloatingBar(
   let boxElements: HTMLElement[] = [];
   let overflowBoxIds: readonly string[] = [];
   let cancelRibExit: (() => void) | null = null;
+  let ribClosing = false;
   let relayoutRaf = 0;
+  let syncRaf = 0;
   let lastBounds: FreeStageBounds = computeFreeBounds({
     editorRect: toRectBox(adapter.el.getBoundingClientRect()),
     libOpen: false,
@@ -244,6 +247,8 @@ export function mountFloatingBar(
 
   const modulesMap = (): Map<string, FloatingBarModule> =>
     new Map(adapter.modules().map((m) => [m.id, m]));
+
+  const normId = (id: string): string => (adapter.normId ? adapter.normId(id) : id);
 
   const computeCurrentBounds = (libOpen: boolean): FreeStageBounds => {
     const editorRect = toRectBox(adapter.el.getBoundingClientRect());
@@ -559,9 +564,15 @@ export function mountFloatingBar(
       favDock.toggleFavorite(id);
       return;
     }
-    cust.pushUndo("toggle-fav");
-    if (st.items.includes(id)) removeFavoriteItem(st, id);
-    else addFavoriteItem(st, id);
+    const key = normId(id);
+    if (st.items.includes(key)) {
+      cust.pushUndo("toggle-fav");
+      removeFavoriteItem(st, key);
+    } else {
+      if (st.items.length >= MAX_FAV_ITEMS) return;
+      cust.pushUndo("toggle-fav");
+      addFavoriteItem(st, key);
+    }
     void hub.saveStore(st);
     sync();
   };
@@ -758,9 +769,18 @@ export function mountFloatingBar(
     });
   };
 
+  const scheduleSync = (): void => {
+    if (syncRaf || life.closed) return;
+    syncRaf = requestAnimationFrame(() => {
+      syncRaf = 0;
+      sync();
+    });
+  };
+
   const openTab = (tabId: string | null): void => {
     cancelRibExit?.();
     cancelRibExit = null;
+    ribClosing = false;
     if (!tabId) {
       closeRib(false);
       return;
@@ -785,10 +805,15 @@ export function mountFloatingBar(
     renderTabsHead();
     if (immediate) {
       cancelRibExit?.();
+      cancelRibExit = null;
+      ribClosing = false;
       ribEl.hidden = true;
       relayout(false);
       return;
     }
+    cancelRibExit?.();
+    // Vero finché l'uscita del ripiano è in corso, così `sync` non lo nasconde di colpo.
+    ribClosing = true;
     cancelRibExit = exitInterruptible(
       ribEl,
       {
@@ -800,6 +825,7 @@ export function mountFloatingBar(
         isStillClosing: () => st.openTab === null,
       },
       () => {
+        ribClosing = false;
         if (st.openTab === null) {
           ribEl.hidden = true;
           relayout(false);
@@ -825,6 +851,7 @@ export function mountFloatingBar(
       ribEl.hidden = true;
     }
     if (st.pinned && st.openTab) ribEl.hidden = false;
+    else if (!st.openTab && !ribClosing) ribEl.hidden = true;
     renderTabsHead();
     renderUtil();
     renderBoxes();
@@ -868,7 +895,10 @@ export function mountFloatingBar(
   };
 
   const mutateBox = (boxId: string, fn: (box: FloatingBarTabConfig["boxes"][number]) => void): void => {
-    for (const tab of st.tabs) {
+    // Cerca prima nella scheda aperta così un modulo presente in più schede non tocca la prima per sbaglio.
+    const open = st.openTab ? st.tabs.find((tb) => tb.id === st.openTab) : undefined;
+    const ordered = open ? [open, ...st.tabs.filter((tb) => tb !== open)] : st.tabs;
+    for (const tab of ordered) {
       const box = tab.boxes.find((b) => b.id === boxId);
       if (box) {
         cust.pushUndo("mutate-box");
@@ -1076,8 +1106,10 @@ export function mountFloatingBar(
   );
 
   const unsubscribeHub = hub.subscribe((ev) => {
-    if (ev.kind === "dock-side" || ev.favKey === st.favKey || ev.key === st.key) {
+    if (ev.kind === "dock-side") {
       scheduleRelayout();
+    } else if (ev.favKey === st.favKey || ev.key === st.key) {
+      scheduleSync();
     }
   });
   life.add(unsubscribeHub);
@@ -1086,6 +1118,10 @@ export function mountFloatingBar(
     if (relayoutRaf) {
       cancelAnimationFrame(relayoutRaf);
       relayoutRaf = 0;
+    }
+    if (syncRaf) {
+      cancelAnimationFrame(syncRaf);
+      syncRaf = 0;
     }
     cancelRibExit?.();
     LIVE_FLOATING_BARS.delete(controller);
@@ -1126,8 +1162,11 @@ export function mountFloatingBar(
     setFavOn,
     setFavLabels,
     addFav: (id) => {
+      const key = normId(id);
+      if (st.items.includes(key)) return { ok: false, reason: "duplicate" };
+      if (st.items.length >= MAX_FAV_ITEMS) return { ok: false, reason: "limit" };
       cust.pushUndo("add-fav");
-      const res = addFavoriteItem(st, id);
+      const res = addFavoriteItem(st, key);
       if (res.ok) {
         void hub.saveStore(st);
         sync();
@@ -1135,8 +1174,10 @@ export function mountFloatingBar(
       return res;
     },
     removeFav: (id) => {
+      const key = normId(id);
+      if (!st.items.includes(key)) return { ok: false, reason: "missing" };
       cust.pushUndo("remove-fav");
-      const res = removeFavoriteItem(st, id);
+      const res = removeFavoriteItem(st, key);
       if (res.ok) {
         void hub.saveStore(st);
         sync();

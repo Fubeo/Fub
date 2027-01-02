@@ -73,4 +73,12 @@ describe("il registro delle sezioni", () => {
     expect(registraSezione({ sezioni }, voce("campioni"))).toBe(false);
     expect(sezioni.di("risorse")).toHaveLength(1);
   });
+
+  it("aggiorna avvisa chi ascolta: le liste si ridisegnano", () => {
+    const sezioni = creaSezioni();
+    const ascolto = vi.fn();
+    sezioni.ascolta(ascolto);
+    sezioni.aggiorna();
+    expect(ascolto).toHaveBeenCalledTimes(1);
+  });
 });

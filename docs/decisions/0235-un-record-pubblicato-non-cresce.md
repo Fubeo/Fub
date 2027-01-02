@@ -73,9 +73,9 @@ punto: il plugin vecchio continua a esportare il record vecchio.
 
 ### Un ponte di conversione per ogni versione
 
-È la forma di `crates/fub-wasm-host/src/compat.rs` per `0.1.2`: adattatori
-che leggono la forma vecchia e la portano alla nuova. Il caricatore però non
-lo cabla, e ogni record cresciuto vorrebbe il suo ponte da scrivere, provare e
+Era la forma del ponte per `0.1.2`: adattatori che leggono la forma vecchia
+e la portano alla nuova. Il caricatore non l'ha mai cablato, e il suo codice
+è stato tolto; ogni record cresciuto vorrebbe il suo ponte da scrivere, provare e
 tenere per sempre. Un'interfaccia nuova con il default fa lo stesso lavoro
 senza una seconda copia del contratto.
 

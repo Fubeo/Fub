@@ -33,7 +33,7 @@ seconda è l'intestazione.
 | `famiglia`, `fase`, `task` | a mano | la famiglia, con la fase e il task di K6 (`awk -F'\t' '$7=="T12"'`) |
 | `stato` | a mano | `da fare`, `fatto` (ha il suo caso), `fub` (la serve già una funzione di Fub), `escluso` |
 | `posto`, `pigro` | a mano | dove sta nell'interfaccia e quando si carica |
-| `nota` | a mano | per `fub` la funzione di Fub, per `escluso` il perché con la decisione, «aspetta T…» |
+| `nota` | a mano | per `fub` la funzione di Fub, per `escluso` il perché con la decisione, «aspetta T…»; fra virgole o punti e virgola, `finestra` (la voce ne apre una) e `vuole i suoi valori` (fuori da menu e ricerca) |
 | `etichetta_it` | l'estrazione | l'etichetta di `i18n/it.tsv`, o quella inglese se manca |
 
 Un tab dentro un'etichetta diventa uno spazio, perché non sposti le colonne.

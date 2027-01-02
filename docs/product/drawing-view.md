@@ -58,16 +58,18 @@ esempio da un gesto con due dita; un clic, o 5, la raddrizza), le misure («x 12
 y 4» col puntatore sulla tavola, se no la misura della scelta, se no quella del
 foglio: nell'unità del disegno, come i campi X e Y, aggiornate al più una volta
 per fotogramma), che cosa è scelto («3 oggetti scelti», «Dentro Gruppo · Esc
-per uscire»), poi a destra **Aggancia**, **Navigatore** e **Viste** (griglia,
-aggancio alla griglia, guide sensibili, solo i contorni, passo della griglia e
-altro). La banda non c'è in sola lettura, in Lettura e nel riquadro compatto;
+per uscire»; con un oggetto solo il livello e il suo nome, senza scelta il titolo
+del disegno), poi a destra **Aggancia**, **Navigatore** (nel Completo) e
+**Viste** (griglia, aggancio alla griglia, nel Completo guide sensibili e solo i
+contorni, passo della griglia e altro). La banda non c'è in sola lettura, in Lettura e nel riquadro compatto;
 sotto i 640 px tiene solo le voci che ci stanno. Lo spazio di lavoro del disegno
 sta qui e nella barra: la riga in fondo alla finestra non lo ripete. La lingua
 che cambia rinomina le voci senza riaprire il disegno.
 
 «Passo della griglia e altro…» apre il foglio **Spazio di lavoro, griglia e
 guide**: lo spazio (Semplice o Completo) con la sua nota, gli interruttori della
-griglia, dell'aggancio, delle guide e dei contorni (solo nel Completo), il passo
+griglia, dell'aggancio e, solo nel Completo, delle guide sensibili (le stesse di
+≡ › Visualizza) e dei contorni, il passo
 della griglia col campo a passi delle impostazioni (ai capi il pulsante resta
 raggiungibile e dice che è spento), e **Sblocca tutto N** e **Mostra tutto N**
 solo quando ci sono oggetti bloccati o nascosti che si possono cambiare.
@@ -99,15 +101,16 @@ e rende il fuoco alla percentuale; aperto da tastiera, il fuoco ci entra.
 
 Nel Disegno completo, ≡ › Visualizza ha la griglia («Mostra griglia» e
 «Aggancia alla griglia», le stesse impostazioni del Semplice), «Aggancia ai
-pixel», «Guide sensibili», «Aggancia al punto», «Aggancia ai glifi», «Mostra
+pixel», «Guide sensibili», «Aggancia al punto», «Aggancia a glifo», «Mostra
 griglia trasparenza», il contorno, i righelli del bordo del foglio
-(«Mostra righelli»), «Nascondi bordi», «Nascondi riquadro di delimitazione» e
-«Nascondi tavole da disegno», «Reimposta rotazione vista», che è spenta finché
-la vista non è girata, e «Vai alla tavola da disegno…», spenta se il disegno non
-ha tavole. Le voci stanno in sette file, separate da una riga: griglia e
-aggancio; guide e agganci del motore; trasparenza, contorno e righelli; bordi,
-riquadro e tavole; la croce di precisione; la rotazione; la tavola da
-inquadrare. Le
+(«Mostra righelli»), le [guide](drawing-rulers.md), «Nascondi bordi», «Nascondi
+riquadro di delimitazione», «Nascondi tavole», «Mostra spazi vuoti pittura
+dinamica», «Ruota vista», «Reimposta rotazione vista», che è spenta finché la
+vista non è girata, «Vai alla tavola», spenta se il disegno non ha tavole, e la
+[«Modalità di disegno»](drawing-layers.md). Le voci stanno in file, separate da
+una riga: griglia e aggancio; guide sensibili e agganci del motore; trasparenza,
+contorno e righelli; guide; bordi, riquadro, tavole e spazi vuoti; la croce di
+precisione; la rotazione; la tavola da inquadrare; la modalità di disegno. Le
 voci «Nascondi» hanno la spunta quando nascondono davvero. «Usa cursori di
 precisione» mette la croce al posto del cursore degli strumenti che disegnano
 (penna, matita, forme, pennelli e gomma dei punti di ancoraggio); la scelta resta
@@ -122,14 +125,14 @@ restano quelle che si vedono. Le frecce spostano la selezione fino al pixel
 seguente, e con Maiusc di cinque. Nel Semplice l'aggancio al pixel non agisce:
 il valore resta salvato con la griglia, e lì i punti non si arrotondano.
 
-«Guide sensibili», «Aggancia al punto» e «Aggancia ai glifi» sono gli
+«Guide sensibili», «Aggancia al punto» e «Aggancia a glifo» sono gli
 interruttori di VectorCraft, con i suoi valori di serie: le prime due accese, la
 terza spenta. Valgono per gli strumenti del motore. Con le guide accese, un bordo
 o un punto tirato vicino al bordo, al centro o a un punto di un altro oggetto ci
 va sopra, e si vedono le linee della guida. Con le guide spente, «Aggancia al
 punto» porta il punto preso sul punto più vicino di un altro oggetto; spente
 tutte e due, il puntatore resta dov'è. Con la griglia che aggancia, le guide non
-agiscono, come in VectorCraft. «Aggancia ai glifi» arriva al motore, ma il motore
+agiscono, come in VectorCraft. «Aggancia a glifo» arriva al motore, ma il motore
 la usa solo con i testi.
 
 La carta del disegno è quella dei PDF: segue il tema, oppure resta chiara,
@@ -144,9 +147,9 @@ fondo suo: un PDF di sfondo, con la sua pagina, la copre. «Nascondi bordi»
 toglie il contorno di ogni oggetto scelto. «Nascondi riquadro di delimitazione»
 toglie la cornice della selezione, le sue maniglie, le misure e il rotore: senza
 maniglie non si ridimensiona né si gira la selezione con il mouse, ma la si
-sposta ancora trascinandola. «Nascondi tavole da disegno» toglie alle carte
+sposta ancora trascinandola. «Nascondi tavole» toglie alle carte
 delle tavole il bordo, l'ombra e il nome: le carte restano, col loro fondo.
-«Vai alla tavola da disegno…» apre un dialogo con le tavole in ordine, che parte
+«Vai alla tavola» apre un dialogo con le tavole in ordine, che parte
 da quella di adesso: «Vai» la inquadra nella finestra, Annulla ed Esc non
 cambiano la vista. Un clic su una tavola nella sezione «Tavole» del Design la
 inquadra allo stesso modo. I righelli stanno sul bordo in alto e a sinistra
@@ -216,11 +219,19 @@ azioni della sua barra. La palette dello Scrittoio resta `Ctrl+Maiusc+P`.
   torna al disegno.
 
 Con il Disegno completo aperto la ricerca cerca fra i comandi del motore, dal
-loro indice, in italiano e in inglese ([i tasti](drawing-keys.md)). Il menu ≡
+loro indice, in italiano e in inglese ([i tasti](drawing-keys.md)). Un comando
+che vuole i valori del suo strumento o pannello (un punto, un colore, il nome
+di un campione) non è fra i risultati né nel menu: si usa da lì. Il menu ≡
 «Disegno» mostra gli stessi comandi a due piani, per gruppi, senza ricerca: una
 voce spenta dice il perché a destra del nome, e le frecce la saltano. Se l'indice
 non arriva, lo dicono tutti e due, con «Riprova». Finché nessuna funzione del
 Completo è pronta, l'indice è vuoto e lo dicono anche loro.
+
+La ricerca trova anche i pannelli, come «Campioni», «Sfumatura» o «Elaborazione
+tracciati»: Invio apre la scheda Design o Risorse e porta il fuoco sulla sezione.
+Una sezione che adesso non si vede è spenta e dice che cosa fare: scegliere un
+oggetto, scegliere un testo o, per «Tavole», togliere la selezione. «Bacchetta
+magica» sceglie lo strumento, che ha le opzioni nella sua fila.
 
 ## Girare il foglio
 
@@ -237,8 +248,8 @@ La vista si gira:
 - con **Ruota la vista a sinistra**, **Ruota la vista a destra** e
   **Raddrizza la vista**, in «Pagina e griglia».
 
-L'angolo va da −180° a 180°, in senso orario. Sul foglio girato, accanto allo
-zoom, un pulsante lo dice, «30°: raddrizza la vista», e un clic lo raddrizza.
+L'angolo va da −180° a 180°, in senso orario. Sul foglio girato lo dice un
+pulsante della banda in fondo, accanto allo zoom, e un clic lo raddrizza.
 Ogni passo si annuncia: «Vista ruotata di 30°.», «Vista diritta.». Girare la
 vista non è un passo di annulla e non modifica il documento.
 

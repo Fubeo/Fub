@@ -128,6 +128,41 @@ describe("state/version-preview (Piano 4 T7)", () => {
     pane.remove();
   });
 
+  it("il confronto di un testo che non è una nota segna le righe aggiunte e quelle sparite", () => {
+    const pane = document.createElement("div");
+    document.body.append(pane);
+    const preview = createVersionPreview({ hostFor: () => pane, dismissNotePeek: vi.fn() });
+    const show = (text: string, current: string, compare = true) => {
+      preview.show(makePreview({ compare, text, current }), "registro.txt", vi.fn());
+      const pre = pane.querySelector("pre")!;
+      return [...pre.childNodes].map((n) => [
+        n instanceof HTMLElement ? n.className : "",
+        n.textContent,
+      ]);
+    };
+    expect(show("uno\ndue\ntre", "uno\ntre\nquattro")).toEqual([
+      ["", "uno\n"],
+      ["dif-del", "due\n"],
+      ["", "tre\n"],
+      ["dif-add", "quattro"],
+    ]);
+    expect(pane.querySelector(".dif-del > .dif-gone")?.textContent).toBe("due\n");
+    // Solo un'aggiunta: nessuna riga vuota inventata fra le sparite.
+    expect(show("uno\ntre", "uno\ndue\ntre")).toEqual([
+      ["", "uno\n"],
+      ["dif-add", "due\n"],
+      ["", "tre"],
+    ]);
+    expect(show("uguale", "uguale")).toEqual([["", "uguale"]]);
+    // Un file lungo con una riga in più si confronta lo stesso.
+    const long = Array.from({ length: 5000 }, (_, i) => `riga ${i}`).join("\n");
+    expect(show(long, `${long}\nin fondo`).filter(([kind]) => kind !== "")).toEqual([
+      ["dif-add", "in fondo"],
+    ]);
+    expect(show("prima", "adesso", false)).toEqual([["", "prima"]]);
+    preview.dispose();
+  });
+
   it("avvisa chi disegna la testata quando il riquadro prende e lascia la versione di prima", () => {
     const pane = document.createElement("div");
     const editor = document.createElement("div");
@@ -150,6 +185,42 @@ describe("state/version-preview (Piano 4 T7)", () => {
     preview.dispose();
     expect(seen).toEqual([true, false]);
 
+    pane.remove();
+  });
+
+  it("un confronto che non si è potuto fare non dice «niente di diverso» e lascia tornare al testo", () => {
+    const pane = document.createElement("div");
+    document.body.append(pane);
+    const onAction = vi.fn();
+    const preview = createVersionPreview({ hostFor: () => pane });
+    const meta = (): string => pane.querySelector(".preview-banner small")?.textContent ?? "";
+
+    for (const kind of ["too_large", "binary"] as const) {
+      preview.show(
+        makePreview({
+          kind,
+          compare: true,
+          text: undefined,
+          current: undefined,
+          words: undefined,
+          added: undefined,
+          removed: undefined,
+          note: "bozza",
+        }),
+        "note.md",
+        onAction,
+      );
+      expect(meta()).toBe("bozza");
+      expect(pane.querySelector(".version-preview-cannot-show")).not.toBeNull();
+      pane.querySelector<HTMLButtonElement>('[data-action="toggle"]')?.click();
+      expect(onAction).toHaveBeenLastCalledWith({ action: "history.toggle", payload: {} }, []);
+    }
+
+    // Un confronto fatto davvero, senza differenze, continua a dirlo.
+    preview.show(makePreview({ compare: true, added: 0, removed: 0 }), "note.md", onAction);
+    expect(meta()).not.toBe("");
+
+    preview.dispose();
     pane.remove();
   });
 });

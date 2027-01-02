@@ -96,8 +96,9 @@ cssclasses: [wide, sans]
   in Scrittura e in Lettura non si vede, in Sorgente sì, e il file non cambia.
   Un H1 diverso, o non in cima, resta un titolo del testo. Una selezione che
   ci entra (una ricerca) lo rivede; ciò che si scrive prima di lui scende
-  sotto, dove comincia il testo, e Backspace all'inizio del testo non lo
-  unisce al titolo. Rinominare dal titolo, quello della testata o quello del
+  sotto, dove comincia il testo, e così un'azione (un pulsante della barra, un
+  accordo, il lanciatore) data prima di lui o delle proprietà chiuse; Backspace
+  all'inizio del testo non lo unisce al titolo. Rinominare dal titolo, quello della testata o quello del
   foglio, riscrive anche l'H1 ripiegato col nome nuovo, nello stesso gesto e
   con un passo d'annullamento della nota, e solo nella nota rinominata (non
   nelle schede di una lavagna nello stesso riquadro); con un titolo che sposta
@@ -149,10 +150,14 @@ cssclasses: [wide, sans]
   del valore, col cursore sulla lettera cliccata (da tastiera è scelto tutto):
   Invio o l'uscita dal campo scrivono, Esc torna a prima e lascia il
   fuoco sul valore, senza scegliere blocchi del testo; un
-  numero si accetta anche all'italiana (`12,5`) e ciò che non è un numero non
-  si scrive. La casella si spunta col clic. La data apre un riquadro con il
+  numero si accetta anche all'italiana (`12,5`; con Fub in inglese `1,234` è
+  milleduecentotrentaquattro), va nel file con tutte le cifre
+  scritte, anche quando è lungo come un codice, e ciò che non è un numero non
+  si scrive. Se intanto la nota è passata in sola lettura, o il frontmatter non
+  si legge più, il testo resta nel campo e un avviso lo dice. La casella si spunta col clic. La data apre un riquadro con il
   campo «a parole», le scelte rapide (il giorno stesso, l'indomani, fra una
-  settimana, il venerdì), il mese da scorrere con le frecce e Pagina su/giù,
+  settimana, il venerdì), il mese (dal primo giorno della settimana scelto nelle
+  impostazioni) da scorrere con le frecce e Pagina su/giù,
   «Togli la data» e «Aggiungi l'ora». Il campo capisce le date con la regola
   di `@` («venerdì», «prossimo venerdì», «fra due settimane», «3 giorni fa»,
   «20 marzo», «3/4», `2026-03-20`, anche in inglese), più un'ora facoltativa
@@ -169,9 +174,12 @@ cssclasses: [wide, sans]
   la «×» e un campo: Invio aggiunge (più voci separate da virgola), Backspace
   nel campo vuoto toglie l'ultima. Le persone aprono una ricerca fra le note
   (la cartella delle persone, se c'è): chi è scelto sta in cima, un clic o
-  Invio mette o toglie, un nome che non si trova si aggiunge come link. Una
+  Invio mette o toglie, un nome che non si trova si aggiunge come link. Un
+  Invio dato mentre la ricerca è in volo ne aspetta la risposta, e non aggiunge
+  da sé un nome che non si è trovato; così anche nelle Relazioni. Una
   persona trovata si scrive col suo percorso (`[[Persone/Anna Bianchi]]`) e
-  si legge col nome. Con
+  si legge col nome; due persone omonime in cartelle diverse si vedono tutte e
+  due, con la cartella sotto il nome. Con
   la cartella delle persone accesa la voce dice «Nuova persona «nome»» (sotto,
   «crea Persone/nome.md»): crea la nota nella cartella, la lega e lo dice
   nell'avviso; se la nota non si crea il riquadro lo dice e il valore non
@@ -187,18 +195,19 @@ cssclasses: [wide, sans]
   altro riquadro, il file da fuori) non si scrive: l'editor resta con ciò che
   si scriveva e lo dice, e una seconda conferma (in Elenco e Persone anche
   «Scrivi la mia») scrive. Con ancore o alias nel frontmatter «Metti in
-  evidenza» apre lo YAML invece di spostare righe. Una voce che un editor non saprebbe riscrivere senza
-  perdere niente (un commento, una mappa, un testo su più righe) apre lo YAML
-  sulla sua riga, come prima: la testata cede il posto alle righe del
-  frontmatter finché il cursore ci sta.
+  evidenza» apre lo YAML invece di spostare righe. Una voce che un editor non
+  saprebbe riscrivere senza perdere niente (un commento, una mappa, anche
+  dentro un elenco, un testo su più righe, anche scritto con `\n` fra
+  virgolette) apre lo YAML sulla sua riga, come prima: la testata cede il posto alle righe del frontmatter finché il cursore
+  ci sta.
 - **Il menu della proprietà** si apre dal nome (o col menu contestuale, o
   Shift+F10, sul valore) e dice nome e tipo: «Rinomina» cambia la chiave in
-  questa nota (un nome già preso lo dice); «Tipo» dichiara il tipo nel
+  questa nota (un nome vuoto o già preso lo dice); «Tipo» dichiara il tipo nel
   registro del vault, per tutte le note, col comando `property.type.set`;
   «Metti in evidenza» porta la voce fra le prime quattro, «Togli
   dall'evidenza» in fondo al frontmatter (con quattro voci o meno sono tutte
   in evidenza e il menu non lo offre); «Togli dalla nota» toglie la voce con
-  le sue righe, e l'avviso «Tolta «nome».» offre «Annulla», che la rimette
+  le sue righe (e, se era l'ultima, anche le due `---`), e l'avviso «Tolta «nome».» offre «Annulla», che la rimette
   al suo posto (in fondo al frontmatter se quel posto non c'è più; una
   chiave riscritta nel frattempo non si raddoppia). «Aggiungi una proprietà» apre un menu col campo
   «Nome della proprietà…»: senza nome propone, sotto «Usate nel vault», le
@@ -208,7 +217,7 @@ cssclasses: [wide, sans]
   che non sia Testo (vale per tutto il vault, come dice il piede del menu) e
   apre l'editor del valore; una casella prende soltanto il fuoco. Un nome che
   la nota ha già apre la sua voce; uno che il registro conosce tiene il suo
-  tipo. Senza registro (`property.type.set`) i tipi offerti sono Testo,
+  tipo, e scritto per intero è la prima voce. Senza registro (`property.type.set`) i tipi offerti sono Testo,
   Casella ed Elenco. Il cursore non entra nel frontmatter. Il comando
   `markdown.property.add` (Mod+;, e la voce del menu contestuale) apre
   invece una riga vuota nello YAML, come in Sorgente; «Aggiungi una descrizione», fra gli
@@ -225,7 +234,9 @@ cssclasses: [wide, sans]
   «Salva la posizione» scrivono `cover-y:` (da 0 a 100, 50 il centro), Esc o
   «Annulla» tornano dov'era, e il fuoco torna a «Riposiziona». Un'immagine che
   non si trova lascia il segnaposto col suo path. Un'immagine usa lo stesso
-  path di un'immagine nel testo.
+  path di un'immagine nel testo. Cambiare o togliere la copertina toglie anche
+  `cover-y:`, che era di quella di prima, in un solo passo d'annullamento; se
+  non restano altre proprietà se ne vanno anche le due `---`.
 - **L'icona** è un'emoji o una delle figure monocrome dell'esplora, scritte
   `icon: fub:book`. Il clic sull'icona, o su «Aggiungi un'icona», apre sotto
   di lei un pannello piccolo con due schede, Figure (la prima) ed Emoji, e

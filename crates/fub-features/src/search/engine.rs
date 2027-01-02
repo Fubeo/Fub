@@ -1,6 +1,8 @@
 //! Il motore: indicizzare, riconciliare e interrogare (`impl SearchIndex`),
 //! con gli aiuti per costruire le query tantivy.
 
+use std::collections::HashSet;
+
 use super::*;
 
 impl SearchIndex {
@@ -108,7 +110,12 @@ impl SearchIndex {
     /// Non tocca il manifest: qui non c'è un host, e una query non ne ha uno. Il
     /// manifest lo riscrive [`SearchIndex::persist`], e finché non lo fa quello
     /// su disco risulta di un'altra epoca — cioè inaffidabile, che è il verso
-    /// giusto in cui sbagliare.
+    /// giusto in cui sbagliare. Se tantivy rifiuta il lotto o il commit, il
+    /// writer riparte ([`SearchIndex::restart_writer`]) e gli id di ciò che
+    /// non è entrato vanno in `refused` (ordine dei lock: `writer` → `pending`
+    /// → `refused`) con `dirty` acceso, perché [`SearchIndex::forget_refused`]
+    /// li dimentichi e ne rimetta in coda la cancellazione al primo passo su
+    /// `&mut self`.
     pub(super) fn commit(&self) -> Result<(), PluginError> {
         if !self.dirty.load(Ordering::Acquire) {
             return Ok(());
@@ -117,36 +124,39 @@ impl SearchIndex {
         if !self.dirty.load(Ordering::Acquire) {
             return Ok(());
         }
-        // Chiuso: non c'è più niente da committare, e ciò che era in sospeso lo
-        // ha già committato `close`. Dirlo come errore sarebbe dire che
-        // qualcosa è andato storto, e non è andato storto niente.
+        // Senza writer non c'è niente in coda da committare: chiuso, l'ha già
+        // committato `close`; rotto, ciò che c'era sta in `refused`, e l'errore
+        // lo danno `flush` e `close` (vedi [`SearchIndex::reopen_writer`]). Chi
+        // cerca trova intanto ciò che è entrato con l'ultimo commit riuscito.
         let Some(writer) = guard.as_mut() else {
             return Ok(());
         };
         // Prima la coda (#522): ciò che aspetta il commit entra in tantivy
-        // tutto insieme, e diventa un segmento solo. Se tantivy lo rifiuta,
-        // `dirty` resta acceso e il manifest non si scrive: lo stesso esito di
-        // un commit fallito.
-        drain(writer, &mut self.pending.lock().expect("mutex"))
-            .map_err(|(_, and)| PluginError::Internal(reason(INDEX_COMMIT, and)))?;
+        // tutto insieme, e diventa un segmento solo.
+        let drained = drain(writer, &mut self.pending.lock().expect("mutex"));
         // Il commit di tantivy in due tempi, ognuno con il suo span (#522):
         // `prepare_commit` aspetta i worker e chiude i loro segmenti (gli
         // fsync dei file nuovi), `commit` scrive i `.del` dei segmenti vecchi
         // e il `meta.json`. Sono le due voci che una riapertura tiepida paga,
         // e la tabella di `open_30k` le tiene separate.
-        let opstamp = {
+        let committed = drained.and_then(|()| {
             let prepared = {
                 let _phase =
                     tracing::info_span!(target: "fub.apertura", "ricerca_segmenti").entered();
-                writer
-                    .prepare_commit()
-                    .map_err(|and| PluginError::Internal(reason(INDEX_COMMIT, and)))?
+                writer.prepare_commit()?
             };
             let _phase = tracing::info_span!(target: "fub.apertura", "ricerca_commit").entered();
-            prepared
-                .commit()
-                .map_err(|and| PluginError::Internal(reason(INDEX_COMMIT, and)))?
+            prepared.commit()
+        });
+        let opstamp = match committed {
+            Ok(opstamp) => opstamp,
+            Err(and) => {
+                let ids = self.restart_writer(&mut guard);
+                self.refused.lock().expect("mutex").extend(ids);
+                return Err(PluginError::Internal(reason(INDEX_COMMIT, and)));
+            }
         };
+        self.pending.lock().expect("mutex").sent.clear();
         {
             let _phase = tracing::info_span!(target: "fub.apertura", "ricerca_reload").entered();
             self.reader
@@ -155,6 +165,51 @@ impl SearchIndex {
         }
         self.opstamp.store(opstamp, Ordering::Relaxed);
         self.dirty.store(false, Ordering::Release);
+        Ok(())
+    }
+
+    /// Fa ripartire il writer dopo un errore di tantivy, dall'ultimo commit
+    /// riuscito, e dà gli id di tutto ciò che non ci era ancora entrato.
+    ///
+    /// Un worker che non riesce a scrivere (disco pieno, permessi) muore e non
+    /// torna: il writer che resta rifiuta ogni lotto, oppure lo accetta senza
+    /// che nessuno lo scriva, e i commit dopo rispondono «fatto» a vuoto. Se
+    /// neanche ripartire riesce, il writer si lascia andare: ciò che arriva
+    /// dopo si dichiara perduto invece di sembrare indicizzato, finché
+    /// [`SearchIndex::reopen_writer`] non ne riapre uno.
+    pub(super) fn restart_writer(&self, guard: &mut Option<IndexWriter>) -> Vec<DocId> {
+        let lost = {
+            let mut pending = self.pending.lock().expect("mutex");
+            let mut lost = std::mem::take(&mut pending.sent);
+            lost.append(&mut pending.touched);
+            pending.ops.clear();
+            pending.bytes = 0;
+            lost
+        };
+        if let Some(mut writer) = guard.take() {
+            match writer.rollback() {
+                Ok(_) => *guard = Some(writer),
+                Err(and) => tracing::error!("il writer della ricerca non riparte: {and}"),
+            }
+        }
+        lost
+    }
+
+    /// Riapre il writer lasciato andare da [`SearchIndex::restart_writer`], se
+    /// la cartella è tornata a prendere scritture. Chiuso l'indice, o con il
+    /// writer al suo posto, non fa niente.
+    pub(super) fn reopen_writer(&mut self) -> Result<(), PluginError> {
+        if self.closed {
+            return Ok(());
+        }
+        let mut guard = self.writer.lock().expect("mutex");
+        if guard.is_none() {
+            let writer = self
+                .index
+                .writer(WRITER_HEAP)
+                .map_err(|and| PluginError::Internal(reason(INDEX_COMMIT, and)))?;
+            *guard = Some(writer);
+        }
         Ok(())
     }
 
@@ -191,7 +246,30 @@ impl SearchIndex {
             .filter(|(id, _)| self.fingerprints.contains_key(id))
             .collect();
         self.manifest_at = Some(manifest.opstamp);
+        self.unaccounted = manifest.unaccounted;
         Ok(())
+    }
+
+    /// Gli id di tutti i documenti nell'indice, dal dizionario dei termini: i
+    /// documenti non si aprono. Può nominarne uno già cancellato, finché
+    /// tantivy non riscrive il suo segmento.
+    pub(super) fn indexed_ids(&self) -> Result<HashSet<DocId>, PluginError> {
+        let mut found = HashSet::new();
+        for segment in self.reader.searcher().segment_readers() {
+            let inverted = segment
+                .inverted_index(self.fields.doc_id)
+                .map_err(|and| PluginError::Internal(reason(SEARCH, and)))?;
+            let mut terms = inverted
+                .terms()
+                .stream()
+                .map_err(|and| PluginError::Internal(reason(SEARCH, and)))?;
+            while terms.advance() {
+                if let Ok(id) = std::str::from_utf8(terms.key()) {
+                    found.insert(DocId::new(id));
+                }
+            }
+        }
+        Ok(found)
     }
 
     /// Prende nota di **che revisione** è il documento appena indicizzato,
@@ -202,10 +280,18 @@ impl SearchIndex {
     /// revisione del testo di allora, e alla riapertura saltare un documento
     /// modificato.
     pub(super) fn notes_source(&mut self, id: &DocId) {
-        match self.announced.lock().expect("mutex").remove(id) {
+        let announced = self.announced.lock().expect("mutex").remove(id);
+        if self.sources.get(id) == announced.as_ref() {
+            return;
+        }
+        match announced {
             Some(revision) => self.sources.insert(id.clone(), revision),
             None => self.sources.remove(id),
         };
+        // Una revisione nuova a impronta uguale non muove l'epoca dell'indice:
+        // senza dirlo a `persist` il manifest terrebbe quella vecchia, e la
+        // nota si rileggerebbe a ogni apertura.
+        self.manifest_at = None;
     }
 
     /// Dimentica tutto di un documento: l'impronta del modello, quella del
@@ -216,6 +302,62 @@ impl SearchIndex {
         self.fingerprints.remove(id);
         self.sources.remove(id);
         self.announced.lock().expect("mutex").remove(id);
+    }
+
+    /// Dimentica ogni documento il cui lotto è stato rifiutato da tantivy e ne
+    /// mette in coda la cancellazione, così che una versione precedente rimasta
+    /// nell'indice non sopravviva come fantasma.
+    ///
+    /// Non chiama [`forget`](Self::forget) per non svuotare `announced`: la
+    /// dichiarazione del lotto rifiutato era già stata consumata, quindi ciò
+    /// che sta in `announced` adesso appartiene a una consegna successiva.
+    /// Gli id rientrano in `pending.touched` perché, se anche questo lotto viene
+    /// rifiutato, la cancellazione venga ritentata. Azzera `manifest_at` perché
+    /// il prossimo [`persist`](Self::persist) riscriva il manifest senza queste
+    /// note.
+    ///
+    /// Un writer rotto si riapre prima, qui. Se non si riapre le note si
+    /// dimenticano lo stesso, ma i loro id restano in `refused`: la
+    /// cancellazione aspetta il passo in cui un writer c'è.
+    pub(super) fn forget_refused(&mut self) {
+        if let Err(and) = self.reopen_writer() {
+            tracing::warn!("il writer della ricerca non si riapre: {and:?}");
+        }
+        let raw_ids = std::mem::take(&mut *self.refused.lock().expect("mutex"));
+        if raw_ids.is_empty() {
+            return;
+        }
+        let mut seen = HashSet::with_capacity(raw_ids.len());
+        let ids: Vec<DocId> = raw_ids
+            .into_iter()
+            .filter(|id| seen.insert(id.clone()))
+            .collect();
+        for id in &ids {
+            self.fingerprints.remove(id);
+            self.sources.remove(id);
+        }
+        let deletes: Vec<(DocId, Term)> = ids
+            .into_iter()
+            .map(|id| {
+                let term = self.term_for(&id);
+                (id, term)
+            })
+            .collect();
+        {
+            let guard = self.writer.lock().expect("mutex");
+            if guard.is_some() {
+                let mut pending = self.pending.lock().expect("mutex");
+                for (id, term) in deletes {
+                    pending.ops.push(UserOperation::Delete(term));
+                    pending.touched.push(id);
+                }
+                self.dirty.store(true, Ordering::Release);
+            } else if !self.closed {
+                let waiting = deletes.into_iter().map(|(id, _)| id);
+                self.refused.lock().expect("mutex").extend(waiting);
+            }
+        }
+        self.manifest_at = None;
     }
 
     /// Rende durevoli le impronte, se quelle su disco non sono già le nostre.
@@ -244,6 +386,7 @@ impl SearchIndex {
                 .iter()
                 .map(|(id, r)| (id.as_str().to_string(), r.0.clone()))
                 .collect(),
+            unaccounted: self.unaccounted,
         };
         let raw = serde_json::to_vec(&manifest)
             .map_err(|and| PluginError::Internal(reason(MANIFEST_WRITE, and)))?;
@@ -431,7 +574,12 @@ impl SearchIndex {
         let mut parts: Vec<(Occur, Box<dyn Query>)> = Vec::new();
         let mut only_negated = true;
         for literal in &clause.all {
+            let cercate = text_parts.len();
             let translated = self.translate_predicate(&literal.predicate, text_parts)?;
+            if literal.negated {
+                // Una parola esclusa non c'è in nessuna riga: non ordina e non si evidenzia.
+                text_parts.truncate(cercate);
+            }
             match (literal.negated, translated) {
                 // Un letterale positivo che non seleziona niente svuota l'AND.
                 (false, None) => return Ok(None),
@@ -655,32 +803,31 @@ impl SearchIndex {
         // della query si tokenizza una volta sola, e i termini differiscono
         // solo per il campo a cui sono legati. I tag restano un passaggio a
         // parte — col tokenizer `raw` il termine è la stringa intera.
-        let words = if wanted.iter().any(|(f, _)| *f != self.fields.tags) {
+        let prose_wanted = wanted.iter().any(|(f, _)| *f != self.fields.tags);
+        let words = if prose_wanted {
             self.token_texts(&text.text)?
         } else {
             Vec::new()
         };
         for (field, boost) in wanted {
             let terms = if field == self.fields.tags {
-                self.terms_of(field, &text.text)?
+                self.tag_alternatives(text, prose_wanted.then_some(&words))?
             } else {
                 words
                     .iter()
-                    .map(|p| Term::from_field_text(field, p))
+                    .enumerate()
+                    .map(|(at, p)| (Term::from_field_text(field, p), at + 1 == words.len()))
                     .collect()
             };
             if terms.is_empty() {
                 continue;
             }
-            // L'ultimo termine è quello che si sta ancora scrivendo, e solo
-            // lui: `arch async` cerca `async` per intero e `arch` come
-            // prefisso, cioè quello che ha sotto le dita chi digita.
-            let last = terms.len() - 1;
             match text.mode {
                 // La frase: la sequenza esatta, in un campo alla volta. Con un
                 // termine solo non c'è nessuna sequenza da rispettare, e
                 // `PhraseQuery` va in panico: è un termine.
                 TextMode::Phrase => {
+                    let terms: Vec<Term> = terms.into_iter().map(|(term, _)| term).collect();
                     let q: Box<dyn Query> = match (terms.len(), text.partial_last_term) {
                         (1, false) => Box::new(TermQuery::new(
                             terms[0].clone(),
@@ -690,7 +837,11 @@ impl SearchIndex {
                         // Una frase il cui ultimo termine è incompleto è
                         // esattamente ciò che `PhrasePrefixQuery` esprime: la
                         // sequenza, e in coda un prefisso.
-                        (_, true) => Box::new(PhrasePrefixQuery::new(terms)),
+                        (_, true) => {
+                            let mut q = PhrasePrefixQuery::new(terms);
+                            q.set_max_expansions(PHRASE_MAX_EXPANSIONS);
+                            Box::new(q)
+                        }
                         (_, false) => Box::new(PhraseQuery::new(terms)),
                     };
                     for_field.push((Occur::Should, boosted(q, boost)));
@@ -698,18 +849,21 @@ impl SearchIndex {
                 // I termini: ognuno deve comparire (in qualche campo), che è
                 // ciò che si aspetta chi digita due parole.
                 TextMode::Terms => {
-                    for (at, term) in terms.into_iter().enumerate() {
+                    for (at, (term, last)) in terms.into_iter().enumerate() {
+                        // Si sta ancora scrivendo solo l'ultimo pezzo: `async
+                        // arch` cerca `async` per intero e `arch` come
+                        // prefisso, cioè quello che ha sotto le dita chi digita.
+                        let partial = last && text.partial_last_term;
                         // I tag sono chiavi, non parole: restano esatti.
                         let similar = match &near {
                             Some(searcher)
                                 if field != self.fields.tags && at < prose::MAX_FUZZY_WORDS =>
                             {
-                                let partial = at == last && text.partial_last_term;
                                 prose::near(searcher, field, &words[at], partial)?
                             }
                             _ => None,
                         };
-                        let q: Box<dyn Query> = if at == last && text.partial_last_term {
+                        let q: Box<dyn Query> = if partial {
                             prefix_query(&term)
                         } else {
                             Box::new(TermQuery::new(term, IndexRecordOption::WithFreqs))
@@ -823,18 +977,45 @@ impl SearchIndex {
         Ok(words)
     }
 
-    /// I termini di un testo secondo il tokenizer del campo. Per un campo
-    /// `STRING` (i tag) il tokenizer è `raw`, e il termine è la stringa intera —
-    /// che è esattamente ciò che serve.
-    fn terms_of(&self, field: Field, text: &str) -> Result<Vec<Term>, PluginError> {
-        let mut analyzer = self
-            .index
-            .tokenizer_for_field(field)
-            .map_err(|and| PluginError::Internal(reason(TOKENIZER, and)))?;
+    /// I termini del campo tag per il testo di una query: la forma canonica di
+    /// ciò che è scritto, la stessa con cui i tag sono indicizzati.
+    ///
+    /// Un tag non contiene spazi, quindi nel modo a termini è **ogni pezzo**
+    /// fra due spazi a poter essere un tag. `words` sono i termini di prosa
+    /// della stessa query, se se ne cercano: il termine alla posizione `n` è
+    /// un'alternativa alla parola `n`, e un pezzo che la prosa spezza
+    /// (`area/lavoro`) si ripete per ognuna delle sue parole.
+    ///
+    /// Ogni termine dice se viene dall'ultimo pezzo: mentre si scrive è a metà
+    /// in ogni sua copia, non solo nell'ultima. Un pezzo di soli `#` non è un
+    /// tag.
+    fn tag_alternatives(
+        &self,
+        text: &TextQuery,
+        words: Option<&Vec<String>>,
+    ) -> Result<Vec<(Term, bool)>, PluginError> {
+        let term = |piece: &str| {
+            let name = canonical_tag(piece.trim().trim_start_matches('#'));
+            Term::from_field_text(self.fields.tags, if name.is_empty() { "#" } else { &name })
+        };
+        // Una query di soli segni non ha parole di prosa: resta un tag solo.
+        if text.mode == TextMode::Phrase || words.is_some_and(Vec::is_empty) {
+            return Ok(vec![(term(&text.text), true)]);
+        }
         let mut terms = Vec::new();
-        let mut stream = analyzer.token_stream(text);
-        while let Some(token) = stream.next() {
-            terms.push(Term::from_field_text(field, &token.text));
+        let mut pieces = text.text.split_whitespace().peekable();
+        while let Some(piece) = pieces.next() {
+            let times = match words {
+                Some(_) => self.token_texts(piece)?.len(),
+                None => 1,
+            };
+            let last = pieces.peek().is_none();
+            terms.extend(std::iter::repeat_n((term(piece), last), times));
+        }
+        // La prosa che spezzasse il testo intero diversamente dai suoi pezzi
+        // non deve allungare la query di parole che non ha.
+        if let Some(words) = words {
+            terms.truncate(words.len());
         }
         Ok(terms)
     }
@@ -889,6 +1070,12 @@ pub(super) fn prefix_query(term: &Term) -> Box<dyn Query> {
 /// che la lettera seguente toglie (`a_prefix_stops_at_its_cap`).
 pub(super) const PREFIX_MAX_EXPANSIONS: u32 = 10_000;
 
+/// Lo stesso tetto per l'ultima parola di una frase. È più basso perché qui
+/// ogni completamento si confronta con le posizioni di ogni nota che ha il
+/// resto della frase; di serie sono 50, e una frase finita con una lettera
+/// perdeva note che la contengono.
+pub(super) const PHRASE_MAX_EXPANSIONS: u32 = 1_000;
+
 fn boosted(query: Box<dyn Query>, boost: f32) -> Box<dyn Query> {
     if boost == 1.0 {
         query
@@ -918,21 +1105,20 @@ pub(super) fn head_of(text: &str, max: usize) -> String {
 /// Un `run` solo perché le aggiunte di un `run` finiscono nello stesso
 /// segmento, con opstamp contigui e nell'ordine della coda: è ciò che fa
 /// chiudere un segmento a commit e che fa vincere una cancellazione arrivata
-/// dopo un'aggiunta (vedi [`Pending`]). La coda si svuota comunque: se tantivy
-/// rifiuta il lotto, gli id delle aggiunte tornano indietro, perché chi chiama
-/// li dichiari perduti, insieme all'errore di tantivy.
+/// dopo un'aggiunta (vedi [`Pending`]). La coda si svuota comunque, e gli id
+/// passano in `pending.sent`: a un errore chi chiama fa ripartire il writer
+/// ([`SearchIndex::restart_writer`]), che li ridà tutti.
 ///
-/// Si chiama tenendo il lock del writer (l'ordine è `writer` → `pending`).
-pub(super) fn drain(
-    writer: &IndexWriter,
-    pending: &mut Pending,
-) -> Result<(), (Vec<DocId>, tantivy::TantivyError)> {
+/// Si chiama tenendo il lock del writer (l'ordine è `writer` → `pending` →
+/// `refused`).
+pub(super) fn drain(writer: &IndexWriter, pending: &mut Pending) -> tantivy::Result<()> {
     pending.bytes = 0;
-    let added = std::mem::take(&mut pending.added);
+    let mut touched = std::mem::take(&mut pending.touched);
+    pending.sent.append(&mut touched);
     if pending.ops.is_empty() {
         return Ok(());
     }
     let ops = std::mem::take(&mut pending.ops);
     let _phase = tracing::info_span!(target: "fub.apertura", "ricerca_drain").entered();
-    writer.run(ops).map(|_| ()).map_err(|and| (added, and))
+    writer.run(ops).map(|_| ())
 }

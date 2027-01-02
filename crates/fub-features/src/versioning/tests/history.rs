@@ -400,6 +400,70 @@ fn a_rename_that_changes_the_extension_still_finds_the_old_contents() {
     );
 }
 
+/// La pulizia dopo quella rinomina può non riuscire: il contenuto resta sul
+/// disco anche col nome di prima, e chi ricostruisce non deve contarlo due volte.
+#[test]
+fn a_copy_left_with_the_old_extension_is_not_a_second_version() {
+    let mut host = MemoryHost::new();
+    let store = VersionStore::open(&mut host).unwrap();
+    store
+        .snapshot(&id("appunti.md"), b"il corpo", &mut host)
+        .unwrap();
+    store
+        .rename(&id("appunti.md"), &id("appunti.txt"), &mut host)
+        .unwrap();
+    let kept = host
+        .data_list("")
+        .unwrap()
+        .into_iter()
+        .find(|path| path.ends_with(".txt"))
+        .unwrap();
+    host.data_write(&kept.replace(".txt", ".md"), b"il corpo")
+        .unwrap();
+    host.data_remove(INDEX_FILE).unwrap();
+
+    let rebuilt = VersionStore::open(&mut host).unwrap();
+    let versions = rebuilt.list(&id("appunti.txt"));
+    assert_eq!(versions.len(), 1);
+    assert_eq!(
+        rebuilt
+            .read(&id("appunti.txt"), versions[0].ts, &host)
+            .unwrap(),
+        "il corpo"
+    );
+}
+
+/// Se poi la versione viene sfoltita, la copia col nome di prima resta sola: non
+/// la fa tornare in elenco, dove nessuno potrebbe aprirla.
+#[test]
+fn a_copy_left_alone_with_the_old_extension_does_not_bring_a_version_back() {
+    let mut host = MemoryHost::new();
+    let store = VersionStore::open(&mut host).unwrap();
+    store
+        .snapshot(&id("appunti.md"), b"il corpo", &mut host)
+        .unwrap();
+    store
+        .rename(&id("appunti.md"), &id("appunti.txt"), &mut host)
+        .unwrap();
+    let kept = host
+        .data_list("")
+        .unwrap()
+        .into_iter()
+        .find(|path| path.ends_with(".txt"))
+        .unwrap();
+    let (dir, _) = kept.rsplit_once('/').unwrap();
+    host.data_write(&format!("{dir}/7.md"), b"una versione sfoltita")
+        .unwrap();
+    host.data_remove(INDEX_FILE).unwrap();
+
+    let rebuilt = VersionStore::open(&mut host).unwrap();
+    let versions = rebuilt.list(&id("appunti.txt"));
+    assert_eq!(versions.len(), 1);
+    assert!(rebuilt
+        .read(&id("appunti.txt"), versions[0].ts, &host)
+        .is_ok());
+}
+
 /// La storia che migra su un path che ne aveva già una: è il ripristino
 /// sotto un nome nuovo, e il caso in cui le due metà dello store possono
 /// contraddirsi.
@@ -696,4 +760,38 @@ fn a_deletion_leaves_a_tombstone_and_the_content_stays_readable() {
         .unwrap();
     let inner = store.inner.lock().unwrap();
     assert_eq!(inner.docs["a.md"].deleted_at, None);
+}
+
+#[test]
+fn a_change_told_after_the_note_moved_is_not_a_failure() {
+    // Una nota arrivata da fuori e la sua cartella rinominata subito: «è
+    // cambiata» si consegna quando il path di prima non c'è più.
+    let mut host = MemoryHost::new().with_document("Sopra/a.md", "testo");
+    let store = VersionStore::open(&mut host).unwrap();
+    store
+        .snapshot(&id("Sotto/a.md"), b"prima", &mut host)
+        .unwrap();
+    let mut handler = VersioningHandler::new(store.clone());
+
+    handler
+        .handle(
+            &Notice::of(Event::DocumentChanged {
+                id: id("Sotto/a.md"),
+                changes: None,
+            }),
+            &mut host,
+        )
+        .expect("una nota già spostata non è un guasto");
+    handler
+        .handle(
+            &Notice::of(Event::DocumentRenamed {
+                from: id("Sotto/a.md"),
+                to: id("Sopra/a.md"),
+            }),
+            &mut host,
+        )
+        .unwrap();
+
+    assert_eq!(store.list(&id("Sopra/a.md")).len(), 1);
+    assert!(store.list(&id("Sotto/a.md")).is_empty());
 }

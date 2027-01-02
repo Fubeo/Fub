@@ -972,30 +972,6 @@ describe("stress seeded F0-F3", () => {
   });
 });
 
-describe("revealByteOffset", () => {
-  it("porta un offset UTF-8 alla posizione giusta tra caratteri multibyte", () => {
-    const { ed, view } = editor();
-    const text = "prima 🎯 seconda";
-    const before = "prima 🎯 ";
-
-    ed.setDoc(text);
-    ed.revealByteOffset(new TextEncoder().encode(before).length);
-
-    expect(view().state.selection.main.anchor).toBe(before.length);
-  });
-
-  it("combina UTF-8 e CRLF nel ponte verso la posizione dell'editor", () => {
-    const { ed, view } = editor();
-    const text = "inizio\r\n🙂 café\r\nfine";
-    const before = "inizio\r\n🙂 café\r\n";
-
-    ed.setDoc(text);
-    ed.revealByteOffset(new TextEncoder().encode(before).length);
-
-    expect(view().state.selection.main.anchor).toBe("inizio\n🙂 café\n".length);
-  });
-});
-
 describe("cambio di tema", () => {
   it("non distrugge la history locale", () => {
     const { ed, view } = editor();
@@ -1491,5 +1467,24 @@ describe("la barra trova/sostituisci", () => {
     expect(parent.querySelector(".cm-search input[name=replace]")).toBeNull();
     ed.destroy();
     expect(ed.openFind()).toBe(false);
+  });
+});
+
+describe("gli appunti col fuoco altrove", () => {
+  it("l'editor non prende l'incolla di chi ha il fuoco", () => {
+    const { ed, view, parent } = editor();
+    const drawing = document.createElement("button");
+    document.body.append(drawing);
+    drawing.focus();
+    const data = new DataTransfer();
+    data.setData("text/plain", "<svg/>");
+    const event = new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true });
+    // Come lo manda il browser, non come lo fa l'app.
+    Object.defineProperty(event, "isTrusted", { value: true });
+    view().contentDOM.dispatchEvent(event);
+    expect(ed.getDoc()).toBe("");
+    ed.destroy();
+    drawing.remove();
+    parent.remove();
   });
 });

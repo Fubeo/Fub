@@ -251,9 +251,10 @@ export function styleText(text: string, refText: (id: string) => string | undefi
 
 /// La chiave del simbolo `id` senza i suoi id: il suo testo compatto e quello
 /// di ciò che usa ([`symbolClosure`]), letti da `lookup`; ogni id definito
-/// lì dentro diventa il suo numero d'ordine. `fub:source` resta com'è, in
-/// fondo: l'id della libreria che nomina non è uno di questi. Due simboli
-/// con la stessa chiave si vedono uguali.
+/// lì dentro diventa il suo numero d'ordine, nei tag e nei fogli di stile: un
+/// testo che si legge resta com'è, anche se è uguale a un id. `fub:source`
+/// resta com'è, in fondo: l'id della libreria che nomina non è uno di questi.
+/// Due simboli con la stessa chiave si vedono uguali.
 export function symbolKey(id: string, lookup: (id: string) => string | undefined): string {
   const sources: string[] = [];
   const joined = symbolClosure(id, lookup)
@@ -265,12 +266,14 @@ export function symbolKey(id: string, lookup: (id: string) => string | undefined
     });
   const order = new Map<string, number>();
   for (const match of joined.matchAll(/\sid\s*=\s*(["'])(.*?)\1/g)) if (!order.has(match[2]!)) order.set(match[2]!, order.size);
-  const shape = joined
-    .split(/([\s"'#().,;:=<>]+)/)
-    .map((part) => {
-      const n = order.get(part);
-      return n === undefined ? part : `\u0000${n}`;
-    })
-    .join("");
+  const numbered = (text: string): string =>
+    text
+      .split(/([\s"'#().,;:=<>]+)/)
+      .map((part) => {
+        const n = order.get(part);
+        return n === undefined ? part : `\u0000${n}`;
+      })
+      .join("");
+  const shape = joined.replace(/<!--[^]*?-->|<!\[CDATA\[[^]*?\]\]>|<style\b[^]*?<\/style\s*>|<(?:"[^"]*"|'[^']*'|[^'">])*>/g, (part) => (part.startsWith("<!") ? part : numbered(part)));
   return [shape, ...sources].join("\u0001");
 }

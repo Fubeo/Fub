@@ -4,11 +4,13 @@
 // scritto per intero vale come «nessun nome scelto».
 import { expect, it, vi } from "vitest";
 import type { KnownVault } from "../host/contract";
+import { trapFocus } from "../ui/a11y";
+import { openLifetime } from "../ui/lifetime";
 import { recentNotices } from "../ui/notify";
 import { vaultNameEditor } from "./vault-rename";
 
 const vault = (name: string): KnownVault =>
-  ({ root: "/v/Appunti", name, icon: "📓", favorite: false, last_opened: 0, keys_seen: {} }) as KnownVault;
+  ({ root: "/v/Appunti", name, icon: "📓", favorite: false, last_opened: 0, keys_seen: {}, keys_seen_profiles: {} }) as KnownVault;
 
 function mount(name: string) {
   const saved: string[] = [];
@@ -92,4 +94,67 @@ it("un nome battuto non sparisce per un clic fuori o un Tab: il campo resta con 
   expect(document.activeElement).toBe(rename);
   other.click();
   expect(pressed).toHaveBeenCalledTimes(1);
+});
+
+it("chiudere la Lifetime proprietaria chiude il campo aperto, toglie l'ascoltatore globale e non sposta il fuoco", () => {
+  const owner = openLifetime();
+  const saved: string[] = [];
+  const { label, rename } = vaultNameEditor(vault("Diario"), "Appunti", "vn", (next) => void saved.push(next), owner);
+  const other = document.createElement("button");
+  const pressed = vi.fn();
+  other.addEventListener("click", pressed);
+  const row = document.createElement("div");
+  row.append(label, rename, other);
+  document.body.replaceChildren(row);
+  rename.click();
+  const input = row.querySelector<HTMLInputElement>("input#vn")!;
+  input.value = "Altro";
+
+  owner.close();
+
+  expect(row.querySelector("input")).toBeNull();
+  expect(label.textContent).toBe("📓 Diario");
+  expect(rename.style.visibility).toBe("");
+  expect(saved).toEqual([]);
+  expect(document.activeElement).not.toBe(rename);
+  const down = new PointerEvent("pointerdown", { bubbles: true, cancelable: true });
+  document.body.dispatchEvent(down);
+  expect(down.defaultPrevented).toBe(false);
+  other.click();
+  expect(pressed).toHaveBeenCalledTimes(1);
+});
+
+it("chiudere la Lifetime dopo Esc non rilancia né sposta il fuoco", () => {
+  const owner = openLifetime();
+  const saved: string[] = [];
+  const { label, rename } = vaultNameEditor(vault("Diario"), "Appunti", "vn", (next) => void saved.push(next), owner);
+  const other = document.createElement("button");
+  const row = document.createElement("div");
+  row.append(label, rename, other);
+  document.body.replaceChildren(row);
+  rename.click();
+  const input = row.querySelector<HTMLInputElement>("input#vn")!;
+  key(input, "Escape");
+  other.focus();
+  expect(document.activeElement).toBe(other);
+
+  owner.close();
+
+  expect(row.querySelector("input")).toBeNull();
+  expect(document.activeElement).toBe(other);
+  expect(saved).toEqual([]);
+});
+
+it("Esc nel campo lascia il campo, non le Impostazioni; il successivo le chiude", () => {
+  const { row, rename, input, saved } = mount("Diario");
+  const close = vi.fn();
+  const release = trapFocus(row, close, { moveFocus: false });
+  input.value = "Altro";
+  key(input, "Escape");
+  expect(close).not.toHaveBeenCalled();
+  expect(row.querySelector("input")).toBeNull();
+  expect(saved).toEqual([]);
+  rename.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  expect(close).toHaveBeenCalledTimes(1);
+  release();
 });

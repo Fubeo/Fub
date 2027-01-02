@@ -25,23 +25,32 @@ e non deve leggere.
   fra quelle non fissate. Aprire il menu non conta come un uso. Uno strumento
   che lo spazio di lavoro non ha lascia la sua casella vuota.
 - **Fissare una casella**: il tasto destro su una casella la fissa (o la
-  libera), e una casella fissata non cambia più. Se le tre caselle di un tipo
+  libera), e una casella fissata non cambia più; da tastiera lo fanno
+  `Maiusc+F10` e il tasto del menu. Fermandosi un secondo su una casella la
+  pillola lo ricorda. Il menu resta aperto, col fuoco dov'era. Se le tre caselle di un tipo
   sono fissate, lo strumento o il colore in mano resta fuori e la pillola lo
   dice finché non si indica una voce. Le caselle e le puntine si ricordano per
   ogni spazio di lavoro, anche dopo aver riaperto Fub.
 - **Il centro** mostra lo strumento in mano, cerchiato del colore corrente.
   Mentre si indica uno spicchio attivo, il centro ne mostra l'anteprima e una
-  piccola tacca sul bordo ruota verso quella direzione.
-- **La pillola sopra l'anello** dice il nome della voce indicata e, accanto, il
+  piccola tacca sul bordo ruota verso quella direzione; su uno spessore mostra il
+  punto largo quanto verrà sul foglio. Se il colore è «Nessuno» il cerchio è
+  tratteggiato. Premere il centro chiude il menu, e la pillola lo dice.
+- **La pillola sopra l'anello**, finché non si indica niente, dice ciò che si ha
+  in mano: strumento, colore e spessore. Poi dice il nome della voce indicata e, accanto, il
   suo dettaglio: il passo che Annulla o Ripeti disfa o rifà (per esempio
   «Annulla · «Tratto»»), «in uso» sullo strumento in mano, il codice di un
   colore; altrimenti il tasto dello strumento (per esempio «Gomma · E»), oppure
-  il motivo per cui una voce è spenta.
-- **Con Scegli e con Nodi** il tocco lungo e il clic destro aprono il menu della
-  selezione, non il radiale, anche con gli strumenti del motore nel Completo.
+  il motivo per cui una voce è spenta. «Fissato» segna le caselle che non
+  cambiano.
+- **Con Scegli e con Nodi**, nel Completo, il tocco lungo e il clic destro aprono
+  il menu della selezione, non il radiale, anche con gli strumenti del motore nel Completo.
 - **Gli archi esterni**, quando presenti, affiancano l'anello con i colori a
   sinistra e gli spessori a destra. Nel Completo l'arco dei colori offre anche
-  «Nessuno». Il prototipo offre anche il colore del testo (`currentColor`), che
+  «Nessuno» e, con uno strumento che ha un riempimento, **Riempimento o
+  contorno**: dice che cosa si sta colorando e lo cambia senza chiudere il menu.
+  È la stessa scelta della [scheda del colore](drawing-colors.md): vale per le
+  caselle, per l'arco e per «Nessuno», e il centro ne mostra il colore. Il prototipo offre anche il colore del testo (`currentColor`), che
   il formato dei disegni di Fub non ammette fra i colori: qui non c'è.
 - **Una voce spenta o vuota** resta visibile ma attenuata, e non può essere
   scelta: per esempio Annulla e Ripeti quando non c'è niente da fare, oppure uno
@@ -59,10 +68,15 @@ Con uno strumento che disegna, il menu si apre:
 - col **tasto laterale della penna**: tenendolo premuto si appoggia la penna e
   il menu si apre lì; si va verso la voce e si alza la penna. Il tasto può fare
   altro, si sceglie in «Penna e dita» ([Disegni, vista e gesti](drawing-view.md#penna-e-dita));
-- col **tocco lungo di un dito**, sui sistemi che lo fanno valere come clic
-  destro. Il tocco non lascia un punto sul foglio, e il menu resta aperto per il
-  tocco che sceglie;
-- col mouse e da tastiera, dalla voce **«Menu radiale»** in fondo al menu del
+- **tenendo premuto il dito o la penna** per poco meno di mezzo secondo, mentre un
+  anello si riempie attorno alla punta. Spostarsi o appoggiare un secondo dito
+  lo annulla. Il tocco non lascia un punto sul foglio, e il menu resta aperto per
+  il tocco che sceglie;
+- col **clic della rotella**, che lo chiude se è già aperto, con qualunque
+  strumento; trascinando con la rotella premuta si sposta invece la vista;
+- nel Semplice, col **clic destro del mouse**;
+- col comando **«Menu radiale»** della ricerca, che lo apre al centro della vista;
+- nel Completo, col mouse e da tastiera, dalla voce **«Menu radiale»** in fondo al menu del
   clic destro ([Disegni, selezione](drawing-selection.md#il-menu-della-selezione)),
   che si apre anche con `Maiusc+F10` o col tasto del menu. Dove il menu della
   selezione non c'è, `Maiusc+F10` apre direttamente il menu radiale.
@@ -83,6 +97,13 @@ In sola lettura il menu radiale non c'è.
   corrispondente sul tastierino numerico: `8` in alto, `9` in alto a destra, `6`
   a destra, fino a `7` in alto a sinistra; `5` chiude. Il lettore di schermo
   annuncia il menu, ogni voce e le sue scorciatoie.
+- **Tasti che lasciano aperto il menu:** `[` e `]` passano allo spessore prima e
+  dopo fra [i tuoi](drawing-pen.md). Nel Completo, con uno strumento che ha un
+  riempimento, `X` passa dal riempimento al contorno e `Maiusc+X` ne scambia i
+  colori.
+- **Annulla e Ripeti** lasciano aperto il menu, per farne più di uno: la pillola
+  dice che cosa è cambiato e quanti passi restano (per esempio «Annullato
+  «Tratto» · ancora 3 passi»). Fatti trascinando e lasciando, lo chiudono.
 - **Chiudere senza scegliere:** `Esc`, `5`, un clic fuori dagli spicchi (che non
   arriva al foglio sotto) o un altro clic destro chiudono il menu. Si chiude
   anche se la finestra cambia misura o perde il fuoco. Scelta una voce, il menu
@@ -102,8 +123,8 @@ dell'accento, se non è un colore): corre fuori di qualche pixel nel suo verso, 
 allunga mentre corre e si schiaccia tornando, e dopo 200 ms scoppia. Lo sfondo
 dello spicchio sparisce in 90 ms, il resto del menu svanisce in 80 ms
 allargandosi appena, e al posto del menu una pillola dice che cosa è successo
-(per esempio «Penna» o «Rosso · contorno»), poi se ne va dopo 600 ms. Una voce
-che lascia il menu aperto, come lo spessore sull'arco di destra, invece batte:
+(per esempio «Penna» o «Blu · al contorno»), poi se ne va dopo 600 ms. Una voce
+che lascia il menu aperto (Annulla, Ripeti, «Riempimento o contorno») invece batte:
 si gonfia e un piccolo bagliore si allarga dietro di lei. Se il disegno si
 chiude mentre la bolla o la pillola sono ancora in volo, spariscono con lui.
 

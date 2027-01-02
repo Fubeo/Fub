@@ -3,13 +3,17 @@
 // Prendere e posare i riquadri dalla testata (T15): scambio al centro,
 // spostamento sui quattro lati, annullamento con Esc e un riquadro solo.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Layout, PaneState } from "../../../state/layout";
+import type { PaneEdge } from "../../../state/layout-moves";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 
 const world = vi.hoisted(() => ({
   swaps: [] as [string, string][],
   moves: [] as [string, string, string][],
+  outerMoves: [] as [string, PaneEdge][],
   synced: 0,
   paneCount: 2,
+  layout: null as Layout | null,
 }));
 
 vi.mock("../../../i18n/strings", () => ({
@@ -22,24 +26,33 @@ vi.mock("../../../state/document-controller", () => ({
   },
 }));
 
-vi.mock("../../../state/layout", () => ({
+vi.mock("../../../state/layout", async (importOriginal) => ({
+  flatten: (await importOriginal<typeof import("../../../state/layout")>()).flatten,
   layout: {
     get panes() {
+      if (world.layout) return world.layout.panes;
       return world.paneCount === 1 ? { p1: {} } : { p1: {}, p2: {} };
     },
   },
 }));
 
-vi.mock("../../../state/layout-moves", () => ({
-  swapPanes: (a: string, b: string) => {
-    world.swaps.push([a, b]);
-    return true;
-  },
-  movePane: (id: string, target: string, edge: string) => {
-    world.moves.push([id, target, edge]);
-    return true;
-  },
-}));
+vi.mock("../../../state/layout-moves", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../state/layout-moves")>();
+  return {
+    swapPanes: (a: string, b: string) => {
+      world.swaps.push([a, b]);
+      return world.layout ? actual.swapPanes(a, b, world.layout) : true;
+    },
+    movePane: (id: string, target: string, edge: PaneEdge) => {
+      world.moves.push([id, target, edge]);
+      return world.layout ? actual.movePane(id, target, edge, world.layout) : true;
+    },
+    movePaneOuter: (id: string, edge: PaneEdge) => {
+      world.outerMoves.push([id, edge]);
+      return world.layout ? actual.movePaneOuter(id, edge, world.layout) : true;
+    },
+  };
+});
 
 vi.mock("../../../ui/menu", () => ({
   closeContextMenu: () => {},
@@ -98,8 +111,10 @@ beforeEach(() => {
 
   world.swaps = [];
   world.moves = [];
+  world.outerMoves = [];
   world.synced = 0;
   world.paneCount = 2;
+  world.layout = null;
   life = openLifetime();
 });
 
@@ -174,5 +189,119 @@ describe("pane-drag (T15)", () => {
     head.dispatchEvent(pointer("pointerdown", 50, 16));
     window.dispatchEvent(pointer("pointermove", 600, 300));
     expect(document.querySelector(".dz-prev")).toBeNull();
+  });
+
+  it("rilascio sulla fascia esterna con tre riquadri costruisce l'albero sull'intero lato", () => {
+    const emptyPane = (): PaneState => ({ tabs: [], active: -1, modes: {} });
+    const treeLayout: Layout = {
+      tree: {
+        k: "split",
+        dir: "row",
+        children: [
+          { k: "leaf", pane: "p1" },
+          {
+            k: "split",
+            dir: "col",
+            children: [
+              { k: "leaf", pane: "p2" },
+              { k: "leaf", pane: "p3" },
+            ],
+          },
+        ],
+      },
+      panes: { p1: emptyPane(), p2: emptyPane(), p3: emptyPane() },
+      focus: "p3",
+    };
+    world.layout = treeLayout;
+
+    const panes = document.getElementById("panes")!;
+    panes.innerHTML = `
+      <section class="pane" data-pane="p1">
+        <header class="pane-head"><span class="ph-l"><span class="ph-name">Uno</span></span><span class="ph-r"><button type="button">x</button></span></header>
+      </section>
+      <section class="pane" data-pane="p2">
+        <header class="pane-head"><span class="ph-l"><span class="ph-name">Due</span></span><span class="ph-r"><button type="button">x</button></span></header>
+      </section>
+      <section class="pane" data-pane="p3">
+        <header class="pane-head"><span class="ph-l"><span class="ph-name">Tre</span></span><span class="ph-r"><button type="button">x</button></span></header>
+      </section>`;
+    const p1 = panes.querySelector<HTMLElement>('[data-pane="p1"]')!;
+    const p2 = panes.querySelector<HTMLElement>('[data-pane="p2"]')!;
+    const p3 = panes.querySelector<HTMLElement>('[data-pane="p3"]')!;
+    p1.getBoundingClientRect = () => box(0, 0, 400, 600);
+    p2.getBoundingClientRect = () => box(400, 0, 400, 300);
+    p3.getBoundingClientRect = () => box(400, 300, 400, 300);
+    p1.querySelector<HTMLElement>(".pane-head")!.getBoundingClientRect = () => box(0, 0, 400, 32);
+    p2.querySelector<HTMLElement>(".pane-head")!.getBoundingClientRect = () => box(400, 0, 400, 32);
+    p3.querySelector<HTMLElement>(".pane-head")!.getBoundingClientRect = () => box(400, 300, 400, 32);
+
+    mountPaneDrag(life);
+    const head3 = p3.querySelector<HTMLElement>(".pane-head")!;
+    head3.dispatchEvent(pointer("pointerdown", 450, 316));
+    // Entro la fascia esterna in basso (DZ_OUT = 18 px) e fuori da p3.
+    window.dispatchEvent(pointer("pointermove", 200, 590));
+    window.dispatchEvent(pointer("pointerup", 200, 590));
+
+    expect(world.outerMoves).toEqual([["p3", "bottom"]]);
+    expect(world.moves).toEqual([]);
+    expect(world.synced).toBe(1);
+    expect(treeLayout.tree).toEqual({
+      k: "split",
+      dir: "col",
+      children: [
+        {
+          k: "split",
+          dir: "row",
+          children: [
+            { k: "leaf", pane: "p1" },
+            { k: "leaf", pane: "p2" },
+          ],
+        },
+        { k: "leaf", pane: "p3" },
+      ],
+    });
+    expect(treeLayout.focus).toBe("p3");
+  });
+
+  it("un secondo trascinamento chiude quello rimasto aperto e lascia una sola anteprima", () => {
+    mountPaneDrag(life);
+    const head1 = document.querySelector<HTMLElement>('[data-pane="p1"] .pane-head')!;
+    const head2 = document.querySelector<HTMLElement>('[data-pane="p2"] .pane-head')!;
+
+    // Primo trascinamento avviato oltre 5 px ma senza rilascio.
+    head1.dispatchEvent(pointer("pointerdown", 50, 16));
+    window.dispatchEvent(pointer("pointermove", 600, 300));
+    expect(document.querySelectorAll(".dz-tag")).toHaveLength(1);
+    expect(document.querySelectorAll(".dz-prev")).toHaveLength(1);
+
+    // Secondo trascinamento su un'altra testata.
+    head2.dispatchEvent(pointer("pointerdown", 450, 16));
+    window.dispatchEvent(pointer("pointermove", 200, 300));
+    expect(document.querySelectorAll(".dz-tag")).toHaveLength(1);
+    expect(document.querySelectorAll(".dz-prev")).toHaveLength(1);
+
+    window.dispatchEvent(pointer("pointerup", 200, 300));
+    expect(document.querySelectorAll(".dz-tag")).toHaveLength(0);
+    expect(document.querySelectorAll(".dz-prev")).toHaveLength(0);
+    expect(world.swaps).toEqual([["p2", "p1"]]);
+  });
+
+  it("il blur della finestra durante il trascinamento pulisce lo stato e non cambia il layout", () => {
+    mountPaneDrag(life);
+    const head = document.querySelector<HTMLElement>('[data-pane="p1"] .pane-head')!;
+    head.dispatchEvent(pointer("pointerdown", 50, 16));
+    window.dispatchEvent(pointer("pointermove", 600, 300));
+    expect(document.querySelector(".dz-tag")).not.toBeNull();
+
+    window.dispatchEvent(new Event("blur"));
+    expect(document.querySelector(".dz-tag")).toBeNull();
+    expect(document.querySelector(".dz-prev")).toBeNull();
+    expect(document.getElementById("app")!.hasAttribute("data-dragging")).toBe(false);
+
+    window.dispatchEvent(pointer("pointerup", 600, 300));
+    expect(world.swaps).toEqual([]);
+    expect(world.moves).toEqual([]);
+    expect(world.outerMoves).toEqual([]);
+    expect(world.synced).toBe(0);
   });
 });

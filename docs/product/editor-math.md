@@ -87,7 +87,12 @@ citazione o un elenco resta sorgente: «Modifica la formula» ne sceglie il TeX.
   matrici». Spazio esce dal pezzo in cui si scrive.
 - Un comando scritto per nome (`\frac`, `\alpha`) entra quando è finito, con
   spazio, Tab o Invio; Esc lo toglie. Anche dentro uno spazio vuoto
-  (`\frac{\ln x}{2}`).
+  (`\frac{\ln x}{2}`). Quelli che vogliono altro per dire quale sono si
+  scrivono per intero, e in nota va ciò che si è scritto: l'alfabeto
+  (`\mathbb{Z}`), il delimitatore (`\left[`, `\right|`), il grado
+  (`\sqrt[3]{x}`), l'ambiente con le sue colonne (`\begin{array}{cc}`).
+  Incollare mentre un nome che Fub non conosce è a metà non scrive niente, e
+  la riga di stato dice quale nome.
 - Il LaTeX scritto a mano regge: dopo una `{` battuta, che non si scrive,
   l'esponente o il pedice aperto col suo tasto prende un segno solo (`L_t}`
   chiude il numeratore); senza graffa, `+`, `-`, `=`, `<`, `>`, `,` e lo
@@ -100,6 +105,10 @@ citazione o un elenco resta sorgente: «Modifica la formula» ne sceglie il TeX.
   escono. Tolto tutto, sparisce anche `$…$`; scrivere lo rimette.
 - Ctrl Z e Ctrl Y tornano indietro dentro la formula; Invio ed Esc escono. Da
   un blocco in fondo alla nota si esce su una riga nuova.
+- Un blocco su più righe a filo di altro testo per il Markdown è testo di quel
+  paragrafo, e la Live non lo disegna: «Formula a blocco» nasce con le righe vuote che mancano, e
+  nella Live la prima lettera scritta sulla riga accanto a un blocco ci mette
+  in mezzo una riga vuota (`math-apart.ts`). Un `^id` resta a filo.
 - Il lettore di schermo sente dove sta il cursore («numeratore», «esponente di
   x», «fine della formula»), una volta per posto.
 
@@ -216,7 +225,7 @@ avviso lo spiega.
 
 | Si scrive | Diventa |
 | --- | --- |
-| `a/`, `(a+b)/` | una frazione col numeratore (`\frac{a}{}`), il cursore al denominatore; con uno spazio prima della barra (`a / b`) la barra resta una barra |
+| `a/`, `(a+b)/` | una frazione col numeratore (`\frac{a}{}`), il cursore al denominatore; il numeratore è il pezzo intero, coi suoi esponenti e la sua funzione (`(a+b)^2/`, `f(x)/`); con uno spazio prima della barra (`a / b`) la barra resta una barra |
 | `^`, `_` | l'esponente e il pedice (nella formula che si tocca); `x^10` diventa `x^{10}` |
 | `*` | il punto del prodotto `\cdot` (nella formula che si tocca) |
 | `(`, `[` | la coppia di parentesi, col cursore in mezzo; `)` scavalca quella chiusa, Backspace fra due vuote le toglie |
@@ -269,7 +278,9 @@ vede la sorgente col cursore dentro.
 ## Gli errori
 
 Nella formula che si tocca il TeX resta sempre leggibile: gli errori nascono
-nel campo del LaTeX, e in una formula già rotta nel file. Mentre si scrive non
+nel campo del LaTeX, e in una formula già rotta nel file. Una `\` da sola in
+fondo, di un comando appena cominciato, resta nel campo e non entra nella
+nota: proteggerebbe il dollaro di chiusura. Mentre si scrive non
 lampeggia niente: l'ultima resa buona resta com'è. Dopo 450 ms dall'ultimo
 tasto la resa si attenua e sotto il campo compare una frase in chiaro, nella
 lingua dell'interfaccia; una formula rotta nel file la mostra subito, perché
@@ -316,8 +327,9 @@ parole.
   delimitatori. Nella nota, dentro una formula, lo stesso; fuori, le formule
   `\( \)` e `\[ \]` di un assistente diventano `$…$` e `$$…$$`, il testo
   intorno resta com'era. Il codice (in riga e nei recinti) non si tocca, e un
-  testo con dollari che non sono formule (`costa $5 e $6`) entra com'è. Le
-  regole stanno in `math/paste.ts`.
+  testo con dollari che non sono formule (`costa $5 e $6`) entra com'è. Con
+  più cursori ognuno segue il suo posto; tante righe quanti cursori vanno una
+  a testa, se nessuna formula ne prende più di una. Le regole stanno in `math/paste.ts`.
 - **Il tasto destro.** Su una formula, in Live, il menu ha in testa «Formula»
   col suo TeX, e poi, come nel prototipo: «Modifica la formula» (apre il
   riquadro o il blocco), «Copia il LaTeX» (il TeX come testo, con l'avviso
@@ -335,15 +347,19 @@ parole.
   riga» la rimette fra `$`, con gli a capo diventati spazi. Lo stesso fanno
   «In riga» e «A blocco» nella riga «Posto» dei tre puntini. Solo in un
   paragrafo semplice: in un elenco, una citazione o una tabella il posto non
-  cambia; un blocco con un commento `%` non va su una riga sola. Le regole
+  cambia, e nemmeno dentro un grassetto, un corsivo o un link, che si
+  romperebbe; un blocco con un commento `%` non va su una riga sola. Se la frase
+  dopo comincia con un segno che a inizio riga farebbe un elenco o una citazione
+  (`- cioè`), una `\` lo tiene com'è. Le regole
   stanno in `math/place.ts`.
 
 ## Invio in una formula a blocco
 
 In un blocco, Invio va a capo e allinea gli uguali: la prima volta la formula
-entra in un `\begin{aligned}…\end{aligned}`, col primo `=` fuori dalle graffe
-che diventa `&=`, e sotto una riga nuova che comincia con `&=`; poi ogni Invio
-aggiunge una riga dopo quella del cursore, senza spezzare un pezzo a metà. La
+entra in un `\begin{aligned}…\end{aligned}`, col primo `=` fuori da ogni pezzo
+(graffe, parentesi alte, matrici) che diventa `&=`, e sotto una riga nuova che
+comincia con `&=`; poi ogni Invio spezza la riga dov'è il cursore, o ne
+aggiunge una dopo se il cursore sta dentro un pezzo, che resta intero. La
 prima volta un avviso lo spiega. Ctrl Invio o Esc finiscono. In una formula in
 riga Invio finisce, come prima; dentro una matrice passa alla riga dopo (vedi
 «Le matrici»). La regola sta in `math/align.ts`.
@@ -356,7 +372,7 @@ Le macro di tutte le formule del vault stanno in una nota normale,
 Si leggono la prima volta che serve KaTeX e di nuovo quando la nota cambia o
 si apre un altro vault; valgono come premessa di ogni formula, in lettura e
 mentre si scrive. Fub non scrive mai la nota. Una formula che dichiara da sé
-un nome della premessa usa il suo. Una macro che non si legge o che chiama sé stessa senza fine si
+un nome della premessa usa il suo, e con `\renewcommand` può ridirlo. Una macro che non si legge o che chiama sé stessa senza fine si
 salta e un avviso lo dice, una volta per testo, con la riga; le altre restano.
 Una nota che non c'è non dice niente; una che non si legge si ignora e lo si
 dice. Il codice sta in `math/macros.ts`, caricato a parte.

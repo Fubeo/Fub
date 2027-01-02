@@ -676,6 +676,43 @@ impl VersionStore {
         Ok(Some(version))
     }
 
+    /// Mette al sicuro `bytes` come versione di `id` e rende l'istante che li
+    /// ridà. Lo chiama chi sta per sovrascriverli.
+    ///
+    /// È [`VersionStore::snapshot`] con una promessa in più: la versione c'è e
+    /// si rilegge uguale. Il dedup di `snapshot` si fida dell'impronta scritta
+    /// nell'indice, e un contenuto sparito dal disco da fuori passerebbe per
+    /// salvato: qui si rilegge, e se manca o non torna si riscrive.
+    pub(super) fn preserve(
+        &self,
+        id: &DocId,
+        bytes: &[u8],
+        host: &mut dyn HostApi,
+    ) -> Result<u64, PluginError> {
+        self.snapshot(id, bytes, host)?;
+        let inner = self.inner.lock().expect("mutex");
+        let head = inner
+            .docs
+            .get(id.as_str())
+            .and_then(DocVersions::head_ref)
+            .map(|version| version.ts)
+            .ok_or_else(|| {
+                PluginError::NotFound(Text::message(
+                    NO_VERSIONS,
+                    vec![Arg::text(DOC, id.as_str())],
+                ))
+            })?;
+        let (path, version) = inner.path(id, head)?;
+        if !matches!(host.data_read(&path), Ok(Some(kept)) if kept == bytes) {
+            // Rara e non impossibile: un'altra scrittura ha spostato la testa.
+            if version.size != bytes.len() as u64 || version.hash != Fnv1a::hash(bytes) {
+                return Err(changed_meanwhile(id));
+            }
+            host.data_write(&path, bytes)?;
+        }
+        Ok(head)
+    }
+
     /// Migra le versioni sul nuovo path: l'identità di un documento **è** il
     /// suo path, e un rename la sposta senza spezzare la storia.
     ///
@@ -689,6 +726,13 @@ impl VersionStore {
         let inner = self.inner.lock().expect("mutex");
         let versions = inner.docs.values().map(|doc| doc.versions.len()).sum();
         (inner.docs.len(), versions)
+    }
+
+    /// Le cartelle che nessun documento nomina e i testi che tengono ancora:
+    /// non si leggono dal pannello, ma [`VersionStore::clear`] li toglie.
+    pub fn strays(&self, host: &dyn ReadApi) -> Result<(usize, usize), PluginError> {
+        let inner = self.inner.lock().expect("mutex");
+        Ok(strays_in(&host.data_list("")?, &inner.docs))
     }
 
     /// **Conserva un testo** nella cronologia di `id`, con una nota che dice
@@ -772,14 +816,17 @@ impl VersionStore {
     ///    intere le altre: la cronologia è svuotata a metà, mai mescolata;
     /// 3. l'indice torna, con ciò che resta;
     /// 4. solo allora i contenuti se ne vanno, compresi gli orfani che nessun
-    ///    indice nominava più. Una cartella senza `meta.json` non è di nessuno,
-    ///    e toglierne i blob non rompe nessuna lettura.
+    ///    indice nominava più e le cartelle col `meta.json` mancante o
+    ///    illeggibile ([`VersionStore::strays`]). Non sono di nessuno, e
+    ///    toglierne i blob non rompe nessuna lettura.
     ///
     /// Il prestito attraversa il disco per tutto il giro, per la ragione di
     /// [`Inner::apply`]: un salvataggio che entrasse in mezzo scriverebbe il suo
     /// indice sopra quello che si sta svuotando.
     pub fn clear(&self, host: &mut dyn HostApi) -> Result<(usize, usize), PluginError> {
         let mut inner = self.inner.lock().expect("mutex");
+        let stored = host.data_list("")?;
+        let (stray_notes, stray_versions) = strays_in(&stored, &inner.docs);
         host.data_remove(INDEX_FILE)?;
         let mut released: Vec<String> = Vec::new();
         let mut failure = None;
@@ -792,28 +839,18 @@ impl VersionStore {
             }
             released.push(key.clone());
         }
-        let mut dirs: Vec<String> = Vec::new();
-        let mut versions = 0;
+        let mut versions = stray_versions;
         for key in &released {
             if let Some(doc) = inner.docs.remove(key) {
                 versions += doc.versions.len();
-                if !doc.dir.is_empty() {
-                    dirs.push(doc.dir);
-                }
             }
         }
+        let notes = released.len() + stray_notes;
         // Se l'indice non torna, resta assente: chi legge ricostruisce dalle
         // cartelle che dicono ancora di chi sono, cioè da ciò che resta. Per
         // questo i contenuti liberati si tolgono comunque.
         let index = write_index(&inner.docs, inner.registered, host);
-        for dir in &dirs {
-            match host.data_list(dir) {
-                Ok(paths) => sweep(&paths, host),
-                Err(and) => {
-                    tracing::warn!(target: "fub.versioning", "{dir} non si elenca, i suoi contenuti restano: {and}");
-                }
-            }
-        }
+        sweep(&unclaimed(&stored, &inner.docs), host);
         drop(inner);
         // Anche a metà (una cartella che non si libera) la cronologia che si
         // rilegge è cambiata: il pannello non deve restare sulla lista di prima.
@@ -824,20 +861,41 @@ impl VersionStore {
             target: "fub.versioning",
             "cronologia svuotata:{versions} version{} di {} document{}",
             if versions == 1 { "e" } else { "i" },
-            released.len(),
-            if released.len() == 1 { "o" } else { "i" }
+            notes,
+            if notes == 1 { "o" } else { "i" }
         );
         if let Some(error) = failure {
             return Err(error);
         }
         index?;
-        Ok((released.len(), versions))
+        Ok((notes, versions))
     }
 
     pub fn rename(
         &self,
         from: &DocId,
         to: &DocId,
+        host: &mut dyn HostApi,
+    ) -> Result<(), PluginError> {
+        self.rename_as(from, to, None, host)
+    }
+
+    /// Sposta la storia di un documento morto sotto un altro id, e morto resta,
+    /// dallo stesso istante: è una storia che lascia libero il suo nome.
+    pub(super) fn set_aside(
+        &self,
+        from: &DocId,
+        to: &DocId,
+        host: &mut dyn HostApi,
+    ) -> Result<(), PluginError> {
+        self.rename_as(from, to, self.deleted_at(from), host)
+    }
+
+    fn rename_as(
+        &self,
+        from: &DocId,
+        to: &DocId,
+        deleted_at: Option<u64>,
         host: &mut dyn HostApi,
     ) -> Result<(), PluginError> {
         let mut inner = self.inner.lock().expect("mutex");
@@ -849,7 +907,8 @@ impl VersionStore {
         // due si uniscono in ordine di tempo: buttarne una sarebbe perdere
         // versioni senza dirlo.
         let existing = inner.docs.get(to.as_str()).cloned();
-        let relocation = relocate(&doc, from, existing.as_ref(), to, host)?;
+        let mut relocation = relocate(&doc, from, existing.as_ref(), to, host)?;
+        relocation.doc.deleted_at = deleted_at;
         // Da qui l'indice si muove, e si muove su contenuti già al loro posto.
         // Le due sole chiavi che cambiano. L'ordine dei due `insert` conta se
         // `from` e `to` coincidono — un rename di solo caso su un filesystem
@@ -886,11 +945,13 @@ impl VersionStore {
 
     /// Questo documento risulta cancellato?
     pub fn is_deleted(&self, id: &DocId) -> bool {
+        self.deleted_at(id).is_some()
+    }
+
+    /// Da quando (ms) questo documento risulta cancellato.
+    pub(super) fn deleted_at(&self, id: &DocId) -> Option<u64> {
         let inner = self.inner.lock().expect("mutex");
-        inner
-            .docs
-            .get(id.as_str())
-            .is_some_and(|d| d.deleted_at.is_some())
+        inner.docs.get(id.as_str()).and_then(|d| d.deleted_at)
     }
 
     /// Sposta la testa dell'albero di `id` sulla versione `ts` (T1).
@@ -1019,4 +1080,12 @@ pub(super) fn checked_note(note: &str) -> Result<String, PluginError> {
         )));
     }
     Ok(note.to_string())
+}
+
+/// Il testo della nota è cambiato mentre lo si metteva al sicuro.
+pub(super) fn changed_meanwhile(doc: &DocId) -> PluginError {
+    PluginError::Conflict(Text::message(
+        RESTORE_CHANGED,
+        vec![Arg::text(DOC, doc.as_str())],
+    ))
 }

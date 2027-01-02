@@ -52,7 +52,7 @@ export interface NoteCard {
   /// La copertina (`cover:`): un colore CSS si mostra com'è, ogni altro valore
   /// come la striscia di copertina del tema; vuota, nessuna copertina.
   readonly cover: string;
-  /// Quante note la citano (i suoi collegamenti entranti).
+  /// Quanti collegamenti la citano (i suoi collegamenti entranti).
   readonly links: number;
 }
 

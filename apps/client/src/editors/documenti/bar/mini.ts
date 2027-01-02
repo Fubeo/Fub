@@ -12,6 +12,7 @@ import type { DocSelection } from "../engine/protocol";
 import { animate } from "../../../moto";
 import { officeIcon, officePopNow } from "../../../kit/office-bar";
 import { readBinding } from "../../../ui/commands";
+import { onLanguage } from "../../../i18n/strings";
 import { openLifetime } from "../../../ui/lifetime";
 import { dismissTooltip } from "../../../ui/tooltip";
 import type { Disposer, DxPartContext } from "../context";
@@ -176,6 +177,8 @@ export function mountMini(ctx: DxPartContext, deps: MiniDeps): Disposer {
     if (selection === before) return;
     const s = ctx.state.get();
     const cmd = deps.source.read().cmd;
+    // Appena aperto il documento lo stato non è ancora arrivato: non è un no, e la barra lo aspetta.
+    if (cmd === null) return;
     if (!deps.editable() || !ctx.pane.focused() || s.tool !== null || s.selectedObject !== null) {
       off();
       return;
@@ -186,7 +189,7 @@ export function mountMini(ctx: DxPartContext, deps: MiniDeps): Disposer {
     }
     const first = content.querySelector<HTMLElement>(".dx-sels")?.firstElementChild;
     // Un riquadro del vassoio aperto, una scelta di soli spazi: la barra torna quando c'è di nuovo posto per lei.
-    if (!first || !cmd || cmd.blank || officePopNow() !== null || !wantedHere(root)) {
+    if (!first || cmd.blank || officePopNow() !== null || !wantedHere(root)) {
       drop();
       return;
     }
@@ -242,6 +245,12 @@ export function mountMini(ctx: DxPartContext, deps: MiniDeps): Disposer {
     if (bar) later();
   }));
   life.add(ctx.state.subscribe(later));
+  // Con un'altra lingua la barra in vista rinasce con le parole nuove.
+  life.add(onLanguage(() => {
+    if (!bar) return;
+    drop();
+    later();
+  }));
   life.add(off);
   return () => life.close();
 }

@@ -2,7 +2,7 @@ name: baseline dal runner
 
 # Quando la CI di una PR cade soltanto sul banco visivo, questo workflow
 # committa sul ramo della PR le foto che il runner ha scattato (le nuove e le
-# cambiate) e rilancia `ci.yml` a mano con `riuso_di`: la corsa nuova rifà
+# diverse, anche sotto la soglia del confronto) e rilancia `ci.yml` a mano con `riuso_di`: la corsa nuova rifà
 # soltanto il banco visivo e conta gli altri job come nella corsa caduta
 # (docs/development/testing-and-quality.md#le-baseline-dal-runner).
 #
@@ -196,7 +196,10 @@ jobs:
         if: steps.foto.outputs.agisci == 'true'
         run: |
           set -euo pipefail
-          if git show "$TESTA:.github/workflows/ci.yml" | grep -q '^      riuso_di:$'; then
+          # Prima su un file: con `pipefail`, `grep -q` chiude la pipe alla
+          # riga trovata, `git show` muore e il riuso non partirebbe mai.
+          git show "$TESTA:.github/workflows/ci.yml" > "$RUNNER_TEMP/ci-del-ramo.yml"
+          if grep -q '^      riuso_di:$' "$RUNNER_TEMP/ci-del-ramo.yml"; then
             gh workflow run ci.yml --repo "$REPO" --ref "$RAMO" -f riuso_di="$CORSA"
           else
             gh workflow run ci.yml --repo "$REPO" --ref "$RAMO"

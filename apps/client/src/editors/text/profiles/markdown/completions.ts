@@ -19,11 +19,14 @@
 // vuoto si offrono i modelli di diagramma (`diagram-templates.ts`, caricato
 // solo lì). Anche lui si riconosce su un `EditorState` (`diagramFenceContext`),
 // senza vista.
+import { shortText } from "../../../../rules/short-text";
 import {
   acceptCompletion,
   autocompletion,
   closeCompletion,
   completionStatus,
+  insertCompletionText,
+  pickedCompletion,
   selectedCompletion,
   startCompletion,
   type Completion,
@@ -36,7 +39,11 @@ import { syntaxTree } from "@codemirror/language";
 import { Prec, type EditorState, type Extension } from "@codemirror/state";
 import { keymap, type EditorView } from "@codemirror/view";
 import type { SyntaxNode } from "@lezer/common";
+import { errorText } from "../../../../host/errors";
+import { notify } from "../../../../ui/notify";
 import { isTaskLine, mentionDates } from "./dates";
+import { solidIn } from "./format-atoms";
+import { fixedLine } from "./text-parts";
 import { withLineBreaks } from "../../line-breaks";
 import { isStrictlyInsideCode } from "./parser";
 import { liveStrings } from "./strings";
@@ -46,9 +53,11 @@ import { TAG_CHARACTER } from "../../../../rules/mirrored";
 import { tagInProgress } from "../../../../rules/syntax";
 import { searchedPath } from "../../../../rules/searched-name";
 import { calloutTypeSource, codeLanguageSource, slashMenuExtension, type SlashMenuSource } from "./slash";
+import { rootLink, writableInWikilink } from "../../../media/vault-link";
 import { headingLinkText, noteTargets, pathWithoutExtension } from "./kinds";
 import type { VaultBlockPort } from "./blocks/vault-blocks";
 import { vimNormal } from "./blocks/selection";
+import { ANCHOR_CHAR, ID_AT_END, metadataEnd } from "../../../core/section-anchor";
 
 export { headingLinkText };
 
@@ -184,13 +193,14 @@ export function blockContext(before: string): (ContextMatch & { page: string }) 
   const hash = inner.indexOf("#^");
   if (hash === -1) return null;
   const query = inner.slice(hash + 2);
-  if (!/^[A-Za-z0-9-]*$/u.test(query)) return null;
+  if (!ID_TYPED.test(query)) return null;
   return { from: open + 2 + hash + 2, query, page: inner.slice(0, hash) };
 }
 
 /// Quanti caratteri del testo di un blocco accompagnano il suo id.
 const BLOCK_TEXT = 60;
-const BLOCK_ID_AT_END = /(?:^|[ \t])\^([A-Za-z0-9-]+)[ \t]*$/u;
+/// Ciò che si è scritto fin qui di un id.
+const ID_TYPED = new RegExp(`^${ANCHOR_CHAR}*$`, "u");
 const FENCE = /^ {0,3}(`{3,}|~{3,})/u;
 
 /// Gli id di blocco di una nota Markdown, nell'ordine in cui compaiono: un
@@ -201,11 +211,7 @@ export function blockIds(markdown: string): BlockOption[] {
   const found: BlockOption[] = [];
   const seen = new Set<string>();
   let fence: string | null = null;
-  let start = 0;
-  if (lines[0] === "---") {
-    const close = lines.findIndex((line, index) => index > 0 && (line === "---" || line === "..."));
-    if (close !== -1) start = close + 1;
-  }
+  const start = markdown.slice(0, metadataEnd(markdown)).split("\n").length - 1;
   let previous = "";
   for (let index = start; index < lines.length; index++) {
     const line = lines[index]!;
@@ -218,12 +224,12 @@ export function blockIds(markdown: string): BlockOption[] {
       fence = marker;
       continue;
     }
-    const match = BLOCK_ID_AT_END.exec(line);
+    const match = ID_AT_END.exec(line);
     if (match && !seen.has(match[1]!)) {
       seen.add(match[1]!);
       const own = line.slice(0, match.index).trim();
       const text = (own === "" ? previous : own).replace(/^(?:[>\s]*(?:[-*+]|\d+[.)])?\s*(?:\[.\]\s*)?)/u, "");
-      found.push({ id: match[1]!, text: text.length > BLOCK_TEXT ? `${text.slice(0, BLOCK_TEXT - 1)}…` : text });
+      found.push({ id: match[1]!, text: shortText(text, BLOCK_TEXT) });
     }
     if (line.trim() !== "") previous = line.trim();
   }
@@ -253,11 +259,30 @@ export function tagContext(before: string): ContextMatch | null {
   return m && { from: m.from, query: m.query };
 }
 
-/// Il testo da inserire completando una nota: il nome (o il path, per gli
-/// omonimi) più il `]]` di chiusura — ma SOLO se non è già lì subito dopo il
-/// cursore, altrimenti si raddoppierebbe.
-export function wikilinkInsertText(name: string, textAfterCursor: string): string {
-  return textAfterCursor.startsWith("]]") ? name : `${name}]]`;
+/// Come una scelta scrive `text` nel link: in uno aperto lo chiude; in uno già
+/// chiuso il cursore passa oltre il suo `]]`, o ciò che si scrive dopo
+/// finirebbe nel link. Con più cursori scrive in ognuno, e restano lì.
+function linkApply(text: string, closed: boolean): Completion["apply"] {
+  if (!closed) return `${text}]]`;
+  return (view, completion, from, to) => {
+    if (view.state.selection.ranges.length === 1) closeLinkAt(view, from, to, text, completion);
+    else view.dispatch({ ...insertCompletionText(view.state, text, from, to), annotations: pickedCompletion.of(completion) });
+  };
+}
+
+/// Come `linkApply` per la nota `doc`, al titolo `heading` se c'è: un nome che
+/// un wikilink non regge si scrive con un link Markdown.
+function noteApply(target: string, doc: string, heading: string, closed: boolean): Completion["apply"] {
+  if (writableInWikilink(target)) return linkApply(heading === "" ? target : `${target}#${heading}`, closed);
+  return (view, completion, from, to) => {
+    const change = markdownLinkChange(view.state, from, to, doc, heading, heading || pageName(doc));
+    view.dispatch({
+      changes: change,
+      selection: { anchor: change.from + change.insert.length },
+      annotations: pickedCompletion.of(completion),
+      userEvent: "input.complete",
+    });
+  };
 }
 
 /// Le opzioni per il completamento wikilink. `label` = nome pagina, `detail` =
@@ -286,7 +311,7 @@ export function noteCompletions(
   return noteTargets(docs, preservePath).map((note) => ({
     label: note.label,
     detail: note.detail,
-    apply: wikilinkInsertText(note.target, alreadyClosed ? "]]" : ""),
+    apply: noteApply(note.target, note.detail, "", alreadyClosed),
     type: "text",
   }));
 }
@@ -315,14 +340,20 @@ export function wikilinkSource(
     const before = ctx.state.doc.sliceString(line.from, ctx.pos);
     const match = wikilinkContext(before);
     if (!match) return null;
-    // Dopo `#` si scrive un titolo, non il nome della nota: lo completano le
-    // sorgenti dei titoli.
-    if (headingContext(before) || vaultHeadingContext(before) || blockContext(before) || vaultBlockContext(before)) return null;
-    const cursorOffset = ctx.pos - line.from;
-    const afterCursor = line.text.slice(cursorOffset);
-    const suffix = afterCursor.search(/(?:[|#]|\]\])/);
-    const to = suffix === -1 ? line.to : ctx.pos + suffix;
-    const after = line.text.slice(to - line.from);
+    // Dopo `#` si scrive un titolo e dopo `|` l'alias, non il nome della nota:
+    // una nota scelta qui li cancellerebbe. I titoli e i blocchi li completano
+    // le loro sorgenti.
+    const typed = before.slice(match.from);
+    if (/[|#]/.test(typed) || vaultBlockContext(before)) {
+      // Il `#` può anche far parte del nome, come in «C #»: restano le note che
+      // si chiamano proprio come si sta scrivendo.
+      if (!/^[^|#]+#/.test(typed) || typed.includes("|")) return null;
+      const named = (await searchNotes(typed)).filter((doc) => pageName(doc).toLowerCase().startsWith(typed.toLowerCase()));
+      if (named.length === 0) return null;
+      const { to, closed } = fieldEnd(ctx);
+      return { from: line.from + match.from, to, options: noteCompletions(named, closed, false), filter: false };
+    }
+    const { to, closed } = fieldEnd(ctx);
     const docs = await searchNotes(match.query);
     return {
       from: line.from + match.from,
@@ -333,7 +364,7 @@ export function wikilinkSource(
       options: [
         ...noteCompletions(
           docs,
-          after.startsWith("]]") || after.startsWith("|") || after.startsWith("#"),
+          closed,
           match.query.includes("/"),
         ),
         ...newNoteCompletion(docs, match.query, createNote),
@@ -363,7 +394,7 @@ export function wikilinkSource(
 /// il link chiuso, col cursore dopo `]]`, e crea la nota, come «Nuova
 /// persona» di `@`. Il nome passa da `searchedPath`, la regola del lanciatore:
 /// una barra è una cartella, e ciò che non può essere un path non si offre.
-/// Una creazione che non riesce lascia il link, che non si risolve.
+/// Una creazione che non riesce lo dice, e lascia il link, che non si risolve.
 export function newNoteCompletion(
   docs: readonly string[],
   query: string,
@@ -378,23 +409,40 @@ export function newNoteCompletion(
     displayLabel: liveStrings.t("link.create", { name }),
     detail: liveStrings.t(name.includes("/") ? "link.create.path" : "link.create.detail"),
     type: "text",
-    apply: (view, _completion, from, to) => {
-      closeLinkAt(view, from, to, name);
-      void create?.(name).catch(() => null);
+    apply: (view, completion, from, to) => {
+      closeLinkAt(view, from, to, name, completion);
+      void create?.(name).catch((error: unknown) => notCreated(name, error));
     },
   }];
 }
 
+function notCreated(name: string, error: unknown): void {
+  notify(liveStrings.t("link.create.failed", { name, reason: errorText(error) }), "guasto");
+}
+
 /// Scrive `text` fra `from` e `to` e chiude il link: il cursore va dopo il
-/// `]]` che c'è già subito dopo, o dopo quello che scrive.
-function closeLinkAt(view: EditorView, from: number, to: number, text: string): void {
-  const closed = view.state.doc.sliceString(to, to + 2) === "]]";
-  const insert = closed ? text : `${text}]]`;
+/// `]]` che c'è già più avanti, con l'alias in mezzo, o dopo quello che scrive.
+function closeLinkAt(view: EditorView, from: number, to: number, text: string, picked?: Completion): void {
+  const close = linkClose(view.state.doc.sliceString(to, view.state.doc.lineAt(to).to));
   view.dispatch({
-    changes: { from, to, insert },
-    selection: { anchor: from + text.length + 2 },
+    changes: { from, to, insert: close === null ? `${text}]]` : text },
+    selection: { anchor: from + text.length + (close ?? 0) + 2 },
+    ...(picked ? { annotations: pickedCompletion.of(picked) } : {}),
     userEvent: "input.complete",
   });
+}
+
+/// La modifica che mette un link Markdown a `doc` al posto di tutto il `[[…`
+/// attorno al campo `from`-`to`, per un nome che un wikilink non regge (`C #`):
+/// restano l'alias che c'era già e, se non se ne sceglie un altro, il titolo.
+export function markdownLinkChange(state: EditorState, from: number, to: number, doc: string, fragment: string, label: string): { from: number; to: number; insert: string } {
+  const close = linkClose(state.doc.sliceString(to, state.doc.lineAt(to).to));
+  const rest = /^(?:#([^|]*?))?(?:\\?\|(.*))?$/.exec(close === null ? "" : state.doc.sliceString(to, to + close));
+  return {
+    from: from - 2,
+    to: close === null ? to : to + close + 2,
+    insert: rootLink(doc, rest?.[2] || label, fragment || (rest?.[1] ?? "")),
+  };
 }
 
 /// Invio dentro un `[[…` aperto non va mai a capo: un a capo spezzerebbe il
@@ -411,30 +459,42 @@ export function enterInOpenLink(view: EditorView): boolean {
   const line = state.doc.lineAt(range.head);
   const before = state.doc.sliceString(line.from, range.head);
   const match = wikilinkContext(before);
-  if (!match) return false;
+  if (!match || inFormula(state, range.head)) return false;
   if (completionStatus(state) === "active" && acceptCompletion(view)) return true;
   if (completionStatus(state) !== null) closeCompletion(view);
   if (before.slice(match.from).trim() === "") {
     startCompletion(view);
     return true;
   }
-  const rest = state.doc.sliceString(range.head, line.to);
-  const close = rest.indexOf("]]");
-  const reaches = close >= 0 && !rest.slice(0, close).includes("[[");
-  if (reaches) view.dispatch({ selection: { anchor: range.head + close + 2 }, userEvent: "select" });
+  const close = linkClose(state.doc.sliceString(range.head, line.to));
+  if (close !== null) view.dispatch({ selection: { anchor: range.head + close + 2 }, userEvent: "select" });
   else closeLinkAt(view, range.head, range.head, "");
   return true;
 }
 
+/// In una formula `[[` sono due parentesi.
+function inFormula(state: EditorState, pos: number): boolean {
+  if (fixedLine(state.doc, state.doc.lineAt(pos), syntaxTree(state))?.kind === "math") return true;
+  return solidIn(state, pos, pos).some(({ from, to }) => from < pos && pos < to && state.doc.sliceString(from, from + 1) === "$");
+}
+
+/// Dove si chiude, in `rest`, il link che il cursore ha aperto prima; `null` se
+/// non si chiude: il `]]` di un altro link più avanti non è il suo.
+export function linkClose(rest: string): number | null {
+  const close = rest.indexOf("]]");
+  return close < 0 || rest.slice(0, close).includes("[[") ? null : close;
+}
+
 /// Fin dove arriva il campo che si completa: fino a `|`, `#` o `]]` dopo il
-/// cursore, o alla fine della riga. `closed` dice se il link è già chiuso.
+/// cursore; in una cella di tabella la barra è `\|`, e il campo finisce prima
+/// della `\`, che senza la sua barra aprirebbe un'altra cella. Un link che non
+/// si chiude finisce al cursore: ciò che segue è testo della nota, e la scelta
+/// non lo tocca. `closed` dice se il link è già chiuso.
 function fieldEnd(ctx: CompletionContext): { to: number; closed: boolean } {
   const line = ctx.state.doc.lineAt(ctx.pos);
-  const afterCursor = line.text.slice(ctx.pos - line.from);
-  const suffix = afterCursor.search(/(?:[|#]|\]\])/);
-  const to = suffix === -1 ? line.to : ctx.pos + suffix;
-  const after = line.text.slice(to - line.from);
-  return { to, closed: after.startsWith("]]") || after.startsWith("|") };
+  const after = line.text.slice(ctx.pos - line.from);
+  const closed = linkClose(after) !== null;
+  return { to: closed ? ctx.pos + after.search(/\\?\||#|\]\]/) : ctx.pos, closed };
 }
 
 /// La sorgente dei titoli di una nota, dopo `[[Nota#` o `[[#`.
@@ -451,7 +511,7 @@ export function headingSource(headingsOf: NonNullable<CompletionSources["heading
       to,
       options: headings.map((heading) => {
         const text = headingLinkText(heading.text);
-        return { label: text, detail: `H${heading.level}`, apply: closed ? text : `${text}]]`, type: "text" };
+        return { label: text, detail: `H${heading.level}`, apply: linkApply(text, closed), type: "text" };
       }),
       // Qui i titoli sono pochi e tutti in mano: il filtro può farlo
       // CodeMirror mentre si scrive, senza un altro giro.
@@ -475,10 +535,10 @@ export function blockSource(blocksOf: NonNullable<CompletionSources["blocksOf"]>
       options: blocks.map((block) => ({
         label: block.id,
         detail: block.text,
-        apply: closed ? block.id : `${block.id}]]`,
+        apply: linkApply(block.id, closed),
         type: "text",
       })),
-      validFor: /^[A-Za-z0-9-]*$/u,
+      validFor: ID_TYPED,
     };
   };
 }
@@ -493,19 +553,14 @@ export function vaultHeadingSource(searchHeadings: NonNullable<CompletionSources
     if (!match) return null;
     const { to, closed } = fieldEnd(ctx);
     const headings = match.query.trim() === "" ? [] : await searchHeadings(match.query);
-    const docsByName = new Map<string, Set<string>>();
-    for (const heading of headings) {
-      const key = resolutionKey(pageName(heading.doc));
-      docsByName.set(key, (docsByName.get(key) ?? new Set()).add(heading.doc));
-    }
+    const docs = [...new Set(headings.map((heading) => heading.doc))];
+    const names = new Map(noteTargets(docs).map(({ target }, index) => [docs[index]!, target]));
     return {
       from: line.from + match.from,
       to,
       options: headings.map((heading) => {
-        const name = pageName(heading.doc);
-        const ambiguous = (docsByName.get(resolutionKey(name))?.size ?? 0) > 1;
-        const target = `${ambiguous ? pathWithoutExtension(heading.doc) : name}#${headingLinkText(heading.text)}`;
-        return { label: headingLinkText(heading.text), detail: heading.doc, apply: closed ? target : `${target}]]`, type: "text" };
+        const text = headingLinkText(heading.text);
+        return { label: text, detail: heading.doc, apply: noteApply(names.get(heading.doc)!, heading.doc, text, closed), type: "text" };
       }),
       // Come per le note: l'ordine è di chi cerca, e si ricerca a ogni battuta.
       filter: false,
@@ -655,7 +710,10 @@ export function tagSource(listTags: CompletionSources["listTags"]): CompletionSo
   return async (ctx: CompletionContext): Promise<CompletionResult | null> => {
     if (isStrictlyInsideCode(ctx.state, ctx.pos)) return null;
     const line = ctx.state.doc.lineAt(ctx.pos);
-    const match = tagContext(ctx.state.doc.sliceString(line.from, ctx.pos));
+    const before = ctx.state.doc.sliceString(line.from, ctx.pos);
+    // In un link aperto il `#` comincia un titolo, o fa parte del nome.
+    if (wikilinkContext(before)) return null;
+    const match = tagContext(before);
     if (!match) return null;
     const tags = await listTags();
     return {
@@ -858,7 +916,7 @@ export function personName(query: string): string {
 /// Il wikilink a una persona: il path senza estensione, così resta univoco,
 /// e il nome come testo, così si legge il nome e non la cartella.
 export function personLink(path: string, name: string): string {
-  return `[[${path}|${name}]]`;
+  return writableInWikilink(path) ? `[[${path}|${name}]]` : rootLink(`${path}.md`, name);
 }
 
 /// I gruppi di `@`, nell'ordine del prototipo (`openAt`): le persone, le
@@ -873,6 +931,12 @@ function sectionRank(option: Completion): number {
   return typeof section === "object" && typeof section.rank === "number" ? section.rank : 0;
 }
 
+/// Dopo la prima, le parole di un nome nuovo cominciano maiuscole: «Mario
+/// Rossi». In «@Mario ieri» la frase è andata avanti, e Invio va a capo.
+function namesOnly(name: string): boolean {
+  return !/ (?!\p{Lu})\S*$/u.test(name);
+}
+
 /// Le opzioni di `@` per le persone: quelle trovate, nell'ordine dell'indice,
 /// e nel gruppo «Nuova» «Nuova persona» se nessuna si chiama come ciò che si
 /// è scritto.
@@ -884,7 +948,7 @@ export function personCompletions(docs: readonly string[], query: string, people
   });
   const name = personName(query);
   const folder = people.folder();
-  if (name && folder && !docs.some((doc) => resolutionKey(pageName(doc)) === resolutionKey(name))) {
+  if (name && folder && namesOnly(name) && !docs.some((doc) => resolutionKey(pageName(doc)) === resolutionKey(name))) {
     options.push({
       label: `@${name}`,
       displayLabel: liveStrings.t("mention.new_person", { name }),
@@ -893,7 +957,7 @@ export function personCompletions(docs: readonly string[], query: string, people
       apply: (view, _completion, from, to) => {
         const insert = personLink(`${folder}/${name}`, name);
         view.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length }, userEvent: "input.complete" });
-        void people.create(name).catch(() => {});
+        void people.create(name).catch((error: unknown) => notCreated(name, error));
       },
     });
   }

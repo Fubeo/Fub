@@ -196,12 +196,17 @@ impl HostCommands for MemoryHost {
     /// Il doppio non ha un registro dei comandi: comporre comandi si prova
     /// contro il kernel, che è l'unico ad averlo. Rispondere `unknown-command`
     /// è la stessa risposta che darebbe l'host vero per un id inesistente, e
-    /// non è un finto successo.
+    /// non è un finto successo. Che cosa è stato chiesto lo dice
+    /// [`MemoryHost::commands_asked`].
     fn run_command(
         &mut self,
         command: &str,
-        _args: serde_json::Value,
+        args: serde_json::Value,
     ) -> Result<CommandOutcome, PluginError> {
+        self.commands_asked
+            .lock()
+            .unwrap()
+            .push((command.to_string(), args));
         Err(PluginError::UnknownCommand(command.into()))
     }
 

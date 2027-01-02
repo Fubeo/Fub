@@ -369,9 +369,11 @@ export class StrokeGuide {
       } else {
         const c = centerOf(shape);
         const before = Math.hypot(from[0] - c[0], from[1] - c[1]);
-        if (before > 0) {
+        const now = Math.hypot(end[0] - c[0], end[1] - c[1]);
+        // La punta sul centro non dice né misura né giro: la forma resta com'era.
+        if (before > 0 && now > 0) {
           const turn = ((Math.atan2(end[1] - c[1], end[0] - c[0]) - Math.atan2(from[1] - c[1], from[0] - c[0])) * 180) / Math.PI;
-          shape = similar(shape, c, Math.hypot(end[0] - c[0], end[1] - c[1]) / before, turn);
+          shape = similar(shape, c, now / before, turn) ?? shape;
         }
       }
     }

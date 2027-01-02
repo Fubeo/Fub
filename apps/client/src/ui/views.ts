@@ -45,7 +45,7 @@ import { activatable, stableIdentifier, trapFocus } from "./a11y";
 import { applyIntent } from "./intents";
 import { mountTree, patchTree, unmountTree } from "./node";
 import { onEvent } from "../state/kernel";
-import { expectDocumentWrite, flushPendingSave } from "../state/document-session";
+import { flushPendingSave } from "../state/document-session";
 import { openVaultRoot, vaultArg } from "../state/store";
 import { refreshPanel, registerPanel, unregisterPanel } from "./panel-host";
 import { notify } from "./notify";
@@ -171,26 +171,6 @@ interface Mounted {
 /// stesso pannello, anche quando il contenitore DOM viene riutilizzato.
 let mountedEpoch = 0;
 const mounted = new Map<string, Mounted>();
-
-/// Quanto resta l'annuncio di una scrittura dopo la risposta di un'azione di
-/// view. L'evento della scrittura parte mentre il comando scrive, prima della
-/// risposta, ma attraversa un altro canale: questa è l'attesa per lui. Oltre,
-/// l'annuncio si ritira, perché l'azione forse non ha scritto niente (un
-/// filtro, un'apertura) e un annuncio rimasto zittirebbe un cambio vero.
-/// Uguale all'attesa di «Annulla» della Base (`editors/base/surface.ts`).
-const VIEW_WRITE_GRACE_MS = 1500;
-
-/// Annuncia alla sessione della nota a fuoco che un'azione di view sta per
-/// riscriverla (`expectDocumentWrite`), e torna come ritirare l'annuncio.
-/// La nota a fuoco è quella che l'ispettore segue: le sue view scrivono lì.
-/// Il ritiro accorcia la scadenza dell'annuncio a `VIEW_WRITE_GRACE_MS`: la
-/// scadenza la tiene la sessione, e qui non resta nessun timer da spegnere.
-function announceViewWrite(): () => void {
-  const doc = activeDoc();
-  if (doc === null) return () => {};
-  const withdraw = expectDocumentWrite(doc);
-  return () => withdraw(VIEW_WRITE_GRACE_MS);
-}
 
 // # Le righe che nominano un posto di un documento
 //
@@ -964,36 +944,21 @@ function draw(id: string, mountedView: Mounted, tree: UiNode): void {
     // toglie l'unico caso in cui la corsa la perdeva sempre lo stesso.
     await flushPendingSave();
     if (!isAuthoritative()) return;
-    // **La scrittura si annuncia.** Un'azione di view che riscrive la nota
-    // aperta — una proprietà cambiata dall'ispettore, una versione ripristinata
-    // — è un gesto di chi la guarda, non un cambio da fuori: senza annuncio la
-    // sessione la diceva con «è cambiato su disco ed è stato ricaricato»
-    // (IMP-109). Annunciata prima, perché l'evento parte mentre il comando
-    // scrive; ritirata poco dopo la risposta, perché qui non si sa se l'azione
-    // ha scritto, e un annuncio rimasto zittirebbe un cambio vero.
-    const withdraw = announceViewWrite();
     // **Qui non c'è un `catch`, ed è deliberato.** Un'azione che va storta la dice
     // la `Port` di `ui/node.ts` — l'unica strada che un'azione ha per uscire da
     // un albero montato — e scriverne uno anche qui vorrebbe dire due frasi per
     // lo stesso guasto, o una qui e nessuna per il prossimo `mountTree`. Il
     // difetto misurato nominava questa riga: era il testimone, non l'autore.
-    // Il `finally` ritira l'annuncio anche quando l'azione fallisce; non
-    // cattura niente.
-    let update: Awaited<ReturnType<typeof api.viewAction>>;
-    try {
-      update = await api.viewAction(
-        // La view, non il pannello: vedi la nota su `renderDeclaredView`.
-        mountedView.view,
-        mountedView.instance,
-        mountedView.params,
-        action.action,
-        action.payload,
-        fields,
-        ...vaultArg(mountedView.vault),
-      );
-    } finally {
-      withdraw();
-    }
+    const update = await api.viewAction(
+      // La view, non il pannello: vedi la nota su `renderDeclaredView`.
+      mountedView.view,
+      mountedView.instance,
+      mountedView.params,
+      action.action,
+      action.payload,
+      fields,
+      ...vaultArg(mountedView.vault),
+    );
     if (!isAuthoritative()) return;
     if (update.kind === "replace") {
       draw(id, mountedView, update.root);
@@ -1092,16 +1057,10 @@ export function showSurfacePanels(
 
 /// Sceglie la scheda dell'ispettore costruito adesso, come un clic.
 let selectTab: (viewId: string) => boolean = () => false;
-let focusMarginHandle: () => boolean = () => false;
 
 /// Porta in vista la scheda `viewId`, se l'ispettore ce l'ha; `false` se no.
 export function selectInspectorTab(viewId: string): boolean {
   return selectTab(viewId);
-}
-
-/// Porta il fuoco sulla scheda scelta del margine (desktop); `false` sul telefono.
-export function focusMargin(): boolean {
-  return focusMarginHandle();
 }
 
 /// Ogni giro dell'ispettore ha il suo numero: una lettura arrivata tardi non
@@ -1112,7 +1071,6 @@ function buildInspector(): void {
   const round = (inspectorRound += 1);
   stopFollowing();
   stopFollowing = () => {};
-  focusMarginHandle = () => false;
   const all = [...viewsRightEl.querySelectorAll<HTMLElement>(".declared-view-panel")];
   // Prima le schede della nota, poi quelle del vault (`inspector-tabs.ts`).
   const panels = orderByGroup(all.filter((p) => surfacePanels.includes(p) || !coveredViews.has(p.dataset.viewId ?? "")));
@@ -1139,7 +1097,6 @@ function buildInspector(): void {
     });
     const stopShown = watchInspectorShown(() => panels.filter((p) => !p.hidden));
     selectTab = handle.open;
-    focusMarginHandle = handle.focus;
     stopFollowing = () => {
       stopShown();
       handle.teardown();
@@ -1207,7 +1164,7 @@ function buildInspector(): void {
     const viewId = panels[active]?.dataset.viewId;
     if (!viewId) return;
     chosenTab = viewId;
-    void api.setViewState("inspector.tab", viewId);
+    void api.setViewState("inspector.tab", viewId, ...vaultArg(openVaultRoot()));
   };
   selectTab = (viewId) => {
     const index = panels.findIndex((p) => p.dataset.viewId === viewId);
@@ -1370,7 +1327,7 @@ function buildInspector(): void {
 
   // Ripristina la scelta persistita senza rubare il fuoco a chi ha già
   // iniziato a usare l'inspector.
-  void api.viewState<string>("inspector.tab").then((saved) => {
+  void api.viewState<string>("inspector.tab", ...vaultArg(openVaultRoot())).then((saved) => {
     if (!saved || chosenTab !== null || round !== inspectorRound) return;
     chosenTab = saved;
     const idx = preferred();
@@ -1425,6 +1382,10 @@ export function mountViewInvalidation(parent?: Lifetime): Teardown {
     });
   });
   if (typeof stop === "function") lifetime.add(stop);
+  // «Oggi» lo sa il provider: a mezzanotte ogni view si chiede di nuovo.
+  lifetime.add(on("today", () => {
+    for (const id of mounted.keys()) void refreshPanel(id);
+  }));
   return teardown;
 }
 

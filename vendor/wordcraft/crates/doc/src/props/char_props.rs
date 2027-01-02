@@ -1,4 +1,6 @@
-use super::color::{Rgb, TextColor};
+use std::sync::Arc;
+
+use super::color::{Rgb, TextColor, ThemeColor};
 use super::para_props::Border;
 use super::{Deserialize, Serialize};
 
@@ -99,6 +101,33 @@ impl Ligatures {
     pub fn from_ooxml(s: &str) -> Option<Ligatures> {
         Ligatures::all().find(|l| l.ooxml() == s)
     }
+}
+
+/// A hyperlink's `w:history` when a .docx file didn't have it on. Only the .docx reader sets one.
+/// A link with none, whether made in the app, read from another format or read with history on,
+/// is written with history on, so it reads back the same.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum LinkHistory {
+    /// `w:history` was off.
+    Off,
+    /// The hyperlink had no `w:history`, so none is written back.
+    Omitted,
+}
+
+/// The window a hyperlink opens in, by its HTML name. A frame with a name of its own, which only
+/// the page the link came from had, is not kept.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum LinkFrame {
+    /// `_blank`.
+    Blank,
+    /// `_self`.
+    Same,
+    /// `_parent`.
+    Parent,
+    /// `_top`.
+    Top,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
@@ -363,6 +392,44 @@ pub struct CharProps {
     /// Tracked formatting change (`w:rPrChange`): the formatting before it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fmt_change: Option<Box<PropChange<CharProps>>>,
+    // The five below stay last: a `CharProps` can also be given as an array, by position.
+    /// The theme font slots `font` came from (`w:rFonts/@w:asciiTheme`, `@w:hAnsiTheme`:
+    /// `minorHAnsi`, `majorAscii`…), kept so saving writes them back and the text keeps following
+    /// the theme's fonts in Word. Layout reads `font` only. Saving writes a slot only while it
+    /// still names `font` in the document's theme, so a font chosen later is never hidden by it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub font_ascii_theme: Option<ThemeFont>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub font_hansi_theme: Option<ThemeFont>,
+    /// The theme font slot of the complex-script font (`w:rFonts/@w:cstheme`: `minorBidi`…), kept
+    /// so saving writes it back, like `font_ea_theme`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub font_cs_theme: Option<ThemeFont>,
+    /// Optional ScreenTip for the hyperlink. Runs from one link can share its text.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub link_tooltip: Option<Arc<str>>,
+    /// The hyperlink's `w:history` when a .docx file had it off or left it out. `None` writes it
+    /// on, as Word does for a new link.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub link_history: Option<LinkHistory>,
+    /// The theme colour `color` comes from.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub color_theme: Option<ThemeColor>,
+    /// The theme colour `underline_color` comes from.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub underline_color_theme: Option<ThemeColor>,
+    /// The theme colour `shading` comes from.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shading_theme: Option<ThemeColor>,
+    /// Which of the fonts sets the characters more than one script uses.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub font_hint: Option<FontHint>,
+    /// The theme colour of `border`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub border_theme: Option<ThemeColor>,
+    /// The window the hyperlink opens in (`w:tgtFrame`), which Word keeps from a web page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub link_frame: Option<LinkFrame>,
 }
 
 /// East Asian typography settings of a run (ISO/IEC 29500-1 §17.3.2.10, `w:eastAsianLayout`):
@@ -454,6 +521,34 @@ impl CombineBrackets {
     }
 }
 
+/// Which of a run's fonts sets the characters more than one script uses (`w:rFonts w:hint`,
+/// ST_Hint). Kept for the file: Word chooses by it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum FontHint {
+    Default,
+    EastAsia,
+    Cs,
+}
+
+impl FontHint {
+    const ALL: [FontHint; 3] = [FontHint::Default, FontHint::EastAsia, FontHint::Cs];
+
+    /// The `w:hint` value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            FontHint::Default => "default",
+            FontHint::EastAsia => "eastAsia",
+            FontHint::Cs => "cs",
+        }
+    }
+
+    /// The hint named `s` (`None` for any other value).
+    pub fn parse(s: &str) -> Option<FontHint> {
+        FontHint::ALL.into_iter().find(|h| h.as_str() == s)
+    }
+}
+
 /// A theme font slot in `w:rFonts` (`ST_Theme`, ECMA-376 §17.18.96).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -539,6 +634,31 @@ pub struct NumChange {
 }
 
 impl CharProps {
+    /// Set the hyperlink's target, or remove the hyperlink. As in Word, a link that gets another
+    /// target keeps its ScreenTip and history; a removed one takes them away.
+    pub fn set_link(&mut self, link: Option<String>) {
+        if link.is_none() {
+            self.link_tooltip = None;
+            self.link_history = None;
+            self.link_frame = None;
+        }
+        self.link = link;
+    }
+
+    /// Set the font to a named one, or to the inherited one. The theme slots go: Word reads them
+    /// over the named font, so they would hide the font just chosen.
+    pub fn set_font(&mut self, font: Option<String>) {
+        self.font = font;
+        self.font_ascii_theme = None;
+        self.font_hansi_theme = None;
+    }
+
+    /// [`Self::set_font`] for complex-script text.
+    pub fn set_font_cs(&mut self, font: Option<String>) {
+        self.font_cs = font;
+        self.font_cs_theme = None;
+    }
+
     /// The same formatting outside a hyperlink: no link target, and no "Hyperlink" character
     /// style that came with it. What a paragraph mark or text typed next to a link gets.
     pub fn unlinked(&self) -> CharProps {
@@ -546,22 +666,43 @@ impl CharProps {
         if c.link.take().is_some() && c.style.as_deref() == Some("Hyperlink") {
             c.style = None;
         }
+        c.link_tooltip = None;
+        c.link_history = None;
+        c.link_frame = None;
         c
     }
 
     /// The fields of `self` that differ from `base` (equal ones unset): what `self` adds when
     /// overlaid on `base`.
     pub fn minus(mut self, base: &CharProps) -> CharProps {
+        let font = self.font.clone();
         self.minus_text_style(base);
+        self.minus_latin_theme(base, font);
         self.minus_run_visibility(base);
         self.minus_script_style(base);
         self.minus_document_marks(base);
         self
     }
 
+    fn minus_latin_theme(&mut self, base: &CharProps, font: Option<String>) {
+        // A slot stays with a font that stays: overlaid alone, the font would clear the base's
+        // slots (`overlay_latin_theme`), so dropping a slot equal to the base's would lose it.
+        let keep = (self.font_ascii_theme, self.font_hansi_theme);
+        drop_same_fields!(self, base; font_ascii_theme, font_hansi_theme);
+        // And a font equal to the base's stays when its slots differ (a chosen font clears
+        // them): without it the patch's `None` slots would inherit the base's again.
+        if self.font.is_none() && font.is_some() && keep != (base.font_ascii_theme, base.font_hansi_theme) {
+            self.font = font;
+        }
+        if self.font.is_some() {
+            (self.font_ascii_theme, self.font_hansi_theme) = keep;
+        }
+    }
+
     fn minus_text_style(&mut self, base: &CharProps) {
-        drop_same_fields!(self, base; style, font, sym_font, size, bold, italic, underline, underline_color, strike, double_strike, color, highlight,
-            shading, border, vert_align, caps, small_caps, hidden, spacing, scale, position, kern, outline, shadow, emboss, engrave, lang, no_proof, rtl);
+        drop_same_fields!(self, base; style, font, sym_font, size, bold, italic, underline, strike, double_strike, highlight,
+            vert_align, caps, small_caps, hidden, spacing, scale, position, kern, outline, shadow, emboss, engrave, lang, no_proof, rtl);
+        drop_same_themed!(self, base; underline_color underline_color_theme, color color_theme, shading shading_theme, border border_theme);
     }
 
     fn minus_run_visibility(&mut self, base: &CharProps) {
@@ -569,20 +710,37 @@ impl CharProps {
     }
 
     fn minus_script_style(&mut self, base: &CharProps) {
-        // A theme slot stays while its named font does; a same font stays when its slot differs.
-        let keep = self.font_ea_theme;
-        let ea = self.font_ea.clone();
-        drop_same_fields!(self, base; cs, font_cs, font_ea, font_ea_theme, size_cs, bold_cs, italic_cs, lang_bidi, lang_ea, east_asian_layout);
-        if self.font_ea.is_none() && keep != base.font_ea_theme {
+        // As for the Latin slots: a slot stays while its named font does.
+        let keep = (self.font_ea_theme, self.font_cs_theme);
+        let (ea, cs) = (self.font_ea.clone(), self.font_cs.clone());
+        drop_same_fields!(self, base; font_hint, cs, font_cs, font_ea, font_ea_theme, font_cs_theme, size_cs, bold_cs, italic_cs, lang_bidi, lang_ea, east_asian_layout);
+        // A font equal to the base's stays when its slot differs, as for the Latin slots.
+        if self.font_ea.is_none() && keep.0 != base.font_ea_theme {
             self.font_ea = ea;
         }
+        if self.font_cs.is_none() && keep.1 != base.font_cs_theme {
+            self.font_cs = cs;
+        }
         if self.font_ea.is_some() {
-            self.font_ea_theme = keep;
+            self.font_ea_theme = keep.0;
+        }
+        if self.font_cs.is_some() {
+            self.font_cs_theme = keep.1;
         }
     }
 
     fn minus_document_marks(&mut self, base: &CharProps) {
-        drop_same_fields!(self, base; link, ins, del, ligatures);
+        if self.link == base.link
+            && self.link_tooltip == base.link_tooltip
+            && self.link_history == base.link_history
+            && self.link_frame == base.link_frame
+        {
+            self.link = None;
+            self.link_tooltip = None;
+            self.link_history = None;
+            self.link_frame = None;
+        }
+        drop_same_fields!(self, base; ins, del, ligatures);
     }
 
     /// Apply every `Some` field of `patch` on top of `self`.
@@ -591,6 +749,7 @@ impl CharProps {
     /// format both scripts must set both values explicitly.
     pub fn overlay(&mut self, patch: &CharProps) {
         self.overlay_text_style(patch);
+        self.overlay_latin_theme(patch);
         self.overlay_run_visibility(patch);
         self.overlay_script_style(patch);
         self.overlay_document_marks(patch);
@@ -599,9 +758,20 @@ impl CharProps {
         }
     }
 
+    fn overlay_latin_theme(&mut self, patch: &CharProps) {
+        // A font set replaces both slots with its own, `None` included (as for `font_ea_theme`):
+        // a slot left from the base would name another font, and Word reads it over `font`.
+        if patch.font.is_some() {
+            (self.font_ascii_theme, self.font_hansi_theme) = (patch.font_ascii_theme, patch.font_hansi_theme);
+        } else {
+            overlay_fields!(self, patch; font_ascii_theme, font_hansi_theme);
+        }
+    }
+
     fn overlay_text_style(&mut self, patch: &CharProps) {
-        overlay_fields!(self, patch; style, font, sym_font, size, bold, italic, underline, underline_color, strike, double_strike, color, highlight,
-            shading, border, vert_align, caps, small_caps, hidden, spacing, scale, position, kern, outline, shadow, emboss, engrave, lang, no_proof, rtl);
+        overlay_fields!(self, patch; style, font, sym_font, size, bold, italic, underline, strike, double_strike, highlight,
+            vert_align, caps, small_caps, hidden, spacing, scale, position, kern, outline, shadow, emboss, engrave, lang, no_proof, rtl);
+        overlay_themed!(self, patch; underline_color underline_color_theme, color color_theme, shading shading_theme, border border_theme);
     }
 
     fn overlay_run_visibility(&mut self, patch: &CharProps) {
@@ -609,16 +779,25 @@ impl CharProps {
     }
 
     fn overlay_script_style(&mut self, patch: &CharProps) {
-        // A named East Asian font without a theme slot replaces the slot too: Word gives the slot
-        // precedence over the named font, so keeping it would hide the font just chosen.
+        // A font set without a theme slot replaces the slot too: in Word the slot wins over the
+        // named font, so keeping it would hide the font just chosen.
         if patch.font_ea.is_some() && patch.font_ea_theme.is_none() {
             self.font_ea_theme = None;
         }
-        overlay_fields!(self, patch; cs, font_cs, font_ea, font_ea_theme, size_cs, bold_cs, italic_cs, lang_bidi, lang_ea, east_asian_layout);
+        if patch.font_cs.is_some() && patch.font_cs_theme.is_none() {
+            self.font_cs_theme = None;
+        }
+        overlay_fields!(self, patch; font_hint, cs, font_cs, font_ea, font_ea_theme, font_cs_theme, size_cs, bold_cs, italic_cs, lang_bidi, lang_ea, east_asian_layout);
     }
 
     fn overlay_document_marks(&mut self, patch: &CharProps) {
-        overlay_fields!(self, patch; link, ins, del, fmt_change, ligatures);
+        if let Some(link) = &patch.link {
+            self.link = Some(link.clone());
+            self.link_tooltip = patch.link_tooltip.clone();
+            self.link_history = patch.link_history;
+            self.link_frame = patch.link_frame;
+        }
+        overlay_fields!(self, patch; ins, del, fmt_change, ligatures);
     }
     pub fn overlaid(mut self, patch: &CharProps) -> CharProps {
         self.overlay(patch);
@@ -643,6 +822,9 @@ impl CharProps {
     pub fn cleared(&self) -> CharProps {
         CharProps {
             link: self.link.clone(),
+            link_tooltip: self.link_tooltip.clone(),
+            link_history: self.link_history,
+            link_frame: self.link_frame,
             ins: self.ins,
             del: self.del,
             fmt_change: self.fmt_change.clone(),
@@ -653,6 +835,6 @@ impl CharProps {
     }
     /// Just the formatting: without the link, revision marks and tracked formatting change.
     pub fn formatting(&self) -> CharProps {
-        CharProps { link: None, ins: None, del: None, fmt_change: None, ..self.clone() }
+        CharProps { link: None, link_tooltip: None, link_history: None, link_frame: None, ins: None, del: None, fmt_change: None, ..self.clone() }
     }
 }

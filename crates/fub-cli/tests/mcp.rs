@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use serde_json::{json, Value};
 
-struct Server {
+pub(super) struct Server {
     child: Child,
     stdin: ChildStdin,
     stdout: BufReader<ChildStdout>,
@@ -18,7 +18,7 @@ struct Server {
 }
 
 impl Server {
-    fn start(vault: &Path, config: &Path, roots: &[(&str, &Path)]) -> Server {
+    pub(super) fn start(vault: &Path, config: &Path, roots: &[(&str, &Path)]) -> Server {
         Server::start_with(vault, config, roots, &[])
     }
 
@@ -84,7 +84,7 @@ impl Server {
         reply
     }
 
-    fn initialized(mut self) -> Server {
+    pub(super) fn initialized(mut self) -> Server {
         let reply = self.request(
             "initialize",
             json!({ "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": { "name": "prova", "version": "0" } }),
@@ -95,7 +95,7 @@ impl Server {
     }
 
     /// Uno strumento che riesce: il suo `structuredContent`.
-    fn ok(&mut self, name: &str, arguments: Value) -> Value {
+    pub(super) fn ok(&mut self, name: &str, arguments: Value) -> Value {
         let reply = self.request(
             "tools/call",
             json!({ "name": name, "arguments": arguments }),
@@ -117,7 +117,7 @@ impl Server {
     }
 
     /// Uno strumento che non riesce: il testo dell'errore.
-    fn refused(&mut self, name: &str, arguments: Value) -> String {
+    pub(super) fn refused(&mut self, name: &str, arguments: Value) -> String {
         let reply = self.request(
             "tools/call",
             json!({ "name": name, "arguments": arguments }),
@@ -140,13 +140,13 @@ impl Drop for Server {
     }
 }
 
-struct Fixture {
+pub(super) struct Fixture {
     _tmp: tempfile::TempDir,
-    vault: PathBuf,
-    config: PathBuf,
+    pub(super) vault: PathBuf,
+    pub(super) config: PathBuf,
 }
 
-fn fixture() -> Fixture {
+pub(super) fn fixture() -> Fixture {
     let tmp = tempfile::tempdir().unwrap();
     let vault = tmp.path().join("vault");
     let config = tmp.path().join("config");
@@ -182,7 +182,7 @@ fn fixture() -> Fixture {
     }
 }
 
-fn writer(f: &Fixture) -> Server {
+pub(super) fn writer(f: &Fixture) -> Server {
     let agent = f.vault.join("Agente");
     Server::start(
         &f.vault,
@@ -196,7 +196,7 @@ fn writer(f: &Fixture) -> Server {
 }
 
 /// Un agente che scrive in tutto il vault.
-fn vault_writer(f: &Fixture) -> Server {
+pub(super) fn vault_writer(f: &Fixture) -> Server {
     Server::start(
         &f.vault,
         &f.config,
@@ -898,7 +898,7 @@ fn agent_board() -> Value {
 
 /// Il sorgente di una lavagna vuota, come la scrive Fub (R6 di
 /// `canvas-format.md`): rientrato di due spazi e chiuso da `"\n"`.
-const EMPTY_CANVAS: &str = "{\n  \"nodes\": [],\n  \"edges\": []\n}\n";
+pub(super) const EMPTY_CANVAS: &str = "{\n  \"nodes\": [],\n  \"edges\": []\n}\n";
 
 /// Il cancello: un agente crea una lavagna, ci mette le schede e gli archi di
 /// `agent-board.json` e, riletta, la lavagna è il testo atteso del vettore.

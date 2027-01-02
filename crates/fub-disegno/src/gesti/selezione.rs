@@ -369,13 +369,12 @@ fn ids_di(cx: &Contesto<'_>, indici: &[usize], ops: Option<&str>) -> Vec<String>
     }
     indici
         .iter()
-        .filter_map(|i| {
-            let e = elemento(cx, *i)?;
+        .filter_map(|&i| {
+            let e = elemento(cx, i)?;
             e.id_del_file().map(str::to_string).or_else(|| {
                 nuovi
                     .iter()
-                    .find(|(p, _)| *p == e.percorso)
-                    .map(|(_, id)| id.clone())
+                    .find_map(|(p, id)| (*p == e.percorso).then(|| id.clone()))
             })
         })
         .collect()
@@ -802,7 +801,7 @@ fn analizza_davvero(cx: &Contesto<'_>) -> Option<(Gesto, DrawingPointer)> {
                 continue;
             };
             match elemento(cx, j) {
-                Some(e) if !e.bloccato && !e.nascosto && e.nodo.is_some() => qui = j,
+                Some(e) if !mappa.bloccato(j) && !mappa.nascosto(j) && e.nodo.is_some() => qui = j,
                 _ => break,
             }
         }

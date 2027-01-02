@@ -1,10 +1,10 @@
 // La finestra documento sui ganci dello Scrittoio.
 //
-// È la stessa finestra di `shells/document/entry.ts`, con lo stesso ponte e le
-// stesse garanzie: non ha IPC, resta in sola lettura finché la finestra
-// principale non risponde, le manda ogni battuta, mostra le due scelte quando
-// qualcosa resta in sospeso, rispecchia il suo tema e alla chiusura distrugge
-// l'editor soltanto se il ponte non ha più niente da consegnare.
+// Il ponte è quello di `state/document-bridge.ts`: la finestra non ha IPC,
+// resta in sola lettura finché la finestra principale non risponde, le manda
+// ogni battuta, mostra le due scelte quando qualcosa resta in sospeso,
+// rispecchia il suo tema e alla chiusura distrugge l'editor soltanto se il
+// ponte non ha più niente da consegnare.
 //
 // Cambia ciò che si vede: il testo sta su un foglio con la sua linguetta e la
 // sua testata, e lo stato è detto nella testata col punto e la parola dello
@@ -41,13 +41,14 @@ export interface SeriesFallback {
 /// Ciò che la testata dice della finestra. I nomi di `data-state` sono quelli
 /// dello stato di salvataggio, perché la pelle li conosce già: il punto spento
 /// a riposo, acceso mentre qualcosa è in corso, rosso quando serve una scelta.
-type Link = "waiting" | "linked" | "saving" | "held";
+type Link = "waiting" | "linked" | "saving" | "held" | "lost";
 
 const LINK_STATE: Record<Link, string> = {
   waiting: "in_corso",
   linked: "salvato",
   saving: "in_corso",
   held: "fallito",
+  lost: "fallito",
 };
 
 export function documentWindowRequest(search: string): DocumentWindowRequest | null {
@@ -144,14 +145,18 @@ export function bootDocumentWindow(series: SeriesFallback): void {
       next === "linked" ? "windows.linked"
         : next === "waiting" ? "windows.waiting"
         : next === "held" ? "windows.held"
+        : next === "lost" ? "windows.lost"
         : "windows.saving",
     );
     link.title = detail;
   };
+  /// La finestra ha mostrato un testo: da lì in poi ha qualcosa da tenere.
+  let bootstrapped = false;
   /// Qualcosa è rimasto in sospeso: il motivo sta sotto la testata, a parole, e
-  /// la regione viva lo annuncia. È lo stesso testo della finestra di sempre.
+  /// la regione viva lo annuncia. Prima del primo testo la finestra non ha
+  /// niente di suo da tenere: dice soltanto come riavere la nota.
   const hold = (reason: string): void => {
-    const text = t("windows.local_error", { reason });
+    const text = bootstrapped ? t("windows.local_error", { reason }) : t("windows.never_shown");
     state.dataset.kind = "error";
     state.textContent = text;
     say("held", text);
@@ -204,7 +209,6 @@ export function bootDocumentWindow(series: SeriesFallback): void {
     theme: light,
   });
   editor.setReadOnly(true);
-  let bootstrapped = false;
 
   // «Scarta» in due tempi, come la conferma della finestra principale ma
   // dentro la pagina (questa finestra non ha i dialoghi di sistema): la prima
@@ -228,6 +232,14 @@ export function bootDocumentWindow(series: SeriesFallback): void {
     keep.toggleAttribute("disabled", on);
     discard.toggleAttribute("disabled", on);
   };
+  /// Scelto: le due scelte vanno via subito, perché una seconda pressione prima
+  /// della risposta della finestra principale non avrebbe più un conflitto.
+  const settle = (): void => {
+    choices.hidden = true;
+    state.dataset.kind = "waiting";
+    state.textContent = "";
+    say("waiting", t("windows.waiting.detail"));
+  };
   const discardChosen = async (): Promise<void> => {
     if (busy) return;
     working(true);
@@ -244,10 +256,12 @@ export function bootDocumentWindow(series: SeriesFallback): void {
       calm();
       if (!keeps) {
         bridge.resolveConflict("theirs");
+        settle();
         return;
       }
       tell(t("windows.discard.keeping"));
       await bridge.discardKeeping();
+      settle();
     } catch (error) {
       calm();
       const text = t("windows.discard.keep_failed", { reason: errorText(error) });
@@ -279,6 +293,12 @@ export function bootDocumentWindow(series: SeriesFallback): void {
         hold(status.reason ?? "");
         return;
       }
+      if (status.kind === "lost") {
+        // Si legge, si seleziona e si copia; scrivere no, perché nessuno salva.
+        tell(t("windows.lost.detail"));
+        say("lost", t("windows.lost.detail"));
+        return;
+      }
       state.dataset.kind = status.kind;
       state.textContent = status.kind === "frozen" ? t("windows.saving") : "";
       if (status.kind === "frozen") say("saving", t("windows.saving"));
@@ -288,6 +308,8 @@ export function bootDocumentWindow(series: SeriesFallback): void {
       mountMirroredTheme(theme);
       editor.setTheme(theme.light === "light" ? "light" : "dark");
     },
+    // Aperta su un titolo o un blocco: ci arriva, come la finestra principale.
+    (at) => editor.revealByteOffset(at),
   );
   // La finestra documento vive quanto la pagina: il suo proprietario è questo
   // `Lifetime`, chiuso dallo stesso `pagehide` che smonta tutto il resto.
@@ -299,8 +321,15 @@ export function bootDocumentWindow(series: SeriesFallback): void {
   page.listen(keep, "click", () => {
     if (busy) return;
     calm();
-    bridge.resolveConflict("mine");
+    try {
+      bridge.resolveConflict("mine");
+      settle();
+    } catch (error) {
+      hold(errorText(error));
+    }
   });
+  // Chi torna qui per scrivere sa subito se di là c'è ancora qualcuno.
+  page.listen(window, "focus", () => bridge.check());
   page.listen(discard, "click", () => void discardChosen());
   // Una ricarica non aspetta il ponte: se la finestra principale non ha ancora
   // confermato del testo, la webview chiede prima di lasciare la pagina. La

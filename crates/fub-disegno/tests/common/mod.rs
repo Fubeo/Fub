@@ -244,6 +244,54 @@ pub fn senza_pixel(v: &Value) -> Value {
     }
 }
 
+/// `v` con ogni tracciato chiuso di sole curve fatto partire dal suo punto più a sinistra (poi più
+/// in alto): la figura è la stessa, e il giro anche. Da quale punto parte la sagoma del Pennello
+/// Blob lo decide l'ultima cifra della libreria matematica, che su ARM (macOS) è un'altra.
+pub fn dal_primo_punto(v: &Value) -> Value {
+    match v {
+        Value::Object(o) => Value::Object(
+            o.iter()
+                .map(|(k, x)| match (k.as_str(), x) {
+                    ("d", Value::String(d)) => {
+                        (k.clone(), Value::String(giro(d).unwrap_or(d.clone())))
+                    }
+                    _ => (k.clone(), dal_primo_punto(x)),
+                })
+                .collect(),
+        ),
+        Value::Array(a) => Value::Array(a.iter().map(dal_primo_punto).collect()),
+        _ => v.clone(),
+    }
+}
+
+/// `M p C … C … p Z` riscritto dal suo primo punto; `None` se ha un'altra forma.
+fn giro(d: &str) -> Option<String> {
+    let (inizio, curve) = d
+        .strip_prefix('M')?
+        .strip_suffix('Z')?
+        .trim_end()
+        .split_once(" C")?;
+    let mut curve: Vec<Vec<&str>> = curve
+        .split(" C")
+        .map(|curva| curva.split(' ').collect())
+        .collect();
+    let numeri = |curva: &Vec<&str>| {
+        curva.len() == 6 && curva.iter().all(|numero| numero.parse::<f64>().is_ok())
+    };
+    if !curve.iter().all(numeri) || curve.last()?[4..].join(" ") != inizio {
+        return None;
+    }
+    let punto = |curva: &Vec<&str>| [4, 5].map(|i| curva[i].parse::<f64>().unwrap_or(f64::NAN));
+    let primo = (0..curve.len()).min_by(|a, b| {
+        let (a, b) = (punto(&curve[*a]), punto(&curve[*b]));
+        a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1]))
+    })?;
+    curve.rotate_left(primo + 1);
+    let inizio = curve.last()?[4..].join(" ");
+    let curve: Vec<String> = curve.iter().map(|curva| curva.join(" ")).collect();
+    Some(format!("M{inizio} C{} Z", curve.join(" C")))
+}
+
 /// Gli id nuovi (quelli dati da `ident` e dagli `add`) diventano `@1`,
 /// `@2`… nell'ordine in cui compaiono.
 ///
@@ -329,6 +377,12 @@ fn canonicalizza(ops: &mut Value) {
                 } else if let Some(n) = s.strip_prefix('#').and_then(|id| mappa.get(id)) {
                     // Un riferimento nudo, come `href` del testo su tracciato.
                     *s = format!("#{n}");
+                } else if let Some((n, lato)) = s
+                    .split_once(' ')
+                    .and_then(|(id, lato)| Some((mappa.get(id)?, lato)))
+                {
+                    // Il capo di un connettore: `id lato`.
+                    *s = format!("{n} {lato}");
                 } else if s.starts_with("url(#") && !s.contains('<') {
                     // Un colore legato a un campione: `url(#id) #hex`.
                     for (vecchio, nuovo) in mappa {
@@ -338,11 +392,19 @@ fn canonicalizza(ops: &mut Value) {
                     // XML: l'attributo `id="…"`, il riferimento `url(#…)` o
                     // `href="#…"`, e `for="…"` della ricetta (il metadato che dice
                     // a quale elemento appartiene).
-                    *s = senza_sigillo(s);
+                    *s = capi_nelle_ricette(&senza_sigillo(s), mappa);
                     for (vecchio, nuovo) in mappa {
                         *s = s
                             .replace(&format!("id=\"{vecchio}\""), &format!("id=\"{nuovo}\""))
                             .replace(&format!("for=\"{vecchio}\""), &format!("for=\"{nuovo}\""))
+                            .replace(
+                                &format!("fub:from=\"{vecchio} "),
+                                &format!("fub:from=\"{nuovo} "),
+                            )
+                            .replace(
+                                &format!("fub:to=\"{vecchio} "),
+                                &format!("fub:to=\"{nuovo} "),
+                            )
                             .replace(&format!("url(#{vecchio})"), &format!("url(#{nuovo})"))
                             .replace(
                                 &format!("href=\"#{vecchio}\""),
@@ -357,6 +419,27 @@ fn canonicalizza(ops: &mut Value) {
         }
     }
     rinomina(ops, &mappa);
+}
+
+/// I capi dei connettori dentro le ricette di `xml`, coi nomi di `mappa`.
+fn capi_nelle_ricette(xml: &str, mappa: &HashMap<String, String>) -> String {
+    let Some((testo, lette)) = ricette(xml) else {
+        return xml.to_string();
+    };
+    let mut pezzi = testo.split("@ricetta");
+    let mut out = pezzi.next().unwrap_or_default().to_string();
+    for (letta, dopo) in lette.iter().zip(pezzi) {
+        let mut json = letta.to_string();
+        for (vecchio, nuovo) in mappa {
+            json = json.replace(
+                &format!("\"value\":\"{vecchio} "),
+                &format!("\"value\":\"{nuovo} "),
+            );
+        }
+        out += &vectorcraft_svg::base64_encode(json.as_bytes());
+        out += dopo;
+    }
+    out
 }
 
 /// Il sigillo di una ricetta (`hash="…"`) cambia da una prova all'altra con
@@ -579,10 +662,59 @@ pub fn ops_di(esito: &fub_abi::DrawingOutcome) -> Value {
     })
 }
 
+/// Il comando `disegno.<id>` sugli oggetti `scelti`, com'è: il rifiuto sta nell'esito.
+pub fn esegui(
+    d: &mut Disegno,
+    id: &str,
+    scelti: &[&str],
+    valore: Value,
+) -> Result<fub_abi::DrawingOutcome, fub_abi::PluginError> {
+    d.comando(fub_abi::DrawingCommandRequest {
+        revision: d.revisione(),
+        id: format!("disegno.{id}"),
+        selection: scelti.iter().map(|s| (*s).to_string()).collect(),
+        value: valore,
+        preview: false,
+    })
+}
+
+/// Il numero del motore dell'elemento con l'id del file `id`, come lo legge la scheda Livelli
+/// (`document.inspect`: il nome di un nodo è l'id del file).
+pub fn nodo(d: &mut Disegno, id: &str) -> u64 {
+    fn cerca(v: &Value, id: &str) -> Option<u64> {
+        match v {
+            Value::Object(o) => o
+                .values()
+                .any(|v| v.as_str() == Some(id))
+                .then(|| o.get("id").and_then(Value::as_u64))
+                .flatten()
+                .or_else(|| o.values().find_map(|v| cerca(v, id))),
+            Value::Array(a) => a.iter().find_map(|v| cerca(v, id)),
+            _ => None,
+        }
+    }
+    let lettura = esegui(d, "document.inspect", &[], serde_json::json!({}))
+        .expect("document.inspect risponde")
+        .reading
+        .expect("document.inspect legge");
+    cerca(&lettura, id).unwrap_or_else(|| panic!("{id} non c'è in {lettura}"))
+}
+
 #[cfg(test)]
 mod prove {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn un_tracciato_chiuso_e_lo_stesso_da_qualunque_punto_parta() {
+        let da = |d: &str| dal_primo_punto(&serde_json::json!([{ "attrs": { "d": d } }]));
+        let atteso = da("M0 5 C1 1 2 2 3 0 C4 4 5 5 0 5 Z");
+        assert_eq!(da("M3 0 C4 4 5 5 0 5 C1 1 2 2 3 0 Z"), atteso);
+        // Un giro al contrario, un punto mosso o un tracciato aperto restano diversi.
+        assert_ne!(da("M0 5 C5 5 4 4 3 0 C2 2 1 1 0 5 Z"), atteso);
+        assert_ne!(da("M3 0 C4 4 5 5 0 6 C1 1 2 2 3 0 Z"), atteso);
+        assert_ne!(da("M3 0 C4 4 5 5 0 5 C1 1 2 2 3 0"), atteso);
+    }
 
     #[test]
     fn id_nuovi_e_tolleranze() {

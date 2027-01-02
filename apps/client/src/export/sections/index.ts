@@ -15,9 +15,6 @@
 // | Diagrammi               | `diagrams.ts` (T75)           |
 // | Uscita                  | `output.ts`                   |
 //
-// Finché una sezione non ha il suo corpo, aperta dice che le sue regolazioni
-// arrivano e che vale ciò che è scritto in testa.
-//
 // Un corpo riceve il profilo e `change`: mentre si trascina un controllo
 // (`live`) cambiano solo le pagine, e il pannello non si ridisegna; a gesto
 // finito il pannello si ridisegna tutto, teste e corpi, col fuoco sul

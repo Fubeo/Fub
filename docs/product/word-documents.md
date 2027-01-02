@@ -34,6 +34,8 @@ scorciatoie sono quelle di Word e delle note: `Ctrl+B`, `Ctrl+I`, `Ctrl+U`,
 - **Gli stili.** Il campo «Stile» mostra ogni stile nel suo aspetto. In fondo
   all'elenco, «Modifica lo stile…» lo cambia in tutto il documento e «Nuovo
   stile dal testo scelto…» ne crea uno; un solo Annulla torna indietro.
+  Il modulo cambia solo ciò che si tocca: un'interlinea in punti si legge
+  «In punti» e resta com'è finché non se ne sceglie un'altra.
 - **La misura del carattere.** `Ctrl+]` ingrandisce il testo scelto e `Ctrl+[`
   lo riduce, un passo alla volta fra le misure dell'elenco. Se il testo ha
   misure diverse, ogni pezzo fa il suo passo. Sulla tastiera italiana si
@@ -60,9 +62,10 @@ scorciatoie sono quelle di Word e delle note: `Ctrl+B`, `Ctrl+I`, `Ctrl+U`,
   Una riga o una colonna non si sposta se taglierebbe una cella unita: la voce
   resta spenta. Stanno anche nel menu del tasto destro, dove «Dividi» fa due
   colonne. In una tabella che va da destra a sinistra, destra e sinistra sono
-  quelle che si vedono. Con lo stesso documento in due riquadri, le celle
-  scelte in uno restano quelle mentre nell'altro si scrive, anche dentro di
-  loro, si cambia l'aspetto o si spostano le righe; se l'altro le toglie, le
+  quelle che si vedono. Con lo stesso documento in due riquadri, il cursore e
+  il testo scelto in uno restano sul loro testo mentre nell'altro si scrive, si
+  va a capo o si annulla. Le celle scelte in uno restano quelle mentre
+  nell'altro si scrive, anche dentro di loro, si cambia l'aspetto o si spostano le righe; se l'altro le toglie, le
   unisce, le divide o le separa, un avviso chiede di sceglierle di nuovo e non
   cambia niente.
 - **Trova e sostituisci** (`Ctrl+F`, `Ctrl+H`) parte dalla parola scelta e segna
@@ -111,7 +114,8 @@ L'ispettore ha tre schede per un documento:
 
 - **Revisioni**: **Registra modifiche** segna da lì in poi ciò che si scrive e
   si toglie, con il nome e la data. Le revisioni si accettano o si rifiutano una
-  alla volta o tutte insieme;
+  alla volta o tutte insieme, anche quelle in note, caselle, intestazioni e piè
+  di pagina;
 - **Commenti**: ogni commento ha la sua bolla accanto alla carta e il suo filo
   di risposte ([I commenti nei documenti di Word](word-comments.md));
 - **Proprietà**: titolo, autore, pagine, parole e le altre informazioni del
@@ -133,8 +137,20 @@ battendo non si scrive altrove, e Fub lo dice.
 Un clic prende un oggetto; con Maiusc, o girandogli intorno con Alt e il
 trascinamento, se ne prendono diversi. La cornice lo ridimensiona e lo sposta
 (anche con le frecce); un oggetto in linea col testo si sposta col testo. Il
-menu dà testo intorno, rotazione, ordine e testo alternativo. Un doppio clic su
-un disegno di Fub lo riapre nell'editor dei disegni.
+menu dà testo intorno, rotazione, ordine e testo alternativo. Con più oggetti
+scelti spostamento, testo intorno, rotazione, ordine ed eliminazione valgono per
+tutti e si annullano in un passo; testo alternativo e «Modifica» ne vogliono uno
+solo. In una cella, in una nota, in una casella o
+in un'intestazione un'immagine entra in linea col testo; il testo intorno si
+sceglie solo nel corpo della pagina, celle comprese. Un doppio clic su un
+disegno di Fub lo riapre nell'editor dei disegni.
+
+«Taglia» toglie il testo solo quando è arrivato negli appunti: se il sistema li
+rifiuta, il testo resta dov'è e Fub lo dice.
+
+Di un'immagine il salvataggio tiene anche ciò che Fub non mostra: il nome, i
+blocchi, le distanze dal testo diverse da un lato all'altro, il bordo e la
+forma che le ha dato Word.
 
 In **Disegna** si scrive sulla pagina con la penna del
 [disegno](drawing-pen.md) e del PDF: la penna scelta in uno si ritrova
@@ -161,6 +177,32 @@ In un documento che si scrive, una modifica può toccare una parte che Fub non
 sa riscrivere senza perdite. In quel caso il salvataggio si ferma e lo dice: il
 file resta com'era e il lavoro resta in una bozza.
 
+I caratteri presi dal tema del documento, il suggerimento e la cronologia di un
+link restano com'erano quando cambi il testo. Il carattere smette di seguire il
+tema quando ne scegli un altro; il suggerimento segue il link anche verso un
+altro indirizzo e se ne va quando togli il link.
+
+Lo stesso vale per i colori del tema nel testo, nella sottolineatura, nello
+sfondo e nei bordi di testo, paragrafi, tabelle e celle: restano legati al tema
+finché non ne scegli un altro. Di un bordo conta ogni lato per sé. Uno sfondo a
+motivo (righe, puntini) chiude ancora la parte che lo contiene.
+
+Anche una tabella con uno stile si modifica: i segni con cui Word ricorda la
+riga di testa, la prima colonna e le fasce colorate restano nel file, e si
+correggono da soli quando aggiungi, togli o sposti una riga. Restano anche
+l'allineamento e lo spazio fra le celle che Word scrive riga per riga; la pagina
+non disegna quello spazio.
+
+I segnalibri e i commenti che cominciano o finiscono fra due righe o due celle,
+i segnalibri di colonne, gli a capo scritti in modi diversi e la finestra in cui
+si apre un link venuto da una pagina web (`_blank` e simili) restano nel file
+quando modifichi il testo accanto.
+
+Si modificano anche i documenti usciti da Google Documenti e i paragrafi con un
+link scritto come campo, come arrivano da Outlook: il link tiene destinazione,
+suggerimento e finestra. Se uno stile del file mette uno sfondo e il testo lo
+toglie, quel blocco resta chiuso.
+
 Un documento cifrato, vuoto o rotto non si apre: la pagina dice che cosa è
 successo e offre **Riprova**. Il limite è 256 MiB.
 
@@ -184,7 +226,12 @@ come tali. Un `.doc` cifrato con una password non si apre.
   e chiede se tenere le proprie modifiche o quelle del disco.
 - **Il file sparisce da fuori** mentre lo si modificava: la scheda si chiude e il
   lavoro resta in una bozza; se l'ultima modifica non è arrivata in tempo,
-  l'avviso lo dice.
+  l'avviso lo dice. **Ricrea il documento**, nell'avviso, fa della bozza un
+  `.docx` nuovo dove stava l'originale; se quel nome è di nuovo occupato il file
+  prende ` (2)`, e quello che c'è non si tocca. Finché non si sceglie, Fub lo
+  offre a ogni apertura del vault; **Butta le modifiche** toglie la bozza, dopo
+  una conferma. Una bozza rovinata, o scritta da un Fub più nuovo, resta dov'è
+  e non si offre.
 - **Il motore si guasta**: il documento si riapre da solo dall'ultima bozza.
 
 ## Il formato si vede prima di aprire
@@ -221,10 +268,16 @@ Accanto alla copia l'attività dice **cosa non porta**. La copia si rilegge con
 l'importatore del suo formato e si confronta con il documento: parole, titoli,
 voci d'elenco, tabelle, link, enfasi, note, commenti, intestazioni e piè di
 pagina, immagini, grafici, forme, equazioni, campi, segnalibri, revisioni e
-oggetti non interpretati. Ciò che manca o diminuisce è un avviso, con il
-numero; impaginazione, caratteri, colori e stili non si misurano, e un avviso
-lo dice, come per un documento letto da un importatore (`.rtf`, `.doc`, `.odt`).
-In HTML e nel testo semplice i commenti vanno, a scelta, in fondo. **Anteprima…**
+oggetti non interpretati. Ogni voce che manca o diminuisce è un avviso nella
+lingua di Fub, con quanti su quanti: ciò di cui resta solo il testo (un titolo,
+una tabella, il grassetto) è detto così, non come mancante. Impaginazione,
+caratteri, colori e stili non si misurano, e un avviso lo dice, come per un
+documento letto da un importatore (`.rtf`, `.doc`, `.odt`).
+In HTML, nel testo semplice e in LaTeX le note a piè di pagina e di chiusura
+vanno in fondo come testo, con il numero al posto del rimando (`[1]` nel testo
+semplice), e un'informazione dice quante; una nota il cui rimando è nascosto o
+cancellato da una revisione resta fuori. In HTML e nel testo semplice i
+commenti vanno, a scelta, in fondo. **Anteprima…**
 dà gli avvisi. `.html`, `.txt`, `.tex` e `.xml` restano file di testo.
 
 ## Dove si trova

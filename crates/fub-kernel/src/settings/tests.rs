@@ -260,7 +260,7 @@ fn the_keys_of_the_file_is_read_also_without_no_one_that_them_declare() {
     // Il tema non è una scorciatoia, e un accordo che non è testo è un file
     // scritto male — che `declare` diagnostica e `resolve` scarta già.
     assert!(!keys.contains_key("appearance.theme"));
-    assert!(!keys.contains_key("keys.rotto"));
+    assert!(!keys.contains_key("keys.broken"));
 }
 
 #[test]

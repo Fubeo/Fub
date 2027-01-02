@@ -24,6 +24,42 @@ beforeEach(() => {
 });
 
 describe("ui/history-tree (Piano 4 T9)", () => {
+  it("dispone anche versioni che si dicono madri a vicenda", () => {
+    // La testa in un giro, la testa con un giro fra le figlie, un giro fuori
+    // dalla linea viva: ogni versione ha comunque la sua corsia.
+    const loops: [HistoryTreeRow[], number][] = [
+      [[row(1, 2), row(2, 1)], 2],
+      [[row(1, 1), row(2, 1)], 1],
+      [[row(1), row(2, 1), row(3, 4), row(4, 3)], 2],
+    ];
+    for (const [versions, head] of loops) {
+      const layout = computeHistoryLayout(versions, head);
+      for (const each of versions) expect(layout.lane.has(each.ts)).toBe(true);
+    }
+  });
+
+  it("senza testa una copia tenuta da un conflitto non è quella di adesso: si apre e si ripristina", () => {
+    const kept = row(1000, undefined, { note: "Conflitto" });
+    const older = row(500, undefined, { note: "Conflitto" });
+    const layout = computeHistoryLayout([kept, older]);
+    expect(layout.headRow).toBe(-1);
+    expect(layout.live.size).toBe(0);
+    for (const each of [kept, older]) expect(layout.lane.has(each.ts)).toBe(true);
+
+    const host = document.createElement("div");
+    document.body.append(host);
+    const onAction = vi.fn();
+    const dispose = renderHistoryTree(host, { doc: "a.md", versions: [kept, older] }, onAction, {
+      notifyFn: vi.fn(),
+    });
+    expect(host.querySelector("[data-head]")).toBeNull();
+    expect(host.querySelector(".history-rails .live")).toBeNull();
+    expect(host.querySelectorAll("[data-hrestore]")).toHaveLength(2);
+    host.querySelector<HTMLElement>('[data-hv="1000"]')!.click();
+    expect(onAction).toHaveBeenCalledWith(kept.open, []);
+    dispose();
+  });
+
   it("calcola corsie e binari di un albero con due rami, forma e apre la piega, gestisce Invio, Ripristina e i due avvisi", () => {
     const base = Date.UTC(2026, 11, 6, 12, 0);
     const M = 60_000;
@@ -59,9 +95,6 @@ describe("ui/history-tree (Piano 4 T9)", () => {
     box.className = "box";
     const header = document.createElement("header");
     header.className = "box-h";
-    const badge = document.createElement("span");
-    badge.className = "box-n";
-    header.append(badge);
     const host = document.createElement("div");
     box.append(header, host);
     document.body.append(box);
@@ -81,8 +114,8 @@ describe("ui/history-tree (Piano 4 T9)", () => {
       notifyFn: notifyFn as unknown as typeof import("./notify").notify,
     });
 
-    // Il contatore del riquadro del margine riporta il numero di versioni
-    expect(badge.textContent).toBe("6");
+    // Il numero per il riquadro del margine conta anche le versioni piegate
+    expect(host.querySelector<HTMLElement>(".history-tree")?.dataset.count).toBe("6");
 
     // Piega presente; clic la apre mostrando tutte e 6 le righe
     const fold = host.querySelector<HTMLElement>(".history-row.is-folded");

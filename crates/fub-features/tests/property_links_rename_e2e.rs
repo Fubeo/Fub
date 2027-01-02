@@ -138,6 +138,25 @@ fn renaming_a_note_rewrites_the_links_in_properties_and_undo_puts_them_back() {
     );
 }
 
+/// `tipo` è una proprietà come le altre: il link alla pagina del tipo segue la
+/// rinomina, il nome in testo semplice non è un link e resta.
+#[test]
+fn renaming_a_note_type_rewrites_the_type_link_and_not_the_plain_name() {
+    let vault = Vault::with(&[
+        ("Tipi/Libro.md", "---\nproperties: [autore]\n---\n"),
+        ("Dune.md", "---\ntipo: \"[[Tipi/Libro]]\"\n---\n"),
+        ("Emma.md", "---\ntipo: Libro\n---\n"),
+    ]);
+    let mut ws = vault.open();
+    let args = serde_json::json!({ "doc": "Tipi/Libro.md", "to": "Tipi/Romanzo.md" });
+    run(&mut ws, NOTES_RENAME, args, InvokeMode::Apply).unwrap();
+    assert_eq!(
+        vault.read("Dune.md"),
+        "---\ntipo: \"[[Tipi/Romanzo]]\"\n---\n"
+    );
+    assert_eq!(vault.read("Emma.md"), "---\ntipo: Libro\n---\n");
+}
+
 #[test]
 fn moving_a_folder_rewrites_a_property_link_written_as_a_path() {
     let vault = Vault::with(&[
@@ -292,7 +311,7 @@ fn archiving_a_note_rewrites_its_property_links_like_the_body() {
     );
     assert_eq!(
         vault.read("Indice.md"),
-        "---\nprogetto: \"[[Archivio/Scorte]]\"\n---\n\nVedi [[Scorte]].\n"
+        "---\nprogetto: \"[[Archivio/Scorte]]\"\n---\n\nVedi [[Archivio/Scorte]].\n"
     );
     run(
         &mut ws,
@@ -301,12 +320,44 @@ fn archiving_a_note_rewrites_its_property_links_like_the_body() {
         InvokeMode::Apply,
     )
     .unwrap();
-    // Il percorso della proprietà torna com'era; il corpo lo riscrive il
-    // kernel col nome, che ora basta.
-    assert_eq!(
-        vault.read("Indice.md"),
-        INDICE.replace("Vedi [[Progetti/Scorte]]", "Vedi [[Scorte]]")
+    assert_eq!(vault.read("Indice.md"), INDICE);
+}
+
+/// La nota si archivia, ma quella che la cita sta in una cartella dove non si
+/// può scrivere: il link nel testo resta al nome vecchio, e l'esito lo dice
+/// invece di contare solo la nota spostata.
+#[cfg(unix)]
+#[test]
+fn a_body_link_left_behind_by_an_archive_is_told() {
+    use std::os::unix::fs::PermissionsExt;
+    let vault = Vault::with(&[
+        ("Progetti/Scorte.md", "# Scorte\n"),
+        ("Chiusa/Indice.md", "Vedi [[Progetti/Scorte]].\n"),
+    ]);
+    let mut ws = vault.open();
+    let locked = |mode| {
+        std::fs::set_permissions(
+            vault.root.join("Chiusa"),
+            std::fs::Permissions::from_mode(mode),
+        )
+        .expect("permessi");
+    };
+    locked(0o555);
+    let done = run(
+        &mut ws,
+        VAULT_ARCHIVE,
+        serde_json::json!({ "docs": ["Progetti/Scorte.md"] }),
+        InvokeMode::Apply,
     );
+    locked(0o755);
+    let done = done.expect("la nota si archivia lo stesso");
+    assert_eq!(vault.read("Archivio/Scorte.md"), "# Scorte\n");
+    assert_eq!(
+        vault.read("Chiusa/Indice.md"),
+        "Vedi [[Progetti/Scorte]].\n"
+    );
+    let said = done.notify.as_ref().expect("si racconta").to_string();
+    assert!(said.contains("«Chiusa/Indice.md»"), "{said}");
 }
 
 /// Un'archiviazione interrotta fra la rinomina e la riscrittura dei link:
@@ -346,6 +397,30 @@ fn an_archive_interrupted_after_the_move_still_rewrites_property_links() {
     )
     .unwrap();
     let mut ws = vault.open();
+
+    // Il piano nomina anche ciò che resta dell'archiviazione interrotta.
+    let tried = run(
+        &mut ws,
+        VAULT_ARCHIVE,
+        serde_json::json!({ "docs": ["Dopo.md"] }),
+        InvokeMode::DryRun,
+    )
+    .unwrap();
+    let CommandEffect::Plan(plan) = tried.effect else {
+        panic!("una prova risponde con un piano");
+    };
+    for doc in [
+        "Dopo.md",
+        "Archivio/Dopo.md",
+        "Indice.md",
+        "Archivio/Scorte.md",
+    ] {
+        assert!(
+            plan.docs.iter().any(|d| d.as_str() == doc),
+            "{doc}: {plan:?}"
+        );
+    }
+    assert_eq!(vault.read("Indice.md"), INDICE);
 
     let done = run(
         &mut ws,
@@ -454,5 +529,114 @@ fn an_attachment_and_a_heading_in_a_property_resolve_like_the_body() {
     assert_eq!(
         vault.read("Fonti.md"),
         "---\nfonte: \"[[contratto.pdf]]\"\nsezione: \"[[Scheda#Titolo]]\"\n---\n\nVedi [[contratto.pdf]] e [[Scheda#Titolo]].\n"
+    );
+}
+
+/// Un link sulla riga sotto la chiave, o con le virgolette raddoppiate dallo
+/// YAML, segue la nota come gli altri, anche verso un nome con l'apostrofo; e
+/// l'annullamento lo rimette com'era.
+#[test]
+fn a_property_link_below_its_key_or_with_escapes_follows_the_note() {
+    const INDICE: &str =
+        "---\nsotto:\n  \"[[L'amico]]\"\nsingole: '[[L''amico]]'\n---\n\nIndice.\n";
+    let vault = Vault::with(&[("L'amico.md", "# Amico\n"), ("Indice.md", INDICE)]);
+    let mut ws = vault.open();
+    let done = run(
+        &mut ws,
+        NOTES_RENAME,
+        serde_json::json!({ "doc": "L'amico.md", "to": "L'ospite.md" }),
+        InvokeMode::Apply,
+    )
+    .unwrap();
+    assert!(done.partial.is_none(), "{:?}", done.partial);
+    assert_eq!(vault.read("Indice.md"), INDICE.replace("amico", "ospite"));
+    run(
+        &mut ws,
+        VAULT_UNDO,
+        serde_json::Value::Null,
+        InvokeMode::Apply,
+    )
+    .unwrap();
+    assert_eq!(vault.read("Indice.md"), INDICE);
+}
+
+/// Un link che non si può scrivere resta col nome vecchio e si dice, col suo
+/// motivo e una volta per nota; gli altri link della nota si scrivono.
+#[test]
+fn an_unwritable_property_link_does_not_hold_back_the_others() {
+    // Una pagina spezzata su due righe: l'indice la legge, chi riscrive no.
+    const INDICE: &str = "---\nspezzato: \"[[Progetti/Nota\n  lunga]]\"\nanche: \"[[Progetti/Nota\n  lunga#Uno]]\"\nbuono: \"[[Progetti/Nota lunga]]\"\n---\n";
+    let vault = Vault::with(&[
+        ("Progetti/Nota lunga.md", "# Nota\n"),
+        ("Indice.md", INDICE),
+    ]);
+    let mut ws = vault.open();
+    let done = run(
+        &mut ws,
+        NOTES_RENAME,
+        serde_json::json!({ "doc": "Progetti/Nota lunga.md", "to": "Lavori/Nota lunga.md" }),
+        InvokeMode::Apply,
+    )
+    .unwrap();
+    assert_eq!(
+        vault.read("Indice.md"),
+        INDICE.replace("Progetti/Nota lunga", "Lavori/Nota lunga")
+    );
+    let failures = done.partial.expect("un link è rimasto indietro").failures;
+    assert_eq!(failures.len(), 1, "{failures:?}");
+    assert_eq!(failures[0].subject.as_ref().unwrap().as_str(), "Indice.md");
+    let said = format!("{:?}", failures[0].error);
+    assert!(said.contains("in una forma che Fub non riscrive"), "{said}");
+}
+
+/// Un link annidato, che l'indice non conta, si riscrive lo stesso ma non
+/// copre quello rimasto indietro: il fallimento si dice.
+#[test]
+fn a_rewritten_nested_link_does_not_hide_the_one_left_behind() {
+    const INDICE: &str = "---\nspezzato: \"[[Progetti/Nota\n  lunga]]\"\ndentro:\n  k: \"[[Progetti/Nota lunga]]\"\n---\n";
+    let vault = Vault::with(&[
+        ("Progetti/Nota lunga.md", "# Nota\n"),
+        ("Indice.md", INDICE),
+    ]);
+    let mut ws = vault.open();
+    let done = run(
+        &mut ws,
+        NOTES_RENAME,
+        serde_json::json!({ "doc": "Progetti/Nota lunga.md", "to": "Lavori/Nota lunga.md" }),
+        InvokeMode::Apply,
+    )
+    .unwrap();
+    assert_eq!(
+        vault.read("Indice.md"),
+        INDICE.replace("Progetti/Nota lunga", "Lavori/Nota lunga")
+    );
+    let failures = done.partial.expect("un link è rimasto indietro").failures;
+    assert_eq!(failures.len(), 1, "{failures:?}");
+    let said = format!("{:?}", failures[0].error);
+    assert!(said.contains("in una forma che Fub non riscrive"), "{said}");
+}
+
+/// In un'archiviazione di più note, quella che ha un link rimasto indietro e
+/// uno riscritto è cambiata per mano nostra: si archivia, non è un conflitto.
+#[test]
+fn a_partly_rewritten_note_is_still_archived_with_its_batch() {
+    const INDICE: &str =
+        "---\nspezzato: \"[[Progetti/Nota\n  lunga]]\"\nbuono: \"[[Progetti/Nota lunga]]\"\n---\n";
+    let vault = Vault::with(&[
+        ("Progetti/Nota lunga.md", "# Nota\n"),
+        ("Indice.md", INDICE),
+    ]);
+    let mut ws = vault.open();
+    let done = run(
+        &mut ws,
+        VAULT_ARCHIVE,
+        serde_json::json!({ "docs": ["Progetti/Nota lunga.md", "Indice.md"] }),
+        InvokeMode::Apply,
+    )
+    .unwrap();
+    assert_eq!(
+        vault.read("Archivio/Indice.md"),
+        INDICE.replace("[[Progetti/Nota lunga]]", "[[Archivio/Nota lunga]]"),
+        "{done:?}"
     );
 }

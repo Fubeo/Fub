@@ -23,17 +23,20 @@
       var sel = list[i];
       if (!sel || !sel.selector) continue;
       var nodes = [];
+      var cut = false;
       try {
         var found = doc.querySelectorAll(String(sel.selector).slice(0, 512));
         for (var j = 0; j < found.length && j < MAX_NODES_EACH; j++) {
-          var t = (found[j].textContent || "").replace(/\s+/g, " ").trim().slice(0, MAX_TEXT_EACH);
-          nodes.push(t);
+          var t = (found[j].textContent || "").replace(/\s+/g, " ").trim();
+          if (t.length > MAX_TEXT_EACH) cut = true;
+          nodes.push(t.slice(0, MAX_TEXT_EACH));
         }
+        if (found.length > MAX_NODES_EACH) cut = true;
       } catch (e) {
         out.push({ name: sel.name || sel.selector, selector: sel.selector, error: "invalid selector", nodes: [] });
         continue;
       }
-      out.push({ name: sel.name || sel.selector, selector: sel.selector, nodes: nodes });
+      out.push({ name: sel.name || sel.selector, selector: sel.selector, nodes: nodes, cut: cut });
     }
     return out;
   }

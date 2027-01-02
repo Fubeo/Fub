@@ -13,6 +13,8 @@ import { Decoration, EditorView, keymap, type DecorationSet } from "@codemirror/
 import type { SyntaxForm } from "../../../../../host/contract";
 import { errorText } from "../../../../../host/errors";
 import { openPopover, type PopoverHandle, type VirtualAnchor } from "../../../../../kit/popover";
+import { heldIn, keepTyped } from "../../../../../kit/typed";
+import { declareKept } from "../../../../../state/open-fields";
 import { openLifetime, type Lifetime } from "../../../../../ui/lifetime";
 import { notify, withCode } from "../../../../../ui/notify";
 import { writeClipboardText } from "../../../../../platform/clipboard";
@@ -20,7 +22,7 @@ import type { SurfacePanels } from "../../../../core/registry";
 import { commentsDeclared } from "../render-inline";
 import { liveStrings } from "../strings";
 import { asksName, lastSigner, readSigner, saveName } from "./author";
-import { commentMargin, hiddenArchive, hideReadingArchive, mountReadingMargin } from "./margin";
+import { commentMargin, hiddenArchive, hideReadingArchive, mountReadingMargin, readingSpot } from "./margin";
 import {
   allDiscussions,
   cleanName,
@@ -37,6 +39,7 @@ import {
   type Discussion,
 } from "./model";
 import { clearArchiveChanges, deleteChanges, readArchive, resolveChanges, type ArchivedDiscussion } from "./resolve";
+import { findSpot, moveSpot, spotOf, type Spot } from "./spot";
 import { commentIcons, composerView, discussionView, type DiscussionView } from "./thread";
 import { commentsPanel } from "./inspector";
 import { commentWrittenNotice, replyWrittenNotice } from "./notice";
@@ -62,6 +65,8 @@ export interface CommentsHost {
   /// Il nome della nota per «Link» nella discussione. Senza, il pulsante
   /// non c'è.
   page?(): string | null;
+  /// Il file della nota: serve al link se il nome non sta in un wikilink.
+  docId?(): string;
 }
 
 /// Che cosa vede il pannello: le discussioni aperte e quelle archiviate.
@@ -132,19 +137,23 @@ const PENDING_UNDO = 6;
 /// Il pannello si ridisegna dopo questa pausa nello scrivere (ms).
 const PANEL_DELAY_MS = 160;
 
-/// Riconosce una discussione fra una lettura e l'altra: il primo messaggio,
-/// che le risposte non toccano.
-const identity = (discussion: Discussion): string => {
-  const first = discussion.messages[0];
-  return first ? `${first.author ?? ""}\u0000${first.date ?? ""}\u0000${first.text}` : "";
-};
+/// Una risposta non inviata, il posto della sua discussione e com'era.
+interface Draft {
+  readonly text: string;
+  readonly spot: Spot;
+  readonly discussion: Discussion;
+}
 
 interface OpenDiscussion {
+  /// Dove si guarda il commento; non vale più se il commento non c'è (`gone`).
   anchor: number;
-  readonly key: string;
+  readonly spot: Spot;
+  discussion: Discussion;
   readonly view: DiscussionView;
   readonly handle: PopoverHandle;
   readonly life: Lifetime;
+  /// Il commento non c'è più: resta il riquadro, per una risposta non inviata.
+  gone: boolean;
 }
 
 export function markdownComments(host: CommentsHost): MarkdownComments {
@@ -156,9 +165,30 @@ export function markdownComments(host: CommentsHost): MarkdownComments {
   const listChanged = new Set<() => void>();
   let current: OpenDiscussion | null = null;
   let composing: { handle: PopoverHandle; life: Lifetime } | null = null;
+  /// Conta le richieste di apertura di un riquadro: se ne arriva un'altra
+  /// mentre si aspetta chi firma, quella vecchia lascia il posto.
+  let asked = 0;
   let readingLife: Lifetime | null = null;
   let panelTimer: ReturnType<typeof setTimeout> | null = null;
   const undos: Tracker[] = [];
+  /// Le risposte non inviate dei riquadri chiusi: riaprendo la discussione
+  /// tornano nel campo. Contano come testo non inviato per chi porta via la
+  /// scheda o la pagina; se il commento non c'è più si mostrano com'era.
+  const drafts = new Set<Draft>();
+  life.add(declareKept({
+    name: () => t("comments.reply.label"),
+    // Quella nel campo aperto si conta da sé (`thread.ts`).
+    holds: () => drafts.size > 0 && !current?.view.unsent(),
+    at: () => (host.mode() === "reading" ? host.reading() : host.withView((view) => view.dom)),
+    reopen: () => {
+      const draft = [...drafts][0]!;
+      host.withView((view) => {
+        const found = findSpot(draft.spot, view.state, forms());
+        show(view, found ?? draft.discussion, draft, !found);
+      });
+      current?.view.focus();
+    },
+  }));
 
   const forms = () => host.forms();
   const writable = () => !host.readOnly() && !life.closed;
@@ -180,9 +210,10 @@ export function markdownComments(host: CommentsHost): MarkdownComments {
     }, PANEL_DELAY_MS);
   };
 
+  const activeAnchor = () => (current && !current.gone ? current.anchor : null);
   const margin = commentMargin({
     forms,
-    active: () => current?.anchor ?? null,
+    active: () => activeAnchor(),
     open: (anchor) => open(anchor),
   });
   const refreshMargin = (view: EditorView, range: { from: number; to: number; fresh: boolean } | null | undefined) => {
@@ -193,18 +224,23 @@ export function markdownComments(host: CommentsHost): MarkdownComments {
     if (!update.docChanged) return;
     for (const tracker of trackers) tracker.since = tracker.since.compose(update.changes);
     changedSoon();
+    for (const draft of drafts) moveSpot(draft.spot, update, forms());
     const shown = current;
     if (!shown) return;
-    shown.anchor = update.changes.mapPos(shown.anchor, -1);
-    const found = discussionAt(update.state, shown.anchor, forms());
-    if (!found || identity(found) !== shown.key) {
+    moveSpot(shown.spot, update, forms());
+    const found = findSpot(shown.spot, update.state, forms());
+    if (!found) {
       // Il commento è uscito dal testo mentre si guardava: chi l'ha tolto
       // (un'altra superficie, il disco, una cancellazione) l'ha voluto, e il
-      // riquadro lo dice invece di restare su un testo che non c'è più.
-      shown.handle.close("manual");
-      notify(t("comments.gone"), "info");
+      // riquadro lo dice invece di restare su un testo che non c'è più. Resta
+      // solo con una risposta non inviata: chi l'ha scritta la può copiare.
+      if (!shown.view.unsent()) shown.handle.close("manual");
+      if (!shown.gone) notify(t("comments.gone"), "info");
+      shown.gone = true;
       return;
     }
+    shown.gone = false;
+    shown.discussion = found;
     shown.anchor = discussionAnchor(found.thread);
     shown.view.update(found);
     shown.handle.reposition();
@@ -222,7 +258,7 @@ export function markdownComments(host: CommentsHost): MarkdownComments {
       if (!mark || !view.contentDOM.contains(mark) || !view.state.selection.main.empty) return false;
       const found = discussionAt(view.state, view.posAtDOM(mark, 0), forms());
       if (!found) return false;
-      if (current?.key === identity(found)) return false;
+      if (activeAnchor() === discussionAnchor(found.thread)) return false;
       open(discussionAnchor(found.thread));
       return false;
     },
@@ -271,21 +307,22 @@ export function markdownComments(host: CommentsHost): MarkdownComments {
     shown.handle.close("manual");
   };
 
-  /// Dove si àncora il riquadro: il passo, il segno o il punto.
-  const anchorOf = (view: EditorView | null, discussion: Discussion): Element | VirtualAnchor => {
+  /// Dove si àncora il riquadro: il passo, il segno o il punto; se il commento
+  /// non c'è più, l'editor.
+  const anchorOf = (view: EditorView | null, discussion: Discussion, gone: boolean): Element | VirtualAnchor => {
     const at = discussionAnchor(discussion.thread);
     if (host.mode() === "reading") {
-      const mark = host.reading().querySelector(`mark.comment-range[data-md-from="${at}"]`);
-      const bubble = host.reading().querySelector(`[data-anchor="${at}"]`);
-      return mark ?? bubble ?? host.reading();
+      if (gone) return host.reading();
+      return readingSpot(host.reading(), at) ?? host.reading();
     }
     return {
       getBoundingClientRect: () => {
         const v = view;
+        const lost = current ? current.gone : gone;
         const shown = current?.anchor ?? at;
-        const sign = v?.dom.querySelector<HTMLElement>(`.cm-fub-comment-sign[data-anchor="${shown}"]`);
-        const found = v ? discussionAt(v.state, shown, forms()) : null;
-        if (!v || !found) return sign?.getBoundingClientRect() ?? { left: 0, top: 0, width: 0, height: 0 };
+        const sign = lost ? null : v?.dom.querySelector<HTMLElement>(`.cm-fub-comment-sign[data-anchor="${shown}"]`);
+        const found = v && !lost ? discussionAt(v.state, shown, forms()) : null;
+        if (!v || !found) return (sign ?? v?.dom)?.getBoundingClientRect() ?? { left: 0, top: 0, width: 0, height: 0 };
         const end = found.thread.passage?.contentTo ?? found.thread.from;
         const a = v.coordsAtPos(shown, 1);
         const b = v.coordsAtPos(end, -1) ?? a;
@@ -297,45 +334,94 @@ export function markdownComments(host: CommentsHost): MarkdownComments {
     };
   };
 
+  /// Il primo messaggio aperto lascia il posto a un altro riquadro: `false` se è
+  /// scritto a metà, e allora resta, col fuoco e l'avviso, come per un clic fuori.
+  const leaveComposer = (): boolean => {
+    const form = composing && heldIn(composing.handle.element);
+    if (form) keepTyped(form);
+    else composing?.handle.close("manual");
+    return !form;
+  };
+
   function open(anchor: number): void {
-    if (life.closed) return;
-    composing?.handle.close("manual");
+    if (life.closed || !leaveComposer()) return;
+    asked += 1;
     closeCurrent();
     host.withView((view) => {
       const found = discussionAt(view.state, anchor, forms());
       if (!found) return;
-      const own = openLifetime();
-      const me = lastSigner();
-      const shown = discussionView(found, signature(me.name, me.mode), {
-        readOnly: !writable(),
-        reply: (text, name) => reply(text, name),
-        resolve: () => finish("resolve"),
-        remove: () => finish("delete"),
-        ...(host.page && canLinkComments(view.state) ? { link: copyLink } : {}),
-      }, own);
-      const passage = found.thread.passage;
-      const handle = openPopover({
-        anchor: anchorOf(view, found),
-        content: shown.element,
-        placement: "bottom",
-        align: "start",
-        label: t("comments.discussion"),
-        className: "cm-fub-comment-popover",
-        lifetime: own,
-        onClose: () => {
-          own.close();
-          if (current?.handle !== handle) return;
-          current = null;
-          host.withView((each) => refreshMargin(each, null));
-          changed();
-        },
-      });
-      current = { anchor: discussionAnchor(found.thread), key: identity(found), view: shown, handle, life: own };
-      refreshMargin(view, passage && host.mode() !== "reading" ? { from: passage.contentFrom, to: passage.contentTo, fresh: false } : undefined);
-      changed();
-      void readSigner().then((signer) => {
-        if (!own.closed) shown.signer(signature(signer.name, signer.mode), asksName(signer));
-      });
+      const draft = [...drafts].find((each) => findSpot(each.spot, view.state, forms())?.thread.from === found.thread.from);
+      show(view, found, draft ?? null, false);
+    });
+  }
+
+  /// Chiuso con Esc, il fuoco torna al segno del commento `anchor`: il segno
+  /// da cui si era aperto può essere stato ridisegnato, acceso o con una
+  /// risposta in più. Senza segno torna nel testo.
+  function refocus(anchor: number): void {
+    if (document.activeElement !== document.body) return;
+    const selector = `:is(.cm-fub-comment-sign, .cm-fub-comment-bubble)[data-anchor="${anchor}"]`;
+    const sign = host.mode() === "reading"
+      ? host.reading().querySelector<HTMLElement>(selector)
+      : host.withView((each) => each.dom.querySelector<HTMLElement>(selector));
+    if (sign) sign.focus({ preventScroll: true });
+    else host.focus();
+  }
+
+  /// Il riquadro di `found`, con la sua risposta non inviata. Con `gone` il
+  /// commento non è più nel testo: resta da mostrare la risposta.
+  function show(view: EditorView, found: Discussion, draft: Draft | null, gone: boolean): void {
+    // Un commento nuovo che aspettava ancora la firma non si apre qui sopra.
+    asked += 1;
+    closeCurrent();
+    const own = openLifetime();
+    const me = lastSigner();
+    const spot = gone && draft ? draft.spot : spotOf(view.state, found);
+    /// Esc lascia il testo soltanto dal suo campo, come dice l'avviso di chi si
+    /// ferma: da un pulsante o dalla nota chiude il riquadro e basta.
+    let discard = false;
+    const shown = discussionView(found, signature(me.name, me.mode), {
+      // Una risposta tenuta da parte ha sempre il suo campo, per copiarla o
+      // lasciarla: a non scrivere in sola lettura pensa `write`.
+      readOnly: !writable() && !draft,
+      reply: (text, name) => reply(text, name),
+      resolve: () => finish("resolve"),
+      remove: () => finish("delete"),
+      ...(host.page && canLinkComments(view.state) ? { link: copyLink } : {}),
+    }, own);
+    const passage = gone ? null : found.thread.passage;
+    const handle = openPopover({
+      anchor: anchorOf(view, found, gone),
+      content: shown.element,
+      placement: "bottom",
+      align: "start",
+      label: t("comments.discussion"),
+      className: "cm-fub-comment-popover",
+      lifetime: own,
+      keepOnEscape: (focus) => {
+        discard = shown.isField(focus);
+        return false;
+      },
+      onClose: (reason) => {
+        if (shown.unsent() && !discard) drafts.add({ text: shown.unsent(), spot, discussion: opened.discussion });
+        own.close();
+        if (current?.handle !== handle) return;
+        current = null;
+        host.withView((each) => refreshMargin(each, null));
+        changed();
+        if (reason === "escape") refocus(opened.anchor);
+      },
+    });
+    const opened: OpenDiscussion = { anchor: discussionAnchor(found.thread), spot, discussion: found, view: shown, handle, life: own, gone };
+    current = opened;
+    if (draft) {
+      shown.restore(draft.text);
+      drafts.delete(draft);
+    }
+    refreshMargin(view, passage && host.mode() !== "reading" ? { from: passage.contentFrom, to: passage.contentTo, fresh: false } : undefined);
+    changed();
+    void readSigner().then((signer) => {
+      if (!own.closed) shown.signer(signature(signer.name, signer.mode), asksName(signer));
     });
   }
 
@@ -343,9 +429,9 @@ export function markdownComments(host: CommentsHost): MarkdownComments {
   const currentDiscussion = (view: EditorView): Discussion | null => {
     const shown = current;
     if (!shown) return null;
-    const found = discussionAt(view.state, shown.anchor, forms());
-    if (!found || identity(found) !== shown.key) {
-      closeCurrent();
+    const found = findSpot(shown.spot, view.state, forms());
+    if (!found) {
+      if (!shown.view.unsent()) closeCurrent();
       notify(t("comments.gone"), "info");
       return null;
     }
@@ -364,17 +450,18 @@ export function markdownComments(host: CommentsHost): MarkdownComments {
     return cleanName(name);
   }
 
-  function reply(text: string, name: string | null): void {
-    host.withView((view) => {
+  /// Accoda la risposta. `false` se non si può: il testo resta nel campo.
+  function reply(text: string, name: string | null): boolean {
+    return host.withView((view) => {
       const found = currentDiscussion(view);
-      if (!found || text.trim() === "") return;
+      if (!found || text.trim() === "") return false;
       const signed = signature(author(name), lastSigner().mode);
       const date = stamp(new Date());
       const message = messageSource(signed, date, text, found.inCell);
-      if (write(view, { from: found.thread.to, insert: message }, "comment.reply")) {
-        notify(replyWrittenNotice(signed, date, text, found.inCell), "info");
-      }
-    });
+      if (!write(view, { from: found.thread.to, insert: message }, "comment.reply")) return false;
+      notify(replyWrittenNotice(signed, date, text, found.inCell), "info");
+      return true;
+    }) ?? false;
   }
 
   /// «Link»: copia il link al blocco del commento aperto; l'id del blocco,
@@ -384,7 +471,7 @@ export function markdownComments(host: CommentsHost): MarkdownComments {
     host.withView((view) => {
       const found = currentDiscussion(view);
       if (!found) return;
-      const target = commentLink(view.state, discussionAnchor(found.thread), host.page?.() ?? null);
+      const target = commentLink(view.state, discussionAnchor(found.thread), host.page?.() ?? null, host.docId?.() ?? null);
       if (!target) return;
       if (target.changes && !write(view, target.changes, "comment.link")) return;
       const { link, fragment: id } = target;
@@ -405,7 +492,7 @@ export function markdownComments(host: CommentsHost): MarkdownComments {
         return;
       }
       const before = view.state.doc;
-      const changes = kind === "resolve" ? resolveChanges(before, found, stamp(new Date())) : deleteChanges(found);
+      const changes = kind === "resolve" ? resolveChanges(view.state, found, stamp(new Date())) : deleteChanges(found);
       closeCurrent();
       const done = write(view, changes, kind === "resolve" ? "comment.resolve" : "comment.delete");
       if (done) offerUndo(view, t(kind === "resolve" ? "comments.resolved" : "comments.deleted"), before, done);
@@ -420,23 +507,44 @@ export function markdownComments(host: CommentsHost): MarkdownComments {
       if (!changes) return;
       const done = write(view, changes, "comment.clear");
       if (done) offerUndo(view, t("comments.panel.cleared"), before, done);
+      // Il pulsante se ne va coi risolti: il fuoco torna nel testo, come dopo
+      // «Risolvi».
+      host.focus();
     });
   }
 
   /// Il riquadro del primo messaggio.
   async function compose(place: Extract<CommentPlace, { kind: "passage" | "after" }>): Promise<void> {
+    const turn = ++asked;
     const view0 = host.withView((view) => view);
     if (!view0) return;
     const tracker = track(view0);
     const signer = await readSigner();
-    if (life.closed) {
+    if (life.closed || turn !== asked) {
       trackers.delete(tracker);
       return;
     }
+    if (host.mode() === "reading") {
+      trackers.delete(tracker);
+      return;
+    }
+    if (!writable()) {
+      trackers.delete(tracker);
+      notify(t("comments.read_only"), "info");
+      return;
+    }
+    let opened = false;
     host.withView((view) => {
+      const range = place.kind === "passage"
+        ? { from: tracker.since.mapPos(place.from, 1), to: tracker.since.mapPos(place.to, -1), fresh: true }
+        : null;
+      if (range && range.from >= range.to) {
+        notify(t("comments.gone"), "info");
+        return;
+      }
       const own = openLifetime();
       const doc = view.state.doc;
-      const quote = place.kind === "passage" ? oneLine(doc.sliceString(place.from, place.to)) : "";
+      const quote = range ? oneLine(doc.sliceString(range.from, range.to)) : "";
       const note = place.kind === "after"
         ? t(`comments.compose.after.${place.block}`)
         : place.clipped ? t("comments.compose.clipped") : null;
@@ -448,15 +556,11 @@ export function markdownComments(host: CommentsHost): MarkdownComments {
         askName,
         me: signature(signer.name, signer.mode),
         send: (text, name) => {
-          if (text.trim() === "") return;
+          if (text.trim() === "" || !send(view, place, tracker, text, name)) return;
           sent = true;
-          send(view, place, tracker, text, name);
           handle.close("manual");
         },
       }, own);
-      const range = place.kind === "passage"
-        ? { from: tracker.since.mapPos(place.from, 1), to: tracker.since.mapPos(place.to, -1), fresh: true }
-        : null;
       const handle = openPopover({
         anchor: {
           getBoundingClientRect: () => {
@@ -473,6 +577,12 @@ export function markdownComments(host: CommentsHost): MarkdownComments {
         className: "cm-fub-comment-popover",
         lifetime: own,
         autoFocus: false,
+        // Fuori dal campo Esc non lascia un messaggio scritto a metà.
+        keepOnEscape: (focus) => {
+          const form = content.isField(focus) ? null : heldIn(content.element);
+          if (form) keepTyped(form);
+          return form !== null;
+        },
         onClose: (reason) => {
           own.close();
           trackers.delete(tracker);
@@ -486,18 +596,22 @@ export function markdownComments(host: CommentsHost): MarkdownComments {
         },
       });
       composing = { handle, life: own };
+      opened = true;
       view.dispatch({ effects: setLit.of(range) });
       content.focus();
     });
+    if (!opened) trackers.delete(tracker);
   }
 
+  /// Scrive il primo messaggio. `false` se non si può: il riquadro resta aperto
+  /// col testo.
   function send(
     view: EditorView,
     place: Extract<CommentPlace, { kind: "passage" | "after" }>,
     tracker: Tracker,
     text: string,
     name: string | null,
-  ): void {
+  ): boolean {
     const signer = lastSigner();
     const who = author(name);
     const since = tracker.since;
@@ -506,21 +620,23 @@ export function markdownComments(host: CommentsHost): MarkdownComments {
       : { ...place, at: since.mapPos(place.at, -1) };
     if (mapped.kind === "passage" && mapped.from >= mapped.to) {
       notify(t("comments.gone"), "info");
-      return;
+      return false;
     }
     const inCell = mapped.kind === "passage" && mapped.inCell;
     const signed = signature(who, signer.mode);
     const date = stamp(new Date());
     const message = messageSource(signed, date, text, inCell);
-    const { changes, anchor } = newCommentChanges(view.state.doc, mapped, message);
+    const { changes, anchor } = newCommentChanges(view.state, mapped, message);
     // La rete di sicurezza: un commento che il parser non leggerebbe come
     // commento non si scrive (il testo resterebbe con segni a vista).
     if (!readsAsComment(view.state.update({ changes }).state, anchor, forms())) {
       notify(t("comments.not_here"), "info");
-      return;
+      return false;
     }
     const quote = mapped.kind === "passage" ? view.state.doc.sliceString(mapped.from, mapped.to) : null;
-    if (write(view, changes, "comment.add")) notify(commentWrittenNotice(quote, signed, date, text, inCell), "info");
+    if (!write(view, changes, "comment.add")) return false;
+    notify(commentWrittenNotice(quote, signed, date, text, inCell), "info");
+    return true;
   }
 
   function comment(): boolean {
@@ -533,8 +649,7 @@ export function markdownComments(host: CommentsHost): MarkdownComments {
       const place = placeComment(view.state, forms());
       if (place.kind === "none") notify(t("comments.not_here"), "info");
       else if (place.kind === "existing") open(discussionAnchor(place.discussion.thread));
-      else {
-        composing?.handle.close("manual");
+      else if (leaveComposer()) {
         closeCurrent();
         void compose(place);
       }
@@ -546,13 +661,16 @@ export function markdownComments(host: CommentsHost): MarkdownComments {
     open: allDiscussions(view.state, forms()),
     resolved: readArchive(view.state.doc),
     readOnly: !writable(),
-    active: current?.anchor ?? null,
+    active: activeAnchor(),
   })) ?? { open: [], resolved: [], readOnly: true, active: null };
 
   /// Porta il commento in vista e apre la discussione.
   const reveal = (anchor: number) => {
     if (host.mode() === "reading") {
-      host.reading().querySelector(`mark.comment-range[data-md-from="${anchor}"]`)?.scrollIntoView({ block: "center" });
+      const reading = host.reading();
+      const spot = readingSpot(reading, anchor);
+      // Di un blocco più alto della vista conta la fine, dove sta il commento.
+      spot?.scrollIntoView({ block: spot.offsetHeight > reading.clientHeight ? "end" : "center" });
       open(anchor);
       return;
     }

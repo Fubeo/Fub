@@ -42,6 +42,16 @@ describe("tab-switcher preview (T16)", () => {
     expect(host.querySelector(".sw-meta")?.textContent).toContain("Progetti");
   });
 
+  it("dalla nota toglie le proprietà, e non il testo fra due divisori", async () => {
+    const read = async (text: string) => {
+      const host = document.createElement("aside");
+      await renderSwitcherPreview({ tab: { k: "doc", doc: "A.md" }, label: "A", folder: "", where: "", text, host, signal: new AbortController().signal });
+      return [...host.querySelectorAll(".sw-page p")].map((p) => p.textContent);
+    };
+    expect(await read("---\ntitle: uno --- due\n---\nPrimo.")).toEqual(["Primo."]);
+    expect(await read("---\n\nPrimo.\n\n---\n\nSecondo.")).toEqual(["---", "Primo."]);
+  });
+
   it("di un PDF dice le pagine e, accanto, quanto se n'è letto (T18 del margine)", async () => {
     const draw = async (reading: { pages: number; pct: number } | null) => {
       const host = document.createElement("aside");

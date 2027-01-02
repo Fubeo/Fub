@@ -189,6 +189,82 @@ fn a_long_queue_is_one_job_whose_total_grows_with_the_batches() {
     assert!(first_change < done, "the notes come out slice by slice");
 }
 
+/// Chi lascia andare la sorveglianza trova il job già chiuso: il suo thread non
+/// resta in giro su un vault che si sta chiudendo.
+#[test]
+fn letting_go_of_the_watcher_waits_for_its_job() {
+    let b = bench();
+    let ws = b.host.debug_workspace(None).expect("workspace");
+    let mut sync = ExternalSync::new(ws.clone());
+    let shared = Arc::clone(&sync.progress.shared);
+    set_quiet(&shared, NEVER);
+    sync.batch(&written(&b.root, 0, VISIBLE_FROM));
+    // Il workspace occupato tiene fermo il thread che chiude il job.
+    let busy = ws.write().expect("write");
+    let (gone_tx, gone_rx) = std::sync::mpsc::channel();
+    let closing = std::thread::spawn(move || {
+        drop(sync);
+        gone_tx.send(()).expect("the test listens");
+    });
+    let (window, _) = shared
+        .1
+        .wait_timeout_while(shared.0.lock().unwrap(), Duration::from_secs(10), |w| {
+            !w.ended
+        })
+        .unwrap();
+    assert!(window.ended);
+    drop(window);
+    assert!(
+        gone_rx.recv_timeout(Duration::from_millis(300)).is_err(),
+        "the watcher is gone while its job is still open"
+    );
+    drop(busy);
+    gone_rx
+        .recv_timeout(Duration::from_secs(10))
+        .expect("the watcher goes once the job is closed");
+    closing.join().expect("no panic");
+}
+
+/// Il job di prima aspetta ancora il workspace quando ne nasce un altro: chi
+/// smette aspetta tutti e due i thread.
+#[test]
+fn letting_go_of_the_watcher_waits_for_every_job() {
+    let b = bench();
+    let ws = b.host.debug_workspace(None).expect("workspace");
+    let mut sync = ExternalSync::new(ws.clone());
+    let shared = Arc::clone(&sync.progress.shared);
+    set_quiet(&shared, NEVER);
+    sync.batch(&written(&b.root, 0, VISIBLE_FROM));
+    // Il thread del job resta fermo sul workspace, col suo job già tolto.
+    let busy = ws.write().expect("write");
+    set_quiet(&shared, Duration::ZERO);
+    let until = Instant::now() + Duration::from_secs(10);
+    while state(&shared).0 && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert!(!state(&shared).0, "the first job left the window");
+    // Un altro thread prende il suo posto, come fa il lotto dopo.
+    let next = std::thread::spawn(|| {});
+    while !next.is_finished() {
+        std::thread::yield_now();
+    }
+    sync.progress.keep(next);
+    let (gone_tx, gone_rx) = std::sync::mpsc::channel();
+    let closing = std::thread::spawn(move || {
+        drop(sync);
+        gone_tx.send(()).expect("the test listens");
+    });
+    assert!(
+        gone_rx.recv_timeout(Duration::from_millis(300)).is_err(),
+        "the watcher is gone while an earlier job is still closing"
+    );
+    drop(busy);
+    gone_rx
+        .recv_timeout(Duration::from_secs(10))
+        .expect("the watcher goes once every job is closed");
+    closing.join().expect("no panic");
+}
+
 #[test]
 fn a_small_batch_opens_no_job() {
     let b = bench();

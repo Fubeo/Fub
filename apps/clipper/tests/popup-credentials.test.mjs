@@ -4,98 +4,9 @@
 // the page header and the key of the saved highlights.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import vm from "node:vm";
+import { runPopup } from "./popup-stub.mjs";
 
-const SCRIPTS = ["i18n.js", "capture.js", "convert.js", "matcher.js", "templates.js", "selectors.js", "images.js", "interpreter.js", "keystore.js", "channel.js", "popup.js"];
-const DIRTY = "https://user:token@example.com/a?b=c";
 const CLEAN = "https://example.com/a?b=c";
-
-function element() {
-  const listeners = {};
-  return {
-    value: "", textContent: "", innerHTML: "", checked: false, disabled: false, hidden: false,
-    style: {}, dataset: {}, options: [], children: [],
-    classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
-    addEventListener(type, fn) { (listeners[type] ||= []).push(fn); },
-    fire(type) { for (const fn of listeners[type] || []) fn({ target: this }); },
-    removeEventListener() {}, appendChild(child) { return child; }, append() {}, replaceChildren() {},
-    setAttribute() {}, removeAttribute() {}, getAttribute: () => null, focus() {}, click() {},
-    querySelector: () => null, querySelectorAll: () => [],
-  };
-}
-
-async function runPopup({ local = {}, session = null, fetch = undefined } = {}) {
-  const elements = new Map();
-  const byId = (id) => { if (!elements.has(id)) elements.set(id, element()); return elements.get(id); };
-  byId("kind").value = "article";
-  byId("template").value = "default";
-  byId("mode").value = "create";
-  const docListeners = {};
-  const messages = [];
-  const storage = {
-    "fub-highlights-v1": { [CLEAN]: { enabled: true, marks: [{ id: "h-1", text: "kept" }] } },
-    ...local,
-  };
-  const areaOf = (data) => ({
-    get: async (keys) => Object.fromEntries([].concat(keys).filter((k) => k in data).map((k) => [k, data[k]])),
-    set: async (value) => { Object.assign(data, value); },
-    remove: async (keys) => { for (const k of [].concat(keys)) delete data[k]; },
-  });
-  const tab = { id: 7, url: DIRTY, title: "Page" };
-  const browser = {
-    runtime: { id: "abcdefghijklmnopabcdefghijklmnop", lastError: null },
-    storage: session ? { local: areaOf(storage), session: areaOf(session) } : { local: areaOf(storage) },
-    tabs: {
-      query: async () => [tab],
-      get: async () => tab,
-      sendMessage: async (_id, msg) => {
-        messages.push(msg);
-        if (msg.type === "fub:extract") {
-          return { ok: true, data: { metadata: { url: DIRTY, title: "Page" }, articleHtml: "<p>body</p>", highlights: [] } };
-        }
-        return { ok: true };
-      },
-    },
-    scripting: { executeScript: async () => [] },
-  };
-  const memory = new Map();
-  const context = {
-    browser,
-    console,
-    URL, TextEncoder, TextDecoder, Promise, setTimeout, clearTimeout,
-    crypto: globalThis.crypto,
-    fetch,
-    navigator: { language: "en" },
-    location: { search: "" },
-    localStorage: {
-      getItem: (k) => (memory.has(k) ? memory.get(k) : null),
-      setItem: (k, v) => memory.set(k, String(v)),
-      removeItem: (k) => memory.delete(k),
-    },
-    document: {
-      getElementById: byId,
-      createElement: () => element(),
-      createTextNode: (text) => ({ textContent: text }),
-      querySelector: () => null,
-      querySelectorAll: () => [],
-      addEventListener: (type, fn) => { (docListeners[type] ||= []).push(fn); },
-      documentElement: element(),
-      body: element(),
-    },
-  };
-  context.addEventListener = () => {};
-  context.removeEventListener = () => {};
-  context.window = context;
-  context.globalThis = context;
-  vm.createContext(context);
-  for (const name of SCRIPTS) {
-    vm.runInContext(readFileSync(new URL("../src/" + name, import.meta.url), "utf8"), context, { filename: name });
-  }
-  for (const fn of docListeners.DOMContentLoaded || []) fn();
-  for (let i = 0; i < 50 && !byId("preview").textContent; i++) await new Promise((r) => setTimeout(r, 5));
-  return { byId, messages };
-}
 
 describe("popup: credentials in the page address", () => {
   it("never reach the preview, the page header or the highlights key", async () => {
@@ -108,6 +19,40 @@ describe("popup: credentials in the page address", () => {
     // The highlights saved under the clean address are found again, so the
     // key the popup computed is the clean one.
     assert.ok(messages.some((m) => m.type === "fub:restore-highlights"), JSON.stringify(messages));
+  });
+
+  it("stay stripped after ticking persistHighlights and sending", async () => {
+    const dirty = "https://utente:segreto@esempio.it/articolo";
+    const clean = "https://esempio.it/articolo";
+    const opened = [];
+    const settle = async () => { for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 1)); };
+    // Return a fresh metadata object on every extract, as the content script
+    // does, so the first onData pass cannot mask a missing clean on the second.
+    const { byId, messages } = await runPopup({
+      local: { "fub-highlights-v1": {} },
+      page: () => ({ metadata: { url: dirty, title: "Articolo" } }),
+      openTab: async ({ url }) => { opened.push(url); },
+    });
+    byId("persistHighlights").checked = true;
+    byId("persistHighlights").fire("change");
+    await settle();
+    assert.equal(messages.filter((m) => m.type === "fub:extract").length, 2);
+
+    byId("send").fire("click");
+    await settle();
+
+    const preview = byId("preview").textContent;
+    const pageMeta = byId("pageMeta").textContent;
+    assert.ok(preview.includes("Clipped from " + clean), preview);
+    assert.ok(!preview.includes("segreto"), preview);
+    assert.ok(pageMeta.includes(clean), pageMeta);
+    assert.ok(!pageMeta.includes("segreto"), pageMeta);
+    assert.equal(opened.length, 1, byId("error").textContent);
+    const sent = opened[0];
+    const decoded = decodeURIComponent(sent);
+    assert.ok(!sent.includes("segreto"), sent);
+    assert.ok(!decoded.includes("segreto"), decoded);
+    assert.ok(decoded.includes("source_url=" + clean), decoded);
   });
 });
 

@@ -11,7 +11,7 @@ import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 import { SceneEngine } from "../scene/engine";
 import type { ContainerNode, ElementPart } from "../scene/model";
 import { doc } from "../scene/test-support";
-import { IMAGE_PLACEHOLDER, PaintBuilder, wholeDocumentLayer, type PaintScene } from "./paint";
+import { IMAGE_PLACEHOLDER, PaintBuilder, type PaintScene } from "./paint";
 import { toScene, toScreen, viewTransform, type View } from "../view";
 import { createSvgPainter, miniaturePicture, paintMiniature, shapeCount, type ScenePainter } from "./svg-dom";
 import { aroundCenter, blobs, decoded, host, HOSTILE, largeRects, LAYER, live, owner, sceneOf, setUp, tearDown, urls } from "./test-support";
@@ -464,6 +464,38 @@ describe("la vista dei contorni", () => {
   });
 });
 
+describe("un riquadro nascosto", () => {
+  it("uno strato immagine cambiato senza misure si ridisegna quando il riquadro torna", async () => {
+    let resized = (): void => {};
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(callback: () => void) { resized = callback; }
+      observe(): void {}
+      disconnect(): void {}
+    });
+    let [width, height] = [800, 600];
+    Object.defineProperty(host, "clientWidth", { configurable: true, get: () => width });
+    Object.defineProperty(host, "clientHeight", { configurable: true, get: () => height });
+    try {
+      const painter = createSvgPainter(host, owner);
+      const builder = new PaintBuilder();
+      painter.update(sceneOf(SceneEngine.open(HOSTILE), builder));
+      await decoded();
+      const shown = async (): Promise<string> => blobs.get(host.querySelector("img")!.getAttribute("src")!)!.text();
+      expect(await shown()).not.toContain('width="77"');
+      [width, height] = [0, 0];
+      resized();
+      painter.update(sceneOf(SceneEngine.open(HOSTILE.replaceAll('width="5"', 'width="77"')), builder));
+      await decoded();
+      [width, height] = [800, 600];
+      resized();
+      await decoded();
+      expect(await shown()).toContain('width="77"');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 describe("lo smontaggio", () => {
   it("revoca ogni URL e toglie tutto quando si chiude la vita di chi lo monta", async () => {
     vi.useFakeTimers();
@@ -494,18 +526,5 @@ describe("lo smontaggio", () => {
     painter.update(sceneOf(SceneEngine.open(doc(`${LAYER}<rect id="a" width="1" height="1"/></g>`)), builder));
     expect(live.size).toBe(0);
     expect(host.querySelectorAll("img")).toHaveLength(0);
-  });
-
-  it("mostra un documento intero come un'immagine sola", async () => {
-    const painter = createSvgPainter(host, owner);
-    const layer = wholeDocumentLayer('<svg xmlns="http://www.w3.org/2000/svg"><script>x()</script><rect width="9" height="9"/></svg>')!;
-    painter.update({ root: { attrs: [], page: null, units: "px", guides: [] }, layers: [layer], resources: [], symbols: [], originals: new Set() });
-    await decoded();
-    expect(host.querySelectorAll("rect, script")).toHaveLength(0);
-    const text = await blobs.get(host.querySelector("img")!.getAttribute("src")!)!.text();
-    expect(text).toContain("<script>x()</script>");
-    expect(text).not.toContain("background:none");
-    painter.update({ root: { attrs: [], page: null, units: "px", guides: [] }, layers: [layer], resources: [], symbols: [], originals: new Set() });
-    expect(urls).toBe(1);
   });
 });

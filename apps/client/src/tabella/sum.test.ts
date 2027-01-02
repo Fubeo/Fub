@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { decimalMarkOf, isNumberText, readNumber, readNumbers, sumAbove, writeNumber } from "./sum";
+import { decimalMarkOf, isNumberText, readNumber, readNumbers, sumAbove, writeUnits } from "./sum";
 
 describe("la somma come valore", () => {
   it("legge i numeri all'italiana e all'inglese", () => {
-    expect(readNumber("1.240,50", ",")).toEqual({ value: 1240.5, places: 2, grouped: true });
-    expect(readNumber("1,240.50", ".")).toEqual({ value: 1240.5, places: 2, grouped: true });
-    expect(readNumber("-3,5", ",")).toEqual({ value: -3.5, places: 1, grouped: false });
+    expect(readNumber("1.240,50", ",")).toEqual({ value: 1240.5, places: 2, grouped: true, units: 124050n });
+    expect(readNumber("1,240.50", ".")).toEqual({ value: 1240.5, places: 2, grouped: true, units: 124050n });
+    expect(readNumber("-3,5", ",")).toEqual({ value: -3.5, places: 1, grouped: false, units: -35n });
     expect(readNumber("−7", ",")?.value).toBe(-7);
   });
 
@@ -48,7 +48,7 @@ describe("la somma come valore", () => {
   });
 
   it("legge un gruppo di numeri con lo stesso segno, come la serie", () => {
-    expect(readNumbers(["1.000", "2.000"], "it")).toEqual({ decimal: ",", numbers: [{ value: 1000, places: 0, grouped: true }, { value: 2000, places: 0, grouped: true }] });
+    expect(readNumbers(["1.000", "2.000"], "it")).toEqual({ decimal: ",", numbers: [{ value: 1000, places: 0, grouped: true, units: 1000n }, { value: 2000, places: 0, grouped: true, units: 2000n }] });
     expect(readNumbers(["1.5", "2"], "it")?.decimal).toBe(".");
     expect(readNumbers(["1", "Roma"], "it")).toBeNull();
   });
@@ -60,9 +60,30 @@ describe("la somma come valore", () => {
   });
 
   it("scrive il numero coi decimali e le migliaia chiesti", () => {
-    expect(writeNumber(1234567.891, 2, ",", true)).toBe("1.234.567,89");
-    expect(writeNumber(1234567.891, 2, ".", true)).toBe("1,234,567.89");
-    expect(writeNumber(1234, 0, ",", false)).toBe("1234");
-    expect(writeNumber(-0.001, 2, ",", false)).toBe("0,00");
+    expect(writeUnits(123456789n, 2, ",", true)).toBe("1.234.567,89");
+    expect(writeUnits(123456789n, 2, ".", true)).toBe("1,234,567.89");
+    expect(writeUnits(1234n, 0, ",", false)).toBe("1234");
+    expect(writeUnits(-5n, 2, ",", false)).toBe("-0,05");
+  });
+
+  it("uno zero davanti non è un gruppo di migliaia", () => {
+    expect(readNumber("0.123", ",")).toBeNull();
+    expect(readNumber("0,123", ".")).toBeNull();
+    // Un numero con l'altro segno ferma la somma, non vi entra come 123.
+    expect(sumAbove(["1,5", "2,5", "0.123"], "it")).toBe("4,0");
+    // Con più zeri davanti il punto resta dei decimali, e la colonna si legge.
+    expect(sumAbove(["01.250", "1"], "it")).toBe("2.250");
+    expect(readNumbers(["00.123", "1"], "it")?.decimal).toBe(".");
+  });
+
+  it("i numeri lunghi si sommano con tutte le loro cifre", () => {
+    expect(sumAbove(["9007199254740993", "1"], "it")).toBe("9007199254740994");
+    expect(sumAbove(["1", "1000000000000000000000"], "it")).toBe("1000000000000000000001");
+    expect(sumAbove(["9.007.199.254.740.993,25", "-0,5"], "it")).toBe("9.007.199.254.740.992,75");
+  });
+
+  it("scrive un numero enorme per esteso e regge i decimali oltre i cento", () => {
+    expect(writeUnits(-(10n ** 22n), 1, ",", true)).toBe("-1.000.000.000.000.000.000.000,0");
+    expect(sumAbove([`0,${"0".repeat(119)}1`, "1"], "it")).toBe(`1,${"0".repeat(119)}1`);
   });
 });

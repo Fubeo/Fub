@@ -27,6 +27,7 @@
 // sullo schermo, le quattro guide dei margini (`guides.ts`).
 
 import { t } from "../i18n/strings";
+import { noteWidth } from "./content";
 import { NOTE_OFFSET_MM } from "./content/comments";
 import { printBlocks } from "./paginate/measure";
 import type { Placement } from "./paginate/model";
@@ -121,6 +122,7 @@ export class ExportPages {
   private readonly stage: HTMLElement;
   private slots: HTMLElement[] = [];
   private readonly filled = new Set<number>();
+  private readonly placers = new WeakMap<HTMLElement, () => void>();
   private drawn: Drawn | null = null;
   private colors: Readonly<Record<string, string>> = {};
   private marks: PageMarks = NO_MARKS;
@@ -301,6 +303,15 @@ export class ExportPages {
       pages.push(page);
     }
     return pages;
+  }
+
+  /// Mette subito al loro posto i blocchi dei fogli già nel documento: chi
+  /// legge o stampa i fogli nello stesso giro in cui li monta lo chiama prima,
+  /// senza aspettare la microtask.
+  place(sheets: readonly HTMLElement[]): void {
+    for (const sheet of sheets) {
+      if (sheet.isConnected) this.placers.get(sheet)?.();
+    }
   }
 
   dispose(): void {
@@ -510,22 +521,30 @@ export class ExportPages {
       bands.push({ band, inner, copy: copy.block, placement });
     }
     // Le note nel margine, accanto al loro paragrafo: fuori dalla colonna,
-    // poco oltre il suo bordo destro (il prototipo `.pnote`).
+    // poco oltre il suo bordo destro (il prototipo `.pnote`). A specchio il
+    // margine largo delle note passa a sinistra, e le note con lui: a destra
+    // resta quello stretto, che le taglierebbe.
     const bodyWidth = geometry.width - geometry.margin.left - geometry.margin.right;
+    const noteGap = NOTE_OFFSET_MM * MM;
+    const noteLeft = (scale: number) => (mirrored ? -(noteWidth(layout, "margine") * scale + noteGap) : bodyWidth + noteGap);
     for (const side of (sheet?.kind === "pagina" ? (result.pagination.pages[sheet.index]?.notes ?? []) : [])) {
       const note = notes.get(side.id);
-      if (note) body.append(noteCopy(note, bodyWidth + NOTE_OFFSET_MM * MM, side.y, side.scale));
+      if (note) body.append(noteCopy(note, noteLeft(side.scale), side.y, side.scale));
     }
     if (sheet) decor.draw(page, body, sheet, index);
-    // Dove sta il blocco copiato dentro i suoi contenitori si legge dopo
-    // averli messi tutti (una sola disposizione), e solo se la pagina è
-    // nel documento; fuori (la stampa) la copia sta in cima.
+    // Dove sta il blocco copiato dentro i suoi contenitori si legge in un
+    // colpo solo prima di scrivere gli spostamenti (una sola disposizione),
+    // e solo quando la pagina è nel documento: l'anteprima e l'esportazione
+    // fuori dallo schermo aspettano la microtask, mentre la stampa e il PDF
+    // dello spazio chiamano `place()` appena montano i fogli.
     const measure = () => {
-      for (const { inner, copy, placement } of bands) {
-        const offset = offsetWithin(copy, inner);
-        inner.style.transform = `translateY(${-(offset + placement.from) * placement.scale}px) scale(${placement.scale})`;
+      const offsets = bands.map(({ copy, inner }) => offsetWithin(copy, inner));
+      for (let i = 0; i < bands.length; i++) {
+        const { inner, placement } = bands[i]!;
+        inner.style.transform = `translateY(${-(offsets[i]! + placement.from) * placement.scale}px) scale(${placement.scale})`;
       }
     };
+    this.placers.set(page, measure);
     if (this.element.isConnected) {
       // Misurata appena entra: la pagina appena fatta non è ancora nel foglio.
       queueMicrotask(() => {

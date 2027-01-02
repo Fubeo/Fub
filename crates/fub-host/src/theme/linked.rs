@@ -17,6 +17,7 @@
 use super::folder::refusal;
 use super::install::reject_catalog_state;
 use super::*;
+use fub_abi::text::Localize;
 
 /// Che cosa è adesso la cartella collegata.
 #[derive(Clone, Debug, PartialEq, serde::Serialize)]
@@ -72,6 +73,27 @@ pub enum ThemeFolderLink {
     Refused { link: ThemeLink },
 }
 
+impl Localize for ThemeLink {
+    fn visit_texts(&mut self, visit: &mut dyn FnMut(&mut Text)) {
+        match &mut self.state {
+            ThemeLinkState::Refused { refusal } => refusal.visit_texts(visit),
+            ThemeLinkState::Unreadable { error } => error.visit_texts(visit),
+            _ => {}
+        }
+    }
+}
+
+impl Localize for ThemeFolderLink {
+    fn visit_texts(&mut self, visit: &mut dyn FnMut(&mut Text)) {
+        match self {
+            ThemeFolderLink::Linked { link } | ThemeFolderLink::Refused { link } => {
+                link.visit_texts(visit)
+            }
+            ThemeFolderLink::Cancelled => {}
+        }
+    }
+}
+
 /// Quanti file salvati porta al più un evento: bastano a dire «dopo il
 /// salvataggio di skin.css», e un salvataggio di cento file non gonfia l'IPC.
 pub const MAX_LINK_CHANGED: usize = 8;
@@ -79,6 +101,30 @@ pub const MAX_LINK_CHANGED: usize = 8;
 /// Legge la cartella collegata con le porte dell'installazione: lo stato, e il
 /// manifest quando si legge (anche se poi l'id collide).
 pub(crate) fn read_link(
+    config_dir: Option<&Utf8Path>,
+    folder: &Utf8Path,
+) -> (ThemeLinkState, Option<ThemeManifest>) {
+    unless_gone(read_present(config_dir, folder), folder)
+}
+
+/// Quel che si è letto, se la cartella c'è ancora. Tolta mentre la si leggeva,
+/// il rifiuto racconta un file sparito («illeggibile», «non è un tema») e non
+/// la cartella, che manca.
+fn unless_gone(
+    read: (ThemeLinkState, Option<ThemeManifest>),
+    folder: &Utf8Path,
+) -> (ThemeLinkState, Option<ThemeManifest>) {
+    if read.0 != ThemeLinkState::Ready && is_gone(folder) {
+        return (ThemeLinkState::Missing, None);
+    }
+    read
+}
+
+fn is_gone(folder: &Utf8Path) -> bool {
+    std::fs::symlink_metadata(folder).is_err_and(|error| error.kind() == io::ErrorKind::NotFound)
+}
+
+fn read_present(
     config_dir: Option<&Utf8Path>,
     folder: &Utf8Path,
 ) -> (ThemeLinkState, Option<ThemeManifest>) {
@@ -127,13 +173,14 @@ pub(crate) fn read_link(
 }
 
 /// Lo stato del catalogo rifiutato, il manifest con le porte di
-/// [`ThemeBundle::load`], la serie riservata.
+/// [`ThemeBundle::load`], la serie riservata, i nomi che nessuno leggerebbe.
 fn load_linked(root: &Utf8Path) -> Result<ThemeManifest, ThemeError> {
     reject_catalog_state(root)?;
     let manifest = ThemeBundle::load(root)?.manifest;
     if manifest.id == SERIES_ID {
         return Err(ThemeError::InvalidId(SERIES_ID.to_string()));
     }
+    reject_unread_names(root, &manifest.id)?;
     Ok(manifest)
 }
 
@@ -219,4 +266,37 @@ pub(crate) fn link_folder<E>(
     }
     record()?;
     Ok((link, true))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// La cartella tolta fra il primo sguardo e la lettura dei suoi file (su
+    /// Windows capita con l'evento della cancellazione) manca, qualunque
+    /// rifiuto abbia dato la lettura; se c'è ancora, il rifiuto resta.
+    #[test]
+    fn a_folder_removed_while_reading_is_missing() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = Utf8Path::from_path(dir.path()).unwrap();
+        let folder = root.join("carta");
+        let refused = || ThemeLinkState::Refused {
+            refusal: ThemeFolderRefusal::NotATheme,
+        };
+        let unreadable = || ThemeLinkState::Unreadable {
+            error: ThemeError::Io(io::Error::from(io::ErrorKind::NotFound).to_string()).into(),
+        };
+
+        std::fs::create_dir(&folder).unwrap();
+        assert_eq!(unless_gone((refused(), None), &folder).0, refused());
+        assert_eq!(unless_gone((unreadable(), None), &folder).0, unreadable());
+
+        std::fs::remove_dir(&folder).unwrap();
+        for state in [refused(), unreadable()] {
+            assert_eq!(
+                unless_gone((state, None), &folder).0,
+                ThemeLinkState::Missing
+            );
+        }
+    }
 }

@@ -1,6 +1,6 @@
 // Vista nuova del PDF: albero DOM, stati, colonna delle pagine, tastiera di scorrimento (T5).
 // Portata da `PLAN-ui/src/pdf-view.js` (righe 54-137, 525-551).
-import { t } from "../../i18n/strings";
+import { onLanguage, t } from "../../i18n/strings";
 import { motionLevel } from "../../moto/level";
 import { iconEl } from "../../ui/icons";
 import { openLifetime, type Lifetime } from "../../ui/lifetime";
@@ -51,14 +51,12 @@ export interface PdfViewHandle {
 function makeBtn(
   action: string,
   iconName: string | null,
-  label: string,
   extraClass = "",
 ): HTMLButtonElement {
   const btn = document.createElement("button");
   btn.type = "button";
   btn.className = extraClass ? `gb ${extraClass}` : "gb";
   btn.dataset.pdv = action;
-  btn.setAttribute("aria-label", label);
   if (iconName) {
     const svg = iconEl(iconName);
     if (svg) btn.append(svg);
@@ -73,6 +71,27 @@ function makeSep(): HTMLElement {
   return sep;
 }
 
+/// I nomi delle parti fisse, nella lingua corrente: alla nascita e quando cambia.
+function nameParts(els: PdfViewElements, title: string): void {
+  const names: Readonly<Record<string, string>> = {
+    thumbs: t("pdf.thumbs.toggle"),
+    prev: t("pdf.find.prev"),
+    next: t("pdf.find.next"),
+    out: t("pdf.zoom.out"),
+    zoom: t("pdf.zoom.label"),
+    in: t("pdf.zoom.in"),
+  };
+  for (const btn of els.bar.querySelectorAll<HTMLElement>("[data-pdv]")) {
+    const name = names[btn.dataset.pdv ?? ""];
+    if (name !== undefined) btn.setAttribute("aria-label", name);
+  }
+  els.bar.setAttribute("aria-label", t("pdf.bar.label"));
+  els.pgIn.setAttribute("aria-label", t("media.pdf.page_number", { page: "" }).trim());
+  els.findIn.placeholder = t("pdf.find.placeholder");
+  els.findIn.setAttribute("aria-label", t("pdf.find.label"));
+  els.scroll.setAttribute("aria-label", `${title}: ${t("pdf.bar.label")}`);
+}
+
 function buildDom(title: string): PdfViewElements {
   const root = document.createElement("div");
   root.className = "pdv";
@@ -82,9 +101,8 @@ function buildDom(title: string): PdfViewElements {
   const bar = document.createElement("div");
   bar.className = "gbar pdv-bar";
   bar.setAttribute("role", "toolbar");
-  bar.setAttribute("aria-label", t("pdf.bar.label"));
 
-  const thumbsBtn = makeBtn("thumbs", "pdf-thumbs", t("pdf.thumbs.toggle"));
+  const thumbsBtn = makeBtn("thumbs", "pdf-thumbs");
   thumbsBtn.setAttribute("aria-pressed", "false");
 
   const pgLabel = document.createElement("label");
@@ -94,7 +112,6 @@ function buildDom(title: string): PdfViewElements {
   pgIn.autocomplete = "off";
   pgIn.spellcheck = false;
   pgIn.value = "1";
-  pgIn.setAttribute("aria-label", t("media.pdf.page_number", { page: "" }).trim());
   const pgTotal = document.createElement("span");
   pgTotal.textContent = "/ –";
   pgLabel.append(pgIn, pgTotal);
@@ -102,8 +119,6 @@ function buildDom(title: string): PdfViewElements {
   const findLabel = document.createElement("label");
   findLabel.className = "gfilter pdv-find";
   const findIn = document.createElement("input");
-  findIn.placeholder = t("pdf.find.placeholder");
-  findIn.setAttribute("aria-label", t("pdf.find.label"));
   findIn.autocomplete = "off";
   findIn.spellcheck = false;
   const hitsEl = document.createElement("span");
@@ -113,20 +128,20 @@ function buildDom(title: string): PdfViewElements {
   if (searchSvg) findLabel.append(searchSvg);
   findLabel.append(findIn, hitsEl);
 
-  const prevBtn = makeBtn("prev", "pdf-caret-up", t("pdf.find.prev"), "pdv-fb");
+  const prevBtn = makeBtn("prev", "pdf-caret-up", "pdv-fb");
   prevBtn.hidden = true;
-  const nextBtn = makeBtn("next", "caret-down", t("pdf.find.next"), "pdv-fb");
+  const nextBtn = makeBtn("next", "caret-down", "pdv-fb");
   nextBtn.hidden = true;
 
   const grow = document.createElement("span");
   grow.className = "grow";
 
-  const outBtn = makeBtn("out", "minus", t("pdf.zoom.out"));
-  const zoomBtn = makeBtn("zoom", null, t("pdf.zoom.label"), "pdv-zoom");
+  const outBtn = makeBtn("out", "minus");
+  const zoomBtn = makeBtn("zoom", null, "pdv-zoom");
   zoomBtn.setAttribute("aria-haspopup", "dialog");
   zoomBtn.setAttribute("aria-expanded", "false");
   zoomBtn.textContent = "100 %";
-  const inBtn = makeBtn("in", "plus", t("pdf.zoom.in"));
+  const inBtn = makeBtn("in", "plus");
 
   bar.append(
     thumbsBtn,
@@ -164,9 +179,8 @@ function buildDom(title: string): PdfViewElements {
   scroll.className = "pdv-scroll";
   scroll.tabIndex = 0;
   // Una fermata del Tab (le frecce scorrono le pagine) dice cos'è: una
-  // regione col nome del documento.
+  // regione col nome del documento (`nameParts`).
   scroll.setAttribute("role", "region");
-  scroll.setAttribute("aria-label", `${title}: ${t("pdf.bar.label")}`);
   const space = document.createElement("div");
   space.className = "pdv-space";
   scroll.append(space);
@@ -188,7 +202,7 @@ function buildDom(title: string): PdfViewElements {
   body.append(thumbs, stage);
   root.append(bar, body);
 
-  return {
+  const els: PdfViewElements = {
     root,
     bar,
     body,
@@ -207,9 +221,12 @@ function buildDom(title: string): PdfViewElements {
     hitsEl,
     zoomBtn,
   };
+  nameParts(els, title);
+  return els;
 }
 
-function renderStateOverlay(state: PdfViewState): void {
+/// La scatola di attesa, password o errore sopra le pagine; vuota quando il PDF è pronto.
+function paintStateBox(state: PdfViewState): void {
   const doc = state.doc;
   const box = state.els.stateEl;
   box.hidden = doc.state === "ready";
@@ -259,6 +276,13 @@ function renderStateOverlay(state: PdfViewState): void {
     box.append(card);
   } else {
     box.replaceChildren();
+  }
+}
+
+function renderStateOverlay(state: PdfViewState): void {
+  const doc = state.doc;
+  paintStateBox(state);
+  if (doc.state === "ready") {
     state.els.pgTotal.textContent = `/ ${doc.pageCount}`;
     state.els.pgIn.style.width = `${Math.max(2, String(doc.pageCount).length) + 1.2}ch`;
     layoutView(state);
@@ -429,6 +453,7 @@ export function mountPdfView(parent: HTMLElement, options: PdfViewOptions): PdfV
   if (state.annotations) {
     const onAnn = (): void => {
       for (const rec of state.pages.values()) renderPageMarks(state, rec);
+      for (const rec of state.parked.values()) rec.stale = true;
       state.emit("ann", null);
     };
     life.add(state.annotations.store.subscribe(onAnn));
@@ -450,6 +475,21 @@ export function mountPdfView(parent: HTMLElement, options: PdfViewOptions): PdfV
   wireOutline(state, childLifetime(life));
 
   attachDoc(options.doc);
+
+  // La lingua cambia a PDF aperto: le parole già in vista si riscrivono, senza rifare le pagine.
+  life.add(
+    onLanguage(() => {
+      nameParts(els, state.title);
+      if (state.doc.state !== "ready") {
+        const held = els.stateEl.querySelector<HTMLElement>(":focus")?.dataset.pdv;
+        paintStateBox(state);
+        if (held !== undefined) els.stateEl.querySelector<HTMLElement>(`[data-pdv="${held}"]`)?.focus({ preventScroll: true });
+      }
+      for (const note of els.space.querySelectorAll(".pdk-n")) note.setAttribute("aria-label", t("pen_case.tool.note"));
+      for (const rec of state.parked.values()) rec.stale = true;
+      state.emit("words", null);
+    }),
+  );
 
   return {
     state,

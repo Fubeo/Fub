@@ -29,6 +29,7 @@
 // compare con le voci della shell e non sa che c'era una view che mancava.
 import { api } from "../host/ipc";
 import type { ActionRef, UiNode, ViewSpec } from "../host/contract";
+import { openVaultRoot, vaultArg, vaultVisit } from "../state/store";
 import { applyIntent } from "./intents";
 import type { MenuItem } from "./menu";
 
@@ -96,13 +97,20 @@ export function paramsFor(spec: ViewSpec, target: ContextTarget): Record<string,
 
 /// Ciò che la view disegna, o `null` se sbaglia o tarda oltre il limite. Il
 /// timer si ferma appena la risposta arriva: non resta niente di pendente.
-async function renderWithin(spec: ViewSpec, params: Record<string, string>): Promise<UiNode | null> {
+async function renderWithin(
+  spec: ViewSpec,
+  params: Record<string, string>,
+  vault: string | undefined,
+): Promise<UiNode | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<null>((resolve) => {
     timer = setTimeout(() => resolve(null), RENDER_TIMEOUT_MS);
   });
   try {
-    return await Promise.race([api.renderView(spec.id, undefined, params).catch(() => null), late]);
+    return await Promise.race([
+      api.renderView(spec.id, undefined, params, ...vaultArg(vault)).catch(() => null),
+      late,
+    ]);
   } finally {
     clearTimeout(timer);
   }
@@ -111,25 +119,50 @@ async function renderWithin(spec: ViewSpec, params: Record<string, string>): Pro
 /// Le voci che le view contribuiscono al menu di `target`. Mai rifiuta: un
 /// guasto o una risposta tardiva valgono «nessuna voce».
 export async function contextMenuItems(target: ContextTarget): Promise<MenuItem[]> {
-  if (specs.length === 0) return [];
+  // Il vault e la permanenza si prendono una volta all'avvio: senza, un cambio
+  // di vault durante l'attesa manderebbe voci e azioni sul vault sbagliato.
+  const vault = openVaultRoot();
+  const visit = vaultVisit();
+  if (specs.length === 0 || visit === null) return [];
   const perView = await Promise.all(
     specs.map(async (spec): Promise<MenuItem[]> => {
       const params = paramsFor(spec, target);
-      const root = await renderWithin(spec, params);
+      const root = await renderWithin(spec, params, vault);
       if (!root) return [];
       return choicesOf(root).map((choice, index) => ({
         label: choice.label,
         danger: choice.danger,
         separator: index === 0,
-        run: () => void invoke(spec, params, choice.action),
+        run: () => {
+          if (vaultVisit() !== visit) return;
+          void invoke(spec, params, choice.action, vault, visit);
+        },
       }));
     }),
   );
+  // La finestra ha lasciato o cambiato vault mentre le view rispondevano.
+  if (vaultVisit() !== visit) return [];
   return perView.flat();
 }
 
-async function invoke(spec: ViewSpec, params: unknown, action: ActionRef): Promise<void> {
-  const update = await api.viewAction(spec.id, null, params, action.action, action.payload, []);
+async function invoke(
+  spec: ViewSpec,
+  params: unknown,
+  action: ActionRef,
+  vault: string | undefined,
+  visit: number,
+): Promise<void> {
+  const update = await api.viewAction(
+    spec.id,
+    null,
+    params,
+    action.action,
+    action.payload,
+    [],
+    ...vaultArg(vault),
+  );
+  // L'intento riguarda il vault di quando il menu si è aperto, non quello nuovo.
+  if (vaultVisit() !== visit) return;
   // Il menu si è chiuso: un ridisegno non ha dove andare. Restano gli intenti.
   if (update.kind === "replace" || update.kind === "patch" || update.kind === "none") return;
   await applyIntent(update);

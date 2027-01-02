@@ -58,9 +58,7 @@ pub fn query(
     // Varianti dirette: backlinks/neighbors/resolve, poi Documents generica.
     if let Some(target) = args.backlinks.as_deref() {
         let id = doc_id(target)?;
-        let page = global
-            .limit
-            .map(|n| fub_abi::Page::new(global.offset.unwrap_or(0), n));
+        let page = global.page();
         match connection
             .host
             .query_index(
@@ -89,9 +87,7 @@ pub fn query(
     }
     if let Some(seed) = args.neighbors.as_deref() {
         let id = doc_id(seed)?;
-        let page = global
-            .limit
-            .map(|n| fub_abi::Page::new(global.offset.unwrap_or(0), n));
+        let page = global.page();
         let seeds = fub_abi::QueryExpr::of(fub_abi::QueryPredicate::Docs {
             docs: vec![id.clone()],
         });
@@ -152,9 +148,7 @@ pub fn query(
         }
     }
     let matching = build_matching(&args)?;
-    let page = global
-        .limit
-        .map(|n| fub_abi::Page::new(global.offset.unwrap_or(0), n));
+    let page = global.page();
     let select = fub_abi::PropertySelect::None;
     let query = fub_abi::IndexQuery::Documents {
         matching,
@@ -204,9 +198,7 @@ pub fn search(
             keys: args.select.clone(),
         }
     };
-    let page = global
-        .limit
-        .map(|n| fub_abi::Page::new(global.offset.unwrap_or(0), n));
+    let page = global.page();
     let query = fub_abi::IndexQuery::Documents {
         matching,
         sort: None,
@@ -285,6 +277,61 @@ pub fn registry_command(
     Ok(())
 }
 
+/// Una modifica di `properties`: `--set` o `--remove`.
+enum PropertyChange<'a> {
+    Set { key: &'a str, value: &'a str },
+    Remove { key: &'a str },
+}
+
+impl PropertyChange<'_> {
+    fn told(&self) -> String {
+        match self {
+            PropertyChange::Set { key, .. } => format!("impostare `{key}`"),
+            PropertyChange::Remove { key } => format!("togliere `{key}`"),
+        }
+    }
+
+    fn command(&self, doc: &str) -> (&'static str, serde_json::Value) {
+        match self {
+            PropertyChange::Set { key, value } => (
+                "note.property.set",
+                serde_json::json!({ "doc": doc, "key": key, "value": value }),
+            ),
+            PropertyChange::Remove { key } => (
+                "note.property.remove",
+                serde_json::json!({ "doc": doc, "key": key }),
+            ),
+        }
+    }
+}
+
+/// Le modifiche chieste, nell'ordine in cui si scrivono; un errore vale per
+/// tutte.
+fn property_changes<'a>(
+    set: &'a [String],
+    remove: &'a [String],
+) -> Result<Vec<PropertyChange<'a>>, Failure> {
+    let mut changes = Vec::with_capacity(set.len() + remove.len());
+    for pair in set {
+        let (key, value) = pair
+            .split_once('=')
+            .ok_or_else(|| Failure::bad_args("--set vuole chiave=valore"))?;
+        let key = key.trim();
+        if key.is_empty() {
+            return Err(Failure::bad_args("--set con chiave vuota"));
+        }
+        changes.push(PropertyChange::Set { key, value });
+    }
+    for key in remove {
+        let key = key.trim();
+        if key.is_empty() {
+            return Err(Failure::bad_args("--remove con chiave vuota"));
+        }
+        changes.push(PropertyChange::Remove { key });
+    }
+    Ok(changes)
+}
+
 pub fn properties(
     connection: &Connection,
     global: &GlobalArgs,
@@ -301,54 +348,36 @@ pub fn properties(
             ));
         }
         let doc = args.doc.clone().unwrap_or_default();
+        // Prima si leggono tutte: una coppia sbagliata in fondo non lascia
+        // scritte quelle prima.
+        let changes = property_changes(&args.set, &args.remove)?;
+        let mode = if dry_run(global) {
+            fub_abi::InvokeMode::DryRun
+        } else {
+            let names: Vec<String> = changes.iter().map(PropertyChange::told).collect();
+            confirm_write(global, &format!("{} (`{doc}`)", names.join(", ")))?;
+            fub_abi::InvokeMode::Apply
+        };
         let mut outcomes = Vec::new();
-        for pair in &args.set {
-            let (key, value) = pair
-                .split_once('=')
-                .ok_or_else(|| Failure::bad_args("--set vuole chiave=valore"))?;
-            if key.trim().is_empty() {
-                return Err(Failure::bad_args("--set con chiave vuota"));
-            }
-            let mode = if dry_run(global) {
-                fub_abi::InvokeMode::DryRun
-            } else {
-                fub_abi::InvokeMode::Apply
-            };
-            if mode == fub_abi::InvokeMode::Apply {
-                confirm_write(global, &format!("impostare `{key}` su `{doc}`"))?;
-            }
+        for (at, change) in changes.iter().enumerate() {
+            let (command, args) = change.command(&doc);
             let outcome = connection
                 .host
-                .invoke_user_command(
-                    connection.vault_selector(),
-                    "note.property.set",
-                    serde_json::json!({ "doc": doc, "key": key.trim(), "value": value }),
-                    mode,
-                )
-                .map_err(|error| Failure::from_plugin(&error))?;
-            outcomes.push(outcome_json(&outcome));
-        }
-        for key in &args.remove {
-            if key.trim().is_empty() {
-                return Err(Failure::bad_args("--remove con chiave vuota"));
-            }
-            let mode = if dry_run(global) {
-                fub_abi::InvokeMode::DryRun
-            } else {
-                fub_abi::InvokeMode::Apply
-            };
-            if mode == fub_abi::InvokeMode::Apply {
-                confirm_write(global, &format!("togliere `{key}` da `{doc}`"))?;
-            }
-            let outcome = connection
-                .host
-                .invoke_user_command(
-                    connection.vault_selector(),
-                    "note.property.remove",
-                    serde_json::json!({ "doc": doc, "key": key.trim() }),
-                    mode,
-                )
-                .map_err(|error| Failure::from_plugin(&error))?;
+                .invoke_user_command(connection.vault_selector(), command, args, mode)
+                .map_err(|error| {
+                    let mut failure = Failure::from_plugin(&error);
+                    if mode == fub_abi::InvokeMode::Apply && at > 0 {
+                        let done: Vec<String> =
+                            changes[..at].iter().map(PropertyChange::told).collect();
+                        failure.message = format!(
+                            "{}: {}. Già scritto prima di questo: {}",
+                            change.told(),
+                            failure.message,
+                            done.join(", ")
+                        );
+                    }
+                    failure
+                })?;
             outcomes.push(outcome_json(&outcome));
         }
         print(&envelope_ok(
@@ -370,9 +399,7 @@ pub fn properties(
         }
         None => fub_abi::QueryExpr::all(),
     };
-    let page = global
-        .limit
-        .map(|n| fub_abi::Page::new(global.offset.unwrap_or(0), n));
+    let page = global.page();
     let query = fub_abi::IndexQuery::Documents {
         matching,
         sort: None,

@@ -305,6 +305,16 @@ describe("il doppio clic a ogni zoom, e le lettere che non trovano un campo (IMP
     });
   }
 
+  it("in sola lettura le lettere dopo il doppio clic su una scheda di testo non cambiano strumento", () => {
+    const { engine, host } = mounted(BOARD);
+    engine.setReadOnly(true);
+    cardOf(host, "a").dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true }));
+    key(viewportOf(host), { key: "h" });
+    expect(viewportOf(host).dataset.tool).toBe("select");
+    expect(host.querySelector(".canvas-intake-error")?.textContent).toBe(t("canvas.typed_nowhere"));
+    engine.destroy();
+  });
+
   it("dopo un doppio clic su un filo le lettere non cambiano strumento e la barra lo dice; un clic nuovo le rende tasti", () => {
     const { engine, host } = mounted(LINKED);
     const on = screenOf(host, 300, 50);

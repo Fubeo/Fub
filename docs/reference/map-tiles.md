@@ -6,7 +6,7 @@
 > **Fonti autorevoli:** `crates/fub-host/src/map_tiles.rs`
 > (`Host::map_tile`), `crates/fub-host/src/settings/specs.rs` (`map.tile-hosts`),
 > `crates/fub-app/src/ipc/viewer.rs` (`map_tile`); lato shell `appMapTiles` in
-> `apps/client/src/editors/base/surface.ts` e il campo
+> `apps/client/src/editors/base/map-view.ts` e il campo
 > `apps/client/src/ui/map-tile-hosts-field.ts`; le prove in
 > `crates/fub-host/tests/map_tiles.rs`.
 

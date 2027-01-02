@@ -41,6 +41,11 @@ export interface DocSelection {
    * com'è. Il numero (`DocStory`) può passare a un'altra; il nome no.
    */
   readonly storyName?: string;
+  /**
+   * Il nome di questo posto nel testo, dato dal motore: si tiene e si rimanda com'è. Se un altro riquadro
+   * ha scritto prima di lui, il motore lo ritrova dove il testo l'ha portato. Vale solo con questi estremi.
+   */
+  readonly place?: string;
 }
 
 /** Il cursore nella pagina, in punti. */
@@ -385,7 +390,7 @@ export type DocWorkerRequest =
   | { readonly type: "pageSize"; readonly docId: number; readonly page: number }
   | { readonly type: "hit"; readonly docId: number; readonly page: number; readonly x: number; readonly y: number; /** Nell'intestazione o nel piè di pagina, invece che nel testo che si vede lì. */ readonly header?: boolean; /** Soltanto in questa storia: la sua lettera più vicina. */ readonly story?: DocStory; /** Nel testo, ma `null` se il punto non è su una riga o dentro una casella che si vede lì. */ readonly seen?: true }
   /** Il cursore della selezione di un riquadro, o di quella del documento con `null`. */
-  | { readonly type: "caret"; readonly docId: number; readonly selection: DocSelection | null; /** Come in `cmd`. */ readonly page?: number }
+  | { readonly type: "caret"; readonly docId: number; readonly selection: DocSelection | null; /** Come in `cmd`. */ readonly page?: number; /** Il riquadro che chiede: la risposta dà un nome al suo posto. */ readonly pane?: string }
   /** Lo stato dei comandi `ids` alla selezione del riquadro (o a quella del documento). */
   | {
       readonly type: "state";
@@ -443,6 +448,8 @@ export type DocWorkerResult =
       readonly revision: number;
       /** L'impronta delle misure delle pagine (`pageSize`): cambia con loro. */
       readonly geometry: string;
+      /** Da dove il comando è partito, se un altro riquadro aveva spostato il posto di chi lo manda. */
+      readonly from?: DocSelection;
     }
   /** Nello stesso ordine della domanda, `null` dove non c'è niente; per una pagina, il più in alto per primo. */
   | { readonly type: "objects"; readonly objects: readonly (DocObject | null)[]; readonly revision: number }

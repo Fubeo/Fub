@@ -13,13 +13,13 @@
 
 mod assembly;
 pub mod guard;
+mod leftovers;
 pub mod manifest;
 pub mod site;
 
 pub use guard::{
     assert_no_leakage, escape_html, hash_site_password, is_safe_href, sha256_hex,
-    verify_site_password, BearerToken, EmbedKind, Leak, PreflightError, PublishedBundle,
-    PublishedSurface,
+    verify_site_password, BearerToken, Leak, PublishedBundle, PublishedSurface,
 };
 pub use manifest::{
     check_publish_path, check_site_id, diff_manifest, glob_match, matches_allowlist, plan_dry_run,
@@ -45,7 +45,6 @@ pub use crate::routing::SERVER_IDENT as SERVICES_SERVER;
 
 /// Endpoint paths served by the parent router (`main.rs` dispatches
 /// `/v1/publish/*` and `/s/*` here).
-pub const HELLO_PATH: &str = "/v1/hello";
 pub const DRY_RUN_PATH: &str = "/v1/publish/dry-run";
 pub const COMMIT_PATH: &str = "/v1/publish/commit";
 pub const SITE_ADMIN_PATH: &str = "/v1/publish/site";
@@ -92,8 +91,6 @@ pub enum PublishError {
     InvalidManifest(String),
     #[error("invalid site id: {0}")]
     InvalidSiteId(String),
-    #[error("preflight: {0}")]
-    Preflight(#[from] guard::PreflightError),
     #[error("site: {0}")]
     Site(#[from] site::SiteError),
     #[error("io: {0}")]
@@ -821,9 +818,11 @@ fn handle_static(
     };
     match site::resolve_static(&state.data_dir, &site_id, clean) {
         Err(e) => site_err(e),
-        Ok((bytes, _)) => HttpResponse {
+        // The type is that of the page served: a moved page answers with the one
+        // its redirect leads to.
+        Ok((bytes, content_type)) => HttpResponse {
             status: 200,
-            content_type: site::static_content_type(clean),
+            content_type,
             body: bytes,
         },
     }

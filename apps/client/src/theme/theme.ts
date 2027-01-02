@@ -476,18 +476,19 @@ function valueOf(entries: Awaited<ReturnType<typeof settings>>, key: string): un
 /// riletture sono al più due per raffica, e l'ultima parte dopo l'ultimo
 /// evento arrivato, quindi legge tutto ciò che è stato scritto.
 let rereadInFlight: Promise<void> | null = null;
-let rereadAgain = false;
+/// Il montaggio che ha chiesto di rileggere ancora: chiuso, non rilegge più.
+let rereadAgainFor: number | null = null;
 
 function rereadForSetting(): void {
   if (rereadInFlight) {
-    rereadAgain = true;
+    rereadAgainFor = catalogEpoch;
     return;
   }
   rereadInFlight = reread().finally(() => {
     rereadInFlight = null;
-    if (!rereadAgain) return;
-    rereadAgain = false;
-    rereadForSetting();
+    const asked = rereadAgainFor;
+    rereadAgainFor = null;
+    if (asked === catalogEpoch) rereadForSetting();
   });
 }
 
@@ -495,7 +496,9 @@ async function reread(): Promise<void> {
   const epoch = catalogEpoch;
   let entries: SettingEntry[];
   try {
-    [entries] = await Promise.all([settings(), readCatalog()]);
+    // Un elenco dei temi che non si legge non butta via le impostazioni: luce,
+    // caratteri e densità valgono lo stesso, manca solo il tema installato.
+    [entries] = await Promise.all([settings(), readCatalog().catch(() => [])]);
   } catch {
     if (epoch !== catalogEpoch) return;
     await apply();
@@ -541,8 +544,11 @@ async function reread(): Promise<void> {
   if (selecting > 0) {
     // La selezione in volo decide da sé.
   } else if (storedId !== null) {
-    const usable = storedId === SERIES_THEME_ID || installedThemes.some((installed) =>
-      installed.manifest.id === storedId && installed.manifest.lights.includes(themeChoice as Theme));
+    // Con «come il sistema» (`""`) conta la luce effettiva, non la stringa della scelta.
+    const light = effectiveTheme(themeChoice, mediaMatches(DARK_QUERY, true));
+    // Senza il catalogo la scelta resta: `apply` monta la serie nell'attesa.
+    const usable = storedId === SERIES_THEME_ID || !catalogLoaded || installedThemes.some((installed) =>
+      installed.manifest.id === storedId && installed.manifest.lights.includes(light));
     const next = usable ? storedId : SERIES_THEME_ID;
     if (next !== selectedThemeId) {
       selectionGeneration++;
@@ -551,7 +557,7 @@ async function reread(): Promise<void> {
   } else if (
     previousId !== SERIES_THEME_ID &&
     (previousChoice !== themeChoice ||
-      !installedThemes.some((installed) => installed.manifest.id === previousId))
+      (catalogLoaded && !installedThemes.some((installed) => installed.manifest.id === previousId)))
   ) {
     selectionGeneration++;
     selectedThemeId = SERIES_THEME_ID;
@@ -794,14 +800,33 @@ function adoptCatalogVerdict(link: ThemeLink): void {
  * di prima non vale più, il catalogo si rilegge e chi è in uso si rimonta.
  */
 export async function themeLinkChanged(link: ThemeLink | null): Promise<void> {
-  linkGeneration += 1;
+  const generation = ++linkGeneration;
   linkWaiting = null;
   linked = null;
   knownLinkFolder = link?.folder ?? null;
   if (link !== null) updateLinked(link);
   await reloadThemeCatalog().catch(() => []);
+  // Un altro collegamento è arrivato intanto: la cartella da dire è la sua.
+  if (generation !== linkGeneration) return;
   if (link !== null) adoptCatalogVerdict(link);
   linkSettled();
+}
+
+/// L'impostazione della cartella è cambiata, forse da un'altra finestra: lo si
+/// chiede all'host. Una cartella diversa, o nessuna, chiude la storia di quella
+/// di prima, che altrimenti terrebbe in elenco il suo ultimo tema buono.
+async function linkedFolderMayHaveChanged(): Promise<void> {
+  knownLinkFolder = undefined;
+  const generation = linkGeneration;
+  const epoch = catalogEpoch;
+  const link = await api.themeLink().catch(() => undefined);
+  if (generation !== linkGeneration || epoch !== catalogEpoch) return;
+  if (link !== undefined) {
+    if (link?.folder !== linked?.link.folder) return themeLinkChanged(link);
+    knownLinkFolder = link?.folder ?? null;
+  }
+  await reloadThemeCatalog().catch(() => []);
+  if (epoch === catalogEpoch) linkSettled();
 }
 
 /** Il campanello `fub://theme-changed`: un rimontaggio in volo, al più uno che aspetta. */
@@ -998,7 +1023,7 @@ const SWATCH_VALUE = /^(#[0-9a-f]{3,8}|(rgb|rgba|hsl|hsla|oklch|oklab|lab|lch)\(
  */
 export function themeSwatch(id: string, light: Theme, contrast: ContrastLevel = "normal"): Readonly<Record<string, string>> {
   const sheet = id === SERIES_THEME_ID
-    ? SCRITTOIO_SERIES.sheet(light, contrast)
+    ? series.sheet(light, contrast)
     : catalogPayloads.get(`${id}:${light}`)?.sheet ?? "";
   const out: Record<string, string> = {};
   for (const match of sheet.matchAll(/--([a-z0-9-]+)\s*:\s*([^;{}]+)/gi)) {
@@ -1060,7 +1085,7 @@ export async function previewTheme(id: string, light: Theme, contrast?: Contrast
 export async function selectTheme(id: string, light: Theme | ""): Promise<void> {
   if (id !== SERIES_THEME_ID) {
     const info = installedThemes.find((theme) => theme.manifest.id === id);
-    const wanted = light || effectiveTheme("", mediaMatches(DARK_QUERY, false));
+    const wanted = effectiveTheme(light, mediaMatches(DARK_QUERY, true));
     if (!info || !info.manifest.lights.includes(wanted)) {
       throw new Error(t("errors.theme.unavailable"));
     }
@@ -1154,6 +1179,10 @@ export function mountTheme(lifetime: Lifetime, onChange: (theme: Theme) => void)
     applyGeneration++;
     selectionGeneration++;
     previewSelection = null;
+    // Una rilettura in volo non rimonta il tema dopo la chiusura, e chi
+    // aspettava la prima non resta appeso.
+    catalogEpoch += 1;
+    settleTheme();
   });
   selectionGeneration++;
   loadCache();
@@ -1175,19 +1204,17 @@ export function mountTheme(lifetime: Lifetime, onChange: (theme: Theme) => void)
   void apply();
   for (const query of [DARK_QUERY, CONTRAST_QUERY]) {
     const media = window.matchMedia?.(query);
-    if (media) lifetime.listen(media, "change", () => void apply());
+    if (media) lifetime.listen(media, "change", () => (query === DARK_QUERY ? rereadForSetting() : void apply()));
   }
   lifetime.add(
     onEvent("setting_changed", ({ key }) => {
       // La modalità sviluppatore e la cartella collegata cambiano i temi che
       // l'host elenca: il catalogo si rilegge.
-      if (key === DEVELOPER_MODE || key === DEVELOPER_THEME_FOLDER_KEY) {
-        // La cartella può essere cambiata da un'altra finestra: si richiede.
+      if (key === DEVELOPER_THEME_FOLDER_KEY) void linkedFolderMayHaveChanged();
+      else if (key === DEVELOPER_MODE) {
         knownLinkFolder = undefined;
-        if (key === DEVELOPER_MODE) {
-          linkGeneration += 1;
-          linked = null;
-        }
+        linkGeneration += 1;
+        linked = null;
         void reloadThemeCatalog().catch(() => []).finally(linkSettled);
       } else if (settingTouches(key, themeWatchesSetting)) rereadForSetting();
     }),

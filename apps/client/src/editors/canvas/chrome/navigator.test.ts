@@ -311,6 +311,17 @@ describe("il navigatore sulla lavagna", () => {
     expect(again.navigator.hidden).toBe(false);
   });
 
+  it("se sparisce col fuoco dentro, il fuoco torna alla lavagna", () => {
+    const { navigator, viewport } = mounted();
+    // La vista scorre via e la lavagna ne esce; poi le frecce la riportano tutta dentro.
+    for (let at = 0; at < 3; at++) key(navigator, { key: "ArrowRight", shiftKey: true });
+    expect(navigator.hidden).toBe(false);
+    navigator.focus();
+    for (let at = 0; at < 3; at++) key(navigator, { key: "ArrowLeft", shiftKey: true });
+    expect(navigator.hidden).toBe(true);
+    expect(document.activeElement).toBe(viewport);
+  });
+
   it("F6 ci arriva dalla lavagna, e le frecce spostano il riquadro", () => {
     const { engine, host, navigator, viewport } = mounted();
     zoomIn(viewport);

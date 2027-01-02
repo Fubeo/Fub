@@ -13,8 +13,8 @@ import type { Range } from "./navigation";
 /// testo mostrato.
 export const OWN_TABLE = "data-fub-table";
 
-/// Che cosa scrivere negli appunti: `input` va nel TSV, `shown` nella
-/// tabella HTML.
+/// Che cosa scrivere negli appunti: `input` va nel TSV, `shown`, il testo che
+/// si legge, nella tabella HTML.
 export interface ClipboardCell {
   readonly input: string;
   readonly shown: string;
@@ -36,33 +36,63 @@ export function tableHtml(rows: readonly (readonly string[])[]): string {
 }
 
 /// Le righe incollate. La tabella HTML vince sul testo, salvo quella scritta
-/// da Fub; le celle unite lasciano celle vuote dove coprono.
+/// da Fub; le celle unite lasciano celle vuote dove coprono. Con altro testo
+/// attorno, o con più tabelle, vale il testo, che porta tutto.
 export function clipboardRows(text: string, html: string): string[][] {
-  const table = html ? htmlTableRows(html) : null;
-  return table ?? parseTsv(text);
+  const table = html ? firstTable(html) : null;
+  if (!table || (text.trim() && !isAlone(table))) return parseTsv(text);
+  return tableRows(table);
 }
 
 /// Le righe della prima tabella di un frammento HTML, o `null` se non ce n'è
 /// una (o è di Fub).
 export function htmlTableRows(html: string): string[][] | null {
+  const table = firstTable(html);
+  return table && tableRows(table);
+}
+
+function firstTable(html: string): HTMLTableElement | null {
   if (typeof DOMParser === "undefined") return null;
-  const doc = new DOMParser().parseFromString(html, "text/html");
-  const table = doc.querySelector("table");
-  if (!table || table.hasAttribute(OWN_TABLE)) return null;
+  const table = new DOMParser().parseFromString(html, "text/html").querySelector("table");
+  return !table || table.hasAttribute(OWN_TABLE) ? null : table;
+}
+
+/// Ciò che in un frammento HTML è codice, non testo.
+const UNSEEN = /^(STYLE|SCRIPT|TEMPLATE|TITLE)$/;
+
+/// Se fuori da `table` il suo frammento non ha altro testo.
+function isAlone(table: HTMLTableElement): boolean {
+  const empty = (node: Node): boolean => {
+    if (node === table) return true;
+    if (node.nodeType === 3) return !node.textContent?.trim();
+    return !(node instanceof Element) || UNSEEN.test(node.tagName) || Array.from(node.childNodes).every(empty);
+  };
+  return empty(table.ownerDocument.body);
+}
+
+function tableRows(table: HTMLTableElement): string[][] {
   const rows: string[][] = [];
   // Le celle che una cella sopra copre ancora, colonna per colonna.
   const covered: number[] = [];
-  Array.from(table.rows).forEach((tr, rowIndex) => {
+  let section: Element | null = null;
+  const own = Array.from(table.rows).filter((tr) => tr.closest("table") === table);
+  own.forEach((tr, rowIndex) => {
+    // Una cella unita non esce dal suo gruppo di righe (testata, corpo, piede).
+    if (tr.parentElement !== section) {
+      section = tr.parentElement;
+      covered.length = 0;
+    }
     const row = (rows[rowIndex] ??= []);
     let column = 0;
-    for (const cell of Array.from(tr.cells)) {
+    for (const cell of Array.from(tr.cells).filter((cell) => cell.parentElement === tr)) {
       while ((covered[column] ?? 0) > 0) {
         covered[column] -= 1;
         row[column] ??= "";
         column += 1;
       }
       const span = Math.max(1, cell.colSpan || 1);
-      const down = Math.max(1, cell.rowSpan || 1);
+      // `rowspan="0"`: fino all'ultima riga del gruppo.
+      const down = cell.getAttribute("rowspan")?.trim() === "0" ? Infinity : Math.max(1, cell.rowSpan || 1);
       row[column] = cellText(cell);
       for (let extra = 0; extra < span; extra += 1) {
         if (extra > 0) row[column + extra] = "";
@@ -81,23 +111,28 @@ export function htmlTableRows(html: string): string[][] | null {
   return rows.map((row) => Array.from({ length: width }, (_, index) => row[index] ?? ""));
 }
 
-/// Il testo di una cella: `<br>` e i paragrafi diventano a capo, gli spazi
-/// del codice HTML no.
+/// Gli elementi che vanno a capo prima e dopo.
+const BLOCK = /^(P|DIV|LI|UL|OL|DL|DT|DD|PRE|BLOCKQUOTE|TABLE|CAPTION|TR|H[1-6])$/;
+
+/// Il testo di una cella: `<br>`, i paragrafi e le righe di una tabella
+/// dentro la cella diventano a capo, gli spazi del codice HTML no. Gli spazi
+/// unificatori sono quelli scritti apposta («AB   12» in Excel) e restano.
 function cellText(cell: HTMLTableCellElement): string {
   const lines: string[] = [];
   let line = "";
   const walk = (node: Node): void => {
     if (node.nodeType === 3) {
-      line += (node.textContent ?? "").replace(/\s+/g, " ");
+      line += (node.textContent ?? "").replace(/[ \t\r\n\f]+/g, " ");
       return;
     }
-    if (!(node instanceof Element)) return;
+    if (!(node instanceof Element) || UNSEEN.test(node.tagName)) return;
     if (node.tagName === "BR") {
       lines.push(line);
       line = "";
       return;
     }
-    const block = /^(P|DIV|LI|H[1-6])$/.test(node.tagName);
+    const block = BLOCK.test(node.tagName);
+    if (/^T[DH]$/.test(node.tagName) && line.trim()) line += " ";
     if (block && line.trim()) {
       lines.push(line);
       line = "";
@@ -110,7 +145,7 @@ function cellText(cell: HTMLTableCellElement): string {
   };
   cell.childNodes.forEach(walk);
   if (line.trim() || !lines.length) lines.push(line);
-  return lines.map((text) => text.trim()).join("\n").replace(/ /g, " ");
+  return lines.map((text) => text.replace(/ {2,}/g, " ").trim().replace(/\u00a0/g, " ")).join("\n");
 }
 
 /// Dove va ogni copia del blocco incollato: dall'angolo in alto a sinistra

@@ -93,15 +93,28 @@ mod testo;
 pub(crate) use righe::righe_scritte;
 use testo::{da_riscrivere, riscrittura, sul_tracciato_cambiato, testo_cambiato, TestoRiscritto};
 
+#[path = "differenza_com_e_scritta.rs"]
+mod com_e_scritta;
+#[path = "differenza_com_era.rs"]
+mod com_era;
 #[path = "differenza_confronto.rs"]
 mod confronto;
+#[path = "differenza_copie.rs"]
+mod copie;
+#[path = "differenza_effetti.rs"]
+mod effetti;
 #[path = "differenza_livelli.rs"]
 mod livelli;
 #[path = "differenza_ordine.rs"]
 mod ordine;
+#[path = "differenza_riscrittura.rs"]
+mod riscrittura_intera;
 #[path = "differenza_scrittura.rs"]
 mod scrittura;
 pub use scrittura::*;
+#[path = "differenza_tratto.rs"]
+mod tratto;
+pub(crate) use tratto::Appunti;
 #[path = "differenza_uguaglianze.rs"]
 mod uguaglianze;
 pub(crate) use testo::{figlio_sul_tracciato, peso_e_corsivo};
@@ -128,6 +141,8 @@ pub enum Rifiuto {
     /// Un oggetto ricco nuovo o riscritto non disegna niente: il suo corpo
     /// sarebbe un `g` vuoto, che riaperto perderebbe la ricetta.
     Vuoto,
+    /// Un collegamento degli oggetti riscritti sparirebbe dal file.
+    PerdeCollegamento(String),
 }
 
 impl Rifiuto {
@@ -138,6 +153,7 @@ impl Rifiuto {
             Rifiuto::NonMappato(_) => DrawingRefusal::Unmapped,
             Rifiuto::TroppoGrande => DrawingRefusal::TooLarge,
             Rifiuto::Vuoto => DrawingRefusal::Empty,
+            Rifiuto::PerdeCollegamento(_) => DrawingRefusal::LosesLink,
         }
     }
 }
@@ -160,6 +176,10 @@ pub struct Differenza {
     /// Gli id di Fub degli oggetti che non ne avevano uno nel file: i nuovi
     /// e quelli che hanno ricevuto un id con `ident`.
     pub ids: HashMap<NodeId, String>,
+    /// Dei testi nuovi scritti dallo strumento, la matrice dalle coordinate
+    /// della scena a quelle dell'elemento che li contiene: le righe si
+    /// aggiungono dopo, e vanno nello stesso spazio degli attributi.
+    pub(crate) locali: HashMap<NodeId, Affine>,
 }
 
 impl Differenza {
@@ -205,6 +225,19 @@ pub(crate) fn differenza(
     unita: Option<&HashSet<NodeId>>,
     punti: bool,
 ) -> Result<Differenza, Rifiuto> {
+    differenza_incollando(copia, dopo, scrittore, unita, punti, None)
+}
+
+/// [`differenza`] di un comando che incolla `appunti`, o che li ha presi e
+/// toglie gli originali.
+pub(crate) fn differenza_incollando(
+    copia: &Copia,
+    dopo: &Document,
+    scrittore: Option<Scrittore<'_>>,
+    unita: Option<&HashSet<NodeId>>,
+    punti: bool,
+    appunti: Option<&Appunti>,
+) -> Result<Differenza, Rifiuto> {
     let prima = Posti::di(&copia.documento);
     let poi = Posti::di(dopo);
     let mut lavoro = Lavoro {
@@ -219,9 +252,14 @@ pub(crate) fn differenza(
         dentro: Vec::new(),
         set: Vec::new(),
         ids: HashMap::new(),
+        locali: HashMap::new(),
         gruppi_nuovi: HashMap::new(),
+        appunti,
+        originali: HashMap::new(),
+        spazi_dei_nuovi: HashMap::new(),
         dati: HashSet::new(),
         riscritti: HashSet::new(),
+        nel_loro_d: HashSet::new(),
         testi_riscritti: HashMap::new(),
         tracciati_dei_testi: Vec::new(),
         ricette: ricetta::Scritte::default(),
@@ -230,6 +268,9 @@ pub(crate) fn differenza(
         riferimenti: Riferimenti::default(),
         sfumature: Vec::new(),
         simboli: Default::default(),
+        gemelli: HashMap::new(),
+        coi_capi: Vec::new(),
+        in_gruppo: HashSet::new(),
     };
     // I campioni per primi: gli id dei campioni nuovi servono a chi li usa.
     let dei_campioni = {
@@ -256,6 +297,7 @@ pub(crate) fn differenza(
         let dati = &mut lavoro.dati;
         let mut stampo = None;
         crate::simboli::operazioni(
+            copia.radice,
             &copia.simboli,
             &copia.documento,
             dopo,
@@ -274,10 +316,9 @@ pub(crate) fn differenza(
     // Il confronto per primo: dice quali oggetti si riscrivono interi
     // (tolti e rimessi con la loro ricetta), che le altre fasi saltano.
     for l in &dopo.layers {
-        let Some(p) = prima.nodi.get(&l.id) else {
-            continue;
-        };
-        lavoro.confronta(p.nodo, l, &prima)?;
+        // In un livello nuovo ci sono anche oggetti di prima: un livello unito
+        // ad altri che ci sta come gruppo cambia.
+        lavoro.confronta_figli(std::slice::from_ref(l), &prima)?;
     }
     let ident_del_confronto = std::mem::take(&mut lavoro.ident);
     lavoro.tolti(&prima, &poi)?;
@@ -297,6 +338,7 @@ pub(crate) fn differenza(
             &copia.documento.artboards,
             &dopo.artboards,
             copia.radice,
+            mappa.lingua,
             &mut |specie| {
                 let id = id::nuovo(specie, &|id| mappa.id_preso(id) || dati.contains(id))?;
                 dati.insert(id.clone());
@@ -312,6 +354,21 @@ pub(crate) fn differenza(
             crate::tavole::NonSiScrive::Matrice => no("la radice del file non si inverte"),
         })?
     };
+    // I campioni tolti che restano scritti dove nessun colore del motore li
+    // porta: l'attributo prende il colore. Prima di tutto il resto, così ciò
+    // che il gesto scrive su quell'elemento vince.
+    let tolti: HashSet<&str> = dei_campioni
+        .in_fondo
+        .iter()
+        .filter_map(|op| op["target"].as_str())
+        .collect();
+    let mut scoperti = Vec::new();
+    for c in &copia.campioni.coperti {
+        if tolti.contains(c.campione.as_str()) && poi.nodi.contains_key(&c.nodo) {
+            let id = lavoro.bersaglio(c.nodo)?;
+            scoperti.push(json!({ "op": "set", "id": id, "attrs": { c.attributo: c.colore } }));
+        }
+    }
     let Lavoro {
         ident,
         mut remove,
@@ -320,9 +377,13 @@ pub(crate) fn differenza(
         dentro,
         set,
         ids,
+        locali,
         ricette: scritte,
         sfumature,
         simboli,
+        gemelli: _,
+        coi_capi: _,
+        in_gruppo,
         tracciati_dei_testi,
         ..
     } = lavoro;
@@ -334,7 +395,9 @@ pub(crate) fn differenza(
         && dentro.is_empty()
         && set.is_empty())
     {
-        let (via, nuovo) = scritte.operazioni(copia.mappa.ricette());
+        let (via, nuovo) = scritte
+            .operazioni(copia.mappa.ricette())
+            .map_err(|ricetta::TroppeRicette| Rifiuto::TroppoGrande)?;
         remove.extend(via);
         add.extend(nuovo);
     }
@@ -343,18 +406,40 @@ pub(crate) fn differenza(
     remove.sort_by(|a, b| b.0.cmp(&a.0));
     // Un oggetto che esce da un elemento tolto (separare un gruppo) si sposta
     // prima che il suo genitore se ne vada: dopo, la scena non lo troverebbe.
-    let (salvati, moves) = salvati_prima(copia, &remove, moves)?;
+    let (salvati, moves) = salvati_prima(copia, &ident, &remove, moves)?;
     let mut ops = ident;
+    ops.extend(scoperti);
     ops.extend(salvati);
-    ops.extend(remove.into_iter().map(|(_, op)| op));
+    // Un livello tolto che dà i suoi oggetti a un livello nuovo se ne va quando
+    // quello c'è e li ha presi.
+    let (svuotati, remove) = svuotati_dopo(copia, &dentro, remove);
+    ops.extend(remove);
     ops.extend(moves);
     ops.extend(add);
     ops.extend(dentro);
+    ops.extend(svuotati);
     ops.extend(set);
     if ops.len() > MAX_DRAWING_OPS {
         return Err(Rifiuto::TroppoGrande);
     }
-    crate::perdite::controlla(&copia.perdite, &ops).map_err(Rifiuto::NonMappato)?;
+    // Ciò che va negli appunti com'è scritto si taglia anche se il motore lo
+    // approssima: Incolla lo rimette uguale.
+    let si_rimette = |op: &Value| {
+        let tolto = op["target"].as_str().filter(|_| op["op"] == "remove");
+        tolto.is_some_and(|id| appunti.is_some_and(|a| a.com_erano.tiene(id)))
+    };
+    // Un livello unito che diventa un gruppo resta com'è scritto: cambia posto
+    // e perde `fub:layer`, e il filtro o la maschera vanno con lui.
+    let com_e_scritto = |op: &Value| {
+        let suo = |chiave: &str| op[chiave].as_str().is_some_and(|id| in_gruppo.contains(id));
+        let solo_il_nome = || op["attrs"] == json!({ "fub:layer": null });
+        (op["op"] == "move" && suo("target")) || (op["op"] == "set" && suo("id") && solo_il_nome())
+    };
+    let da_controllare: Vec<Value> = (ops.iter())
+        .filter(|op| !si_rimette(op) && !com_e_scritto(op))
+        .cloned()
+        .collect();
+    crate::perdite::controlla(&copia.perdite, &da_controllare).map_err(Rifiuto::NonMappato)?;
     // Le tavole non sono oggetti del motore: il controllo delle parti non
     // mappate non le guarda.
     ops.extend(delle_tavole);
@@ -384,10 +469,16 @@ pub(crate) fn differenza(
         };
     ops.extend(dei_campioni.in_fondo);
     ops.extend(simboli.tolti);
+    let ops = riscrittura_intera::con_gli_id_di_prima(&copia.mappa, ops)?;
     if ops.len() > MAX_DRAWING_OPS {
         return Err(Rifiuto::TroppoGrande);
     }
-    Ok(Differenza { ops, ids })
+    if copia.mappa.un_foglio_muove(&ops) {
+        return Err(no(
+            "una regola di stile del file sposterebbe l'oggetto scritto",
+        ));
+    }
+    Ok(Differenza { ops, ids, locali })
 }
 
 /// Il `set` di `fub:guides` sulla radice, se le guide del motore sono
@@ -438,6 +529,7 @@ fn attributi_dell_istanza(
     nodo: &Node,
     id: &str,
     transform: Affine,
+    genitore: Affine,
     rid: &str,
 ) -> Result<Map<String, Value>, Rifiuto> {
     if !transform.is_finite() {
@@ -458,13 +550,26 @@ fn attributi_dell_istanza(
             "un'istanza con una fusione non si scrive ancora nel file",
         ));
     }
+    if nodo.isolate || nodo.knockout != Default::default() || nodo.knockout_shape {
+        return Err(no(
+            "un'istanza con un isolamento o un foro non si scrive ancora nel file",
+        ));
+    }
     if nodo.locked {
         return Err(no("un'istanza bloccata non si scrive ancora nel file"));
     }
     let mut attrs = Map::new();
     attrs.insert("id".into(), json!(id));
     if !vicina_all_identita(transform) {
-        attrs.insert("transform".into(), json!(scrivi_matrice(transform)));
+        attrs.insert(
+            "transform".into(),
+            json!(scrivi_trasformazione(
+                transform,
+                genitore,
+                nodo,
+                confronto::SCARTO
+            )),
+        );
     }
     attrs.insert("href".into(), json!(format!("#{rid}")));
     if nodo.opacity < 1.0 {
@@ -477,17 +582,25 @@ fn attributi_dell_istanza(
 }
 
 /// Divide i `move` in quelli che portano fuori un oggetto da un elemento tolto,
-/// che vanno prima dei `remove`, e gli altri. Un `remove` per percorso (un
+/// che vanno prima dei `remove`, e gli altri. Quelli prima dell'ultimo da
+/// salvare restano prima di lui: il suo posto può essere accanto a uno di
+/// loro, che ci dev'essere già arrivato. Un `remove` per percorso (un
 /// elemento senza id) con un oggetto da portare fuori si rifiuta: lo
 /// spostamento di prima cambierebbe il percorso.
 fn salvati_prima(
     copia: &Copia,
+    ident: &[Value],
     remove: &[(Vec<usize>, Value)],
     moves: Vec<Value>,
 ) -> Result<(Vec<Value>, Vec<Value>), Rifiuto> {
     if remove.is_empty() || moves.is_empty() {
         return Ok((Vec::new(), moves));
     }
+    // Un oggetto senza id nel file ha quello che gli dà il suo `ident`.
+    let col_suo_ident = |id: &str| {
+        let op = ident.iter().find(|op| op["id"] == id)?;
+        serde_json::from_value::<Vec<usize>>(op["path"].clone()).ok()
+    };
     let percorso_di = |id: &str| {
         copia
             .mappa
@@ -495,26 +608,40 @@ fn salvati_prima(
             .iter()
             .find(|e| e.id.as_deref() == Some(id))
             .map(|e| e.percorso.clone())
+            .or_else(|| col_suo_ident(id))
     };
-    let (mut salvati, mut altri) = (Vec::new(), Vec::new());
-    for m in moves {
-        let dentro = m["target"].as_str().and_then(percorso_di).is_some_and(|p| {
+    let esce = |m: &Value| {
+        m["target"].as_str().and_then(percorso_di).is_some_and(|p| {
             remove
                 .iter()
                 .any(|(r, _)| p.len() > r.len() && p.starts_with(r))
-        });
-        if dentro {
-            salvati.push(m);
-        } else {
-            altri.push(m);
-        }
-    }
+        })
+    };
+    let quanti = moves.iter().rposition(esce).map_or(0, |i| i + 1);
+    let mut salvati = moves;
+    let altri = salvati.split_off(quanti);
     if !salvati.is_empty() && remove.iter().any(|(_, op)| !op["target"].is_string()) {
         return Err(no(
             "un oggetto esce da un elemento tolto che non ha id: non si fa in un passo",
         ));
     }
     Ok((salvati, altri))
+}
+
+/// Divide i `remove` in quelli dei livelli, che vanno dopo gli spostamenti
+/// `dentro` un contenitore nuovo, e gli altri. Un `remove` per percorso va
+/// sempre prima.
+fn svuotati_dopo(
+    copia: &Copia,
+    dentro: &[Value],
+    remove: Vec<(Vec<usize>, Value)>,
+) -> (Vec<Value>, Vec<Value>) {
+    let livello = |op: &Value| {
+        let i = op["target"].as_str().and_then(|id| copia.mappa.dell_id(id));
+        i.and_then(|i| copia.mappa.elemento(i))
+            .is_some_and(|e| e.ruolo == fub_scene::Role::Layer)
+    };
+    (remove.into_iter().map(|(_, op)| op)).partition(|op| !dentro.is_empty() && livello(op))
 }
 
 /// Gli `add` delle sfumature private nuove `elems`: nella `fub-defs` del
@@ -525,13 +652,13 @@ fn ops_delle_sfumature(copia: &Copia, campioni: &[Value], elems: Vec<Value>) -> 
         return Vec::new();
     }
     let fatta_dai_campioni = campioni.iter().any(|op| {
-        op["elem"]["tag"] == "defs" && op["elem"]["attrs"]["id"] == campioni::DEFS_DI_FUB
+        op["elem"]["tag"] == "defs" && op["elem"]["attrs"]["id"] == copia.campioni.defs_nuova()
     });
     let defs = copia
         .campioni
         .defs
         .clone()
-        .or_else(|| fatta_dai_campioni.then(|| campioni::DEFS_DI_FUB.to_string()));
+        .or_else(|| fatta_dai_campioni.then(|| copia.campioni.defs_nuova().to_string()));
     match defs {
         Some(defs) => elems
             .into_iter()
@@ -539,7 +666,7 @@ fn ops_delle_sfumature(copia: &Copia, campioni: &[Value], elems: Vec<Value>) -> 
             .collect(),
         None => vec![json!({
             "op": "add", "parent": "#root", "pos": { "first": true },
-            "elem": { "tag": "defs", "attrs": { "id": campioni::DEFS_DI_FUB }, "children": elems },
+            "elem": { "tag": "defs", "attrs": { "id": copia.campioni.defs_nuova() }, "children": elems },
         })],
     }
 }
@@ -556,19 +683,19 @@ fn ops_dei_simboli(
     let mut fuori = Vec::new();
     if !simboli.nuovi.is_empty() {
         let fatta = campioni.iter().chain(sfumature).any(|op| {
-            op["elem"]["tag"] == "defs" && op["elem"]["attrs"]["id"] == campioni::DEFS_DI_FUB
+            op["elem"]["tag"] == "defs" && op["elem"]["attrs"]["id"] == copia.campioni.defs_nuova()
         });
         if copia.campioni.defs.is_none() && !fatta {
             fuori.push(json!({
                 "op": "add", "parent": "#root", "pos": { "first": true },
-                "elem": { "tag": "defs", "attrs": { "id": campioni::DEFS_DI_FUB } },
+                "elem": { "tag": "defs", "attrs": { "id": copia.campioni.defs_nuova() } },
             }));
         }
         let defs = copia
             .campioni
             .defs
             .clone()
-            .unwrap_or_else(|| campioni::DEFS_DI_FUB.to_string());
+            .unwrap_or_else(|| copia.campioni.defs_nuova().to_string());
         for raw in &simboli.nuovi {
             fuori.push(json!({ "op": "add", "parent": defs, "pos": { "last": true }, "raw": raw }));
         }
@@ -610,11 +737,25 @@ struct Lavoro<'a> {
     /// I gruppi nuovi fatti di oggetti di prima, col loro genitore: il
     /// `<g>` non ha `transform`, il suo spazio è quello del genitore.
     gruppi_nuovi: HashMap<NodeId, Option<NodeId>>,
+    /// Gli appunti da cui il comando incolla.
+    appunti: Option<&'a Appunti>,
+    /// Dagli oggetti nuovi a quelli di prima da cui nascono
+    /// ([`Lavoro::lega_all_originale`]).
+    originali: HashMap<NodeId, tratto::Origine<'a>>,
+    /// Dallo spazio di un livello nuovo con una `transform` al documento del
+    /// motore: la copia di un livello con la maschera o il filtro
+    /// ([`Lavoro::effetti_del_livello_nuovo`]).
+    spazi_dei_nuovi: HashMap<NodeId, Affine>,
+    /// Vedi [`Differenza::locali`].
+    locali: HashMap<NodeId, Affine>,
     /// Gli id dati in questo gesto.
     dati: HashSet<String>,
     /// Gli oggetti che si riscrivono interi: l'elemento di prima si toglie e
     /// al suo posto va il corpo espanso con la ricetta nuova.
     riscritti: HashSet<NodeId>,
+    /// I `<path>` con più sottotracciati riscritti nel loro `d`: i
+    /// sottotracciati nuovi o tolti sono già lì, e non sono elementi.
+    nel_loro_d: HashSet<NodeId>,
     /// I testi che si riscrivono interi (anche in `riscritti`): al posto
     /// dell'elemento di prima va il `<text>` con lo stesso id e le righe
     /// nuove (K6 T16).
@@ -638,6 +779,14 @@ struct Lavoro<'a> {
     /// I simboli del gesto (`crate::simboli`): gli id del file dei simboli
     /// del motore, per le istanze nuove.
     simboli: crate::simboli::ScritturaDeiSimboli,
+    /// Dagli oggetti dentro la copia di un livello a quelli di cui sono la
+    /// copia ([`Lavoro::gemelli_del_livello`]).
+    gemelli: HashMap<NodeId, NodeId>,
+    /// Le copie scritte com'era l'originale che hanno dentro i capi di un
+    /// connettore ([`Lavoro::copia_com_e_scritta`]).
+    coi_capi: Vec<com_e_scritta::ConICapi>,
+    /// Gli id dei livelli uniti che diventano gruppi ([`Lavoro::livello_in_gruppo`]).
+    in_gruppo: HashSet<String>,
 }
 
 impl Lavoro<'_> {}

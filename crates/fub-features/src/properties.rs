@@ -4,15 +4,18 @@
 //! interpreta i valori; gli edit sulle chiavi esistenti sono lessicali e
 //! preservano tutte le parti non toccate del YAML e del corpo.
 
+use crate::frontmatter::{
+    bounds, closing, entries, read, reread, written_key, written_value, Entry, Map,
+};
 use fub_abi::command::{
     Args, Choice, CommandEffect, CommandOutcome, CommandPlan, CommandReach, CommandScope,
-    CommandSpec, Failure, InvokeMode, ParamKind, ParamSpec, Partial, PlannedEdit, Undo,
+    CommandSpec, Failure, InvokeMode, ParamKind, ParamSpec, Partial, PlannedEdit, Undo, UndoStep,
 };
 use fub_abi::edit::{EditRequest, TextEdit};
 use fub_abi::error::PluginError;
 use fub_abi::event::{EventKind, EventMask};
 use fub_abi::model::{
-    Block, DateFormats, DateOrder, DocId, DocumentModel, LinkTarget, OptionMatch, PropertyColor,
+    DateFormats, DateOrder, DocId, DocumentModel, LinkTarget, OptionMatch, PropertyColor,
     PropertyOption, PropertyScalar, PropertyType, PropertyTypes, PropertyValue, RelationTarget,
     Span, StatusGroup,
 };
@@ -129,8 +132,18 @@ const ADD_SUBMIT: &str = "add_submit";
 const ADD_SECTION: &str = "add_section";
 const REMOVE_LABEL: &str = "remove_label";
 const E_EMPTY_KEY: &str = "e_empty_key";
+/// Una proprietà rinominata con il suo stesso nome.
+const E_SAME_KEY: &str = "e_same_key";
+/// Il nome nuovo di una proprietà ha già, nel vault, un tipo diverso.
+const E_KEY_OTHER_TYPE: &str = "e_key_other_type";
+/// Il nome nuovo di una proprietà è già di un'altra, nella stessa nota.
+const E_KEY_TAKEN: &str = "e_key_taken";
+/// Un testo al posto di una proprietà che è un oggetto YAML.
+const E_OBJECT: &str = "e_object";
 const AND_NO_NOTES: &str = "e_no_note";
 const E_YAML: &str = "e_yaml";
+/// La scrittura cambierebbe anche altre proprietà: non si fa.
+const E_UNSAFE: &str = "e_unsafe";
 const P_SET: &str = "p_set";
 const P_REMOVE: &str = "p_remove";
 const P_REMOVE_MISSING: &str = "p_remove_missing";
@@ -151,6 +164,8 @@ const U_RENAME: &str = "u_rename";
 const P_DELETE: &str = "p_delete";
 const U_DELETE: &str = "u_delete";
 const P_MIGRATE: &str = "p_migrate";
+const P_NO_NOTE: &str = "p_no_note";
+const P_NOTHING_OLD: &str = "p_nothing_old";
 const U_MIGRATE: &str = "u_migrate";
 const OPTION: &str = "option";
 const NAME: &str = "name";
@@ -173,6 +188,11 @@ const E_GROUP_NOT_STATUS: &str = "e_group_not_status";
 const E_TYPES_CHANGED: &str = "e_types_changed";
 const E_TYPES_UNREADABLE: &str = "e_types_unreadable";
 const E_TYPES_SERIALIZE: &str = "e_types_serialize";
+const E_TYPE_UNKNOWN: &str = "e_type_unknown";
+/// Il valore scritto non è del tipo che la proprietà ha nel registro.
+const E_VALUE_OTHER_TYPE: &str = "e_value_other_type";
+/// Il «Valore precedente» di un comando non è nessuna delle forme che ha.
+const E_EXPECTED_UNREADABLE: &str = "e_expected_unreadable";
 
 /// Le chiavi singolari che Obsidian ha sostituito con le plurali (1.4).
 const LEGACY_KEYS: [(&str, &str); 3] = [
@@ -216,6 +236,8 @@ const SAME_DAY_ROWS: usize = 50;
 const E_BOTH_FORMS: &str = "e_both_forms";
 /// Il tipo della nota (E5).
 const E_NOTE_CHANGED: &str = "e_note_changed";
+/// La proprietà non ha più il valore che chi chiama ha letto.
+const E_PROPERTY_CHANGED: &str = "e_property_changed";
 const P_NOTE_TYPE: &str = "p_note_type";
 const P_TYPE_SAME: &str = "p_type_same";
 const U_NOTE_TYPE: &str = "u_note_type";
@@ -385,10 +407,47 @@ pub(crate) fn parse_yaml_value(s: &str) -> serde_json::Value {
     }
 }
 
-#[derive(Clone, Copy)]
-struct SourceLine {
-    start: usize,
-    content_end: usize,
+/// Il valore di un testo digitato da una persona: quello che YAML vi legge, ma
+/// mai con qualcosa in meno. `#idea` (per YAML niente), `Rosso # 2` (per YAML
+/// `Rosso`), `Nota: bene` (per YAML un oggetto) e un intero con più cifre di
+/// quante un numero ne tenga restano il testo digitato.
+///
+/// Numeri, sì/no, `null`, `~` ed elenchi tengono la loro specie. Un oggetto si
+/// scrive soltanto in JSON, che nessuno digita per caso: è la forma con cui un
+/// modello passa i suoi valori annidati.
+pub(super) fn typed_value(typed: &str) -> serde_json::Value {
+    use serde_json::Value as Json;
+    let text = typed.trim();
+    let value = parse_yaml_value(typed);
+    let json = matches!(
+        serde_json::from_str(text),
+        Ok(Json::Array(_) | Json::Object(_) | Json::String(_))
+    );
+    if text.is_empty() || json {
+        return value;
+    }
+    let digits = text.trim_start_matches(['+', '-']);
+    let whole = !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit());
+    let null = |text: &str| matches!(text, "null" | "Null" | "NULL" | "~");
+    let kept = match &value {
+        Json::Null => null(text),
+        Json::Object(_) => false,
+        Json::Number(n) => !(whole && n.is_f64()),
+        // Un elenco digitato non ha oggetti dentro, né voci che non si vedono:
+        // un `-` da solo sarebbe un elenco di niente.
+        Json::Array(items) => !items
+            .iter()
+            .any(|item| item.is_object() || (item.is_null() && !text.starts_with('['))),
+        // Un testo nudo è quello digitato: un `&`, un `>` o un a capo che YAML
+        // si tiene per sé farebbero cambiare le parole.
+        Json::String(read) => text.starts_with(['"', '\'']) || read == text,
+        Json::Bool(_) => true,
+    };
+    if kept && crate::frontmatter::lex(text).comments.is_empty() {
+        value
+    } else {
+        Json::String(typed.to_string())
+    }
 }
 
 fn yaml_error(reason: impl ToString) -> PluginError {
@@ -398,203 +457,152 @@ fn yaml_error(reason: impl ToString) -> PluginError {
     ))
 }
 
-fn frontmatter_bounds(source: &str, start: usize) -> Option<(usize, usize)> {
-    let opening_end = source[start..]
-        .find('\n')
-        .map(|offset| start + offset + 1)?;
-    if source[start..opening_end]
-        .trim_end_matches(['\r', '\n'])
-        .trim()
-        != "---"
-    {
-        return None;
-    }
-    let mut line_start = opening_end;
-    while line_start <= source.len() {
-        let line_end = source[line_start..]
-            .find('\n')
-            .map(|offset| line_start + offset)
-            .unwrap_or(source.len());
-        let marker = source[line_start..line_end].trim_end_matches('\r').trim();
-        if marker == "---" || marker == "..." {
-            return Some((opening_end, line_start));
-        }
-        if line_end == source.len() {
-            break;
-        }
-        line_start = line_end + 1;
-    }
-    None
+/// Le proprietà scritte in `source`, col loro posto, poi l'inizio della prima
+/// riga del frontmatter e di quella che lo chiude.
+fn written_entries(source: &str) -> Result<(Vec<Entry>, usize, usize), PluginError> {
+    let unreadable = || yaml_error("delimitatori frontmatter non validi");
+    let (block, _) = bounds(source).ok_or_else(unreadable)?;
+    let entries = entries(source, &block)
+        .ok_or_else(|| yaml_error("una stringa fra virgolette non si chiude"))?;
+    Ok((entries, block.start, closing(source, &block)))
 }
 
-fn source_lines(source: &str, from: usize, to: usize) -> Vec<SourceLine> {
-    let mut lines = Vec::new();
-    let mut start = from;
-    while start < to {
-        let newline = source[start..to].find('\n').map(|offset| start + offset);
-        let end = newline.map_or(to, |at| at + 1);
-        let mut content_end = newline.unwrap_or(to);
-        if content_end > start && source.as_bytes()[content_end - 1] == b'\r' {
-            content_end -= 1;
-        }
-        lines.push(SourceLine { start, content_end });
-        start = end;
+/// La nota ha un frontmatter in cui scrivere, anche vuoto? No, se non comincia
+/// con uno o se fra i due `---` c'è una frase o un elenco: una proprietà nuova
+/// va in un blocco suo, sopra. Uno YAML rotto è un errore.
+///
+/// Sotto un blocco vuoto il modello può leggere proprietà fino al `---` dopo:
+/// scrivere nel blocco le farebbe diventare testo, quindi si rifiuta.
+fn has_frontmatter(source: &str, model: &DocumentModel, key: &str) -> Result<bool, PluginError> {
+    let Some((block, _)) = bounds(source) else {
+        return Ok(false);
+    };
+    let Some(map) = read(&source[block.start..closing(source, &block)]).map_err(yaml_error)? else {
+        return Ok(false);
+    };
+    if map.is_empty() && !model.frontmatter.0.is_empty() {
+        return Err(unsafe_edit(key));
     }
-    lines
+    Ok(true)
 }
 
-fn mapping_colon(line: &str) -> Option<usize> {
-    let mut single = false;
-    let mut double = false;
-    let mut escaped = false;
-    let mut flow = 0_u32;
-    for (offset, character) in line.char_indices() {
-        if double {
-            if escaped {
-                escaped = false;
-            } else if character == '\\' {
-                escaped = true;
-            } else if character == '"' {
-                double = false;
-            }
-            continue;
-        }
-        if single {
-            if character == '\'' {
-                single = false;
-            }
-            continue;
-        }
-        match character {
-            '"' => double = true,
-            '\'' => single = true,
-            '[' | '{' => flow = flow.saturating_add(1),
-            ']' | '}' => flow = flow.saturating_sub(1),
-            ':' if flow == 0 => {
-                let after = &line[offset + 1..];
-                if after.is_empty() || after.starts_with(char::is_whitespace) {
-                    return Some(offset);
-                }
-            }
-            _ => {}
-        }
-    }
-    None
+fn unsafe_edit(key: &str) -> PluginError {
+    PluginError::BadArgs(Text::message(E_UNSAFE, vec![Arg::text(KEY, key)]))
 }
 
-fn decoded_key(token: &str) -> Option<String> {
-    let token = token.trim();
-    if token.is_empty() {
-        return None;
+/// La sola proprietà scritta con questo nome; due sono un errore, perché non si
+/// sa quale vale.
+fn written_entry<'a>(entries: &'a [Entry], key: &str) -> Result<Option<&'a Entry>, PluginError> {
+    let mut found = entries
+        .iter()
+        .filter(|entry| entry.key.name.as_deref() == Some(key));
+    let entry = found.next();
+    if found.next().is_some() {
+        return Err(yaml_error(format!(
+            "proprietà «{key}» dichiarata più volte"
+        )));
     }
-    if token.starts_with('"') && token.ends_with('"') {
-        return serde_json::from_str(token).ok();
-    }
-    if token.starts_with('\'') && token.ends_with('\'') && token.len() >= 2 {
-        return Some(token[1..token.len() - 1].replace("''", "'"));
-    }
-    Some(token.to_string())
+    Ok(entry)
 }
 
-fn inline_comment(value: &str) -> Option<&str> {
-    let mut single = false;
-    let mut double = false;
-    let mut escaped = false;
-    for (offset, character) in value.char_indices() {
-        if double {
-            if escaped {
-                escaped = false;
-            } else if character == '\\' {
-                escaped = true;
-            } else if character == '"' {
-                double = false;
-            }
-            continue;
-        }
-        if single {
-            if character == '\'' {
-                single = false;
-            }
-            continue;
-        }
-        match character {
-            '"' => double = true,
-            '\'' => single = true,
-            '#' if value[..offset]
-                .chars()
-                .last()
-                .is_none_or(char::is_whitespace) =>
-            {
-                return Some(&value[offset..]);
-            }
-            _ => {}
-        }
+/// La rete sotto ogni scrittura: con gli `edits` il frontmatter si rilegge e le
+/// sue proprietà sono quelle di prima, cambiate soltanto come fa `change`. Di
+/// `key`, quella che si scrive, conta che ci sia o no: il valore è di chi
+/// scrive. Altrimenti non si scrive niente, e chi scrive lo dice.
+fn only_this_changes(
+    source: &str,
+    edits: &[TextEdit],
+    key: &str,
+    change: impl FnOnce(&mut Map),
+) -> Result<(), PluginError> {
+    let (mut wanted, after) = reread(source, edits).map_err(yaml_error)?;
+    change(&mut wanted);
+    // Senza più proprietà il blocco può non esserci.
+    let mut after = match after {
+        None if wanted.is_empty() => Map::new(),
+        after => after.ok_or_else(|| unsafe_edit(key))?,
+    };
+    if after.remove(key).is_some() == wanted.remove(key).is_some() && after == wanted {
+        return Ok(());
     }
-    None
+    Err(unsafe_edit(key))
 }
 
-fn encoded_key(key: &str) -> Result<String, PluginError> {
-    if key.chars().enumerate().all(|(index, character)| {
-        character == '_'
-            || character == '-'
-            || character == '.'
-            || character.is_alphanumeric() && (index > 0 || !character.is_ascii_digit())
-    }) && !matches!(
-        key.to_ascii_lowercase().as_str(),
-        "null" | "true" | "false" | "~"
-    ) {
-        Ok(key.to_string())
-    } else {
-        serde_json::to_string(key).map_err(yaml_error)
-    }
-}
 /// Rename only the top-level key token: values, nested YAML, whitespace,
 /// quoting of unrelated entries, comments and body bytes remain untouched.
 fn edit_property_key(source: &str, old: &str, new: &str) -> Result<TextEdit, PluginError> {
-    let (inner, closing) = frontmatter_bounds(source, source_start(source))
-        .ok_or_else(|| yaml_error("delimitatori frontmatter non validi"))?;
-    let mut found = None;
-    for line in source_lines(source, inner, closing) {
-        let text = &source[line.start..line.content_end];
-        if text.is_empty() || text.starts_with([' ', '\t']) || text.trim_start().starts_with('#') {
-            continue;
-        }
-        let Some(colon) = mapping_colon(text) else {
-            continue;
-        };
-        let Some(key) = decoded_key(&text[..colon]) else {
-            continue;
-        };
-        if key == new {
-            return Err(PluginError::Conflict(
-                format!("la chiave «{new}» esiste già").into(),
-            ));
-        }
-        if key == old {
-            if found.is_some() {
-                return Err(yaml_error(format!(
-                    "proprietà «{old}» dichiarata più volte"
-                )));
-            }
-            let token = text[..colon].trim_end();
-            let replacement = if token.starts_with('"') && token.ends_with('"') {
-                serde_json::to_string(new).map_err(yaml_error)?
-            } else if token.starts_with('\'') && token.ends_with('\'') {
-                format!("'{}'", new.replace('\'', "''"))
-            } else {
-                encoded_key(new)?
-            };
-            found = Some(TextEdit::replace(
-                Span::new(line.start, line.start + token.len()),
-                replacement,
-            ));
-        }
+    let (entries, ..) = written_entries(source)?;
+    if written_entry(&entries, new)?.is_some() {
+        return Err(PluginError::Conflict(Text::message(
+            E_KEY_TAKEN,
+            vec![Arg::text(KEY, new)],
+        )));
     }
-    found.ok_or_else(|| yaml_error(format!("chiave «{old}» non rappresentabile nel sorgente")))
+    let entry = written_entry(&entries, old)?
+        .ok_or_else(|| yaml_error(format!("chiave «{old}» non rappresentabile nel sorgente")))?;
+    let token = entry.key.token.clone();
+    let replacement = match source[token.clone()].chars().next() {
+        Some('"') => written_value(&serde_json::json!(new)),
+        // Fra apici un a capo o un segno di controllo non si sa scrivere.
+        Some('\'') if !new.contains(char::is_control) => {
+            format!("'{}'", new.replace('\'', "''"))
+        }
+        _ => written_key(new),
+    };
+    let edit = TextEdit::replace(Span::new(token.start, token.end), replacement);
+    only_this_changes(source, std::slice::from_ref(&edit), old, |map| {
+        if let Some(value) = map.remove(old) {
+            map.insert(new.to_string(), value);
+        }
+    })?;
+    Ok(edit)
 }
 
-fn encoded_value(value: &serde_json::Value) -> Result<String, PluginError> {
-    serde_json::to_string(value).map_err(yaml_error)
+/// Il valore nuovo nella forma di quello che sostituisce: un testo scritto
+/// senza virgolette resta senza, se YAML lo rilegge uguale. Un testo che un
+/// altro programma prenderebbe per un numero, un sì/no o una data le prende,
+/// tranne una data al posto di una data.
+fn encoded_value_like(value: &serde_json::Value, before: &str) -> String {
+    let before = before.trim();
+    if let serde_json::Value::String(text) = value {
+        let was_plain = !before.starts_with(['"', '\'', '[', '{', '|', '>', '&', '*', '!']);
+        let other_kind = text.starts_with(|c: char| c.is_ascii_digit() || "+-.".contains(c))
+            || matches!(
+                text.as_str(),
+                "y" | "Y"
+                    | "n"
+                    | "N"
+                    | "yes"
+                    | "Yes"
+                    | "YES"
+                    | "no"
+                    | "No"
+                    | "NO"
+                    | "on"
+                    | "On"
+                    | "ON"
+                    | "off"
+                    | "Off"
+                    | "OFF"
+            );
+        if was_plain && (!other_kind || starts_with_day(text) && starts_with_day(before)) {
+            let same = serde_yaml_ng::to_string(value)
+                .is_ok_and(|yaml| yaml.trim_end_matches('\n') == text);
+            if same && parse_yaml_value(text) == *value {
+                return text.clone();
+            }
+        }
+    }
+    written_value(value)
+}
+
+fn starts_with_day(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    bytes.len() >= 10
+        && bytes[..10].iter().enumerate().all(|(at, b)| match at {
+            4 | 7 => *b == b'-',
+            _ => b.is_ascii_digit(),
+        })
 }
 
 /// Produces one lexical top-level property edit. Existing key spelling, order,
@@ -605,83 +613,71 @@ fn edit_property_frontmatter(
     key: &str,
     value: Option<&serde_json::Value>,
 ) -> Result<TextEdit, PluginError> {
-    if !model.frontmatter_present {
-        let mut map = model.frontmatter.0.clone();
+    let edit = property_edit(source, model, key, value)?;
+    only_this_changes(source, std::slice::from_ref(&edit), key, |map| {
         match value {
-            Some(value) => {
-                map.insert(key.to_string(), value.clone());
-            }
-            None => {
-                map.remove(key);
-            }
-        }
-        return edit_frontmatter(source, model, &map);
+            Some(value) => map.insert(key.to_string(), value.clone()),
+            None => map.remove(key),
+        };
+    })?;
+    Ok(edit)
+}
+
+fn property_edit(
+    source: &str,
+    model: &DocumentModel,
+    key: &str,
+    value: Option<&serde_json::Value>,
+) -> Result<TextEdit, PluginError> {
+    if !has_frontmatter(source, model, key)? {
+        let map = value
+            .map(|value| (key.to_string(), value.clone()))
+            .into_iter()
+            .collect();
+        return new_frontmatter(source, &map);
     }
 
-    let start = source_start(source);
-    let (inner_start, closing_start) = frontmatter_bounds(source, start)
-        .ok_or_else(|| yaml_error("delimitatori frontmatter non validi"))?;
-    let lines = source_lines(source, inner_start, closing_start);
-    let mut entries: Vec<(usize, usize, String)> = Vec::new();
-    for (index, line) in lines.iter().enumerate() {
-        let text = &source[line.start..line.content_end];
-        if text.is_empty() || text.starts_with([' ', '\t']) || text.trim_start().starts_with('#') {
-            continue;
-        }
-        let Some(colon) = mapping_colon(text) else {
-            continue;
-        };
-        let Some(found) = decoded_key(&text[..colon]) else {
-            continue;
-        };
-        entries.push((index, line.start + colon, found));
-    }
-
-    let matching_entries: Vec<_> = entries
-        .iter()
-        .enumerate()
-        .filter(|(_, (_, _, found))| found == key)
-        .collect();
-    if matching_entries.len() > 1 {
-        return Err(yaml_error(format!(
-            "proprietà «{key}» dichiarata più volte"
-        )));
-    }
-    if let Some((entry_position, (line_index, colon, _))) = matching_entries.first().copied() {
-        let next_line = entries
-            .get(entry_position + 1)
-            .map_or(lines.len(), |(line, _, _)| *line);
-        let line = lines[*line_index];
-        let mut last_content_end = line.content_end;
-        for candidate in &lines[*line_index + 1..next_line] {
-            let text = source[candidate.start..candidate.content_end].trim();
-            if !text.is_empty() && !text.starts_with('#') {
-                last_content_end = candidate.content_end;
-            }
-        }
-        return match value {
+    let (entries, first, closing) = written_entries(source)?;
+    let eol = if source[..closing].ends_with("\r\n") {
+        "\r\n"
+    } else {
+        "\n"
+    };
+    if let Some(entry) = written_entry(&entries, key)? {
+        return Ok(match value {
             Some(value) => {
-                let value = encoded_value(value)?;
-                let comment = inline_comment(&source[*colon + 1..line.content_end]);
-                let replacement = comment.map_or_else(
+                let before = entry.comment.as_ref().map_or(entry.end, |c| c.start);
+                let value = encoded_value_like(value, &source[entry.value..before]);
+                let replacement = entry.comment.clone().map_or_else(
                     || format!(" {value}"),
-                    |comment| format!(" {value} {comment}"),
+                    |comment| format!(" {value} {}", &source[comment]),
                 );
-                Ok(TextEdit::replace(
-                    Span::new(*colon + 1, last_content_end),
-                    replacement,
-                ))
+                TextEdit::replace(Span::new(entry.value, entry.end), replacement)
             }
             None => {
-                let removal_end = source[last_content_end..closing_start]
+                let end = source[entry.end..closing]
                     .find('\n')
-                    .map_or(last_content_end, |offset| last_content_end + offset + 1);
-                Ok(TextEdit::replace(
-                    Span::new(line.start, removal_end),
-                    String::new(),
-                ))
+                    .map_or(entry.end, |offset| entry.end + offset + 1);
+                let blank = |around: std::ops::Range<usize>| source[around].trim().is_empty();
+                let empty = blank(first..entry.key.line) && blank(end..closing);
+                let whole = frontmatter_span(source);
+                let text_opens_one = source[whole.end..]
+                    .lines()
+                    .next()
+                    .is_some_and(|line| line.trim() == "---");
+                if empty && !text_opens_one {
+                    // Due `---` rimaste sole non dicono niente.
+                    return Ok(TextEdit::replace(whole, String::new()));
+                }
+                // Il testo che comincia con `---` diventerebbe lui il blocco:
+                // questo resta, con una riga, perché due `---` attaccati non
+                // sono più un frontmatter.
+                TextEdit::replace(
+                    Span::new(entry.key.line, end),
+                    if empty { eol } else { "" }.to_string(),
+                )
             }
-        };
+        });
     }
     if model.frontmatter.get(key).is_some() {
         return Err(yaml_error(format!(
@@ -694,48 +690,32 @@ fn edit_property_frontmatter(
             "proprietà «{key}» non trovata nella sorgente"
         )));
     };
-    let eol = if source[inner_start..closing_start].contains("\r\n") {
-        "\r\n"
-    } else {
-        "\n"
-    };
-    let prefix = if closing_start > inner_start && !source[..closing_start].ends_with(['\n', '\r'])
-    {
-        eol
-    } else {
-        ""
-    };
     Ok(TextEdit::insert(
-        closing_start,
-        format!(
-            "{prefix}{}: {}{eol}",
-            encoded_key(key)?,
-            encoded_value(value)?
-        ),
+        closing,
+        format!("{}: {}{eol}", written_key(key), written_value(value)),
     ))
 }
 
-/// L'edit che sostituisce (o inserisce) il blocco frontmatter. Il corpo dopo
-/// lo span resta intatto.
-pub(crate) fn edit_frontmatter(
-    source: &str,
-    model: &DocumentModel,
-    map: &serde_json::Map<String, serde_json::Value>,
-) -> Result<TextEdit, PluginError> {
+/// L'edit che inserisce un blocco frontmatter in testa, con gli a capo della
+/// nota. Il resto resta intatto.
+fn new_frontmatter(source: &str, map: &Map) -> Result<TextEdit, PluginError> {
     let start = source_start(source);
-    let block = serialize_block(map)?;
-    if model.frontmatter_present {
-        let end = end_frontmatter(source, model);
-        Ok(TextEdit::replace(Span::new(start, end), block))
+    let eol = note_eol(source);
+    let mut text = serialize_block(map)?.replace('\n', eol);
+    if start < source.len() {
+        text.push_str(eol);
+    }
+    Ok(TextEdit::insert(start, text))
+}
+
+/// Gli a capo di un blocco nuovo sopra la nota. Con un CRLF nella nota devono
+/// essere CRLF: il `---` che chiude si cerca prima così, e un blocco con LF
+/// finirebbe a una linea `---` del testo.
+fn note_eol(source: &str) -> &'static str {
+    if source.contains("\r\n") {
+        "\r\n"
     } else {
-        let mut text = block;
-        if start < source.len() {
-            if !text.ends_with('\n') {
-                text.push('\n');
-            }
-            text.push('\n');
-        }
-        Ok(TextEdit::insert(start, text))
+        "\n"
     }
 }
 
@@ -744,31 +724,6 @@ pub(crate) fn source_start(source: &str) -> usize {
         '\u{FEFF}'.len_utf8()
     } else {
         0
-    }
-}
-
-/// Come `fine_del_frontmatter` in `fub-format-markdown`: fine = inizio riga del
-/// primo blocco del body (attraverso soli space/tab), o `source.len()` se il
-/// body è vuoto.
-fn end_frontmatter(source: &str, model: &DocumentModel) -> usize {
-    match model.body.first() {
-        Some(first) => {
-            let content = first.span().start;
-            let content = content.min(source.len());
-            let row = source[..content]
-                .rfind(['\n', '\r'])
-                .map(|the| the + 1)
-                .unwrap_or(0);
-            if source
-                .get(row..content)
-                .is_some_and(|s| s.chars().all(|c| c == ' ' || c == '\t'))
-            {
-                row
-            } else {
-                content
-            }
-        }
-        None => source.len(),
     }
 }
 
@@ -824,6 +779,24 @@ mod tests {
                 items.iter().map(view::scalar_to_json_for_test).collect();
             assert_eq!(back, serde_json::Value::Array(wanted), "{text}");
         }
+    }
+
+    /// La lista nuova si calcola su quella letta: se un altro ci aggiunge un
+    /// alias nel frattempo, il suo non si perde.
+    #[test]
+    fn an_alias_does_not_replace_the_one_written_while_the_note_is_read() {
+        use fub_abi::traits::{CommandProvider, VaultRead};
+        let new = "---\naliases: [Immanuel, Il filosofo]\n---\n";
+        let mut host = crate::note_types::vault(&[("Kant.md", "---\naliases: [Immanuel]\n---\n")]);
+        host.rewritten_by_others_once_read("Kant.md", new);
+        let answer = PropertiesCommands.invoke(
+            NOTES_ALIAS_ADD,
+            serde_json::json!({ "doc": "Kant.md", "alias": "Emanuele" }),
+            fub_abi::command::InvokeMode::Apply,
+            &mut host,
+        );
+        assert_eq!(host.read_document(&DocId::new("Kant.md")).unwrap(), new);
+        assert!(matches!(answer, Err(PluginError::Conflict(_))));
     }
 
     #[test]
@@ -891,10 +864,9 @@ mod tests {
     #[test]
     fn insert_without_frontmatter_leaves_the_body() {
         let source = "# Hello\n\nresto\n";
-        let model = DocumentModel::empty(DocId::new("a.md"));
         let mut m = serde_json::Map::new();
         m.insert("title".into(), serde_json::json!("x"));
-        let edit = edit_frontmatter(source, &model, &m).unwrap();
+        let edit = new_frontmatter(source, &m).unwrap();
         assert_eq!(edit.span.start, 0);
         assert_eq!(edit.span.end, 0);
         let mut out = source.to_string();

@@ -26,6 +26,9 @@ const NOTES = [
   { doc: "Opere/Campo.md", properties: [{ key: "stato", value: "In prestito" }, { key: "valore", value: 800.5 }] },
 ];
 
+/// Il valore come lo manda l'host, con la sua specie (`PropertyValue`): la nota di prova lo scrive nudo.
+const tagged = (value: unknown): unknown => typeof value === "string" ? { kind: "text", value } : typeof value === "number" ? { kind: "number", value } : value;
+
 const mount = (views: View[], options: BaseSurfaceOptions = {}, seed: typeof NOTES = NOTES, documentId = "Opere.base") => {
   let revision = 1;
   let notes = seed.map((note) => ({ ...note, properties: note.properties.map((each) => ({ ...each })) }));
@@ -35,7 +38,7 @@ const mount = (views: View[], options: BaseSurfaceOptions = {}, seed: typeof NOT
   const text = () => ["views:", ...views.flatMap((view) => [`  - name: ${view.name}`, `    type: ${view.type}`, ...Object.entries(view.keys).map(([key, value]) => `    ${key}: ${JSON.stringify(value)}`)]), ""].join("\n");
   const viewOf = (name: unknown) => views.find((view) => view.name === name) ?? views[0]!;
   const queryIndex = async (request: IndexQuery): Promise<IndexResult> => {
-    if (request.kind === "documents") return { kind: "documents", value: { offset: 0, total: notes.length, items: notes } };
+    if (request.kind === "documents") return { kind: "documents", value: { offset: 0, total: notes.length, items: notes.map(({ doc, properties }) => ({ doc, properties: properties.map(({ key, value }) => ({ key, value: tagged(value) })) })) } };
     const query = request.kind === "custom" ? request.query as { op: string; view?: string | null; edits?: { doc: string; key: string; expected: unknown; value: string }[] } : null;
     if (!query) throw new Error("unexpected query");
     if (query.op === "parse") return { kind: "custom", value: { views: views.map((view) => view.name), types: views.map((view) => view.type) } };
@@ -118,6 +121,12 @@ const pick = (label: string): void => {
 };
 const sets = (invokeCommand: ReturnType<typeof vi.fn>) => invokeCommand.mock.calls.filter(([command]) => command !== "property.type.set").map(([command, args]) => [command, args]);
 
+const typeIn = (field: HTMLInputElement, text: string): void => {
+  field.focus();
+  field.value = text;
+  field.dispatchEvent(new Event("input", { bubbles: true }));
+};
+
 afterEach(() => { closeContextMenu(); notified.length = 0; });
 
 describe("il menu della colonna nella superficie", () => {
@@ -183,6 +192,44 @@ describe("il menu della colonna nella superficie", () => {
         expect([again.value, again.selectionStart, again.selectionEnd]).toEqual(["1200", start, end]);
       }
     } finally { done(); }
+  });
+
+  it("il numero ridisegnato mentre si modifica riprende i separatori quando torna al valore", async () => {
+    const { host, done } = mount([{ name: "Tabella", type: "table", keys: {} }]);
+    try {
+      await ready(host);
+      const field = [...host.querySelectorAll<HTMLInputElement>(".base-table tbody input")].find((each) => each.value === "1.200")!;
+      const label = field.getAttribute("aria-label")!;
+      field.focus();
+      field.value = "12005";
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      forwardNotice({ event: { type: "document_changed", id: "Opere/Campo.md", changes: { aspects: ["frontmatter"], properties: ["stato"], tags_added: [], tags_removed: [] } }, origin: { actor: { kind: "kernel" }, batch: null } });
+      await vi.waitFor(() => expect(field.isConnected).toBe(false));
+      await settled(host);
+      const again = host.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!;
+      expect([again.value, document.activeElement === again]).toEqual(["12005", true]);
+      again.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      again.blur();
+      expect(again.value).toBe("1.200");
+    } finally { done(); }
+  });
+
+  it("Invio in una scheda o nell'elenco conferma, e il fuoco resta nella Base", async () => {
+    for (const type of ["cards", "list"]) {
+      const { host, invokeCommand, done } = mount([{ name: "Vista", type, keys: { order: ["stato"] } }]);
+      try {
+        await vi.waitFor(() => expect(host.querySelectorAll(".base-card input").length).toBe(2));
+        const field = host.querySelector<HTMLInputElement>(".base-card input")!;
+        field.focus();
+        field.value = "Esposta";
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+        field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+        await vi.waitFor(() => expect(invokeCommand).toHaveBeenCalledWith("note.property.set", expect.objectContaining({ value: JSON.stringify("Esposta") })));
+        await settled(host);
+        expect(document.activeElement).not.toBe(document.body);
+        expect(host.contains(document.activeElement)).toBe(true);
+      } finally { done(); }
+    }
   });
 
   it("un numero battuto uguale a quello coi separatori è ciò che si è battuto, non il valore di prima", async () => {
@@ -398,6 +445,56 @@ describe("«+»: una vista nuova", () => {
     } finally { done(); }
   });
 
+  it("le corsie aggiunte a mano restano se il file rifiuta la proprietà nuova, e se ne vanno quando la prende", async () => {
+    const lanes = "base.kanban-lanes:Opere.base:Bacheca";
+    const { host, invokeCommand, stored, done } = mount([{ name: "Bacheca", type: "kanban", keys: { group: { key: "stato" }, order: ["stato", "cliente"] } }], {}, PRATICHE);
+    try {
+      await vi.waitFor(() => expect(host.querySelectorAll(".base-kanban-column").length).toBe(3));
+      const add = host.querySelector<HTMLInputElement>('.base-kanban input[aria-label="Crea una colonna"]')!;
+      add.value = "In attesa";
+      add.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+      await vi.waitFor(() => expect(stored.get(lanes)).toEqual(["In attesa"]));
+      const choose = (key: string) => {
+        const picker = host.querySelector<HTMLSelectElement>(".base-kanban-head .base-view-key-select")!;
+        picker.value = key;
+        picker.dispatchEvent(new Event("change"));
+      };
+      invokeCommand.mockImplementationOnce(async () => { throw { kind: "conflict", message: "Il file è cambiato." }; });
+      choose("cliente");
+      await vi.waitFor(() => expect(sets(invokeCommand)).toHaveLength(1));
+      await settled(host);
+      await vi.waitFor(() => expect(host.querySelector('.base-kanban-column[data-group="In attesa"]')).not.toBeNull());
+      await vi.waitFor(() => expect(stored.get(lanes)).toEqual(["In attesa"]));
+      choose("cliente");
+      await vi.waitFor(() => expect(sets(invokeCommand)).toHaveLength(2));
+      await vi.waitFor(() => expect(stored.get(lanes)).toEqual([]));
+      await vi.waitFor(() => expect(host.querySelector('.base-kanban-column[data-group="In attesa"]')).toBeNull());
+    } finally { done(); }
+  });
+
+  it("le corsie aggiunte a mano seguono il file anche se la Base si chiude prima della risposta", async () => {
+    const lanes = "base.kanban-lanes:Opere.base:Bacheca";
+    for (const refused of [true, false]) {
+      const { host, invokeCommand, stored, done } = mount([{ name: "Bacheca", type: "kanban", keys: { group: { key: "stato" }, order: ["stato", "cliente"] } }], {}, PRATICHE);
+      try {
+        stored.set(lanes, ["In attesa"]);
+        await vi.waitFor(() => expect(host.querySelector(".base-kanban-head .base-view-key-select")).not.toBeNull());
+        let answer: () => void = () => {};
+        invokeCommand.mockImplementationOnce(() => new Promise((resolve, reject) => {
+          answer = () => refused ? reject({ kind: "conflict", message: "Il file è cambiato." }) : resolve({ effect: { kind: "custom", ns: "fub.base", payload: { revision: "r2" } }, undo: { label: "Rimetti" } } as never);
+        }));
+        const picker = host.querySelector<HTMLSelectElement>(".base-kanban-head .base-view-key-select")!;
+        picker.value = "cliente";
+        picker.dispatchEvent(new Event("change"));
+        await vi.waitFor(() => expect(sets(invokeCommand)).toHaveLength(1));
+        done();
+        answer();
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(stored.get(lanes)).toEqual(refused ? ["In attesa"] : []);
+      } finally { done(); }
+    }
+  });
+
   it("una bacheca senza corsie nel file lo dice e offre la scelta", async () => {
     const { host, invokeCommand, done } = mount([{ name: "Bacheca", type: "kanban", keys: {} }], {}, PRATICHE);
     try {
@@ -498,6 +595,84 @@ describe("venti viste", () => {
       await vi.waitFor(() => expect(shown()).toContain("Vista 12"));
       expect(shown()).toHaveLength(5);
       expect(host.querySelector(".base-tool-new-view")).not.toBeNull();
+    } finally {
+      done();
+      if (width) Object.defineProperty(HTMLElement.prototype, "scrollWidth", width);
+      else delete (HTMLElement.prototype as { scrollWidth?: number }).scrollWidth;
+    }
+  });
+});
+
+describe("i menu della barra", () => {
+  const VISTE = [{ name: "Tabella", type: "table", keys: {} }, { name: "Schede", type: "cards", keys: {} }];
+  for (const [nome, pulsante] of [["Altro", ".base-tool-more"], ["Nuova da modello", ".base-new-template"]] as const) {
+    it(`«${nome}» si dice aperto, e si chiude quando la vista cambia`, async () => {
+      const { host, done } = mount(VISTE);
+      try {
+        await ready(host);
+        const button = host.querySelector<HTMLButtonElement>(pulsante)!;
+        button.click();
+        await vi.waitFor(() => expect(document.querySelector("#context-menu .menu-label")).not.toBeNull());
+        expect(button.getAttribute("aria-expanded")).toBe("true");
+        host.querySelector<HTMLButtonElement>('.base-tab[data-view="Schede"]')!.click();
+        await vi.waitFor(() => expect(button.getAttribute("aria-expanded")).toBe("false"));
+        expect(document.querySelector("#context-menu .menu-label")).toBeNull();
+      } finally { done(); }
+    });
+  }
+
+  it("il secondo clic chiude il menu, e un altro pulsante apre il suo, che poi si chiude con la vista", async () => {
+    const { host, done } = mount(VISTE);
+    try {
+      await ready(host);
+      const altro = host.querySelector<HTMLButtonElement>(".base-tool-more")!;
+      const colonna = host.querySelector<HTMLButtonElement>("th .base-head")!;
+      const voce = () => document.querySelector("#context-menu .menu-label");
+      for (const pulsante of [altro, colonna]) {
+        pulsante.click();
+        expect(voce()).not.toBeNull();
+        pulsante.click();
+        expect(voce()).toBeNull();
+        expect(pulsante.getAttribute("aria-expanded")).toBe("false");
+      }
+      const nuova = host.querySelector<HTMLButtonElement>(".base-tool-new-view")!;
+      altro.click();
+      nuova.click();
+      expect(nuova.getAttribute("aria-expanded")).toBe("true");
+      expect(altro.getAttribute("aria-expanded")).toBe("false");
+      host.querySelector<HTMLButtonElement>('.base-tab[data-view="Schede"]')!.click();
+      expect(voce()).toBeNull();
+    } finally { done(); }
+  });
+
+  for (const [quando, cambia] of [
+    ["la vista è cambiata", ({ host }: ReturnType<typeof mount>) => host.querySelector<HTMLButtonElement>('.base-tab[data-view="Schede"]')!.click()],
+    ["la Base è in sola lettura", ({ surface }: ReturnType<typeof mount>) => surface.setReadOnly!(true)],
+    ["un altro menu è aperto", ({ host }: ReturnType<typeof mount>) => host.querySelector<HTMLButtonElement>(".base-tool-more")!.click()],
+  ] as const) {
+    it(`i modelli arrivati quando ${quando} non aprono il loro menu`, async () => {
+      const base = mount(VISTE);
+      try {
+        await ready(base.host);
+        const modelli = base.host.querySelector<HTMLButtonElement>(".base-new-template")!;
+        modelli.click();
+        cambia(base);
+        await new Promise((resolve) => setTimeout(resolve, 30));
+        expect(modelli.getAttribute("aria-expanded")).not.toBe("true");
+      } finally { base.done(); }
+    });
+  }
+
+  it("con una sola vista larga «Altre N viste» non c'è: non avrebbe niente da elencare", async () => {
+    const width = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollWidth");
+    Object.defineProperty(HTMLElement.prototype, "scrollWidth", { configurable: true, get(this: HTMLElement) {
+      return this.classList.contains("base-tabs") ? 2000 : 0;
+    } });
+    const { host, done } = mount([{ name: "Tabella", type: "table", keys: {} }]);
+    try {
+      await ready(host);
+      await vi.waitFor(() => expect(host.querySelector(".base-bar")!.classList.contains("stacked")).toBe(true));
+      expect(host.querySelector<HTMLElement>(".base-tab-more")!.hidden).toBe(true);
     } finally {
       done();
       if (width) Object.defineProperty(HTMLElement.prototype, "scrollWidth", width);
@@ -931,11 +1106,6 @@ describe("una colonna container.* è di sola lettura", () => {
 });
 
 describe("un testo a metà nella Base e la chiusura di Fub", () => {
-  const typeIn = (field: HTMLInputElement, text: string): void => {
-    field.focus();
-    field.value = text;
-    field.dispatchEvent(new Event("input", { bubbles: true }));
-  };
   const board = async () => {
     const made = mount([{ name: "Bacheca", type: "kanban", keys: { group: { key: "stato" }, order: ["stato"] } }]);
     await vi.waitFor(() => expect(made.host.querySelectorAll(".base-kanban-column").length).toBe(2));
@@ -1066,5 +1236,59 @@ describe("un testo a metà nella Base e la chiusura di Fub", () => {
       expect(document.querySelector<HTMLElement>(".base-filter-popover")!.textContent).not.toBe("");
       expect(fieldsHold()).toBe(true);
     } finally { done(); }
+  });
+});
+
+describe("la barra e ciò che il file ha già scritto", () => {
+  it("«Ordina» ha una voce anche per la colonna di una formula", async () => {
+    const { host, invokeCommand, done } = mount([{ name: "Tabella", type: "table", keys: { order: ["stato", "formula.doppio"] } }]);
+    try {
+      await ready(host);
+      await settled(host);
+      host.querySelector<HTMLButtonElement>(".base-tool-sort")!.click();
+      const labels = [...document.querySelectorAll("#context-menu .menu-label")].map((each) => each.textContent);
+      expect(labels.filter((each) => each === "formula.doppio")).toHaveLength(1);
+      pick("formula.doppio");
+      await vi.waitFor(() => expect(document.querySelector(".context-submenu button")).not.toBeNull());
+      [...document.querySelectorAll<HTMLButtonElement>(".context-submenu button")].find((each) => each.querySelector(".menu-label")?.textContent === "Decrescente")!.click();
+      await vi.waitFor(() => expect(sets(invokeCommand)).toEqual([["base.view.set", expect.objectContaining({ key: "sort", value: JSON.stringify([{ key: "formula.doppio", descending: true }]) })]]));
+    } finally { done(); }
+  });
+
+  it("una condizione con data e orario resta com'è scritta e non ferma le altre", async () => {
+    const date = (day: number) => ({ kind: "date", value: { year: 2026, month: 8, day, time: null } });
+    const instant = { condition: { property: "prop.consegna", op: "greater_than", value: "2026-08-10T10:30" } };
+    const stato = (value: string) => ({ condition: { property: "stato", op: "is", value } });
+    const seed = NOTES.map((note, at) => ({ ...note, properties: [...note.properties, { key: "consegna", value: date(at + 11) }] })) as unknown as typeof NOTES;
+    const { host, invokeCommand, done } = mount([{ name: "Tabella", type: "table", keys: { order: ["stato", "consegna"], filters: { and: [instant, stato("Arrivata")] } } }], {}, seed);
+    try {
+      await ready(host);
+      await settled(host);
+      host.querySelector<HTMLButtonElement>(".base-tool-filter")!.click();
+      const pop = document.querySelector<HTMLElement>(".base-filter-popover")!;
+      const [when, state] = [...pop.querySelectorAll<HTMLInputElement>(".base-filter-value")] as [HTMLInputElement, HTMLInputElement];
+      const apply = [...pop.querySelectorAll("button")].find((each) => each.textContent === "Applica")!;
+      expect(when.value).toBe("2026-08-10T10:30");
+      expect(pop.querySelector(".base-pop-note")!.textContent).toBe("");
+      // Un valore nuovo che non è una data ferma ancora.
+      typeIn(when, "domani");
+      expect(apply.disabled).toBe(true);
+      typeIn(when, "2026-08-10T10:30");
+      typeIn(state, "Tornata");
+      expect(apply.disabled).toBe(false);
+      apply.click();
+      await vi.waitFor(() => expect(sets(invokeCommand)).toHaveLength(1));
+      expect(JSON.parse((sets(invokeCommand)[0]![1] as { value: string }).value)).toEqual({ and: [instant, stato("Tornata")] });
+    } finally { done(); }
+  });
+
+  it("una vista che non c'è, o una Base senza viste, si dice con una frase", async () => {
+    for (const [views, options, said] of [
+      [[{ name: "Tabella", type: "table", keys: {} }], { view: "Vecchia", persistSelection: false }, "In questa Base non c'è la vista «Vecchia»."],
+      [[], {}, "Questa Base non ha ancora viste."],
+    ] as [View[], BaseSurfaceOptions, string][]) {
+      const { host, done } = mount(views, options);
+      try { await vi.waitFor(() => expect(host.textContent).toContain(said)); } finally { done(); }
+    }
   });
 });

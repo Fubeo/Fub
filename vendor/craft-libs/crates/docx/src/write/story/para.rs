@@ -1,3 +1,4 @@
+use super::blocks::place_cnf;
 use super::{
     ChangeAttrs, CharProps, InlineObject, Paragraph, PartRels, Piece, PropChange, RevisionKind, W, Writer, empty_change, open_change, ppr_inner, rpr,
     rpr_inner, rt,
@@ -57,6 +58,10 @@ impl Writer<'_> {
         let mut pp = p.props.clone();
         if !framed {
             pp.drop_cap = None;
+        }
+        place_cnf(&mut pp.cnf, self.cell_parts);
+        if let Some(ch) = &mut pp.fmt_change {
+            place_cnf(&mut ch.old.cnf, self.cell_parts);
         }
         let section = if top { p.section.as_deref() } else { None };
         // A tracked paragraph mark: `w:ins` / `w:del` first in the mark's `w:rPr` (CT_ParaRPr).
@@ -210,24 +215,24 @@ impl Writer<'_> {
                 i += 1;
                 continue;
             }
-            // Hyperlinks with different ScreenTips or history settings stay separate even if their target is shared.
-            let base = link_target_and_tip;
+            // Hyperlinks with different ScreenTips, frames or history settings stay separate even if their target is shared.
+            let base = link_identity;
             // Text with no history of its own (typed into a link) takes the history of the link it
             // is in: the open one, or else the first of the following text in the same link that has one.
-            let link = base(props).map(|(target, tip)| {
+            let link = base(props).map(|(target, tip, frame)| {
                 let history = match open_link {
-                    Some((open_target, open_tip, open_history)) if (open_target, open_tip) == (target, tip) => props.link_history.or(open_history),
+                    Some((open, open_history)) if open == (target, tip, frame) => props.link_history.or(open_history),
                     _ => props.link_history.or_else(|| {
-                        pieces.iter().skip(i + 1).map(|(_, p)| *p).take_while(|p| base(p) == Some((target, tip))).find_map(|p| p.link_history)
+                        pieces.iter().skip(i + 1).map(|(_, p)| *p).take_while(|p| base(p) == Some((target, tip, frame))).find_map(|p| p.link_history)
                     }),
                 };
-                (target, tip, history)
+                ((target, tip, frame), history)
             });
             if link != open_link {
                 if open_link.is_some() {
                     w.close("w:hyperlink");
                 }
-                if let Some((link, tip, hist)) = link {
+                if let Some(((link, tip, frame), hist)) = link {
                     let id;
                     let target = if let Some(anchor) = link.strip_prefix('#') {
                         ("w:anchor", anchor)
@@ -235,7 +240,7 @@ impl Writer<'_> {
                         id = rels.add(rt::HYPERLINK, link, true);
                         ("r:id", id.as_str())
                     };
-                    let mut attrs = [("", ""); 3];
+                    let mut attrs = [("", ""); 4];
                     let mut n = 0;
                     attrs[n] = target;
                     n += 1;
@@ -245,6 +250,10 @@ impl Writer<'_> {
                     }
                     if let Some(tip) = tip {
                         attrs[n] = ("w:tooltip", tip);
+                        n += 1;
+                    }
+                    if let Some(frame) = frame {
+                        attrs[n] = ("w:tgtFrame", frame);
                         n += 1;
                     }
                     w.open("w:hyperlink", &attrs[..n]);
@@ -371,9 +380,12 @@ impl Writer<'_> {
     }
 }
 
-/// A run's hyperlink target and the ScreenTip it is written with, or `None` outside a link.
-fn link_target_and_tip(p: &CharProps) -> Option<(&str, Option<&str>)> {
-    p.link.as_deref().filter(|target| !target.is_empty()).map(|target| (target, p.link_tooltip.as_deref().and_then(crate::bounded_link_tooltip)))
+/// A run's hyperlink target, the ScreenTip and the frame it is written with, or `None` outside a
+/// link.
+fn link_identity(p: &CharProps) -> Option<(&str, Option<&str>, Option<&str>)> {
+    use craft_wordmodel::props::LinkFrame;
+    let target = p.link.as_deref().filter(|target| !target.is_empty())?;
+    Some((target, p.link_tooltip.as_deref().and_then(crate::bounded_link_tooltip), p.link_frame.map(LinkFrame::name)))
 }
 
 /// The `w:history` value a hyperlink is written with: off or none when a .docx file gave that,

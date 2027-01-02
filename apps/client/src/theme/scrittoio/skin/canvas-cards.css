@@ -833,6 +833,20 @@
   font-family: var(--font-mono);
   font-size: 0.88em;
 }
+/* «Copia codice» sta dopo il codice senza alzare la sua ultima riga. */
+:is(.canvas-markdown, .canvas-card-note-content) pre {
+  position: relative;
+}
+/* Qui il blocco non ha un margine interno: il bottone parte dal suo bordo. */
+:is(.canvas-markdown, .canvas-card-note-content) .markdown-code-copy {
+  top: 0;
+}
+/* Una nota dà il testo di un compito in un paragrafo: sta accanto alla casella,
+   e attaccato a ciò che segue, come nelle schede di testo e mentre si scrive. */
+.canvas-card-note-content li.task > p:first-of-type {
+  display: inline;
+  margin: 0;
+}
 :is(.canvas-markdown, .canvas-card-note-content) > :last-child {
   margin-bottom: 0;
 }
@@ -1025,8 +1039,10 @@
 .canvas-card-note .cm-editor.cm-focused {
   outline: none;
 }
-/* Il margine è già del corpo della scheda. */
+/* Il margine è già del corpo della scheda. Una riga di codice che non va a capo
+   scorre da sola: non allarga le altre. */
 .canvas-card-note .cm-content {
+  min-width: 0;
   padding: 0;
   font-family: var(--font-reading);
   font-size: var(--text-md);
@@ -1044,14 +1060,121 @@
    lascia fra loro, e dopo un titolo quella distanza la dà già il titolo:
    aprendo la scheda i blocchi sotto non scendono. Sotto il cursore, e in
    fondo al testo, torna una riga intera, perché ci si scrive. */
-.canvas-card-note .cm-content > .cm-line:not(.cm-activeLine, :last-child):has(> br:only-child) {
+.canvas-card-note .cm-content > .cm-line:not(.cm-activeLine, .cm-fub-codeblock, :last-child):is(.cm-fub-card-blank, :has(> br:only-child)) {
   height: var(--space-4);
   overflow: hidden;
   line-height: var(--space-4);
 }
-.canvas-card-note .cm-content > .cm-fub-heading-line + .cm-line:not(.cm-activeLine, :last-child):has(> br:only-child) {
+.canvas-card-note .cm-content > .cm-line.cm-fub-card-blank.cm-fub-card-none:not(.cm-activeLine, :last-child),
+.canvas-card-note .cm-content > .cm-fub-heading-line + .cm-line:not(.cm-activeLine, .cm-fub-codeblock, :last-child):is(.cm-fub-card-blank, :has(> br:only-child)) {
   height: 0;
   line-height: 0;
+}
+/* Due blocchi senza riga vuota in mezzo (le voci di un elenco, un elenco subito
+   sotto il suo paragrafo) sulla scheda letta hanno la stessa distanza: qui la
+   porta la riga di sotto (`card-rows.ts`). */
+.canvas-card-note .cm-editor .cm-content > .cm-line.cm-fub-card-gap {
+  padding-top: var(--space-4);
+}
+/* La voce di un elenco sta al rientro della scheda letta (`ul, ol`, più sopra),
+   uno per ogni lista che la contiene, e il suo segno alla sua sinistra. Il testo
+   di un compito comincia dopo la casella e va a capo sotto di lei: la casella ha
+   le misure che ha a riposo (`controls.css`). */
+.canvas-card-note .cm-editor .cm-content > .cm-line.cm-fub-card-item {
+  padding-left: calc(1.3em * var(--file-depth));
+}
+.canvas-card-note .cm-editor .cm-content > .cm-line.cm-fub-card-task {
+  text-indent: calc(16px - var(--file-hang));
+}
+/* Il margine a sinistra del pallino resterebbe fuori dalla misura del segno, e
+   sposterebbe il testo. */
+.canvas-card-note .cm-editor .cm-content .cm-fub-bullet {
+  margin-inline-start: 0;
+}
+.canvas-card-note .cm-editor .cm-content .cm-fub-checkbox {
+  width: 16px;
+  min-width: 16px;
+  height: 16px;
+  min-height: 16px;
+  margin: 0;
+  vertical-align: -3px;
+}
+/* La citazione letta su una scheda è testo come l'altro, senza filo né rientro:
+   aprendola resta lì. Il suo `>`, sulla riga del cursore, sta nel margine. */
+.canvas-card-note .cm-editor .cm-content > .cm-line.cm-fub-quote {
+  border-left: 0;
+  color: inherit;
+  font-style: inherit;
+}
+.canvas-card-note .cm-editor .cm-content > .cm-line.cm-fub-quote:not(.cm-fub-card-item) {
+  padding-left: 0;
+}
+/* Il codice sta come nella scheda letta (`code`, più sopra): corpo più piccolo
+   nella riga alta quanto le altre, la tinta sul testo, nessun riquadro; il
+   rientro scritto esce a sinistra (`card-rows.ts`). */
+.canvas-card-note .cm-editor .cm-content > .cm-line.cm-fub-codeblock.cm-fub-card-code {
+  padding-right: 0;
+  padding-bottom: 0;
+  padding-left: calc(1.3em / 0.88 * var(--file-depth));
+  border-radius: 0;
+  background: none;
+  font-size: 0.88em;
+  line-height: calc(var(--leading-normal) / 0.88);
+  text-indent: calc(-1ch * var(--card-code-indent));
+  scrollbar-width: none;
+}
+.canvas-card-note .cm-editor .cm-content > .cm-line.cm-fub-codeblock.cm-fub-card-code:not(.cm-fub-card-gap) {
+  padding-top: 0;
+}
+.canvas-card-note .cm-editor .cm-content > .cm-line.cm-fub-codeblock.cm-fub-card-code::before {
+  content: none;
+}
+.canvas-card-note .cm-editor .cm-content .cm-fub-card-code-text {
+  padding-block: 0.08em;
+  border-radius: var(--radius-xs);
+  background: var(--doc-fill-soft);
+}
+.canvas-card-note .cm-editor .cm-content .cm-fub-card-code-start {
+  padding-left: 0.32em;
+}
+.canvas-card-note .cm-editor .cm-content .cm-fub-card-code-end {
+  padding-right: 0.32em;
+}
+/* I recinti non occupano posto finché il cursore non è sulla loro riga. La
+   testata (lingua, «A capo», «Copia») sta sopra la prima riga del codice, e
+   compare col puntatore su quella riga, col fuoco dentro di lei o col cursore
+   sul recinto. */
+.canvas-card-note .cm-editor .cm-content > .cm-line.cm-fub-card-code.cm-fub-card-fence {
+  position: relative;
+  overflow: visible;
+}
+.canvas-card-note .cm-editor .cm-content > .cm-line.cm-fub-codeblock.cm-fub-card-code.cm-fub-card-fence:not(.cm-activeLine) {
+  font-size: 0;
+  line-height: 0;
+}
+.canvas-card-note .cm-editor .cm-content .cm-fub-card-fence .cm-fub-code-header {
+  position: absolute;
+  z-index: 1;
+  top: 100%;
+  right: 0;
+  width: auto;
+  border-radius: var(--radius-chip);
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-1);
+  text-indent: 0;
+}
+.canvas-card-note .cm-fub-card-fence:not(.cm-activeLine, :hover, :focus-within, :has([aria-expanded="true"]), :has(+ .cm-fub-card-code:hover)) {
+  opacity: 0;
+  pointer-events: none;
+}
+/* I segni a sinistra del testo (il numero di una voce, il `>`) si disegnano nel
+   margine della scheda: l'editor, che ritaglia ciò che esce, ci arriva. */
+.canvas-text-live,
+.canvas-card-note:not(.canvas-text-live) > .cm-editor {
+  margin-inline: calc(-1 * var(--space-5));
+}
+.canvas-card-note .cm-editor .cm-scroller {
+  padding-inline: var(--space-5);
 }
 /* La testata della pagina (titolo grande, proprietà, fatti) è del foglio: la
    nota letta nella scheda non ce l'ha, e aprendola spingerebbe giù il testo.

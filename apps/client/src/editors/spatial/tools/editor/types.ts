@@ -11,7 +11,6 @@ import type { Tool } from "../../scene/analysis";
 import { NewIds, type Destination } from "../edit";
 import type { Board, Rect } from "../boards";
 import type { SelectionFacts } from "../fields";
-import type { GradientView, PaintChannel } from "../gradients";
 import { ConnectorPreview } from "../connectors";
 import type { Ruler, RulerEdge } from "../ruler";
 import type { Frame, Grip } from "../frame";
@@ -23,15 +22,13 @@ import type { DrawingPointer, DrawingTool } from "../../../../host/contract";
 import type { DrawKey } from "../../strings";
 import type { Page } from "../../painter/paint";
 
-/// Ciò che il pannello legge dagli oggetti scelti: i fatti della selezione e
-/// le sfumature dei suoi riempimenti e contorni. Si leggono la prima volta
-/// che servono, e restano finché non cambiano scena, scelta, livello,
+/// Ciò che il pannello legge dagli oggetti scelti: i fatti della selezione. Si
+/// leggono la prima volta che servono, e restano finché non cambiano scena, scelta, livello,
 /// lucchetto delle proporzioni o cornice tenuta (`syncProperties`): con
 /// centinaia di oggetti scelti, aprire una sezione o cambiare un colore
 /// recente non li rilegge.
 export interface PanelReading {
   facts?: SelectionFacts;
-  channels?: Partial<Record<PaintChannel, GradientView>>;
 }
 
 /// Il riempimento con cui nascono le forme del disegno nella cornice (Piano 8 T23).

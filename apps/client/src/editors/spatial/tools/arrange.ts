@@ -39,7 +39,7 @@ import { compose, IDENTITY, invert, type Matrix } from "../scene/matrix";
 import { declarationsOf, elementChildren, pathOf, readHead, scopeOf, tagName, type ContainerNode, type DocumentModel, type ElementPart } from "../scene/model";
 import { ROOT, type AddOp, type Op, type Pos, type Target } from "../scene/ops";
 import { NamespaceScope, type Elem, type Run } from "../scene/serialize";
-import { href as parseHref, opacity as parseOpacity, transform as parseTransform } from "../scene/values";
+import { blendStyle, effective, href as parseHref, opacity as parseOpacity, transform as parseTransform, withoutDeclarations } from "../scene/values";
 import { FUB_NS, NS_SVG, SVG_NS, XLINK_NS, XML_URI, type ElementNode, type XmlDocument } from "../scene/xml";
 import { formatNumber } from "../number";
 import { relinkCopies } from "./connector-copies";
@@ -175,13 +175,14 @@ function attributesOf(doc: XmlDocument, element: ElementNode, scope: NamespaceSc
   return attrs;
 }
 
-/// Gli attributi senza namespace di `node`, come li legge un parser.
+/// Gli attributi senza namespace di `node`, come li legge un parser. Di un
+/// gruppo o di un collegamento, `opacity` e `display` sono quelli che valgono,
+/// anche se li dice il suo `style`.
 export function plainAttributes(node: ElementPart): Map<string, string> {
   const read = readHead(node);
-  const out = new Map<string, string>();
-  if (read === null) return out;
-  for (const attr of read.element.attrs) if ((read.doc.namespaces[attr.ns] ?? "") === "" && !attr.name.startsWith("xmlns")) out.set(attr.local, attr.value);
-  return out;
+  if (read === null) return new Map();
+  const own = read.element.attrs.filter((attr) => (read.doc.namespaces[attr.ns] ?? "") === "" && !attr.name.startsWith("xmlns"));
+  return new Map(effective(node.facts.uri === SVG_NS ? node.facts.local : "", own.map((attr) => [attr.local, attr.value] as const)));
 }
 
 /// Gli attributi `fub:` di `node`, per nome locale.
@@ -458,13 +459,18 @@ export function isGroup(unit: Unit): boolean {
 }
 
 /// Vero se `node` ha un ritaglio, una maschera, un filtro o degli effetti,
-/// anche nascosti: valgono per lui intero, nelle sue coordinate.
+/// anche nascosti, o se fonde o isola ciò che contiene: valgono per lui
+/// intero, nelle sue coordinate.
 export function holdsEffects(node: ElementPart): boolean {
-  return holdsEffect(plainAttributes(node)) || fubAttributes(node).has("effect");
+  const attrs = plainAttributes(node);
+  if (holdsEffect(attrs) || fubAttributes(node).has("effect")) return true;
+  const style = attrs.get("style");
+  const blending = style === undefined ? null : blendStyle(style, true);
+  return blending !== null && ((blending.blend ?? "normal") !== "normal" || blending.isolate === true);
 }
 
 /// Vero se il contenitore `unit` si toglie senza cambiare ciò che si vede:
-/// non ha un ritaglio, una maschera, un filtro o degli effetti, che valgono
+/// non ha un ritaglio, una maschera, un filtro, una fusione o degli effetti, che valgono
 /// per lui intero e che i figli, da soli, non disegnerebbero allo stesso
 /// modo.
 export function unwrappable(model: DocumentModel, unit: Unit): boolean {
@@ -567,7 +573,12 @@ export function unwrapIn(plan: Plan, units: readonly Unit[], unwraps: (unit: Uni
 /// `inherited` di `own` che non ha, e l'opacità `alpha` moltiplicata nella
 /// sua.
 function carried(elem: Elem, matrix: Matrix, inherited: readonly string[], own: ReadonlyMap<string, string>, alpha: number | null): Elem {
-  const attrs: Record<string, string> = { ...elem.attrs };
+  const attrs: Record<string, string> = Object.fromEntries(effective(elem.tag, Object.entries(elem.attrs)));
+  if (alpha !== null && attrs.style !== undefined) {
+    const style = withoutDeclarations(attrs.style, ["opacity"]);
+    if (style === null) delete attrs.style;
+    else attrs.style = style;
+  }
   const value = transformValue(compose(matrix, parseTransform(attrs.transform ?? "") ?? IDENTITY));
   if (value === null) delete attrs.transform;
   else attrs.transform = value;

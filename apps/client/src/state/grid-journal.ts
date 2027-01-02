@@ -210,20 +210,6 @@ function parseCommands(wire: Record<string, unknown>, text: string): GridJournal
   return journal;
 }
 
-/// Aggiunge un comando in coda, come `GridJournal::push_command`: un giornale
-/// di celle non ne prende, e oltre i limiti lancia.
-export function pushGridCommand(journal: GridJournal, command: GridCommand): GridJournal {
-  if (journal.entries.length) journalError("un giornale di celle non prende comandi");
-  const commands = [...journal.commands, { ...command }];
-  validateCommands(commands);
-  return { entries: [], commands };
-}
-
-/// Toglie l'ultimo comando, come `GridJournal::pop_command`.
-export function popGridCommand(journal: GridJournal): GridJournal {
-  return { entries: [], commands: journal.commands.slice(0, -1) };
-}
-
 function sameCommand(left: GridCommand, right: GridCommand): boolean {
   return (
     left.id === right.id &&
@@ -238,12 +224,6 @@ function commonPrefix(left: readonly GridCommand[], right: readonly GridCommand[
   let count = 0;
   while (count < left.length && count < right.length && sameCommand(left[count]!, right[count]!)) count += 1;
   return count;
-}
-
-/// I comandi che il salvataggio di `saved` ha scritto e che `current` non ha
-/// più, come `GridJournal::reverted_by`: restano nei byte.
-export function gridJournalReverted(current: GridJournal, saved: GridJournal): number {
-  return saved.commands.length - commonPrefix(current.commands, saved.commands);
 }
 
 /// La voce di una cella.

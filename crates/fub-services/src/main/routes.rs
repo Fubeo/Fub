@@ -96,6 +96,14 @@ pub(super) fn dispatch(
         // legge e nessun file del sito si apre.
         Route::PublishCommit => handle_commit(state, auth, &parsed.body),
         Route::PublishStatus => {
+            // Lo stato ripara `live` se serve: come ogni scrittura del sito,
+            // col suo lock, e solo per chi ha una sessione.
+            if let Err(response) = state.lock().bearer(auth) {
+                return response;
+            }
+            let site = super::query_get(&parsed.query, "site_id")
+                .and_then(|site_id| lock_of_site(state, site_id));
+            let _site = site.as_ref().map(|lock| lock.lock());
             let mut state = state.lock();
             fub_services::publish::handle(
                 &mut state,
@@ -169,9 +177,13 @@ fn handle_sync(
 }
 
 fn site_lock(state: &Arc<Mutex<ServiceState>>, body: &[u8]) -> Option<Arc<Mutex<()>>> {
-    let site_id = fub_services::publish::peek_site_id(body)?;
+    lock_of_site(state, &fub_services::publish::peek_site_id(body)?)
+}
+
+fn lock_of_site(state: &Arc<Mutex<ServiceState>>, site_id: &str) -> Option<Arc<Mutex<()>>> {
+    fub_services::publish::manifest::check_site_id(site_id).ok()?;
     let locks = Arc::clone(&state.lock().site_locks);
-    Some(locks.of(&site_id))
+    Some(locks.of(site_id))
 }
 
 /// Commit in tre tempi (STR-05): autorizzazione e quota sotto il lock
@@ -257,7 +269,7 @@ fn handle_register(
             return HttpResponse::err(409, "account exists");
         }
     }
-    // 210k round PBKDF2 senza lock: sync/publish non si fermano. Prima i
+    // PBKDF2 senza lock: sync/publish non si fermano. Prima i
     // limiti per origine e globale, poi un posto fra le KDF concorrenti.
     let pw = {
         let _permit = match caller.enter() {

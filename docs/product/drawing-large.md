@@ -146,6 +146,16 @@ fuori dai passi (zero per un giro che non ne ha): un campione storto non la
 sposta, una lentezza vera tocca tutti i giri. Il referto ha ogni campione e
 il peggiore di ogni giro. L'apertura si misura una volta.
 
+Per i compiti lunghi tre giri non bastano sempre: a 49 900 elementi, sui
+runner, il primo giro della scelta passa i 50 ms in una corsa su tre (fa il
+lavoro che si fa una volta), gli altri due in meno del 2 % dei giri, e allora
+un solo giro caldo storto fa la mediana. Quando la mediana è rossa ma almeno
+un giro sta sotto la soglia, il banco fa altri **quattro giri di conferma** e
+giudica la mediana dei sette, con la stessa soglia (`judgeConfirmed` in
+`bench/large-rules.mjs`). Un compito lungo che torna in quasi ogni giro resta
+rosso; tre giri tutti sopra lo sono subito, e una corsa verde dura come
+prima. Passi, assestamenti e pause si giudicano sempre sui primi tre giri.
+
 La pausa del browser ha una soglia sua perché la mediana non la toglie: nelle
 tracce di Chromium del rilascio del tratto a 49 900 elementi è la chiusura
 della raccolta della memoria di V8 (`MajorGC`), un compito senza codice della

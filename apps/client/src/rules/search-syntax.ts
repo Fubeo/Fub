@@ -12,6 +12,7 @@ import type {
   TextQuery,
   TextScope,
 } from "../host/contract";
+import { trimmed } from "./mirrored";
 
 export const MAX_CLAUSES = 32;
 export const MAX_LITERALS = 32;
@@ -268,7 +269,7 @@ class Parser {
     const close = this.src.indexOf(")", open + 1);
     if (close < 0) fail("unclosed-group", open);
     this.pos = close + 1;
-    return this.src.slice(open + 1, close).trim();
+    return trimmed(this.src.slice(open + 1, close));
   }
 
   regex(): string {
@@ -298,8 +299,8 @@ class Parser {
     const inside = this.src.slice(this.pos + 1, close);
     this.pos = close + 1;
     const colon = inside.indexOf(":");
-    const key = (colon < 0 ? inside : inside.slice(0, colon)).trim();
-    const value = colon < 0 ? null : inside.slice(colon + 1).trim();
+    const key = trimmed(colon < 0 ? inside : inside.slice(0, colon));
+    const value = colon < 0 ? null : trimmed(inside.slice(colon + 1));
     if (key === "") fail("empty-value", open);
     let test: unknown;
     if (value === null) {
@@ -307,9 +308,9 @@ class Parser {
     } else if (value === "") {
       return fail("empty-value", open);
     } else if (value.startsWith(">")) {
-      test = { op: "greater_than", ...comparable(value.slice(1).trim(), open) };
+      test = { op: "greater_than", ...comparable(trimmed(value.slice(1)), open) };
     } else if (value.startsWith("<")) {
-      test = { op: "less_than", ...comparable(value.slice(1).trim(), open) };
+      test = { op: "less_than", ...comparable(trimmed(value.slice(1)), open) };
     } else {
       test = { op: "contains", ...scalar(unquote(value)) };
     }
@@ -354,6 +355,13 @@ class Parser {
     if (negated) return { kind: "literal", literal: literal(true, textPredicate(word, "terms", [], false)) };
     return { kind: "word", word };
   }
+}
+
+/// Un valore scritto fra virgolette come lo rilegge `quoted`: le virgolette e
+/// le barre rovesce che contiene si proteggono, non si tolgono (una cartella
+/// può chiamarsi `Casa "al mare"`).
+export function quotedValue(value: string): string {
+  return `"${value.replace(/["\\]/g, "\\$&")}"`;
 }
 
 const hasWs = (value: string) => Array.from(value).some((c) => isWs(c));

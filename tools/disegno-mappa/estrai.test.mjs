@@ -12,6 +12,7 @@ import {
   COLONNE,
   MAPPA,
   estrai,
+  doppie,
   leggiMappa,
   revisione,
   rigenera,
@@ -420,4 +421,11 @@ test("la mappa con una riga dal numero di campi sbagliato non si legge", () => {
   const testo = scriviMappa("c".repeat(40), rigenera([], estrai(motoreFinto(BASE))).righe);
   const rotta = testo.replace("path.join\t", "path.join\textra\t");
   assert.match(leggiMappa(rotta).errori.join("\n"), /campi invece di 12/);
+});
+
+test("due righe della stessa chiave si trovano: rigenerando se ne perderebbe una", () => {
+  const testo = scriviMappa("c".repeat(40), rigenera([], estrai(motoreFinto(BASE))).righe);
+  const doppia = testo.split("\n").find((r) => r.includes("path.join\t"));
+  assert.match(doppie(leggiMappa(`${testo}${doppia}\n`).righe).join("\n"), /path\.join è già alla riga \d+/);
+  assert.deepEqual(doppie(leggiMappa(testo).righe), []);
 });

@@ -217,11 +217,18 @@ export async function importDropped(
   for (const path of dropped.unreadable ?? []) skipped.push({ name: path, reason: t("errors.transfer.unreadable") });
   // Le cartelle che nessun file ha fatto nascere: vuote nel sistema, vuote qui.
   const made = new Set(imported.flatMap((id) => ancestors(id)));
+  const explained = new Set(skipped.flatMap(({ name }) => ancestors(name)));
   for (const relative of dropped.folders) {
     let path: string | null;
     try {
       path = target(relative);
-    } catch {
+    } catch (error) {
+      // I file che la cartella porta sono già fra i saltati, ognuno col suo
+      // perché: la riga della cartella serve quando non ne porta.
+      if (!explained.has(relative)) {
+        skipped.push({ name: relative, reason: describe(error) });
+        for (const above of ancestors(relative)) explained.add(above);
+      }
       continue;
     }
     if (path === null || made.has(path)) continue;
@@ -230,6 +237,7 @@ export async function importDropped(
       made.add(path);
     } catch (error) {
       skipped.push({ name: relative, reason: describe(error) });
+      for (const above of ancestors(relative)) explained.add(above);
     }
   }
   return { imported, skipped };
@@ -295,7 +303,9 @@ export function offerOutside(data: DataTransfer, root: string | undefined, ids: 
     const id = ids[0]!;
     const name = id.slice(id.lastIndexOf("/") + 1);
     const ext = splitFileName(name).ext.toLowerCase();
-    data.setData("DownloadURL", `${MIME[ext] ?? "application/octet-stream"}:${name}:${fileUrl(root, id)}`);
+    // I due punti separano i tre campi: nel nome diventano `_`.
+    const saved = name.replace(/:/g, "_");
+    data.setData("DownloadURL", `${MIME[ext] ?? "application/octet-stream"}:${saved}:${fileUrl(root, id)}`);
   }
 }
 

@@ -246,8 +246,6 @@ export interface SlashPanelEvents {
   dismiss(): void;
   /// La voce attiva è cambiata: la superficie aggiorna `aria-activedescendant`.
   active(id: string | null): void;
-  /// I titoli della pagina, per l'anteprima dell'Indice.
-  outline(): readonly { readonly level: number; readonly text: string }[];
   /// Ctrl+/, o Invio senza risultati: la palette di tutti i comandi, con ciò
   /// che si è scritto. Assente (l'editor di una scheda della lavagna): niente
   /// palette, perché i comandi agirebbero sul documento del riquadro.

@@ -2,13 +2,15 @@
 // chiave, la foto a cui appartiene e le sue copie `-Edit.psd`, in sola lettura.
 //
 // Le parole chiave sono tag del vault (D-5: «New York» è `#New-York`) e un
-// clic le cerca, come un tag della nota; la foto e le copie si aprono con un
-// clic. Un campo che l'XMP non dice ha la sua frase («Nessun voto»), mai un
-// buco. In fondo resta fissa la riga su come LightCraft scrive questi dati:
-// Fub non li scrive mai.
+// clic le cerca, come un tag della nota; una che non può essere un tag resta
+// testo; la foto e le copie si aprono con un clic. Un campo che l'XMP non dice
+// ha la sua frase («Nessun voto»), mai un buco; un XMP rotto dice che i suoi
+// dati non si leggono. In fondo resta fissa la riga su come LightCraft scrive
+// questi dati: Fub non li scrive mai.
 
-import type { CraftPreview } from "../../host/craft";
+import type { CraftPreview, CraftXmpInfo } from "../../host/craft";
 import { plural, t, type Key } from "../../i18n/strings";
+import { TAG_CHARACTER } from "../../rules/mirrored";
 import type { Lifetime } from "../../ui/lifetime";
 import { craftInfoText, fileName, type CraftSurfaceDeps } from "./index";
 
@@ -36,14 +38,53 @@ export function keywordTag(keyword: string): string {
   return keyword.replace(/^#+/, "").trim().replace(/\s+/g, "-");
 }
 
-/// Le parole chiave come tag, nell'ordine, senza doppioni né vuoti.
-export function keywordTags(keywords: readonly string[]): string[] {
-  const tags: string[] = [];
+/// Una parola chiave da mostrare: un tag del vault, da cercare con un clic, o
+/// una parola che non può esserlo (`R&D`, `1990`), che resta testo.
+export interface KeywordChip {
+  readonly text: string;
+  readonly tag: boolean;
+}
+
+/// Le parole chiave nell'ordine, senza doppioni né vuoti. Quali sono tag lo
+/// dice la regola di `frontmatter_tags`, con cui `xmp.rs` le mette nell'indice:
+/// la virgola separa, solo caratteri di tag, non tutto cifre.
+export function keywordChips(keywords: readonly string[]): KeywordChip[] {
+  const chips: KeywordChip[] = [];
+  const add = (text: string, tag: boolean): void => {
+    if (!chips.some((chip) => chip.text === text && chip.tag === tag)) chips.push({ text, tag });
+  };
   for (const keyword of keywords) {
-    const tag = keywordTag(keyword);
-    if (tag && !tags.includes(tag)) tags.push(tag);
+    const tags = keywordTag(keyword).split(",").map((piece) => piece.replace(/^#+/, "")).filter(isTagName);
+    for (const tag of tags) add(tag, true);
+    if (tags.length === 0 && keyword.trim()) add(keyword.trim(), false);
   }
-  return tags;
+  return chips;
+}
+
+function isTagName(name: string): boolean {
+  return name !== "" && !/^[0-9]+$/.test(name) && [...name].every((char) => TAG_CHARACTER.test(char));
+}
+
+/// L'elenco delle parole chiave, per la scheda di un XMP e per i dati di una foto.
+export function keywordList(chips: readonly KeywordChip[], life: Lifetime, onSearchTag: (tag: string) => void): HTMLUListElement {
+  const list = document.createElement("ul");
+  list.className = "craft-xmp-tags";
+  for (const chip of chips) {
+    const item = document.createElement("li");
+    if (chip.tag) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "craft-xmp-tag";
+      button.textContent = `#${chip.text}`;
+      button.title = t("craft.xmp.search_tag", { tag: `#${chip.text}` });
+      life.listen(button, "click", () => onSearchTag(chip.text));
+      item.append(button);
+    } else {
+      item.textContent = chip.text;
+    }
+    list.append(item);
+  }
+  return list;
 }
 
 /// La lettura del voto per lo schermo e per chi guarda: «3 stelle su 5»,
@@ -77,27 +118,11 @@ function absent(key: Key): HTMLElement {
   return span;
 }
 
-/// Disegna la scheda dell'XMP di `preview`; gli ascolti vivono in `life`.
-export function mountXmpView(preview: CraftPreview, deps: CraftSurfaceDeps, life: Lifetime): XmpView {
-  const xmp = preview.info.xmp;
-  const element = document.createElement("section");
-  element.className = "craft-xmp";
-
-  const head = document.createElement("header");
-  head.className = "craft-xmp-head";
-  const title = document.createElement("h2");
-  title.className = "craft-xmp-title";
-  title.textContent = fileName(preview.doc);
-  const info = document.createElement("p");
-  info.className = "craft-info";
-  info.textContent = craftInfoText(preview.info);
-  head.append(title, info);
-
-  const fields = document.createElement("dl");
-  fields.className = "craft-xmp-fields";
-
+/// Ciò che l'XMP dice: voto, etichetta, scelta e parole chiave, o la frase di
+/// ciò che non dice.
+function dataFields(fields: HTMLElement, xmp: CraftXmpInfo, deps: CraftSurfaceDeps, life: Lifetime): void {
   // Il voto.
-  const rating = xmp?.rating ?? null;
+  const rating = xmp.rating;
   if (rating !== null && rating >= 0) {
     const stars = document.createElement("span");
     stars.className = "craft-xmp-stars";
@@ -117,7 +142,7 @@ export function mountXmpView(preview: CraftPreview, deps: CraftSurfaceDeps, life
   }
 
   // L'etichetta.
-  const label = xmp?.label ?? null;
+  const label = xmp.label;
   if (label === null) {
     fields.append(field("craft.xmp.label", absent("craft.xmp.no_label")));
   } else {
@@ -137,31 +162,46 @@ export function mountXmpView(preview: CraftPreview, deps: CraftSurfaceDeps, life
   }
 
   // La scelta.
-  const flag = xmp?.flag ?? null;
+  const flag = xmp.flag;
   fields.append(field(
     "craft.xmp.flag",
     flag === null ? absent("craft.xmp.flag.none") : document.createTextNode(t(flag === "pick" ? "craft.xmp.flag.pick" : "craft.xmp.flag.reject")),
   ));
 
   // Le parole chiave, come i tag della nota.
-  const tags = keywordTags(xmp?.keywords ?? []);
-  if (tags.length === 0) {
-    fields.append(field("craft.xmp.keywords", absent("craft.xmp.no_keywords")));
+  const words = keywordChips(xmp.keywords);
+  fields.append(field(
+    "craft.xmp.keywords",
+    words.length === 0 ? absent("craft.xmp.no_keywords") : keywordList(words, life, (tag) => deps.onSearchTag(tag)),
+  ));
+}
+
+/// Disegna la scheda dell'XMP di `preview`; gli ascolti vivono in `life`.
+export function mountXmpView(preview: CraftPreview, deps: CraftSurfaceDeps, life: Lifetime): XmpView {
+  const xmp = preview.info.xmp;
+  const element = document.createElement("section");
+  element.className = "craft-xmp";
+
+  const head = document.createElement("header");
+  head.className = "craft-xmp-head";
+  const title = document.createElement("h2");
+  title.className = "craft-xmp-title";
+  title.textContent = fileName(preview.doc);
+  const info = document.createElement("p");
+  info.className = "craft-info";
+  info.textContent = craftInfoText(preview.info);
+  head.append(title, info);
+
+  const fields = document.createElement("dl");
+  fields.className = "craft-xmp-fields";
+  if (xmp) {
+    dataFields(fields, xmp, deps, life);
   } else {
-    const list = document.createElement("ul");
-    list.className = "craft-xmp-tags";
-    for (const tag of tags) {
-      const item = document.createElement("li");
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "craft-xmp-tag";
-      button.textContent = `#${tag}`;
-      button.title = t("craft.xmp.search_tag", { tag: `#${tag}` });
-      life.listen(button, "click", () => deps.onSearchTag(tag));
-      item.append(button);
-      list.append(item);
-    }
-    fields.append(field("craft.xmp.keywords", list));
+    // Un XMP rotto: i dati ci sono forse, ma non si leggono, e dirli assenti
+    // sarebbe falso. La foto e le copie le dicono i nomi, e restano.
+    const broken = document.createElement("p");
+    broken.append(absent("craft.photo.unreadable"));
+    head.append(broken);
   }
 
   // La foto e le copie.

@@ -57,6 +57,21 @@ describe("lo scanner XML (xml.rs)", () => {
     expect(rootAttr(`${dtd}<svg a="&e;"/>`, "a")).toBe("x&y");
   });
 
+  it("la dichiarazione di un'entità finisce con o senza uno spazio", () => {
+    for (const declaration of [
+      '<!ENTITY a "b">',
+      '<!ENTITY a "b" >',
+      "<!ENTITY a 'b'\n>",
+      '<!ENTITY % p "q" ><!ENTITY a "b">',
+      '<!ENTITY z SYSTEM "z.txt" ><!ENTITY a "b">',
+    ]) {
+      expect(rootAttr(`<!DOCTYPE svg [${declaration}]><svg x="&a;"/>`, "x"), declaration).toBe("b");
+    }
+    for (const declaration of ['<!ENTITY a "b" c>', '<!ENTITY a FOOBAR "b">']) {
+      expect(() => parse(`<!DOCTYPE svg [${declaration}]><svg/>`), declaration).toThrow();
+    }
+  });
+
   it("i namespace si legano sui valori espansi", () => {
     const source = '<!DOCTYPE svg [<!ENTITY ns "http://www.w3.org/2000/svg">]><svg xmlns="&ns;"/>';
     const doc = parse(source);

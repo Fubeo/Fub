@@ -70,10 +70,16 @@ export function mountExplorerTypes(options: ExplorerTypesOptions): ExplorerTypes
     list.hidden = hide;
     label.textContent = t("explorer.types");
     count.textContent = String(known.types.length);
+    // Il cassetto ridisegna a ogni cambio dell'elenco delle note: il fuoco
+    // resta sul tipo in cui era, e il tipo aperto resta segnato.
+    const held = list.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.path : undefined;
     list.replaceChildren(...known.types.map((type) => typeRow(type, options.open)));
+    if (held !== undefined && !hide) rows().find((row) => row.dataset.path === held)?.focus({ preventScroll: true });
+    markActive();
   };
+  const rows = (): HTMLElement[] => [...list.querySelectorAll<HTMLElement>(".tree-row")];
   const markActive = (): void => {
-    for (const row of list.querySelectorAll<HTMLElement>(".tree-row")) {
+    for (const row of rows()) {
       if (row.dataset.path === markedDoc()) row.setAttribute("aria-current", "true");
       else row.removeAttribute("aria-current");
     }
@@ -86,7 +92,6 @@ export function mountExplorerTypes(options: ExplorerTypesOptions): ExplorerTypes
     if (lifetime.closed) return;
     known = next;
     render();
-    markActive();
   });
   let timer: ReturnType<typeof setTimeout> | null = null;
   const soon = (): void => {

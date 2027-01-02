@@ -7,9 +7,12 @@
 //
 // Il prototipo è `PLAN-ui/editor.html` (`.cal`, `.dow`, `.out`, `.d`,
 // `.today`, `.over`, `.ev`, riga 430; il passo «Bacheca e calendario»).
-import { plural, t } from "../../i18n/strings";
+import { onLanguage, plural, t } from "../../i18n/strings";
+import { firstWeekday } from "../../state/dates";
+import { on } from "../../state/store";
 import { iconEl } from "../../ui/icons";
 import type { BaseRow } from "./data";
+import { readDate } from "./filter";
 import { sameKey } from "./sort";
 import { viewKeyPicker } from "./view-keys";
 
@@ -37,7 +40,24 @@ export interface CalendarState {
   readonly expanded: Set<IsoDay>;
   /// Al prossimo disegno il fuoco torna sul giorno (o sulla nota scelta, se
   /// c'è ancora lì): dopo un gesto da tastiera che ha ridisegnato il mese.
-  refocus: "day" | "note" | null;
+  /// Un comando della testa (`HEAD_FOCUS`) tiene il suo: due volte Invio su
+  /// «Mese dopo» sono due mesi, non la nota del giorno.
+  refocus: "day" | "note" | HeadFocus | null;
+}
+
+/// I comandi della testa che ridisegnano il mese, col loro posto.
+const HEAD_FOCUS = { previous: ".base-cal-prev", next: ".base-cal-next", date: ".base-cal-date select" } as const;
+type HeadFocus = keyof typeof HEAD_FOCUS;
+
+/// Le note che hanno le proprietà in testa: solo quelle si spostano di giorno.
+export const MARKDOWN_NOTE = /\.(?:md|markdown)$/i;
+
+/// Prima di un ridisegno: il fuoco `active`, che è nel calendario, torna dov'è.
+export function keepCalendarFocus(state: CalendarState, active: HTMLElement): void {
+  const note = active.closest<HTMLElement>(".base-cal-event")?.dataset.doc;
+  if (note !== undefined) state.chosen = note;
+  const head = (Object.keys(HEAD_FOCUS) as HeadFocus[]).find((each) => active.matches(HEAD_FOCUS[each]));
+  state.refocus ??= note !== undefined ? "note" : head ?? "day";
 }
 
 /// Lo stato di partenza: il mese di oggi, col fuoco su oggi.
@@ -46,12 +66,18 @@ export function calendarState(today: IsoDay): CalendarState {
   return { year, month, focus: today, chosen: null, expanded: new Set(), refocus: null };
 }
 
+/// Porta il calendario sul giorno `day`: il suo mese e il fuoco.
+export function goToDay(state: CalendarState, day: IsoDay): void {
+  const [year, month] = day.split("-").map(Number) as [number, number];
+  Object.assign(state, { year, month, focus: day });
+}
+
 /// Oggi, nel fuso di chi guarda.
 export function localDay(now: Date = new Date()): IsoDay {
   return isoOf(now.getFullYear(), now.getMonth() + 1, now.getDate());
 }
 
-function isoOf(year: number, month: number, day: number): IsoDay {
+export function isoOf(year: number, month: number, day: number): IsoDay {
   return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
@@ -68,21 +94,33 @@ export function addDays(day: IsoDay, count: number): IsoDay {
   return isoOf(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate());
 }
 
-/// Il primo giorno della settimana nella lingua (0 domenica … 6 sabato), dal
-/// browser (`Intl.Locale`) dove lo sa dire. Altrimenti il lunedì, tranne le
-/// lingue che cominciano di domenica in quasi tutti i loro paesi.
-export function firstWeekday(locale: string): number {
-  try {
-    const info = new Intl.Locale(locale) as Intl.Locale & {
-      getWeekInfo?: () => { firstDay?: number };
-      weekInfo?: { firstDay?: number };
-    };
-    const firstDay = (info.getWeekInfo?.() ?? info.weekInfo)?.firstDay;
-    if (typeof firstDay === "number" && firstDay >= 1 && firstDay <= 7) return firstDay % 7;
-  } catch {
-    // Una lingua che Intl non conosce: il ripiego qui sotto.
-  }
-  return /^(en(-(us|ca|ph|in))?|ja|ko|he|pt-br|zh-tw|hi)$/i.test(locale) && !/^en-(gb|ie|au|nz)$/i.test(locale) ? 0 : 1;
+/// Il primo giorno della settimana (0 domenica … 6 sabato) di chi guarda: quello
+/// scelto nelle impostazioni o, senza scelta, quello del sistema.
+export function weekStart(): number {
+  return firstWeekday() % 7;
+}
+
+/// Chiama `run` quando cambiano la lingua o il primo giorno della settimana, le
+/// due cose da cui dipendono scritte e colonne di una Base.
+export function onBaseLocale(run: () => void, onDay: () => void): () => void {
+  let start = weekStart();
+  const offLanguage = onLanguage(() => {
+    start = weekStart();
+    run();
+  });
+  // «dates» parla anche della cartella delle note del giorno: lì non si
+  // ridisegna.
+  const offDates = on("dates", () => {
+    if (weekStart() === start) return;
+    start = weekStart();
+    run();
+  });
+  const offToday = on("today", onDay);
+  return () => {
+    offLanguage();
+    offDates();
+    offToday();
+  };
 }
 
 /// Un giorno della griglia del mese.
@@ -136,6 +174,24 @@ export function movedDateValue(raw: unknown, day: IsoDay): string | null {
   return `${day}T${two(hour)}:${two(minute)}${second ? `:${two(second)}` : ""}${zone}`;
 }
 
+/// Come `movedDateValue`, ma `day` è il giorno che la Base mostra (`cellText`,
+/// in UTC): `2026-08-10T01:00+02:00` si legge il 9, e per leggerla l'11 il
+/// giorno da scrivere è il 12. `null` se il valore non è una data o `day` non
+/// è un giorno.
+export function dateShownOn(raw: unknown, day: string): string | null {
+  if (readDate(day) !== day) return null;
+  const time = (raw as { value?: { time?: Record<string, number | null> | null } | null } | null | undefined)?.value?.time;
+  const ahead = time ? Math.floor((time.hour! * 60 + time.minute! - (time.offset_minutes ?? 0)) / 1440) : 0;
+  return movedDateValue(raw, addDays(day, -ahead));
+}
+
+/// Riporta sul giorno di una nota che non si è spostata. Se quel giorno è già
+/// fra le settimane mostrate il mese resta quello che si guarda.
+export function backToDay(state: CalendarState, day: IsoDay): void {
+  const shown = monthWeeks(state.year, state.month, weekStart()).flat().find((cell) => cell.day === day);
+  if (!shown || shown.inMonth) goToDay(state, day);
+}
+
 /// Ciò che il calendario chiede alla superficie.
 export interface CalendarInput {
   readonly rows: readonly BaseRow[];
@@ -146,6 +202,8 @@ export interface CalendarInput {
   readonly dateKey: string | null;
   /// Il nome di una nota come la Base lo mostra.
   readonly title: (doc: string) => string;
+  /// La figura davanti al nome della nota, dove chi ospita la Base la mostra.
+  readonly figure?: ((doc: string) => Element | "") | undefined;
   /// La nota si può spostare: la Base non è in sola lettura, la data è una
   /// proprietà della nota e il suo valore è una data.
   readonly movable: (row: BaseRow) => boolean;
@@ -184,8 +242,7 @@ export function renderCalendar(input: CalendarInput): HTMLElement {
     else byDay.set(row.day, [row]);
   }
   const rowOf = new Map(input.rows.map((row) => [row.doc, row]));
-  const weekStart = firstWeekday(locale);
-  const weeks = monthWeeks(state.year, state.month, weekStart);
+  const weeks = monthWeeks(state.year, state.month, weekStart());
   const shown = weeks.flat();
   // Il fuoco su un giorno che il mese non mostra (un mese cambiato coi
   // pulsanti) torna al primo del mese, o a oggi se è di questo mese.
@@ -283,6 +340,7 @@ export function renderCalendar(input: CalendarInput): HTMLElement {
     each.className = "base-cal-event";
     each.dataset.doc = row.doc;
     each.textContent = input.title(row.doc);
+    if (input.figure) each.prepend(input.figure(row.doc));
     each.title = row.doc;
     each.tabIndex = -1;
     const movable = !input.busy && input.movable(row);
@@ -365,9 +423,7 @@ export function renderCalendar(input: CalendarInput): HTMLElement {
   const focusDay = (day: IsoDay): void => {
     const [year, month] = day.split("-").map(Number) as [number, number];
     if (year !== state.year || month !== state.month) {
-      state.year = year;
-      state.month = month;
-      state.focus = day;
+      goToDay(state, day);
       state.refocus = "day";
       input.redraw();
       return;
@@ -402,7 +458,8 @@ export function renderCalendar(input: CalendarInput): HTMLElement {
       const row = noteIn(day, key.target);
       if (!row || input.busy || !input.movable(row)) return;
       state.chosen = row.doc;
-      state.focus = to;
+      // Oltre la fine del mese il calendario segue la nota, come le frecce.
+      goToDay(state, to);
       state.refocus = "note";
       input.move(row, to);
       return;
@@ -466,6 +523,7 @@ export function renderCalendar(input: CalendarInput): HTMLElement {
     if (!input.busy) state.refocus = null;
     // Dopo che la superficie ha messo il calendario nella pagina.
     queueMicrotask(() => {
+      if (wanted !== "day" && wanted !== "note") { root.querySelector<HTMLElement>(HEAD_FOCUS[wanted])?.focus(); return; }
       const day = cells.get(state.focus);
       if (!day?.isConnected) return;
       const note = wanted === "note" && state.chosen !== null

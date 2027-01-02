@@ -23,7 +23,7 @@ draw.io, c'è [Disegni, esportare](drawing-export.md#i-formati).
   che sceglie il file dal disco;
 - nella palette dei comandi, «Importa disegno», senza tasti suoi;
 - nel menu di una cartella dell'esplorazione e in quello del titolo dei file,
-  come «Importa un disegno qui…», che sceglie il file dal disco e mette il
+  come «Importa ▸ Un disegno…», che sceglie il file dal disco e mette il
   disegno in quella cartella;
 - nel menu di un file del vault che si può importare, come «Importa in un
   disegno…»;
@@ -38,7 +38,7 @@ delle porte.
 | File | Da dove |
 | --- | --- |
 | `.excalidraw`, `.excalidraw.json` | Excalidraw, «Salva su disco» o «Esporta» |
-| `.drawio`, `.dio`, `.drawio.xml` | draw.io, il file del diagramma, con le pagine compresse o no |
+| `.drawio`, `.dio`, `.drawio.xml` | draw.io, il file del diagramma, con le pagine compresse o no (al più 64 MiB in tutto, una volta aperte) |
 | `.drawio.svg`, `.drawio.png` | draw.io, un'immagine esportata col diagramma dentro |
 
 Il programma si riconosce dal contenuto, non dal nome: un `.json`, un `.xml`,
@@ -114,7 +114,7 @@ altro disegno.
 | testo a sé | un testo, a punto o in area se in Excalidraw ha una larghezza fissa |
 | freccia agganciata, dritta, curva o a gomito | un [connettore](drawing-connectors.md) sugli stessi oggetti, col testo come sua etichetta |
 | freccia o linea libera | una linea con le stesse [punte](drawing-tips.md) |
-| tratto a mano libera | un tratto della Penna, con la pressione se il file la ha |
+| tratto a mano libera | un tratto della Penna, con la pressione se il file la ha; uno chiuso e riempito è un gruppo, col riempimento sotto |
 | immagine | un'[immagine](drawing-images.md) |
 | gruppo, cornice | un gruppo, una [tavola](drawing-boards.md) |
 
@@ -127,7 +127,8 @@ il carattere a larghezza fissa.
 | In draw.io | Nel disegno |
 | --- | --- |
 | pagine | [tavole](drawing-boards.md), l'una accanto all'altra; una pagina sola resta il foglio |
-| livelli | [livelli](drawing-layers.md) |
+| livelli | [livelli](drawing-layers.md); quelli uguali di più pagine sono uno solo, uno nascosto resta nascosto |
+| forme e archi fuori da un livello | un livello senza nome, nello stesso ordine di disegno |
 | rettangolo, ellisse, rombo, forme dei diagrammi di flusso | la stessa forma, dalla raccolta quando c'è |
 | triangolo, esagono, parallelogramma e le altre forme fatte di lati | un contorno uguale |
 | testo della cella, in HTML o no | l'etichetta della forma quando sta in mezzo, altrimenti un testo dove lo mette draw.io, in un gruppo con la forma; grassetto, corsivo, sottolineato, barrato, colori, corpi, elenchi e tabelle restano |
@@ -150,6 +151,8 @@ Il rapporto della finestra lo dice prima di scrivere, una frase per genere:
   legge restano fuori;
 - un oggetto senza posizione nel file, come una forma senza riquadro o una
   linea senza due capi, resta fuori; ciò che una forma così contiene entra;
+- un oggetto di draw.io nascosto da solo, o dentro un contenitore ripiegato,
+  resta fuori;
 - un collegamento su un oggetto o in un testo si perde: l'oggetto o il testo
   resta;
 - un pezzo dell'aspetto di un testo che il disegno non ha (un'immagine nel
@@ -163,6 +166,6 @@ Il rapporto della finestra lo dice prima di scrivere, una frase per genere:
 - un segnaposto di draw.io (`%nome%`) senza un valore resta com'è scritto;
 - un'immagine troppo pesante per un disegno si rimpicciolisce: un disegno
   incorpora PNG, JPEG, WebP e GIF fino a 5 MiB ciascuna, e resta
-  modificabile fino a 20 MiB in tutto. Un SVG diventa un PNG al doppio della
-  sua misura;
+  modificabile fino a 20 MiB in tutto. Un SVG diventa un PNG con due
+  pixel per ogni unità del foglio, e il lato lungo fra 512 e 4096 pixel;
 - se con le ombre il disegno non sta nei suoi limiti, le ombre restano fuori.

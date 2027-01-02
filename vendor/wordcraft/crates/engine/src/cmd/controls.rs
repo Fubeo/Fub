@@ -189,7 +189,7 @@ fn ensure_placeholder_style(s: &mut Session) {
 /// Formatting for placeholder text based on `base`.
 fn placeholder_props(s: &mut Session, base: &CharProps) -> CharProps {
     ensure_placeholder_style(s);
-    CharProps { style: Some(placeholder_style_id(&s.doc)), link: None, ..base.clone() }
+    CharProps { style: Some(placeholder_style_id(&s.doc)), ..base.unlinked() }
 }
 
 /// `base` without the placeholder style (for real content), whatever its localized id.
@@ -678,7 +678,7 @@ fn toggle_check_box(s: &mut Session, v: &Value) -> CmdResult {
     let (ch, font) = if now { (*checked_char, checked_font) } else { (*unchecked_char, unchecked_font) };
     let mut props = replacement_props(s, &r);
     if !font.is_empty() {
-        props.font = Some(font.clone());
+        props.set_font(Some(font.clone()));
     }
     set_content(s, &r, &ch.to_string(), &props)?;
     if let Some(c) = s.doc.control_mut(&r.start) {

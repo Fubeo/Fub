@@ -1,6 +1,7 @@
 //! Inserire data, ora e template in una nota, con il frontmatter che si unisce.
 
 use super::*;
+use crate::frontmatter::bounds;
 
 /// Il documento e la posizione in cui inserire: `doc` detto, o quello aperto;
 /// `at` detto, o il cursore del pannello attivo. Solo selezioni **placed**:
@@ -73,11 +74,12 @@ pub(super) fn insert_datetime(
         .map(str::to_string)
         .unwrap_or_else(|| insert_format(host));
     let value = datetime_now(host, &format)?;
-    let source = host.read_document(&doc)?;
-    let clamped = at.min(source.len());
-    let at = snap_to_boundary(&source, clamped);
+    // La revisione prima del testo: una nota cambiata fra le due domande è un
+    // conflitto, non un inserimento nel punto di un testo che non c'è più.
     let revision = host.document_revision(&doc)?;
-    let request = EditRequest::new(revision, vec![TextEdit::insert(at, &value)]);
+    let source = host.read_document(&doc)?;
+    let (at, written) = placed(host, &doc, &source, at, &value, true);
+    let request = EditRequest::new(revision, vec![TextEdit::insert(at, &written)]);
     if mode.is_dry_run() {
         return Ok(
             CommandOutcome::done().with_effect(CommandEffect::Plan(CommandPlan::of_edits(
@@ -155,6 +157,36 @@ pub(super) fn snap_to_boundary(source: &str, at: usize) -> usize {
     at
 }
 
+/// Dove va `text` chiesto ad `at`, e come si scrive. Le proprietà restano in
+/// testa alla nota: davanti al blocco `---`, o sulle sue righe di confine, si
+/// inserisce all'inizio del corpo. Dentro il blocco ci sta solo un valore
+/// (`is_value`), mai il testo di un modello.
+fn placed(
+    host: &dyn HostApi,
+    doc: &DocId,
+    source: &str,
+    at: usize,
+    text: &str,
+    is_value: bool,
+) -> (usize, String) {
+    let at = snap_to_boundary(source, at).max(text_policy::bom_len(source));
+    let block =
+        bounds(source).filter(|_| crate::formats::understands(host, doc, syntax::FRONTMATTER));
+    let Some((yaml, body)) = block else {
+        return (at, text.to_string());
+    };
+    let in_value = is_value && !yaml.is_empty() && (yaml.start..=yaml.end).contains(&at);
+    if at >= body && source[..body].ends_with('\n') || in_value {
+        return (at, text.to_string());
+    }
+    // Il blocco che finisce col file non ha un a capo dopo la sua riga.
+    if source[..body].ends_with('\n') {
+        (body, text.to_string())
+    } else {
+        (body, format!("{}{text}", text_policy::line_break(source)))
+    }
+}
+
 /// Inserisce un template al cursore e fonde le proprietà assenti (P05.2):
 /// il corpo va nel testo via edit chirurgico CAS; ogni chiave del frontmatter
 /// del template assente nel target si scrive via `run_command`
@@ -175,8 +207,10 @@ pub(super) fn insert_template(
     let (doc, at) = insert_target(args, host)?;
     let merge_props = args.flag(MERGE, true);
     let grezzo = read_template(host, &tpl)?;
+    // Il segno d'ordine dei byte apre il file del modello, non il suo testo.
+    let grezzo = &grezzo[text_policy::bom_len(&grezzo)..];
     let ctx = context(host)?;
-    let expanded = expand_full(&grezzo, &file_name(&doc), &ctx, host)?;
+    let expanded = expand_full(grezzo, &file_name(&doc), &ctx, host)?;
     // Il frontmatter si separa solo se il formato del template lo legge:
     // altrove le righe `---` in testa sono testo come le altre.
     let (props, body) = if crate::formats::understands(host, &tpl, syntax::FRONTMATTER) {
@@ -187,14 +221,16 @@ pub(super) fn insert_template(
     // Il segno di modello resta nel modello: nella nota che lo riceve non
     // arriva (vedi `marks`).
     let props = unmarked_properties(host, props);
+    // Prima delle proprietà e del testo che si leggono qui sotto: se la nota
+    // cambia nel frattempo, l'inserimento trova un conflitto.
+    let revision = host.document_revision(&doc)?;
     let missing = if merge_props && !props.is_empty() {
         missing_properties(host, &doc, &props)?
     } else {
         Vec::new()
     };
     let source = host.read_document(&doc)?;
-    let at = snap_to_boundary(&source, at.min(source.len()));
-    let revision = host.document_revision(&doc)?;
+    let (at, body) = placed(host, &doc, &source, at, &body, false);
     let request = EditRequest::new(revision, vec![TextEdit::insert(at, &body)]);
     let summary = Text::message(
         P_INSERT_TPL,
@@ -242,7 +278,7 @@ pub(super) fn insert_template(
             vec![
                 Arg::text(TEMPLATE, tpl.as_str()),
                 Arg::text(A_DOC, doc.as_str()),
-                Arg::text(A_FAILED, why(&failed)),
+                Arg::text(A_FAILED, crate::refusal::why(&failed, &catalog(), &*host)),
             ],
         )
     };
@@ -276,57 +312,21 @@ pub(super) fn insert_template(
         .with_effect(effect))
 }
 
-/// Il frontmatter `---\n…\n---\n` in testa a `src`, dopo un eventuale BOM:
-/// l'intervallo del YAML e l'offset dove comincia il corpo, dopo la riga che lo
-/// chiude. `None` se la testa non apre un frontmatter o non lo chiude.
-///
-/// La regola è quella con cui il provider Markdown lo legge (il delimitatore
-/// `---` di comrak): chiude soltanto una riga che è esattamente `---`, non
-/// indentata, e la cerca prima seguita da CRLF, poi da LF, poi dalla fine del
-/// file. Una regola più larga chiuderebbe su un `---` dentro un blocco YAML, e
-/// le proprietà si spezzerebbero; una diversa farebbe di un testo un
-/// frontmatter.
-pub(super) fn frontmatter_bounds(src: &str) -> Option<(std::ops::Range<usize>, usize)> {
-    let bom = text_policy::bom_len(src);
-    let after_open = src[bom..].strip_prefix("---")?;
-    let eol = if after_open.starts_with('\n') {
-        1
-    } else if after_open.starts_with("\r\n") {
-        2
-    } else {
-        return None;
-    };
-    let open = bom + "---".len() + eol;
-    let rest = &src[open..];
-    let close = ["\n---\r\n", "\n---\n", "\n---"]
-        .iter()
-        .find_map(|delimiter| rest.find(delimiter))?;
-    let after = open + close + "\n---".len();
-    let tail = &src[after..];
-    let body = if tail.is_empty() {
-        after
-    } else if tail.starts_with('\n') {
-        after + 1
-    } else if tail.starts_with("\r\n") {
-        after + 2
-    } else {
-        return None;
-    };
-    Some((open..open + close, body))
-}
-
 /// Divide `---\n…\n---\n` dal corpo, per un template il cui formato dichiara
 /// [`syntax::FRONTMATTER`]: il frontmatter si riconosce solo in testa
 /// (dopo un eventuale BOM), il corpo resta byte-identico. Le proprietà sono
 /// parse come una mappa YAML vera e serializzate una per una come YAML flow:
 /// liste e strutture annidate restano strutture, mai chiavi piatte inventate.
 pub(super) fn split_frontmatter(src: &str) -> Result<(Vec<(String, String)>, String), PluginError> {
-    let Some((yaml, body_start)) = frontmatter_bounds(src) else {
+    let Some((yaml, body_start)) = bounds(src) else {
         return Ok((Vec::new(), src.to_string()));
     };
-    let yaml = src[yaml]
-        .trim_start_matches(['\n', '\r'])
-        .trim_end_matches(['\n', '\r']);
+    let start = yaml.start;
+    let yaml = src[yaml].trim_start_matches(['\n', '\r']);
+    let blank = src[start..].len() - src[start..].trim_start_matches(['\n', '\r']).len();
+    // La riga del file da cui il parser conta la sua prima.
+    let first = src[..start + blank].matches('\n').count();
+    let yaml = yaml.trim_end_matches(['\n', '\r']);
     let body = format!(
         "{}{}",
         &src[..text_policy::bom_len(src)],
@@ -335,15 +335,16 @@ pub(super) fn split_frontmatter(src: &str) -> Result<(Vec<(String, String)>, Str
     let parsed = if yaml.is_empty() {
         serde_json::Value::Null
     } else if !yaml_rule::within_budget(yaml) {
-        return Err(PluginError::BadArgs(Text::message(
-            E_BAD_FRONTMATTER,
-            vec![Arg::text("reason", yaml_rule::OVER_BUDGET)],
-        )));
+        return Err(PluginError::BadArgs(Text::key(E_FRONTMATTER_TOO_NESTED)));
     } else {
-        serde_yaml_ng::from_str::<serde_json::Value>(yaml).map_err(|and| {
+        serde_yaml_ng::from_str::<serde_json::Value>(yaml).map_err(|error| {
+            tracing::warn!(%error, "le proprietà di un modello non si leggono");
+            let line = error.location().map_or(1, |at| at.line());
+            // Una lista mai chiusa il parser la dà dopo l'ultima riga.
+            let line = line.clamp(1, yaml.lines().count().max(1));
             PluginError::BadArgs(Text::message(
                 E_BAD_FRONTMATTER,
-                vec![Arg::text("reason", and.to_string())],
+                vec![Arg::int("line", (first + line) as i64)],
             ))
         })?
     };
@@ -373,15 +374,4 @@ fn missing_properties(
         .filter(|(k, _)| model.frontmatter.get(k).is_none())
         .cloned()
         .collect())
-}
-
-pub(super) fn why(failures: &[Failure]) -> String {
-    failures
-        .iter()
-        .map(|g| match &g.subject {
-            Some(doc) => format!("«{doc}» ({})", g.error),
-            None => g.error.to_string(),
-        })
-        .collect::<Vec<_>>()
-        .join("; ")
 }

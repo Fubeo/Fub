@@ -33,7 +33,8 @@ use vectorcraft_doc::{Appearance, Node, NodeId, NodeKind};
 use vectorcraft_geom::{Affine, FillRule};
 
 use super::{
-    elem, no, proprieta_uguali, scrivi_d, tracciato_composto, trasformato, Lavoro, Rifiuto,
+    adatta, elem, mosso_da, no, nodi_vicini, proprieta_uguali, scrivi_d, tracciato_composto,
+    trasformato, Lavoro, Rifiuto,
 };
 use crate::id::Specie;
 use crate::mappa::{Elemento, Posti};
@@ -87,9 +88,9 @@ impl Lavoro<'_> {
                         }
                         continue;
                     }
-                    if let (Some(c), Some(d)) = (taglierina(p.nodo), taglierina(dopo.nodo)) {
+                    if let (Some(c), true) = (taglierina(p.nodo), dopo.nodo.clips()) {
                         let legata = self.elemento(c.id).is_some_and(|e| e.ritaglia);
-                        if legata && d.id != c.id {
+                        if legata && taglierina(dopo.nodo).is_none_or(|d| d.id != c.id) {
                             return Err(no(FORMA_TOLTA));
                         }
                     }
@@ -132,6 +133,23 @@ impl Lavoro<'_> {
         b: &Node,
         a: &Node,
     ) -> Result<(), Rifiuto> {
+        // Di una forma che ritaglia il file tiene solo la geometria (formato
+        // della scena, «Ritagli e maschere»): colore, opacità, nome,
+        // visibilità e blocco li tiene la ricetta del gruppo, riscritto intero
+        // ([`Lavoro::confronta`]); un livello non ce l'ha, e rifiuta. Lo
+        // spessore che segue la scala viene con la geometria.
+        let solo_la_forma = |prima: Node| {
+            let mut c = prima;
+            c.kind = a.kind.clone();
+            c.bbox_angle = a.bbox_angle;
+            nodi_vicini(&c, a)
+        };
+        let scalata = || adatta(b, a).and_then(|m| mosso_da(b, m, true));
+        if !solo_la_forma(b.clone()) && !scalata().is_some_and(solo_la_forma) {
+            return Err(no(
+                "la forma che ritaglia tiene solo la sua geometria: colore, opacità, visibilità e blocco si danno alla maschera",
+            ));
+        }
         let gruppo = e
             .genitore
             .and_then(|i| self.copia.mappa.elemento(i))
@@ -163,6 +181,11 @@ impl Lavoro<'_> {
                 attrs.insert("transform".into(), Value::Null);
             }
             attrs.entry("clip-rule").or_insert(Value::Null);
+            if tag == "rect" {
+                // Gli angoli tornati vivi.
+                attrs.entry("rx").or_insert(Value::Null);
+                attrs.entry("ry").or_insert(Value::Null);
+            }
             self.set
                 .push(json!({ "op": "set", "id": risorsa, "part": [0], "attrs": attrs }));
             return Ok(());
@@ -171,7 +194,11 @@ impl Lavoro<'_> {
             .id
             .clone()
             .ok_or_else(|| no("la maschera non ha un id"))?;
-        let mut forma = forma;
+        // Il `clipPath` nuovo non ha la transform di quello di prima.
+        let del_gruppo = gruppo
+            .ctm()
+            .ok_or_else(|| no("la transform della maschera non si legge"))?;
+        let mut forma = forma_che_ritaglia(a, del_gruppo.inverse())?;
         let nuova = self.id_nuovo(Specie::Risorsa)?;
         let id_forma = self.id_nuovo(Specie::Risorsa)?;
         forma["attrs"]["id"] = json!(id_forma);
@@ -258,8 +285,8 @@ impl Lavoro<'_> {
 
     /// Il ritaglio di un livello nuovo che ritaglia (Duplica di un livello che
     /// ritaglia, come in VectorCraft): il suo oggetto più alto entra in un
-    /// `clipPath` privato nuovo, nelle coordinate del `genitore`, che sono
-    /// anche quelle del livello (un livello nuovo non ha transform). Il
+    /// `clipPath` privato nuovo, nelle coordinate del livello, che sono quelle
+    /// del `genitore` se non ha una transform sua. Il
     /// valore di `clip-path` per il livello; `None` se non ritaglia. Gli altri
     /// oggetti li scrive chi lo chiama, senza il primo.
     pub(super) fn ritaglio_del_livello_nuovo(
@@ -271,7 +298,10 @@ impl Lavoro<'_> {
             return Ok(None);
         }
         let c = taglierina(l).ok_or_else(|| no("un livello che ritaglia senza la forma"))?;
-        let locale = self.matrice_del_genitore(genitore)?.inverse();
+        let locale = match self.spazi_dei_nuovi.get(&l.id) {
+            Some(spazio) => spazio.inverse(),
+            None => self.matrice_del_genitore(genitore)?.inverse(),
+        };
         if !locale.is_finite() {
             return Err(no("il genitore ha una transform che non si inverte"));
         }
@@ -375,7 +405,13 @@ fn forma_che_ritaglia(c: &Node, locale: Affine) -> Result<Value, Rifiuto> {
                 no("un tracciato composto che ritaglia con pezzi che non si scrivono")
             })?;
             let mut attrs = Map::new();
-            attrs.insert("d".into(), json!(scrivi_d(&trasformato(&p, locale))));
+            attrs.insert(
+                "d".into(),
+                json!(scrivi_d(
+                    &trasformato(&p, locale),
+                    super::decimali_nel(locale)
+                )),
+            );
             ("path".to_string(), attrs, regola)
         }
         NodeKind::Path {

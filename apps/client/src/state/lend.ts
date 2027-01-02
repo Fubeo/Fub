@@ -16,7 +16,7 @@
 
 import type { Lifetime, Teardown } from "../ui/lifetime";
 import { onEvent } from "./kernel";
-import { on } from "./store";
+import { on, openVaultRoot } from "./store";
 
 /// Ciò che il prestito chiede a chi tiene le schede.
 export interface LendGate {
@@ -172,9 +172,13 @@ export function provideLendGate(next: LendGate): Teardown {
 }
 
 /// Tiene il registro legato al vault finché `lifetime` è viva: la chiusura
-/// del vault, o un vault nuovo, dimenticano ogni prestito.
+/// del vault, o un vault nuovo, dimenticano ogni prestito. La chiusura di un
+/// vault già lasciato arriva anche quando se ne guarda un altro: non è la sua.
 export function mountLends(lifetime: Lifetime): void {
-  lifetime.add(onEvent("vault_closed", () => forgetLends()));
+  lifetime.add(onEvent("vault_closed", ({ root }) => {
+    const here = openVaultRoot();
+    if (!root || !here || root === here) forgetLends();
+  }));
   lifetime.add(on("vault", () => forgetLends()));
   lifetime.add(() => forgetLends());
 }

@@ -13,6 +13,15 @@ import {
 import { closeContextMenu } from "../../ui/menu";
 import { officePop, officePopOff } from "./popover";
 
+const heard = vi.hoisted(() => new Set<() => void>());
+vi.mock("../../i18n/strings", async (real) => ({
+  ...(await real<typeof import("../../i18n/strings")>()),
+  onLanguage: (listener: () => void) => {
+    heard.add(listener);
+    return () => heard.delete(listener);
+  },
+}));
+
 describe("kit/office-bar (Piano 7 T9)", () => {
   afterEach(() => {
     closeContextMenu();
@@ -93,6 +102,42 @@ describe("kit/office-bar (Piano 7 T9)", () => {
     expect(bar.el.hasAttribute("data-quiet")).toBe(true);
     bar.say("");
     expect(bar.el.hasAttribute("data-quiet")).toBe(false);
+
+    bar.destroy();
+    life.close();
+  });
+
+  it("la freccina di un colore spento lo dice come il suo comando, e da tastiera non si apre", () => {
+    const life = openLifetime();
+    let locked = true;
+    const arrow = vi.fn();
+    const bar = createOfficeBar({
+      label: "Barra documento",
+      state: () => ({}),
+      lifetime: life,
+      sections: [
+        {
+          id: "home",
+          name: "Testo",
+          icon: "file-text",
+          items: [{ id: "ink", name: "Colore", glyph: "A", off: () => (locked ? "Sola lettura" : ""), run: vi.fn(), arrow }],
+        },
+      ],
+    });
+    document.body.append(bar.el);
+    const arr = bar.el.querySelector<HTMLElement>("[data-arrow]")!;
+    expect(arr.getAttribute("aria-disabled")).toBe("true");
+    const enter = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+    arr.dispatchEvent(enter);
+    expect(enter.defaultPrevented).toBe(true);
+    arr.click();
+    expect(arrow).not.toHaveBeenCalled();
+
+    locked = false;
+    bar.sync();
+    expect(arr.getAttribute("aria-disabled")).toBe("false");
+    arr.click();
+    expect(arrow).toHaveBeenCalledTimes(1);
 
     bar.destroy();
     life.close();
@@ -321,12 +366,36 @@ describe("kit/office-bar (Piano 7 T9)", () => {
     }
   });
 
+  it("createOfficeFindRow: Invio ed Esc di una composizione non sostituiscono, non cercano e non chiudono", () => {
+    const life = openLifetime();
+    const stato = { current: 1, total: 2 };
+    const chiamate = { onNext: vi.fn(() => stato), onReplaceOne: vi.fn(() => stato), onClose: vi.fn() };
+    const find = createOfficeFindRow({
+      placeholder: () => "Trova nel foglio",
+      canReplace: true,
+      onSearch: () => stato,
+      onPrev: () => stato,
+      ...chiamate,
+      lifetime: life,
+    });
+    document.body.append(find.element);
+    find.open("fub", true);
+    for (const campo of find.element.querySelectorAll("input")) {
+      for (const key of ["Enter", "Escape"]) {
+        campo.dispatchEvent(new KeyboardEvent("keydown", { key, isComposing: true, bubbles: true, cancelable: true }));
+      }
+    }
+    for (const [nome, chiamata] of Object.entries(chiamate)) expect(chiamata, nome).not.toHaveBeenCalled();
+    expect(find.isOpen()).toBe(true);
+    life.close();
+  });
+
   it("createOfficeFindRow gestisce ricerca, conteggio aria-live, sostituzione e Escape", () => {
     const life = openLifetime();
     const onClose = vi.fn();
     const onReplaceOne = vi.fn(() => ({ current: 1, total: 1 }));
     const find = createOfficeFindRow({
-      placeholder: "Trova nel foglio",
+      placeholder: () => "Trova nel foglio",
       canReplace: true,
       onSearch: (q) => (q === "fub" ? { current: 1, total: 2 } : { current: 0, total: 0 }),
       onNext: () => ({ current: 2, total: 2 }),
@@ -363,6 +432,44 @@ describe("kit/office-bar (Piano 7 T9)", () => {
     expect(find.isOpen()).toBe(false);
     expect(onClose).toHaveBeenCalledTimes(1);
     life.close();
+  });
+
+  it("la riga di ricerca aperta cambia parole con la lingua, e tiene ciò che si cerca", () => {
+    const life = openLifetime();
+    const onSearch = vi.fn(() => ({ current: 1, total: 2 }));
+    let placeholder = "Trova nel foglio";
+    const find = createOfficeFindRow({
+      placeholder: () => placeholder,
+      canReplace: true,
+      onSearch,
+      onNext: onSearch,
+      onPrev: onSearch,
+      onClose: () => {},
+      lifetime: life,
+    });
+    document.body.append(find.element);
+    find.open("fub", true);
+    find.replaceInput.value = "FUB";
+    find.replaceInput.focus();
+    onSearch.mockClear();
+
+    vi.stubGlobal("navigator", { language: "en-US" });
+    placeholder = "Find in sheet";
+    for (const listener of [...heard]) listener();
+    vi.unstubAllGlobals();
+
+    const button = (name: string): HTMLButtonElement => find.element.querySelector(`[data-f="${name}"]`)!;
+    expect(find.element.getAttribute("aria-label")).toBe("Find in sheet");
+    expect(find.input.placeholder).toBe("Find in sheet");
+    expect(find.element.querySelector(".of-fn")?.textContent).toBe("1 of 2");
+    expect(button("next").getAttribute("aria-label")).toBe("Next");
+    expect(button("one").textContent).toBe("Replace");
+    expect([find.input.value, find.replaceInput.value]).toEqual(["fub", "FUB"]);
+    expect(document.activeElement).toBe(find.replaceInput);
+    expect(button("one").disabled).toBe(false);
+    expect(onSearch).not.toHaveBeenCalled();
+    life.close();
+    expect(heard.size).toBe(0);
   });
 
   it("createOfficeZoomBox e ofNight calcolano tacche logaritmiche e schiarimento notturno senza style inline", () => {
@@ -413,6 +520,19 @@ describe("kit/office-bar (Piano 7 T9)", () => {
     last.focus();
     const tab = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
     last.dispatchEvent(tab);
+    expect(tab.defaultPrevented).toBe(true);
+    expect(officePopNow()).toBeNull();
+    expect(document.activeElement).toBe(anchor);
+  });
+
+  it("Maiusc+Tab senza nome, prima del primo controllo, chiude il riquadro e torna al suo comando", () => {
+    const anchor = document.createElement("button");
+    document.body.append(anchor);
+    const el = officePop(anchor, (e) => e.append(document.createElement("button"), document.createElement("button")))!;
+    const first = el.querySelectorAll("button")[0]!;
+    first.focus();
+    const tab = new KeyboardEvent("keydown", { key: "Unidentified", code: "Tab", shiftKey: true, bubbles: true, cancelable: true });
+    first.dispatchEvent(tab);
     expect(tab.defaultPrevented).toBe(true);
     expect(officePopNow()).toBeNull();
     expect(document.activeElement).toBe(anchor);
@@ -557,6 +677,66 @@ describe("kit/office-bar (Piano 7 T9)", () => {
       st.brush = false;
       bar.sync();
       quiet();
+    } finally {
+      zone.mockRestore();
+      width.mockRestore();
+      life.close();
+    }
+  });
+
+  it("quando compare o sparisce una linguetta contestuale non scelta, sync() ricalcola «Altri comandi»", () => {
+    const life = openLifetime();
+    let inTable = false;
+    const bar = createOfficeBar({
+      label: "Barra",
+      state: () => ({ inTable }),
+      lifetime: life,
+      sections: [
+        {
+          id: "home",
+          name: "Testo",
+          icon: "file-text",
+          items: ["uno", "due", "tre", "quattro"].map((id, i) => ({ id, name: id, icon: "file-text", pri: 9 - i, run: () => {} })),
+        },
+        {
+          id: "table",
+          name: "Tabella",
+          icon: "table",
+          ctx: true,
+          when: (s) => s.inTable,
+          items: [{ id: "row", name: "Riga", icon: "table", run: () => {} }],
+        },
+      ],
+    });
+    document.body.append(bar.el);
+    const tableTab = bar.el.querySelector<HTMLButtonElement>('.of-tab[data-sec="table"]')!;
+    const more = bar.el.querySelector<HTMLElement>(".of-more")!;
+    const shown = (): HTMLElement[] => [...bar.el.querySelectorAll<HTMLElement>(".of-sec > [data-pri]")].filter((n) => !n.hidden);
+    // Senza la linguetta «Tabella» la zona misura 130 px (tutti e 4 da 30 px entrano);
+    // quando appare si stringe a 100 px (70 px con «Altri comandi»).
+    const zone = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => {
+      const base = tableTab.hidden ? 130 : 100;
+      return more.hidden ? base : base - 30;
+    });
+    const width = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(() => shown().length * 30);
+    try {
+      bar.fit();
+      expect(tableTab.hidden).toBe(true);
+      expect(more.hidden).toBe(true);
+      expect(shown()).toHaveLength(4);
+
+      inTable = true;
+      bar.sync();
+      expect(bar.section).toBe("home");
+      expect(tableTab.hidden).toBe(false);
+      expect(more.hidden).toBe(false);
+      expect(shown().map((n) => n.dataset.c)).toEqual(["uno", "due"]);
+
+      inTable = false;
+      bar.sync();
+      expect(tableTab.hidden).toBe(true);
+      expect(more.hidden).toBe(true);
+      expect(shown()).toHaveLength(4);
     } finally {
       zone.mockRestore();
       width.mockRestore();

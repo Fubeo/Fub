@@ -11,8 +11,10 @@ import { api } from "../../../host/ipc";
 import { settings } from "../../../host/query";
 import { t } from "../../../i18n/strings";
 import { normalizeSearch, optionLabel, searchText, show, shownChoice } from "../../../panels/settings-model";
+import { vaultVisit } from "../../../state/store";
 import { keybindingKey, readBinding, shortcutCommands, showSetting } from "../../../ui/commands";
 import { isPermissionKey } from "../../../ui/permissions";
+import { Queue } from "../../../ui/race";
 import { filterByText, type OpenWay } from "./model";
 import type { PreviewCard, PreviewFact } from "./preview";
 
@@ -51,6 +53,18 @@ type MaybeLockedEntry = SettingEntry & { locked?: boolean | string };
 /// L'elenco delle impostazioni lette finché il lanciatore è aperto.
 let cached: SettingEntry[] | null = null;
 let reading: Promise<SettingEntry[]> | null = null;
+
+interface InFlightToggle {
+  pending: number;
+  last?: boolean;
+}
+
+/// Le scritture sugli interruttori corrono una alla volta in ordine: due
+/// Ctrl↵ ravvicinati sulla stessa chiave leggono il valore scritto dal primo,
+/// finché restano chiamate in coda o in volo; quando finiscono, la memoria si
+/// scorda così una modifica fatta altrove non resta coperta.
+const toggleQueue = new Queue();
+const inFlightToggles = new Map<string, InFlightToggle>();
 
 /// Le chiavi di scorciatoie e permessi hanno schede dedicate nelle Impostazioni
 /// e non compaiono come voci di configurazione nel lanciatore.
@@ -167,7 +181,8 @@ export function settingCard(entry: SettingEntry): PreviewCard {
     }
   }
   return {
-    key: `s:${entry.spec.key}`,
+    // Col valore: la scheda si ridisegna quando l'interruttore cambia sul posto.
+    key: `s:${entry.spec.key}\u0000${value}`,
     icon: "settings",
     title: entry.spec.label,
     text: entry.spec.description,
@@ -203,18 +218,40 @@ export async function activateSetting(
   }
   const locked = policyLockReason(entry, deps.lockReason);
   if (locked !== null) return { kind: "blocked", reason: locked };
-  const next = !Boolean(entry.value);
-  const write = deps.write ?? ((key: string, value: boolean) => api.setSetting(key, value));
-  try {
-    await write(entry.spec.key, next);
-  } catch (error) {
-    return { kind: "failed", reason: errorText(error) };
-  }
-  const updated: SettingEntry = { ...entry, value: next, source: entry.spec.scope };
-  updateCached(updated);
-  return {
-    kind: "toggled",
-    entry: updated,
-    label: t(next ? "finestra.launcher.setting.on" : "finestra.launcher.setting.off"),
-  };
+  const key = entry.spec.key;
+  const write = deps.write ?? ((k: string, value: boolean) => api.setSetting(k, value));
+  // Una voce del vault si scrive nel vault in cui la si è commutata: `setSetting`
+  // scrive in quello aperto quando arriva.
+  const ofVault = entry.spec.scope === "vault";
+  const visit = vaultVisit();
+  const slotKey = ofVault ? `${visit ?? ""}\n${key}` : key;
+  const existing = inFlightToggles.get(slotKey);
+  const slot: InFlightToggle = existing ?? { pending: 0 };
+  if (!existing) inFlightToggles.set(slotKey, slot);
+  slot.pending += 1;
+  return toggleQueue.enqueue(async (): Promise<SettingOutcome> => {
+    try {
+      if (ofVault && (visit === null || visit !== vaultVisit())) {
+        return { kind: "failed", reason: t("settings.draft.vault_closed") };
+      }
+      const current = slot.last ?? Boolean(entry.value);
+      const next = !current;
+      try {
+        await write(key, next);
+      } catch (error) {
+        return { kind: "failed", reason: errorText(error) };
+      }
+      slot.last = next;
+      const updated: SettingEntry = { ...entry, value: next, source: entry.spec.scope };
+      if (!ofVault || visit === vaultVisit()) updateCached(updated);
+      return {
+        kind: "toggled",
+        entry: updated,
+        label: t(next ? "finestra.launcher.setting.on" : "finestra.launcher.setting.off"),
+      };
+    } finally {
+      slot.pending -= 1;
+      if (slot.pending === 0 && inFlightToggles.get(slotKey) === slot) inFlightToggles.delete(slotKey);
+    }
+  });
 }

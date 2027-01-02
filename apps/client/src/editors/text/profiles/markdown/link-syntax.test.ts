@@ -82,6 +82,14 @@ describe("le destinazioni dei link", () => {
     expect(linkDestination("https://x.it/a%29")).toBe("https://x.it/a%29");
   });
 
+  it("uno spazio che non è ASCII si codifica coi suoi byte UTF-8", () => {
+    for (const name of ["Schermata 10.24.33\u202FAM.png", "a\u00A0b", "a\u3000b\uFEFF", "a\tb <c> (d)"]) {
+      expect(decodeURIComponent(linkDestination(name))).toBe(name);
+      expect(linkDestination(name)).toMatch(/^[!-~]+$/);
+    }
+    expect(linkDestination("a\u202Fb")).toBe("a%E2%80%AFb");
+  });
+
   it("si rilegge senza parentesi angolari, escape ed entità", () => {
     expect(decodeDestination("<La mia nota.md>")).toBe("La mia nota.md");
     expect(decodeDestination("a\\(b\\)&amp;c")).toBe("a(b)&c");
@@ -124,5 +132,13 @@ describe("i link della resa", () => {
     const root = document.createElement("div");
     root.innerHTML = renderMarkdown("[Vai](#guida)\n\n# [Guida](https://example.com)\n\n## *Uno* `due` &amp; [[Nota|tre]]\n\n# Guida\n").html;
     expect(Array.from(root.querySelectorAll("h1, h2"), (heading) => heading.id.replace(/^.*?(?=guida|uno)/, ""))).toEqual(["guida", "uno-due-tre", "guida-1"]);
+  });
+});
+
+describe("la destinazione di un link", () => {
+  it("un'entità con la `\\` davanti è testo, non un'entità", () => {
+    expect(decodeDestination("?a=\\&amp;b")).toBe("?a=&amp;b");
+    expect(decodeDestination("?a=1&amp;b")).toBe("?a=1&b");
+    expect(decodeDestination("a\\_b&#x41;")).toBe("a_bA");
   });
 });

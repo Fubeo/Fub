@@ -242,23 +242,22 @@ mostrano. Ciò che succede a quel testo quando un gesto tocca la sessione:
   scritta) restituisce `unsaved` e **la sessione resta aperta**: è l'unica
   copia del lavoro, e nessun chiamante la chiude da sé.
 - **Una linguetta o un riquadro che si chiude.** Il controller passa da
-  `dismissIfUnwatched`: davanti a `unsaved` chiede con il dialogo
-  `document.close_unsaved` se scartare le modifiche o tenere la nota, e senza
-  una risposta esplicita la nota torna aperta dov'era. Mentre chiede, la
-  linguetta torna al suo posto, attiva e segnata come non salvata
-  (`restoreClosedDoc` in `state/layout.ts`): chi legge vede di che nota si
-  parla. «Tienila aperta» la lascia lì com'era, «Scarta» la chiude. Un fatto nuovo ritira
-  la domanda (il segnale di ritiro di `platform/confirm`) col suo motivo: un
-  cambio da fuori la chiude come «Tienila aperta», e il salvataggio tentato
-  subito trova il disco cambiato e mostra la barra del conflitto (se non
-  parte, lo dice l'avviso del salvataggio fallito); una lettura del disco
-  fallita, un'eco tardiva o una rilettura che non cambia il testo la lasciano
-  chiedere; una
-  rinomina da fuori riapre la nota col nome nuovo; un'eliminazione da fuori
-  non riapre niente, perché il testo è già nell'avviso con «Ricrea»; una
-  seconda domanda sulla stessa nota prende il posto della prima, che non fa
-  niente. Chiusa con Ctrl+W mentre si scriveva, la nota che torna riprende il
-  fuoco nel testo.
+  `dismissIfUnwatched`: con `unsaved` la sessione resta aperta e il dialogo
+  `document.close_unsaved` chiede se scartare o tenere la nota. Mentre chiede,
+  la nota torna dov'era, attiva e segnata non salvata (`restoreClosedDoc` in
+  `state/layout.ts`), e senza risposta esplicita resta lì; «Tienila aperta» la
+  lascia com'era, «Scarta» la chiude. Un fatto nuovo ritira la domanda (segnale
+  di `platform/confirm`) col suo motivo: un cambio da fuori la chiude come
+  «Tienila aperta», e il salvataggio tentato subito trova il disco cambiato e
+  mostra la barra del conflitto (se non parte, lo dice l'avviso del salvataggio
+  fallito); lettura del disco fallita, eco tardiva o rilettura che non cambia
+  il testo la lasciano chiedere; una rinomina da fuori riapre la nota col nome
+  nuovo; un'eliminazione da fuori non riapre niente (il testo è già nell'avviso
+  con «Ricrea»); una seconda domanda sulla stessa nota sostituisce la prima,
+  che non fa niente. Cambio di vault o smontaggio della pagina ritirano la
+  domanda, che non chiude, apre, scarta né scrive: il testo non salvato resta
+  alla chiusura delle sessioni, che tiene la bozza o nomina la nota. Chiusa con
+  Ctrl+W mentre si scriveva, la nota che torna riprende il fuoco nel testo.
 - **Uno spazio di lavoro che toglie la nota, una finestra del documento che si
   chiude, un'apertura che finisce con la linguetta già chiusa.** Questi
   rilasci (`state/shell-layout.ts`, `state/document-bridge.ts`, il `finally`
@@ -330,18 +329,12 @@ mostrano. Ciò che succede a quel testo quando un gesto tocca la sessione:
   che il disco non ha: la scrittura del file è fallita, il file è tornato con
   un altro testo, o la sessione riaperta mostra un altro testo o ne ha uno suo
   non salvato. Lì il conflitto alla riapertura è vero.
-- **La scrittura annunciata di un comando.** Chi lancia un comando che
-  riscrive un documento aperto (un gesto della barra di una Base con
-  `base.view.set`) lo annuncia prima con `expectWrite(id)`, e ritira
-  l'annuncio se il comando non scrive. Un'azione di una view dichiarata (una
-  proprietà cambiata dall'ispettore, una versione ripristinata) annuncia la
-  nota a fuoco (`ui/views.ts`) e, alla risposta, ne accorcia la scadenza a
-  1,5 s (`withdraw(graceMs)`), perché non sa se ha scritto e l'evento può
-  arrivare dopo la risposta. Il primo evento dell'utente su quel
-  documento (non l'eco di un salvataggio in volo) lo consuma: a buffer pulito
-  la sessione ricarica e l'esito è `reloaded` con `quiet`, che il controller
-  non dice; a buffer sporco vale la regola di sempre. Un evento di un'altra
-  app o del kernel non lo consuma, e l'annuncio scade dopo dieci secondi.
+- **Il cambio chiesto in Fub.** Un comando, il suo «Annulla», un'azione di una
+  view o un'altra finestra riscrivono anche note che nessuno sta toccando (i
+  link dopo una rinomina). L'evento porta l'attore `user`: a buffer pulito la
+  sessione ricarica e l'esito è `reloaded` con `quiet`, che il controller non
+  dice; a buffer sporco vale la regola di sempre. Il cambio di un'altra app,
+  del kernel o di un plugin si dice.
 - **La ricarica forzata.** `forceReload()` scarta il buffer per il disco solo
   dopo averlo messo in bozza: se la bozza non si scrive restituisce
   `unavailable` e lascia testo e stato com'erano. Nessun gesto la usa.
@@ -355,7 +348,11 @@ mostrano. Ciò che succede a quel testo quando un gesto tocca la sessione:
   disco» (`state/conflict-keep.ts`, `setDocumentWindowKeeper` in
   `state/document-bridge.ts`), e la finestra scarta soltanto dopo `kept`; un
   `keep-failed`, o nessuna risposta, non scarta niente e la finestra dice
-  perché.
+  perché. Il motivo del fermo viene dal catalogo (`errors.bridge.*`) e dice
+  che cosa fare; la causa tecnica va solo nella console. Una nota prestata a
+  un'altra app, o che aspetta la risposta su una cancellazione, resta
+  scrivibile nella finestra a parte: la prima modifica è rifiutata, il testo
+  resta lì e la frase manda a riprendere la nota nella finestra principale.
 - **Una finestra del documento morta da sola, o rimasta senza nota.** Una
   finestra a parte che muore senza passare dalla chiusura di Fub (crash,
   chiusa dal sistema, anche mentre si apre) non dice più se l'ultima battuta
@@ -391,11 +388,33 @@ mostrano. Ciò che succede a quel testo quando un gesto tocca la sessione:
   il testo di «tengo il mio» in attesa della fotografia nuova) risponde al
   congelamento di no, con la ragione (`freeze-refused`,
   `DocumentWindowRefused`): è un rifiuto vero, la finestra resta aperta col
-  suo testo. Può tacere ed essere distrutta solo una finestra che non ha
+  suo testo, e la finestra principale dice di scegliere lì che cosa farne; la
+  ragione ricevuta resta nella console. Può tacere ed essere distrutta solo una finestra che non ha
   ancora ricevuto nessuna fotografia, e quindi non ha mostrato né scritto
   niente, o una davvero muta. Una conferma (o un rifiuto) che arriva dopo il
   tempo limite ma prima della distruzione vale ancora: la coda svuotata
   chiude la finestra come sempre, senza avviso; il rifiuto la tiene aperta.
+- **Una finestra del documento e la pagina principale che si ricarica.** La
+  finestra sopravvive, e la pagina nuova chiede all'host quali sono rimaste
+  (`adoptDocumentWindows`): all'avvio, all'apertura di un vault e prima di ogni
+  svuotamento. Quelle del vault aperto si chiamano subito e si riprendono ad
+  apertura finita, comunque sia finita (`vaultOpening`); le altre aspettano il
+  loro vault. La X di ogni finestra trova sempre chi la ascolta
+  (`watchDocumentWindows`), anche se è nata mentre la pagina si ricaricava.
+  La finestra confronta il proprio testo con quello della sessione nuova. Le
+  battute non confermate che il file contiene già non si rimandano, le altre
+  sì. Vale il file se il testo della finestra era salvato quando la principale
+  gliel'ha dato (`saved`; se manca, non lo era) e da allora la nota non è
+  cambiata. Di un salvataggio venuto dopo la finestra non sa: può chiedere una
+  volta di troppo, mai perdere l'ultima copia. Se i due testi divergono resta
+  il suo, in conflitto: mai sopra il file in silenzio.
+  Se la pagina principale se ne va, o tace per 5 s dopo una battuta o il
+  ritorno del fuoco, la finestra lo dice, va in sola lettura e lascia copiare.
+  Una rinomina le arriva subito (`renamed`), o appena la si riprende. Non si
+  distrugge da sola: la X, il cambio di vault e l'uscita aspettano, poi chiedono
+  col motivo vero. È «muta» solo se tace per 5 s dalla chiamata; se ha risposto
+  aspetta la fine dell'apertura, 15 s al massimo. Un sì vale per quel motivo: se
+  cambia, si riprova. Quelle di un altro vault le tocca soltanto l'uscita.
 
 ## Invarianti
 

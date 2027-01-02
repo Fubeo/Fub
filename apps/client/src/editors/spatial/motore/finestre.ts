@@ -92,6 +92,9 @@ export interface FinestraOpzioni {
   /// I valori che il disegno ha già (le Opzioni spazi vuoti del gruppo scelto): vincono anche su
   /// quelli di prima, perché la finestra mostra com'è l'oggetto adesso.
   readonly dalDisegno?: Readonly<Record<string, ValoreCampo>>;
+  /// Un campo che `dalDisegno` non porta non è di quest'oggetto: parte di serie, non dai valori
+  /// di prima, e se nessuno lo tocca non si manda, così resta com'è nel disegno.
+  readonly soloLetti?: boolean;
   /// La frase del caricamento, se la funzione ne ha una sua.
   readonly caricamento?: string;
   /// Il disegno. Quando si chiude, la finestra si chiude senza mandare niente.
@@ -123,12 +126,18 @@ const PROBLEMI: Readonly<Record<QuantityProblem, DrawKey>> = {
 /// vanno sul disco.
 const RICORDATI = new Map<string, Readonly<Record<string, ValoreCampo>>>();
 
+/// I numeri che una casella della stessa finestra fa seguire, per comando: con la casella accesa il
+/// numero è spento e non si manda, perché il motore lo ricava solo quando manca.
+const SEGUE: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  "addon.arrange.size": { height: "proportional" },
+};
+
 /// Un campo mentre la finestra è aperta: da dove si legge il suo valore, se è
 /// valido e dove va il fuoco.
 interface CampoVivo {
   readonly nome: string;
   readonly nodo: HTMLElement;
-  /// Il valore da mandare; `undefined` se un testo facoltativo è vuoto.
+  /// Il valore da mandare; `undefined` se un testo facoltativo è vuoto, o se il numero segue.
   valore(): ValoreCampo | undefined;
   /// Vero se il valore si può prendere; un testo non valido dice perché.
   controlla(): boolean;
@@ -201,6 +210,14 @@ export function apriFinestra(
       ok.click();
     });
 
+    /// Vero se il numero `nome` segue una casella accesa (`SEGUE`).
+    const segue = (nome: string): boolean => {
+      const casella = SEGUE[opzioni.id]?.[nome];
+      return casella !== undefined && campi.some((campo) => campo.nome === casella && campo.valore() === true);
+    };
+    /// Spegne i numeri che seguono e riaccende gli altri: le mosse dei campi che dipendono da una casella.
+    let aggiornaSeguiti: (() => void)[] = [];
+
     const aggiornaOk = (): void => {
       ok.disabled = !formaPronta || campi.some((campo) => !campo.valido());
     };
@@ -218,11 +235,14 @@ export function apriFinestra(
       }
     };
 
+    /// Con `soloLetti`, i campi che il disegno non dice, col valore con cui la finestra li mostra.
+    const nonLetti = new Map<string, ValoreCampo | undefined>();
     const leggi = (): Record<string, ValoreCampo> => {
       const valori: Record<string, ValoreCampo> = {};
       for (const campo of campi) {
         const valore = campo.valore();
-        if (valore !== undefined) valori[campo.nome] = valore;
+        if (valore === undefined || (nonLetti.has(campo.nome) && nonLetti.get(campo.nome) === valore)) continue;
+        valori[campo.nome] = valore;
       }
       return valori;
     };
@@ -389,8 +409,9 @@ export function apriFinestra(
     };
 
     const costruisci = (): void => {
-      const partenza: Readonly<Record<string, ValoreCampo>> = { ...opzioni.iniziali, ...RICORDATI.get(opzioni.id), ...opzioni.dalDisegno };
+      const partenza: Readonly<Record<string, ValoreCampo>> = { ...opzioni.iniziali, ...(opzioni.soloLetti ? {} : RICORDATI.get(opzioni.id)), ...opzioni.dalDisegno };
       const righe: HTMLElement[] = [];
+      aggiornaSeguiti = [];
       campi = modulo.campi.map((campo) => {
         const etichetta = opzioni.campi[campo.nome] ?? campo.nome;
         switch (campo.tipo) {
@@ -408,7 +429,8 @@ export function apriFinestra(
             return {
               nome: campo.nome,
               nodo: testo.element,
-              valore: () => (campo.facoltativo && testo.value().trim() === "" ? undefined : testo.value()),
+              // Vuoto, non si manda; se l'oggetto un testo lo ha, svuotarlo lo toglie.
+              valore: () => (campo.facoltativo && testo.value().trim() === "" && !opzioni.dalDisegno?.[campo.nome] ? undefined : testo.value()),
               controlla: () => {
                 if (campo.facoltativo || testo.valid()) {
                   testo.setError(null);
@@ -436,12 +458,14 @@ export function apriFinestra(
               lifetime: own,
             });
             righe.push(formRow(campoNumero.element));
+            if (SEGUE[opzioni.id]?.[campo.nome] !== undefined) aggiornaSeguiti.push(() => campoNumero.setDisabled(segue(campo.nome)));
+            const valido = (): boolean => segue(campo.nome) || campoNumero.valid();
             return {
               nome: campo.nome,
               nodo: campoNumero.element,
-              valore: () => campoNumero.value(),
-              controlla: () => campoNumero.valid(),
-              valido: () => campoNumero.valid(),
+              valore: () => (segue(campo.nome) ? undefined : campoNumero.value()),
+              controlla: valido,
+              valido,
             };
           }
           case "scelta": {
@@ -466,7 +490,11 @@ export function apriFinestra(
             const casellaCampo = formCheck({
               label: etichetta,
               checked: partenza[campo.nome] === true,
-              onChange: () => pianificaAnteprima(),
+              onChange: () => {
+                for (const aggiorna of aggiornaSeguiti) aggiorna();
+                aggiornaOk();
+                pianificaAnteprima();
+              },
               lifetime: own,
             });
             righe.push(casellaCampo.element);
@@ -509,6 +537,8 @@ export function apriFinestra(
           }
         }
       });
+      nonLetti.clear();
+      if (opzioni.soloLetti) for (const campo of campi) if (opzioni.dalDisegno?.[campo.nome] === undefined) nonLetti.set(campo.nome, campo.valore());
 
       // La casella «Anteprima»: sparisce se il motore non ne fa.
       const casellaAnteprima = formCheck({
@@ -529,6 +559,7 @@ export function apriFinestra(
       riprova.hidden = true;
       ripeti = null;
       formaPronta = true;
+      for (const aggiorna of aggiornaSeguiti) aggiorna();
       aggiornaOk();
       const primo = campi[0];
       if (primo) primo.nodo.querySelector<HTMLElement>('[aria-checked="true"], input, button')?.focus();

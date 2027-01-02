@@ -45,10 +45,10 @@ use camino::{Utf8Path, Utf8PathBuf};
 
 use fub_abi::event::{Event, EventKind, EventMask, Notice};
 use fub_abi::model::{DocId, DocumentModel};
-use fub_abi::traits::{EventHandler, HostApi, PluginManifest, PluginPermissions};
+use fub_abi::traits::{EventHandler, HostApi};
 use fub_abi::{FormatProvider, PluginError};
 
-use fub_kernel::{FormatRegistry, Trust, Workspace};
+use fub_kernel::{FormatRegistry, Workspace};
 
 pub mod format;
 pub mod fuzz;
@@ -99,7 +99,6 @@ pub struct Bench {
     /// uguali.
     format_default: bool,
     plugin: Vec<String>,
-    plugin_of_third_party: Vec<String>,
     file: Vec<(String, String)>,
     probe: bool,
     scan: bool,
@@ -128,7 +127,6 @@ impl Bench {
             formats: FormatRegistry::new(),
             format_default: true,
             plugin: Vec::new(),
-            plugin_of_third_party: Vec::new(),
             file: Vec::new(),
             probe: false,
             scan: true,
@@ -184,14 +182,6 @@ impl Bench {
     /// Dichiara più feature di base in una volta.
     pub fn with_plugins<'a>(mut self, ids: impl IntoIterator<Item = &'a str>) -> Self {
         self.plugin.extend(ids.into_iter().map(str::to_string));
-        self
-    }
-
-    /// Dichiara un plugin **di terzi** — `Trust::Community` e i permessi di
-    /// base — invece di una feature di base. La differenza si vede dove il
-    /// kernel guarda la fiducia prima di concedere qualcosa.
-    pub fn with_third_party_plugin(mut self, id: &str) -> Self {
-        self.plugin_of_third_party.push(id.to_string());
         self
     }
 
@@ -255,13 +245,6 @@ impl Bench {
         for id in &self.plugin {
             ws.register_core_feature(id, id)
                 .expect("id di feature dichiarato una volta sola");
-        }
-        for id in &self.plugin_of_third_party {
-            ws.register_plugin(
-                PluginManifest::new(id, id).granting(PluginPermissions::core()),
-                Trust::Community,
-            )
-            .expect("id di plugin dichiarato una volta sola");
         }
 
         let journal: Record = Arc::default();

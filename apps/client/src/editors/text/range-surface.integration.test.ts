@@ -123,4 +123,21 @@ describe("la superficie su un tratto con editor veri", () => {
     expect(inner.engine.getDoc()).toBe("## Riunione\n\nPunto uno.");
     range.destroy();
   });
+
+  it("una battuta che la sessione non prende non resta a schermo", async () => {
+    const { sessions } = await setup();
+    const range = RangeSurface.open(sessions.get("nota.md")!, { id: "altra", anchor: { kind: "heading", heading: "Riunione" } })!;
+    const answers: string[] = [];
+    const inner = mount(range.text(), (change) => answers.push(range.write(change).kind));
+    engines.push(inner.engine);
+    range.connect({ sync: (update) => inner.engine.syncDoc(update), setReadOnly: (readOnly) => inner.engine.setReadOnly(readOnly) });
+
+    // La nota si sta cancellando: la sessione tiene il suo testo com'è.
+    expect(sessions.beginDeletion("nota.md")).toBe(true);
+    type(inner.view, inner.view.state.doc.length, " Perso");
+    expect(answers).toEqual(["realigned"]);
+    expect(sessions.text("nota.md")).toBe(NOTE);
+    expect(inner.engine.getDoc()).toBe("## Riunione\n\nPunto uno.");
+    range.destroy();
+  });
 });

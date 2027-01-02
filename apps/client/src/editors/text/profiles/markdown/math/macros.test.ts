@@ -40,6 +40,11 @@ describe("le dichiarazioni della nota", () => {
     expect(found[3]!.source).toBe("\\newcommand{\\sgn}{\\operatorname{sgn}}");
   });
 
+  it("una dichiarazione dopo un % è un commento; dopo un \\% no", () => {
+    const found = declarations("% \\newcommand{\\a}{1}\n\\newcommand{\\b}{2} % \\def\\c{3}\n50\\% \\def\\d{4}\n");
+    expect(found.map((item) => item.name)).toEqual(["\\b", "\\d"]);
+  });
+
   it("una dichiarazione a metà si segna rotta, con la sua riga", () => {
     const found = declarations("ok\n\\newcommand{\\a}{\\frac{1}\n");
     expect(found).toEqual([{ source: "", name: "", line: 2 }]);
@@ -88,6 +93,23 @@ describe("le macro lette da KaTeX", () => {
     setPreamble(compileMacros(katex, "\\newcommand{\\vv}{1}").macros);
     expect(() => render("\\newcommand{\\vv}{2}\\vv")).not.toThrow();
     expect(render("\\vv")).toContain(">1<");
+  });
+
+  it("una formula può ridire un nome della premessa con ogni dichiarazione di LaTeX", () => {
+    setPreamble(compileMacros(katex, "\\newcommand{\\vv}{1}").macros);
+    expect(render("\\renewcommand{\\vv}{2}\\vv")).toContain(">2<");
+    expect(render("\\let\\old\\vv\\renewcommand{\\vv}{3\\old}\\vv")).toMatch(/>31?</);
+    expect(render("\\def\\vv{4}\\vv")).toContain(">4<");
+    expect(render("\\providecommand{\\vv}{5}\\vv")).toContain(">1<");
+  });
+
+  it("la forma con l'asterisco, un \\renewcommand di un nome che KaTeX non ha e una graffa in un commento si leggono", () => {
+    const { macros, problems } = compileMacros(katex, "\\newcommand*{\\va}[1]{\\mathbf{#1}}\n\\renewcommand{\\vb}{2}\n\\newcommand{\\vc}{% apre {\n3}");
+    expect(problems).toEqual([]);
+    setPreamble(macros);
+    expect(render("\\va{x}")).toContain("mathbf");
+    expect(render("\\vb")).toContain(">2<");
+    expect(render("\\vc")).toContain(">3<");
   });
 
   it("un \\gdef in una formula non cambia la premessa per le altre", () => {

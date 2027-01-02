@@ -61,7 +61,8 @@ pub fn parse(input: &str) -> Result<NewValue, InputError> {
     text_value(input)
 }
 
-fn text_value(text: &str) -> Result<NewValue, InputError> {
+/// Un testo costante entro [`MAX_TEXT_CHARS`], senza interpretarlo.
+pub(crate) fn text_value(text: &str) -> Result<NewValue, InputError> {
     if text.chars().count() > MAX_TEXT_CHARS {
         return Err(InputError::TooLong);
     }

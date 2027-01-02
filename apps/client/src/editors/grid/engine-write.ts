@@ -18,9 +18,10 @@ import { coordinateAt, normalizedSelection, positionOf, type GridPosition, type 
 import { type GridCellPatch } from "./operation";
 import { cellA1, type GridRange } from "./merges";
 import { fadeInValue } from "./grid-motion";
-import { keyPosition, localInput, refusedText, shownText, wholeText, writtenValue } from "./workbook";
+import { fileInput, keyPosition, localInput, refusedText, shownText, wholeText, writtenValue } from "./workbook";
 import { samePosition, tableRange } from "./engine-geometry";
 import { type CellWrite } from "./engine-host";
+import { closeOpenParens } from "./formula-aiuti";
 import { unknownFunction, type UnknownFunction } from "./funzioni";
 import {
   GRID_WINDOW_ROWS,
@@ -289,7 +290,10 @@ export const writeMethods = {
       return;
     }
     if (!this._windowAt(editing.position)) return;
-    const now = localInput(this._workbookCell(editing.position)?.bytes.input ?? "", this._decimal);
+    const input = this._workbookCell(editing.position)?.bytes.input ?? "";
+    const now = localInput(input, this._decimal);
+    // Il testo registrato con la cella aperta (`_recordOpen`), come sta nel file.
+    if (editing.theirs === null && input === fileInput(closeOpenParens(editing.original), this._decimal)) return;
     if (now === editing.theirs || (now === editing.original && editing.theirs === null)) return;
     // Le due mani hanno scritto lo stesso, o chi l'aveva cambiata l'ha rimessa:
     // non c'è più niente da scegliere.

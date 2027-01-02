@@ -154,7 +154,7 @@ fn mixed_bear_keep_backup_refuses_without_writing() {
     let error = JsonImport
         .import(&source, &ImportRequest::apply(), &mut host)
         .unwrap_err();
-    assert!(error.to_string().contains("mixed Bear and Google Keep"));
+    assert!(error.to_string().contains("transfer.error.json_mixed"));
     assert!(written(&host).is_empty());
 }
 
@@ -489,7 +489,7 @@ fn proprietary_sources_refuse_without_platform_prerequisites() {
             &mut host,
         )
         .unwrap_err();
-    assert!(error.to_string().contains("converter"));
+    assert!(error.to_string().contains("transfer.error.onenote"));
     let error = AppleImport
         .import(
             &ImportSource::from_bytes("notes.applenotes", vec![1, 2]),
@@ -497,7 +497,7 @@ fn proprietary_sources_refuse_without_platform_prerequisites() {
             &mut host,
         )
         .unwrap_err();
-    assert!(error.to_string().contains("Full Disk Access"));
+    assert!(error.to_string().contains("transfer.error.apple_notes"));
     assert!(written(&host).is_empty());
 }
 
@@ -605,7 +605,7 @@ fn evernote_rename_links_the_note_to_the_attachment_it_actually_created() {
     let file = new_asset.as_str().rsplit('/').next().unwrap();
     let note = host.read_document(&new_note).unwrap();
     assert!(
-        note.contains(&format!("](assets/{file})")),
+        note.contains(&format!("](<assets/{file}>)")),
         "the note must link `{file}`: {note}"
     );
 }

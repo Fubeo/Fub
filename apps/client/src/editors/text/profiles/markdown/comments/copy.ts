@@ -14,8 +14,8 @@
 // taglio ricordato qui) portano il Markdown col commento intero; il testo
 // semplice resta senza segni, come per una copia. Incollando in Fub il
 // commento torna attaccato al testo.
-import type { EditorState, Extension } from "@codemirror/state";
-import { EditorView } from "@codemirror/view";
+import { type EditorState, type Extension, Facet, type TransactionSpec } from "@codemirror/state";
+import { EditorView, type Command } from "@codemirror/view";
 import type { SyntaxForm } from "../../../../../host/contract";
 import { openLifetime, type Lifetime } from "../../../../../ui/lifetime";
 import { threadsIn } from "./threads";
@@ -64,11 +64,42 @@ export function copiedMarkdown(state: EditorState, from: number, to: number, for
   return out + fileText(state, at, to);
 }
 
+/// Una selezione che non è soltanto il testo sotto: i blocchi scelti, che in
+/// mezzo possono avere del testo non loro. `null` quando non ce n'è una.
+export interface ChosenPieces {
+  /// I tratti scelti, in ordine: ciò che va negli appunti.
+  readonly ranges: readonly Range[];
+  /// La transazione che li toglie.
+  cut(): TransactionSpec;
+}
+
+/// Chi sa dire i tratti scelti davvero (`blocks/selection.ts`): copiare,
+/// «Copia come» e tagliare, da tastiera e dal menu, leggono tutti da qui.
+export const chosenPieces = Facet.define<(state: EditorState) => ChosenPieces | null>();
+
+function piecesOf(state: EditorState): ChosenPieces | null {
+  for (const chosen of state.facet(chosenPieces)) {
+    const found = chosen(state);
+    if (found) return found;
+  }
+  return null;
+}
+
+/// I tratti che una copia della selezione porta.
+function rangesToCopy(state: EditorState): readonly Range[] {
+  return piecesOf(state)?.ranges ?? state.selection.ranges.filter((range) => !range.empty);
+}
+
+/// Il testo semplice che una copia della selezione mette negli appunti.
+export function copiedText(state: EditorState): string {
+  const text = rangesToCopy(state).map((range) => fileText(state, range.from, range.to)).join(state.lineBreak);
+  return state.facet(EditorView.clipboardOutputFilter).reduce((out, filter) => filter(out, state), text);
+}
+
 /// Il Markdown di una selezione da copiare, un tratto per riga di
 /// separazione come fa CodeMirror; `null` senza testo scelto.
 export function copiedSelection(state: EditorState, forms?: readonly SyntaxForm[]): string | null {
-  const parts = state.selection.ranges.filter((range) => !range.empty)
-    .map((range) => copiedMarkdown(state, range.from, range.to, forms));
+  const parts = rangesToCopy(state).map((range) => copiedMarkdown(state, range.from, range.to, forms));
   return parts.length > 0 ? parts.join(state.lineBreak) : null;
 }
 
@@ -86,7 +117,7 @@ export interface CarriedCut {
 /// il taglio parziale, e quello che prende già il commento intero, restano
 /// quelli di sempre.
 export function commentCut(state: EditorState, forms?: readonly SyntaxForm[]): CarriedCut | null {
-  const ranges = state.selection.ranges.filter((range) => !range.empty);
+  const ranges = rangesToCopy(state);
   if (ranges.length === 0) return null;
   let carried = false;
   const plain: string[] = [];
@@ -108,6 +139,27 @@ export function commentCut(state: EditorState, forms?: readonly SyntaxForm[]): C
   }
   return carried ? { plain: plain.join(state.lineBreak), markdown: markdown.join(state.lineBreak) } : null;
 }
+
+/// Toglie dalla nota la selezione che `copied` aveva quando il testo è entrato
+/// negli appunti, che si scrivono con un'attesa: intanto si può aver scelto
+/// altro. Se nel frattempo è cambiato il testo non toglie niente (`false`): il
+/// testo tagliato sta negli appunti e resta anche nella nota. `false` anche se
+/// un filtro rifiuta di toglierlo.
+export const deleteCopied = (copied: EditorState): Command => (view) => {
+  if (!view.state.doc.eq(copied.doc)) return false;
+  const chosen = piecesOf(copied)?.cut();
+  if (chosen) {
+    // Se intanto si è scelto altro, quella scelta resta.
+    const { changes, annotations, userEvent } = chosen;
+    const same = view.state.selection.eq(copied.selection);
+    view.dispatch(same ? chosen : { changes, ...(annotations ? { annotations } : {}), ...(userEvent ? { userEvent } : {}) });
+    return !view.state.doc.eq(copied.doc);
+  }
+  const changes = copied.selection.ranges.filter((range) => !range.empty).map(({ from, to }) => ({ from, to }));
+  if (changes.length === 0) return false;
+  view.dispatch({ changes, userEvent: "delete.cut" });
+  return !view.state.doc.eq(copied.doc);
+};
 
 /// L'ultimo taglio ricordato, con la vita dei suoi ascoltatori.
 let lastCut: { readonly cut: CarriedCut; readonly life: Lifetime } | null = null;
@@ -150,7 +202,9 @@ export function carriedMarkdown(data: DataTransfer): string | null {
   if (typed) return typed;
   const cut = lastCut?.cut;
   if (!cut) return null;
-  if (data.getData("text/plain").replace(/\r\n?/g, "\n") !== cut.plain) {
+  // Una nota CRLF taglia con `\r\n`; gli appunti possono renderli `\n`.
+  const lines = (text: string) => text.replace(/\r\n?/g, "\n");
+  if (lines(data.getData("text/plain")) !== lines(cut.plain)) {
     forgetCut();
     return null;
   }
@@ -162,7 +216,7 @@ export function carriedMarkdown(data: DataTransfer): string | null {
 /// CodeMirror: prende la riga tutta, coi suoi commenti interi.
 export function commentCopy(forms?: readonly SyntaxForm[]): Extension {
   return EditorView.clipboardOutputFilter.of((text, state) => {
-    const ranges = state.selection.ranges.filter((range) => !range.empty);
+    const ranges = rangesToCopy(state);
     if (ranges.length === 0) return text;
     if (ranges.map((range) => fileText(state, range.from, range.to)).join(state.lineBreak) !== text) return text;
     return ranges.map((range) => copiedMarkdown(state, range.from, range.to, forms)).join(state.lineBreak);

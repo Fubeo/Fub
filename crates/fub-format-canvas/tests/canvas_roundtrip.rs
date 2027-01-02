@@ -476,3 +476,94 @@ fn bom_and_crlf_open_and_rewrite_in_file_coordinates() {
         assert_eq!(out.matches("\r\n").count(), source.matches("\r\n").count());
     }
 }
+
+#[test]
+fn una_lavagna_vuota_si_indicizza() {
+    let provider = CanvasProvider::new();
+    let ctx = ParseContext::obsidian("board.canvas");
+    for source in [
+        "",
+        " \n\t",
+        "\u{feff}",
+        "\u{feff}\r\n",
+        "{}",
+        r#"{"nodes":null}"#,
+        r#"{"edges":null}"#,
+        r#"{"nodes":null,"edges":null}"#,
+        r#"{ "nodes" : null , "edges" : [] }"#,
+    ] {
+        let model = provider
+            .parse(&DocumentSource::Text(source.to_string()), &ctx)
+            .unwrap_or_else(|e| panic!("sorgente {source:?} rifiutato: {e}"));
+        assert!(model.links.is_empty(), "nessun link per {source:?}");
+        assert!(model.tags.is_empty(), "nessun tag per {source:?}");
+        assert!(model.outline.is_empty(), "outline vuoto per {source:?}");
+    }
+}
+
+#[test]
+fn con_edges_null_le_schede_si_leggono() {
+    let before = r#"{"edges": null, "nodes":[{"id":"t","type":"text","x":0,"y":0,"width":200,"height":100,"text":"vedi [[Nota]] e #tag"}]}"#;
+    let after_nodes = r#"{"nodes":[{"id":"t","type":"text","x":0,"y":0,"width":200,"height":100,"text":"vedi [[Nota]] e #tag"}], "edges": null}"#;
+    for source in [before, after_nodes] {
+        let model = parse(source);
+        assert_eq!(model.links.len(), 1, "un wikilink per {source}");
+        let wiki = &model.links[0];
+        assert!(matches!(&wiki.target, LinkTarget::Wiki { page, .. } if page == "Nota"));
+        assert_eq!(model.tags.len(), 1, "un tag per {source}");
+        assert_eq!(model.tags[0].name, "tag");
+
+        let edits = rewrite(
+            source,
+            &[LinkRewrite {
+                span: wiki.span,
+                target: wiki.target.clone(),
+                replacement: "Altra".to_string(),
+            }],
+        )
+        .unwrap();
+        assert_eq!(edits.len(), 1);
+        let rewritten = apply(source, &edits[0]);
+        assert!(
+            rewritten.contains("\"edges\": null"),
+            "\"edges\": null deve restare intatto: {rewritten}"
+        );
+        let reparsed = parse(&rewritten);
+        assert_eq!(reparsed.links.len(), 1);
+        let first = &reparsed.links[0];
+        assert!(matches!(&first.target, LinkTarget::Wiki { page, .. } if page == "Altra"));
+        assert_eq!(reparsed.tags.len(), 1);
+        assert_eq!(reparsed.tags[0].name, "tag");
+    }
+}
+
+#[test]
+fn null_non_apre_ad_altro() {
+    let provider = CanvasProvider::new();
+    let ctx = ParseContext::obsidian("board.canvas");
+    for source in [
+        r#"{"nodes": {}}"#,
+        r#"{"nodes": "x"}"#,
+        r#"{"nodes": false}"#,
+        "[]",
+        "null",
+        "{",
+        r#"{"nodes":nulla}"#,
+        r#"{"nodes":nullx}"#,
+        r#"{"nodes":null "edges":[]}"#,
+        r#"{"nodes": null, "nodes": []}"#,
+        r#"{"nodes": [], "nodes": null}"#,
+        r#"{"edges": null, "edges": []}"#,
+    ] {
+        let res = provider.parse(&DocumentSource::Text(source.to_string()), &ctx);
+        assert!(
+            matches!(res, Err(FormatError::Parse(_))),
+            "parse deve rifiutare {source:?}"
+        );
+        // Anche `rewrite_links` legge la mappa da solo, senza passare da serde.
+        assert!(
+            matches!(rewrite(source, &[]), Err(FormatError::Parse(_))),
+            "rewrite_links deve rifiutare {source:?}"
+        );
+    }
+}

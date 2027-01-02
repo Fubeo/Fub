@@ -90,8 +90,8 @@ const errorOf = (index: number): string | null | undefined =>
   numberInputs()[index]?.closest(".kit-number")?.querySelector(".kit-number-error")?.textContent;
 
 /// Apre la finestra, con una famiglia già pronta, e aspetta che la forma ci sia.
-async function open(extra: Partial<FinestraOpzioni> = {}, pronto: Promise<unknown> = Promise.resolve()) {
-  const result = apriFinestra(MODULO, pronto, esegui, opzioni(extra));
+async function open(extra: Partial<FinestraOpzioni> = {}, pronto: Promise<unknown> = Promise.resolve(), modulo = MODULO) {
+  const result = apriFinestra(modulo, pronto, esegui, opzioni(extra));
   await settle();
   return { result };
 }
@@ -237,6 +237,45 @@ describe("OK, Annulla, Esc e Invio", () => {
     expect(numberInputs()[0]!.value).toBe("5");
   });
 
+  const SCRITTE: ModuloFinestra = { campi: [
+    { nome: "prefisso", tipo: "testo", facoltativo: true },
+    { nome: "nota", tipo: "testo", facoltativo: true },
+    { nome: "davanti", tipo: "sino" },
+    { nome: "lato", tipo: "scelta", valori: ["sinistra", "destra"] },
+  ] };
+  const parole = { campi: { prefisso: "Prefisso", nota: "Nota", davanti: "Davanti", lato: "Lato" }, scelte: {}, unita: {}, iniziali: { davanti: false, lato: "sinistra" } };
+
+  it("un testo facoltativo che l'oggetto ha già, svuotato, si toglie", async () => {
+    await open({ ...parole, dalDisegno: { prefisso: "€ " } }, undefined, SCRITTE);
+    const [prefisso] = dialog()!.querySelectorAll<HTMLInputElement>('input[type="text"]');
+    expect(prefisso!.value).toBe("€ ");
+    typeAndCommit(prefisso!, "");
+    action("ok").click();
+    await settle();
+    // La nota, che l'oggetto non ha, resta fuori.
+    expect(commits()[0]!.valori).toEqual({ prefisso: "", davanti: false, lato: "sinistra" });
+  });
+
+  it("con `soloLetti` ciò che l'oggetto non ha non viene da un altro, e non si manda", async () => {
+    const id = "grafico.tipo";
+    const primo = await open({ ...parole, id, soloLetti: true, dalDisegno: { davanti: true, lato: "destra" } }, undefined, SCRITTE);
+    action("ok").click();
+    await settle();
+    expect(commits()[0]!.valori).toEqual({ davanti: true, lato: "destra" });
+    commits()[0]!.risolvi(VUOTO);
+    expect(await primo.result).toBe(true);
+
+    chiamate = [];
+    await open({ ...parole, id, soloLetti: true, dalDisegno: { prefisso: "" } }, undefined, SCRITTE);
+    const casella = dialog()!.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    expect(casella.checked).toBe(false);
+    casella.click();
+    action("ok").click();
+    await settle();
+    // La casella toccata va; il lato, che nessuno ha toccato, resta com'è nel disegno.
+    expect(commits()[0]!.valori).toEqual({ davanti: true });
+  });
+
   it("Annulla chiude con false senza mandare il comando", async () => {
     const { result } = await open();
     action("cancel").click();
@@ -355,6 +394,42 @@ describe("i limiti e la chiusura", () => {
     expect(dialog()!.querySelector(".kit-dialog-title")?.textContent).toBe("Sposta tracciato");
     expect(action("ok").textContent).toBe("Sposta");
     expect(document.querySelector(".kit-dialog-scrim")?.hasAttribute("data-preview")).toBe(true);
+  });
+});
+
+describe("un numero che segue una casella", () => {
+  const MISURA: ModuloFinestra = {
+    campi: [
+      { nome: "width", tipo: "numero", min: 0.001 },
+      { nome: "height", tipo: "numero", min: 0.001 },
+      { nome: "proportional", tipo: "sino" },
+    ],
+  };
+
+  it("con «Proporzionale» l'altezza è spenta e non si manda; senza, torna", async () => {
+    void apriFinestra(MISURA, Promise.resolve(), esegui, opzioni({ id: "addon.arrange.size", iniziali: { width: 100, height: 50, proportional: false } }));
+    await settle();
+    const height = numberInputs()[1]!;
+    const casella = dialog()!.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    expect(height.disabled).toBe(false);
+
+    // Un'altezza sbagliata non ferma OK quando segue la larghezza.
+    typeAndCommit(height, "0");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(action("ok").disabled).toBe(true);
+    casella.click();
+    expect(height.disabled).toBe(true);
+    expect(action("ok").disabled).toBe(false);
+    await vi.advanceTimersByTimeAsync(INTERVALLO_ANTEPRIMA_MS);
+    expect(chiamate[chiamate.length - 1]!.valori).toEqual({ width: 100, proportional: true });
+
+    casella.click();
+    expect(height.disabled).toBe(false);
+    expect(action("ok").disabled).toBe(true);
+    casella.click();
+    action("ok").click();
+    await settle();
+    expect(commits().map((call) => call.valori)).toEqual([{ width: 100, proportional: true }]);
   });
 });
 

@@ -281,6 +281,62 @@ fn pdf_export_un_profilo_futuro_vale_per_cio_che_si_conosce() {
     )
     .expect("la copia sì");
     assert_eq!(effetto(&esito).1["name"], "Copia");
+    let copia_id = effetto(&esito).1["id"].as_str().unwrap().to_owned();
+    // La copia nasce con la versione di oggi, così si rinomina; l'originale resta.
+    invoca(
+        &p,
+        &mut host,
+        PDF_PROFILE_RENAME,
+        json!({ "id": copia_id, "name": "Copia rinominata" }),
+    )
+    .expect("la copia di un profilo futuro si rinomina");
+    let copia = profile::leggi(&host, &IdProfilo(copia_id)).unwrap();
+    assert_eq!(copia.versione, VERSIONE_PROFILO);
+    assert_eq!(copia.nome, "Copia rinominata");
+    assert_eq!(copia.altro.get("rilegatura"), Some(&json!("a spirale")));
+    assert_eq!(
+        host.data_read("profili/futuro.json").unwrap().as_deref(),
+        Some(&br#"{"versione": 9, "nome": "Futuro", "rilegatura": "a spirale"}"#[..])
+    );
+}
+
+#[test]
+fn pdf_export_un_profilo_nuovo_da_uno_futuro_nasce_con_la_versione_di_oggi() {
+    let p = fornitore();
+    let mut host = vault_con_tipo();
+    let esito = invoca(
+        &p,
+        &mut host,
+        PDF_PROFILE_SAVE,
+        json!({
+            "profile": r#"{"versione": 9, "nome": "Nuovo", "rilegatura": "a spirale"}"#,
+        }),
+    )
+    .expect("il profilo nuovo si salva");
+    let id = effetto(&esito).1["id"].as_str().unwrap().to_owned();
+    let salvato = profile::leggi(&host, &IdProfilo(id.clone())).unwrap();
+    assert_eq!(salvato.versione, VERSIONE_PROFILO);
+    assert_eq!(salvato.altro.get("rilegatura"), Some(&json!("a spirale")));
+
+    invoca(
+        &p,
+        &mut host,
+        PDF_PROFILE_RENAME,
+        json!({ "id": id, "name": "Nuovo rinominato" }),
+    )
+    .expect("il profilo nuovo si rinomina");
+
+    let aggiornato = profile::leggi(&host, &IdProfilo(id.clone())).unwrap();
+    invoca(
+        &p,
+        &mut host,
+        PDF_PROFILE_SAVE,
+        json!({
+            "id": id,
+            "profile": serde_json::to_string(&aggiornato).unwrap(),
+        }),
+    )
+    .expect("il profilo nuovo si risalva sopra sé stesso");
 }
 
 #[test]
@@ -354,6 +410,21 @@ fn pdf_export_il_predefinito_per_tipo_vince_su_quello_del_vault() {
 }
 
 #[test]
+fn pdf_export_il_profilo_senza_file_si_nomina_anche_in_inglese() {
+    let mut host = vault_con_tipo();
+    let nota = DocId("Diario.md".into());
+    for nome in [NOME_DI_SERIE, NOME_DI_SERIE_INGLESE, "built-in"] {
+        let scelto = profilo_per(&host, &nota, nome).unwrap();
+        assert_eq!(scelto.id, None, "{nome}");
+        assert_eq!(scelto.profilo.nome, NOME_DI_SERIE);
+    }
+    // Un profilo salvato con quel nome resta raggiungibile.
+    let suo = crea(&mut host, NOME_DI_SERIE_INGLESE);
+    let scelto = profilo_per(&host, &nota, NOME_DI_SERIE_INGLESE).unwrap();
+    assert_eq!(scelto.id, Some(suo));
+}
+
+#[test]
 fn pdf_export_il_predefinito_per_tipo_vuole_una_nota_con_un_tipo() {
     let p = fornitore();
     let mut host = vault_con_tipo();
@@ -370,6 +441,123 @@ fn pdf_export_il_predefinito_per_tipo_vuole_una_nota_con_un_tipo() {
     let errore = invoca(&p, &mut host, PDF_PROFILE_DEFAULT, json!({ "id": "manca" }))
         .expect_err("il profilo non c'è");
     assert!(matches!(errore, PluginError::NotFound(_)));
+}
+
+/// La chiave dell'avviso di un esito.
+fn avviso(esito: &CommandOutcome) -> String {
+    fn cerca(v: &Value) -> Option<String> {
+        let Value::Object(campi) = v else {
+            return None;
+        };
+        campi
+            .get("key")
+            .and_then(|k| k.as_str().map(str::to_owned))
+            .or_else(|| campi.values().find_map(cerca))
+    }
+    let notifica = esito.notify.as_ref().expect("un avviso");
+    cerca(&serde_json::to_value(notifica).unwrap()).expect("una chiave")
+}
+
+fn predefinito(
+    p: &ConIlComando<Vuoto>,
+    host: &mut MemoryHost,
+    id: &str,
+) -> Result<CommandOutcome, PluginError> {
+    invoca(p, host, PDF_PROFILE_DEFAULT, json!({ "id": id }))
+}
+
+#[test]
+fn pdf_export_un_predefinito_rotto_si_rifa_e_lo_si_dice() {
+    let p = fornitore();
+    for rotto in [&b"{ non json"[..], br#"{"versione": 1, "profilo": 7}"#] {
+        for spegni in [false, true] {
+            let mut host = vault_con_tipo();
+            let id = crea(&mut host, "Nuovo");
+            host.data_write(FILE_PREDEFINITO, rotto).unwrap();
+            let (scelto, attesa) = if spegni {
+                ("", D_DEFAULT_OFF_REPLACED)
+            } else {
+                (id.as_str(), D_DEFAULT_REPLACED)
+            };
+            let esito = predefinito(&p, &mut host, scelto).unwrap();
+            assert_eq!(avviso(&esito), attesa);
+            // La volta dopo non c'è più niente di rotto da dire.
+            let esito = predefinito(&p, &mut host, id.as_str()).unwrap();
+            assert_eq!(avviso(&esito), D_DEFAULT);
+        }
+    }
+}
+
+#[test]
+fn pdf_export_un_predefinito_futuro_di_altra_forma_non_si_riscrive() {
+    let p = fornitore();
+    let mut host = vault_con_tipo();
+    let id = crea(&mut host, "Nuovo");
+    let futuro = br#"{"versione": 3, "profilo": {"carta": "uno", "schermo": "due"}}"#;
+    host.data_write(FILE_PREDEFINITO, futuro).unwrap();
+    for scelto in [id.as_str(), ""] {
+        let errore = predefinito(&p, &mut host, scelto).expect_err("non si riscrive");
+        assert_eq!(chiave(&errore), E_DEFAULT_FUTURE);
+        assert_eq!(
+            host.data_read(FILE_PREDEFINITO).unwrap().as_deref(),
+            Some(&futuro[..])
+        );
+    }
+}
+
+#[test]
+fn pdf_export_chi_esporta_sa_che_il_predefinito_non_si_legge() {
+    let p = fornitore();
+    let mut host = vault_con_tipo();
+    ascolta(&p, &mut host);
+    let chiedi = |host: &mut MemoryHost| {
+        invoca(&p, host, PDF_EXPORT_NOTE, json!({ "note": "Diario.md" })).unwrap()
+    };
+    host.data_write(FILE_PREDEFINITO, b"{ non json").unwrap();
+    let esito = chiedi(&mut host);
+    assert_eq!(effetto(&esito).1["profile"]["from"], "default");
+    assert_eq!(avviso(&esito), D_REQUESTED_SKIPPED);
+
+    // Il predefinito c'è, ma è il suo profilo a non leggersi.
+    host.data_remove(FILE_PREDEFINITO).unwrap();
+    let id = crea(&mut host, "Da rompere");
+    let file = format!("{}/{}.json", profile::CARTELLA_PROFILI, id.as_str());
+    predefinito(&p, &mut host, id.as_str()).unwrap();
+    assert_eq!(avviso(&chiedi(&mut host)), D_REQUESTED);
+    host.data_write(&file, b"rotto").unwrap();
+    assert_eq!(avviso(&chiedi(&mut host)), D_REQUESTED_SKIPPED);
+
+    // Un profilo tolto apposta non è un guasto: decide il livello dopo.
+    host.data_remove(&file).unwrap();
+    assert_eq!(avviso(&chiedi(&mut host)), D_REQUESTED);
+}
+
+#[test]
+fn pdf_export_l_elenco_dei_profili_dice_quale_predefinito_non_si_legge() {
+    let p = fornitore();
+    let mut host = vault_con_tipo();
+    let illeggibili = |host: &mut MemoryHost, nota: &str| {
+        let esito = invoca(&p, host, PDF_PROFILES, json!({ "note": nota })).unwrap();
+        effetto(&esito).1.get("default_unreadable").cloned()
+    };
+    // Tutto a posto: il campo non c'è.
+    let id = crea(&mut host, "Da rompere");
+    predefinito(&p, &mut host, id.as_str()).unwrap();
+    assert_eq!(illeggibili(&mut host, "Dune.md"), None);
+
+    // Il predefinito c'è e si legge, il suo profilo no.
+    let file = format!("{}/{}.json", profile::CARTELLA_PROFILI, id.as_str());
+    host.data_write(&file, b"rotto").unwrap();
+    assert_eq!(illeggibili(&mut host, "Diario.md"), Some(json!(["vault"])));
+
+    // Anche quello del tipo, che vale solo per le note di quel tipo.
+    let del_tipo = percorso_tipo(&DocId::new("Tipi/Libro.md"));
+    host.data_write(&del_tipo, b"{ non json").unwrap();
+    assert_eq!(
+        illeggibili(&mut host, "Dune.md"),
+        Some(json!(["type", "vault"]))
+    );
+    assert_eq!(illeggibili(&mut host, "Diario.md"), Some(json!(["vault"])));
 }
 
 #[test]

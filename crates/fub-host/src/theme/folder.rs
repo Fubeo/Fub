@@ -11,6 +11,7 @@ use super::install::{
     sweep_dropped, themes_root, Installed,
 };
 use super::*;
+use fub_abi::text::Localize;
 
 /// Perché la cartella scelta non è un tema che Fub installa, con i campi che
 /// servono a dirlo. Sono i rifiuti delle porte di [`ThemeBundle::load`] e
@@ -37,8 +38,37 @@ pub enum ThemeFolderRefusal {
     /// versione, le generazioni): non viaggia con un tema.
     CatalogState { file: String },
     /// Il manifest non è un manifest di tema, un foglio dichiarato manca, un
-    /// limite è superato. `detail` è il motivo dell'host così com'è.
-    Malformed { detail: String },
+    /// limite è superato. `detail` è la frase intera da mostrare, una chiave
+    /// del catalogo del core che l'[`Host`](crate::Host) risolve nella lingua di chi guarda prima che esca dal processo.
+    Malformed { detail: Text },
+}
+
+impl Localize for ThemeFolderRefusal {
+    fn visit_texts(&mut self, visit: &mut dyn FnMut(&mut Text)) {
+        if let ThemeFolderRefusal::Malformed { detail } = self {
+            visit(detail);
+        }
+    }
+}
+
+impl Localize for ThemeFolderCheck {
+    fn visit_texts(&mut self, visit: &mut dyn FnMut(&mut Text)) {
+        if let ThemeFolderCheck::Refused { refusal, .. } = self {
+            refusal.visit_texts(visit);
+        }
+    }
+}
+
+impl Localize for ThemeFolderInstall {
+    fn visit_texts(&mut self, visit: &mut dyn FnMut(&mut Text)) {
+        match self {
+            ThemeFolderInstall::Refused { refusal } => refusal.visit_texts(visit),
+            ThemeFolderInstall::Unreadable { error, .. }
+            | ThemeFolderInstall::ReplaceFailed { error, .. }
+            | ThemeFolderInstall::Failed { error, .. } => error.visit_texts(visit),
+            _ => {}
+        }
+    }
 }
 
 /// Ciò che di una luce cambia, come lo chiede il cancello della shell: il
@@ -101,7 +131,9 @@ pub(super) fn refusal(
             }
         }
         ThemeError::CatalogState { file } => ThemeFolderRefusal::CatalogState { file },
-        ThemeError::Malformed(detail) => ThemeFolderRefusal::Malformed { detail },
+        ThemeError::Malformed(fault) => ThemeFolderRefusal::Malformed {
+            detail: fault.into_text(),
+        },
         error @ (ThemeError::AlreadyInstalled(_)
         | ThemeError::Io(_)
         | ThemeError::Disk { .. }
@@ -155,6 +187,7 @@ fn read_folder(root: &Utf8Path, folder: String) -> Result<ThemeFolderCheck, Them
     if manifest.id == SERIES_ID {
         return Err(ThemeError::InvalidId(SERIES_ID.to_string()));
     }
+    reject_unread_names(root, &manifest.id)?;
     let namespace = manifest.asset_namespace.as_str();
     let read = discover::shell_assets(&manifest);
     let (assets, present) = asset_listing(root, namespace, &read)?;
@@ -264,8 +297,8 @@ pub enum ThemeFolderInstall {
     Unreadable { side: ThemeSide, error: PluginError },
     /// Il nuovo non è entrato e il vecchio non è tornato al suo nome. `kept`
     /// è il nome della cartella, dentro `themes/`, dove il vecchio è rimasto
-    /// (una `.tmp-old-…` che la scansione salta e che niente cancella da
-    /// solo): è ciò che la shell dice, con le sue parole. `error` è il guasto
+    /// (una `.tmp-old-…` che la scansione salta, e che torna al suo posto
+    /// all'avvio se l'id è ancora libero): è ciò che la shell dice, con le sue parole. `error` è il guasto
     /// del disco così com'è, per il log e per chi copia la diagnosi. La
     /// cartella sorgente resta dov'è.
     ReplaceFailed {
@@ -487,8 +520,7 @@ fn publish_folder(
     }
     let id = manifest.id.as_str();
     if present.is_none() {
-        let dest = themes_root.path.join(id);
-        return match publish_staging(&staging, &dest, id) {
+        return match publish_staging(themes_root, staging_name, id) {
             Ok(()) => outcome(manifest, Outcome::Installed { replaced: false }),
             // Un tema comparso sotto l'id fra la sonda e la pubblicazione: è
             // una collisione, di un tema che non si è potuto leggere.

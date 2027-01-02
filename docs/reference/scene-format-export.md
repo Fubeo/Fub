@@ -114,7 +114,11 @@ Cambia il testo del documento in tre punti, e lascia uguale ogni altro byte.
    non sono una carta. Gli elementi grafici sono `a`, `circle`, `ellipse`,
    `foreignObject`, `g`, `image`, `line`, `path`, `polygon`, `polyline`,
    `rect`, `svg`, `switch`, `text` e `use` di SVG; il resto resta, `defs`,
-   `style`, `title` e le risorse comprese.
+   `style`, `title` e le risorse comprese. Se a un elemento da togliere, o a
+   uno che contiene, rimanda un oggetto scelto (l'originale di una copia
+   collegata, il tracciato di un testo), anche passando per una risorsa o per
+   un'altra copia, al suo posto resta una `defs` coi soli elementi a cui si
+   rimanda: servono a disegnare la selezione e da soli non si vedono.
 3. **Lo sfondo** `none` toglie ogni carta, cioè ogni `rect` figlio della
    radice con `fub:role="paper"`.
 4. **L'abbondanza** di un PDF (§7), un numero di pixel della pagina maggiore
@@ -159,8 +163,9 @@ del vault resta l'originale.
   e dentro `defs` quelli che nessuno riferisce, tranne `style` e `script`, si
   tolgono se niente al loro interno è riferito da ciò che resta; poi un `defs`
   rimasto vuoto. Gli elementi nascosti restano tutti se un foglio di stile del
-  file parla di `display`, se un'animazione lo cambia o se c'è uno script; e
-  uno resta se il suo `style` non si legge con certezza.
+  file può cambiare un `display` (lo nomina, usa `all`, ne importa un altro) o
+  se un'animazione lo cambia; e uno resta se il suo `style` non si legge con
+  certezza. Nell'HTML l'attributo `display` non nasconde niente.
 - **Un riferimento** è `href` o `xlink:href` con `#id`, e `url(#id)` in un
   attributo, in un `style` o nel testo di un `<style>`. Si contano da ciò che
   resta, quindi una risorsa usata solo da un oggetto tolto se ne va con lui.
@@ -193,7 +198,7 @@ del vault resta l'originale.
 ## 4. La misura
 
 - **PNG e JPEG con `scale`:** la scala più grande, fino a quella chiesta, a
-  cui l'immagine resta entro 16 384 pixel per lato e 32 milioni in tutto, e i
+  cui l'immagine resta entro 16 384 pixel per lato e 33 554 432 in tutto, e i
   lati arrotondati per eccesso.
 - **Con `width`** l'immagine è larga esattamente `width` pixel e alta
   `ceil(h × s)`, con la scala `s = width / w`; se così supera i limiti esce
@@ -237,21 +242,29 @@ del vault resta l'originale.
   con `fub:inside` o `fub:along` diventa il testo legato (`containerId`)
   della sua forma o della sua linea; `fontFamily` è 3 per un carattere
   monospaziato, 2 per gli altri. La trasparenza del tratto e del
-  riempimento sta nel colore (`#rrggbbaa`), quella dei gruppi in
+  riempimento sta nel colore (`#rrggbbaa`), quella
+  dell'oggetto e di ciò che lo contiene, livelli e gruppi, moltiplicata in
   `opacity`. Le tavole del disegno intero sono `frame`, e un oggetto ha il
   `frameId` della tavola che ne contiene il centro.
 - **draw.io:** un `mxfile` non compresso, un `diagram` per pagina: il disegno
   o la selezione una, le tavole una per tavola col nome della tavola, il
   disegno intero col suo titolo. Ogni livello è una cella figlia di `0`, con
-  `locked=1` se è bloccato; gli oggetti fuori da un livello stanno in una
+  `locked=1` se è bloccato, da sé o per ciò che lo contiene; gli oggetti fuori da un livello stanno in una
   cella `1`. Le forme sono celle `vertex` con lo stile `rounded`, `ellipse` o
   `rhombus`, i testi celle `text`, il connettore una cella `edge` con
   `source` e `target`, `exitX`/`exitY` ed `entryX`/`entryY` per un capo al
   centro di un lato, i punti di mezzo in `Array`; l'etichetta è il `value`
   della cella, in HTML. Un oggetto con un collegamento sta in un
-  `UserObject` col suo `link`.
+  `UserObject` col suo `link`. L'opacità di un testo sta in `textOpacity`,
+  perché `opacity` non lo tocca, e un oggetto con id `0`, la radice di
+  draw.io, ne prende un altro.
+- **Gli id** sono unici nei due formati. Se il disegno ripete un id, il primo
+  oggetto nell'ordine del documento lo tiene, e chi lo nomina va a lui; gli altri
+  escono con un `_2`, `_3`… in coda, ognuno con la sua opacità e il suo posto. Una
+  regola di `<style>` per id vale per tutti, come in un browser.
 - **Le immagini** nei due formati: un'immagine raster resta coi suoi byte;
-  ogni altro oggetto che non ha una forma nel programma, e ogni elemento
+  ogni altro oggetto che non ha una forma nel programma, o che ha un filtro,
+  una maschera o un ritaglio, suo o di ciò che lo contiene, e ogni elemento
   estraneo che si vede e ha un id, esce come SVG incorporato, la derivazione
   della selezione del solo oggetto (§2) col margine di un'unità, ripulita
   (§3) e con le immagini del vault dentro. Gli oggetti nascosti, quelli senza

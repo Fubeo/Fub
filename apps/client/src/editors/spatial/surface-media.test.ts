@@ -206,6 +206,26 @@ describe("le immagini del vault", () => {
     expect(images.reads.filter((path) => path === "foto.png")).toHaveLength(2);
   });
 
+  it("spostato in un'altra cartella, il disegno rilegge le immagini da lì", async () => {
+    const created = vi.spyOn(URL, "createObjectURL");
+    const files: Record<string, Blob> = { "foto.png": new Blob([PNG], { type: "image/png" }) };
+    const images = shell(files);
+    const { surface } = mount(PICTURES, parent, { images });
+    surface.setMode!("read");
+    await settle();
+    expect(await lastShown(created)).toContain(`href="${PNG_URI}"`);
+    const letture = images.reads.length;
+    delete files["foto.png"];
+    surface.followRename!("altrove/casa.svg");
+    await settle();
+    expect(images.reads.slice(letture)).toEqual(["foto.png", "manca.png"]);
+    expect(await lastShown(created)).not.toContain(PNG_URI);
+    // Un nome nuovo nella stessa cartella non rilegge niente.
+    surface.followRename!("altrove/villa.svg");
+    await settle();
+    expect(images.reads).toHaveLength(letture + 2);
+  });
+
   it("una lettura che finisce dopo un testo nuovo non mostra il testo di prima", async () => {
     const created = vi.spyOn(URL, "createObjectURL");
     let release: () => void = () => {};
@@ -413,6 +433,27 @@ describe("la finestra «Esporta»", () => {
       text: "Il disegno è cambiato mentre sceglievi che cosa esportare: riapri «Esporta…» per vederlo com’è adesso.",
       tone: "guasto",
     });
+  });
+
+  it("la selezione non si esporta dal posto di prima neanche quando ogni oggetto ha già un id", async () => {
+    const mountFresh = await fresh(createFakeHost({ settings: [drawSetting("draw.workspace")] }));
+    const notices = await import("../../ui/notify");
+    notices.clearHistory();
+    const surface = mountFresh(parent);
+    const NAMED = UNNAMED.replace("<path ", '<path id="ob2c3d4e5" ');
+    expect(NAMED).not.toBe(UNNAMED);
+    surface.buffer!.setDoc(NAMED);
+    await settle();
+    key(parent, { key: "a", ctrlKey: true });
+    const answer = surface.exportWindow!.open();
+    await settle();
+    choose("La selezione (2 oggetti)");
+    surface.buffer!.setDoc(NAMED.replace('x="60"', 'x="61"'));
+    submit();
+    expect(await answer).toBeNull();
+    expect(notices.recentNotices().map(({ text }) => text)).toContain(
+      "Il disegno è cambiato mentre sceglievi che cosa esportare: riapri «Esporta…» per vederlo com’è adesso.",
+    );
   });
 
   it("«Esporta la selezione» dell'ispettore apre la finestra già sulla selezione, per quella volta", async () => {

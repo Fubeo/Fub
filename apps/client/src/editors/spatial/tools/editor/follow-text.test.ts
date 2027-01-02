@@ -85,6 +85,21 @@ describe("chi si riconosce resta", () => {
     expect(nelLivello(["@1.0", "@1.2"], A + K + copia, A.replace("#aa0000", "#aa0001") + K + copia)).toEqual(["@1.0", "@1.2"]);
   });
 
+  it("un oggetto cambiato mentre uno con la stessa forma riceve un id, fra apici doppi o singoli", () => {
+    const vicino = rect("#123456", 0);
+    const poi = A.replace("#aa0000", "#aa0001");
+    for (const apice of ['"', "'"]) {
+      const conId = vicino.replace("<rect ", `<rect id=${apice}ovicino01${apice} `);
+      expect(nelLivello(["@1.0"], A + B + vicino, poi + B + conId), apice).toEqual(["@1.0"]);
+    }
+  });
+
+  it("un `id=` scritto nel valore di un altro attributo non è l'id", () => {
+    const nota = rect("#123456", 0, `fub:note='nota id="x"' `);
+    const conId = nota.replace(' x="0"', ' id="ovicino01" x="0"');
+    expect(nelLivello(["@1.0"], A + B + nota, A.replace("#aa0000", "#aa0001") + B + conId)).toEqual(["@1.0"]);
+  });
+
   it("un testo riscritto al suo posto", () => {
     const testo = (words: string): string => `<text x="1" y="2" fill="#000000" font-size="16"><tspan x="1" dy="0">${words}</tspan></text>`;
     expect(nelLivello(["@1.0"], testo("uno") + B, testo("due") + B)).toEqual(["@1.0"]);

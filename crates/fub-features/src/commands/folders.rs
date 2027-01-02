@@ -178,14 +178,14 @@ fn move_folder(
         // al posto nuovo, e tornare indietro adesso vorrebbe dire rifare la
         // stessa riscrittura che è appena fallita. Si va avanti e lo si dice.
         if renamed_anyway(host, doc, &target, free) {
-            warnings.push(Failure::of(doc.clone(), error));
+            warnings.push(Failure::of(doc.clone(), links_left(host, error)));
             moved.push((doc.clone(), target));
             continue;
         }
         let mut stuck = Vec::new();
         for (back, there) in moved.iter().rev() {
             if let Err(failure) = host.rename_document(there, back) {
-                stuck.push(format!("«{there}» ({failure})"));
+                stuck.push((there.to_string(), failure));
             }
         }
         if stuck.is_empty() {
@@ -195,17 +195,10 @@ fn move_folder(
             remove_folders(host, created);
             return Err(error);
         }
-        return Err(PluginError::Conflict(Text::message(
-            E_FOLDER_ROLLBACK,
-            vec![
-                Arg::text(A_FOLDER, from),
-                Arg::text(A_REASON, error.to_string()),
-                Arg::text(A_FAILED, stuck.join("; ")),
-            ],
-        )));
+        return Err(left_halfway(host, from, &error, &stuck));
     }
 
-    warnings.extend(super::relink::rewrite_property_links(host, &found, &moved));
+    warnings.extend(super::relink::rewrite_property_links(host, &found, &moved).failures);
 
     let mut origin = vec![from.to_string()];
     origin.extend(tree.folders.iter().cloned());
@@ -216,17 +209,63 @@ fn move_folder(
     })
 }
 
+/// Riporta la cartella dalla tappa intermedia al nome che aveva, e dà l'errore
+/// da mostrare: il motivo `error`, o, se nemmeno il ritorno riesce, dov'è
+/// rimasta.
+fn back_from_hop(
+    host: &mut dyn HostApi,
+    hop: &str,
+    folder: &str,
+    error: PluginError,
+) -> PluginError {
+    let back = match folder_tree(host, hop) {
+        // Lo spostamento fallito non ha lasciato niente nella tappa.
+        Ok(None) => return error,
+        Ok(Some(tree)) => move_folder(host, hop, folder, &tree).map(|_| ()),
+        Err(failure) => Err(failure),
+    };
+    match back {
+        Ok(()) => error,
+        Err(failure) => left_halfway(host, folder, &error, &[(hop.to_string(), failure)]),
+    }
+}
+
+/// Una cartella ferma a metà: perché si è fermata, e che cosa non è tornato
+/// indietro, ognuno col suo perché.
+fn left_halfway(
+    host: &dyn HostApi,
+    folder: &str,
+    error: &PluginError,
+    stuck: &[(String, PluginError)],
+) -> PluginError {
+    let catalogs = catalog();
+    let said = |error| crate::refusal::reason(error, &catalogs, host);
+    let stuck: Vec<_> = stuck
+        .iter()
+        .map(|(name, error)| format!("«{name}» ({})", said(error)))
+        .collect();
+    PluginError::Conflict(Text::message(
+        E_FOLDER_ROLLBACK,
+        vec![
+            Arg::text(A_FOLDER, folder),
+            Arg::text(A_REASON, said(error)),
+            Arg::text(A_FAILED, stuck.join("; ")),
+        ],
+    ))
+}
+
 /// I perché da mostrare dopo uno spostamento o un cestinamento riuscito: i
 /// link rimasti vecchi e le cartelle rimaste piene.
-fn folder_leftovers(warnings: &[Failure], kept: &[String]) -> String {
+fn folder_leftovers(host: &dyn HostApi, warnings: &[Failure], kept: &[String]) -> String {
     let mut parts = Vec::new();
     if !warnings.is_empty() {
-        parts.push(why(warnings));
+        parts.push(why(host, warnings));
     }
+    let (catalogs, locale) = (catalog(), host.user_locale());
+    let strings = Strings::new(&catalogs, "it", &locale);
     parts.extend(
-        kept.iter().map(|folder| {
-            format!("«{folder}» (contiene file che il vault non mostra, ed è rimasta)")
-        }),
+        kept.iter()
+            .map(|folder| strings.render(&one(E_FOLDER_KEPT, A_FOLDER, folder))),
     );
     parts.join("; ")
 }
@@ -280,15 +319,15 @@ pub(super) fn folder_rename(
     // è la stessa cartella, e si passa da una tappa intermedia.
     let only_case =
         fub_abi::rules::path::resolution_key(&to) == fub_abi::rules::path::resolution_key(&folder);
-    if !only_case {
-        let taken = match folder_tree(host, &to)? {
-            Some(there) => !there.entries.is_empty(),
-            // Non una cartella: forse un file con quel nome.
-            None => archive_revision(host, &DocId::new(&*to))?.is_some(),
-        };
-        if taken {
-            return Err(PluginError::AlreadyExists(to.into()));
-        }
+    let taken = match folder_tree(host, &to)? {
+        // Anche a parità di maiuscole: su un disco che le distingue è un'altra
+        // cartella, e le sue voci non si mescolano.
+        Some(there) => !there.entries.is_empty(),
+        // Non una cartella: forse un file con quel nome.
+        None => !only_case && archive_revision(host, &DocId::new(&*to))?.is_some(),
+    };
+    if taken {
+        return Err(PluginError::AlreadyExists(to.into()));
     }
 
     if mode.is_dry_run() {
@@ -330,7 +369,12 @@ pub(super) fn folder_rename(
         let first = move_folder(host, &folder, &hop, &tree)?;
         let hopped =
             folder_tree(host, &hop)?.ok_or_else(|| PluginError::NotFound(hop.clone().into()))?;
-        let mut second = move_folder(host, &hop, &to, &hopped)?;
+        // La tappa ha un nome che nessuno ha chiesto: se da lì non si arriva,
+        // la cartella torna a chiamarsi com'era.
+        let mut second = match move_folder(host, &hop, &to, &hopped) {
+            Ok(second) => second,
+            Err(error) => return Err(back_from_hop(host, &hop, &folder, error)),
+        };
         second.warnings.extend(first.warnings);
         second.kept.extend(first.kept);
         second
@@ -338,7 +382,7 @@ pub(super) fn folder_rename(
         move_folder(host, &folder, &to, &tree)?
     };
 
-    let leftovers = folder_leftovers(&done.warnings, &done.kept);
+    let leftovers = folder_leftovers(host, &done.warnings, &done.kept);
     let notify = if leftovers.is_empty() {
         folder_text(D_FOLDER_RENAME, &folder, Some(&to), done.count, None)
     } else {
@@ -391,20 +435,13 @@ pub(super) fn folder_trash(
                 let mut stuck = Vec::new();
                 for (entry, original) in trashed.iter().rev() {
                     if let Err(failure) = host.restore_document(entry, Some(original.clone())) {
-                        stuck.push(format!("«{original}» ({failure})"));
+                        stuck.push((original.to_string(), failure));
                     }
                 }
                 if stuck.is_empty() {
                     return Err(error);
                 }
-                return Err(PluginError::Conflict(Text::message(
-                    E_FOLDER_ROLLBACK,
-                    vec![
-                        Arg::text(A_FOLDER, &*folder),
-                        Arg::text(A_REASON, error.to_string()),
-                        Arg::text(A_FAILED, stuck.join("; ")),
-                    ],
-                )));
+                return Err(left_halfway(host, &folder, &error, &stuck));
             }
         }
     }
@@ -421,7 +458,7 @@ pub(super) fn folder_trash(
             &folder,
             None,
             count,
-            Some(folder_leftovers(&[], &kept)),
+            Some(folder_leftovers(host, &[], &kept)),
         )
     };
     let steps = trashed
@@ -445,4 +482,51 @@ pub(super) fn folder_trash(
         label: folder_text(U_FOLDER_TRASH, &folder, None, count, None),
         steps,
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::refusal::tests::{plain, speaking};
+
+    /// Una cartella che non torna al suo posto: il motivo e ciò che è rimasto
+    /// si leggono, e non sono la forma tecnica dell'errore.
+    #[test]
+    fn a_folder_left_halfway_says_why_in_words() {
+        for (language, reason, stuck) in [
+            (
+                "it",
+                "(non c'è il permesso",
+                "«Tappa» (Fub qui non può farlo",
+            ),
+            (
+                "en",
+                "(there is no permission",
+                "«Tappa» (Fub cannot do it here",
+            ),
+        ] {
+            let mut host = speaking(language)
+                .with_document("Tappa/a.md", "uno")
+                .with_document("Progetti/a.md", "due");
+            let denied = PluginError::PermissionDenied("Progetti/a.md".into());
+            let error = back_from_hop(&mut host, "Tappa", "Progetti", denied);
+            assert!(matches!(error, PluginError::Conflict(_)), "{error:?}");
+            let text = plain(&host, &catalog(), error.message());
+            assert!(text.contains(reason), "{text}");
+            assert!(text.contains(stuck), "{text}");
+        }
+    }
+
+    /// Una cartella rimasta perché non è vuota lo dice nella lingua giusta.
+    #[test]
+    fn a_folder_that_stays_says_why_in_words() {
+        for (language, expected) in [
+            ("it", "«Foto» (contiene file che il vault non mostra"),
+            ("en", "“Foto” (it holds files the vault does not show"),
+        ] {
+            let host = speaking(language);
+            let text = folder_leftovers(&host, &[], &["Foto".to_string()]);
+            assert!(text.starts_with(expected), "{text}");
+        }
+    }
 }

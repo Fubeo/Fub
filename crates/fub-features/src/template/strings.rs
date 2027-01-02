@@ -29,12 +29,17 @@ pub(super) fn catalog_it() -> StringCatalog {
         .with(E_AT_NOT_OFFSET, "`at` è una posizione in byte: {value} non lo è.")
         .with(E_MULTI_SELECTION, "L'estrazione accetta una selezione sola: lascia un unico intervallo.")
         .with(E_STALE_SELECTION, "La selezione in {doc} è cambiata: ripubblica il contesto e riprova.")
-        .with(E_ASSET_MOVE, "«{doc}» contiene un allegato relativo: tieni la stessa cartella o correggi il path prima di spostarlo.")
+        .with(E_ASSET_MOVE, "«{doc}» contiene un collegamento che vale solo dalla sua cartella: scegli la stessa cartella, o riscrivi il collegamento prima di spostare il testo.")
         .with(E_REFERENCED_SOURCE, "«{doc}» ha riferimenti entranti: conserva la sorgente (`trash: false`) o aggiorna i link prima dell'unione.")
+        .with(E_RELINK_FORM, "Un collegamento nelle proprietà di «{doc}» è scritto in una forma che Fub non riscrive: riscrivilo dalla nota, o unisci conservando le sorgenti (`trash: false`).")
+        .with(E_RELINK_UNREACHABLE, "Il nome di «{doc}» non si lascia scrivere in una proprietà in modo che porti a lei: rinominala, o unisci conservando le sorgenti (`trash: false`).")
+        .with(E_RELINK_UNWRITABLE, "Il nome di «{doc}» ha caratteri che in una proprietà cambierebbero il collegamento: rinominala, o unisci conservando le sorgenti (`trash: false`).")
+        .with(E_RELINK_INDEX, "L'indice ha dato una risposta inattesa ({kind}) sui collegamenti delle proprietà. Riprova; se succede ancora, ricostruisci l'indice.")
         .with(E_EXTRACT_CLEANUP, "Estrazione non riuscita ({reason}): «{doc}» è rimasta perché la compensazione non è riuscita ({cleanup}). Risolvila prima di riprovare.")
         .with(E_SOURCE_CHANGED, "«{doc}» è cambiata durante l'unione: riprova dalla versione corrente.")
         .with(E_SOURCE_COPIED, "«{doc}» è cambiata dopo la copia: la sorgente è stata conservata.")
-        .with(E_BAD_FRONTMATTER, "Le proprietà del modello non si leggono: {reason}")
+        .with(E_BAD_FRONTMATTER, "Le proprietà del modello non si leggono: controllale intorno alla riga {line}.")
+        .with(E_FRONTMATTER_TOO_NESTED, "Le proprietà del modello sono troppo annidate e non si leggono: togli un po' di parentesi quadre e graffe.")
         .with(E_BAD_FRONTMATTER_MAP, "Le proprietà del modello devono essere coppie chiave: valore.")
         .with(E_BAD_ZONE, "Fuso orario «{zone}» non riconosciuto: scegli un nome IANA valido.")
         .with(E_BAD_INSTANT, "L'istante dell'orologio non è rappresentabile nel fuso orario.")
@@ -43,6 +48,7 @@ pub(super) fn catalog_it() -> StringCatalog {
         .with(U_FROM, "Annulla: crea {doc} da un modello")
         .with(P_DAILY, "Nota del {date}")
         .with(D_DAILY, "Creata la nota del {date}")
+        .with(D_DAILY_NO_TPL, "Creata la nota del {date}, vuota: il modello «{template}» non c'è")
         .with(U_DAILY, "Annulla: nota del {date}")
         .with(D_DAILY_OPEN, "Aperta la nota del {date}")
         .with(P_UNIQUE, "Crea «{doc}»")
@@ -62,6 +68,7 @@ pub(super) fn catalog_it() -> StringCatalog {
         .with(P_MERGE, "Unisci {count} note in «{doc}»")
         .with(D_MERGE, "Unite {count} note in «{doc}»")
         .with(D_MERGE_PARTIAL, "Unite {count} note in «{doc}» · Non unite: {failed}")
+        .with(D_MERGE_ALREADY, "Unite {count} note in «{doc}» · Proprietà rimaste com'erano, perché le note unite avevano altri valori: {keys}")
         .with(U_MERGE, "Annulla: unite {count} note in «{doc}»")
         .with("note.from_template.title", "Nuova nota da un modello")
         .with(
@@ -136,6 +143,7 @@ pub(super) fn catalog_it() -> StringCatalog {
         .with("note.unique.name.title", "Nome")
         .with("note.unique.name.desc", "Nome della nota, anche dentro una cartella (Progetti/Idea). Se lo lasci vuoto: «Senza titolo».")
         .with(N_UNTITLED, "Senza titolo")
+        .with(N_RANDOM, "Nota")
         .with("note.unique.random.title", "Nome casuale")
         .with(
             "note.unique.random.desc",
@@ -228,7 +236,7 @@ pub(super) fn catalog_it() -> StringCatalog {
             "Accoda o prepone note a una destinazione; le sorgenti vanno nel cestino solo a destinazione sicura.",
         )
         .with("note.merge.from.title", "Note da unire")
-        .with("note.merge.from.desc", "Gli id delle note da unire nella destinazione.")
+        .with("note.merge.from.desc", "Le note da unire nella destinazione, una o più.")
         .with("note.merge.into.title", "Destinazione")
         .with(
             "note.merge.into.desc",
@@ -272,6 +280,10 @@ pub(super) fn catalog_it() -> StringCatalog {
         .with(
             E_BAD_DAILY_FORMAT,
             "Il nome della giornaliera «{value}» non è un percorso valido: controlla «Nome della giornaliera» nelle impostazioni.",
+        )
+        .with(
+            E_BAD_NAME,
+            "«{value}» non può essere il nome di una nota: ha caratteri non ammessi, un punto ai bordi o un nome riservato.",
         )
         .with(S_DATE_FORMAT, "Formato di data/ora")
         .with(
@@ -322,12 +334,17 @@ pub(super) fn catalog_en() -> StringCatalog {
         .with(E_AT_NOT_OFFSET, "`at` is a byte position: {value} is not one.")
         .with(E_MULTI_SELECTION, "Extraction accepts one selection: keep a single range selected.")
         .with(E_STALE_SELECTION, "The selection in {doc} changed: publish the editor context again and retry.")
-        .with(E_ASSET_MOVE, "«{doc}» has a relative embedded asset: keep the same folder or fix its path before moving it.")
+        .with(E_ASSET_MOVE, "“{doc}” has a link that works only from its own folder: choose the same folder, or rewrite the link before moving the text.")
         .with(E_REFERENCED_SOURCE, "«{doc}» has incoming references: keep the source (`trash: false`) or update its links before merging.")
+        .with(E_RELINK_FORM, "A link in the properties of “{doc}” is written in a form Fub does not rewrite: rewrite it from the note, or merge keeping the sources (`trash: false`).")
+        .with(E_RELINK_UNREACHABLE, "The name of “{doc}” cannot be written in a property so that it leads there: rename it, or merge keeping the sources (`trash: false`).")
+        .with(E_RELINK_UNWRITABLE, "The name of “{doc}” has characters that would change the link in a property: rename it, or merge keeping the sources (`trash: false`).")
+        .with(E_RELINK_INDEX, "The index gave an unexpected answer ({kind}) about the links in properties. Try again; if it happens again, rebuild the index.")
         .with(E_EXTRACT_CLEANUP, "Extraction failed ({reason}): «{doc}» was preserved because cleanup failed ({cleanup}). Resolve it before retrying.")
         .with(E_SOURCE_CHANGED, "«{doc}» changed during merge: retry from its current version.")
         .with(E_SOURCE_COPIED, "«{doc}» changed after copying: the source was kept.")
-        .with(E_BAD_FRONTMATTER, "Invalid template frontmatter: {reason}")
+        .with(E_BAD_FRONTMATTER, "The properties of the template cannot be read: check them around line {line}.")
+        .with(E_FRONTMATTER_TOO_NESTED, "The properties of the template are nested too deeply to be read: remove some square and curly brackets.")
         .with(E_BAD_FRONTMATTER_MAP, "Template frontmatter must be a mapping.")
         .with(E_BAD_ZONE, "Unknown time zone «{zone}»: choose a valid IANA name.")
         .with(E_BAD_INSTANT, "The clock instant cannot be represented in this time zone.")
@@ -336,6 +353,7 @@ pub(super) fn catalog_en() -> StringCatalog {
         .with(U_FROM, "Undo: create {doc} from template")
         .with(P_DAILY, "Note for {date}")
         .with(D_DAILY, "Created the note for {date}")
+        .with(D_DAILY_NO_TPL, "Created the note for {date}, empty: the template «{template}» is missing")
         .with(U_DAILY, "Undo: note for {date}")
         .with(D_DAILY_OPEN, "Opened the note for {date}")
         .with(P_UNIQUE, "Create «{doc}»")
@@ -355,6 +373,7 @@ pub(super) fn catalog_en() -> StringCatalog {
         .with(P_MERGE, "Merge {count} notes into «{doc}»")
         .with(D_MERGE, "Merged {count} notes into «{doc}»")
         .with(D_MERGE_PARTIAL, "Merged {count} notes into «{doc}» · Not merged: {failed}")
+        .with(D_MERGE_ALREADY, "Merged {count} notes into «{doc}» · Properties left as they were, because the merged notes had other values: {keys}")
         .with(U_MERGE, "Undo: merged {count} notes into «{doc}»")
         .with("note.from_template.title", "New note from template")
         .with(
@@ -429,6 +448,7 @@ pub(super) fn catalog_en() -> StringCatalog {
         .with("note.unique.name.title", "Name")
         .with("note.unique.name.desc", "Name of the note, also inside a folder (Projects/Idea). If you leave it empty: “Untitled”.")
         .with(N_UNTITLED, "Untitled")
+        .with(N_RANDOM, "Note")
         .with("note.unique.random.title", "Random name")
         .with(
             "note.unique.random.desc",
@@ -518,7 +538,7 @@ pub(super) fn catalog_en() -> StringCatalog {
             "Appends or prepends notes into a destination; sources go to trash only when the destination is safe.",
         )
         .with("note.merge.from.title", "Notes to merge")
-        .with("note.merge.from.desc", "The ids of the notes to merge into the destination.")
+        .with("note.merge.from.desc", "The notes to merge into the destination, one or more.")
         .with("note.merge.into.title", "Destination")
         .with(
             "note.merge.into.desc",
@@ -562,6 +582,10 @@ pub(super) fn catalog_en() -> StringCatalog {
         .with(
             E_BAD_DAILY_FORMAT,
             "The daily note name {value} is not a valid path: check “Daily note name” in the settings.",
+        )
+        .with(
+            E_BAD_NAME,
+            "“{value}” cannot be a note name: it has characters that are not allowed, a dot at an edge, or a reserved name.",
         )
         .with(S_DATE_FORMAT, "Date/time format")
         .with(

@@ -271,7 +271,7 @@ fn a_huge_grid_after_is_bounded_like_the_docx_readers() {
 }
 
 /// A `size` × `size` PNG, transparent but for an opaque disc in the middle.
-fn disc_png(size: u32) -> Vec<u8> {
+pub(super) fn disc_png(size: u32) -> Vec<u8> {
     let c = size as f32 / 2.0;
     let img = image::RgbaImage::from_fn(size, size, |x, y| {
         let (dx, dy) = (x as f32 + 0.5 - c, y as f32 + 0.5 - c);
@@ -485,7 +485,7 @@ fn cold_and_warm_caches_give_the_same_outlines() {
 
 /// A PNG whose header says `side` × `side` RGBA and whose body is missing: it has transparency
 /// to look at, costs its pixels, and then fails to decode.
-fn truncated_png(side: u32) -> Vec<u8> {
+pub(super) fn truncated_png(side: u32) -> Vec<u8> {
     fn crc(data: &[u8]) -> u32 {
         let mut c = !0u32;
         for b in data {

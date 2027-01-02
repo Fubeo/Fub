@@ -56,6 +56,14 @@ impl<'a> Parser<'a> {
         self.parse_binary(1)
     }
 
+    pub(super) fn expect_eof(&mut self) -> Result<(), String> {
+        self.skip_ws();
+        if self.pos < self.bytes.len() {
+            return Err("testo inatteso dopo l'espressione".to_string());
+        }
+        Ok(())
+    }
+
     /// Gli operatori binari per precedenza, dal più debole: una catena a
     /// sinistra di operandi legati da operatori di precedenza almeno `min`.
     /// Una funzione sola per tutte le precedenze, e non una per livello:
@@ -167,7 +175,7 @@ impl<'a> Parser<'a> {
         if let Some(text) = self.parse_string()? {
             return Ok(FormulaAst::Text(text));
         }
-        if let Some(number) = self.parse_number() {
+        if let Some(number) = self.parse_number()? {
             return Ok(FormulaAst::Number(number));
         }
         if self.eat_keyword("true") {
@@ -250,10 +258,12 @@ impl<'a> Parser<'a> {
     fn parse_ident(&mut self) -> Result<String, String> {
         self.skip_ws();
         let start = self.pos;
-        while self.pos < self.bytes.len()
-            && (self.bytes[self.pos].is_ascii_alphanumeric() || self.bytes[self.pos] == b'_')
-        {
-            self.pos += 1;
+        for ch in self.source[start..].chars() {
+            if is_ident_char(ch) {
+                self.pos += ch.len_utf8();
+            } else {
+                break;
+            }
         }
         if start == self.pos {
             return Err("identificatore atteso".to_string());
@@ -302,7 +312,7 @@ impl<'a> Parser<'a> {
         Err("stringa non chiusa".to_string())
     }
 
-    fn parse_number(&mut self) -> Option<f64> {
+    fn parse_number(&mut self) -> Result<Option<f64>, String> {
         self.skip_ws();
         let start = self.pos;
         let mut seen_digit = false;
@@ -322,16 +332,36 @@ impl<'a> Parser<'a> {
         }
         if !seen_digit {
             self.pos = start;
-            return None;
+            return Ok(None);
+        }
+        // Esponente scientifico (`1e3`, `1.5E-2`). Senza cifre non è un
+        // esponente: `1email` resta il nome di una proprietà.
+        if matches!(self.bytes.get(self.pos), Some(b'e' | b'E')) {
+            let mut end = self.pos + 1;
+            if matches!(self.bytes.get(end), Some(b'+' | b'-')) {
+                end += 1;
+            }
+            let digits = end;
+            while self.bytes.get(end).is_some_and(u8::is_ascii_digit) {
+                end += 1;
+            }
+            if end > digits {
+                self.pos = end;
+            }
         }
         // Non consumare un identificatore che inizia con cifre (`123abc`).
-        if self.pos < self.bytes.len()
-            && (self.bytes[self.pos].is_ascii_alphabetic() || self.bytes[self.pos] == b'_')
+        if self.source[self.pos..]
+            .chars()
+            .next()
+            .is_some_and(is_ident_char)
         {
             self.pos = start;
-            return None;
+            return Ok(None);
         }
-        self.source[start..self.pos].parse::<f64>().ok()
+        let value = self.source[start..self.pos]
+            .parse::<f64>()
+            .map_err(|_| "numero non valido".to_string())?;
+        Ok(Some(value))
     }
 
     fn eat_keyword(&mut self, word: &str) -> bool {
@@ -341,50 +371,29 @@ impl<'a> Parser<'a> {
             return false;
         }
         // Confine di parola: `truex` non è `true`.
-        if let Some(&b) = self.bytes.get(end) {
-            if b.is_ascii_alphanumeric() || b == b'_' {
-                return false;
-            }
+        if self.source[end..].chars().next().is_some_and(is_ident_char) {
+            return false;
         }
         self.pos = end;
         true
     }
 
-    fn eat(&mut self, pat: impl EatPattern) -> bool {
-        pat.eat(self)
+    /// Un simbolo ASCII, senza saltare spazi.
+    fn eat(&mut self, symbol: char) -> bool {
+        let found = self.bytes.get(self.pos) == Some(&(symbol as u8));
+        self.pos += usize::from(found);
+        found
     }
 }
 
-trait EatPattern {
-    fn eat(self, parser: &mut Parser<'_>) -> bool;
-}
-
-impl EatPattern for char {
-    fn eat(self, parser: &mut Parser<'_>) -> bool {
-        if parser.bytes.get(parser.pos) == Some(&(self as u8)) {
-            parser.pos += 1;
-            true
-        } else {
-            false
-        }
-    }
-}
-
-impl EatPattern for &str {
-    fn eat(self, parser: &mut Parser<'_>) -> bool {
-        if parser.source.get(parser.pos..parser.pos + self.len()) == Some(self) {
-            parser.pos += self.len();
-            true
-        } else {
-            false
-        }
-    }
+/// Una lettera di qualsiasi lingua, una cifra o `_`. Gli accenti staccati
+/// (U+0300–U+036F) contano: su macOS `città` può arrivare scomposto.
+fn is_ident_char(ch: char) -> bool {
+    ch.is_alphanumeric() || ch == '_' || ('\u{300}'..='\u{36f}').contains(&ch)
 }
 
 fn is_bare_name(ident: &str) -> bool {
     !ident.is_empty()
-        && ident
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b == b'_')
+        && ident.chars().all(is_ident_char)
         && !matches!(ident, "true" | "false" | "empty")
 }

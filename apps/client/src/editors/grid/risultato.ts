@@ -25,12 +25,12 @@ import risultati from "./risultati.generated.json";
 import { openDialog } from "../../kit/dialog";
 import { resolvedLanguage } from "../../i18n/strings";
 import { writeClipboardText } from "../../platform/clipboard";
-import { openLifetime, type Lifetime } from "../../ui/lifetime";
+import type { Lifetime } from "../../ui/lifetime";
 import { readResult } from "./dialogs/result";
 import { t as dialogT } from "./dialogs/strings";
 import type { GridRun } from "./engine";
-import { motivo } from "./motivi";
-import { fogliStrings, hasFogliKey, t, type FogliKey } from "./palette/strings";
+import { perche } from "./motivi";
+import { fogliStrings, hasFogliKey, t } from "./palette/strings";
 
 /// Ciò che la finestra chiede al motore della griglia.
 export interface ResultEngine {
@@ -258,8 +258,7 @@ export function openResult(request: ResultRequest): ResultWindow {
   current?.window.close();
   const { engine, motore, params } = request;
   const refs = engine.selectionRefs();
-  const life = openLifetime();
-  request.lifetime.add(() => life.close());
+  const life = request.lifetime.child();
 
   const body = document.createElement("div");
   body.className = "grid-dialog grid-result";
@@ -326,7 +325,7 @@ export function openResult(request: ResultRequest): ResultWindow {
     const error = document.createElement("p");
     error.className = "grid-dialog-error";
     error.setAttribute("role", "alert");
-    const reason = motivo(run.error);
+    const reason = perche(run);
     error.textContent = reason ? t("fogli.result.refused", { reason }) : t("fogli.result.failed");
     area.replaceChildren(error);
     show({ copy: false, retry: true });
@@ -467,17 +466,3 @@ export function openResult(request: ResultRequest): ResultWindow {
   current = { motore, window };
   return window;
 }
-
-/// Le chiavi di testo che la finestra usa da sé, per il presidio.
-export const RESULT_KEYS: readonly FogliKey[] = [
-  "fogli.result.copy",
-  "fogli.result.copied",
-  "fogli.result.copy_failed",
-  "fogli.result.retry",
-  "fogli.result.loading",
-  "fogli.result.failed",
-  "fogli.result.refused",
-  "fogli.result.empty",
-  "fogli.result.go",
-  "fogli.result.sheet_missing",
-];

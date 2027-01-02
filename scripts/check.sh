@@ -153,6 +153,7 @@ rust_guards() {
   run "profilo dev deciso" node .github/scripts/check-dev-profile.mjs
   run "file di prova compilati" bash -c 'node .github/scripts/check-test-binari.mjs --self-test && node .github/scripts/check-test-binari.mjs'
   run "test Rust che leggono il client" bash -c 'node .github/scripts/prove-del-client.mjs --self-test && node .github/scripts/prove-del-client.mjs > /dev/null'
+  run "test del client per posto" node .github/scripts/test-del-client-toccati.mjs --self-test
   run "SBOM = Cargo.lock" bash -c "node .github/scripts/sbom.mjs --self-test && node .github/scripts/sbom.mjs --out '$LOG_DIR/fub-sbom.spdx.json'"
 }
 
@@ -187,7 +188,7 @@ vendor_guards() {
 benches() {
   client_ready
   for b in "bench:verify" "bench:a11y -- --light=dark" "bench:a11y -- --light=light" "bench:motion" "bench:lampo" "bench:conformita" "bench:animazioni" "bench:fidelity" \
-           "bench:grid" "bench:cursore" "bench:large" \
+           "bench:grid" "bench:cursore" "bench:forma" "bench:large" \
            "bench:graph-scale -- --nodes 2000 --seed 6 --cycles 3" \
            "bench:graph-scale -- --nodes 10000 --seed 6 --cycles 1 --soak-windows 8" \
            "bench:graph-scale -- --nodes 10000 --seed 6 --cycles 1 --soak-windows 16"; do
@@ -279,6 +280,7 @@ if [ "$MODE" = rapido ]; then
   if [ "$(val github)" = 1 ]; then
     run "action pin a commit" node .github/scripts/check-actions-pinned.mjs
     run "baseline dal runner (autoprova)" node .github/scripts/baseline-dal-runner.mjs --self-test
+    run "pacchetti di sistema con lo specchio lento" node --test .github/scripts/pacchetti-di-sistema.test.mjs
     run "SBOM = Cargo.lock (autoprova)" node .github/scripts/sbom.mjs --self-test
     [ "$(val docs)" = 1 ] || run "ciclo locale = CI" bash -c 'node .github/scripts/check-locale-loop.mjs --self-test && node .github/scripts/check-locale-loop.mjs'
   fi
@@ -304,6 +306,7 @@ else
   vendor_guards
   run "cancello del rilascio (autoprova)" node .github/scripts/check-release-gate.mjs --self-test
   run "baseline dal runner (autoprova)" node .github/scripts/baseline-dal-runner.mjs --self-test
+  run "pacchetti di sistema con lo specchio lento" node --test .github/scripts/pacchetti-di-sistema.test.mjs
   if has_target wasm32-unknown-unknown; then
     run "il contratto attraversa il confine wasm" cargo build --manifest-path tools/varco-wasm/Cargo.toml --target wasm32-unknown-unknown
   else
@@ -347,6 +350,7 @@ else
   # varianti
   run "host senza draw (test)" tests -p fub-host --no-default-features --features notify-watcher,http-client,official-features,rich
   run "i disegni senza il motore (componenti, porte)" tests -p fub-host --no-default-features --features draw --test componenti --test drawing
+  run "il motore del disegno senza le famiglie" cargo check -p fub-disegno --no-default-features --locked
   run "fub-features con draw (test)" tests -p fub-features --features draw
   run "fub-features con engine-drawing (test)" tests -p fub-features --features engine-drawing
   run "fub-features con drawing-complete (test)" tests -p fub-features --features drawing-complete

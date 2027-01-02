@@ -38,7 +38,9 @@ import type { CraftPreviewAnswer } from "../../../../state/craft-previews";
 import type { Lifetime } from "../../../../ui/lifetime";
 import { formatTagOf } from "../../../../ui/format-kind";
 import { craftInfoText, fileName } from "../../../craft";
-import { snapshotPart, type CardContext, type CardMode, type CardRenderer, type CardSnapshot, type CardView } from "../contract";
+import { closeSnapshot } from "../../../canvas/card-cache";
+import type { CardContext, CardMode, CardRenderer, CardSnapshot, CardView } from "../contract";
+import { CardStill, rasterize, partWidth } from "./still";
 
 /// La riga del componente spento che il file richiede (`offRowFor` della
 /// mappa): l'id per aprirla in «Accendi…», il nome nella lingua del vault
@@ -83,9 +85,6 @@ export interface CraftCardPort {
 
 /// Il prefisso della parte in cache: l'anteprima intera.
 export const CRAFT_SNAPSHOT_PREFIX = "craft";
-
-/// Quante volte la larghezza della scheda può essere larga l'immagine ferma.
-const DENSITY = 2;
 
 /// Che cosa mostra la scheda, in `data-card-state`. `unreadable` è il nome
 /// che la tela conosce (T93): il doppio clic apre il file.
@@ -165,23 +164,19 @@ function mountCraftCard(port: CraftCardPort, host: HTMLElement, initial: CardMod
   let mode: CardMode = initial;
   /// Cresce a ogni domanda nuova, cambio di modo, cambio del file e `destroy`.
   let generation = 0;
-  /// La parte dipinta ora nel `<canvas>` della scheda, se c'è.
-  let painted: string | null = null;
-  /// La proporzione dell'anteprima mostrata; `null` se non se ne vede una.
-  let aspect: number | null = null;
+  const still = new CardStill(context, {
+    prefix: CRAFT_SNAPSHOT_PREFIX,
+    get label() {
+      return t("craft.figure.alt", { name });
+    },
+    show: (canvas) => show("picture", () => [canvas, actions(true, null)]),
+  });
   /// Il componente serviva l'ultima volta che la scheda si è disegnata.
   let served = port.served();
   /// Ciò che il disegno di adesso accende (gli ascolti dei pulsanti): il
   /// disegno dopo lo spegne.
   let drawn = new AbortController();
   lifetime.add(() => drawn.abort());
-
-  const seeAspect = (next: number | null): void => {
-    const value = next !== null && Number.isFinite(next) && next > 0 ? next : null;
-    if (value === aspect) return;
-    aspect = value;
-    if (!lifetime.closed) context.contentShown?.();
-  };
 
   /// Disegna lo stato `state`: prima spegne gli ascolti del disegno di prima,
   /// poi `build` fa i figli, che ascoltano col disegno nuovo.
@@ -190,8 +185,8 @@ function mountCraftCard(port: CraftCardPort, host: HTMLElement, initial: CardMod
     drawn = new AbortController();
     const children = build();
     if (state !== "picture") {
-      painted = null;
-      seeAspect(null);
+      still.forget();
+      still.seeAspect(null);
     }
     root.dataset.cardState = state;
     root.replaceChildren(...children);
@@ -313,32 +308,6 @@ function mountCraftCard(port: CraftCardPort, host: HTMLElement, initial: CardMod
     fileCard("unreadable", kindText(path), t("craft.failed", { reason }));
   };
 
-  const part = (): string => snapshotPart(CRAFT_SNAPSHOT_PREFIX, context.size().width * DENSITY);
-
-  const paint = (key: string, snapshot: CardSnapshot): boolean => {
-    const canvas = document.createElement("canvas");
-    canvas.className = "canvas-card-picture";
-    canvas.width = snapshot.bitmap.width;
-    canvas.height = snapshot.bitmap.height;
-    const drawing = canvas.getContext("2d");
-    if (!drawing) return false;
-    drawing.drawImage(snapshot.bitmap, 0, 0);
-    canvas.setAttribute("role", "img");
-    canvas.setAttribute("aria-label", t("craft.figure.alt", { name }));
-    show("picture", () => [canvas, actions(true, null)]);
-    painted = key;
-    seeAspect(snapshot.aspect ?? snapshot.bitmap.width / snapshot.bitmap.height);
-    return true;
-  };
-
-  /// L'immagine in cache per la misura di adesso, se c'è e si dipinge.
-  const fromCache = (): boolean => {
-    const key = part();
-    if (painted === key) return true;
-    const cached = context.snapshots.get(path, key);
-    return cached !== undefined && paint(key, cached);
-  };
-
   const load = async (): Promise<void> => {
     const mine = ++generation;
     const current = (): boolean => mine === generation && !lifetime.closed;
@@ -347,9 +316,9 @@ function mountCraftCard(port: CraftCardPort, host: HTMLElement, initial: CardMod
       off();
       return;
     }
-    if (fromCache()) return;
-    if (painted === null) show("loading", () => [element("span", "canvas-card-loading", t("canvas.card.loading"))]);
-    const key = part();
+    if (still.fromCache()) return;
+    if (still.painted === null) show("loading", () => [element("span", "canvas-card-loading", t("canvas.card.loading"))]);
+    const key = still.part();
 
     let answer: CraftPreviewAnswer | null;
     try {
@@ -382,10 +351,13 @@ function mountCraftCard(port: CraftCardPort, host: HTMLElement, initial: CardMod
       return;
     }
     const blob = imageBlob(image);
+    if (blob === null) {
+      unreadable(t("canvas.card.unreadable", { name }));
+      return;
+    }
     let snapshot: CardSnapshot;
     try {
-      if (blob === null) throw new Error(`craft preview of ${path} is not base64`);
-      snapshot = await rasterize(blob, image, widthOf(key));
+      snapshot = await previewSnapshot(blob, image, partWidth(key));
     } catch (error) {
       if (current()) unreadable(errorText(error));
       return;
@@ -394,14 +366,13 @@ function mountCraftCard(port: CraftCardPort, host: HTMLElement, initial: CardMod
       closeSnapshot(snapshot);
       return;
     }
-    // Prima si dipinge, poi si dà alla cache: un'immagine più grande del suo
-    // tetto la cache la chiude subito, e la scheda l'ha già copiata.
-    if (!paint(key, snapshot)) {
-      closeSnapshot(snapshot);
+    if (!still.keep(key, snapshot)) {
       unreadable(t("canvas.card.unreadable", { name }));
       return;
     }
-    context.snapshots.put(path, key, snapshot);
+    // La scheda ha cambiato misura durante la prima richiesta: `resize` non
+    // aveva ancora un'immagine da rifare.
+    if (still.painted !== still.part()) void load();
   };
 
   const enterMode = (next: CardMode): void => {
@@ -413,7 +384,7 @@ function mountCraftCard(port: CraftCardPort, host: HTMLElement, initial: CardMod
     generation++;
     if (root.dataset.cardState === "missing") return;
     served = port.served();
-    if (served && (painted !== null || fromCache())) return;
+    if (served && (still.painted !== null || still.fromCache())) return;
     placeholder();
   };
 
@@ -428,7 +399,7 @@ function mountCraftCard(port: CraftCardPort, host: HTMLElement, initial: CardMod
   lifetime.add(
     port.watch(path, () => {
       context.snapshots.forget(path);
-      painted = null;
+      still.forget();
       if (mode === "live") {
         void load();
       } else {
@@ -441,7 +412,7 @@ function mountCraftCard(port: CraftCardPort, host: HTMLElement, initial: CardMod
   // cambia: si richiede. Un'immagine già dipinta resta finché il file non
   // cambia (lo dice `watch`).
   port.watchPreviews(lifetime, (doc) => {
-    if (lifetime.closed || mode !== "live" || painted !== null) return;
+    if (lifetime.closed || mode !== "live" || still.painted !== null) return;
     if (doc === "" || doc === path) void load();
   });
   // Il componente acceso o spento con la scheda viva: la scheda si rifà.
@@ -466,11 +437,11 @@ function mountCraftCard(port: CraftCardPort, host: HTMLElement, initial: CardMod
       enterMode(next);
     },
     resize: () => {
-      if (lifetime.closed || painted === null) return;
+      if (lifetime.closed || still.painted === null) return;
       if (mode === "live") {
-        if (painted !== part()) void load();
+        if (still.painted !== still.part()) void load();
       } else {
-        fromCache();
+        still.fromCache();
       }
     },
     // Invio fa entrare nella scheda: la tela salta i contenuti di una scheda
@@ -478,56 +449,19 @@ function mountCraftCard(port: CraftCardPort, host: HTMLElement, initial: CardMod
     // con Tab. C'è da entrare solo con la barra dei pulsanti in vista (non
     // durante il caricamento, col segnaposto o col file mancante).
     enter: () => !lifetime.closed && mode === "live" && root.querySelector(".canvas-card-craft-actions") !== null,
-    contentAspect: () => (lifetime.closed ? null : aspect),
+    contentAspect: () => (lifetime.closed ? null : still.aspect),
     destroy: () => lifetime.close(),
   };
 }
 
-/// La larghezza della parte: `craft@640` → 640.
-function widthOf(part: string): number {
-  return Number(part.slice(part.lastIndexOf("@") + 1));
-}
-
-/// L'immagine ferma dell'anteprima, larga al più `target`, con una sola
-/// decodifica. Le misure le dice l'anteprima.
-async function rasterize(blob: Blob, image: CraftPreviewImage, target: number): Promise<CardSnapshot> {
-  const create = (globalThis as { createImageBitmap?: typeof createImageBitmap }).createImageBitmap;
-  const aspect = image.width > 0 && image.height > 0 ? image.width / image.height : undefined;
-  const withAspect = (snapshot: CardSnapshot): CardSnapshot => (aspect === undefined ? snapshot : { ...snapshot, aspect });
-  if (typeof create === "function") {
-    const bitmap = image.width > target ? await create(blob, { resizeWidth: target, resizeQuality: "high" }) : await create(blob);
-    return withAspect({ bitmap, bytes: bitmap.width * bitmap.height * 4 });
-  }
-  // Senza `createImageBitmap`: un `<img>` mai messo nel DOM, poi un canvas.
-  const url = URL.createObjectURL(blob);
+/// L'immagine ferma dell'anteprima, larga al più `target`. Le misure le dice
+/// l'anteprima.
+async function previewSnapshot(blob: Blob, image: CraftPreviewImage, target: number): Promise<CardSnapshot> {
+  let url: string | null = null;
   try {
-    const picture = document.createElement("img");
-    picture.decoding = "async";
-    picture.src = url;
-    await picture.decode();
-    const width = picture.naturalWidth || image.width;
-    const height = picture.naturalHeight || image.height;
-    if (!(width > 0) || !(height > 0)) throw new Error("craft preview decoded without a size");
-    const scale = Math.min(1, target / width);
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(width * scale));
-    canvas.height = Math.max(1, Math.round(height * scale));
-    const drawing = canvas.getContext("2d");
-    if (!drawing) throw new Error("craft card canvas has no 2d context");
-    drawing.drawImage(picture, 0, 0, canvas.width, canvas.height);
-    return withAspect({ bitmap: canvas, bytes: canvas.width * canvas.height * 4 });
+    const snapshot = await rasterize(blob, image.width, target, () => (url = URL.createObjectURL(blob)));
+    return image.width > 0 && image.height > 0 ? { ...snapshot, aspect: image.width / image.height } : snapshot;
   } finally {
-    URL.revokeObjectURL(url);
-  }
-}
-
-/// Chiude un'immagine ferma che non entra in cache (risposta tardiva).
-function closeSnapshot(snapshot: CardSnapshot): void {
-  const bitmap = snapshot.bitmap as { close?: () => void; width: number; height: number };
-  if (typeof bitmap.close === "function") {
-    bitmap.close();
-  } else {
-    bitmap.width = 0;
-    bitmap.height = 0;
+    if (url !== null) URL.revokeObjectURL(url);
   }
 }

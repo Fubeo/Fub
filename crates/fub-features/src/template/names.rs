@@ -13,12 +13,17 @@ pub(super) fn folder_arg(raw: Option<&str>) -> Result<Option<String>, PluginErro
 /// Il modello della giornaliera: quello scelto, o `Daily` nella cartella dei
 /// modelli. Vuoto vuol dire «quello della cartella dei modelli», così chi
 /// sposta la cartella dei modelli non deve ricordarsi di spostare anche questo.
-pub(super) fn daily_template(host: &dyn HostApi) -> String {
+///
+/// Il secondo valore dice se l'ha scelto la persona.
+pub(super) fn daily_template(host: &dyn HostApi) -> (String, bool) {
     match host.setting(DAILY_TEMPLATE_KEY) {
         Ok(fub_abi::settings::SettingValue::Text(s)) if !s.trim().is_empty() => {
-            s.trim().to_string()
+            (s.trim().to_string(), true)
         }
-        _ => format!("{}/{DAILY_TEMPLATE_NAME}", templates_folder(host)),
+        _ => (
+            format!("{}/{DAILY_TEMPLATE_NAME}", templates_folder(host)),
+            false,
+        ),
     }
 }
 
@@ -105,6 +110,8 @@ pub(super) fn unique(
 /// di chi la crea. È la stessa parola di `note.create`, ma con una voce sua:
 /// i moduli di feature non si nominano fra loro.
 pub(super) const N_UNTITLED: &str = "note.unique.untitled";
+/// La parola davanti al codice di un nome casuale, nella lingua di chi usa Fub.
+pub(super) const N_RANDOM: &str = "note.unique.random.word";
 
 pub(super) fn untitled(host: &dyn HostApi) -> String {
     Strings::new(&catalog(), "it", &host.user_locale()).render(&Text::key(N_UNTITLED))
@@ -114,7 +121,14 @@ pub(super) fn unique_name(args: Args<'_>, host: &dyn HostApi) -> Result<DocId, P
     if args.flag(RANDOM, false) {
         return random_name(host);
     }
-    let wanted = args.text(NAME).map(str::trim).filter(|s| !s.is_empty());
+    // Il prefisso va davanti al nome della nota, mai a quello della cartella
+    // («Progetti/Idea»). Una barra in coda nomina la cartella e basta.
+    let wanted = args.text(NAME).map(str::trim).unwrap_or("");
+    let (folder, leaf) = match wanted.rsplit_once('/') {
+        Some((folder, leaf)) => (Some(folder), leaf.trim()),
+        None => (None, wanted),
+    };
+    let wanted = Some(leaf).filter(|leaf| !leaf.is_empty());
     let prefix = unique_prefix(host)?;
     let name = match (prefix.as_deref(), wanted) {
         (Some(prefix), Some(name)) => format!("{prefix} {name}"),
@@ -122,7 +136,11 @@ pub(super) fn unique_name(args: Args<'_>, host: &dyn HostApi) -> Result<DocId, P
         (None, Some(name)) => name.to_string(),
         (None, None) => untitled(host),
     };
-    Ok(host.free_name(&DocId::new(with_extension(host, &name)?)))
+    let path = match folder {
+        Some(folder) => format!("{folder}/{name}"),
+        None => name,
+    };
+    super::create::new_note(host, &path)
 }
 
 /// Il prefisso di adesso nel formato dichiarato, o `None` se il formato è
@@ -171,7 +189,7 @@ pub(super) fn format_moment(format: &str, ctx: &Ctx) -> String {
     out
 }
 
-/// Un nome casuale leggibile: `Nota-<base32>` da 48 bit di entropia dell'host.
+/// Un nome casuale leggibile: `Nota-<base32>` (`Note-` in inglese) da 48 bit di entropia dell'host.
 /// Mai `SystemTime` diretto (non testabile, morto sotto sandbox): l'orologio
 /// e il caso sono capacità dell'host. Senza entropia si rifiuta nominando il
 /// permesso — un id di zeri collide con ogni altro id non generato.
@@ -189,7 +207,8 @@ pub(super) fn random_name(host: &dyn HostApi) -> Result<DocId, PluginError> {
         v >>= 5;
     }
     let extension = crate::formats::new_note_extension(host)?;
-    Ok(host.free_name(&DocId::new(format!("Nota-{out}.{extension}"))))
+    let word = Strings::new(&catalog(), "it", &host.user_locale()).render(&Text::key(N_RANDOM));
+    Ok(host.free_name(&DocId::new(format!("{word}-{out}.{extension}"))))
 }
 
 /// Apre una nota a caso fra quelle del vault (P05.3). Sola lettura: niente

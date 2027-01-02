@@ -177,12 +177,32 @@ fn apply_payload(
             .unwrap_or("(nuova nota)"),
         payload.target.mode.as_str(),
     );
-    confirm_capture(global, &summary)?;
-    if global.dry_run {
-        return Ok(serde_json::json!({ "dry_run": true, "summary": summary }));
+    // Una prova non scrive, quindi non chiede: apre il vault e dice quale nota
+    // scriverebbe, o perché non può.
+    if !global.dry_run {
+        confirm_capture(global, &summary)?;
     }
     if let Some(root) = payload.target.vault.as_deref() {
         connection.open_vault(root)?;
+    }
+    if global.dry_run {
+        let raw = serde_json::to_string(&payload)
+            .map_err(|error| Failure::local(format!("cattura: {error}")))?;
+        let outcome = connection
+            .host
+            .invoke_user_command(
+                vault.as_deref(),
+                fub_host::capture::CAPTURE_APPLY,
+                serde_json::json!({ "payload_json": raw }),
+                fub_abi::InvokeMode::DryRun,
+            )
+            .map_err(|error| Failure::from_plugin(&error))?;
+        return Ok(serde_json::json!({
+            "dry_run": true,
+            "summary": summary,
+            "mode": payload.target.mode.as_str(),
+            "doc": outcome_doc(&outcome).map(|doc| doc.as_str().to_string()),
+        }));
     }
     // Nome, corpo, proprietà e ordine delle scritture sono del comando
     // dell'host `capture.apply`, lo stesso del clipper e del mobile.
@@ -193,9 +213,11 @@ fn apply_payload(
     Ok(serde_json::json!({ "mode": payload.target.mode.as_str(), "doc": doc.as_str() }))
 }
 
-fn created_doc(outcome: &fub_abi::CommandOutcome) -> Option<fub_abi::DocId> {
+/// La nota che un comando ha scritto o, in una prova, scriverebbe.
+fn outcome_doc(outcome: &fub_abi::CommandOutcome) -> Option<fub_abi::DocId> {
     match &outcome.effect {
         fub_abi::CommandEffect::Navigate { doc } => Some(doc.clone()),
+        fub_abi::CommandEffect::Plan(plan) => plan.docs.first().cloned(),
         _ => None,
     }
 }
@@ -540,19 +562,15 @@ pub fn uri(
                 .host
                 .invoke_user_command(connection.vault_selector(), "note.daily", args, mode)
                 .map_err(|error| Failure::from_plugin(&error))?;
-            serde_json::json!({ "action": "daily", "doc": created_doc(&outcome).map(|d| d.as_str().to_string()),
+            serde_json::json!({ "action": "daily", "doc": outcome_doc(&outcome).map(|d| d.as_str().to_string()),
                 "dry_run": global.dry_run })
         }
         FubUri::Unique { folder, prefix, .. } => {
             vault_required(connection)?;
-            let stem = prefix.as_deref().unwrap_or("Nota").trim();
-            let full = folder
-                .as_deref()
-                .map(|f| format!("{}/{stem}.md", f.trim_matches('/')))
-                .unwrap_or_else(|| format!("{stem}.md"));
-            let id = doc_id(&full)?;
+            let args = fub_host::uri_inbox::unique_args(folder.as_deref(), prefix.as_deref());
             if !global.dry_run {
-                confirm_capture(global, &format!("uri unique -> {}", id.as_str()))?;
+                let asked = args["name"].as_str().unwrap_or("(nuova nota)");
+                confirm_capture(global, &format!("uri unique -> {asked}"))?;
             }
             let mode = if global.dry_run {
                 fub_abi::InvokeMode::DryRun
@@ -561,14 +579,9 @@ pub fn uri(
             };
             let outcome = connection
                 .host
-                .invoke_user_command(
-                    connection.vault_selector(),
-                    "note.unique",
-                    serde_json::json!({ "name": id.as_str() }),
-                    mode,
-                )
+                .invoke_user_command(connection.vault_selector(), "note.unique", args, mode)
                 .map_err(|error| Failure::from_plugin(&error))?;
-            let created = created_doc(&outcome);
+            let created = outcome_doc(&outcome);
             if !global.dry_run && created.is_none() {
                 return Err(Failure::local("note.unique senza destinazione"));
             }

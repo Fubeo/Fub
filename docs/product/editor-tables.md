@@ -38,8 +38,9 @@ celle il puntatore resta la freccia.
   passano sopra l'intestazione, e in sola lettura non si spostano.
 - Mod+clic, Mod+trascina e Maiusc+F8 aggiungono un intervallo agli altri; di
   nuovo Maiusc+F8, o Escape, smette. Canc svuota tutti gli intervalli
-  insieme; copia, taglia, incolla, riempimento e righe chiedono un intervallo
-  solo e lo dicono con un avviso.
+  insieme, e i formati valgono su tutti, in un passo solo; copia, taglia,
+  incolla, riempimento, allineamento e i comandi di righe e colonne chiedono
+  un intervallo solo e lo dicono con un avviso. L'ordine segue la cella attiva.
 - Tab e Maiusc+Tab avanzano lungo le righe, e Tab dall'ultima cella aggiunge
   una riga. Con più celle scelte Invio, Maiusc+Invio, Tab e Maiusc+Tab fanno
   girare la cella attiva dentro la selezione, senza muoverla; come nei fogli
@@ -50,9 +51,12 @@ celle il puntatore resta la freccia.
   conferma e scende, Tab conferma e avanza, Escape annulla; le frecce laterali
   confermano quando la modifica è cominciata con un carattere e muovono il
   cursore quando è cominciata con Invio.
-- Mod+C, Mod+X e Mod+V usano il TSV dei fogli di calcolo (e una tabella HTML),
-  dove una cella su più righe resta una cella; incollare oltre il bordo allarga
-  la tabella, e un valore incollato riempie le celle scelte. Taglia non svuota:
+- Mod+C, Mod+X e Mod+V usano il TSV dei fogli di calcolo (e una tabella HTML,
+  col testo che si legge: gli a capo restano, una formula è `$x^2$`), dove una
+  cella su più righe resta una cella; incollare oltre il bordo allarga
+  la tabella, e un valore incollato riempie le celle scelte. Una tabella dentro
+  una cella diventa il testo di quella cella; se con la tabella c'è altro testo,
+  o le tabelle sono più d'una, si incolla tutto come testo. Taglia non svuota:
   le celle tagliate restano in un tratteggio che gira (fermo col moto ridotto)
   finché non si incolla, e l'incolla le
   sposta in un passo solo; Escape rinuncia, e ogni altra modifica della
@@ -100,8 +104,9 @@ celle il puntatore resta la freccia.
   cella attiva, o dove sta il cursore se la cella è aperta.
 - Alt con una freccia sposta di un posto le righe (su, giù) o le colonne
   (sinistra, destra) della selezione, e la selezione le segue; l'intestazione
-  non si sposta. Con la cella aperta Alt con una freccia resta del campo: non
-  conferma e non sposta niente.
+  non si sposta. Con la cella aperta un tasto con Alt, Ctrl o Cmd che la
+  tabella non usa resta del campo o del sistema: Alt con una freccia non
+  conferma e non sposta niente, Ctrl con una freccia va di parola in parola.
 - Chi scrive una cella che comincia con un `=` solo (non `==`) vede, la prima volta, che nelle
   tabelle Markdown resta testo e che le formule che si aggiornano sono quelle
   del foglio.
@@ -109,7 +114,12 @@ celle il puntatore resta la freccia.
   a destra tante colonne se sono scelte colonne intere, e la selezione va su
   quelle nuove (come «Riga sotto» del menu); Mod+«−» toglie le righe scelte,
   l'intestazione esclusa, o le colonne intere scelte.
-- Mod+B, Mod+I e Mod+Maiusc+X mettono grassetto, corsivo e barrato.
+- Mod+B, Mod+I e Mod+Maiusc+X mettono grassetto, corsivo e barrato, anche
+  nella cella aperta.
+- Le scorciatoie delle tabelle che menu e lanciatore mostrano accanto ai
+  comandi (Mod+Alt+freccia sposta la riga o la colonna, con Maiusc ne
+  inserisce una) valgono sia nel testo sia con una cella scelta. Dopo un
+  comando il fuoco resta sulla cella, anche se è partito dal lanciatore.
 - Il menu contestuale (tasto destro, tasto menu, Maiusc+F10 o, al tocco, il
   tocco lungo) inserisce, sposta ed elimina righe e colonne, ordina secondo la
   colonna attiva (i numeri, letti come nella somma, prima del testo; le celle
@@ -174,12 +184,45 @@ altri riquadri sulla stessa nota restano al loro posto.
 Ciò che si scrive in una cella aperta entra nel testo della nota a ogni
 battuta, come nel resto della nota: la bozza e il salvataggio lo portano sul
 disco anche se la cella resta aperta, e «Salvato» vuol dire che il file ha
-anche quel testo. Le battute di una cella fanno un solo passo d'annullamento,
+anche quel testo. Un accento o una composizione annullati prima di scrivere
+qualcosa lasciano la cella com'era. Le battute di una cella fanno un solo passo d'annullamento,
 registrato quando la cella si conferma; Escape rimette la tabella com'era,
 byte per byte. I passi di prima della cella restano interi: dopo una cella
 confermata o lasciata con Escape, l'annullamento che toglie la tabella appena
 inserita la toglie tutta e rimette il testo di prima. Dopo un Escape, Ripeti
 può rimettere le battute lasciate, una alla volta.
+
+Un comando della barra dato con la cella aperta conferma soltanto ciò che si è
+scritto (senza accettare un'eventuale proposta di completamento) e poi si
+applica sul testo confermato, in due passi d'annullamento. Un comando che in
+quella cella non vale lascia la cella aperta; i comandi di formattazione
+(grassetto, corsivo, togli formattazione…) la riaprono col cursore in fondo
+per continuare a scrivere, mentre i comandi che spostano la cella o aggiungono
+o tolgono righe e colonne, come anche i «+» della griglia, la lasciano chiusa.
+L'allineamento sta soltanto nel menu contestuale della griglia: aprirlo su
+un'altra cella conferma e chiude la cella aperta prima di allineare (il tasto
+destro dentro il campo resta del campo).
+
+Se la tabella cambia da un'altra parte (il file sul disco o un altro riquadro),
+la cella resta aperta e segue la sua riga e la sua colonna. Se cambia proprio
+quella cella, il campo prende il testo nuovo, Escape torna a quello e un avviso
+riporta ciò che si era scritto ogni volta che del testo appena scritto viene
+sostituito; se nel campo c'è testo non ancora entrato nella nota (per esempio
+una composizione in corso), resta nel campo e un avviso riporta l'altro, al più
+una volta per apertura. Con la cella aperta, Annulla e Ripeti dello stesso
+riquadro fanno seguire il campo senza avvisi ed Escape torna al testo
+dell'apertura.
+
+Se la cella non c'è più o non si riconosce con certezza (per esempio perché
+sono cambiate insieme righe e colonne), si chiude senza scrivere niente: se vi
+si era scritto, un avviso riporta quel testo, e nessuna battuta o comando
+scrive finché non si sceglie di nuovo una cella con le frecce o con un clic.
+
+Se la nota diventa di sola lettura mentre una cella è aperta, alla battuta
+successiva o quando la si lascia la cella si chiude senza scrivere niente, e un
+avviso riporta il testo che non è entrato. Nel campo aperto Mod+Z e
+Mod+Maiusc+Z (e Ctrl+Y fuori dal Mac) annullano e ripetono ciò che si è scritto
+nel campo, anche su Linux.
 
 Le celle mostrano la resa in riga (grassetto, codice, link, formule); Mod+clic
 segue un link o un tag. Con la griglia a fuoco la barra di formattazione agisce
@@ -189,7 +232,8 @@ titoli, elenchi e blocchi sono spenti. Una selezione portata dentro la tabella
 passa alla griglia, sulla sua cella, e nel testo resta il cursore all'inizio
 della tabella: la bolla del testo selezionato non compare sopra la griglia
 mentre si scrive in una cella. In sola lettura la griglia si seleziona
-e si copia, ma non si scrive.
+e si copia, ma non si scrive; Tab dall'ultima cella e Maiusc+Tab dalla prima
+portano il fuoco fuori dalla tabella.
 
 ## Nei documenti
 

@@ -32,14 +32,6 @@
 
 /* ── Lo spazio dell'interfaccia ──────────────────────────────────────────── */
 
-/* I caratteri: ogni voce scritta con sé stessa, in righe che vanno a capo. */
-.prefs-fonts {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 4px;
-  max-width: 316px;
-}
 /* Ogni carattere ha le sue misure verticali: un'altezza fissa e la riga a 1
    tengono le voci allineate, qualunque sia la famiglia. */
 .prefs-font {
@@ -54,18 +46,6 @@
 }
 .prefs-font:disabled {
   cursor: default;
-}
-
-/* Lo zoom: il cursore della vista, e accanto il valore in percento. */
-.prefs-zoom {
-  display: flex;
-  align-items: center;
-  gap: var(--space-5);
-}
-.prefs-zoom-value {
-  min-width: 72px;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
 }
 
 .prefs-space {
@@ -383,8 +363,7 @@
   .prefs-accent {
     align-items: flex-start;
   }
-  .prefs-accent-swatches,
-  .prefs-fonts {
+  .prefs-accent-swatches {
     justify-content: flex-start;
   }
   .setting-control > .setting-error {

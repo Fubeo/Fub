@@ -153,20 +153,35 @@ fn default_of(element: &str, attr: &str) -> Option<&'static str> {
             _ => return None,
         },
         ("filters", "blank") => "0",
+        ("customFilters", "and") => "0",
+        ("customFilter", "operator") => "equal",
         ("comment", "shapeId") => "0",
         _ => return None,
     })
 }
 
-/// Gli attributi che una forma canonica non conta, per elemento.
-fn dropped(element: &str, attr: &str) -> bool {
+/// Gli attributi che una forma canonica non conta, per elemento. I livelli di
+/// struttura di `sheetFormatPr` riassumono quelli di righe e colonne, contati
+/// uno per uno: un gruppo tolto può averli lasciati indietro.
+fn dropped(node: &Node, attr: &str) -> bool {
     matches!(
-        (element, attr),
+        (node.name.as_str(), attr),
         (_, "count" | "uniqueCount" | "x14ac:dyDescent")
             | ("sheetView", "tabSelected" | "workbookViewId")
             | ("pane", "activePane")
             | ("cfRule", "priority")
-    )
+            | ("sheetFormatPr", "outlineLevelRow" | "outlineLevelCol")
+    ) || average_cache(node, attr)
+}
+
+/// La media che un filtro «sopra la media» ha calcolato l'ultima volta: chi
+/// riapplica il filtro la ricalcola dalle celle.
+fn average_cache(node: &Node, attr: &str) -> bool {
+    node.name == "dynamicFilter"
+        && attr == "val"
+        && node.attrs.iter().any(|(name, kind)| {
+            name == "type" && matches!(kind.as_str(), "aboveAverage" | "belowAverage")
+        })
 }
 
 /// La forma canonica di un elemento con i suoi discendenti: il nome, gli
@@ -192,10 +207,15 @@ fn write_canonical(
     out.push_str(&node.name);
     let mut attrs: Vec<(String, String)> = Vec::new();
     for (name, value) in &node.attrs {
-        if dropped(&node.name, name) {
+        if dropped(node, name) {
             continue;
         }
         if let Some(resolved) = resolve(node, name, value) {
+            // Una regola con un formato vuoto non mostra niente, come una che
+            // non ne nomina nessuno.
+            if resolved.is_empty() && node.name == "cfRule" && name == "dxfId" {
+                continue;
+            }
             attrs.push((name.clone(), resolved));
             continue;
         }

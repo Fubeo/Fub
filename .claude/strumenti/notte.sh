@@ -181,6 +181,9 @@ exec 8> /tmp/fub-strumenti-misura.lock
 flock -x 8
 touch "$D/inizio"
 : > "$D/esiti"
+# Una porta sua: su quella di default un banco aperto a mano alla stessa ora
+# fermava tutti quelli della notte («Port 1431 is already in use»).
+export FUB_BENCH_PORT=1448
 banco() { # <nome> <secondi> <comando...>: un banco, il suo registro e l'esito
   # (codice d'uscita, secondi, referti scritti: con un referto il banco è
   # arrivato in fondo, e un codice diverso da zero è il suo giudizio rosso)
@@ -262,15 +265,16 @@ fi
 # lettore dei registri della CI (telemetria.py prove-rosse) trova nel suo
 # registro la stessa prova: stesso nome, stesso giudizio. Le misure dei tempi
 # sono finite: il lucchetto delle misure tiene ferma la corsia leggera, che il
-# carico falserebbe.
+# carico falserebbe. Se quella ha un lavoro lungo si salta dopo dieci minuti:
+# aspettarlo terrebbe ferma anche la pesante, con l'app di main in coda.
 LISTA=$SIMD/da-riprodurre
 LETTORE=$FUB_CLONE/.claude/strumenti/telemetria.py
 RIPETI=$FUB_CLONE/.github/scripts/ripeti-rossi.sh
 # Un main senza il lettore (prima di prove-rosse) o senza il ripetitore salta
 # il passo.
 if grep -q . "$LISTA" 2>/dev/null && [ -x "$RIPETI" ] &&
-   python3 -I "$LETTORE" prove-rosse < /dev/null > /dev/null 2>&1; then
-  flock -x 8
+   python3 -I "$LETTORE" prove-rosse < /dev/null > /dev/null 2>&1 &&
+   { flock -w 600 -x 8 || { log "main ${testa:0:9}: corsia leggera occupata, i rossi a caso alla prossima notte"; false; }; }; then
   carico=()
   for c in 0 1 2 3; do taskset -c "$c" bash -c 'while :; do :; done' & carico+=($!); done
   LETTORE=$LETTORE PREFISSO="taskset -c 0-3" FINE=$(( $(date +%s) + 7200 )) "$RIPETI" "$LISTA" "$D" 20
@@ -280,7 +284,7 @@ fi
 
 # I numeri della notte, il confronto con le notti prima e gli allarmi.
 python3 -I - "$N" "$D" "$testa" "$titolo" <<'PY' >> "$OPT/allarmi"
-import glob, json, os, re, statistics, sys, time
+import glob, json, os, platform, re, statistics, subprocess, sys, time
 
 N, D, testa, titolo = sys.argv[1:5]
 corto = testa[:9]
@@ -296,6 +300,27 @@ PERDITA_MIB, PERDITA_ELEMENTI = 2.0, 1.0
 
 def numero(x):
     return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+
+def macchina():
+    """Il PC della notte, per modello: processore, core, memoria e scheda
+    video. Mai il suo nome. I tempi e la memoria di due PC non si confrontano."""
+    def leggi(f):
+        try:
+            with open(f) as fh:
+                return fh.read()
+        except OSError:
+            return ""
+    cpu = re.search(r"^model name\s*:\s*(.+)$", leggi("/proc/cpuinfo"), re.M)
+    ram = re.search(r"^MemTotal:\s*(\d+)", leggi("/proc/meminfo"), re.M)
+    try:
+        pci = subprocess.run(["lspci"], capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.SubprocessError):
+        pci = ""
+    schede = sorted(re.findall(r"(?:VGA compatible|3D|Display) controller: (.+)$", pci, re.M))
+    return {"processore": cpu.group(1).strip() if cpu else platform.machine(), "core": os.cpu_count(),
+            "memoria_gib": round(int(ram.group(1)) / 2**20) if ram else None,
+            "scheda": "; ".join(schede) or None}
 
 
 def piatto(nome, r):
@@ -318,7 +343,8 @@ def piatto(nome, r):
                     m = [s["medianMs"] for s in g.get("steps", []) if numero(s.get("medianMs"))]
                     if m:
                         out[f"{p}/{corsa}.passo_peggiore"] = max(m)
-                    w = [x for x in g.get("worstLongTaskMs") or [] if numero(x)]
+                    # Le corse di conferma di un rosso contano nella stessa mediana.
+                    w = [x for x in (g.get("worstLongTaskMs") or []) + (g.get("confirmLongTaskMs") or []) if numero(x)]
                     if w:
                         out[f"{p}/{corsa}.fuori_dai_passi"] = statistics.median(w)
                     w = [x for x in g.get("worstPauseMs") or [] if numero(x)]
@@ -386,6 +412,10 @@ for p in glob.glob(os.path.join(N, "*", "numeri.json")):
             prima.append(json.load(fh))
     except (OSError, ValueError):
         pass
+# Solo le notti dello stesso PC. Quelle senza `macchina` sono di prima che il
+# referto la dicesse: stanno in questa cartella, che è di questo PC.
+pc = macchina()
+prima = [h for h in prima if h.get("macchina", pc) == pc]
 prima.sort(key=lambda x: x.get("t", 0))
 storia = prima[-STORIA:]
 ultima = prima[-1] if prima else {}
@@ -440,7 +470,7 @@ if os.path.exists(gl):
     except (OSError, ValueError) as e:
         errori.append(f"giro lungo: {e}")
 
-rec = {"commit": testa, "titolo": titolo, "t": int(time.time()), "numeri": numeri, "esiti": esiti,
+rec = {"commit": testa, "titolo": titolo, "t": int(time.time()), "macchina": pc, "numeri": numeri, "esiti": esiti,
        "peggiori": peggiori, "migliori": migliori, "conferme": conferme, "sim": sim, "errori": errori,
        "storia": len(storia), "instabili": instabili, "giro_lungo": giro}
 with open(os.path.join(D, "numeri.json.nuovo"), "w") as fh:
@@ -453,6 +483,12 @@ for nome, e in esiti.items():
         continue
     if e["rc"] == 124 or e.get("referti") == 0:
         perche = "fermato dal tempo limite" if e["rc"] == 124 else f"uscito con {e['rc']} senza referto"
+        try:
+            with open(f"{D}/banchi/{nome}.log", encoding="utf-8", errors="replace") as fh:
+                if "is already in use" in fh.read():
+                    perche = "porta occupata da un altro banco: non è un difetto di main"
+        except OSError:
+            pass
         print(f"{testa_riga}: il banco {nome} non è arrivato in fondo ({perche}; registro in {D}/banchi/{nome}.log)")
     elif (ultima.get("esiti") or {}).get(nome, {}).get("rc") == 0:
         # Il giudizio del banco, rosso: avvisa solo quando cambia. Un banco

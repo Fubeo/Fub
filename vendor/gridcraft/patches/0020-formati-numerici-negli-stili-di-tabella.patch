@@ -1,0 +1,157 @@
+diff --git a/crates/xlsx/src/styles.rs b/crates/xlsx/src/styles.rs
+index d1e3d7821..da03856b5 100644
+--- a/crates/xlsx/src/styles.rs
++++ b/crates/xlsx/src/styles.rs
+@@ -478,14 +478,23 @@ pub fn style_sources(root: &El, palette: &[u32], theme: &Theme) -> Vec<Preserved
+     out
+ }
+ 
++/// The custom number formats (`numFmts`) by id.
++fn custom_formats(root: &El) -> HashMap<u32, String> {
++    let list = root.child("numFmts").into_iter().flat_map(|n| n.kids("numFmt"));
++    list.filter_map(|f| Some((f.attr_u32("numFmtId")?, f.attr("formatCode")?.to_string()))).collect()
++}
++
+ /// The workbook's own table and PivotTable styles and the default ones, which the model does not
+ /// have: `<tableStyles>` with its `dxfId`s counting the `tableStyle.dxf` sources that go with it,
+-/// since [`write_styles`] numbers the differential formats again.
++/// since [`write_styles`] numbers the differential formats again, and the number formats in them
++/// too: those are kept by their code alone.
+ fn table_style_sources(root: &El) -> Vec<PreservedSource> {
+     use crate::passthrough::attrs_of;
+     let Some(list) = root.child("tableStyles") else { return Vec::new() };
+     let formats: Vec<&El> = root.child("dxfs").into_iter().flat_map(|f| f.kids("dxf")).collect();
++    let fmts = custom_formats(root);
+     let mut used: Vec<u32> = Vec::new();
++    let mut numbers: HashMap<u32, usize> = HashMap::new();
+     let mut styles = String::new();
+     let mut count = 0;
+     for style in list.kids("tableStyle").filter(|s| s.attr("name").is_some()) {
+@@ -493,7 +502,7 @@ fn table_style_sources(root: &El) -> Vec<PreservedSource> {
+         let mut own = 0;
+         for e in style.kids("tableStyleElement") {
+             let Some(id) = e.attr_u32("dxfId").filter(|id| (*id as usize) < formats.len()) else { continue };
+-            let at = used.iter().position(|u| *u == id).unwrap_or_else(|| {
++            let at = *numbers.entry(id).or_insert_with(|| {
+                 used.push(id);
+                 used.len() - 1
+             });
+@@ -512,7 +521,14 @@ fn table_style_sources(root: &El) -> Vec<PreservedSource> {
+             .children
+             .iter()
+             .filter(|e| valid_record(e))
+-            .filter_map(|e| crate::xml::plain_xml(e, STYLE_ELEMENTS, STYLE_ATTRS))
++            .filter_map(|e| {
++                if e.name != "numFmt" {
++                    return crate::xml::plain_xml(e, STYLE_ELEMENTS, STYLE_ATTRS);
++                }
++                let id = e.attr_u32("numFmtId");
++                let code = e.attr("formatCode").or_else(|| id.and_then(|id| fmts.get(&id).map(String::as_str).or_else(|| builtin_format(id))))?;
++                Some(format!("<numFmt formatCode=\"{}\"/>", esc_attr(code)))
++            })
+             .collect();
+         let xml = format!("<dxf>{kept}</dxf>");
+         out.push(PreservedSource { slot: "tableStyle.dxf".into(), model: at.to_string(), data: Arc::from(xml.into_bytes()) });
+@@ -520,6 +536,18 @@ fn table_style_sources(root: &El) -> Vec<PreservedSource> {
+     out
+ }
+ 
++/// A `tableStyle.dxf` source as the file gets it: its number format takes the id of this writing.
++fn table_format_xml(data: &[u8], nf: &mut NumFmts) -> Option<String> {
++    let mut dxf = crate::xml::parse(data).ok()?;
++    for e in dxf.children.iter_mut().filter(|e| e.name == "numFmt") {
++        let id = nf.id(e.attr("formatCode")?);
++        e.attrs.insert(0, ("numFmtId".into(), id.to_string()));
++    }
++    let names: Vec<&str> = STYLE_ELEMENTS.iter().copied().chain(["numFmt"]).collect();
++    let attrs: Vec<&str> = STYLE_ATTRS.iter().copied().chain(["numFmtId", "formatCode"]).collect();
++    crate::xml::plain_xml(&dxf, &names, &attrs)
++}
++
+ /// The `<tableStyles>` of the file, with its formats numbered from `first`.
+ fn table_styles_xml(wb: &Workbook, first: usize) -> Option<String> {
+     let source = wb.preserved.as_deref()?.sources.iter().find(|s| s.slot == "tableStyles")?;
+@@ -552,14 +580,7 @@ pub fn read_styles(root: &El, checkboxes: &[bool]) -> StylesIn {
+             palette = custom;
+         }
+     }
+-    let mut fmts = HashMap::new();
+-    if let Some(n) = root.child("numFmts") {
+-        for f in n.kids("numFmt") {
+-            if let (Some(id), Some(code)) = (f.attr_u32("numFmtId"), f.attr("formatCode")) {
+-                fmts.insert(id, code.to_string());
+-            }
+-        }
+-    }
++    let fmts = custom_formats(root);
+     let fonts: Vec<Font> = root.child("fonts").map(|f| f.kids("font").map(|e| read_font(e, &palette)).collect()).unwrap_or_default();
+     let fills: Vec<Fill> = root.child("fills").map(|f| f.kids("fill").map(|e| read_fill(e, &palette, false)).collect()).unwrap_or_default();
+     let borders: Vec<Borders> = root.child("borders").map(|f| f.kids("border").map(|e| read_border(e, &palette)).collect()).unwrap_or_default();
+@@ -987,6 +1008,12 @@ pub fn write_styles(wb: &Workbook, dxfs: &[Style], extra_fmts: &[String]) -> (St
+     for f in extra_fmts {
+         nf.id(f);
+     }
++    // The formats of the workbook's table styles come after the others. Every number stays taken.
++    let mut formats = dxfs.len();
++    for f in wb.preserved.iter().flat_map(|p| &p.sources).filter(|f| f.slot == "tableStyle.dxf") {
++        dx.push_str(&table_format_xml(&f.data, &mut nf).unwrap_or_else(|| "<dxf/>".into()));
++        formats += 1;
++    }
+ 
+     let mut s = String::from(
+         "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">",
+@@ -1023,12 +1050,6 @@ pub fn write_styles(wb: &Workbook, dxfs: &[Style], extra_fmts: &[String]) -> (St
+     let _ = write!(s, "</borders><cellStyleXfs count=\"{named}\">{style_xfs}</cellStyleXfs>");
+     let _ = write!(s, "<cellXfs count=\"{count}\">{xfs}</cellXfs>");
+     let _ = write!(s, "<cellStyles count=\"{named}\">{cell_styles}</cellStyles>");
+-    // The formats of the workbook's table styles come after the others.
+-    let mut formats = dxfs.len();
+-    for f in wb.preserved.iter().flat_map(|p| &p.sources).filter(|f| f.slot == "tableStyle.dxf") {
+-        dx.push_str(&String::from_utf8_lossy(&f.data));
+-        formats += 1;
+-    }
+     let _ = write!(s, "<dxfs count=\"{formats}\">{dx}</dxfs>");
+     match table_styles_xml(wb, dxfs.len()) {
+         Some(x) => s.push_str(&x),
+diff --git a/crates/xlsx/src/tests/source_forms.rs b/crates/xlsx/src/tests/source_forms.rs
+index 72f5a0f31..fb038b251 100644
+--- a/crates/xlsx/src/tests/source_forms.rs
++++ b/crates/xlsx/src/tests/source_forms.rs
+@@ -492,6 +492,37 @@ fn the_workbooks_own_table_styles_stay_with_their_formats() {
+     }
+ }
+ 
++#[test]
++fn a_table_style_keeps_its_number_formats_under_the_ids_of_the_new_file() {
++    let styles = r#"<?xml version="1.0"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="2"><numFmt numFmtId="164" formatCode="0.0&quot; a&quot;"/><numFmt numFmtId="180" formatCode="0.0&quot; b&quot;"/></numFmts><fonts count="1"><font/></fonts><fills count="1"><fill/></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="2"><xf/><xf numFmtId="164" applyNumberFormat="1"/></cellXfs><dxfs count="3"><dxf><font><b/></font><numFmt numFmtId="164" formatCode="0.0&quot; c&quot;"/></dxf><dxf><numFmt numFmtId="180"/></dxf><dxf><numFmt numFmtId="999"/></dxf></dxfs><tableStyles count="1"><tableStyle name="Mio" count="3"><tableStyleElement type="wholeTable" dxfId="0"/><tableStyleElement type="headerRow" dxfId="1"/><tableStyleElement type="totalRow" dxfId="2"/></tableStyle></tableStyles></styleSheet>"#;
++    let file = super::minimal(
++        r#"<sheetData><row r="1"><c r="A1" s="1"><v>1</v></c></row></sheetData>"#,
++        &[("xl/styles.xml", styles)],
++        r#"<Relationship Id="rS" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>"#,
++        "",
++    );
++    let mut wb = read_xlsx(&file).unwrap().0;
++    for _ in 0..2 {
++        let out = write_xlsx(&wb).unwrap();
++        let styles = part(&out, "xl/styles.xml");
++        let root = crate::xml::parse(styles.as_bytes()).unwrap();
++        let listed: Vec<_> =
++            root.child("numFmts").unwrap().kids("numFmt").map(|f| (f.attr_u32("numFmtId").unwrap(), f.attr("formatCode").unwrap())).collect();
++        let dxfs: Vec<_> = root.child("dxfs").unwrap().kids("dxf").collect();
++        let own = root.path(&["tableStyles", "tableStyle"]).unwrap();
++        let format = |i: usize| dxfs[own.children[i].attr_u32("dxfId").unwrap() as usize].child("numFmt");
++        for (i, code) in ["0.0\" c\"", "0.0\" b\""].into_iter().enumerate() {
++            let f = format(i).unwrap_or_else(|| panic!("{styles}"));
++            assert_eq!(f.attr("formatCode"), Some(code));
++            assert_eq!(listed.iter().filter(|l| l.1 == code).map(|l| l.0).collect::<Vec<_>>(), [f.attr_u32("numFmtId").unwrap()], "{styles}");
++        }
++        // An id that nothing explains is left out, and its format keeps its number.
++        assert!(format(2).is_none());
++        assert_eq!(listed.len(), 3, "{styles}");
++        wb = read_xlsx(&out).unwrap().0;
++    }
++}
++
+ #[test]
+ fn a_table_keeps_its_formats_and_its_alternative_text() {
+     let file = with_table(

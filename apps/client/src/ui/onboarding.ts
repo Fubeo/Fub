@@ -1,13 +1,14 @@
 // La schermata senza vault e i controlli della demo sono UI di macchina:
 // i dati e le mutazioni passano dall'adattatore host, mai dal registro plugin.
 import { api, type ConfigReport, type SupportPreview } from "../host/ipc";
-import type { ComponentsMap } from "../host/contract";
+import type { ComponentsMap, PluginError } from "../host/contract";
 import { settings, vaultEntries } from "../host/query";
 import { pickSupportDestination } from "../host/dialog";
 import { confirm } from "../platform/confirm";
 import { errorText, asPluginError } from "../host/errors";
 import { onEvent } from "../state/kernel";
 import { on, state } from "../state/store";
+import type { OpenOutcome, VaultChange } from "../state/vault-session";
 import { guardDisabledKeys, laterReason, profileButton, RECOMMENDED } from "../panels/component-profiles";
 import { trapFocus } from "./a11y";
 import { t, onLanguage } from "../i18n/strings";
@@ -16,11 +17,10 @@ import { openLifetime, type Lifetime, type Teardown } from "./lifetime";
 import { attachTooltip, setTooltip } from "./tooltip";
 
 export interface OnboardingShell {
-  openPath(path: string): Promise<void>;
-  prepareSwitch(): Promise<boolean>;
-  isOpening(): boolean;
+  /// Segue un cambio di vault fatto dall'host, in fila con le altre scelte:
+  /// vale l'ultima. Senza un vault da mostrare lascia la finestra vuota.
+  switchTo(change: Omit<VaultChange, "showEmpty">): Promise<OpenOutcome>;
   currentVault(): string;
-  returnTo(path: string | null): Promise<void>;
 }
 
 export interface ContextualHelp {
@@ -231,59 +231,67 @@ export function mountOnboarding(shell: OnboardingShell, parent?: Lifetime): Tear
       focusAfter = null;
     }
   };
-  const canSwitch = async (): Promise<boolean> => {
-    if (!shell.isOpening() && await shell.prepareSwitch()) return true;
-    status(demo.status, t("demo.switch_blocked"));
-    return false;
+  /// Vero se la finestra mostra ciò che la demo ha chiesto. Superata da
+  /// un'altra scelta non c'è niente da dire: si vede quella.
+  const switched = (outcome: OpenOutcome): boolean => {
+    status(demo.status, outcome === "stayed" ? t("demo.switch_blocked") : null);
+    return outcome === "opened";
   };
   lifetime.listen(demoOpen, "click", () => void run(demo.status, async () => {
-    if (!await canSwitch()) return;
     status(demo.status, t("demo.opening"));
-    const opened = await api.openDemo();
-    demoRoot = opened.root;
-    demoPrevious = opened.previous;
-    try {
-      await shell.openPath(opened.root);
-    } catch (error) {
-      let current = opened.previous;
-      try { current = (await api.closeDemo(opened.previous)).current; }
-      catch (rollbackError) { reportWithHelp(rollbackError); }
-      try { await shell.returnTo(current); }
-      catch (rollbackError) { reportWithHelp(rollbackError); }
-      throw error;
-    }
-    status(demo.status, null);
+    // Il vault di prima resta aperto nell'host, che chiudendo la demo lo rende
+    // di nuovo corrente. Quale sia lo dice la risposta di questa apertura, e
+    // vale solo se la demo è poi quella che si vede.
+    let previous: string | null = null;
+    const outcome = await shell.switchTo({
+      keepLeft: true,
+      prepare: async () => {
+        const opened = await api.openDemo();
+        demoRoot = opened.root;
+        previous = opened.previous;
+        return opened.root;
+      },
+      undo: async () => {
+        try { return (await api.closeDemo(previous)).current; }
+        catch (rollbackError) { reportWithHelp(rollbackError); return previous; }
+      },
+    });
+    if (!switched(outcome)) return;
+    demoPrevious = previous;
     if (document.activeElement === document.body || document.activeElement === demoOpen) {
       focusAfter = chromeClose;
     }
   }));
   const reset = () => void run(demo.status, async () => {
-    if (shell.isOpening()) { status(demo.status, t("demo.switch_blocked")); return; }
     const yes = await confirm(t("demo.reset_confirm"), {
       title: t("demo.reset"), okLabel: t("demo.reset"), danger: true,
     });
-    if (!yes || !await canSwitch()) return;
-    const root = await api.resetDemo();
-    demoRoot = root;
-    try {
-      await shell.openPath(root);
-      status(demo.status, t("demo.reset_done"));
-    } catch (error) {
-      try { await shell.returnTo(demoPrevious); }
-      catch (rollbackError) { reportWithHelp(rollbackError); }
-      throw error;
-    }
+    if (!yes) return;
+    const outcome = await shell.switchTo({
+      keepLeft: true,
+      prepare: async () => demoRoot = await api.resetDemo(),
+      undo: async () => demoPrevious,
+    });
+    if (switched(outcome)) status(demo.status, t("demo.reset_done"));
   });
   lifetime.listen(demoReset, "click", reset);
   lifetime.listen(chromeReset, "click", reset);
   const close = () => void run(demo.status, async () => {
-    if (!isDemo() || !await canSwitch()) return;
-    const closed = await api.closeDemo(demoPrevious);
-    await shell.returnTo(closed.current);
-    focusAfter = closed.current ? document.getElementById("open-vault") : demoOpen;
-    demoPrevious = null;
-    status(demo.status, null);
-    for (const error of closed.errors) reportWithHelp(error);
+    if (!isDemo()) return;
+    const troubles: PluginError[] = [];
+    let back: string | null = null;
+    const outcome = await shell.switchTo({
+      prepare: async () => {
+        // Un'altra scelta può aver già lasciato la demo.
+        if (!isDemo()) return shell.currentVault() || null;
+        const closed = await api.closeDemo(demoPrevious);
+        demoPrevious = null;
+        troubles.push(...closed.errors);
+        return back = closed.current;
+      },
+    });
+    for (const error of troubles) reportWithHelp(error);
+    if (switched(outcome)) focusAfter = back ? document.getElementById("open-vault") : demoOpen;
   });
   lifetime.listen(demoClose, "click", close);
   lifetime.listen(chromeClose, "click", close);

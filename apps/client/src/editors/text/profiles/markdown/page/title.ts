@@ -10,6 +10,7 @@
 // Lettura (`header.ts`, `mountReadingHeader`), che lo nasconde nella resa; e
 // la rinomina dal titolo del foglio (`shells/scrittoio/sheets/title-rename.ts`)
 // attraverso `retitleIn`.
+import { ID_AT_END } from "../../../../core/section-anchor";
 
 /// Ciò che la regola legge di un documento: le righe, come le dà il `Text` di
 /// CodeMirror (che le soddisfa così com'è).
@@ -56,7 +57,7 @@ export function titleKey(text: string): string {
     // (`^blocco`) non si leggono.
     .replace(/%%.*?%%/g, "")
     .replace(/<!--.*?-->/g, "")
-    .replace(/(?:^|[ \t]+)\^[A-Za-z0-9-]+[ \t]*$/, "")
+    .replace(ID_AT_END, "")
     // `~~barrato~~` e `==evidenziato==`: conta il testo.
     .replace(/~~(.+?)~~/g, "$1")
     .replace(/==(.+?)==/g, "$1")
@@ -142,7 +143,10 @@ export function foldedHeading(doc: TitleLines, bodyFrom: number, name: string | 
 /// leggerebbe come formattazione vanno sotto barra, così l'H1 riscritto si
 /// legge come il nome (e la barra, punteggiatura, non cambia il confronto).
 export function headingText(name: string): string {
-  return name.trim().replace(/[\\`*_[\]<>~=|]/g, (char) => `\\${char}`);
+  return name.trim()
+    .replace(/[\\`*_[\]<>~=|]/g, (char) => `\\${char}`)
+    // Un `#` in fondo dopo uno spazio sarebbe la chiusura del titolo.
+    .replace(/(^|\s)(#+)$/, "$1\\$2");
 }
 
 /// La modifica che porta l'H1 ripiegato col nome `before` al nome `after`, o

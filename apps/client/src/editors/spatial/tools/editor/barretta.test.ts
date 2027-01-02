@@ -11,7 +11,6 @@ const BASE: BarrettaInput = {
   selectionCount: 1,
   singleEditableShape: false,
   singleText: false,
-  locked: false,
   readOnly: false,
   nodesMode: false,
 };
@@ -20,7 +19,7 @@ const idsOf = (input: BarrettaInput) =>
   barrettaEntries(input).map((e) => (e === "|" ? "|" : e.id));
 
 describe("tools/editor/barretta & barrettaSpot (Piano 8 T13)", () => {
-  it("sceglie i pulsanti corretti per forma, testo, gruppo, punti, bloccato e sola lettura", () => {
+  it("sceglie i pulsanti corretti per forma, testo, gruppo, punti e sola lettura", () => {
     expect(barrettaVisible({ ...BASE, workspace: "full" })).toBe(false);
     expect(barrettaVisible({ ...BASE, dragging: true })).toBe(false);
     expect(barrettaVisible({ ...BASE, mode: "read" })).toBe(false);
@@ -28,13 +27,6 @@ describe("tools/editor/barretta & barrettaSpot (Piano 8 T13)", () => {
     expect(idsOf({ ...BASE, singleEditableShape: true })).toEqual(["nodes", "dup", "rot", "lock", "del", "|", "more"]);
     expect(idsOf({ ...BASE, singleText: true })).toEqual(["text", "dup", "rot", "lock", "del", "|", "more"]);
     expect(idsOf({ ...BASE, selectionCount: 2, singleEditableShape: true, singleText: true })).toEqual(["dup", "rot", "lock", "del", "|", "more"]);
-
-    // Oggetto bloccato: solo Sblocca e Altro vivi.
-    const locked = barrettaEntries({ ...BASE, locked: true });
-    const byId = new Map(locked.filter((e) => e !== "|").map((b) => [b.id, b]));
-    expect(byId.get("dup")?.disabled).toBe(true);
-    expect(byId.get("unlock")?.disabled).toBe(false);
-    expect(byId.get("more")?.disabled).toBeUndefined();
 
     // Sola lettura: tutte le mutazioni spente.
     const ro = barrettaEntries({ ...BASE, readOnly: true });
@@ -48,10 +40,6 @@ describe("tools/editor/barretta & barrettaSpot (Piano 8 T13)", () => {
   it("dice le voci con le parole del catalogo, e perché una voce è spenta", () => {
     const labels = barrettaEntries({ ...BASE, singleEditableShape: true }).map((e) => (e === "|" ? "|" : e.label));
     expect(labels).toEqual(["Punti", "Duplica", "Ruota di 90°", "Blocca", "Elimina", "|", "Altro"]);
-
-    const locked = barrettaEntries({ ...BASE, locked: true }).filter((e) => e !== "|");
-    expect(locked.find((b) => b.id === "dup")?.disabledReason).toBe("La scelta è bloccata: prima sbloccala");
-    expect(locked.find((b) => b.id === "unlock")?.disabledReason).toBeUndefined();
 
     // Modalità punti senza un punto scelto: spenti, col perché; con un punto, accesi.
     const vuoti = barrettaEntries({ ...BASE, nodesMode: true, selectedNodesCount: 0 }).filter((e) => e !== "|");

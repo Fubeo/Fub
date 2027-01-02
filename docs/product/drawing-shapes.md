@@ -23,13 +23,22 @@ profilo delle annotazioni PDF non riceve le forme nuove né il contagocce.
 
 Il **Contagocce** (`I`) legge riempimento, contorno e spessore dalla forma
 visibile più in alto sotto il clic (anche dentro un gruppo; ignora oggetti
-bloccati, nascosti o immagini). Se c'è una selezione e il clic cade fuori da
+bloccati o nascosti, e su un'immagine non prende niente). Se c'è una selezione e il clic cade fuori da
 essa, dà alla selezione il riempimento e il contorno della forma toccata, anche
-quando sono «nessuno», in un solo passo della cronologia (lo spessore no);
+quando sono «nessuno», in un solo passo della cronologia (lo spessore no); una
+sfumatura, un campione o una campitura passano come sono;
 altrimenti aggiorna lo stile con cui si disegna: porta il riempimento su
 **Vuoto** se la forma toccata non è riempita, oppure su **Pieno** se lo è, e
 aggiorna subito la scelta nella fila delle opzioni. Dopo il clic resta attivo
-il contagocce.
+il contagocce. Una forma senza contorno dà il suo colore anche alle linee, così
+nessuna nasce invisibile. Lo stile con cui si disegna tiene un colore pieno: di un
+campione prende il suo colore, di una sfumatura o di una campitura quello che la
+sostituisce dove non si vede.
+
+Nel **Completo**, con una selezione, le dà anche lo spessore, e un clic su
+un'immagine lo rifiuta dicendolo. Senza selezione vale la stessa regola qui
+sopra, per ciò che le caselle **Riempimento** e **Contorno** della sua fila
+dicono di copiare; l'opacità non passa a ciò che si disegna dopo.
 
 ## Riempimento alla nascita
 
@@ -138,10 +147,10 @@ Generatore forme ci sono due strumenti:
   faccia scelta si colora dal pannello del colore. I bordi non si scelgono
   ancora come oggetti del file.
 
-Il menu Oggetto offre «Crea», «Unisci», «Rilascia», «Espandi» e «Opzioni
-spazi vuoti». La finestra delle opzioni parte da quelle del gruppo scelto:
-rileva gli spazi, fin dove il colore si ferma (spazi piccoli 3 pt, medi 6,
-grandi 12, o i punti scritti fino a 72), il colore che li mostra e «Chiudi gli
+Il menu Oggetto › Pittura dinamica offre «Crea», «Fondi», «Rilascia»,
+«Espandi» e «Opzioni spazi vuoti». La finestra delle opzioni parte da quelle del gruppo scelto:
+rileva gli spazi, fin dove il colore si ferma (spazi piccoli 3 px, medi 6,
+grandi 12, o i pixel scritti fino a 72), il colore che li mostra e «Chiudi gli
 spazi con tracciati», che aggiunge una linea senza colore su ogni spazio. Il
 gruppo vivo va nel file con la ricetta, opzioni comprese: riaperto, si dipinge
 ancora; un altro programma vede le facce e i bordi come forme normali.
@@ -178,11 +187,11 @@ casella del Generatore forme:
 - Alt-clic o doppio clic aprono le Opzioni fusione.
 
 Il menu Oggetto › Fusione offre Crea (almeno due oggetti scelti), Rilascia,
-Espandi, Sostituisci dorsale (una fusione e un tracciato), Inverti dorsale,
-Inverti davanti/dietro e i comandi sui punti della dorsale. Sono spenti, con
-la frase che dice perché, se fra gli oggetti scelti non c'è una fusione. La
+Espandi, Sostituisci dorsale (una fusione e un tracciato), Inverti dorsale e
+Inverti davanti/dietro. Sono spenti, con la frase che dice perché, se fra gli
+oggetti scelti non c'è una fusione. La
 finestra «Opzioni fusione…» chiede la spaziatura (colore uniforme, passi da 1
-a 1000, distanza in punti), l'orientamento (alla pagina o al tracciato),
+a 1000, distanza in pixel), l'orientamento (alla pagina o al tracciato),
 l'andamento, la rampa (da 0 a 100 %) e lo spostamento del colore (da −100 a
 100). Parte dalle opzioni della fusione scelta; senza una fusione scelta
 cambia come nascono le fusioni nuove, e allora l'andamento e il colore restano
@@ -208,9 +217,8 @@ Gli Oggetti sul tracciato funzionano come in VectorCraft. Lo strumento
   di ogni oggetto che tocca il tracciato) e la Rotazione (da −360° a 360°):
   valgono per gli oggetti attaccati dopo.
 
-Il menu Oggetto › Oggetti sul tracciato offre Attacca (senza un tracciato
-sceglie lo strumento), Opzioni ed Espandi; Opzioni ed Espandi vogliono un
-gruppo fra gli oggetti scelti o attorno a uno. Il gruppo va nel file con la
+Il menu Oggetto › Oggetti sul tracciato offre Aggancia (sceglie lo strumento)
+ed Espandi, che vuole un gruppo fra gli oggetti scelti o attorno a uno. Il gruppo va nel file con la
 ricetta: modificando il tracciato gli oggetti lo seguono, anche dopo la
 riapertura. La sezione «Oggetti sul tracciato», nella scheda Design, c'è solo
 quando ogni oggetto scelto è un gruppo: Perno e Rotazione sono quelli dei
@@ -221,3 +229,21 @@ La sezione «Allinea», nella scheda Design dell'ispettore, offre gli allineamen
 e le distribuzioni del motore. Alla selezione servono due oggetti; con «alla
 tavola» ne basta uno per allineare. Un pulsante spento dice perché. La famiglia
 `trasforma` si carica al primo clic di un pulsante, non prima.
+
+## Fusioni e collegamenti
+
+Il risultato di una fusione prende il posto degli oggetti scelti, e
+l'indirizzo di un [collegamento](drawing.md#collegamenti) fra loro se ne
+andrebbe con lui. Per questo non partono, e il file non cambia:
+
+- le voci di Elaborazione tracciati, **Crea** di Tracciato composto, Forma
+  composta e Pittura dinamica, **Converti in tavole** e la sostituzione di un
+  collegamento con una copia di un altro oggetto;
+- il Generatore forme, il Secchiello pittura dinamica e lo strumento Unisci.
+
+Per fondere quelle forme si scelgono dentro il collegamento, e il risultato
+resta lì, oppure si toglie prima il collegamento (`Ctrl+Maiusc+K`). Se la
+forma più alta sta in un collegamento e le altre fuori, il risultato di
+Elaborazione tracciati va nel collegamento. Elimina, Separa e una Gomma che
+copre tutto tolgono anche il collegamento. La regola è
+`crates/fub-disegno/src/collegamenti.rs`.

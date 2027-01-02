@@ -331,6 +331,41 @@ fn the_canvas_goes_away_with_the_lavagna_and_comes_back() {
     assert_eq!(extensions(&host, &root), before);
 }
 
+/// Finestre di documento aperte: il rimontaggio è rifiutato **prima** di
+/// scrivere, e la lavagna resta accesa anche alla riapertura.
+#[cfg(feature = "lavagna")]
+#[test]
+fn open_document_windows_refuse_the_lavagna_switch_before_writing() {
+    struct Aperte;
+    impl fub_host::session::ReopenGuard for Aperte {
+        fn permit(
+            &self,
+            _root: &camino::Utf8Path,
+        ) -> Result<fub_host::session::ReopenPermit, fub_abi::PluginError> {
+            Err(fub_host::session::document_windows_open())
+        }
+    }
+    let (_dir, root) = vault();
+    let host = host(&root).with_reopen_guard(std::sync::Arc::new(Aperte));
+    let before = extensions(&host, &root);
+    let refused = host.apply_components(
+        None,
+        Azione::Spegni {
+            id: componenti::LAVAGNA.into(),
+            anche_questi: false,
+            orfani: Orfani::Chiedi,
+        },
+        true,
+    );
+    assert!(refused.is_err(), "{refused:?}");
+    assert_eq!(extensions(&host, &root), before);
+    host.close();
+    assert_eq!(extensions(&self::host(&root), &root), before);
+    // Chi non rimonta il vault non chiede niente.
+    let host = self::host(&root).with_reopen_guard(std::sync::Arc::new(Aperte));
+    spegni(&host, componenti::PDF, Orfani::Chiedi);
+}
+
 #[cfg(feature = "lavagna")]
 #[test]
 fn kept_and_waiting_survive_a_reopen() {

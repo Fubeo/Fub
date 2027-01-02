@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { openLifetime } from "../../ui/lifetime";
+import { KEPT_HISTORY, pressFieldHistory } from "../../ui/field-history-test-support";
 import { footerNumber, footerStats, footerTabColors, mountFooter, type FooterDeps, type FooterSelectionStats, type FooterTabColor } from "./piede";
 
 const SHEETS = [
@@ -146,7 +147,7 @@ describe("editors/grid/piede (Piano 7 T40)", () => {
   });
 
   it("rinomina sul posto: un nome rifiutato lascia il campo aperto, uno preso lo chiude e rende il fuoco", async () => {
-    const answers = [false, true];
+    const answers = [false, false, true];
     const onRenameSheet = vi.fn(async () => answers.shift()!);
     const onDone = vi.fn();
     const { host, tab, close } = mounted({ onRenameSheet, onDone });
@@ -154,6 +155,8 @@ describe("editors/grid/piede (Piano 7 T40)", () => {
     const input = host.querySelector<HTMLInputElement>(".xl-st.editing input")!;
     expect(input).not.toBeNull();
     expect(input.spellcheck).toBe(false);
+    // Il campo ferma i suoi tasti: annulla e ripeti li muove lui.
+    expect(pressFieldHistory(input)).toEqual(KEPT_HISTORY);
     expect(input.getAttribute("aria-label")).not.toBe("");
     // Il nome tiene il posto sotto il campo: la linguetta è larga quanto lui.
     const place = host.querySelector<HTMLElement>(".xl-st.editing > .xl-st-name")!;
@@ -163,6 +166,12 @@ describe("editors/grid/piede (Piano 7 T40)", () => {
     input.value = "";
     input.dispatchEvent(new Event("input", { bubbles: true }));
     expect(place.style.minWidth).toBe("36px");
+    // Anche il nome vuoto va al foglio, che dice perché non lo prende.
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(onRenameSheet).toHaveBeenLastCalledWith("s2", "");
+    expect(host.querySelector(".xl-st.editing input")).toBe(input);
     input.value = "Ricavi";
     input.dispatchEvent(new Event("input", { bubbles: true }));
     expect(place.textContent).toBe("Ricavi");
@@ -182,6 +191,36 @@ describe("editors/grid/piede (Piano 7 T40)", () => {
     close();
   });
 
+  it("l'Invio e l'Esc di una composizione (IME) sono della parola, non del nome", () => {
+    const onRenameSheet = vi.fn(() => true);
+    const { host, tab, close } = mounted({ onRenameSheet });
+    tab("s1").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    const input = host.querySelector<HTMLInputElement>(".xl-st.editing input")!;
+    input.value = "売上";
+    for (const key of ["Enter", "Escape"]) {
+      input.dispatchEvent(new KeyboardEvent("keydown", { key, isComposing: true, bubbles: true }));
+    }
+    expect(onRenameSheet).not.toHaveBeenCalled();
+    expect(host.querySelector(".xl-st.editing input")).toBe(input);
+    close();
+  });
+
+  it.each([["cambiato", "Costi"], ["com'era", "Spese"]])("chi lascia il nome %s per un altro campo ci resta: la griglia non si riprende il fuoco", async (_come, nome) => {
+    const onDone = vi.fn();
+    const { host, tab, close } = mounted({ onRenameSheet: () => Promise.resolve(true), onDone });
+    const altro = document.body.appendChild(document.createElement("input"));
+    tab("s2").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    const input = host.querySelector<HTMLInputElement>(".xl-st.editing input")!;
+    input.value = nome;
+    altro.focus();
+    await new Promise((fatto) => setTimeout(fatto, 0));
+    expect(host.querySelector(".xl-st.editing")).toBeNull();
+    expect(onDone).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(altro);
+    altro.remove();
+    close();
+  });
+
   it("Esc lascia il nome com'era senza chiedere niente; in sola lettura non si rinomina", () => {
     const onRenameSheet = vi.fn(() => true);
     const { host, ctrl, tab, close } = mounted({ onRenameSheet });
@@ -195,6 +234,66 @@ describe("editors/grid/piede (Piano 7 T40)", () => {
     expect(host.querySelector<HTMLButtonElement>(".xl-add")?.hidden).toBe(true);
     tab("s1").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
     expect(host.querySelector(".xl-st.editing")).toBeNull();
+    close();
+  });
+
+  it.each([
+    ["la cartella passa in sola lettura", (ctrl: ReturnType<typeof mounted>["ctrl"]) => ctrl.setReadOnly(true)],
+    ["il suo foglio non c'è più", (ctrl: ReturnType<typeof mounted>["ctrl"]) => ctrl.setSheets(SHEETS.slice(1), "s2")],
+  ])("il nome che si sta scrivendo si chiude senza darlo se %s", (_name, turn) => {
+    const onRenameSheet = vi.fn(() => true);
+    const { host, ctrl, tab, close } = mounted({ onRenameSheet });
+    tab("s1").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    host.querySelector<HTMLInputElement>(".xl-st.editing input")!.value = "Altro";
+    turn(ctrl);
+    expect(host.querySelector(".xl-st input")).toBeNull();
+    expect(onRenameSheet).not.toHaveBeenCalled();
+    close();
+  });
+
+  it("in sola lettura il nome si chiude anche mentre il foglio risponde", async () => {
+    const answer = deferred<boolean>();
+    const { host, ctrl, tab, close } = mounted({ onRenameSheet: () => answer.promise });
+    tab("s1").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    const input = host.querySelector<HTMLInputElement>(".xl-st.editing input")!;
+    input.value = "Altro";
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    ctrl.setReadOnly(true);
+    expect(host.querySelector(".xl-st input")).toBeNull();
+    answer.resolve(false);
+    await answer.promise;
+    await Promise.resolve();
+    expect(host.querySelector(".xl-st input")).toBeNull();
+    close();
+  });
+
+  it("la risposta in ritardo di un foglio tolto non chiude il nome di un altro", async () => {
+    const answer = deferred<boolean>();
+    const { host, ctrl, tab, close } = mounted({ onRenameSheet: () => answer.promise });
+    tab("s1").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    const input = host.querySelector<HTMLInputElement>(".xl-st.editing input")!;
+    input.value = "Altro";
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    ctrl.setSheets(SHEETS.slice(1), "s2");
+    tab("s2").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    expect(host.querySelector(".xl-st.editing input")).not.toBeNull();
+    answer.resolve(true);
+    await answer.promise;
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(host.querySelector(".xl-st.editing input")).not.toBeNull();
+    close();
+  });
+
+  it("chiuso il nome, la linguetta premuta è ancora la stessa: il clic arriva", () => {
+    const { host, tab, close } = mounted({ onRenameSheet: () => true });
+    tab("s1").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    const pressed = tab("s2");
+    const input = host.querySelector<HTMLInputElement>(".xl-st.editing input")!;
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(tab("s2")).toBe(pressed);
+    expect(tab("s1").classList.contains("editing")).toBe(false);
+    expect(tab("s1").textContent).toBe("Ricavi");
     close();
   });
 

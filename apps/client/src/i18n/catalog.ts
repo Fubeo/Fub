@@ -25,6 +25,7 @@ import { IT_IMPOSTAZIONI } from "./catalog-it-impostazioni";
 import { IT_IMPOSTAZIONI_CAMPI } from "./catalog-it-impostazioni-campi";
 import { IT_IMPOSTAZIONI_PAGINE } from "./catalog-it-impostazioni-pagine";
 import { IT_IMPOSTAZIONI_ANTEPRIMA } from "./catalog-it-impostazioni-anteprima";
+import { IT_CANCELLO_TEMA } from "./catalog-it-cancello-tema";
 import { IT_IMPOSTAZIONI_TEMI } from "./catalog-it-impostazioni-temi";
 import { IT_SCORCIATOIE } from "./catalog-it-scorciatoie";
 import { IT_TIPI } from "./catalog-it-tipi";
@@ -51,6 +52,7 @@ export const IT = {
   ...IT_IMPOSTAZIONI_CAMPI,
   ...IT_IMPOSTAZIONI_PAGINE,
   ...IT_IMPOSTAZIONI_ANTEPRIMA,
+  ...IT_CANCELLO_TEMA,
   ...IT_IMPOSTAZIONI_TEMI,
   ...IT_SCORCIATOIE,
   ...IT_TIPI,

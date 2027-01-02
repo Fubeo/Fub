@@ -14,13 +14,13 @@ import { apri } from "../../index";
 import { indiceDi } from "../../indice";
 import indiceGenerato from "../../indice.generated.json";
 
-const domanda = vi.hoisted(() => ({ risposta: true, chiamate: [] as unknown[][] }));
-vi.mock("../../../../../platform/confirm", () => ({
-  confirm: (...argomenti: unknown[]) => {
-    domanda.chiamate.push(argomenti);
-    return Promise.resolve(domanda.risposta);
-  },
-}));
+/// La domanda a schermo, e il pulsante con cui si risponde.
+const domanda = (): HTMLElement | null => document.querySelector<HTMLElement>(".draw-effect-exists-dialog");
+const rispondi = async (azione: string): Promise<void> => {
+  await vi.waitFor(() => expect(domanda()).not.toBeNull());
+  expect(domanda()!.textContent).toContain(t("draw.effectExists.title"));
+  domanda()!.querySelector<HTMLButtonElement>(`[data-action="${azione}"]`)!.click();
+};
 
 const IRRUVIDISCI = { id: "distort.roughen", params: { size: 9, detail: 10 }, visible: true };
 
@@ -56,17 +56,14 @@ function completoVero(applicati: readonly unknown[]) {
 }
 
 afterEach(() => {
-  domanda.chiamate = [];
   document.body.replaceChildren();
 });
 
 describe("Effetto… con un effetto già applicato (effect.dialog)", () => {
   it("«Modifica» apre la finestra coi suoi valori e OK cambia quello che c'è", async () => {
-    domanda.risposta = true;
     const { completo, voce, ok, mandati } = completoVero([IRRUVIDISCI]);
     (await voce("distort.roughen")).run();
-    await vi.waitFor(() => expect(domanda.chiamate).toHaveLength(1));
-    expect(domanda.chiamate[0]![1]).toMatchObject({ title: t("draw.effectExists.title"), okLabel: t("draw.effectExists.edit"), cancelLabel: t("draw.effectExists.addNew") });
+    await rispondi("edit");
     await ok();
     await vi.waitFor(() => expect(mandati().some((passo) => passo.id === "disegno.effect.setParams")).toBe(true));
     const cambio = mandati().find((passo) => passo.id === "disegno.effect.setParams" && !(passo as { preview?: boolean }).preview)!;
@@ -76,13 +73,24 @@ describe("Effetto… con un effetto già applicato (effect.dialog)", () => {
   });
 
   it("«Aggiungi nuovo» apre la finestra coi valori di serie e OK ne aggiunge un altro", async () => {
-    domanda.risposta = false;
     const { completo, voce, ok, mandati } = completoVero([IRRUVIDISCI]);
     (await voce("distort.roughen")).run();
-    await vi.waitFor(() => expect(domanda.chiamate).toHaveLength(1));
+    await rispondi("add");
     await ok();
     await vi.waitFor(() => expect(mandati().some((passo) => passo.id === "disegno.effect.apply")).toBe(true));
     expect(mandati().some((passo) => passo.id === "disegno.effect.setParams")).toBe(false);
+    completo.chiudi();
+  });
+
+  it("Esc non è una risposta: non si apre nessuna finestra e non parte niente", async () => {
+    const { completo, voce, mandati } = completoVero([IRRUVIDISCI]);
+    (await voce("distort.roughen")).run();
+    await vi.waitFor(() => expect(domanda()).not.toBeNull());
+    domanda()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    await vi.waitFor(() => expect(domanda()).toBeNull());
+    await new Promise((r) => setTimeout(r, 20));
+    expect(document.querySelector(".draw-effect-dialog")).toBeNull();
+    expect(mandati()).toEqual([]);
     completo.chiudi();
   });
 
@@ -91,7 +99,7 @@ describe("Effetto… con un effetto già applicato (effect.dialog)", () => {
     (await voce("distort.roughen")).run();
     await ok();
     await vi.waitFor(() => expect(mandati().some((passo) => passo.id === "disegno.effect.apply")).toBe(true));
-    expect(domanda.chiamate).toHaveLength(0);
+    expect(domanda()).toBeNull();
     completo.chiudi();
   });
 });

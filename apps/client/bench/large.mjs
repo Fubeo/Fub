@@ -109,7 +109,10 @@
 // non fanno girare codice della pagina e non la disegnano: sono pause del
 // browser, come la chiusura della raccolta della memoria, che nel disegno
 // più grande cade in quasi ogni giro e così passa la mediana; hanno la loro
-// soglia (`PAUSE_MS`), e ogni compito dice la sua causa (`cause`). L'apertura si misura una
+// soglia (`PAUSE_MS`), e ogni compito dice la sua causa (`cause`). Se per i
+// compiti lunghi la mediana è rossa ma i tre giri sono discordi, se ne fanno
+// altri quattro e giudica la mediana dei sette (`judgeConfirmed`, coi numeri
+// dei runner; nel referto `confirmLongTaskMs`). L'apertura si misura una
 // volta: la sua soglia sta sopra la macchina piena, e i compiti lunghi che
 // si porta dietro non hanno una soglia.
 //
@@ -226,7 +229,7 @@ import * as os from "node:os";
 import { mkdir, rename, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { openStage, openPage, OUTPUT } from "./stage.mjs";
-import { OPEN_BASE, REPEATS, judgeSamples, median, openLimit, worst } from "./large-rules.mjs";
+import { CONFIRM_REPEATS, OPEN_BASE, REPEATS, judgeConfirmed, judgeSamples, median, needsConfirm, openLimit, worst } from "./large-rules.mjs";
 
 /// I disegni che il banco apre se non gli si dice altro, coi loro tempi:
 /// l'apertura, un passo che scrive e un assestamento della vista, in
@@ -621,25 +624,36 @@ async function prepare(page, key) {
 
 /// Una corsa fatta `n` volte, ognuna dallo stesso stato: `reset` ve la
 /// riporta fra un giro e l'altro, non dopo l'ultimo. Le corse dei passi che
-/// rispondono si giudicano sulla mediana dei giri (`large-rules.mjs`).
+/// rispondono si giudicano sulla mediana dei giri (`large-rules.mjs`), e i
+/// giri di conferma si fanno solo se i primi sono discordi.
 async function repeated(page, n, run, reset) {
   const runs = [];
   for (let k = 0; k < n; k++) {
     if (k > 0) await reset();
     runs.push(await run());
   }
-  return group(runs);
+  const extra = [];
+  while (disputed(runs) && extra.length < CONFIRM_REPEATS) {
+    await reset();
+    extra.push(await run());
+  }
+  return group(runs, extra);
 }
+
+/// Se i compiti lunghi dei primi giri vogliono i giri di conferma.
+const disputed = (runs) => needsConfirm(runs.map(worstOutsideTask), LONG_TASK_MS);
 
 /// I giri di una corsa, insieme: i passi coi loro campioni e, per ogni giro,
 /// il compito lungo peggiore fuori dai passi e l'assestamento peggiore (0 se
-/// non ce n'è), che `verdict` giudica sulla mediana.
-function group(runs) {
+/// non ce n'è), che `verdict` giudica sulla mediana. Dei giri di conferma
+/// (`extra`) conta solo il compito lungo peggiore.
+function group(runs, extra = []) {
   return {
     repeats: runs.length,
     runs,
     steps: mergeSteps(runs),
     worstLongTaskMs: runs.map(worstOutsideTask),
+    ...(extra.length > 0 ? { confirmRuns: extra, confirmLongTaskMs: extra.map(worstOutsideTask) } : {}),
     worstPauseMs: runs.map(worstPause),
     worstSettleMs: runs.map((run) => worst(run.settles.map((step) => step.stepMs))),
   };
@@ -886,16 +900,20 @@ async function toolRun(page) {
 const repeatedTools = (page) => repeated(page, REPEATS, () => toolRun(page), () => prepare(page, "v"));
 
 /// Il tratto e Annulla, `REPEATS` volte: Annulla toglie il tratto, e il giro
-/// dopo parte dal disegno di prima, con la Penna.
+/// dopo parte dal disegno di prima, con la Penna. I giri di conferma li fanno
+/// insieme, se li vuole uno dei due.
 async function repeatedStroke(page, fixture, options = {}) {
   const strokes = [];
   const undos = [];
-  for (let k = 0; k < REPEATS; k++) {
+  const once = async () => {
     const stroke = await strokeRun(page, fixture, options);
     strokes.push(stroke.summary);
     undos.push(await undoRun(page, stroke));
-  }
-  return { stroke: group(strokes), undo: group(undos) };
+  };
+  for (let k = 0; k < REPEATS; k++) await once();
+  if (disputed(strokes) || disputed(undos)) for (let k = 0; k < CONFIRM_REPEATS; k++) await once();
+  const split = (runs) => group(runs.slice(0, REPEATS), runs.slice(REPEATS));
+  return { stroke: split(strokes), undo: split(undos) };
 }
 
 /// Il tratto: la pressione, trenta movimenti, il rilascio, che scrive.
@@ -1114,7 +1132,7 @@ function verdict(name, run, budget) {
   }
   const settles = judgeSamples(run.worstSettleMs, budget.settleMs);
   if (!settles.pass) failures.push(`${name}: l'assestamento della vista dipinto dopo ${round(settles.medianMs)} ms in mediana (il peggiore di ogni giro: ${settles.samplesMs.join(", ")} ms), oltre i ${budget.settleMs}`);
-  const tasks = judgeSamples(run.worstLongTaskMs, LONG_TASK_MS);
+  const tasks = judgeConfirmed(run.worstLongTaskMs, run.confirmLongTaskMs ?? [], LONG_TASK_MS);
   if (!tasks.pass) failures.push(`${name}: un compito lungo di ${round(tasks.medianMs)} ms in mediana fuori dai passi che rispondono, scrivono o ridisegnano e dagli assestamenti (il peggiore di ogni giro: ${tasks.samplesMs.join(", ")} ms)`);
   const pauses = judgeSamples(run.worstPauseMs, PAUSE_MS);
   if (!pauses.pass) failures.push(`${name}: una pausa del browser di ${round(pauses.medianMs)} ms in mediana, senza codice né disegno della pagina, fuori dai passi (la peggiore di ogni giro: ${pauses.samplesMs.join(", ")} ms), oltre i ${PAUSE_MS}`);
@@ -1379,7 +1397,7 @@ async function main() {
   const started = Date.now();
   const config = args();
   const report = {
-    config: { ...config, budgets: Object.fromEntries(BUDGETS), moveLimitMs: MOVE_LIMIT_MS, responseLimitMs: RESPONSE_LIMIT_MS, repeats: REPEATS, longTaskMs: LONG_TASK_MS, pauseMs: PAUSE_MS, tailMs: TAIL_MS, quietMs: QUIET_MS },
+    config: { ...config, budgets: Object.fromEntries(BUDGETS), moveLimitMs: MOVE_LIMIT_MS, responseLimitMs: RESPONSE_LIMIT_MS, repeats: REPEATS, confirmRepeats: CONFIRM_REPEATS, longTaskMs: LONG_TASK_MS, pauseMs: PAUSE_MS, tailMs: TAIL_MS, quietMs: QUIET_MS },
     environment: environment(),
     drawings: {},
     pass: false,
@@ -1401,7 +1419,8 @@ async function main() {
           const slowest = group.steps.reduce((a, b) => (b.medianMs > a.medianMs ? b : a));
           const tasks = group.runs.reduce((n, run) => n + run.longTasks.length, 0);
           const settled = group.worstSettleMs.some((value) => value > 0) ? `; assestamento peggiore per giro ${group.worstSettleMs.join(", ")} ms` : "";
-          console.log(`  ${NAMES[name]}  ${group.steps.length} passi, ${group.repeats} giri: in mediana al più ${ms(slowest.medianMs)} (${slowest.label}: ${slowest.samplesMs.join(", ")} ms)${settled}; compiti lunghi ${tasks}, il peggiore fuori dai passi per giro ${group.worstLongTaskMs.join(", ")} ms`);
+          const confirmed = group.confirmLongTaskMs ? `; nei giri di conferma ${group.confirmLongTaskMs.join(", ")} ms` : "";
+          console.log(`  ${NAMES[name]}  ${group.steps.length} passi, ${group.repeats} giri: in mediana al più ${ms(slowest.medianMs)} (${slowest.label}: ${slowest.samplesMs.join(", ")} ms)${settled}; compiti lunghi ${tasks}, il peggiore fuori dai passi per giro ${group.worstLongTaskMs.join(", ")} ms${confirmed}`);
           continue;
         }
         const run = group;

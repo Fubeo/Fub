@@ -37,7 +37,6 @@ import type { RelationLinkers } from "../../../../../state/relation-linkers";
 import { openIconPicker } from "./icon-picker";
 import { openTypeChooser, TYPE_KEY, typeIconElement, typeNoticeElement, typeStamp } from "./note-type";
 import { errorText } from "../../../../../host/errors";
-import { t } from "../../../../../i18n/strings";
 import { composingKey } from "../../../../../kit/ime";
 import { declareField, declareUnsent } from "../../../../../state/open-fields";
 import { focusableElements } from "../../../../../ui/a11y";
@@ -204,8 +203,9 @@ export interface PageHost {
   readonly writing: boolean;
   readonly mountImage?: (root: HTMLElement, html: string) => () => void;
   /// Scrive (o toglie, con `null`) una proprietà della pagina, con un passo
-  /// d'annullamento suo.
-  writeProperty(key: string, value: PropertyWrite | null): void;
+  /// d'annullamento suo. `gone` è una proprietà che dipende dal valore di
+  /// prima e se ne va con lui, nello stesso passo.
+  writeProperty(key: string, value: PropertyWrite | null, gone?: string): void;
   /// Lo stesso, da un editor delle proprietà: scrive solo se la voce vale
   /// ancora `expected` (`entryStamp`), se no dice `conflict` (T8).
   writePropertyChecked(key: string, value: PropertyWrite | null, expected: string | null): WriteOutcome;
@@ -371,6 +371,7 @@ export function renderPageHeader(data: PageData, host: PageHost, life: Lifetime,
     more.setAttribute("aria-label", liveStrings.t("page.more"));
     more.setAttribute("aria-haspopup", "menu");
     root.append(tools);
+    toolActions.set(more, () => [...actions.values()]);
     crowded = () => [...actions].filter(([button]) => button.hidden).map(([, action]) => action);
     fitTools(tools, more, life);
   }
@@ -382,10 +383,14 @@ export function renderPageHeader(data: PageData, host: PageHost, life: Lifetime,
   const listTypes = host.listTypes;
   const chooseType = host.chooseType;
   // «Scegli il tipo»: dall'avviso e dal valore di `tipo` (T35).
+  // Un secondo clic mentre l'elenco arriva: vale la risposta dell'ultimo.
+  let asked = 0;
   const openChooser = writable && listTypes && chooseType ? (anchor: HTMLElement) => {
     closePopover();
     host.popover?.(true);
+    const question = ++asked;
     void listTypes().then((list) => {
+      if (question !== asked) return;
       if (life.closed || !anchor.isConnected) {
         host.popover?.(false);
         return;
@@ -398,6 +403,7 @@ export function renderPageHeader(data: PageData, host: PageHost, life: Lifetime,
         host.popover?.(false);
       });
     }, (error: unknown) => {
+      if (question !== asked) return;
       host.popover?.(false);
       host.notify?.(liveStrings.t("page.type.list_failed", { reason: errorText(error, "specie") }), "guasto");
     });
@@ -468,8 +474,6 @@ export function renderPageHeader(data: PageData, host: PageHost, life: Lifetime,
   return root;
 }
 
-/// I posti della testata dove si ferma ↑ ↓: il titolo, i valori delle
-/// proprietà, «Altre N» e «Aggiungi una proprietà».
 /// La scelta del menu «Aggiungi una proprietà»: la voce vuota del tipo entra
 /// nella nota (un passo d'annullamento), il tipo nuovo va nel registro del
 /// vault, poi l'editor del valore si apre, come `addP` nel prototipo (2819).
@@ -507,6 +511,8 @@ function revealProperty(root: HTMLElement, key: string): void {
   else value.click();
 }
 
+/// I posti della testata dove si ferma ↑ ↓: il titolo, i valori delle
+/// proprietà, «Altre N» e «Aggiungi una proprietà».
 export function pageStops(root: Element): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>("[data-page-nav]")];
 }
@@ -580,6 +586,9 @@ export function fitPageTitle(title: HTMLTextAreaElement): boolean {
 /// campo nuovo la segue al posto di quello vecchio.
 interface TitleRename {
   readonly name: string;
+  /// Il nome di prima: un titolo che lo ripete (`Nota.md` su `Nota`) non ha
+  /// rinominato niente.
+  readonly from: string;
   /// Un rifiuto lascia nel campo il testo scritto, e non avvisa: lo dice chi
   /// l'ha chiesta.
   keep: boolean;
@@ -682,6 +691,7 @@ function titleField(data: PageData, host: PageHost, root: HTMLElement, life: Lif
   life.listen(title, "dragstart", (event) => { event.preventDefault(); });
   // Il titolo di `title:`: una scrittura nel frontmatter, con l'H1 ripiegato,
   // e il file tiene il suo nome.
+  let refused = false;
   const writeTitle = (name: string, keep: boolean): string | null => {
     // La scrittura ridisegna la testata prima di tornare: il campo dice già il
     // titolo nuovo, e quello rifatto non ci rimette il testo battuto.
@@ -692,35 +702,57 @@ function titleField(data: PageData, host: PageHost, root: HTMLElement, life: Lif
     if (outcome !== "written") {
       settle(before);
       title.value = text;
+      refused = outcome === "refused";
+      // Aprire le proprietà ha ridisegnato la testata: il testo che nessuno ha
+      // scritto passa al campo che ora si vede.
+      const shown = keep && life.closed ? root.querySelector<HTMLTextAreaElement>("textarea.cm-fub-page-title") : null;
+      if (shown && shown !== title && !shown.readOnly) {
+        shown.value = text;
+        if (fitPageTitle(shown)) host.measure();
+      }
     }
     if (outcome === "written") {
       host.notify?.(titleWrittenNotice(name, data.page), "info");
       return null;
     }
-    const conflict = liveStrings.t("page.title.conflict");
-    if (life.closed || keep) return outcome === "conflict" ? conflict : t("document.held_refused");
-    restore();
-    if (outcome === "conflict") host.notify?.(conflict, "guasto");
-    return null;
+    const reason = liveStrings.t(outcome === "conflict" ? "page.title.conflict" : "page.title.refused");
+    if (keep) return reason;
+    // Aprire lo YAML può aver già ridisegnato la testata (`life.closed`):
+    // il campo vecchio non si tocca più, ma l'avviso va detto comunque.
+    if (!life.closed) restore();
+    if (host.notify) {
+      host.notify(reason, "guasto");
+      return null;
+    }
+    return reason;
   };
   const typed = (): string => oneLineTitle(title.value).trim();
+  /// Il campo dice davvero un titolo diverso: non è il testo con cui è nato,
+  /// e togliere o aggiungere spazi ai bordi non conta come rinomina.
+  const changed = (): boolean => {
+    if (!pageTitleTyped(title)) return false;
+    const name = typed();
+    const base = current();
+    return name !== "" && name !== base && name !== oneLineTitle(base).trim();
+  };
   const writable = (): boolean => writing === null && !title.readOnly && Boolean(fromProperty ? host.writeTitle : host.rename);
   /// Scrive il titolo. Con `keep` un rifiuto non rimette quello di prima e non
   /// avvisa: torna la ragione, e il testo resta nel campo.
   const commit = async (keep = false): Promise<string | null> => {
-    const name = typed();
     if (!writable()) {
       const run = RENAMES.get(root);
       if (run && keep) run.keep = true;
       return writing;
     }
-    if (name === "" || name === current()) {
+    if (!changed()) {
       restore();
       return null;
     }
+    const name = typed();
     if (fromProperty) return writeTitle(name, keep);
     const run: TitleRename = {
       name,
+      from: current(),
       keep,
       answer: host.rename!(name).catch((error: unknown) =>
         liveStrings.t("page.rename_failed", { name, reason: errorText(error, "specie") })),
@@ -750,7 +782,9 @@ function titleField(data: PageData, host: PageHost, root: HTMLElement, life: Lif
     // già spostato il file, e riscriverlo lo sposterebbe di nuovo.
     settle(host.renamedTitle?.(run.name) ?? run.name);
     fit();
-    host.notify?.(renamedNotice(data.folder ? run.name : `${run.name}.md`, problem?.links ?? 0), "info");
+    // L'estensione scritta nel titolo il file ce l'ha già: non si dice doppia.
+    const stem = data.folder ? run.name : run.name.replace(/(?<=[^/])\.md$/i, "");
+    if (stem !== run.from) host.notify?.(renamedNotice(data.folder ? stem : `${stem}.md`, problem?.links ?? 0), "info");
     host.refresh();
     return null;
   };
@@ -761,7 +795,7 @@ function titleField(data: PageData, host: PageHost, root: HTMLElement, life: Lif
   }
   life.add(declareField({
     name: () => data.page,
-    holds: () => writing !== null || (writable() && typed() !== "" && typed() !== current()),
+    holds: () => writing !== null || (writable() && changed()),
     text: () => (writing === null ? typed() : null),
     // La rinomina, non il campo: un ridisegno della testata lo rifà.
     mark: () => RENAMES.get(root) ?? null,
@@ -794,8 +828,10 @@ function titleField(data: PageData, host: PageHost, root: HTMLElement, life: Lif
     if (event.key === "Enter" || naming) {
       event.preventDefault();
       event.stopPropagation();
+      refused = false;
       void commit();
-      host.toBody();
+      // Rifiutato, il cursore è già sulla voce da correggere.
+      if (!refused) host.toBody();
     } else if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
@@ -819,7 +855,7 @@ function openCoverDialog(host: PageHost, anchor: HTMLElement, data: PageData, li
   const apply = () => {
     const value = field.value().trim();
     popover.close();
-    host.writeProperty("cover", value || null);
+    host.writeProperty("cover", value || null, "cover-y");
     host.focusText();
   };
   const field = textField({
@@ -843,7 +879,7 @@ function openCoverDialog(host: PageHost, anchor: HTMLElement, data: PageData, li
     remove.textContent = liveStrings.t("page.cover.remove");
     own.listen(remove, "click", () => {
       popover.close();
-      host.writeProperty("cover", null);
+      host.writeProperty("cover", null, "cover-y");
       host.focusText();
     });
     actions.append(remove);
@@ -944,6 +980,9 @@ interface PageMenuAction {
   readonly run: (anchor: HTMLButtonElement) => void;
 }
 
+/// Le azioni degli strumenti di una testata, dal suo pulsante «⋯».
+const toolActions = new WeakMap<Element, () => readonly PageMenuAction[]>();
+
 /// La riga degli strumenti è una riga sola, alta 28 px come nel prototipo:
 /// quando i pulsanti non ci stanno, si nascondono dalla fine (non «⋯», che
 /// resta l'ultimo) e il menu «⋯» li offre. Si rifà a ogni cambio di
@@ -994,8 +1033,13 @@ function openPageMenu(host: PageHost, anchor: HTMLElement, data: PageData, life:
       role: "menuitem",
       checked: false,
       run: () => {
+        // Chiuso il menu, una testata rimasta indietro si rifà: l'azione è
+        // quella della testata nuova, sul suo pulsante.
+        const page = anchor.closest(".cm-fub-page");
         popover.close();
-        if (anchor instanceof HTMLButtonElement && anchor.isConnected) action.run(anchor);
+        const more = anchor.isConnected ? anchor : page?.querySelector(".cm-fub-page-more");
+        if (!(more instanceof HTMLButtonElement)) return;
+        toolActions.get(more)?.().find(({ label }) => label === action.label)?.run(more);
       },
     })),
     { id: "wide", label: liveStrings.t("page.wide"), role: "menuitemcheckbox", checked: data.classes.includes("wide"), run: write({ toggle: "wide" }) },

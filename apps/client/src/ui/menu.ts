@@ -25,6 +25,7 @@ import { toggleKept } from "./menu-keep";
 import { readKeys } from "./key-reading";
 import { ANCHOR_GAP, placeBeside, placeCascade, placeInViewport, placeStrip } from "./menu-place";
 import { registeredMenuSearch } from "./menu-search";
+import { isTab } from "../kit/sign-key";
 
 export interface MenuItem {
   label: string;
@@ -729,9 +730,7 @@ function renderMenu(
     // fuoco ci torna dalla tastiera, o il Tab chiede dove si è, l'anello.
     const quiet = field;
     lifetime.listen(quiet, "blur", () => quiet.classList.remove("menu-field-pointer"));
-    lifetime.listen(quiet, "keydown", (e) => {
-      if (e.key === "Tab") quiet.classList.remove("menu-field-pointer");
-    });
+    lifetime.listen(quiet, "keydown", (e) => void (isTab(e) && quiet.classList.remove("menu-field-pointer")));
   }
   // Il titolo quieto in cima alle voci: un'etichetta del kit, come quelle dei
   // gruppi; sta nell'elenco, e scrivendo sparisce. Il nome del menu lo dice
@@ -1177,7 +1176,7 @@ function renderMenu(
     // Durante la spunta di una parte premuta il menu non risponde: Invio due
     // volte non copia due volte.
     if (pressing) {
-      if (e.key !== "Escape" && e.key !== "Tab") e.preventDefault();
+      if (e.key !== "Escape" && !isTab(e)) e.preventDefault();
       return;
     }
     // Nel campo si scrive: le lettere, lo spazio e Backspace sono sue. ↓ e ↑
@@ -1494,7 +1493,7 @@ function mountStrip(menu: HTMLElement, options: ContextMenuOptions, lifetime: Li
 /// menu ogni fuoco che ne esce, e per questo il tasto si ferma qui, prima di lei.
 function stripTabs(menu: HTMLElement, strip: HTMLElement, focusMenu: () => void, lifetime: Lifetime): void {
   const onKey = (e: KeyboardEvent): void => {
-    if (e.key !== "Tab") return;
+    if (!isTab(e)) return;
     const current = document.activeElement;
     const controls = focusableElements(strip);
     if (controls.length === 0) return;

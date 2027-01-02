@@ -155,6 +155,7 @@ pub fn doc_of(rel: &str) -> Option<DocId> {
 /// fallisce con un errore di I/O — che è rumoroso e recuperabile, mentre
 /// l'alternativa (accorciare con un'impronta) sarebbe silenziosa e
 /// **irreversibile**, cioè costerebbe [`doc_of`], cioè costerebbe la raccolta.
+/// Le bozze del kernel invece si accorciano: il loro record porta il documento.
 pub fn encode(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for c in s.chars() {

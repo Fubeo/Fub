@@ -43,7 +43,7 @@ use std::sync::{Arc, Mutex};
 use camino::{Utf8Path, Utf8PathBuf};
 use fub_abi::command::{
     CommandEffect, CommandOutcome, CommandPlan, CommandReach, CommandScope, CommandSpec,
-    InvokeMode, ParamKind, ParamSpec,
+    InvokeMode, ParamKind, ParamSpec, UndoStep,
 };
 use fub_abi::edit::{Revision, WriteBase};
 use fub_abi::format::DocumentFormat;
@@ -103,7 +103,9 @@ mod vault_session;
 pub use package_drafts::DraftPackage;
 pub use packages::PackageRead;
 pub use vault_session::*;
+mod reopening;
 mod vaults;
+pub use reopening::{document_windows_open, vault_busy_closing, ReopenGuard, ReopenPermit};
 
 /// Chi monta Fub e tiene aperti i vault.
 pub struct Host {
@@ -118,6 +120,8 @@ pub struct Host {
     network: Option<Arc<dyn HostNetwork>>,
     pub(crate) clock: Arc<dyn fub_kernel::time::Clock>,
     sink: Option<Arc<dyn EventSink>>,
+    /// Chi può avere testo non ancora consegnato all'host: vedi [`ReopenGuard`].
+    reopen_guard: Option<Arc<dyn ReopenGuard>>,
     os_trash: Arc<dyn OsTrashBackend>,
     startup_source: Option<Arc<dyn StartupSource>>,
     /// Sorgente dei provider di formato, interrogata prima del workspace.
@@ -300,6 +304,7 @@ impl Host {
             clock: Arc::new(fub_kernel::time::SystemClock),
             os_trash: Arc::new(fub_kernel::FsStorage),
             sink: None,
+            reopen_guard: None,
             format_source: None,
             startup_source: None,
             session_notice: Mutex::new(None),
@@ -313,7 +318,7 @@ impl Host {
             vaults: VaultRegistry::in_memory(),
             config_dir: None,
             job_threads: DEFAULT_JOB_THREADS,
-            system_locale: Arc::new(SystemLocale::default()),
+            system_locale: Arc::new(SystemLocale::with_zones(crate::wall::named_offset)),
             levels: Arc::new(fub_kernel::log::Levels::default()),
             writers: Mutex::new(BTreeMap::new()),
             drawings: crate::drawing::Drawings::default(),
@@ -375,6 +380,25 @@ impl Host {
         self.system_locale.publish(locale)
     }
 
+    /// Il fuso della macchina per un host **senza shell**, come la riga di
+    /// comando: senza, «oggi» sarebbe il giorno di Greenwich. Lingua e
+    /// calendario restano quelli che erano.
+    pub fn publish_machine_zone(&self) -> bool {
+        self.publish_zone(&jiff::tz::TimeZone::system())
+    }
+
+    fn publish_zone(&self, zone: &jiff::tz::TimeZone) -> bool {
+        let now = fub_kernel::time::now_unix_millis();
+        let Some(utc_offset_minutes) = crate::wall::offset_minutes(zone, now) else {
+            return false;
+        };
+        self.system_locale.publish(fub_abi::Locale {
+            timezone: zone.iana_name().unwrap_or_default().to_string(),
+            utc_offset_minutes,
+            ..self.system_locale.get()
+        })
+    }
+
     /// L'host di un'**installazione**: legge e scrive la configurazione della
     /// macchina dove il sistema dice ([`config_dir`](crate::config_dir)).
     ///
@@ -405,6 +429,9 @@ impl Host {
         self.machine = with_the_schema(machine);
         self.vaults = vaults;
         self.view_states = view_states;
+        // Prima che qualcuno elenchi o legga un tema: uno rimasto da parte a
+        // metà di una sostituzione torna al suo posto.
+        crate::theme::restore_set_aside(dir);
         self.config_dir = Some(dir.to_owned());
         self
     }
@@ -535,20 +562,6 @@ impl Host {
         })
     }
 
-    /// Declares a native plugin manifest in the selected vault.
-    pub fn declare_plugin(
-        &self,
-        vault: Option<&str>,
-        manifest: fub_abi::traits::PluginManifest,
-        trust: fub_kernel::Trust,
-    ) -> Result<(), PluginError> {
-        self.write_workspace(vault, |workspace| {
-            workspace
-                .register_plugin(manifest, trust)
-                .map_err(|error| PluginError::BadArgs(error.to_string().into()))
-        })
-    }
-
     /// Reads the journal snapshot for the selected vault.
     pub fn journal(&self, vault: Option<&str>) -> Result<JournalRead, PluginError> {
         self.read_workspace(vault, |workspace| {
@@ -587,6 +600,12 @@ impl Host {
     /// Accende il ponte eventi verso `sink`.
     pub fn with_sink(mut self, sink: Arc<dyn EventSink>) -> Self {
         self.sink = Some(sink);
+        self
+    }
+
+    /// A chi si chiede il permesso prima di chiudere e riaprire un vault.
+    pub fn with_reopen_guard(mut self, guard: Arc<dyn ReopenGuard>) -> Self {
+        self.reopen_guard = Some(guard);
         self
     }
 
@@ -630,6 +649,12 @@ impl Host {
     /// renderebbe una corsa. L'altro lato — il pulsante — è il §10.3.
     pub fn cancel_job(&self, vault: Option<&str>, id: JobId) -> Result<(), PluginError> {
         self.with_session(vault, |s| s.cancel_job(id))
+    }
+
+    /// Se l'esito del job `id` deve ancora arrivare.
+    #[cfg(feature = "craft")]
+    pub(crate) fn job_open(&self, vault: Option<&str>, id: JobId) -> Result<bool, PluginError> {
+        self.with_session(vault, |s| s.job_open(id))
     }
 
     /// **Aspetta che l'indicizzazione di un vault abbia finito** (§15.7).
@@ -776,6 +801,13 @@ pub fn doc_id(raw: &str) -> Result<DocId, PluginError> {
     fub_kernel::valid_doc_id(raw).map_err(PluginError::from)
 }
 
+/// Il [`DocId`] che un documento **nuovo** avrà sul disco: la regola del kernel
+/// (`fub_kernel::new_doc_id`), nome normalizzato compreso. Chi deve giudicare
+/// dove si scriverà giudica questo, e questo scrive.
+pub fn new_doc_id(raw: &str) -> Result<DocId, PluginError> {
+    fub_kernel::new_doc_id(raw).map_err(PluginError::from)
+}
+
 /// Che cosa la shell tiene come testo di un documento: il sorgente che la
 /// porta di scrittura riceve, o il giornale delle celle di una cartella di
 /// Excel, i cui byte restano all'host (ADR 0216). Dopo un salvataggio il testo
@@ -864,6 +896,8 @@ mod vanished_session_key_tests;
 mod tests;
 
 #[cfg(test)]
+mod door_tests;
+#[cfg(test)]
 mod independent_service_lock_tests;
 
 #[cfg(test)]
@@ -879,7 +913,15 @@ mod folder_create_command_tests;
 mod snapshot_command_tests;
 
 #[cfg(test)]
+mod profile_log_level_tests;
+
+#[cfg(test)]
 mod command_titles_tests;
 
 #[cfg(test)]
 mod user_value_refusal_tests;
+#[cfg(test)]
+mod wall_minute_tests;
+
+#[cfg(test)]
+mod local_keys_turn_tests;

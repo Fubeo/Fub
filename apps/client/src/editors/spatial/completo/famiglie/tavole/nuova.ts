@@ -1,14 +1,14 @@
 // «Opzioni nuova tavola…» (`ui.newArtboard`, VectorCraft: New Artboard Options…, Alt+clic su Nuova
 // tavola nel pannello Tavole): le Opzioni tavola per una tavola che ancora non c'è, compilate come
 // `artboard.new {}` la farebbe (il nome che le darebbe, le misure dell'ultima tavola, 20 a destra
-// di lei; senza tavole 612 × 792 nell'origine). OK manda `artboard.new` coi campi e la tavola nuova
+// di lei; senza tavole la prima è la pagina). OK manda `artboard.new` coi campi e la tavola nuova
 // diventa quella attuale; Annulla non aggiunge niente. Il colore e i segni della tavola non ci sono:
 // il file non li tiene ancora.
 
 import { openDialog } from "../../../../../kit/dialog";
 import { numberField } from "../../../../../kit/number-field";
 import { openLifetime } from "../../../../../ui/lifetime";
-import { problemaDelNumero } from "../../opzioni";
+import { numeriLeggibili, problemaDelNumero } from "../../opzioni";
 import type { TavoleDocumento } from "../../sezioni";
 
 /// I campi della tavola nuova, come `artboard.new` li prende.
@@ -20,25 +20,28 @@ export interface NuovaTavola {
   readonly height: number;
 }
 
-/// La distanza dall'ultima tavola, e le misure senza tavole: quelle di `artboard.new`.
+/// La distanza dall'ultima tavola, e la pagina di un disegno che non dice la sua: quelle di `artboard.new`.
 const DISTANZA = 20;
-const SENZA_TAVOLE = [0, 0, 612, 792] as const;
+const PAGINA_DI_SERIE = [0, 0, 612, 792] as const;
 
 /// Il nome di serie di una tavola nuova nel file (`Artboard N` del motore, `tavole.rs`).
 const nome = (numero: number): string => `Tavola ${numero}`;
 
+/// Il posto della tavola nuova nell'elenco: l'ultimo. Senza tavole il primo lo prende la pagina.
+export function postoDellaNuova(tavole: TavoleDocumento | undefined): number {
+  return Math.max(1, tavole?.elenco.length ?? 0);
+}
+
 /// I campi come `artboard.new {}` farebbe la tavola: «Tavola N» col primo N dal numero delle
-/// tavole più uno che nessuna ha già, le misure dell'ultima, a 20 alla sua destra.
+/// tavole più uno che nessuna ha già, le misure dell'ultima, a 20 alla sua destra. Senza tavole la
+/// pagina diventa «Tavola 1», e la nuova è la seconda.
 export function nuovaTavolaDiSerie(tavole: TavoleDocumento | undefined): NuovaTavola {
   const elenco = tavole?.elenco ?? [];
-  const ultima = elenco[elenco.length - 1];
-  const [x, y, w, h] = ultima === undefined ? SENZA_TAVOLE : ultima.rect;
+  const [x, y, w, h] = elenco[elenco.length - 1]?.rect ?? tavole?.pagina ?? PAGINA_DI_SERIE;
   const usati = new Set(elenco.map((t) => t.nome));
-  let numero = elenco.length + 1;
+  let numero = postoDellaNuova(tavole) + 1;
   while (usati.has(nome(numero))) numero += 1;
-  return ultima === undefined
-    ? { name: nome(numero), x, y, width: w, height: h }
-    : { name: nome(numero), x: x + w + DISTANZA, y, width: w, height: h };
+  return { name: nome(numero), x: x + w + DISTANZA, y, width: w, height: h };
 }
 
 /// I valori di `artboard.new` dai campi: il nome solo se non è quello di serie, così il motore dà
@@ -96,6 +99,7 @@ export function chiediNuovaTavola(parti: NuovaTavola, parola: (chiave: string) =
     ],
     dismissValue: "annulla",
     lifetime: vita,
+    confirm: (scelta) => scelta !== "ok" || numeriLeggibili(corpo, [x, y, w, h]),
     submit: "apply",
     className: "draw-artboards-new-dialog",
   });

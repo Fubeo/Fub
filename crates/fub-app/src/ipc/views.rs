@@ -122,10 +122,10 @@ pub(crate) fn view_instance(
 // riscrivere) lo stato di vista di un provider. È la stessa riga dell'id di un
 // job nella decisione 0035, applicata al confine di sotto.
 
-/// Il proprietario sotto cui va lo stato di vista della shell. Un id come quello
-/// di un plugin, e col prefisso del progetto: divide il recinto della shell da
-/// quello di chiunque altro, senza fare di lei un caso speciale nel formato.
-pub(crate) const SHELL_OWNER: &str = "fub.shell";
+/// Il proprietario dello stato di vista della shell. Lo dichiara il kernel, che
+/// quando un documento cambia nome porta con sé le chiavi di questo e non quelle
+/// degli altri.
+pub(crate) use fub_kernel::viewstate::SHELL_OWNER;
 
 /// L'esemplare della shell. **Uno solo**, oggi, e dichiararlo qui è più onesto
 /// che lasciarlo implicito: l'area principale è un pannello solo, quindi non c'è

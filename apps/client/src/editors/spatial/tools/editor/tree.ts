@@ -13,8 +13,10 @@ import { resourcesFor, symbolsFor, type HeadInfo, type PaintNode, type PaintScen
 import { miniaturePicture, paintMiniature, shapeCount, type MiniatureBox } from "../../painter/svg-dom";
 import { gesture as asGesture } from "../edit";
 import { holdsLink, linkTarget, nodeOf } from "../arrange";
+import { bodyItems } from "../body-pieces";
 import { lookOps, type LookChange } from "../look";
 import { SceneIndex, type Unit } from "../hit";
+import { outsideTree } from "../hit/unit";
 import { HISTORY_LIMIT } from "../history";
 import { problemsOf, readingOrder, type AuditCode, type Problem } from "../audit";
 import { layerName, renameLayerOps } from "../layers";
@@ -168,7 +170,7 @@ export function installTree(ctx: EditorContext): void {
     const items = ctx.engine.scene();
     if (outlined?.items !== items) {
       const model = ctx.engine.model;
-      const { nodes, symbols } = outlineAll(items, (item) => (model === null ? null : linkTarget(nodeOf(model, item))));
+      const { nodes, symbols } = outlineAll(items, (item) => (model === null ? null : linkTarget(nodeOf(model, item))), (item) => (model === null ? [] : bodyItems(model, nodeOf(model, item), item)));
       // I nodi per chiave si raccolgono quando qualcuno chiede un nome: in un
       // disegno grande, dopo un tratto, non stanno nel compito dell'albero.
       let keyed: Map<string, OutlineNode> | null = null;
@@ -259,6 +261,10 @@ export function installTree(ctx: EditorContext): void {
       const locked = node.item.locked === true;
       const refusal = layer ? null : locked ? "locked" : under;
       if (refusal !== null) refusals.set(node.key, refusal);
+      // Un pezzo di un gruppo riscritto lo cambia solo il motore: qui non si
+      // blocca e non si nasconde, e a rinominarlo o spostarlo si dice perché.
+      // Le sue risorse stanno nel gruppo, e la miniatura non le avrebbe.
+      const piece = outsideTree(node.item);
       const leaf = !layer && !holds && node.children.length === 0;
       // Lo stesso elemento con lo stesso percorso dà la stessa voce della
       // scena, salvo il posto nel testo, che la riga non usa.
@@ -276,14 +282,14 @@ export function installTree(ctx: EditorContext): void {
         selectable: unit !== undefined,
         locked,
         hidden: node.item.hidden === true,
-        toggles: editable() && (layer ? has("layers") : has("selection") && under === null),
+        toggles: editable() && (layer ? has("layers") : has("flags") && under === null && !piece),
         name,
         renames: editable() && has("layers"),
         moves,
         // Un livello mostra il suo nome, e «Livello «nome»» lo dice a parole
         // (il nome accessibile): non si ripete la parola in ogni riga.
         ...(layer ? { shown: () => name ?? t("draw.kind.layer") } : {}),
-        ...(has("layers") ? { thumbnail: () => thumbnailOf(node.item) } : {}),
+        ...(has("layers") && !piece ? { thumbnail: () => thumbnailOf(node.item) } : {}),
         kind: treeKind(node.item.role),
         children: layer || (holds && has("selection")) ? entriesOf(node.children, index, inner, refusals, moves, mode) : [],
         label: () => `${describeNode(node, unit)}${layer && node.key === currentKey ? `, ${t("draw.state.current")}` : ""}`,
@@ -427,7 +433,7 @@ export function installTree(ctx: EditorContext): void {
     const current = layer === null ? null : keyOf(layer);
     // Le voci dipendono anche da ciò che il livello offre e dal disegno che
     // si scrive.
-    const mode = `${editable()} ${has("layers")} ${has("selection")}`;
+    const mode = `${editable()} ${has("layers")} ${has("selection")} ${has("flags")}`;
     const moved = ctx.treeShown !== null && ctx.treeShown.layer !== current;
     currentKey = current;
     if (ctx.treeShown?.index !== index || ctx.treeShown.mode !== mode) {
@@ -449,6 +455,14 @@ export function installTree(ctx: EditorContext): void {
   ctx.syncTree = syncTree;
   ctx.prepareTree = (): void => void prepareTree();
 
+  /// Vero se `node` è un pezzo di un gruppo riscritto dal motore, che da qui
+  /// non si cambia: lo dice.
+  const refusedPiece = (node: OutlineNode): boolean => {
+    const piece = outsideTree(node.item);
+    if (piece) announce(t("draw.reason.bodyPiece"));
+    return piece;
+  };
+
   /// Vero se la voce `key` si rinomina adesso; se no, lo dice e dice perché.
   /// Un oggetto che il disegno non sa riscrivere lo dice prima che si scriva
   /// il nome.
@@ -461,6 +475,7 @@ export function installTree(ctx: EditorContext): void {
       announce(t(`draw.rename.${refusal}`));
       return false;
     }
+    if (refusedPiece(outlined)) return false;
     if (outlined.item.role !== "layer" && !nameable(model, outlined.item)) {
       announce(t("draw.rename.foreign"));
       return false;
@@ -482,7 +497,7 @@ export function installTree(ctx: EditorContext): void {
   function renameRow(key: string, name: string): string | null {
     const model = ctx.engine.model;
     const outlined = outlineNow().byKey.get(key);
-    if (model === null || outlined === undefined || !editable() || !has("layers")) return null;
+    if (model === null || outlined === undefined || !editable() || !has("layers") || refusedPiece(outlined)) return null;
     ctx.cancelGesture();
     if (outlined.item.role === "layer") {
       const layer = currentIndex().layers.find((each) => keyOf(each) === key);
@@ -546,6 +561,7 @@ export function installTree(ctx: EditorContext): void {
       if (refusal !== undefined) return `draw.move.${refusal}`;
       items.push(item);
     }
+    if ([host, ...items].some((each) => outsideTree(each.item))) return "draw.reason.bodyPiece";
     // Un livello va solo alla radice o dentro un livello, dove diventa un
     // sottolivello (formato della scena §3), e da solo; un oggetto non va fra
     // i livelli della radice, ma dentro.
@@ -667,7 +683,7 @@ export function installTree(ctx: EditorContext): void {
     if (!has("layers") || !editable()) return;
     const units = selectedUnits();
     if (units.length !== 1) {
-      announce(t("draw.rename.none"));
+      ctx.refuse(t("draw.rename.none"));
       return;
     }
     if (tree.element.hidden || !treeInView) ctx.showObjects(true);
@@ -706,6 +722,7 @@ export function installTree(ctx: EditorContext): void {
       steps: history.steps(),
       done: history.done,
       start: history.start,
+      fromOpening: history.fromOpening,
       trimmed: history.trimmed,
       limit: HISTORY_LIMIT,
       marks: history.marks,
@@ -868,7 +885,7 @@ export function installTree(ctx: EditorContext): void {
   function writeDescription(key: string, text: string): boolean {
     const model = ctx.engine.model;
     const node = outlineNow().byKey.get(key);
-    if (model === null || node === undefined || currentIndex().get(key) === null || !editable()) return false;
+    if (model === null || node === undefined || currentIndex().get(key) === null || !editable() || refusedPiece(node)) return false;
     ctx.cancelGesture();
     const change = nameOps(model, node.item, text, newIds());
     if (change === "foreign") {
@@ -887,7 +904,7 @@ export function installTree(ctx: EditorContext): void {
   function writeDecorative(key: string): boolean {
     const model = ctx.engine.model;
     const node = outlineNow().byKey.get(key);
-    if (model === null || node === undefined || currentIndex().get(key) === null || !editable()) return false;
+    if (model === null || node === undefined || currentIndex().get(key) === null || !editable() || refusedPiece(node)) return false;
     ctx.cancelGesture();
     const name = accessName(key);
     const change = decorativeOps(model, node.item, newIds());

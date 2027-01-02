@@ -1,18 +1,56 @@
 //! Static projection from the document AST. Never runs a dynamic block or
 //! follows a link to an unapproved vault document.
 use fub_abi::html::{attr, escape};
-use fub_abi::model::{custom_kind, Block, DocId, DocumentModel, Inline, LinkTarget};
+use fub_abi::model::{custom_kind, Block, DocId, DocumentModel, Inline, LinkTarget, ListItem};
 use fub_abi::rules::loads::text_payload;
-use fub_abi::rules::path::resolution_key;
+use fub_abi::rules::path::{percent_decode, resolution_key, resolve_against, split_fragment};
+use fub_abi::text::{Arg, Text};
+use fub_abi::traits::ReadApi;
+use fub_abi::PluginError;
 use fub_format_canvas::{parse_canvas, CanvasNodeType};
+use fub_format_markdown::{callouts, hidden};
 use std::borrow::Cow;
 use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-/// Perché un costrutto non si proietta. Quasi sempre una frase fissa; il kind
-/// di un `Custom` sconosciuto invece si legge nel modello.
-type Refused = Cow<'static, str>;
+/// Perché una pagina non si proietta.
+#[derive(Debug)]
+pub enum Refused {
+    /// Un `%%` è rimasto nel testo: forse un commento che non si chiude, e
+    /// ciò che segue l'autore potrebbe averlo scritto per sé.
+    OpenComment,
+    /// Un link a qualcosa che nel sito non c'è, com'è scritto nella nota.
+    Link(String),
+    /// Un'immagine che `publish_assets` non nomina, com'è scritta nella nota.
+    Image(String),
+    /// Un costrutto senza resa statica. Quasi sempre una frase fissa; il kind
+    /// di un `Custom` sconosciuto invece si legge nel modello.
+    Construct(Cow<'static, str>),
+}
+
+impl From<&'static str> for Refused {
+    fn from(reason: &'static str) -> Self {
+        Refused::Construct(reason.into())
+    }
+}
+
+impl From<String> for Refused {
+    fn from(reason: String) -> Self {
+        Refused::Construct(reason.into())
+    }
+}
+
+impl fmt::Display for Refused {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Refused::OpenComment => f.write_str("a `%%` is left in the text"),
+            Refused::Link(target) => write!(f, "the link to `{target}` leads to no page"),
+            Refused::Image(target) => write!(f, "the image `{target}` is not approved"),
+            Refused::Construct(reason) => f.write_str(reason),
+        }
+    }
+}
 
 /// Una pagina che non si proietta: la nota e il costrutto che la fermano.
 ///
@@ -28,6 +66,38 @@ impl fmt::Display for Refusal {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "`{}` cannot be published: {}", self.doc, self.reason)
     }
+}
+
+impl From<Refusal> for PluginError {
+    fn from(refusal: Refusal) -> Self {
+        let doc = Arg::text("doc", refusal.doc);
+        let (key, args) = match refusal.reason {
+            Refused::OpenComment => ("host.publish.open_comment", vec![doc]),
+            Refused::Link(target) => (
+                "host.publish.link_outside",
+                vec![doc, Arg::text("target", target)],
+            ),
+            Refused::Image(target) => (
+                "host.publish.image_outside",
+                vec![doc, Arg::text("target", target)],
+            ),
+            Refused::Construct(what) => (
+                "host.publish.construct",
+                vec![doc, Arg::text("what", what.into_owned())],
+            ),
+        };
+        PluginError::BadArgs(Text::message(key, args))
+    }
+}
+
+/// Gli indirizzi pubblici dei titoli delle pagine scelte, per documento.
+pub type Anchors = BTreeMap<String, hidden::Addresses>;
+
+pub fn anchors(selected: &[DocumentModel]) -> Anchors {
+    selected
+        .iter()
+        .map(|model| (model.id.0.clone(), hidden::Addresses::of(&model.body)))
+        .collect()
 }
 
 /// The local references of one page, already resolved by the vault index
@@ -52,7 +122,52 @@ struct Projection<'a> {
     /// Approved assets, by exact vault path.
     assets: &'a BTreeSet<String>,
     links: &'a Resolved,
+    anchors: &'a Anchors,
     notes: &'a Notes,
+}
+
+impl<'a> Projection<'a> {
+    /// L'indirizzo pubblicato di un titolo di `doc`: `written` è la sua ancora
+    /// o il suo testo. Ciò che non porta a un titolo può dire le parole di un
+    /// commento: il link porta alla pagina.
+    fn anchor(self, doc: &str, written: &str) -> &'a str {
+        if written.is_empty() {
+            return "";
+        }
+        self.anchors
+            .get(doc)
+            .and_then(|public| public.find(written))
+            .filter(|address| {
+                address
+                    .chars()
+                    .all(|c| c.is_alphanumeric() || matches!(c, '-' | '_'))
+            })
+            .unwrap_or("")
+    }
+
+    /// L'indirizzo di una pagina del sito, sul titolo `fragment` se c'è.
+    fn address(self, doc: &DocId, fragment: &str) -> Option<String> {
+        let route = self.pages.get(doc.as_str())?;
+        let fragment = self.anchor(doc.as_str(), fragment);
+        let hash = if fragment.is_empty() { "" } else { "#" };
+        Some(format!("/s/{}/{route}{hash}{fragment}", self.site))
+    }
+}
+
+/// Il modello non tiene i titoli dei link: un `%%` solo lì dentro, che sposta
+/// gli altri, si vede soltanto nella sorgente.
+pub fn link_titles(host: &dyn ReadApi, doc: &DocId) -> Result<(), PluginError> {
+    let markdown = host
+        .format_of(doc)
+        .is_some_and(|format| format.descriptor.id == "markdown");
+    if markdown && hidden::lone_mark_in_a_title(&host.read_document(doc)?) {
+        return Err(Refusal {
+            doc: doc.0.clone(),
+            reason: Refused::OpenComment,
+        }
+        .into());
+    }
+    Ok(())
 }
 
 pub fn page(
@@ -61,21 +176,25 @@ pub fn page(
     pages: &BTreeMap<String, String>,
     assets: &BTreeSet<String>,
     links: &Resolved,
+    anchors: &Anchors,
 ) -> Result<String, Refusal> {
+    let refused = |reason| Refusal {
+        doc: model.id.0.clone(),
+        reason,
+    };
+    let body = hidden::published(&model.body).ok_or_else(|| refused(Refused::OpenComment))?;
     let mut html = String::new();
-    let notes = Notes::of(&model.body);
+    let notes = Notes::of(&body);
     let projection = Projection {
         source: &model.id.0,
         site: site_id,
         pages,
         assets,
         links,
+        anchors,
         notes: &notes,
     };
-    blocks(&model.body, projection, &mut html, 0).map_err(|reason| Refusal {
-        doc: model.id.0.clone(),
-        reason,
-    })?;
+    blocks(&body, projection, &mut html, 0).map_err(refused)?;
     Ok(html)
 }
 
@@ -159,9 +278,43 @@ fn label(attrs: &serde_json::Value) -> Option<&str> {
     attrs.get("label").and_then(|value| value.as_str())
 }
 
-/// The site route of a resolved vault document, if it is an approved page.
-fn route_of<'a>(p: Projection<'a>, doc: Option<&DocId>) -> Option<&'a String> {
-    p.pages.get(doc?.as_str())
+/// Una voce di elenco. La casella di un'attività apre il suo primo paragrafo,
+/// come testo: il servizio non accetta `<input>`.
+fn item_into(
+    item: &ListItem,
+    p: Projection<'_>,
+    out: &mut String,
+    depth: usize,
+) -> Result<(), Refused> {
+    let Some(task) = &item.task else {
+        return blocks(&item.blocks, p, out, depth);
+    };
+    out.push_str("<p>");
+    out.push(if task.checked() { '☑' } else { '☐' });
+    let rest = match item.blocks.split_first() {
+        Some((Block::Paragraph { inlines, .. }, rest)) => {
+            out.push(' ');
+            inlines_into(inlines, p, out, depth)?;
+            rest
+        }
+        _ => item.blocks.as_slice(),
+    };
+    out.push_str("</p>\n");
+    blocks(rest, p, out, depth)
+}
+
+/// L'inizio di un riquadro col suo titolo, HTML già scritto; senza titolo si
+/// legge il tipo.
+fn open_callout(kind: &str, title: &str, out: &mut String) {
+    out.push_str("<blockquote class=\"callout\"");
+    out.push_str(&attr("data-callout", kind));
+    out.push_str("><p class=\"callout-title\"><strong>");
+    if title.trim().is_empty() {
+        out.push_str(&escape(&callouts::default_title(kind)));
+    } else {
+        out.push_str(title);
+    }
+    out.push_str("</strong></p>");
 }
 
 fn blocks(
@@ -182,7 +335,11 @@ fn blocks(
                 ..
             } if (1..=6).contains(level) => {
                 out.push_str(&format!("<h{level}"));
-                if let Some(anchor) = anchor {
+                let anchor = anchor.as_deref().map(|anchor| {
+                    let public = p.anchors.get(p.source).and_then(|all| all.find(anchor));
+                    public.unwrap_or(anchor)
+                });
+                if let Some(anchor) = anchor.filter(|anchor| !anchor.is_empty()) {
                     out.push_str(&attr("id", anchor));
                 }
                 out.push('>');
@@ -211,12 +368,35 @@ fn blocks(
                 }
                 for item in items {
                     out.push_str("<li>");
-                    blocks(&item.blocks, p, out, depth + 1)?;
+                    item_into(item, p, out, depth + 1)?;
                     out.push_str("</li>");
                 }
                 out.push_str(if *ordered { "</ol>\n" } else { "</ul>\n" });
             }
+            // Un tipo che il parser non conosce (`[!info]`) e le colonne
+            // restano citazioni nel modello: si leggono come le legge la nota.
             Block::Quote { blocks: inner, .. } => {
+                if let Some(columns) = callouts::columns(inner) {
+                    out.push_str(&format!(
+                        "<div class=\"fub-columns\" data-columns=\"{}\">",
+                        columns.len()
+                    ));
+                    for column in &columns {
+                        out.push_str("<div class=\"fub-column\">");
+                        blocks(column, p, out, depth + 1)?;
+                        out.push_str("</div>");
+                    }
+                    out.push_str("</div>\n");
+                    continue;
+                }
+                if let Some(callout) = callouts::quoted(inner) {
+                    let mut title = String::new();
+                    inlines_into(&callout.title, p, &mut title, depth + 1)?;
+                    open_callout(&callout.kind, &title, out);
+                    blocks(&callout.body, p, out, depth + 1)?;
+                    out.push_str("</blockquote>\n");
+                    continue;
+                }
                 out.push_str("<blockquote>");
                 blocks(inner, p, out, depth + 1)?;
                 out.push_str("</blockquote>\n");
@@ -252,7 +432,8 @@ fn blocks(
             }
             // Un callout è una citazione col suo tipo e il suo titolo. Il sito
             // non ha un tema: il tipo resta un attributo per chi porta il
-            // proprio CSS, e il titolo si legge in grassetto.
+            // proprio CSS, e il titolo si legge in grassetto. Uno ripiegabile
+            // esce aperto.
             Block::Custom {
                 custom_kind: kind,
                 attrs,
@@ -263,18 +444,8 @@ fn blocks(
                     .get("type")
                     .and_then(|value| value.as_str())
                     .unwrap_or("note");
-                out.push_str("<blockquote class=\"callout\"");
-                out.push_str(&attr("data-callout", callout));
-                out.push('>');
-                if let Some(title) = attrs
-                    .get("title")
-                    .and_then(|value| value.as_str())
-                    .filter(|title| !title.is_empty())
-                {
-                    out.push_str("<p class=\"callout-title\"><strong>");
-                    out.push_str(&escape(title));
-                    out.push_str("</strong></p>");
-                }
+                let (_, title) = callouts::known(attrs);
+                open_callout(callout, &escape(title), out);
                 blocks(inner, p, out, depth + 1)?;
                 out.push_str("</blockquote>\n");
             }
@@ -421,31 +592,25 @@ fn inlines_into(
             } => {
                 let destination = match target {
                     LinkTarget::Url(url) if !*embed && safe_external(url) => url.clone(),
-                    LinkTarget::Path(path) => {
-                        let (path, fragment) = path.split_once('#').unwrap_or((path, ""));
-                        if !fragment
-                            .bytes()
-                            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
-                        {
-                            return Err("unsafe link anchor".into());
-                        }
-                        let id = source_path(p.source, path).ok_or("unsafe link path")?;
-                        if *embed {
-                            if !is_image(&id) || !p.assets.contains(&id) {
-                                return Err("image requires approved asset projection".into());
-                            }
-                            format!("/s/{}/{}", p.site, id)
+                    LinkTarget::Path(written) if *embed => {
+                        let asset = resolve_against(&DocId(p.source.to_string()), written)
+                            .filter(|id| is_image(id) && p.assets.contains(id))
+                            .ok_or_else(|| Refused::Image(written.clone()))?;
+                        format!("/s/{}/{asset}", p.site)
+                    }
+                    LinkTarget::Path(written) => {
+                        let (path, fragment) = split_fragment(written);
+                        let fragment = percent_decode(fragment.trim_start_matches('#'));
+                        // `[x](#titolo)` porta a questa stessa nota.
+                        let own = DocId(p.source.to_string());
+                        let target = if path.is_empty() {
+                            Some(&own)
                         } else {
-                            let route = route_of(p, p.links.paths.get(path))
-                                .ok_or("link target is not published")?;
-                            format!(
-                                "/s/{}/{}{}{}",
-                                p.site,
-                                route,
-                                if fragment.is_empty() { "" } else { "#" },
-                                fragment
-                            )
-                        }
+                            p.links.paths.get(path)
+                        };
+                        target
+                            .and_then(|doc| p.address(doc, &fragment))
+                            .ok_or_else(|| Refused::Link(written.clone()))?
                     }
                     LinkTarget::Wiki {
                         page,
@@ -455,26 +620,14 @@ fn inlines_into(
                         if block.is_some() {
                             return Err("block link needs verified projection".into());
                         }
-                        let route = if target.names_host() {
-                            p.pages.get(p.source)
+                        let own = DocId(p.source.to_string());
+                        let doc = if target.names_host() {
+                            Some(&own)
                         } else {
-                            route_of(p, p.links.wiki.get(page))
-                        }
-                        .ok_or("wikilink target is not published")?;
-                        let fragment = heading.as_deref().unwrap_or("");
-                        if !fragment
-                            .bytes()
-                            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
-                        {
-                            return Err("unsupported heading link".into());
-                        }
-                        format!(
-                            "/s/{}/{}{}{}",
-                            p.site,
-                            route,
-                            if fragment.is_empty() { "" } else { "#" },
-                            fragment
-                        )
+                            p.links.wiki.get(page)
+                        };
+                        doc.and_then(|doc| p.address(doc, heading.as_deref().unwrap_or("")))
+                            .ok_or_else(|| Refused::Link(page.clone()))?
                     }
                     _ => return Err("remote embed or unsafe link has no static projection".into()),
                 };
@@ -483,14 +636,7 @@ fn inlines_into(
                     out.push_str(&attr("src", &destination));
                     out.push_str(&attr(
                         "alt",
-                        label
-                            .as_ref()
-                            .and_then(|l| l.first())
-                            .and_then(|n| match n {
-                                Inline::Text(t) => Some(t.as_str()),
-                                _ => None,
-                            })
-                            .unwrap_or(""),
+                        &hidden::visible_text(label.as_deref().unwrap_or_default()),
                     ));
                     out.push('>');
                 } else {
@@ -561,8 +707,8 @@ fn inlines_into(
                 out.push_str(&escape(text));
                 out.push_str("</span>");
             }
-            // Un commento è testo dell'autore per sé: resta nel file e non
-            // arriva in rete.
+            // Un commento è testo dell'autore per sé, e `without_comments` lo
+            // ha già tolto: qui resta la forma che non sa leggere.
             Inline::Custom {
                 custom_kind: kind, ..
             } if kind == custom_kind::COMMENT => {}
@@ -591,78 +737,62 @@ fn safe_external(url: &str) -> bool {
         && !url.chars().any(char::is_control)
 }
 
-pub fn source_path(source: &str, path: &str) -> Option<String> {
-    if path.is_empty()
-        || path.starts_with('/')
-        || path.starts_with("//")
-        || path.contains(['?', '#', '%', '\\', ':'])
-    {
-        return None;
-    }
-    let mut parts: Vec<&str> = source
-        .rsplit_once('/')
-        .map(|(parent, _)| parent.split('/').collect())
-        .unwrap_or_default();
-    for part in path.split('/') {
-        match part {
-            "." => {}
-            ".." => {
-                parts.pop()?;
-            }
-            "" => return None,
-            _ => parts.push(part),
-        }
-    }
-    Some(parts.join("/"))
-}
-
 /// JSON Canvas has a deterministic, inert subset: text/group cards and
 /// connections between them. The document is read by the canvas format's own
 /// parser; this projector only narrows it. File/web cards, backgrounds and any
 /// member the model keeps as unknown (`extra`) fail closed.
-pub fn canvas(bytes: &[u8]) -> Result<String, &'static str> {
+///
+/// Il testo di una scheda è Markdown: i commenti si tolgono con la stessa
+/// regola della pagina, e un `%%` rimasto ferma il sito.
+pub fn canvas(bytes: &[u8]) -> Result<String, Refused> {
     if bytes.len() > 1_048_576 {
-        return Err("canvas exceeds publish cap");
+        return Err("canvas exceeds publish cap".into());
     }
     let source = std::str::from_utf8(bytes).map_err(|_| "bad canvas json")?;
     let canvas = parse_canvas(source).map_err(|_| "bad canvas json")?;
     if !canvas.extra.is_empty() {
-        return Err("unknown canvas fields need a verified projector");
+        return Err("unknown canvas fields need a verified projector".into());
     }
     if canvas.nodes.len() > 256 || canvas.edges.len() > 1024 {
-        return Err("canvas exceeds publish cap");
+        return Err("canvas exceeds publish cap".into());
     }
     let mut out = String::from(
         "<h1>Canvas</h1><table><thead><tr><th>Card</th><th>Text</th></tr></thead><tbody>",
     );
     for node in &canvas.nodes {
         if !node.extra.is_empty() || node.background.is_some() || node.background_style.is_some() {
-            return Err("unknown canvas node needs a verified projector");
+            return Err("unknown canvas node needs a verified projector".into());
         }
         let text = match node.node_type {
             CanvasNodeType::Text => node.text.as_deref(),
             CanvasNodeType::Group => node.label.as_deref(),
             CanvasNodeType::File | CanvasNodeType::Link => {
-                return Err("canvas file or remote card cannot publish")
+                return Err("canvas file or remote card cannot publish".into())
             }
         };
         // A text or group card that also names a file or a URL carries a
         // reference this projection would silently drop.
         if node.file.is_some() || node.subpath.is_some() || node.url.is_some() {
-            return Err("canvas file or remote card cannot publish");
+            return Err("canvas file or remote card cannot publish".into());
         }
         let text = text.ok_or("canvas card missing text")?;
+        let text = hidden::published_text(text).ok_or(Refused::OpenComment)?;
+        // L'id di una scheda è un nome, non testo: con un segno non si legge
+        // né come commento né come altro, e si ferma.
+        if node.id.contains("%%") {
+            return Err(Refused::OpenComment);
+        }
         out.push_str("<tr><td>");
         out.push_str(&escape(&node.id));
         out.push_str("</td><td>");
-        out.push_str(&escape(text));
+        out.push_str(&escape(&text));
         out.push_str("</td></tr>");
     }
     out.push_str("</tbody></table><h2>Connections</h2><ul>");
     // The parser has already refused duplicate cards and dangling edges.
     for edge in &canvas.edges {
         if !edge.extra.is_empty() {
-            return Err("unknown canvas edge needs a verified projector");
+            return Err("unknown canvas edge needs a verified projector".into());
         }
         out.push_str("<li>");
         out.push_str(&escape(&edge.from_node));
@@ -715,6 +845,7 @@ mod tests {
             &BTreeMap::new(),
             &BTreeSet::new(),
             &Resolved::default(),
+            &Anchors::new(),
         )
     }
 
@@ -850,7 +981,7 @@ mod tests {
             ),
         ] {
             let refusal = project(vec![body]).unwrap_err();
-            assert_eq!(refusal.reason, reason);
+            assert_eq!(refusal.reason.to_string(), reason);
         }
     }
 

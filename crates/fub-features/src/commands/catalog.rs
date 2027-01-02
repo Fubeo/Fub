@@ -13,8 +13,8 @@ use super::*;
 /// impostazioni e vedeva già il resto in inglese.
 pub fn catalog() -> Vec<StringCatalog> {
     let (it, en) = (
-        super::move_notes::catalog_it(catalog_it()),
-        super::move_notes::catalog_en(catalog_en()),
+        super::notes::catalog_it(super::move_notes::catalog_it(catalog_it())),
+        super::notes::catalog_en(super::move_notes::catalog_en(catalog_en())),
     );
     #[cfg(feature = "xlsx")]
     let (it, en) = (
@@ -173,7 +173,7 @@ fn catalog_it() -> StringCatalog {
              singola. Simulandolo si ottiene l'elenco di dove finirebbe ciascuna.",
         )
         .with("vault.archive.docs.title", "Note da archiviare")
-        .with("vault.archive.docs.desc", "Gli id delle note da spostare.")
+        .with("vault.archive.docs.desc", "Le note da archiviare, una o più.")
         .with("vault.archive.folder.title", "Cartella")
         .with(
             "vault.archive.folder.desc",
@@ -257,12 +257,11 @@ fn catalog_it() -> StringCatalog {
         .with("settings.set.title", "Cambia un'impostazione")
         .with(
             "settings.set.desc",
-            "Scrive il valore di una chiave dichiarata, nel livello che la \
-             chiave dichiara (il vault o la macchina). Solo le chiavi che si \
-             sono dichiarate scrivibili da un programma: le altre le cambia chi \
-             le sta guardando, dal pannello.",
+            "Dà un valore nuovo a un'impostazione, per questo vault o per questo \
+             computer, secondo l'impostazione. Alcune si cambiano solo dalla \
+             pagina delle impostazioni.",
         )
-        .with("settings.set.key.title", "Chiave")
+        .with("settings.set.key.title", "Impostazione")
         .with(
             "settings.set.key.desc",
             "Il nome dell'impostazione, per esempio versioning.enabled.",
@@ -277,11 +276,12 @@ fn catalog_it() -> StringCatalog {
         .with("settings.reset.title", "Azzera un'impostazione")
         .with(
             "settings.reset.desc",
-            "Dimentica ciò che era stato deciso per una chiave: torna a valere \
-             il livello sotto, che è il default solo se non c'era niente in mezzo.",
+            "Toglie il valore scelto per un'impostazione: torna a valere \
+             quello del computer, se il vault ne aveva uno suo, oppure quello di \
+             serie.",
         )
-        .with("settings.reset.key.title", "Chiave")
-        .with("settings.reset.key.desc", "La chiave da azzerare.")
+        .with("settings.reset.key.title", "Impostazione")
+        .with("settings.reset.key.desc", "Il nome dell'impostazione da azzerare, per esempio versioning.enabled.")
         .with("settings.export.title", "Esporta le impostazioni")
         .with(
             "settings.export.desc",
@@ -357,6 +357,7 @@ fn catalog_it() -> StringCatalog {
              senza dire dove non basta.",
         )
         .with(AND_TASK_NO_CARET, "Nessun cursore nel pannello attivo.")
+        .with(super::tasks::AND_TASK_BAD_POSITION, "`at` non dice una posizione valida.")
         .with(
             AND_TASK_DIRTY_BUFFER,
             "Il buffer ha modifiche non salvate: salva prima di spuntare, o dì la \
@@ -401,6 +402,11 @@ fn catalog_it() -> StringCatalog {
              il collegamento: resta col nome vecchio",
         )
         .with(
+            E_RELINK_FORM,
+            "un collegamento nelle proprietà di «{doc}» è scritto in una forma che Fub \
+             non riscrive: resta col nome vecchio, riscrivilo dalla nota",
+        )
+        .with(
             E_RELINK_INDEX,
             "l'indice ha dato una risposta inattesa ({kind}): i collegamenti nelle \
              proprietà non si sono riscritti. Riprova; se succede ancora, ricostruisci l'indice",
@@ -413,7 +419,7 @@ fn catalog_it() -> StringCatalog {
             E_NOT_PROGRAM_WRITABLE,
             "`{key}` non è scrivibile da un programma: la cambia l'utente.",
         )
-        .with(E_NOT_JSON, "Non è un JSON valido: {reason}")
+        .with(E_NOT_JSON, "Non è un JSON valido: controlla alla riga {line}, colonna {column}.")
         .with(
             E_NOT_AN_OBJECT,
             "Atteso un oggetto `{{\"chiave\": valore}}`.",
@@ -424,6 +430,7 @@ fn catalog_it() -> StringCatalog {
             "{count} selezioni diventano riferimenti in {doc}",
         )
         .with(P_REPLACE, "Sostituzioni: {occurrences} · Note: {notes}")
+        .with(P_REPLACE_PARTIAL, "Sostituzioni: {occurrences} · Note: {notes} · Saltate: {failed}")
         .with(P_CREATE, "Crea «{doc}»")
         .with(P_RENAME, "«{doc}» diventa «{to}»")
         .with(
@@ -434,6 +441,7 @@ fn catalog_it() -> StringCatalog {
         .with(P_RESTORE, "«{entry}» torna come «{doc}»")
         .with(P_EMPTY_TRASH, "Voci da cancellare per sempre: {count}")
         .with(P_ARCHIVE, "Note da archiviare in «{folder}»: {count}")
+        .with(P_ARCHIVE_PARTIAL, "Note da archiviare in «{folder}»: {count} · Non si possono spostare: {failed}")
         .with(P_FOLDER_RENAME, "«{folder}» diventa «{to}» · Voci: {count}")
         .with(P_FOLDER_TRASH, "Nel cestino «{folder}» · Voci: {count}")
         .with(P_TASK_DONE, "Task spuntata in {doc}")
@@ -471,6 +479,7 @@ fn catalog_it() -> StringCatalog {
             "Cestino svuotato · Voci cancellate per sempre: {count}",
         )
         .with(D_ARCHIVE, "Note archiviate in «{folder}»: {count}")
+        .with(D_ARCHIVE_EARLIER, "Finita un'archiviazione rimasta a metà · In «{folder}»: {count} · Da guardare: {failed} · Le note scelte adesso non si sono mosse: archiviale di nuovo")
         .with(D_FOLDER_RENAME, "«{folder}» è diventata «{to}» · Voci: {count}")
         .with(
             D_FOLDER_RENAME_PARTIAL,
@@ -487,11 +496,11 @@ fn catalog_it() -> StringCatalog {
         )
         .with(
             D_ARCHIVE_RELINK,
-            "Note archiviate in «{folder}»: {count} · Collegamenti nelle proprietà da guardare: {links}",
+            "Note archiviate in «{folder}»: {count} · Collegamenti da guardare: {links}",
         )
         .with(
             D_ARCHIVE_PARTIAL_RELINK,
-            "Note archiviate in «{folder}»: {count} · Non spostate: {failed} · Collegamenti nelle proprietà da guardare: {links}",
+            "Note archiviate in «{folder}»: {count} · Non spostate: {failed} · Collegamenti da guardare: {links}",
         )
         .with(D_SETTINGS_SET, "`{key}` adesso vale {value}")
         .with(D_SETTINGS_RESET, "`{key}` è tornata al valore di prima")
@@ -635,6 +644,11 @@ fn catalog_it() -> StringCatalog {
             move_block::E_BLOCK_EMBED_MANY,
             "Una trasclusione porta un blocco solo: per più blocchi lascia un \
              link, o niente.",
+        )
+        .with(
+            move_block::E_BLOCK_NO_TEXT,
+            "Questa voce comincia con un codice, una tabella o una citazione: \
+             scrivi prima una riga di testo, poi riprova.",
         )
         .with(
             move_block::E_BLOCK_LEAVE,
@@ -906,11 +920,11 @@ fn catalog_en() -> StringCatalog {
              Simulating it gives the list of where each one would end up.",
         )
         .with("vault.archive.docs.title", "Notes to archive")
-        .with("vault.archive.docs.desc", "The ids of the notes to move.")
+        .with("vault.archive.docs.desc", "The notes to archive, one or more.")
         .with("vault.archive.folder.title", "Folder")
         .with(
             "vault.archive.folder.desc",
-            "The folder to move them to. If you leave it empty: «Archive».",
+            "The folder to move them to. If you leave it empty: «Archivio».",
         )
         .with("folder.rename.title", "Rename or move folder")
         .with(
@@ -990,12 +1004,11 @@ fn catalog_en() -> StringCatalog {
         .with("settings.set.title", "Change a setting")
         .with(
             "settings.set.desc",
-            "Writes the value of a declared key, at the level the key declares \
-             (the vault or the machine). Only the keys that declared themselves \
-             writable by a program: the others are changed by whoever is \
-             looking at them, from the panel.",
+            "Gives a setting a new value, for this vault or for this computer, \
+             depending on the setting. Some can only be changed from the \
+             settings page.",
         )
-        .with("settings.set.key.title", "Key")
+        .with("settings.set.key.title", "Setting")
         .with(
             "settings.set.key.desc",
             "The name of the setting, for example versioning.enabled.",
@@ -1010,11 +1023,11 @@ fn catalog_en() -> StringCatalog {
         .with("settings.reset.title", "Reset a setting")
         .with(
             "settings.reset.desc",
-            "Forgets what had been decided for a key: the level below applies \
-             again, which is the default only if there was nothing in between.",
+            "Removes the value chosen for a setting: the computer's \
+             applies again, if the vault had its own, or else the built-in one.",
         )
-        .with("settings.reset.key.title", "Key")
-        .with("settings.reset.key.desc", "The key to reset.")
+        .with("settings.reset.key.title", "Setting")
+        .with("settings.reset.key.desc", "The name of the setting to reset, for example versioning.enabled.")
         .with("settings.export.title", "Export the settings")
         .with(
             "settings.export.desc",
@@ -1087,6 +1100,7 @@ fn catalog_en() -> StringCatalog {
              act on without saying where is not enough.",
         )
         .with(AND_TASK_NO_CARET, "No cursor in the active pane.")
+        .with(super::tasks::AND_TASK_BAD_POSITION, "`at` does not say a valid position.")
         .with(
             AND_TASK_DIRTY_BUFFER,
             "The buffer has unsaved changes: save before ticking, or say the \
@@ -1131,6 +1145,11 @@ fn catalog_en() -> StringCatalog {
              property: it keeps the old name",
         )
         .with(
+            E_RELINK_FORM,
+            "a link in the properties of “{doc}” is written in a form Fub does not \
+             rewrite: it keeps the old name, rewrite it from the note",
+        )
+        .with(
             E_RELINK_INDEX,
             "the index gave an unexpected answer ({kind}): the links in properties \
              were not rewritten. Try again; if it happens again, rebuild the index",
@@ -1140,7 +1159,7 @@ fn catalog_en() -> StringCatalog {
             E_NOT_PROGRAM_WRITABLE,
             "`{key}` is not writable by a program: the user changes it.",
         )
-        .with(E_NOT_JSON, "Not valid JSON: {reason}")
+        .with(E_NOT_JSON, "Not valid JSON: check line {line}, column {column}.")
         .with(E_NOT_AN_OBJECT, "Expected an object `{{\"key\": value}}`.")
         .with(P_WIKILINK, "«{text}» becomes a reference in {doc}")
         .with(
@@ -1148,6 +1167,7 @@ fn catalog_en() -> StringCatalog {
             "{count} selections become references in {doc}",
         )
         .with(P_REPLACE, "Replacements: {occurrences} · Notes: {notes}")
+        .with(P_REPLACE_PARTIAL, "Replacements: {occurrences} · Notes: {notes} · Skipped: {failed}")
         .with(P_CREATE, "Create «{doc}»")
         .with(P_RENAME, "«{doc}» becomes «{to}»")
         .with(
@@ -1158,6 +1178,7 @@ fn catalog_en() -> StringCatalog {
         .with(P_RESTORE, "«{entry}» comes back as «{doc}»")
         .with(P_EMPTY_TRASH, "Entries to delete for good: {count}")
         .with(P_ARCHIVE, "Notes to archive in «{folder}»: {count}")
+        .with(P_ARCHIVE_PARTIAL, "Notes to archive in «{folder}»: {count} · Cannot be moved: {failed}")
         .with(P_FOLDER_RENAME, "“{folder}” becomes “{to}” · Entries: {count}")
         .with(P_FOLDER_TRASH, "To the trash: “{folder}” · Entries: {count}")
         .with(P_TASK_DONE, "Task ticked in {doc}")
@@ -1194,6 +1215,7 @@ fn catalog_en() -> StringCatalog {
             "Trash emptied · Entries deleted for good: {count}",
         )
         .with(D_ARCHIVE, "Notes archived in «{folder}»: {count}")
+        .with(D_ARCHIVE_EARLIER, "Finished an archiving left halfway · In «{folder}»: {count} · To check: {failed} · The notes you just chose did not move: archive them again")
         .with(D_FOLDER_RENAME, "“{folder}” is now “{to}” · Entries: {count}")
         .with(
             D_FOLDER_RENAME_PARTIAL,
@@ -1210,11 +1232,11 @@ fn catalog_en() -> StringCatalog {
         )
         .with(
             D_ARCHIVE_RELINK,
-            "Notes archived in «{folder}»: {count} · Links in properties to check: {links}",
+            "Notes archived in «{folder}»: {count} · Links to check: {links}",
         )
         .with(
             D_ARCHIVE_PARTIAL_RELINK,
-            "Notes archived in «{folder}»: {count} · Not moved: {failed} · Links in properties to check: {links}",
+            "Notes archived in «{folder}»: {count} · Not moved: {failed} · Links to check: {links}",
         )
         .with(D_SETTINGS_SET, "`{key}` is now {value}")
         .with(D_SETTINGS_RESET, "`{key}` is back to what it was before")
@@ -1347,6 +1369,11 @@ fn catalog_en() -> StringCatalog {
             move_block::E_BLOCK_EMBED_MANY,
             "An embed carries one block: for several blocks leave a link, or \
              nothing.",
+        )
+        .with(
+            move_block::E_BLOCK_NO_TEXT,
+            "This item starts with code, a table or a quote: write a line of \
+             text first, then try again.",
         )
         .with(
             move_block::E_BLOCK_LEAVE,

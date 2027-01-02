@@ -105,7 +105,9 @@ flowchart TD
     wasmhost -.-> testkit
     wasmhost -.-> sdk
     importers -.-> markdown
+    importers -.-> features
     importers -.-> sdk
+    importers -.-> rich
     svg -.-> sdk
     rich -.-> sdk
     rich -.-> testkit
@@ -121,7 +123,6 @@ che scrivono `.odt`), e nessuno dipende da Fub. Il correttore di `proof` è
 ```mermaid
 flowchart LR
     %% @grafo-dipendenze
-    %% Il seguito del grafo qui sopra: i crate di WordCraft, il correttore e chi li usa.
 
     features["fub-features"]
     host["fub-host"]
@@ -172,7 +173,6 @@ l'adattatore e i crate di Fub da cui dipende.
 ```mermaid
 flowchart LR
     %% @grafo-dipendenze
-    %% Il seguito del grafo: fub-format-xlsx e i crate di GridCraft.
 
     host["fub-host"]
     abi["fub-abi"]
@@ -181,6 +181,7 @@ flowchart LR
     motori["fub-motori"]
     xlsx["fub-format-xlsx"]
     features["fub-features"]
+    importers["fub-importers"]
     gcalc["gridcraft-calc"]
     gchart["gridcraft-chart"]
     gcore["gridcraft-core"]
@@ -195,6 +196,7 @@ flowchart LR
 
     host --> xlsx
     features --> xlsx
+    importers -.-> xlsx
     xlsx --> abi
     xlsx --> markdown
     xlsx --> motori
@@ -245,7 +247,6 @@ contratto, e lo usa soltanto `fub-host`, che ne monta i formati e il bundle
 ```mermaid
 flowchart LR
     %% @grafo-dipendenze
-    %% Il seguito del grafo: il nucleo della lavagna e i suoi clienti.
 
     canvas["fub-format-canvas"]
     canvascore["fub-canvas-core"]
@@ -347,7 +348,6 @@ restituisce la memoria al sistema.
 ```mermaid
 flowchart LR
     %% @grafo-dipendenze
-    %% Il seguito del grafo: lo strato dei motori, senza frecce verso Fub, e
     %% chi lo usa.
 
     motori["fub-motori"]

@@ -296,8 +296,9 @@ file: i lettori lo mostrano fra i livelli. Ciò che il PDF ha resta com'è,
 comprese firme, moduli e metadati. Un PDF la cui tabella dei riferimenti non
 si legge non regge un aggiornamento, e si riscrive intero.
 
-**Il PDF redatto** è un file nuovo con le sole pagine, nel loro ordine, e i
-livelli con la loro configurazione e la lingua del documento. Una pagina con
+**Il PDF redatto** è un file nuovo con le sole pagine, nel loro ordine, i
+livelli che le pagine copiate usano e la lingua del documento, se è scritta
+come una lingua (`it`, `en-US`). Una pagina con
 almeno una **copertura** diventa un'immagine opaca, di serie a 200 punti per
 pollice (opzione `dpi`, da 72 a 600), entro 16 384 pixel per lato e
 33 554 432 pixel in tutto: la pagina come la mostra l'editor, coi livelli
@@ -305,14 +306,74 @@ spenti che restano spenti, e sopra le annotazioni. Una copertura è un `rect`
 visibile, o un `use` che ne richiama uno, con un riempimento opaco a opacità
 piena. Gli altri segni opachi, un tratto di penna o un'immagine, nascondono
 soltanto alla vista: una pagina che ha solo quelli si copia, e il log lo dice.
-Le altre pagine si copiano con il contenuto e le annotazioni sopra. Su ogni
+Le altre pagine si copiano con il contenuto, le annotazioni sopra e le sole
+risorse che il contenuto nomina, e così i moduli, i motivi, i caratteri Type 3
+e le maschere che usa. Una pagina di cui Fub non legge con certezza che cosa
+usa diventa un'immagine anche lei, e un avviso lo dice. Su ogni
 pagina le annotazioni del PDF (commenti, timbri, campi dei moduli) si
 disegnano dentro la pagina col loro aspetto e smettono di essere annotazioni;
 restano annotazioni soltanto le note e, sulle pagine copiate, i collegamenti
 verso un indirizzo o un'altra pagina. Del documento non restano segnalibri,
 allegati, script e azioni, moduli, struttura per l'accessibilità, metadati e
-miniature. Le stesse annotazioni sullo stesso PDF danno sempre gli stessi
-byte.
+miniature. Un'annotazione o un campo del PDF senza un aspetto scritto manca, e
+un avviso li conta. Una nota delle annotazioni che ha una copertura sopra non
+si esporta, e il log lo dice. Le stesse annotazioni sullo stesso PDF danno
+sempre gli stessi byte.
+
+Che cosa garantisce: di una pagina coperta nel file c'è solo la sua immagine.
+Non c'è il suo testo, nemmeno quello invisibile di una scansione, né un
+oggetto che usava solo lei, nemmeno se le risorse erano in comune con altre
+pagine. Che cosa non garantisce:
+
+- una pagina senza coperture si copia con tutto ciò che disegna, anche quello
+  che non si vede: fuori dal foglio, ritagliato, sotto un altro disegno, in un
+  livello spento;
+- un oggetto che una pagina copiata usa resta intero, anche se lo usa pure la
+  pagina coperta, e nessun avviso lo dice. Un'immagine in comune resta. Un
+  carattere in comune tiene anche i disegni delle lettere che servivano solo
+  alla pagina coperta: si vede quali lettere c'erano, non il testo. Le
+  immagini compresse in JBIG2 possono avere una parte in comune
+  (`/JBIG2Globals`), con le forme delle lettere di tutte le pagine
+  scansionate: restano anche quelle della pagina coperta;
+- lo stesso testo su un'altra pagina senza coperture resta;
+- i titoli dei livelli usati dalle pagine copiate, e gli indirizzi dei loro
+  collegamenti, restano.
+
+Prima di diventare un'immagine una pagina si controlla, perché un PDF rovinato
+o fatto apposta può chiedere un disegno che non finisce. Se supera uno di
+questi limiti l'export si ferma con un errore che nomina la pagina, e nessun
+file si scrive. Un PDF vero ne sta lontano:
+
+| Che cosa | Al più |
+| --- | --- |
+| disegni uno dentro l'altro (moduli, motivi, lettere Type 3, maschere) | 40, e mai uno dentro se stesso |
+| disegni diversi in una pagina | 100 000 |
+| operatori eseguiti, contando le ripetizioni | circa 20 milioni |
+| superficie dipinta, contando le sovrapposizioni | 50 miliardi di pixel |
+| un'immagine del PDF | 600 milioni di pixel, 1 GiB decompressa, 6 miliardi di byte di memoria mentre si legge |
+| le immagini di una pagina, grandi come si disegnano, contando le ripetizioni | 600 milioni di pixel |
+| le immagini scritte dentro i contenuti di una pagina | 1 GiB decompresse in tutto |
+| un contenuto, un carattere o un'altra parte decompressa | 64 MiB, e così una riga di un predittore |
+| i contenuti di una pagina | 1 GiB decompressi in tutto |
+| parentesi aperte in un contenuto | un milione |
+| il lavoro di tutto l'export | 16 GiB decompressi, oltre a 64 MiB per ogni pagina |
+
+La memoria si calcola prima di leggere l'immagine, dalle sue misure, dai suoi
+colori e dalla sua maschera: una scansione A0 a 600 punti per pollice in
+bianco e nero ne chiede 5,1 miliardi di byte, e una a colori ci sta fino a un
+A1. Ciò che sta fra le risorse e che la pagina non usa non conta e non si
+legge.
+
+L'export si ferma allo stesso modo, invece di dare una pagina a cui manca
+qualcosa, se una parte che la pagina usa non dice quanto è lunga (`/Length`
+manca o non porta a niente), ha un filtro che Fub non conosce, sta in un altro
+file, o è un contenuto che non si decomprime. Per la lunghezza vale anche per
+le pagine da copiare. Di un contenuto interrotto a metà si disegna ciò che c'è,
+e un avviso dice che qualcosa manca.
+
+Anche leggere che cosa usa una pagina da copiare ha un tetto: 1 GiB di
+contenuti decompressi per export, 10 000 stati grafici aperti insieme, 1024
+operandi per operatore. Chi lo supera diventa un'immagine, con l'avviso.
 
 **Il nome** è quello del PDF senza estensione, con una parola fra parentesi:
 `Bando (annotated).pdf`, `Bando (redacted).pdf`, o `Bando (annotated) 2.pdf`

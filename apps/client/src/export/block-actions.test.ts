@@ -22,6 +22,7 @@ import {
   type BlockActionsHost,
   type ExportNote,
 } from "./block-actions";
+import { ContentChanges } from "./content/changes";
 import { printBlocks } from "./paginate/measure";
 
 // La nota e la sua resa: ogni blocco con la sua posizione in byte, come
@@ -123,6 +124,13 @@ describe("scrivere e togliere `<!-- pagina -->`", () => {
     const marker = { start: at("<!-- pagina -->"), end: at("<!-- pagina -->") + 15 };
     expect(withoutPageBreak(SOURCE, marker)).toBe(SOURCE.replace("<!-- pagina -->\n", ""));
     expect(withoutPageBreak(SOURCE.replace("<!-- pagina -->", "<!-- altro!! -->"), marker)).toBeNull();
+  });
+
+  it("con il BOM in cima al file lo lascia al primo posto", () => {
+    const withBom = "\uFEFFPrima.\n";
+    const broken = withPageBreak(withBom, 3);
+    expect(broken).toBe("\uFEFF<!-- pagina -->\nPrima.\n");
+    expect(withoutPageBreak(broken!, { start: 3, end: 18 })).toBe(withBom);
   });
 });
 
@@ -242,6 +250,23 @@ describe("Lascia fuori dal PDF", () => {
     expect(button.textContent).toBe(t("pdf_export.block.restore_all.other", { n: 2 }));
     button.click();
     expect(restore).toHaveBeenCalledOnce();
+  });
+
+  it("«Rimetti» funziona anche dopo che una resa nuova ha spostato il blocco", () => {
+    const page = render();
+    const space = host(page, fakeNote().note);
+    item(blockMenu({ element: block(page, "p"), firstOnPage: false }, space).items, SKIP()).run!();
+    document.body.replaceChildren();
+    const moved = render(`Nuovo.\n\n${SOURCE}`);
+    expect(space.exclusions.resolve(moved)).toEqual({ changed: true, lost: [] });
+    const afterMove = space.exclusions.ids;
+    expect(space.exclusions.resolve(moved)).toEqual({ changed: false, lost: [] });
+    expect(space.exclusions.ids).toBe(afterMove);
+    const before = space.changes;
+    lastAction().run();
+    expect(space.exclusions.ids).toEqual([]);
+    expect(space.exclusions.count).toBe(0);
+    expect(space.changes).toBe(before + 1);
   });
 });
 
@@ -382,4 +407,32 @@ describe("il clic sulla pagina", () => {
     root.querySelector<HTMLElement>(".export-header-cell")!.click();
     expect(target.opened).toHaveLength(2);
   });
+});
+
+it("due immagini senza testo alternativo si distinguono dal file", () => {
+  const page = document.createElement("article");
+  page.className = "print-page";
+  page.innerHTML = '<div class="print-body"><p><img alt="" src="a.png"></p><p><img alt="" src="b.png"></p></div>';
+  document.body.append(page);
+  const exclusions = new BlockExclusions();
+  const second = exclusions.describe(page, page.querySelectorAll("p")[1]!)!;
+  exclusions.add(second.ref, second.id);
+  page.querySelector("p")!.remove();
+  // Tolta la prima immagine, la seconda è ancora quella lasciata fuori.
+  expect(exclusions.resolve(page)).toEqual({ changed: true, lost: [] });
+  expect(exclusions.ids).toEqual(["blocco:0"]);
+});
+
+it("un'immagine col numero del suo commento resta un'immagine", () => {
+  const page = document.createElement("article");
+  page.className = "print-page";
+  page.innerHTML = '<div class="print-body"><p><img alt="Foto" src="a.png"></p></div>';
+  document.body.append(page);
+  const image = page.querySelector("p")!;
+  const number = document.createElement("sup");
+  number.textContent = "1";
+  image.append(number);
+  new ContentChanges().add(number);
+  const target = { note: () => null, open: () => {}, exclusions: new BlockExclusions() } as unknown as BlockActionsHost;
+  expect(blockMenu({ element: image, firstOnPage: false }, target)?.header?.kind).toBe(t("editor_menu.head.image"));
 });

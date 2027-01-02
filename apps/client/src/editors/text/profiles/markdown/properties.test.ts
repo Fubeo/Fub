@@ -4,7 +4,7 @@ import { EditorSelection, EditorState, type Transaction } from "@codemirror/stat
 import { EditorView } from "@codemirror/view";
 import { propertiesDisplay, propertiesDisplayOf, type PropertiesDisplay } from "../../properties-display";
 import readability from "../../../../__fixtures__/frontmatter-readability.json";
-import { addProperty, clearProperties, hasAnchors, moveProperty, propertiesExtension, propertyBlock, propertyValue, setProperty } from "./properties";
+import { addProperty, clearProperties, hasAnchors, headerShowsProperties, moveProperty, propertiesExtension, propertyBlock, propertyValue, setProperty } from "./properties";
 
 // `|` è il cursore, come in `actions.test.ts`.
 function mk(spec: string, display: PropertiesDisplay = "source", readOnly = false): EditorState {
@@ -94,6 +94,22 @@ describe("le voci del frontmatter", () => {
     ]);
   });
 
+  it("una mappa, o un elenco con dentro mappe o elenchi, non è semplice: riscritta diventerebbe testo", () => {
+    const simple = (value: string) => {
+      const block = propertyBlock(mk(`---\nk:${value}\n---\n`))!;
+      expect(block.unreadable, value).toBe(false);
+      return block.entries[0]!.simple;
+    };
+    for (const value of [
+      " {a: 1, b: 2}", " {}", " [{a: 1}, b]", " [[a, b], c]", " [[Nota]]", " [a: 1, b]", " [\"a\": 1]", " [\"a\":1]", " [&x a, b]", " [!!str 1]",
+      "\n  - name: Mario", "\n  - a\n  - name: Mario", "\n  - \"a\": 1", "\n  - nome:", "\n  - - a", "\n  - - a\n  - b", "\n  -\n    - a",
+    ]) expect(simple(value), value).toBe(false);
+    for (const value of [
+      " []", " [a, b]", " [\"a: b\", 'c: {d}', e]", " [a:b, https://x.it/a]", " [\"[[Nota]]\", \"[[Altra, nota]]\"]",
+      "\n  - a\n  - b", "\n- a\n- b", "\n  - \"a: b\"\n  - 'c: d'", "\n  - https://x.it/a", "\n  - a [b] {c}", "\n  - -x", "\n  - \"[[Nota]]\"",
+    ]) expect(simple(value), value).toBe(true);
+  });
+
   it("un valore con un a capo si scrive fra virgolette, con le sequenze di YAML", () => {
     const change = setProperty(mk("---\n---\n"), "titolo", "uno\ndue\tfine")!;
     expect(change.insert).toBe("titolo: \"uno\\ndue\\tfine\"\n");
@@ -114,6 +130,57 @@ describe("le voci del frontmatter", () => {
     expect(write("2026-03-20T10:30:45+01:00")).toBe("d: 2026-03-20T10:30:45+01:00\n");
     expect(write("non una data")).toBe("d: non una data\n");
     expect(write("")).toBe("d:\n");
+  });
+
+  describe("un elenco: le voci non toccate restano scritte com'erano", () => {
+    /// Il valore dopo che le voci lette sono passate da `change`.
+    const write = (value: string, change: (items: string[]) => string[], key = "tags") => {
+      const state = mk(`---\n${key}: ${value}\nz: 1\n---\nx\n`.replace(": \n", ":\n"));
+      const entry = propertyBlock(state)!.entries[0]!;
+      const edit = setProperty(state, key, change([...entry.items ?? [entry.value]]))!;
+      const text = state.update({ changes: edit }).state.doc.toString();
+      return text.slice(`---\n${key}:`.length, text.indexOf("\nz: 1")).trimStart().replace(/^-/, "\n  -");
+    };
+    const add = (items: string[]) => [...items, "nuovo"];
+
+    it("aggiungere una voce non cambia il tipo delle altre, in riga e una per riga", () => {
+      for (const [before, after] of [
+        ["[1, true, null]", "[1, true, null, nuovo]"],
+        ["[a, 'b, c', \"x: y\"]", "[a, 'b, c', \"x: y\", nuovo]"],
+        ["[a, 2026-01-01, ~, 007, 1.50, on]", "[a, 2026-01-01, ~, 007, 1.50, on, nuovo]"],
+        ["['1', 2]", "['1', 2, nuovo]"],
+        ["\n  - 1\n  - '2'\n  - a, b", "\n  - 1\n  - '2'\n  - a, b\n  - nuovo"],
+        // Un valore solo che diventa un elenco.
+        ["true", "[true, nuovo]"],
+        ["a, b", "[\"a, b\", nuovo]"],
+      ]) expect(write(before!, add), before).toBe(after);
+    });
+
+    it("una voce vuota non si vede, ma resta al suo posto", () => {
+      expect(write("\n  - a\n  -\n  - b", add)).toBe("\n  - a\n  -\n  - b\n  - nuovo");
+      expect(write("[\"\", a]", add)).toBe("[\"\", a, nuovo]");
+      expect(write("\n  - a\n  -\n  - b", (items) => items.filter((item) => item !== "a"))).toBe("\n  -\n  - b");
+    });
+
+    it("un valore solo e vuoto non è una voce", () => {
+      for (const empty of ["\"\"", "''", ""]) expect(write(empty, () => ["nuovo"]), empty).toBe("[nuovo]");
+    });
+
+    it("tolta per posto, di due voci che si leggono uguali va via quella", () => {
+      const state = mk("---\ntags: ['1', 1, a]\n---\nx\n");
+      for (const [without, after] of [[0, "[1, a]"], [1, "['1', a]"], [2, "['1', 1]"], [9, "['1', 1, a]"]] as const) {
+        expect(setProperty(state, "tags", { without })!.insert).toBe(`tags: ${after}`);
+      }
+    });
+
+    it("togliere o spostare una voce lascia le altre com'erano; la virgola in fondo non è una voce", () => {
+      expect(write("[1, true, null]", (items) => items.filter((item) => item !== "true"))).toBe("[1, null]");
+      expect(write("[1, true]", (items) => items.reverse())).toBe("[true, 1]");
+      expect(write("[1, 1, a]", (items) => items.slice(1))).toBe("[1, a]");
+      expect(write("[1, a, ]", add)).toBe("[1, a, nuovo]");
+      expect(write("[]", add)).toBe("[nuovo]");
+      expect(write("[1]", () => ["1", "2"])).toBe("[1, \"2\"]");
+    });
   });
 
   it("le ancore e gli alias del frontmatter si riconoscono", () => {
@@ -181,13 +248,13 @@ describe("riordinare le proprietà", () => {
 describe("il frontmatter in Live", () => {
   const doc = "---\ntitle: Nota\ntags: [a, b]\n---\nTesto";
 
-  function mount(display: PropertiesDisplay, head: number): EditorView {
+  function mount(display: PropertiesDisplay, head: number, text = doc): EditorView {
     const parent = document.createElement("div");
     document.body.append(parent);
     return new EditorView({
       parent,
       state: EditorState.create({
-        doc,
+        doc: text,
         selection: EditorSelection.single(head),
         extensions: [propertiesDisplay.of(display), propertiesExtension()],
       }),
@@ -243,6 +310,28 @@ describe("il frontmatter in Live", () => {
     view.destroy();
   });
 
+  it("«Togli tutte» toglie anche il frontmatter coperto", () => {
+    const view = mount("visible", doc.length);
+    expect(view.dom.querySelector(".cm-fub-properties")).not.toBeNull();
+    expect(clearProperties(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe("Testo");
+    view.destroy();
+  });
+
+  it("un blocco `---` che non si legge resta testo, non «Nessuna proprietà»", () => {
+    for (const [text, seen] of [["---\nsolo testo\n---\nCorpo", "solo testo"], ["---\nsenza due punti\nstato: aperto\n---\nCorpo", "senza due punti"]] as const) {
+      for (const display of ["visible", "hidden"] as const) {
+        const view = mount(display, text.length, text);
+        expect(view.dom.querySelector(".cm-fub-properties")).toBeNull();
+        expect(view.contentDOM.textContent).toContain(seen);
+        view.destroy();
+      }
+    }
+    const empty = mount("visible", 9, "---\n\n---\nCorpo");
+    expect(empty.dom.querySelector(".cm-fub-properties-empty")).not.toBeNull();
+    empty.destroy();
+  });
+
   it("ciò che si scrive prima del widget scende sotto il frontmatter", () => {
     const view = mount("visible", 0);
     expect(view.dom.querySelector(".cm-fub-properties")).not.toBeNull();
@@ -252,5 +341,97 @@ describe("il frontmatter in Live", () => {
     view.dispatch({ changes: { from: 0, to: 1 }, userEvent: "delete.forward" });
     expect(view.state.doc.toString().startsWith("---\n")).toBe(true);
     view.destroy();
+  });
+});
+
+describe("più cursori col primo davanti al frontmatter", () => {
+  it("ogni cursore scrive il suo testo, e la testata resta la prima riga", () => {
+    const doc = "---\ntitle: Nota\n---\nTesto";
+    const state = EditorState.create({
+      doc,
+      selection: EditorSelection.create([EditorSelection.cursor(0), EditorSelection.cursor(doc.length)], 1),
+      extensions: [EditorState.allowMultipleSelections.of(true), propertiesDisplay.of("visible"), propertiesExtension()],
+    });
+    const next = state.update(state.replaceSelection("X"), { userEvent: "input.type" }).state;
+    expect(next.doc.toString()).toBe("---\ntitle: Nota\n---\nXTestoX");
+    const head = next.doc.toString().indexOf("XTesto") + 1;
+    expect(next.selection.ranges.map((range) => range.head)).toEqual([head, next.doc.length]);
+  });
+});
+
+describe("svuotare le proprietà", () => {
+  const doc = "---\ntitle: x\n---\nTesto lungo\n";
+
+  function stateOf(
+    text: string,
+    mode: PropertiesDisplay,
+    header: boolean,
+    cursor: number,
+    readOnly = false,
+  ): EditorState {
+    return EditorState.create({
+      doc: text,
+      selection: EditorSelection.single(cursor),
+      extensions: [
+        propertiesDisplay.of(mode),
+        headerShowsProperties.of(header),
+        propertiesExtension(),
+        EditorState.readOnly.of(readOnly),
+      ],
+    });
+  }
+
+  it("toglie il frontmatter in ogni modo, con o senza testata e dovunque stia il cursore", () => {
+    for (const mode of ["visible", "hidden", "source"] as const) {
+      for (const header of [false, true]) {
+        for (const cursor of [0, 8, 24]) {
+          let state = stateOf(doc, mode, header, cursor);
+          const ok = clearProperties({ state, dispatch: (tr) => { state = tr.state; } });
+          const label = `${mode} header=${header} cursor=${cursor}`;
+          expect(ok, label).toBe(true);
+          expect(state.doc.toString(), label).toBe("Testo lungo\n");
+        }
+      }
+    }
+  });
+
+  it("toglie un frontmatter senza a capo dopo la chiusura e lascia il documento vuoto", () => {
+    let state = stateOf("---\ntitle: x\n---", "visible", false, 0);
+    const ok = clearProperties({ state, dispatch: (tr) => { state = tr.state; } });
+    expect(ok).toBe(true);
+    expect(state.doc.toString()).toBe("");
+  });
+
+  it("senza l'annotazione del comando la protezione ferma ancora la cancellazione dell'intero blocco", () => {
+    const state = stateOf(doc, "visible", false, 24);
+    const next = state.update({ changes: { from: 0, to: 17 }, userEvent: "delete" }).state;
+    expect(next.doc.toString()).toBe(doc);
+  });
+
+  it("in sola lettura restituisce false e lascia il documento intatto", () => {
+    let state = stateOf(doc, "visible", false, 24, true);
+    const ok = clearProperties({ state, dispatch: (tr) => { state = tr.state; } });
+    expect(ok).toBe(false);
+    expect(state.doc.toString()).toBe(doc);
+  });
+});
+
+describe("togliere l'ultima proprietà", () => {
+  const without = (doc: string): string => {
+    const state = EditorState.create({ doc });
+    const change = setProperty(state, "a", null);
+    return change ? state.update({ changes: change }).state.doc.toString() : doc;
+  };
+
+  it("toglie anche le due righe ---", () => {
+    expect(without("---\na: 1\n---\n# Testo\n")).toBe("# Testo\n");
+    expect(without("---\na:\n  - x\n  - y\n\n---")).toBe("");
+    expect(without("\ufeff---\na: 1\n---\nTesto")).toBe("\ufeffTesto");
+  });
+
+  it("le lascia se il blocco ha altro, o se il testo diventerebbe un frontmatter", () => {
+    expect(without("---\na: 1\nb: 2\n---\nTesto")).toBe("---\nb: 2\n---\nTesto");
+    expect(without("---\n# nota\na: 1\n---\nTesto")).toBe("---\n# nota\n---\nTesto");
+    expect(without("---\na: 1\n---\n---\nb: 2\n---\n")).toBe("---\n---\n---\nb: 2\n---\n");
   });
 });

@@ -11,11 +11,12 @@ import { isBareKey } from "./chrome/workspace";
 import { type CanvasDocument, type CanvasNode } from "./model";
 import { CanvasCoreError, type CanvasCompiled, type CanvasCoreErrorCode, type CanvasIntentOp } from "./wasm/core";
 import { composingKey } from "../../kit/ime";
+import { keepFieldHistory } from "../../ui/field-history";
 import { letterAt } from "../../ui/letter-at";
 import { CARD_PAUSE_MS, MAX_CARD_TEXT_BYTES, utf8 } from "./engine-options";
-import { CardField, CardEditor, CanvasStep, PendingText } from "./engine-parts";
+import { CardEditor, CanvasStep, PendingText } from "./engine-parts";
 import { TEXT_CARD_HEIGHT, NEXT_CARD_GAP, measureWriting, measuredNear, wrapsAtRest, freeSpot } from "./engine-geometry";
-import { setOp, withPending, passesToShell, lostCore } from "./engine-names";
+import { fieldOf, setOp, withPending, passesToShell, lostCore } from "./engine-names";
 import type { CanvasEngine } from "./engine";
 
 export const textMethods = {
@@ -32,19 +33,26 @@ export const textMethods = {
     const pending = this._pending;
     if (!pending) return true;
     if (!this._doc || this._readOnly || this._destroyed) return false;
+    const overrode = pending.overrode === true;
     // La misura del testo com'è adesso: l'ultimo tasto può non averla ancora data (T44).
     const editor = this._editor;
     if (editor && editor.id === pending.card.id && !editor.composing) this._growWriting(editor);
     let code = "rejected" as true | CanvasCoreErrorCode;
+    let turned = false;
     for (let attempt = 0; attempt < 2 && code !== true; attempt++) {
       const doc: CanvasDocument = this._doc;
       // La scheda com'è adesso; se non c'è più, com'era, col testo del campo.
       const current = doc.nodes.find((node) => node.id === pending.card.id);
-      if (current) pending.card = current;
+      // Diventata altrove di un'altra specie (un testo fatto nota) non ha più
+      // questo campo: il testo scritto va in una scheda sua, subito sotto.
+      turned = current !== undefined && fieldOf(current) !== pending.field;
+      if (current && !turned) pending.card = current;
       const next = withPending(pending.card, pending);
       // Il campo scrive con le operazioni (T23): `set` dei campi cambiati, o
       // la scheda intera se intanto è sparita.
-      const op = current ? setOp(current, next) : { op: "add_card", node: next };
+      const op = turned
+        ? { op: "add_card", node: { ...next, id: this._newId(), y: current!.y + current!.height + NEXT_CARD_GAP } }
+        : current ? setOp(current, next) : { op: "add_card", node: next };
       const compiled = op ? this._compileField(op) : { patches: [] };
       if (typeof compiled === "string") {
         code = compiled;
@@ -64,7 +72,12 @@ export const textMethods = {
       this._doc = fresh;
     }
     if (code === true) {
-      if (this._intakeError) this._showNotice("");
+      if (overrode) this._showNotice(t("canvas.card_overrode"));
+      else if (this._intakeError) this._showNotice("");
+      if (turned && this._editor?.id === pending.card.id) {
+        this._closeField(true);
+        this._render();
+      }
       return true;
     }
     if (code === "invalid" || code === "limit") {
@@ -129,16 +142,56 @@ export const textMethods = {
   },
 
   /**
+   * Riallinea il campo aperto (senza testo in sospeso) al testo cambiato da
+   * fuori: nel campo semplice aggiorna il valore tenendo la scelta entro la
+   * lunghezza nuova; con l'editor delle note lo smonta senza chiudere la
+   * modifica e restituisce ciò che serve per riaprirlo dopo il ridisegno (il
+   * cursore torna in fondo). Non fa niente se c'è testo in sospeso, una
+   * composizione IME, la sola lettura, o se la scheda non c'è più nel modello.
+   * Se la scheda è diventata di un'altra specie il campo si chiude. `focus`
+   * dice se il fuoco torna nel campo: no, se era altrove (la ricerca dei comandi).
+   */
+  _realignField(this: CanvasEngine): { readonly node: CanvasNode; readonly born: CanvasStep | null; readonly focus: boolean } | null {
+    const editor = this._editor;
+    if (!editor || this._pending !== null || editor.composing || this._readOnly) return null;
+    const node = this._doc?.nodes.find((candidate) => candidate.id === editor.id);
+    if (!node) return null;
+    if (fieldOf(node) !== editor.field) {
+      this._closeField(true);
+      return null;
+    }
+    const next = node[editor.field] ?? "";
+    const shown = editor.live ? editor.live.text() : editor.input.value;
+    if (next === shown) return null;
+    if (editor.live === null) {
+      const start = editor.input.selectionStart;
+      const end = editor.input.selectionEnd;
+      editor.input.value = next;
+      if (start !== null && end !== null) {
+        const limit = next.length;
+        editor.input.setSelectionRange(Math.min(start, limit), Math.min(end, limit));
+      }
+      return null;
+    }
+    const active = document.activeElement;
+    const focus = editor.place.contains(active) || !(active instanceof HTMLElement) || active === document.body;
+    const { born } = editor;
+    this._editor = null;
+    editor.lifetime.abort();
+    editor.live.destroy();
+    editor.live = null;
+    return { node, born, focus };
+  },
+
+  /**
    * Esc, Invio, l'uscita dal campo: registra e chiude. Con `choose` (Esc) la
    * scheda resta scelta: un secondo Esc toglie la scelta (T44).
    */
   _leaveField(this: CanvasEngine, focus: boolean, choose = false): void {
     const id = this._editor?.id;
     if (!this._closeField(false)) return;
-    if (choose && id !== undefined && this._doc?.nodes.some((node) => node.id === id)
-      && (this._selection.length !== 1 || this._selection[0] !== id || this._edgeSelection.length > 0)) {
-      this._selection = [id];
-      this._edgeSelection = [];
+    if (choose && id !== undefined && this._doc?.nodes.some((node) => node.id === id) && !this._onlyChosen(id)) {
+      this._choose([id]);
       this._options.onSelectionChange();
     }
     this._render();
@@ -208,8 +261,7 @@ export const textMethods = {
 
   _pruneSelection(this: CanvasEngine): void {
     if (!this._doc) {
-      this._selection = [];
-      this._edgeSelection = [];
+      this._choose([]);
       return;
     }
     const nodes = new Set(this._doc.nodes.map((n) => n.id));
@@ -227,9 +279,9 @@ export const textMethods = {
   /**
    * Apre il campo della scheda `target`. `born` è il passo che l'ha appena
    * messa per scriverci (lo strumento Testo, Ctrl+Invio): lasciata vuota, se
-   * ne va con lui (T44).
+   * ne va con lui (T44). Senza `focus` il campo si apre lasciando il fuoco dov'è.
    */
-  _beginCardEdit(this: CanvasEngine, target: CanvasNode, born: CanvasStep | null = null, point: { x: number; y: number } | null = null): void {
+  _beginCardEdit(this: CanvasEngine, target: CanvasNode, born: CanvasStep | null = null, point: { x: number; y: number } | null = null, focus = true): void {
     if (this._readOnly || !this._doc) return;
     const node = this._doc.nodes.find((candidate) => candidate.id === target.id);
     if (!node) return;
@@ -249,7 +301,7 @@ export const textMethods = {
     // «file mancante» e il suo ascolto se ne vanno: alla chiusura il file si chiede di nuovo.
     this._releaseBody(entry);
     entry.missingFor = null;
-    const field: CardField = node.type === "text" ? "text" : node.type === "group" ? "label" : node.type === "link" ? "url" : "file";
+    const field = fieldOf(node);
     const input = node.type === "text" ? document.createElement("textarea") : document.createElement("input");
     input.className = node.type === "text" ? "canvas-text-editor" : "canvas-field-editor";
     input.value = node[field] ?? "";
@@ -287,7 +339,7 @@ export const textMethods = {
       if (passesToShell(event)) this._shellKeys.add(event);
       else event.stopPropagation();
       editor.recordOnInput = false;
-      if (composingKey(event) || editor.composing) return;
+      if (composingKey(event) || editor.composing || keepFieldHistory(event)) return;
       if (isCommandSearchKey(event)) {
         // Ctrl+/ si apre anche mentre si scrive; Esc torna nel campo.
         event.preventDefault();
@@ -316,7 +368,7 @@ export const textMethods = {
       if (!this._searching) this._leaveField(false);
     }, { signal });
     body.replaceChildren(input);
-    input.focus();
+    if (focus) input.focus();
     if (node.type === "text") input.setSelectionRange(input.value.length, input.value.length);
     else if (label !== null) input.setSelectionRange(label, label);
     else input.select();
@@ -335,7 +387,14 @@ export const textMethods = {
     // La scheda di testo cresce col testo (T44); durante una composizione no:
     // la misura arriva con la sua fine.
     if (!editor.composing) this._growWriting(editor, card);
-    this._setPending({ card, field: editor.field, text, ...(editor.grown ? { size: editor.grown } : {}) });
+    const overrode = this._pending?.card.id === card.id && this._pending.overrode === true;
+    this._setPending({
+      card,
+      field: editor.field,
+      text,
+      ...(editor.grown ? { size: editor.grown } : {}),
+      ...(overrode ? { overrode: true } : {}),
+    });
     if (editor.composing) return;
     if (editor.recordOnInput) {
       editor.recordOnInput = false;
@@ -420,8 +479,7 @@ export const textMethods = {
     const written = this._writeOps(ops)?.[0];
     const node = written === undefined ? undefined : this._doc?.nodes.find((one) => one.id === written);
     if (!node) return null;
-    this._selection = [node.id];
-    this._edgeSelection = [];
+    this._choose([node.id]);
     this._options.onSelectionChange();
     return node;
   },
@@ -517,6 +575,8 @@ export const textMethods = {
     const caret = input.selectionEnd ?? input.value.length;
     // Gli ascolti del campo smettono prima che esca: toglierlo col fuoco non lo chiude.
     simple.abort();
+    // Il suo `compositionend` non arriva più: la composizione finisce qui.
+    editor.composing = false;
     editor.live = live;
     editor.place = host;
     const signal = editor.lifetime.signal;
@@ -553,7 +613,7 @@ export const textMethods = {
       // e la tela lo lascia passare.
       if (event instanceof KeyboardEvent && passesToShell(event)) this._shellKeys.add(event);
       else event.stopPropagation();
-      if (!(event instanceof KeyboardEvent) || composingKey(event) || editor.composing) return;
+      if (!(event instanceof KeyboardEvent) || composingKey(event) || editor.composing || keepFieldHistory(event)) return;
       if (event.key === "Escape" && !escapeForEditor) {
         event.preventDefault();
         this._leaveField(true, true);

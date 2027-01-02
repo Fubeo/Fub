@@ -108,3 +108,8 @@ pub(super) fn support_samples() -> Map<String, Value> {
     };
     samples
 }
+
+/// Una scorciatoia già guardata, com'è nel registro dei vault.
+pub(super) fn accordo(chord: &str) -> std::collections::BTreeMap<String, String> {
+    [("keys.note.create".to_string(), chord.to_string())].into()
+}

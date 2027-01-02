@@ -2,7 +2,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { markdown } from "@codemirror/lang-markdown";
 import { history, undo } from "@codemirror/commands";
-import { EditorState, Prec } from "@codemirror/state";
+import { EditorState, Prec, StateEffect } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { markdownGrammar } from "../../grammar";
 import { livePreview } from "../../livepreview";
@@ -95,6 +95,40 @@ describe("il menu della proprietà", () => {
     expect(text(view)).toBe(NOTE.replace("luogo: Torino", "città: Torino"));
     undo(view);
     expect(text(view)).toBe(NOTE);
+  });
+
+  it("Rinomina dice perché non scrive: il nome vuoto, e la nota diventata in sola lettura", () => {
+    const { view } = mount(NOTE);
+    keyButton(view, "luogo").click();
+    press(item("Rinomina"), "Enter");
+    const field = document.querySelector<HTMLInputElement>(".cm-fub-prop-rename input")!;
+    const said = () => document.querySelector(".cm-fub-prop-rename .cm-fub-prop-note")!.textContent;
+    field.value = "  ";
+    press(field, "Enter");
+    expect(said()).toContain("Scrivi un nome");
+    view.dispatch({ effects: StateEffect.appendConfig.of(Prec.highest(EditorState.readOnly.of(true))) });
+    field.value = "città";
+    press(field, "Enter");
+    expect(said()).toContain("sola lettura");
+    expect(field.value).toBe("città");
+    expect(text(view)).toBe(NOTE);
+  });
+
+  it("Rinomina resta aperta se la nota è cambiata altrove mentre il menu era aperto; chiusa, la testata si aggiorna", () => {
+    const { view } = mount(NOTE);
+    keyButton(view, "luogo").click();
+    const from = NOTE.indexOf("aperto");
+    view.dispatch({ changes: { from, to: from + 6, insert: "chiuso" } });
+    press(item("Rinomina"), "Enter");
+    const field = document.querySelector<HTMLInputElement>(".cm-fub-prop-rename input")!;
+    expect(field.isConnected).toBe(true);
+    expect(keyButton(view, "luogo").isConnected).toBe(true);
+    field.value = "città";
+    press(field, "Enter");
+    expect(document.querySelector(".cm-fub-prop-rename")).toBeNull();
+    expect(text(view)).toBe(NOTE.replace("aperto", "chiuso").replace("luogo: Torino", "città: Torino"));
+    expect(shown(view)).toContain("città");
+    expect(view.dom.querySelector(".cm-fub-page-prop[data-key=stato]")!.textContent).toContain("chiuso");
   });
 
   it("il nome nuovo a metà ferma chi chiude Fub; Esc lo lascia", async () => {
@@ -246,6 +280,17 @@ describe("il menu della proprietà", () => {
     expect(text(view)).toBe("---\nluoghi:\n  - Torino\n  - Roma\nanno: 2026\n---\nTesto");
   });
 
+  it("«Togli dalla nota» non toglie un valore cambiato mentre il menu era aperto, e lo dice", () => {
+    const { view, notices } = mount(NOTE);
+    keyButton(view, "luogo").click();
+    const remove = item("Togli dalla nota");
+    const at = text(view).indexOf("Torino");
+    view.dispatch({ changes: { from: at, to: at + 6, insert: "Roma" } });
+    remove.click();
+    expect(text(view)).toBe(NOTE.replace("Torino", "Roma"));
+    expect(notices).toEqual(["«luogo» è cambiata mentre il menu era aperto: ora vale «Roma» e resta nella nota."]);
+  });
+
   describe("l'avviso «Tolta» con «Annulla» (testata #21, prototipo 2814)", () => {
     beforeEach(() => { toasts.calls.length = 0; });
     const lastToast = () => toasts.calls[toasts.calls.length - 1]!;
@@ -262,10 +307,11 @@ describe("il menu della proprietà", () => {
       expect(shown(view)).toContain("luogo");
     });
 
-    it("l'ultima proprietà: il frontmatter resta, e «Annulla» la rimette", () => {
+    it("l'ultima proprietà porta via il frontmatter, e «Annulla» la rimette", () => {
       const { view } = mount("---\nstato: aperto\n---\nTesto");
       keyButton(view, "stato").click();
       item("Togli dalla nota").click();
+      expect(text(view)).toBe("Testo");
       lastToast().action!.run();
       expect(text(view)).toBe("---\nstato: aperto\n---\nTesto");
     });
@@ -277,6 +323,15 @@ describe("il menu della proprietà", () => {
       view.dispatch({ changes: { from: view.state.doc.length, insert: " nuovo" }, userEvent: "input.type" });
       lastToast().action!.run();
       expect(text(view)).toBe(`${NOTE} nuovo`);
+    });
+
+    it("l'ultima proprietà torna anche dopo aver scritto nel testo", () => {
+      const { view } = mount("---\nstato: aperto\n---\nTesto");
+      keyButton(view, "stato").click();
+      item("Togli dalla nota").click();
+      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: "A" }, userEvent: "input.type" });
+      lastToast().action!.run();
+      expect(text(view)).toBe("---\nstato: aperto\n---\nA");
     });
 
     it("«Annulla» quando la chiave è stata riscritta non la raddoppia", () => {

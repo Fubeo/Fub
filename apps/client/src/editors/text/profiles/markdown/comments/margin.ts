@@ -17,6 +17,7 @@ import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, typ
 import type { SyntaxForm } from "../../../../../host/contract";
 import type { Lifetime } from "../../../../../ui/lifetime";
 import { liveStrings } from "../strings";
+import { readingBlocks } from "../reading-blocks";
 import { discussionAnchor, discussionsIn, type Discussion } from "./model";
 import { readArchive } from "./resolve";
 import { mayHaveComments } from "./syntax";
@@ -346,8 +347,11 @@ function archiveDecorations(state: EditorState, runs: readonly { from: number; t
   return Decoration.set(hidden, true);
 }
 
-/// Una modifica tocca una riga con `%%`, prima o dopo? Solo allora l'archivio
-/// si rilegge: le altre battute spostano i tratti e basta.
+const ARCHIVE_EDGE = /%%|`{3}|~{3}/;
+
+/// Una modifica tocca una riga con `%%` o una recinzione di codice (dentro, un
+/// archivio è un esempio), prima o dopo? Solo allora l'archivio si rilegge: le
+/// altre battute spostano i tratti e basta.
 function touchesArchive(tr: Transaction): boolean {
   let touched = false;
   const before = tr.startState.doc;
@@ -356,7 +360,7 @@ function touchesArchive(tr: Transaction): boolean {
     if (touched) return;
     const a = before.sliceString(before.lineAt(fromA).from, before.lineAt(toA).to);
     const b = after.sliceString(after.lineAt(fromB).from, after.lineAt(toB).to);
-    touched = a.includes("%%") || b.includes("%%");
+    touched = ARCHIVE_EDGE.test(a) || ARCHIVE_EDGE.test(b);
   });
   return touched;
 }
@@ -383,6 +387,21 @@ export const hiddenArchive = StateField.define<ArchiveView>({
   },
   provide: (field) => EditorView.decorations.from(field, (value) => value.decorations),
 });
+
+/// In Lettura: l'elemento della resa dove sta il commento che comincia in
+/// `anchor`. Un commento su un punto (dopo un codice, una tabella, una
+/// formula) non ha un passo segnato: vale l'ultimo blocco della nota che
+/// comincia prima di lui.
+export function readingSpot(reading: HTMLElement, anchor: number): HTMLElement | null {
+  const passage = reading.querySelector<HTMLElement>(`mark.comment-range[data-md-from="${anchor}"]`);
+  if (passage) return passage;
+  let spot: HTMLElement | null = null;
+  for (const block of readingBlocks(reading)) {
+    if (Number(block.dataset.mdFrom) > anchor) break;
+    if (!block.closest("[hidden]")) spot = block;
+  }
+  return spot;
+}
 
 /// In Lettura: il paragrafo dell'archivio (che la resa lascia vuoto) non
 /// occupa posto.

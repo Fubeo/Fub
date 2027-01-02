@@ -47,6 +47,9 @@ afterEach(() => {
 
 // --- «Apri a lato per questo» (T45) --------------------------------------------
 
+/** L'avviso della tela, dove si legge. */
+const alertOf = (host: HTMLElement): string | null => host.querySelector("[role=alert]")?.textContent ?? null;
+
 describe("«Apri a lato per questo» (T45)", () => {
   const BOARD = [
     { id: "s", type: "file", x: 0, y: 0, width: 400, height: 200, file: "Conti/voti.xlsx" },
@@ -136,6 +139,22 @@ describe("«Apri a lato per questo» (T45)", () => {
     // Un'altra cella: il nome la segue.
     contexts.get("s")!.writing?.({ toolbar: null, context: { cell: "C4", formula: "" } });
     expect(rowButton(host)!.textContent).toBe("Apri a lato su C4");
+    engine.destroy();
+  });
+
+  it("il percorso della cella dice anche il foglio, quando la scheda lo sa", () => {
+    const { engine, host, contexts, beside } = board();
+    enter(host, "s");
+    for (const sheet of ["Conti 2025", "L'anno", "50% #1"]) {
+      contexts.get("s")!.writing?.({ toolbar: null, context: { cell: "B3", formula: "", sheet } });
+      expect(command(engine).label).toBe("Apri a lato su B3");
+      command(engine).run();
+    }
+    expect(beside).toEqual([
+      "/Conti/voti.xlsx#'Conti 2025'!B3",
+      "/Conti/voti.xlsx#'L''anno'!B3",
+      "/Conti/voti.xlsx#'50%25 %231'!B3",
+    ]);
     engine.destroy();
   });
 
@@ -457,6 +476,169 @@ describe("convertire (T70)", () => {
     engine.destroy();
   });
 
+  /** La stessa lavagna cambiata altrove: un'altra scheda, non quella del gesto. */
+  const elsewhere = (): string => {
+    const other = JSON.parse(board()) as { nodes: Array<Record<string, unknown>> };
+    other.nodes.push({ id: "z", type: "text", x: 1400, y: 900, width: 240, height: 140, text: "da un altro riquadro" });
+    return JSON.stringify(other);
+  };
+
+  it("«Aggiungi file»: se la lavagna cambia mentre si sceglie, la scheda nasce lo stesso", async () => {
+    let pick!: (path: string) => void;
+    const { engine, host } = open({ onPickFile: () => new Promise((resolve) => { pick = resolve; }) });
+    host.querySelector<HTMLButtonElement>('[data-canvas-action="add-file"]')!.click();
+    engine.syncDoc(elsewhere());
+    pick("docs/scelto.pdf");
+    await vi.waitFor(() => expect(nodes(engine).map((one) => one.file)).toContain("docs/scelto.pdf"));
+    expect(node(engine, "z")?.text).toBe("da un altro riquadro");
+    engine.destroy();
+  });
+
+  it("un file scelto che la lavagna non prende più si dice: di sola lettura nell'attesa", async () => {
+    for (const gesture of ["add", "replace"] as const) {
+      let pick!: (path: string) => void;
+      const { engine, host } = open({ onPickFile: () => new Promise((resolve) => { pick = resolve; }) });
+      if (gesture === "add") host.querySelector<HTMLButtonElement>('[data-canvas-action="add-file"]')!.click();
+      else {
+        choose(engine, host, "p");
+        command(engine, "canvas.replace_file").run();
+      }
+      engine.setReadOnly(true);
+      pick("docs/scelto.pdf");
+      await vi.waitFor(() => expect(alertOf(host)).toBe(t("canvas.picked_file.locked")));
+      expect(nodes(engine)).toHaveLength(3);
+      engine.destroy();
+      host.remove();
+    }
+  });
+
+  it("«Copia il testo qui»: se la lavagna cambia mentre la nota si legge, la copia nasce lo stesso", async () => {
+    let answer!: (text: string) => void;
+    const notes = { ...notesPort(), read: vi.fn(() => new Promise<string>((resolve) => { answer = resolve; })) };
+    const { engine, host } = open({ notes });
+    choose(engine, host, "n");
+    command(engine, "canvas.copy_note_text").run();
+    engine.syncDoc(elsewhere());
+    answer("testo della nota");
+    await vi.waitFor(() => expect(nodes(engine).map((one) => one.text)).toContain("testo della nota"));
+    engine.destroy();
+  });
+
+  it("«Estrai in una nota»: la scheda cambiata o la sola lettura mentre si sceglie il nome si dicono, e nessuna nota nasce", async () => {
+    for (const [meanwhile, said] of [
+      [(engine: CanvasEngine) => engine.syncDoc(board().replace("il pranzo", "la cena")), "canvas.extract.changed"],
+      [(engine: CanvasEngine) => engine.setReadOnly(true), "canvas.extract.locked"],
+    ] as const) {
+      const { engine, host, notes } = open();
+      choose(engine, host, "t");
+      command(engine, "canvas.extract_note").run();
+      await vi.waitFor(() => expect(dialog().querySelector(".kit-field-input")).not.toBeNull());
+      meanwhile(engine);
+      dialog().querySelector<HTMLButtonElement>('[data-action="extract"]')!.click();
+      await vi.waitFor(() => expect(alertOf(host)).toBe(t(said)));
+      expect(notes.create).not.toHaveBeenCalled();
+      engine.destroy();
+      document.body.replaceChildren();
+    }
+  });
+
+  it("«Sostituisci il file…»: se nell'attesa la scheda mostra un altro file, il file nuovo resta", async () => {
+    let answer: (path: string) => void = () => {};
+    const { engine, host, changes } = open({ onPickFile: () => new Promise<string>((resolve) => { answer = resolve; }) });
+    choose(engine, host, "p");
+    command(engine, "canvas.replace_file").run();
+    engine.syncDoc(board().replace("docs/manuale.pdf", "docs/altro.pdf"));
+    answer("foto/gita.png");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(node(engine, "p")?.file).toBe("docs/altro.pdf");
+    expect(changes).toHaveLength(0);
+    expect(alertOf(host)).toBe(t("canvas.replace_file.stale"));
+    engine.destroy();
+  });
+
+  it("una modifica dell'ispettore che la lavagna non prende si dice, e chi la fa lo sa", () => {
+    const { engine, host } = open();
+    const before = engine.getDoc();
+    const edge = engine.doc()!.edges[0]!;
+    expect(engine.commitPatches([{ kind: "upsert-edge", before: edge, after: { ...edge, fromNode: "nessuna" } }])).toBe(false);
+    expect(engine.getDoc()).toBe(before);
+    expect(alertOf(host)).toBe(t("canvas.change_refused"));
+    engine.destroy();
+  });
+
+  /** La stessa lavagna con tante schede da superare il limite interattivo. */
+  function crowded(): string {
+    const doc = JSON.parse(board()) as { nodes: unknown[] };
+    for (let n = 0; n < 2_001; n += 1) doc.nodes.push({ id: `m${n}`, type: "text", x: n * 8, y: 900, width: 100, height: 60, text: "" });
+    return JSON.stringify(doc);
+  }
+
+  it("oltre il limite interattivo «Estrai in una nota» e il cestino sono spenti col perché, e non toccano il disco", async () => {
+    const onTrashPath = vi.fn(async (_path: string) => true);
+    const { engine, host, notes } = open({ onTrashPath });
+    choose(engine, host, "t");
+    engine.syncDoc(crowded());
+    expect(engine.selection().nodes).toEqual(["t"]);
+    expect(command(engine, "canvas.extract_note").disabled?.()).toBe(t("canvas.too_large"));
+    command(engine, "canvas.extract_note").run();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(notes.freeName).not.toHaveBeenCalled();
+    engine.syncDoc(board());
+    choose(engine, host, "n");
+    engine.syncDoc(crowded());
+    expect(command(engine, "canvas.trash_file").disabled?.()).toBe(t("canvas.too_large"));
+    command(engine, "canvas.trash_file").run();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(onTrashPath).not.toHaveBeenCalled();
+    engine.destroy();
+  });
+
+  it("la lavagna che supera il limite mentre il file va nel cestino: la scheda resta, e si dice perché", async () => {
+    let answer: (done: boolean) => void = () => {};
+    const { engine, host } = open({ onTrashPath: () => new Promise<boolean>((resolve) => { answer = resolve; }) });
+    choose(engine, host, "n");
+    command(engine, "canvas.trash_file").run();
+    engine.syncDoc(crowded());
+    answer(true);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(node(engine, "n")).toBeDefined();
+    expect(alertOf(host)).toBe(t("canvas.too_large"));
+    engine.destroy();
+  });
+
+  it("la lavagna che supera il limite mentre si sceglie il nome: nessuna nota nasce", async () => {
+    const { engine, host, notes } = open();
+    choose(engine, host, "t");
+    command(engine, "canvas.extract_note").run();
+    await vi.waitFor(() => expect(dialog().querySelector<HTMLInputElement>(".kit-field-input")?.value).toBe("Idee per la gita"));
+    engine.syncDoc(crowded());
+    dialog().querySelector<HTMLButtonElement>('[data-action="extract"]')!.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(notes.create).not.toHaveBeenCalled();
+    engine.destroy();
+  });
+
+  it("duplicare e aggiungere una scheda: la tela mostra scelta quella nuova, non l'originale", async () => {
+    const { engine, host } = open({ onPickFile: async () => "Note/altra.md" });
+    const shown = () => [...host.querySelectorAll<HTMLElement>(".canvas-node.selected")].map((one) => one.dataset.node);
+    choose(engine, host, "t");
+    command(engine, "canvas.duplicate").run();
+    expect(engine.selection().nodes).not.toContain("t");
+    expect(shown()).toEqual(engine.selection().nodes);
+    // Aggiunte coi comandi della lavagna, come dalla colonna degli strumenti.
+    const before = new Set(nodes(engine).map((one) => one.id));
+    for (const type of ["link", "group", "file"] as const) {
+      const count = nodes(engine).length;
+      command(engine, `canvas.add.${type}`).run({ at: { x: 300, y: 200 } });
+      await vi.waitFor(() => expect(nodes(engine)).toHaveLength(count + 1));
+      const born = nodes(engine).find((one) => !before.has(one.id))!;
+      before.add(born.id);
+      expect(born.type).toBe(type);
+      expect(shown(), type).toEqual([born.id]);
+    }
+    engine.destroy();
+  });
+
   it("le voci stanno nel menu della scheda giusta, e in sola lettura sono spente col perché", () => {
     const { engine, host } = open({ onPickFile: async () => null });
     const ids = (id: string) => (choose(engine, host, id)!.context ?? []).flatMap((entry) => (typeof entry === "string" ? [] : [entry.id]));
@@ -622,6 +804,21 @@ describe("il ritaglio di un'immagine (T78)", () => {
     expect(board.writes.replace).not.toHaveBeenCalled();
     expect(board.changes.every((change) => readCanvas(change.text).nodes.some((one) => one.id === "f"))).toBe(true);
     board.engine.destroy();
+  });
+
+  it("chiuso da un pulsante della sua barra, il fuoco torna alla scheda", () => {
+    for (const name of ["done", "remove"]) {
+      const board = cropBoard();
+      board.pick();
+      board.crop().run();
+      board.key(board.box(), "ArrowUp", { altKey: true, shiftKey: true });
+      const button = board.barButton(name);
+      button.focus();
+      expect(document.activeElement, name).toBe(button);
+      button.click();
+      expect(document.activeElement, name).toBe(board.card());
+      board.engine.destroy();
+    }
   });
 
   it("Invio scrive come «Fatto»; un clic fuori dal ritaglio lo applica", () => {

@@ -106,3 +106,4 @@ l'ultimo e una riga qui.
 | 92 | `set-repeat-rewrites-copies` | un `batch` cambia la ripetizione da griglia a radiale e riscrive le trasformazioni delle copie, che restano copie |
 | 93 | `repeat-over-foreign-use` | `fub:repeat` su un gruppo con un `use` estraneo verso un fratello: rifiuto `duplicate-id` |
 | 94 | `set-tag-rect-to-path` | un rettangolo con un titolo diventa un tracciato al suo posto: stesso id e attributi, la sua geometria tolta, riscritto in forma canonica; l'inversa lo riporta rettangolo |
+| 95 | `set-over-group-style` | `opacity` su un gruppo che la dice nello `style` di un altro programma: la dichiarazione se ne va, le altre restano, e l'inversa la rimette |

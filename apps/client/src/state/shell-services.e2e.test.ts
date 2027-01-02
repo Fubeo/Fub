@@ -369,6 +369,14 @@ beforeEach(() => {
   box.probes.clear();
 });
 
+/// Dà a `vaults` le linguette salvate in `/vault`, appena nominano `tab`: ogni
+/// vault ha le sue, e uno mai aperto non ne ha.
+async function layoutIn(shell: Shell, tab: string, ...vaults: string[]): Promise<void> {
+  const { api } = shell.host.module;
+  await vi.waitFor(async () => expect(JSON.stringify(await api.viewState("layout", "/vault"))).toContain(tab), 5000);
+  for (const vault of vaults) await api.setViewState("layout", await api.viewState("layout", "/vault"), vault);
+}
+
 describe("aprire un vault: i passi e il loro ordine", () => {
   /// La sequenza di `openVaultPath`, ridotta ai passi che decidono: l'host
   /// accetta il vault, si carica ciò che la macchina ricorda (organizzazione,
@@ -380,6 +388,9 @@ describe("aprire un vault: i passi e il loro ordine", () => {
 
     const steps = [
       "initialVault",
+      // Le finestre di documento rimaste da una pagina di prima: la loro X
+      // trova chi la ascolta prima ancora che un vault si apra.
+      "listDocumentWindows",
       "openVault",
       "queryIndex:organization",
       "viewState:layout",
@@ -404,6 +415,7 @@ describe("aprire un vault: i passi e il loro ordine", () => {
   /// si legge dal disco prima delle bozze, che le rientrano sopra.
   it("da un vault aperto: prima si salva ciò che è appeso, poi si cambia", async () => {
     const shell = await start(VAULT);
+    await layoutIn(shell, "Benvenuto.md", "/altro");
     typeInEditor("battuta ancora da salvare");
     const from = box.trace.length;
     const { openVault } = await import("../desktop-shell");
@@ -810,6 +822,7 @@ describe("la scheda di una view principale quando il vault cambia (#237 R08)", (
   it("dopo due cambi di fila la scheda si ridisegna nel vault aperto, e riaprendolo pure", async () => {
     const shell = await start(VAULT, undefined, mainViews());
     await openTab(shell);
+    await layoutIn(shell, TRASH_VIEW, "/altro", "/terzo");
     const { openVault } = await import("../desktop-shell");
 
     await openVault("/altro");
@@ -836,6 +849,7 @@ describe("la scheda di una view principale quando il vault cambia (#237 R08)", (
     const views = mainViews();
     const shell = await start(VAULT, undefined, views);
     await openTab(shell);
+    await layoutIn(shell, TRASH_VIEW, "/senza", "/con");
     const { openVault } = await import("../desktop-shell");
 
     const declared = views.splice(0);

@@ -249,6 +249,26 @@ describe("i conti puri del menu", () => {
   });
 });
 
+describe("la rinomina e ciò che la barra non sa ridire", () => {
+  it("un filtro con un valore lista segue il nome nuovo e resta com'è nel resto", () => {
+    const raw = (property: string) => ({ and: [
+      { condition: { property, op: "contains", value: ["stato", "b"] } },
+      { not: { condition: { property: `prop.${property}`, op: "is", value: { property: "stato" } } } },
+    ] });
+    expect(renamedInView(plan({ order: [], filters: { opaque: raw("stato") } }), "stato", "fase")).toEqual([["filters", raw("fase")]]);
+    expect(renamedInView(plan({ order: [], filters: { opaque: raw("stato") } }), "valore", "prezzo")).toEqual([]);
+  });
+
+  it("una Relazione rinominata porta con sé la sua colonna «Collegata da»", () => {
+    const view = plan({ order: ["titolo", "linked_from.libri"], sort: [{ key: "linked_from.libri", descending: false }], group: "linked_from.libri" });
+    expect(renamedInView(view, "libri", "letture")).toEqual([
+      ["sort", [{ key: "linked_from.letture", descending: false }]],
+      ["order", ["titolo", "linked_from.letture"]],
+      ["group", { key: "linked_from.letture" }],
+    ]);
+  });
+});
+
 describe("i riepiloghi di una Relazione (T35)", () => {
   const types = parsePropertyTypes(JSON.stringify({ version: 1, types: { libri: "relation", pagine: "number", letto: "date", stato: "select" } }));
   const relation = relationColumn(types, "libri");
@@ -295,5 +315,14 @@ describe("i riepiloghi di una Relazione (T35)", () => {
     expect(rollupExpression("i libri", { aggregate: "count", property: null })).toBeNull();
     expect(rollupOf('rollup(prop.libri, "average", "pagine")', "libri")).toEqual({ aggregate: "average", property: "pagine" });
     expect(rollupOf('rollup(prop.libri, "sum")', "libri")).toBeNull();
+  });
+
+  it("una Relazione dal nome accentato ha i suoi riepiloghi, come la legge la formula", () => {
+    for (const key of ["città", "citta\u0300", "作者", "libri_2"]) {
+      const source = rollupExpression(key, { aggregate: "sum", property: "pagine" });
+      expect(source).toBe(`rollup(prop.${key}, "sum", "pagine")`);
+      expect(rollupOf(source, key)).toEqual({ aggregate: "sum", property: "pagine" });
+    }
+    for (const key of ["i libri", "a-b", "a.b", ""]) expect(rollupExpression(key, { aggregate: "count", property: null })).toBeNull();
   });
 });

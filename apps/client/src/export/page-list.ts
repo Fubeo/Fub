@@ -20,8 +20,11 @@ export interface Bookmark {
 }
 
 /// I segnalibri dai titoli della nota: la pagina del PDF (frontespizio e
-/// indice compresi) e dove comincia il titolo sulla pagina.
-export function bookmarksOf(result: SlicedResult, headings: readonly TocHeading[], front: number, top: number): Bookmark[] {
+/// indice compresi) e dove comincia il titolo sulla pagina. `sheets` sono i
+/// fogli che escono: con un intervallo di pagine non sono tutti, un segnalibro
+/// punterebbe alla pagina sbagliata, e si lasciano fuori.
+export function bookmarksOf(result: SlicedResult, headings: readonly TocHeading[], front: number, top: number, sheets: number): Bookmark[] {
+  if (sheets !== front + result.pagination.pages.length) return [];
   const out: Bookmark[] = [];
   for (const heading of headings) {
     const text = heading.text.trim();

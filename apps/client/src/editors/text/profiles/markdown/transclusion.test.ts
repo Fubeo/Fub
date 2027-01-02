@@ -18,7 +18,7 @@ import { DocumentSessionCollection, type DocumentSessionApi } from "../../../../
 import { openLifetime, type Lifetime } from "../../../../ui/lifetime";
 import type { MarkdownResources, MarkdownResourceChange } from "../../../../ui/markdown-resources";
 import { mountMarkdown, type HoldRender, type TranscludedEmbed } from "./mount";
-import { Transclusions, transclusionSource, type TransclusionDeps } from "./transclusion";
+import { transclusionPath, Transclusions, transclusionSource, type TransclusionDeps } from "./transclusion";
 
 const ORIGIN = "Riunioni/2026-11-04.md";
 const NOTE = "# 4 novembre\n\n## Decisioni\n\n- Le didascalie le scrive Anna.\n- I prestiti passano da Luca.\n\n## Altro\n\nFine.\n";
@@ -89,16 +89,20 @@ function transclude(
   const life = openLifetime();
   lives.push(life);
   const opened: [string, string | null, string | null][] = [];
+  const targets: string[] = [];
   const transclusions = new Transclusions({
     deps,
     hostDoc: () => hostDoc,
     editable: () => true,
-    open: (page, heading, block) => opened.push([page, heading, block]),
+    open: (page, heading, block, doc) => {
+      opened.push([page, heading, block]);
+      targets.push(doc);
+    },
     extensions: () => [],
   });
   transclusions.mount(slot, { doc: ORIGIN, page: "Riunioni/2026-11-04", heading: "Decisioni", block: null, ...embed }, life, hold);
   const live = transclusions.at(slot)!;
-  return { slot, life, live, transclusions, opened };
+  return { slot, life, live, transclusions, opened, targets };
 }
 
 function depsOf(sessions: DocumentSessionCollection, overrides: Partial<TransclusionDeps> = {}): TransclusionDeps {
@@ -279,6 +283,48 @@ describe("la trasclusione viva", () => {
     expect(slot.querySelector(".transclusion-notice")?.textContent).toBe("La nota è prestata a un'altra app.");
   });
 
+  it("la sola lettura che comincia e finisce mentre si scrive si vede subito, senza battere niente", async () => {
+    const sessions = new DocumentSessionCollection(fakeApi());
+    let held = false;
+    const watchers = new Set<() => void>();
+    const { slot, live } = transclude(depsOf(sessions, {
+      held: () => held,
+      heldWhy: () => "La nota è prestata a un'altra app.",
+      watchHeld: (changed) => {
+        watchers.add(changed);
+        return () => watchers.delete(changed);
+      },
+    }));
+    expect(await live.edit()).toBe(true);
+    const view = viewOf(slot.querySelector(".transclusion-editor")!);
+    const notice = slot.querySelector<HTMLElement>(".transclusion-notice")!;
+    const turn = (on: boolean) => {
+      held = on;
+      for (const changed of watchers) changed();
+    };
+    turn(true);
+    expect(view.state.readOnly).toBe(true);
+    expect(notice.textContent).toBe("La nota è prestata a un'altra app.");
+    turn(false);
+    expect(view.state.readOnly).toBe(false);
+    expect(notice.hidden).toBe(true);
+    await live.leave();
+    expect(watchers.size).toBe(0);
+  });
+
+  it("se non si apre, il fuoco resta su «Modifica qui»", async () => {
+    const { slot, live } = transclude(depsOf(new DocumentSessionCollection(fakeApi()), { held: () => true }));
+    const button = slot.querySelector<HTMLButtonElement>(".transclusion-edit")!;
+    button.focus();
+    const opening = live.edit();
+    // Un bottone spento perderebbe il fuoco nel browser.
+    expect(button.disabled).toBe(false);
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    expect(await opening).toBe(false);
+    expect(button.hasAttribute("aria-disabled")).toBe(false);
+    expect(document.activeElement).toBe(button);
+  });
+
   it("la nota che riporta sé stessa non si scrive da qui, e lo dice", () => {
     const { slot, live } = transclude(depsOf(new DocumentSessionCollection(fakeApi())), {}, { hostDoc: ORIGIN });
     expect(live.editable).toBe(false);
@@ -334,6 +380,41 @@ describe("la trasclusione viva", () => {
     expect(sessions.text("Riunioni/Novembre.md")).toContain("da Luca. Dopo.");
     expect(slot.querySelector(".transclusion-band b")?.textContent).toBe("Riunioni/Novembre");
     expect(live.writingDoc).toBe("Riunioni/Novembre.md");
+  });
+
+  it("l'origine rinominata si vede e si apre col nome nuovo, senza aspettare una battuta", async () => {
+    const sessions = new DocumentSessionCollection(fakeApi());
+    const { slot, live, targets, transclusions } = transclude(depsOf(sessions));
+    expect(await live.edit()).toBe(true);
+    const open = slot.querySelector<HTMLButtonElement>(".transclusion-open")!;
+    open.click();
+    expect(sessions.rename(ORIGIN, "Riunioni/Novembre.md").kind).toBe("renamed");
+    expect(slot.querySelector(".transclusion-band b")?.textContent).toBe("Riunioni/Novembre");
+    expect(slot.querySelector(".transclusion-source")?.textContent).toBe("Riunioni / Novembre › Decisioni");
+    expect(slot.getAttribute("aria-label")).toContain("Riunioni / Novembre");
+    open.click();
+    // Chi chiude l'ultimo riquadro non chiude la sessione sotto l'editor.
+    expect((await sessions.release("Riunioni/Novembre.md")).kind).toBe("active");
+
+    live.engine!.focus();
+    await live.leave();
+    open.click();
+    expect(targets).toEqual([ORIGIN, "Riunioni/Novembre.md", "Riunioni/Novembre.md"]);
+    // La resa nuova, col nome che la rinomina ha riscritto, riprende il fuoco.
+    (document.activeElement as HTMLElement | null)?.blur();
+    const next = document.createElement("div");
+    document.body.append(next);
+    const life = openLifetime();
+    lives.push(life);
+    transclusions.mount(next, { doc: "Riunioni/Novembre.md", page: "Riunioni/Novembre", heading: "Decisioni", block: null }, life, () => () => {});
+    expect(document.activeElement).toBe(next.querySelector(".transclusion-edit"));
+  });
+
+  it("«Apri» segue un percorso dalla radice, che non crea mai una nota", () => {
+    expect(transclusionPath(ORIGIN, "Decisioni", null)).toBe("/Riunioni/2026-11-04.md#Decisioni");
+    expect(transclusionPath(ORIGIN, "Decisioni", "b1")).toBe("/Riunioni/2026-11-04.md#^b1");
+    expect(transclusionPath("C# al 50%20.md", "Al 50%20", null)).toBe("/C%23 al 50%2520.md#Al 50%2520");
+    expect(transclusionPath(ORIGIN, null, null)).toBe("/Riunioni/2026-11-04.md");
   });
 });
 

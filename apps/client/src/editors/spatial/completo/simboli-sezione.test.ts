@@ -21,7 +21,7 @@ function monta(numero = 0, simboli = [{ name: "Stella", instances: 2 }, { name: 
     if (id === "symbol.library") return Promise.resolve({ id: valore.library, name: "Frecce", symbols: [{ name: "Freccia 1" }] });
     return Promise.resolve(null);
   });
-  const esegui = vi.fn((_id: string, _valori: Readonly<Record<string, unknown>>) => Promise.resolve());
+  const esegui = vi.fn((_id: string, _valori: Readonly<Record<string, unknown>>) => Promise.resolve(true));
   const corrente: SimboloCorrente = { nome: null };
   const corpo = document.createElement("div");
   document.body.append(corpo);
@@ -109,7 +109,9 @@ describe("la sezione", () => {
     expect(bottone(p.corpo, "Modifica simbolo").title).toContain("istanz");
     // Due clic su un simbolo con istanze lo aprono.
     p.esegui.mockClear();
-    bottone(p.corpo, "Stella").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    // Il primo rifà la lista: il secondo cade sul pulsante nuovo.
+    for (const detail of [1, 2]) bottone(p.corpo, "Stella").dispatchEvent(new MouseEvent("click", { bubbles: true, detail }));
+    expect(bottone(p.corpo, "Stella").getAttribute("aria-pressed")).toBe("true");
     await vi.waitFor(() => expect(p.esegui.mock.calls).toEqual([["symbol.selectInstances", { name: "Stella" }], ["symbol.edit", {}]]));
   });
 
@@ -129,6 +131,92 @@ describe("la sezione", () => {
     scrivi(p.corpo, "Nuvola");
     bottone(p.corpo, "Nuovo simbolo").click();
     expect(p.esegui).toHaveBeenLastCalledWith("symbol.new", { name: "Nuvola" });
+  });
+
+  it("un comando rifiutato lascia il nome scritto e la scelta; uno andato li aggiorna", async () => {
+    const p = monta(2);
+    await vi.waitFor(() => expect(p.corpo.textContent).toContain("Stella"));
+    const nome = (): string => (p.corpo.querySelector("input") as HTMLInputElement).value;
+    const scelto = (testo: string): string | null => bottone(p.corpo, testo).getAttribute("aria-pressed");
+    /// Preme e aspetta la lista riletta dopo il comando.
+    const premi = async (testo: string): Promise<void> => {
+      const prima = p.leggi.mock.calls.length;
+      bottone(p.corpo, testo).click();
+      await vi.waitFor(() => expect(p.leggi.mock.calls.length).toBeGreaterThan(prima));
+      await new Promise((fatto) => setTimeout(fatto));
+    };
+    bottone(p.corpo, "Stella").click();
+    scrivi(p.corpo, "Nuvola");
+    p.esegui.mockResolvedValue(false);
+    for (const comando of ["Nuovo simbolo", "Rinomina", "Elimina"]) {
+      await premi(comando);
+      expect([comando, nome(), scelto("Stella"), p.corrente.nome]).toEqual([comando, "Nuvola", "true", "Stella"]);
+    }
+    p.esegui.mockResolvedValue(true);
+    await premi("Nuovo simbolo");
+    expect(nome()).toBe("");
+    await premi("Elimina");
+    expect([scelto("Stella"), p.corrente.nome]).toEqual(["false", null]);
+  });
+
+  it("se le istanze non si scelgono, Modifica simbolo non apre quelle di prima", async () => {
+    const p = monta(1);
+    await vi.waitFor(() => expect(p.corpo.textContent).toContain("Stella"));
+    bottone(p.corpo, "Stella").click();
+    p.esegui.mockResolvedValue(false);
+    bottone(p.corpo, "Modifica simbolo").click();
+    await new Promise((fatto) => setTimeout(fatto));
+    expect(p.esegui.mock.calls.map(([id]) => id)).toEqual(["symbol.selectInstances"]);
+  });
+
+  it("chi scrive il nome mentre arriva la lista non perde il campo; uscendo la lista è quella nuova", async () => {
+    const simboli = [{ name: "Stella", instances: 2 }];
+    const p = monta(1, simboli);
+    await vi.waitFor(() => expect(p.corpo.textContent).toContain("Stella"));
+    bottone(p.corpo, "Interrompi collegamento").click();
+    simboli.push({ name: "Luna", instances: 0 });
+    const campo = p.corpo.querySelector("input") as HTMLInputElement;
+    campo.focus();
+    await vi.waitFor(() => expect(p.leggi).toHaveBeenCalledTimes(2));
+    await new Promise((fatto) => setTimeout(fatto));
+    expect(document.activeElement).toBe(campo);
+    expect(p.corpo.textContent).not.toContain("Luna");
+    campo.blur();
+    expect(p.corpo.textContent).toContain("Luna");
+  });
+
+  it("dal campo a un pulsante della sezione la lista nuova arriva dopo il clic", async () => {
+    const simboli = [{ name: "Stella", instances: 2 }];
+    const p = monta(1, simboli);
+    await vi.waitFor(() => expect(p.corpo.textContent).toContain("Stella"));
+    bottone(p.corpo, "Interrompi collegamento").click();
+    simboli.push({ name: "Luna", instances: 0 });
+    (p.corpo.querySelector("input") as HTMLInputElement).focus();
+    await vi.waitFor(() => expect(p.leggi).toHaveBeenCalledTimes(2));
+    await new Promise((fatto) => setTimeout(fatto));
+    const b = bottone(p.corpo, "Interrompi collegamento");
+    b.focus();
+    expect(p.corpo.contains(b)).toBe(true);
+    expect(p.corpo.textContent).not.toContain("Luna");
+    b.click();
+    expect(p.esegui).toHaveBeenCalledTimes(2);
+    expect(p.corpo.textContent).toContain("Luna");
+  });
+
+  it("dalla tastiera il fuoco resta sul simbolo e sul pulsante premuti, anche se la lista si allunga", async () => {
+    const simboli = [{ name: "Stella", instances: 2 }];
+    const p = monta(1, simboli);
+    await vi.waitFor(() => expect(p.corpo.textContent).toContain("Stella"));
+    const premi = (testo: string): void => {
+      bottone(p.corpo, testo).focus();
+      bottone(p.corpo, testo).click();
+    };
+    premi("Stella");
+    expect(document.activeElement).toBe(bottone(p.corpo, "Stella"));
+    simboli.unshift({ name: "Aquila", instances: 0 });
+    premi("Duplica");
+    await vi.waitFor(() => expect(p.corpo.textContent).toContain("Aquila"));
+    expect(document.activeElement).toBe(bottone(p.corpo, "Duplica"));
   });
 
   it("Rinomina manda options con il nome nuovo; vuoto non parte", async () => {
@@ -165,6 +253,51 @@ describe("la sezione", () => {
     expect(p.leggi).toHaveBeenCalledWith("symbol.library", { library: "frecce" });
     bottone(p.corpo, "Freccia 1").click();
     expect(p.esegui).toHaveBeenLastCalledWith("symbol.addFromLibrary", { library: "frecce", name: "Freccia 1" });
+  });
+
+  it("una lista chiesta prima e arrivata dopo non torna indietro", async () => {
+    const p = monta();
+    await vi.waitFor(() => expect(p.corpo.textContent).toContain("Stella"));
+    const risposte: ((valore: unknown) => void)[] = [];
+    p.leggi.mockImplementation(() => new Promise((risolvi) => risposte.push(risolvi)));
+    bottone(p.corpo, "Stella").click();
+    bottone(p.corpo, "Duplica").click();
+    bottone(p.corpo, "Duplica").click();
+    await vi.waitFor(() => expect(risposte).toHaveLength(2));
+    risposte[1]!({ symbols: [{ name: "Nuova", instances: 0 }] });
+    await vi.waitFor(() => expect(p.corpo.textContent).toContain("Nuova"));
+    risposte[0]!({ symbols: [{ name: "Vecchia", instances: 0 }] });
+    await new Promise((fatto) => setTimeout(fatto, 0));
+    expect(p.corpo.textContent).toContain("Nuova");
+    expect(p.corpo.textContent).not.toContain("Vecchia");
+  });
+
+  it("se il motore non risponde lo dice, e non parla di simboli tutti usati o di librerie vuote", async () => {
+    const p = monta();
+    await vi.waitFor(() => expect(p.corpo.textContent).toContain("Stella"));
+    p.leggi.mockImplementation(() => Promise.resolve(null));
+    bottone(p.corpo, "Seleziona non usati").click();
+    await vi.waitFor(() => expect(p.corpo.textContent).toContain("Il motore non risponde"));
+    expect(p.corpo.textContent).not.toContain("Ogni simbolo è usato");
+    // Scegliere un simbolo toglie il messaggio: quello dopo è nuovo.
+    bottone(p.corpo, "Stella").click();
+    expect(p.corpo.textContent).not.toContain("Il motore non risponde");
+    bottone(p.corpo, "Librerie di simboli").click();
+    await new Promise((fatto) => setTimeout(fatto, 0));
+    expect(p.corpo.textContent).toContain("Il motore non risponde");
+    expect(p.corpo.textContent).not.toContain("Non ci sono librerie");
+  });
+
+  it("una libreria che non si legge lo dice, e resta la lista", async () => {
+    const p = monta();
+    await vi.waitFor(() => expect(p.corpo.textContent).toContain("Stella"));
+    bottone(p.corpo, "Librerie di simboli").click();
+    await vi.waitFor(() => expect(p.corpo.textContent).toContain("Frecce"));
+    p.leggi.mockImplementation(() => Promise.resolve(null));
+    bottone(p.corpo, "Frecce").click();
+    await vi.waitFor(() => expect(p.corpo.textContent).toContain("Il motore non risponde"));
+    expect(p.corpo.textContent).not.toContain("un clic aggiunge");
+    expect(() => bottone(p.corpo, "Frecce")).not.toThrow();
   });
 
   it("un disegno senza simboli lo dice", async () => {

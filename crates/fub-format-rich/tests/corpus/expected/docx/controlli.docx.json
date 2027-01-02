@@ -3,7 +3,7 @@
   "sha256": "251f1447a85aa7892b2c95d6882ac781923ec2e24d6bb23cb75ee3b25ad85798",
   "open": {
     "readonly": null,
-    "projection": "4643fbf5937c0322caafa451966593588616a3b1e1f718394f32223ec041aca5",
+    "projection": "0194261ac43672774469a26544efcb340a3e2cb7411ba4d4ca8578d9ca5d4c76",
     "blocks": 5,
     "comments": 0
   },
@@ -20,19 +20,19 @@
   },
   "export": {
     "html": [
-      "la copia HTML non porta: 1 campo"
+      "fields missing from the HTML copy: 1 of 1"
     ],
     "txt": [
-      "la copia Testo semplice non porta: 1 campo"
+      "fields missing from the TXT copy: 1 of 1"
     ],
     "latex": [
-      "la copia LaTeX non porta: 1 campo"
+      "fields missing from the LaTeX copy: 1 of 1"
     ],
     "rtf": [
-      "la copia RTF non porta: 1 campo"
+      "fields missing from the RTF copy: 1 of 1"
     ],
     "odt": [
-      "la copia OpenDocument non porta: 1 campo"
+      "fields missing from the OpenDocument copy: 1 of 1"
     ],
     "wordxml": []
   },

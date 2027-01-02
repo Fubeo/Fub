@@ -61,26 +61,27 @@ import { IDENTITY, type Matrix, type Point } from "../scene/matrix";
 import type { Reason } from "../scene/ops";
 import type { Elem } from "../scene/serialize";
 import { plural, t, type DrawKey } from "../strings";
-import { gesture as asGesture, transformedMatrix, transformValue } from "../tools/edit";
+import { transformedMatrix, transformValue } from "../tools/edit";
 import { agganciDelMotore } from "../tools/grid";
 import { ADDED, DOUBLE_TAP_MS, DOUBLE_TAP_PX, DRAG_PX, HIT_PX } from "../tools/editor/constants";
 import type { EditorContext } from "../tools/editor/context";
 import { matrixText } from "../tools/editor/helpers";
 import type { GestureBase, MotoreGesture } from "../tools/editor/types";
+import { motivoDellaRisposta } from "./in-viaggio";
 import { motivoDelRifiuto } from "./rifiuto";
 import { rifiutaGesto } from "./rifiuto-gesto";
 import { pastigliaDelMotore } from "../tools/editor/sposta-avviso";
 import { dritto, mossaDelMotoreScritta, rilascioDelMotore } from "../tools/editor/sposta-copia";
-import { CodaGommaPunti, STRUMENTO_GOMMA_PUNTI } from "./gomma-punti";
-import { CodaPennello, STRUMENTO_PENNELLO } from "./pennello-tondo";
+import { installGommaEPennello } from "./gomma-e-pennello";
 import type { ArgomentiRifiutati, GestoMotore, MotoreAssente, SessioneMotore } from "./sessione";
 import { cursoreDelloStrumento, motoreDelloStrumento, StatiStrumenti } from "./strumento";
 import { Scrittura, STRUMENTI_CHE_SCRIVONO } from "./scrittura";
 import { A_PIU_CLIC, segniComeForma, STRUMENTI_DEI_TRACCIATI, tieneLaMisura } from "./tracciati";
-import { allineaFormaDaStatoMotore, formaSempliceSpec, preparaStrumentoSemplice, STRUMENTI_DEL_MOTORE } from "./strumenti-semplice";
+import { allineaFormaDaStatoMotore, formaSempliceSpec, preparaStrumentoSemplice, strumentoRichiedeMotore, STRUMENTI_DEL_MOTORE } from "./strumenti-semplice";
 import { currentShapes, saveShapes } from "../preferences";
 import { stilePerMotore } from "./stile-forme";
-import { mutoPer, rivediAvviso } from "./livello-gesto";
+import { livelloPerClic, mutoPer } from "./livello-gesto";
+import { livelloDelGesto, scriviOps } from "./livello-provvisorio";
 export { STRUMENTI_DEL_MOTORE };
 import { dopoLaFila, type InFila } from "./fila";
 import { aPezzi, elemDi, frameAlMotore, frameDalMotore, matriceDi, opsDellEsito, riquadroDi } from "./gesti-conversioni";
@@ -208,6 +209,8 @@ interface Interno {
   from: Point | null;
   hit: string | null;
   frame: Frame | null;
+  /// Alt premuto quando il gesto è cominciato.
+  alt: boolean;
   /// Il motore è mancato a metà gesto: il gesto è già stato annullato, e
   /// le richieste dopo non partono.
   perso: boolean;
@@ -230,6 +233,8 @@ type Chiusura = CommitOutcome | { readonly rifiuto: string };
 interface Aperto {
   readonly primo: MotoreGesture;
   ultimo: MotoreGesture;
+  /// I segni del tracciato dopo l'ultimo clic: tornano quando il mouse esce.
+  segni?: readonly DrawingOverlay[];
 }
 
 /// Monta i gesti sul motore.
@@ -250,8 +255,8 @@ export function installGestiMotore(ctx: EditorContext): void {
   };
   // I punti della Selezione diretta stanno sul foglio a gesto fermo
   // (`tools/editor/marks.ts`): un altro strumento, o un suo stato nuovo coi
-  // punti scelti, li ridisegna, e toglie l'avviso del livello da preparare.
-  cambi.add(() => { rivediAvviso(ctx); ctx.showHandles(); });
+  // punti scelti, li ridisegna.
+  cambi.add(() => ctx.showHandles());
   stati.ascolta(() => ctx.showHandles());
   // Un'opzione delle forme del Semplice (raggio, lati, punte) che il motore ha rifiutato o
   // adattato: si tiene la sua e la si scrive nelle preferenze (Piano 8 T4, casi limite).
@@ -347,7 +352,7 @@ export function installGestiMotore(ctx: EditorContext): void {
   /// lo strumento cambiato.
   let misura: readonly DrawingOverlay[] | null = null;
   const mostraMisura = (): void => {
-    if (misura !== null && tieneLaMisura(ctx.motoreTool)) ctx.showShape(segniComeForma(misura, ctx.camera.scale), IDENTITY);
+    if (misura !== null && tieneLaMisura(ctx.motoreTool)) ctx.showShape(segniComeForma(misura, ctx.camera.scale, ctx.docUnit()), IDENTITY);
   };
   const ingressi: DrawingInput[] = [];
   let fotogrammaScrittura: number | null = null;
@@ -413,10 +418,12 @@ export function installGestiMotore(ctx: EditorContext): void {
     preparazioni.set(id, pronta);
     avvisa();
     void pronta.then((ok) => {
+      // Una preparazione fallita non resta: chi la chiede dopo riprova.
+      if (!ok && preparazioni.get(id) === pronta) preparazioni.delete(id);
       if (ctx.disposed) return;
       if (!ok && ctx.motoreTool === id) {
         ctx.motoreTool = precedente;
-        ctx.announce(t("draw.engine.prepare.failed"));
+        ctx.refuse(t("draw.engine.prepare.failed"));
       }
       // Pronta: lo stato dello strumento si legge subito, così la sua fila
       // c'è prima del primo gesto.
@@ -435,14 +442,23 @@ export function installGestiMotore(ctx: EditorContext): void {
     else ctx.pickTool("select");
   };
 
+  /// La sessione per un comando in fila: quella aperta, o quella che si sta
+  /// aprendo quando arriva il suo turno. `null` se il motore non c'è.
+  const sessioneInFila = (): (() => Promise<SessioneMotore | null>) | null => {
+    const sessione = porta?.adesso() ?? null;
+    if (sessione === null) return null;
+    return () => (sessione === "apertura" ? porta!.pronta(ATTESA_APERTURA_MS) : Promise.resolve(sessione));
+  };
+
   /// Legge lo stato dello strumento `id` (`disegno.strumento.stato`), in fila
   /// con i gesti come un'opzione, e lo registra. Senza motore, o con un esito
   /// senza stato, non fa niente: la fila arriva col primo gesto.
   const leggiStato = (id: string, forza = false): void => {
-    const sessione = porta?.adesso();
-    if (sessione === undefined || sessione === null || sessione === "apertura") return;
+    const sessione = sessioneInFila();
+    if (sessione === null) return;
     const done = ultimo
-      .then(() => sessione.comando({ id: DRAWING_COMMAND_TOOL_STATE, selection: [], value: { strumento: id } }))
+      .then(sessione)
+      .then((aperta) => aperta?.comando({ id: DRAWING_COMMAND_TOOL_STATE, selection: [], value: { strumento: id } }) ?? null)
       .then((esito) => {
         if (ctx.disposed || esito === null || "kind" in esito) return;
         if (esito.state && (forza || stati.stato(id) === null)) {
@@ -474,10 +490,11 @@ export function installGestiMotore(ctx: EditorContext): void {
   /// fila con i gesti, così il gesto dopo la vede e quello in corso no. Un
   /// esito con lo stato dello strumento lo registra; senza motore non fa niente.
   ctx.opzioneMotore = (id, chiave, valore) => {
-    const sessione = porta?.adesso();
-    if (sessione === undefined || sessione === null || sessione === "apertura") return;
+    const sessione = sessioneInFila();
+    if (sessione === null) return;
     const done = ultimo
-      .then(() => sessione.comando({ id: DRAWING_COMMAND_TOOL_OPTION, selection: [], value: { strumento: id, chiave, valore } }))
+      .then(sessione)
+      .then((aperta) => aperta?.comando({ id: DRAWING_COMMAND_TOOL_OPTION, selection: [], value: { strumento: id, chiave, valore } }) ?? null)
       .then((esito) => {
         if (esito === null) return;
         if ("kind" in esito) {
@@ -508,7 +525,7 @@ export function installGestiMotore(ctx: EditorContext): void {
   /// La matrice del livello `layer`, o di dove andrebbe una forma nuova: le
   /// forme dell'anteprima stanno nelle sue coordinate.
   const layerMatrix = (layer: string | null): Matrix => {
-    const found = layer === null ? undefined : ctx.currentIndex().layers.find((each) => each.id === layer);
+    const found = layer === null ? null : livelloDelGesto(ctx, layer);
     return found?.matrix ?? ctx.destinationNow()?.matrix ?? IDENTITY;
   };
 
@@ -583,13 +600,14 @@ export function installGestiMotore(ctx: EditorContext): void {
     if (!segniSopra) return;
     segniSopra = false;
     if (ctx.current === null) {
-      ctx.showShape(null, IDENTITY);
+      ctx.showShape(segniComeForma(aperto?.segni ?? [], ctx.camera.scale, ctx.docUnit()), IDENTITY);
       mostraMisura();
     }
   };
 
   ctx.motoreSopra = (p) => {
-    if (p === null || ctx.motoreTool === null || ctx.current !== null || porta === undefined) {
+    // Sopra un testo che si scrive il passaggio non mostra niente: lo coprirebbe.
+    if (p === null || ctx.motoreTool === null || ctx.current !== null || porta === undefined || (aperto !== null && scrive(aperto.ultimo))) {
       giroSopra += 1;
       sopra = null;
       if (fotogrammaSopra !== null) cancelAnimationFrame(fotogrammaSopra);
@@ -608,7 +626,7 @@ export function installGestiMotore(ctx: EditorContext): void {
   /// `false` se non ce n'è nessuno.
   const mostraSopra = (id: string): boolean => {
     const conMisura = misura !== null && tieneLaMisura(id) ? misura : [];
-    const segni = segniComeForma([...conMisura, ...ultimiSopra], ctx.camera.scale);
+    const segni = segniComeForma([...conMisura, ...ultimiSopra], ctx.camera.scale, ctx.docUnit());
     if (segni === null) return false;
     segniSopra = true;
     ctx.showShape(segni, IDENTITY);
@@ -621,6 +639,9 @@ export function installGestiMotore(ctx: EditorContext): void {
     else mostraMisura();
   };
 
+  /// Il livello di un clic o di un passaggio del mouse.
+  const livelloDelClic = (tool: DrawingTool): string | null => livelloPerClic(ctx, tool, aperto?.primo.layer);
+
   const mandaSopra = (): void => {
     fotogrammaSopra = null;
     const p = sopra;
@@ -632,8 +653,8 @@ export function installGestiMotore(ctx: EditorContext): void {
     sopra = null;
     sopraInVolo = true;
     const giro = giroSopra;
-    const layer = ctx.has("layers") ? (ctx.currentLayer()?.id ?? null) : null;
-    const richiesta: GestoMotore = { ...baseDelGesto(motoreDelloStrumento(id), layer, id), phase: "preview", events: [evento("move", { x: p[0], y: p[1] })] };
+    const tool = motoreDelloStrumento(id);
+    const richiesta: GestoMotore = { ...baseDelGesto(tool, livelloDelClic(tool), id), phase: "preview", events: [evento("move", { x: p[0], y: p[1] })] };
     const done = ultimo
       .then(() => sessione.gesto(richiesta))
       .then((esito) => {
@@ -665,13 +686,15 @@ export function installGestiMotore(ctx: EditorContext): void {
     // quelli di K5.
     const motore = ctx.motoreTool;
     const tool = motore !== null ? motoreDelloStrumento(motore) : STRUMENTI_DEL_MOTORE.get(ctx.tool);
-    if (tool === undefined || porta.adesso() === null || mutoPer(ctx, tool) !== null) return null;
+    if (tool === undefined || porta.adesso() === null) return null;
+    // In un livello senza id le forme che Fub sa fare le fa Fub, in un passo.
+    if (motore === null && !strumentoRichiedeMotore(ctx.tool) && mutoPer(ctx, tool) !== null) return null;
     // Un clic mentre si scrive chiude il testo com'è, in un passo, prima del
     // gesto nuovo: il clic dopo è un testo nuovo, o un altro strumento.
     if (aperto !== null && scrive(aperto.ultimo)) chiudiAperto([]);
     // I segni del passaggio del mouse lasciano il posto a quelli del gesto.
     ctx.motoreSopra(null);
-    const layer = ctx.has("layers") ? (ctx.currentLayer()?.id ?? null) : null;
+    const layer = livelloDelClic(tool);
     const g: MotoreGesture = {
       ...base,
       kind: "motore",
@@ -715,7 +738,7 @@ export function installGestiMotore(ctx: EditorContext): void {
         g.before = ctx.selection;
         return { sessione, base: baseDelGesto(tool, layer, motore) };
       });
-    interni.set(g, { avvio, catena: avvio, from: null, hit: null, frame: null, perso: false, annullato: false, lascia: () => {}, lasciato: false, scelte: null });
+    interni.set(g, { avvio, catena: avvio, from: null, hit: null, frame: null, alt: false, perso: false, annullato: false, lascia: () => {}, lasciato: false, scelte: null });
     return g;
   };
   ctx.motoreBegin = motoreBegin;
@@ -733,9 +756,14 @@ export function installGestiMotore(ctx: EditorContext): void {
   /// gesto che non è partito).
   const send = (g: MotoreGesture, phase: GestoMotore["phase"], events: DrawingPointer[], inputs: DrawingInput[] = []): Promise<DrawingOutcome | null> => {
     const inner = interni.get(g)!;
+    let motivo: string | null = null;
     g.sent += events.length;
     const request = inner.catena.then(() => inner.avvio).then(async (started) => {
-      if (started === null || inner.perso) return null;
+      if (started === null || inner.perso) {
+        // Chi chiude aspetta questo gesto: non è entrato, e lo deve sapere.
+        if (!ctx.disposed) motivo = motivoDellaRisposta(porta?.assente() ?? null);
+        return null;
+      }
       const outcome = await started.sessione.gesto({ ...started.base, phase, events, ...(inputs.length > 0 ? { inputs } : {}) });
       if (outcome !== null && !("kind" in outcome)) {
         // Le parti che il gesto ha trovato vanno nel chip «N parti restano
@@ -750,6 +778,7 @@ export function installGestiMotore(ctx: EditorContext): void {
           stati.registra(g.tool.engine.id, outcome.state, phase !== "preview" || g.ended);
           if (ctx.motoreTool === g.tool.engine.id) applyToolCursor();
         }
+        motivo = motivoDellaRisposta(outcome);
         return outcome;
       }
       // Il motore è mancato a metà: fermo (`outcome` dice perché), o la
@@ -757,14 +786,17 @@ export function installGestiMotore(ctx: EditorContext): void {
       // disegno finito). Un gesto che il motore rifiuta per i suoi argomenti
       // si annulla allo stesso modo, con la frase del motore; la sessione
       // resta aperta per il gesto dopo.
-      perso(g, outcome ?? porta!.assente());
+      const perche = outcome ?? porta!.assente();
+      if (perche !== null) motivo = motivoDellaRisposta(perche);
+      perso(g, perche);
       return null;
     }).catch((error: unknown): null => {
       console.error(error);
+      motivo = motivoDellaRisposta(null);
       return null;
     });
     inner.catena = request;
-    if (phase === "commit") porta?.inViaggio?.segue(request);
+    if (phase === "commit") porta?.inViaggio?.segue(request, () => motivo);
     return request;
   };
 
@@ -785,11 +817,11 @@ export function installGestiMotore(ctx: EditorContext): void {
     // Senza un perché, è il disegno che finisce: non c'è niente da dire.
     if (assente === null) return;
     if (assente.kind === "argomenti") {
-      ctx.announce(assente.message);
+      ctx.refuse(assente.message);
       return;
     }
     const reason = assente.perche === "spento" ? "draw.reason.engine_off" : "draw.reason.engine_stopped";
-    ctx.announce(t("draw.rejected", { reason: t(reason) }));
+    ctx.refuse(t("draw.rejected", { reason: t(reason) }));
   };
 
   /// Chiede il fotogramma che manderà gli eventi nuovi.
@@ -853,6 +885,7 @@ export function installGestiMotore(ctx: EditorContext): void {
       const kind = g.last === null ? "down" : "drag";
       if (g.last === null) firstPoint(g, [sample.x, sample.y]);
       const event = drittoSeMaiusc(g, evento(kind, sample));
+      if (g.last === null) interni.get(g)!.alt = event.alt;
       // Il puntatore che torna sul punto di prima, coi tasti di prima (il
       // rilascio arriva anche come campione), non dice niente di nuovo.
       const last = g.last;
@@ -882,7 +915,7 @@ export function installGestiMotore(ctx: EditorContext): void {
         return;
       }
       if (forma !== null) ctx.showShape(forma, layerMatrix(g.layer));
-      else ctx.showShape(segniComeForma(preview?.overlays ?? [], ctx.camera.scale), IDENTITY);
+      else ctx.showShape(segniComeForma(preview?.overlays ?? [], ctx.camera.scale, ctx.docUnit()), IDENTITY);
       // Il riquadro di selezione: nel campo suo, o fra i segni del motore
       // (la Selezione diretta lo dice come un segno `marquee`).
       const segnoRiquadro = (preview?.overlays ?? []).find((s): s is Extract<DrawingOverlay, { kind: "marquee" }> => s.kind === "marquee");
@@ -947,7 +980,7 @@ export function installGestiMotore(ctx: EditorContext): void {
     const { id: _tolto, ...attrs } = forma.attrs;
     const testo: Elem = id === undefined ? forma : { ...forma, attrs };
     const nelLivello: Elem = { tag: "g", attrs: { transform: matrixText(layerMatrix(g.layer)) }, children: [testo] };
-    const cursore = segniComeForma(segni, ctx.camera.scale);
+    const cursore = segniComeForma(segni, ctx.camera.scale, ctx.docUnit());
     ctx.showShape({ tag: "g", attrs: {}, children: cursore === null ? [nelLivello] : [nelLivello, cursore] }, IDENTITY);
     const sotto = id === undefined ? null : ctx.currentIndex().get(id);
     ctx.painter.setDraft(sotto === null ? null : { hidden: new Set(sotto.paints) });
@@ -1012,12 +1045,11 @@ export function installGestiMotore(ctx: EditorContext): void {
       // doppio clic o l'Alt+clic chiudono la scelta (nel motore) e aprono la
       // finestra delle opzioni dello strumento.
       const strumento = g.tool.engine.id;
-      const giu = interni.get(g)!.from;
-      const conAlt = pezzi.flat().some((e) => e.kind === "down" && e.alt);
+      const { from: giu, alt: conAlt } = interni.get(g)!;
       tieniAperto(g, pezzi[pezzi.length - 1] ?? []);
       if (doppio !== null) mandaDoppioClic(g, doppio);
       const punto = doppio ?? (conAlt && giu !== null ? { x: giu[0], y: giu[1] } : null);
-      if (punto !== null) void ultimo.finally(() => ctx.clicStrumento(strumento, punto, true));
+      if (punto !== null) void ultimo.finally(() => { if (!ctx.disposed) ctx.clicStrumento(strumento, punto, true); });
       return;
     }
     if (typeof g.tool === "object" && (A_PIU_CLIC.has(g.tool.engine.id) || STRUMENTI_CHE_SCRIVONO.has(g.tool.engine.id))) {
@@ -1112,6 +1144,14 @@ export function installGestiMotore(ctx: EditorContext): void {
     sceltaMotore(verso);
   };
 
+  /// Ferma i comandi da subito: senza più il tracciato aperto da proteggere, una
+  /// lettura che lo aspettava passerebbe davanti alle richieste del gesto non
+  /// ancora in fila, e il motore lo butterebbe.
+  const fermaIComandi = (): Teardown => {
+    const sessione = porta?.adesso() ?? null;
+    return sessione === null || sessione === "apertura" ? () => {} : sessione.trattieni();
+  };
+
   /// Il rilascio di uno strumento a più clic: gli ultimi eventi come
   /// anteprima. Se il motore lavora ancora (`busy`), il tracciato resta
   /// aperto coi suoi segni; se ha finito da sé, si chiude subito.
@@ -1120,13 +1160,11 @@ export function installGestiMotore(ctx: EditorContext): void {
     aperto = { primo: aperto?.primo ?? g, ultimo: g };
     // Un clic dopo il primo: il tracciato ha un lato, il testo le sue parole.
     if (tenuto !== null || (seguito && !scrive(g))) tieni();
+    const riparti = fermaIComandi();
     lasciaAperto();
     lasciaAperto = () => {};
     const ultimi = send(g, "preview", eventi);
-    // Il clic è finito: un comando dopo chiude il tracciato aperto, in un
-    // passo (`SessioneMotore.comando`), invece di farlo scartare.
-    void ultimi.finally(() => lasciaComandi(g));
-    const done = ultimi.then((esito) => {
+    const done = ultimi.then(async (esito) => {
       // Chiuso nel frattempo (Invio, Esc, lo strumento cambiato), o un
       // clic dopo che lo continua: niente da fare qui.
       if (ctx.disposed || aperto?.ultimo !== g) return;
@@ -1143,11 +1181,18 @@ export function installGestiMotore(ctx: EditorContext): void {
         // dell'anteprima, che la posa sul cursore.
         if (esito.state.wants_text && scrive(g)) scrittura.apri(t("draw.engine.type.box"));
         showPreview(g, esito);
-        proteggiAperto(g);
+        aperto.segni = esito.preview?.overlays ?? [];
+        await proteggiAperto(g);
         return;
       }
       chiudiAperto([]);
       seguiCambio(esito);
+    });
+    // Il clic è finito e il tracciato è protetto: un comando dopo lo chiude, in
+    // un passo (`SessioneMotore.comando`), invece di farlo scartare.
+    void done.finally(() => {
+      lasciaComandi(g);
+      riparti();
     });
     ultimo = done;
   };
@@ -1155,8 +1200,8 @@ export function installGestiMotore(ctx: EditorContext): void {
   /// Il tracciato aperto all'ultimo clic `g` non si perde se il testo cambia
   /// sotto: il primo sync della sessione lo chiude prima di partire, in un
   /// passo come Invio (il `commit` senza tasti, come lo strumento cambiato).
-  const proteggiAperto = (g: MotoreGesture): void => {
-    void interni.get(g)!.avvio.then((started) => {
+  const proteggiAperto = (g: MotoreGesture): Promise<void> =>
+    interni.get(g)!.avvio.then((started) => {
       const a = aperto;
       if (started === null || ctx.disposed || a === null || a.ultimo !== g) return;
       lasciaAperto();
@@ -1182,7 +1227,6 @@ export function installGestiMotore(ctx: EditorContext): void {
         },
       });
     });
-  };
 
   /// L'esito del `commit` che ha chiuso il tracciato aperto `a`: un passo col
   /// nome e la selezione di partenza del primo clic.
@@ -1212,13 +1256,16 @@ export function installGestiMotore(ctx: EditorContext): void {
     const a = aperto;
     if (a === null) return false;
     aperto = null;
+    const riparti = fermaIComandi();
     lasciaAperto();
     lasciaAperto = () => {};
     // Ciò che si è scritto e aspetta il suo fotogramma parte col commit, prima
     // del tasto che chiude.
     const tutti = [...ingressi.splice(0), ...inputs];
     lasciaScrittura();
-    ultimo = inChiusura(a, send(a.ultimo, "commit", [], tutti).then((esito) => chiusoCon(a, esito)));
+    const commit = send(a.ultimo, "commit", [], tutti);
+    void commit.finally(riparti);
+    ultimo = inChiusura(a, commit.then((esito) => chiusoCon(a, esito)));
     return true;
   };
 
@@ -1267,8 +1314,29 @@ export function installGestiMotore(ctx: EditorContext): void {
     return true;
   };
 
+  /// Il tasto `tasto` allo strumento col tracciato aperto `a`, che continua
+  /// (la Curvatura con Canc toglie l'ultimo punto): si chiude solo se il motore
+  /// dice di aver finito.
+  const tastoNelTracciato = (a: Aperto, tasto: TastoDelloStrumento): void => {
+    const g = a.ultimo;
+    ultimo = send(g, "preview", [], [{ kind: "key", key: tasto, code: tasto, pressed: true }]).then((esito) => {
+      if (ctx.disposed || aperto !== a || a.ultimo !== g || esito === null || esito.refused !== null) return;
+      if (esito.state?.busy !== true) {
+        chiudiAperto([]);
+        return;
+      }
+      showPreview(g, esito);
+      a.segni = esito.preview?.overlays ?? [];
+    });
+  };
+
   ctx.motoreTasto = (tasto) => {
-    if (aperto !== null) return chiudiAperto([{ kind: "key", key: tasto, code: tasto, pressed: true }]);
+    if (aperto !== null) {
+      if (tasto === "Enter" || tasto === "Escape") return chiudiAperto([{ kind: "key", key: tasto, code: tasto, pressed: true }]);
+      // Canc non chiude il tracciato aperto e non toglie gli oggetti scelti sotto.
+      if ((stati.stato(ctx.motoreTool ?? "")?.claims_keys ?? []).includes(tasto)) tastoNelTracciato(aperto, tasto);
+      return true;
+    }
     if (tastoPreso(tasto)) return true;
     if (tasto === "Escape" && ctx.motoreTool !== null && STRUMENTI_DEI_TRACCIATI.has(ctx.motoreTool)) {
       ctx.tornaAllaSelezione();
@@ -1277,65 +1345,7 @@ export function installGestiMotore(ctx: EditorContext): void {
     return false;
   };
 
-  // La Gomma dei punti (K6 T12, giro 2): a rilascio il tratto va al motore in
-  // un solo comando, uno alla volta (`gomma-punti.ts`). Dopo la chiusura
-  // dell'editor non parte più niente e non si dice più niente.
-  const applicaEsitoGomma = (esito: DrawingOutcome): void => {
-    if (esito.refused !== null) {
-      ctx.select(esito.selection, true);
-      if (esito.refused === "empty") ctx.announce(t("draw.gomma_punti.vuota"));
-      else ctx.announce(t("draw.rejected", { reason: t(motivoDelRifiuto(esito.refused) ?? "draw.reason.invalid") }));
-      return;
-    }
-    const read = opsDellEsito(esito.ops);
-    if ("reason" in read) {
-      console.error(`motore del disegno: un'operazione dell'esito non vale (${read.reason}): ${read.detail}`);
-      ctx.announce(t("draw.rejected", { reason: t("draw.reason.invalid") }));
-      return;
-    }
-    if (read.ops.length > 0 && ctx.commit("draw.engine.tool", asGesture(read.ops)) === null) return;
-    ctx.select(esito.selection, true);
-    if (read.ops.length > 0) ctx.announce(`${t("draw.engine.done")} ${ctx.objects()}`);
-  };
-  const gomma = new CodaGommaPunti({
-    inViaggio: porta?.inViaggio,
-    sessione: async () => {
-      if (porta === undefined || ctx.disposed) return null;
-      // Come il gesto del motore: la famiglia dello strumento dev'essere pronta.
-      const pronta = await (preparazioni.get(STRUMENTO_GOMMA_PUNTI) ?? Promise.resolve(true));
-      return pronta ? porta.pronta(ATTESA_APERTURA_MS) : null;
-    },
-    selezione: () => ctx.selection,
-    esito: (esito) => {
-      if (!ctx.disposed) applicaEsitoGomma(esito);
-    },
-    dici: (frase) => {
-      if (!ctx.disposed) ctx.announce(t(frase));
-    },
-    rifiutati: (rifiutati) => {
-      if (!ctx.disposed) ctx.announce(rifiutati.message);
-    },
-  });
-  ctx.gommaPuntiEnd = (punti) => gomma.lancia(punti);
-  // Il Pennello tondo (K6 T12, giro 2): un colpo, un comando, col colore di adesso (`pennello-tondo.ts`).
-  const pennello = new CodaPennello({
-    inViaggio: porta?.inViaggio,
-    sessione: async () => {
-      if (porta === undefined || ctx.disposed) return null;
-      const pronta = await (preparazioni.get(STRUMENTO_PENNELLO) ?? Promise.resolve(true));
-      return pronta ? porta.pronta(ATTESA_APERTURA_MS) : null;
-    },
-    esito: (esito) => {
-      if (!ctx.disposed) applicaEsitoGomma(esito);
-    },
-    dici: (frase) => {
-      if (!ctx.disposed) ctx.announce(t(frase));
-    },
-    rifiutati: (rifiutati) => {
-      if (!ctx.disposed) ctx.announce(rifiutati.message);
-    },
-  });
-  ctx.pennelloEnd = (punti, colore) => pennello.lancia(punti, colore);
+  installGommaEPennello(ctx, porta, (id) => preparazioni.get(id) ?? Promise.resolve(true));
 
   /// Un tocco della Selezione su un oggetto, senza trascinare: per il doppio
   /// tocco, che isola un gruppo come oggi.
@@ -1384,12 +1394,13 @@ export function installGestiMotore(ctx: EditorContext): void {
     if ("reason" in read) {
       console.error(`motore del disegno: un'operazione dell'esito non vale (${read.reason}): ${read.detail}`);
       scegli(g.before);
-      ctx.announce(t("draw.rejected", { reason: t(MOTIVI[read.reason] ?? "draw.reason.invalid") }));
+      ctx.refuse(t("draw.rejected", { reason: t(MOTIVI[read.reason] ?? "draw.reason.invalid") }));
       return false;
     }
     const inner = interni.get(g)!;
     if (read.ops.length > 0) {
-      if (ctx.commit(g.label, asGesture(read.ops)) === null) {
+      const agganciati = ctx.hookedIn(ctx.unitsOf(outcome.selection));
+      if (!scriviOps(ctx, g.label, read.ops)) {
         scegli(g.before);
         return false;
       }
@@ -1398,7 +1409,7 @@ export function installGestiMotore(ctx: EditorContext): void {
       // perché le cornici e il pannello la mostrino già.
       if (g.tool === "select" && !superato) tieniCornice(outcome.frame, outcome.selection);
       scegli(outcome.selection);
-      ctx.announce(said(g, inner, outcome.selection));
+      ctx.announce(ctx.noted(said(g, inner, outcome.selection), ctx.detachedNote(agganciati)));
       // Il testo nuovo si scrive subito, nel campo «Testo» dell'ispettore.
       if (g.tool === "text" && !superato) ctx.focusWords();
       return true;
@@ -1467,7 +1478,8 @@ export function installGestiMotore(ctx: EditorContext): void {
     // Il motore lascia il gesto solo se ne ha visto qualcosa; con lui, il
     // tracciato aperto che il gesto continuava.
     if (g.sent > 0) {
-      void send(g, "cancel", []).finally(() => lasciaComandi(g));
+      // Il gesto dopo aspetta che il motore abbia lasciato questo.
+      ultimo = send(g, "cancel", []).then(() => {}).finally(() => lasciaComandi(g));
       lasciaTenuto();
       aperto = null;
       ingressi.length = 0;

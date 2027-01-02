@@ -87,7 +87,16 @@ mod plugin_calls;
 pub use plugin_calls::*;
 mod queries;
 pub use queries::*;
+mod link_writes;
+use link_writes::{
+    invoke_prepared_link_rewrites, link_at, no_link_rewrite, KnownText, LinkAt, LinkFate, PathLink,
+    PreparedLinkRewriteOutcome, Unwritable,
+};
+mod rejoin;
+pub use rejoin::*;
 mod rename;
+mod rename_links;
+use rename_links::{path_reference, PathRebase, PathTexts, RewrittenTexts, WikiPaths};
 mod rename_plans;
 pub use rename_plans::*;
 mod resources;
@@ -102,7 +111,7 @@ pub use views::*;
 mod writes;
 pub use writes::*;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, RwLock};
 
@@ -118,7 +127,9 @@ use fub_abi::format::{
     RenderTarget, SourceKind,
 };
 use fub_abi::locale::Locale;
-use fub_abi::model::{canonical_anchor, heading_matches, DocId, DocumentModel, LinkTarget};
+use fub_abi::model::{
+    canonical_anchor, heading_matches, Block, DocId, DocumentModel, LinkTarget, Span,
+};
 use fub_abi::query::{Matches, QueryEvaluator, QueryPredicate};
 use fub_abi::session::ViewContext;
 use fub_abi::settings::{
@@ -623,7 +634,7 @@ pub struct Workspace {
     /// sta qui perché a riempirla è la scansione, che è del workspace. È anche
     /// l'unico stato di questa lista che si può buttare senza perdere niente —
     /// è derivato, e il vault resta la verità.
-    entry_store: EntryStore,
+    entry_store: Arc<EntryStore>,
     /// **Ciò che è successo al vault** (§15.2): il registro append-only delle
     /// mutazioni che il kernel ha eseguito.
     ///
@@ -644,16 +655,30 @@ pub struct Workspace {
     /// avvisi: qui a scrivere è **solo** `migrate_identity`, che ha già il
     /// prestito esclusivo del workspace. Un lucchetto in più non renderebbe
     /// visibile niente a nessuno che non lo veda già.
-    doc_data_warnings: Vec<String>,
-    /// I documenti spariti che **potrebbero** essere stati rinominati ad app
-    /// chiusa, e su cui il ricongiungimento non ha saputo decidere (§23.1).
+    doc_data_warnings: crate::docdata::Warnings,
+    /// I documenti spariti la cui sorte **non è decisa** (§23.1): tutti, dalla
+    /// scansione fino alla fine dell'indicizzazione; poi quelli che potrebbero
+    /// essere stati rinominati ad app chiusa senza che il ricongiungimento
+    /// sappia dirlo, e quelli i cui dati non hanno potuto seguire la rinomina.
+    ///
+    /// La raccolta non li tocca, e `store_entries` ne conserva la riga, con
+    /// scritto accanto chi potrebbero essere ([`Rejoin`](crate::rejoin::Rejoin)):
+    /// è ciò con cui la prossima apertura li riconosce.
     ///
     /// Sta sul workspace e non passa da un parametro perché serve a un
     /// chiamante che non c'era quando il dubbio è nato: `vault.repair` raccoglie
     /// a comando, a vault aperto da un pezzo, e senza questo elenco
     /// cancellerebbe con un clic esattamente ciò che l'apertura aveva deciso di
     /// non cancellare.
-    suspended_from_rejoin: BTreeSet<DocId>,
+    suspended_from_rejoin: BTreeMap<DocId, crate::rejoin::Rejoin>,
+    /// I file comparsi ad app chiusa che nessuna apertura arrivata in fondo ha
+    /// ancora confrontato con i documenti spariti. Vuoto se non è sparito
+    /// niente, e a confronto fatto.
+    newcomers: BTreeMap<DocId, rejoin::Newcomer>,
+    /// Le note cambiate ad app chiusa, finché quel confronto non è finito: il
+    /// nome può essere passato a un'altra, e la loro riga è l'unica a dire di
+    /// chi sono i dati che ci stanno sotto. `store_entries` la lascia com'è.
+    unsettled: BTreeSet<DocId>,
     /// I ganci **prima della scrittura** (0154), uno per owner e nell'ordine
     /// di registrazione: l'id del plugin a cui intestare l'host e la chiusura
     /// da chiamare in [`write_source`](Workspace::write_source) fra il parse e il disco.
@@ -796,14 +821,16 @@ impl Workspace {
             undo: UndoStack::default(),
             // L'anagrafe è **del vault**, come l'organizzazione: si apre col
             // root e non si riceve da chi monta.
-            entry_store: EntryStore::open(root, Arc::clone(&storage)),
+            entry_store: Arc::new(EntryStore::open(root, Arc::clone(&storage))),
             // Il registro è **del vault** come l'anagrafe, e come lei si apre
             // col root: ciò che è successo a queste note viaggia con queste
             // note.
             journal: Arc::new(Journal::open(root, storage)),
             drafts,
-            doc_data_warnings: Vec::new(),
-            suspended_from_rejoin: BTreeSet::new(),
+            doc_data_warnings: crate::docdata::Warnings::default(),
+            suspended_from_rejoin: BTreeMap::new(),
+            unsettled: BTreeSet::new(),
+            newcomers: BTreeMap::new(),
             before_write: Vec::new(),
         })
     }
@@ -842,12 +869,13 @@ impl Workspace {
     /// quella di prima finché non si riavvia.
     pub fn locale(&self) -> Locale {
         let system = self.system_locale.get();
-        crate::locale::resolve(&system, |key| {
+        let locale = crate::locale::resolve(&system, |key| {
             self.setting(key).ok().and_then(|v| match v {
                 SettingValue::Text(s) => Some(s),
                 _ => None,
             })
-        })
+        });
+        self.system_locale.on_time(locale, self.now_unix_millis())
     }
 
     /// **Risolve i testi** di ciò che sta uscendo dal contratto, col catalogo di
@@ -1171,19 +1199,51 @@ fn block_of(model: &DocumentModel, block: &str) -> Option<DocumentModel> {
     let wanted = canonical_anchor(block);
     let still = model.anchors.iter().find(|a| a.id == wanted)?;
     let mut clipped = DocumentModel::empty(model.id.clone());
-    clipped.body = model
-        .body
-        .iter()
-        .filter(|b| {
-            let s = b.span().start;
-            s >= still.span.start && s < still.span.end.max(still.span.start + 1)
-        })
-        .cloned()
-        .collect();
     // Un'ancora che non ritaglia niente è un'ancora che non c'è: rispondere con
     // un documento vuoto vorrebbe dire mostrare il nulla invece di dire che il
     // bersaglio non si è trovato.
-    (!clipped.body.is_empty()).then_some(clipped)
+    clipped.body = blocks_at(&model.body, still.span)?;
+    Some(clipped)
+}
+
+/// I blocchi che cominciano dentro `span`, cercati dove stanno: al primo
+/// livello, o dentro la citazione, il riquadro o la voce che li contiene.
+///
+/// Il primo blocco di una voce **è** la voce: si ritaglia lei, con la sua
+/// casella, il suo numero e ciò che le sta sotto.
+fn blocks_at(blocks: &[Block], span: Span) -> Option<Vec<Block>> {
+    let inside = |at: usize| at >= span.start && at < span.end.max(span.start + 1);
+    let here: Vec<Block> = blocks
+        .iter()
+        .filter(|block| inside(block.span().start))
+        .cloned()
+        .collect();
+    if !here.is_empty() {
+        return Some(here);
+    }
+    blocks.iter().find_map(|block| match block {
+        Block::Quote { blocks, .. } | Block::Custom { blocks, .. } => blocks_at(blocks, span),
+        Block::List {
+            ordered,
+            items,
+            span: list,
+            start,
+            ..
+        } => items.iter().enumerate().find_map(|(at, item)| {
+            let first = item.blocks.first()?;
+            if !inside(first.span().start) {
+                return blocks_at(&item.blocks, span);
+            }
+            Some(vec![Block::List {
+                ordered: *ordered,
+                items: vec![item.clone()],
+                anchor: None,
+                span: if items.len() == 1 { *list } else { item.span },
+                start: start.map(|from| from.saturating_add(at as u32)),
+            }])
+        }),
+        _ => None,
+    })
 }
 
 impl QueryCore for Workspace {

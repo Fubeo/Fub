@@ -10,7 +10,7 @@
 
 use crate::common;
 
-use common::one_sheet;
+use common::{one_sheet, sheet, Package};
 use fub_abi::{
     GridApplyRequest, GridBytesProvider, GridCellKey, GridCellPatch, GridCommand,
     GridCommandRequest, GridJournal, GridWindowRequest, PluginError, Revision,
@@ -698,4 +698,73 @@ fn la_cronologia_tiene_cento_passi_e_poi_perde_il_piu_vecchio() {
     assert_eq!(doc.shown("D1"), "4");
     doc.save();
     assert_eq!(doc.disk_value("D1"), Value::Number(4.0));
+}
+
+/// Due stili: `0` Generale, `1` Testo (`@`, formato incorporato 49).
+const STILI_TESTO: &str = concat!(
+    r#"<fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts>"#,
+    r#"<fills count="2"><fill><patternFill patternType="none"/></fill>"#,
+    r#"<fill><patternFill patternType="gray125"/></fill></fills>"#,
+    r#"<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>"#,
+    r#"<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/>"#,
+    r#"</cellStyleXfs><cellXfs count="2">"#,
+    r#"<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>"#,
+    r#"<xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>"#,
+    r#"</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/>"#,
+    r#"</cellStyles>"#,
+);
+
+/// A1 con il numero `184` in una cella col formato Testo (`@`).
+fn numero_in_cella_di_testo() -> Vec<u8> {
+    let body = concat!(
+        r#"<dimension ref="A1:B1"/><sheetData><row r="1">"#,
+        r#"<c r="A1" s="1"><v>184</v></c></row></sheetData>"#,
+    );
+    Package {
+        sheets: vec![sheet("Foglio1", body)],
+        styles: STILI_TESTO,
+        ..Package::default()
+    }
+    .bytes()
+}
+
+#[test]
+fn annullare_dopo_il_salvataggio_rende_il_numero_di_una_cella_in_formato_testo() {
+    let mut doc = Documento::new(numero_in_cella_di_testo());
+    assert_eq!(doc.disk_format("A1"), "@");
+    assert_eq!(doc.disk_value("A1"), Value::Number(184.0));
+
+    doc.write("A1", "x");
+    doc.save();
+    assert_eq!(doc.disk_value("A1"), Value::Text("x".into()));
+
+    doc.undo();
+    assert_eq!(doc.shown("A1"), "184");
+    doc.save();
+    assert_eq!(doc.disk_value("A1"), Value::Number(184.0));
+
+    doc.redo();
+    assert_eq!(doc.shown("A1"), "x");
+}
+
+#[test]
+fn annullare_dopo_il_salvataggio_rende_il_numero_anche_in_modalita_comandi() {
+    let mut doc = Documento::new(numero_in_cella_di_testo());
+    doc.write("A1", "x");
+    doc.give("home.bold", r#"{"on":true}"#, "B1");
+    doc.save();
+    assert_eq!(doc.disk_value("A1"), Value::Text("x".into()));
+    assert!(doc.disk_bold("B1"));
+
+    // Il primo annulla ripristina lo stato con `fub.restore` e mette la
+    // sessione in modalità a comandi; il secondo attraversa il passo di celle
+    // con `rewrite_cells` → `write` → `apply_commands` (`Origine::Cronologia`).
+    doc.undo();
+    doc.undo();
+    assert_eq!(doc.shown("A1"), "184");
+    doc.save();
+    assert_eq!(doc.disk_value("A1"), Value::Number(184.0));
+
+    doc.redo();
+    assert_eq!(doc.shown("A1"), "x");
 }

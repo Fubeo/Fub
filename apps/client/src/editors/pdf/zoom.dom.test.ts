@@ -1,7 +1,11 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { api } from "../../host/ipc";
+import { state as app } from "../../state/store";
 import type { PdfDoc, PdfTileHandle } from "./doc";
 import { PDF_PT } from "./doc";
+import { anchorAt, type PdfAnchor } from "./layout";
+import { THUMB_STATE_KEY } from "./thumbs";
 import { mountPdfView } from "./view";
 import { sliderToZoom, zoomTo, zoomToSlider } from "./zoom";
 
@@ -24,6 +28,7 @@ function makeDoc(): PdfDoc {
 }
 
 afterEach(() => {
+  vi.restoreAllMocks();
   document.body.replaceChildren();
 });
 
@@ -106,6 +111,85 @@ describe("editors/pdf/zoom", () => {
     zoomTo(view.state, 1.5 * PDF_PT, 200, 150);
     expect(zoomBtn.textContent).toBe("150 %");
 
+    view.destroy();
+  });
+
+  it("lo zoom tiene fermo il punto sotto il puntatore", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const view = mountPdfView(host, { title: "zoom.pdf", documentId: "Libri/zoom.pdf", doc: makeDoc(), annotations: null, openExternal: null, retry: () => {} });
+    const { state } = view;
+    state.els.scroll.scrollTop = 900;
+    const under = (): PdfAnchor =>
+      anchorAt(state.layout, state.els.scroll.scrollLeft, state.els.scroll.scrollTop, 300, 250, state.cw);
+    const before = under();
+    zoomTo(state, state.zoom * 2, 300, 250);
+    const after = under();
+    expect(after.page).toBe(before.page);
+    expect(after.ry).toBeCloseTo(before.ry, 2);
+    expect(after.rx).toBeCloseTo(before.rx, 2);
+    view.destroy();
+  });
+
+  /// Una vista la cui lettura dello stato salvato risponde quando lo si dice.
+  function remembered() {
+    const answers = new Map<string, (value: unknown) => void>();
+    const reads: unknown[][] = [];
+    const writes: unknown[][] = [];
+    vi.spyOn(api, "viewState").mockImplementation(((key: string, vault?: string) => {
+      reads.push([key, vault]);
+      return new Promise<unknown>((resolve) => answers.set(key, resolve));
+    }) as typeof api.viewState);
+    vi.spyOn(api, "setViewState").mockImplementation((async (...args: unknown[]) => {
+      writes.push(args);
+    }) as unknown as typeof api.setViewState);
+    const host = document.createElement("div");
+    document.body.append(host);
+    const view = mountPdfView(host, { title: "zoom.pdf", documentId: "Libri/zoom.pdf", doc: makeDoc(), annotations: null, openExternal: null, retry: () => {} });
+    return { view, answers, reads, writes };
+  }
+  const KEY = "pdf.zoom:Libri/zoom.pdf";
+
+  it("lo zoom salvato torna, ma non sopra quello scelto mentre lo si leggeva", async () => {
+    const saved = JSON.stringify({ fit: "none", z: 3 * PDF_PT });
+    const calm = remembered();
+    calm.answers.get(KEY)!(saved);
+    await Promise.resolve();
+    expect(calm.view.state.els.zoomBtn.textContent).toBe("300 %");
+    calm.view.destroy();
+    vi.restoreAllMocks();
+
+    const quick = remembered();
+    quick.view.state.els.root.dispatchEvent(new KeyboardEvent("keydown", { key: "0", ctrlKey: true, bubbles: true }));
+    quick.answers.get(KEY)!(saved);
+    await Promise.resolve();
+    expect(quick.view.state.els.zoomBtn.textContent).toBe("100 %");
+    quick.view.destroy();
+  });
+
+  it("anche la lente si ricorda, e la chiusura salva nel vault in cui il PDF era aperto", () => {
+    const root = app.vaultRoot;
+    try {
+      app.vaultRoot = "/A";
+      const { view, reads, writes } = remembered();
+      zoomTo(view.state, 2 * PDF_PT, 100, 100);
+      app.vaultRoot = "/B";
+      view.destroy();
+      expect(reads).toContainEqual([KEY, "/A"]);
+      expect(writes).toEqual([[KEY, JSON.stringify({ fit: "none", z: +(2 * PDF_PT).toFixed(4) }), "/A"]]);
+    } finally {
+      app.vaultRoot = root;
+    }
+  });
+
+  it("le miniature chiuse mentre si leggeva come stavano restano chiuse", async () => {
+    const { view, answers } = remembered();
+    const button = view.state.els.root.querySelector<HTMLButtonElement>('[data-pdv="thumbs"]')!;
+    button.click();
+    button.click();
+    answers.get(THUMB_STATE_KEY)!("1");
+    await Promise.resolve();
+    expect(view.state.els.thumbs.hidden).toBe(true);
     view.destroy();
   });
 });

@@ -755,7 +755,10 @@ fn a_rule_inline_enters_in_the_label_of_a_link() {
 /// Una regola in riga cerca soltanto dentro un testo del modello: non contiene
 /// e non attraversa un inline del provider, e ciò che trova non è più testo per
 /// la regola che viene dopo. La Lettura e l'anteprima dal vivo della shell
-/// leggono evidenziati e commenti con questa regola (`textSpans`).
+/// leggono gli evidenziati con questa regola (`textSpans`).
+///
+/// I commenti no: ciò che l'autore scrive per sé non si mostra mai, e l'anteprima
+/// accoppia i suoi `%%` su tutta la riga del modello (`hidden.rs`).
 #[test]
 fn an_inline_rule_does_not_cross_an_inline_of_the_provider() {
     let v = Vault::new();
@@ -770,29 +773,17 @@ fn an_inline_rule_does_not_cross_an_inline_of_the_provider() {
             "==a ^[b== c] z",
             "==a <sup class=\"footnote-inline\" data-label=\"b== c\">b== c</sup> z",
         ),
-        (
-            "%%a #b c%% z",
-            "%%a <span class=\"tag\" data-tag=\"b\">#b</span> c%% z",
-        ),
-        (
-            "%%a [[b]] c%% z",
-            "%%a <a class=\"wikilink\" data-wikilink-page=\"b\" href=\"#\">b</a> c%% z",
-        ),
+        ("%%a #b c%% z", " z"),
+        ("%%a [[b]] c%% z", " z"),
         // In ogni pezzo di testo la regola cerca di nuovo.
         (
             "==a *b* c== d== z",
             "==a <em>b</em> c<span class=\"inline-highlight\"> d</span> z",
         ),
-        // L'evidenziato viene prima del commento, e ciò che prende non è più
-        // testo per lui.
-        (
-            "%%a ==b== c%% z",
-            "%%a <span class=\"inline-highlight\">b</span> c%% z",
-        ),
-        (
-            "==a %%b%% c== z",
-            "<span class=\"inline-highlight\">a %%b%% c</span> z",
-        ),
+        // Il commento viene prima dell'evidenziato: ciò che ha dentro non è
+        // testo per lui, e uno dentro un evidenziato lo spezza.
+        ("%%a ==b== c%% z", " z"),
+        ("==a %%b%% c== z", "==a  c== z"),
     ];
     for (index, (source, _)) in cases.iter().enumerate() {
         v.put(&format!("r{index}.md"), &format!("{source}\n"));
@@ -806,4 +797,58 @@ fn an_inline_rule_does_not_cross_an_inline_of_the_provider() {
             out.html
         );
     }
+}
+
+/// Un diagramma o una formula non spezzano la nota: l'indice elenca i titoli
+/// di prima e di dopo, e un ripiegabile che li contiene si chiude al suo posto.
+#[test]
+fn a_diagram_and_a_formula_do_not_split_the_contents_nor_a_fold() {
+    let v = Vault::new();
+    v.put(
+        "Note.md",
+        "```toc\n```\n\n# Primo\n\n<details>\n<summary>Conti</summary>\n\n\
+         ```mermaid\ngraph TD\nA-->B\n```\n\ndentro\n\n```math\nx^2\n```\n\n</details>\n\n\
+         # Secondo\n\n```mermaid\ngraph TD\nC-->D\n```\n",
+    );
+    let mut ws = v.open();
+    ws.reindex().unwrap();
+
+    let r = preview(&ws, "Note.md");
+
+    assert_eq!(r.html.matches("fub-toc-item").count(), 2, "{}", r.html);
+    let order = [
+        "href=\"#secondo\"",
+        "<details",
+        "data-ui-slot=\"0\"",
+        "dentro",
+        "x^2",
+        "</details>",
+        ">Secondo</h1>",
+        "data-ui-slot=\"1\"",
+    ];
+    let mut from = 0;
+    for piece in order {
+        let at = r.html[from..].find(piece);
+        from += at.unwrap_or_else(|| panic!("«{piece}» fuori posto: {}", r.html));
+    }
+    assert_eq!(r.parts.len(), 2);
+    assert!(!r.html.contains("fubposto"), "{}", r.html);
+}
+
+/// La nota che contiene già il testo dei posti non sposta le parti.
+#[test]
+fn a_note_that_spells_a_place_does_not_move_the_parts() {
+    let v = Vault::new();
+    v.put(
+        "Note.md",
+        "fubpostodellaparte1fine\n\n```mermaid\ngraph TD\nA-->B\n```\n\ndopo\n",
+    );
+    let mut ws = v.open();
+    ws.reindex().unwrap();
+
+    let r = preview(&ws, "Note.md");
+    let at = |piece: &str| r.html.find(piece).unwrap_or_else(|| panic!("{}", r.html));
+    assert!(at("fubpostodellaparte1fine") < at("data-ui-slot=\"0\""));
+    assert!(at("data-ui-slot=\"0\"") < at("dopo"));
+    assert_eq!(r.html.matches("data-ui-slot").count(), 1);
 }

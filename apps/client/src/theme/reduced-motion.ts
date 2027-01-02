@@ -20,7 +20,11 @@ let dispatchGeneration = 0;
 const listeners = new Set<Subscription>();
 
 function ensureMedia(): MediaQueryList | null {
-  if (mediaInitialized || typeof window === "undefined") return media;
+  if (mediaInitialized || typeof window === "undefined") {
+    // Senza nessuno in ascolto i cambi del sistema non arrivano: si rilegge.
+    if (media && !nativeListenerAttached) reduced = media.matches;
+    return media;
+  }
   mediaInitialized = true;
   media = window.matchMedia?.(REDUCED_QUERY) ?? null;
   reduced = media?.matches ?? false;

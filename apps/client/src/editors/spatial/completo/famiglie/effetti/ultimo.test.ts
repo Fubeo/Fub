@@ -74,6 +74,26 @@ describe("Applica ultimo effetto e Ultimo effetto", () => {
     completo.chiudi();
   });
 
+  it("un effetto applicato mentre l'ultimo si rifà diventa lui l'ultimo", async () => {
+    const { completo, comando, voce } = completoVero();
+    (await voce("addon.color.invert")).run();
+    await vi.waitFor(async () => expect((await voce("effect.applyLast")).disabled).toBe(false));
+    const risposta = await comando.getMockImplementation()!({ id: "disegno.effect.apply" });
+    let finisci = (): void => {};
+    comando.mockImplementationOnce(() => new Promise((risolto) => { finisci = () => risolto(risposta); }));
+    (await voce("effect.applyLast")).run();
+    await vi.waitFor(() => expect(comando).toHaveBeenCalledTimes(2));
+    (await voce("addon.path.reverse")).run();
+    await vi.waitFor(() => expect(comando).toHaveBeenCalledTimes(3));
+    await giro();
+    finisci();
+    await giro();
+    (await voce("effect.applyLast")).run();
+    await vi.waitFor(() => expect(comando).toHaveBeenCalledTimes(4));
+    expect(comando.mock.calls[3]![0]).toMatchObject({ value: { effect: "addon.path.reverse" } });
+    completo.chiudi();
+  });
+
   it("un effetto rifiutato non si ricorda", async () => {
     const { completo, comando, voce } = completoVero("empty");
     (await voce("addon.color.invert")).run();

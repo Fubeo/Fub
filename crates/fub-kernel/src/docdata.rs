@@ -55,7 +55,7 @@ use camino::{Utf8Path, Utf8PathBuf};
 use fub_abi::model::DocId;
 use fub_abi::rules::doc_data;
 
-use crate::storage::{EntryKind, VaultStorage};
+use crate::storage::{EntryKind, Stat, VaultStorage};
 
 /// Sposta lo spazio per-documento di `from` sotto `to`, in **ogni** spazio dati
 /// di plugin che ne ha uno. Restituisce ciò che va detto, per plugin.
@@ -85,6 +85,31 @@ struct Moved {
     displaced: Option<Utf8PathBuf>,
 }
 
+/// Ciò che va detto dello stato per-documento che non ha seguito la sua nota.
+///
+/// Va nel log **quando succede**: chi lo raccoglie a parole
+/// ([`Workspace::doc_data_warnings`](crate::Workspace::doc_data_warnings)) può
+/// non passare mai.
+#[derive(Debug, Default)]
+pub(crate) struct Warnings(Vec<String>);
+
+impl Warnings {
+    pub(crate) fn push(&mut self, warning: String) {
+        tracing::warn!(target: "fub.kernel", "stato per-documento: {warning}");
+        self.0.push(warning);
+    }
+
+    pub(crate) fn extend(&mut self, warnings: impl IntoIterator<Item = String>) {
+        for warning in warnings {
+            self.push(warning);
+        }
+    }
+
+    pub(crate) fn take(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.0)
+    }
+}
+
 /// L'esito di [`migrate`].
 #[derive(Debug, Default)]
 pub(crate) struct Migration {
@@ -108,15 +133,42 @@ impl Migration {
     /// a `from` sposterebbe anche ciò che sulla destinazione stava già prima e
     /// non si è mosso — un occupante che la migrazione non ha raggiunto
     /// finirebbe sotto `from`, e i dati veri di `from` di lato.
+    ///
+    /// Accanto alla destinazione può esserci il nome intermedio di una mossa
+    /// interrotta, che la migrazione non ha guardato ma che fermerebbe questa
+    /// ([`move_space`]): si fa da parte per la durata della mossa, e poi torna
+    /// dov'era, perché la ripresa lo cerca sotto quel nome.
     pub(crate) fn undo(self, storage: &dyn VaultStorage) -> Vec<String> {
         let mut errors = Vec::new();
         for moved in self.moved.into_iter().rev() {
-            match move_space(storage, &moved.destination, &moved.source) {
-                Ok(None) => {}
-                Ok(Some(displaced)) => errors.push(format!(
-                    "{} already held another document space; it was moved to {displaced}",
-                    moved.source
-                )),
+            let aside = move_aside(&moved.destination);
+            let leftover = match there(storage.stat(&aside)) {
+                Ok(None) => Ok(None),
+                Ok(Some(_)) => displace(storage, &aside, &aside).map(Some),
+                Err(and) => Err(and),
+            };
+            let back = leftover.and_then(|leftover| {
+                let back = move_space(
+                    storage,
+                    &moved.destination,
+                    &moved.source,
+                    Occupant::GivesWay,
+                );
+                if let Some(leftover) = leftover {
+                    if let Err(and) = storage.rename_no_replace(&leftover, &aside) {
+                        errors.push(format!("{leftover} could not go back to {aside}: {and}"));
+                    }
+                }
+                back
+            });
+            match back {
+                Ok(Landed::InPlace(None)) => {}
+                Ok(Landed::InPlace(Some(displaced)) | Landed::Beside(displaced)) => {
+                    errors.push(format!(
+                        "{} already held another document space; it was moved to {displaced}",
+                        moved.source
+                    ))
+                }
                 Err(and) => {
                     errors.push(format!("{}: {and}", moved.destination));
                     continue;
@@ -147,9 +199,87 @@ pub(crate) fn migrate(
     from: &DocId,
     to: &DocId,
 ) -> Migration {
-    migrate_between(storage, roots, from, &|root| {
+    migrate_with(storage, roots, from, to, Occupant::GivesWay)
+}
+
+/// Chi resta sulla destinazione, se è già occupata.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Occupant {
+    /// L'occupante è il residuo di un altro documento: si sposta di lato.
+    GivesWay,
+    /// L'occupante è **più nuovo** di chi arriva: la rinomina si è riconosciuta
+    /// tardi, e intanto qualcuno ha scritto sotto il nome nuovo. Resta lui, e
+    /// chi arriva si mette accanto, sotto lo stesso `~displaced`.
+    Stays,
+}
+
+/// [`migrate`] per chi sa quale dei due spazi è il più nuovo.
+pub(crate) fn migrate_with(
+    storage: &dyn VaultStorage,
+    roots: &[Utf8PathBuf],
+    from: &DocId,
+    to: &DocId,
+    occupant: Occupant,
+) -> Migration {
+    migrate_between(storage, roots, from, occupant, &|root| {
         (space_dir(root, from), space_dir(root, to))
     })
+}
+
+/// Questo errore vuol dire che lì non c'è niente?
+///
+/// Lo dice anche un nome che il disco non può avere: il nome di uno spazio è il
+/// path della nota codificato in un segmento solo, e quello di una nota in fondo
+/// a molte cartelle può passare il limite del filesystem. Nessuno ci ha mai
+/// scritto niente, e chiamarlo guasto fermerebbe ogni rinomina di quella nota.
+fn is_absence(error: &std::io::Error) -> bool {
+    matches!(
+        error.kind(),
+        std::io::ErrorKind::NotFound | std::io::ErrorKind::InvalidFilename
+    )
+}
+
+/// Cosa c'è a un path, con l'assenza letta da [`is_absence`].
+fn there(stat: std::io::Result<Stat>) -> std::io::Result<Option<Stat>> {
+    match stat {
+        Ok(stat) => Ok(Some(stat)),
+        Err(error) if is_absence(&error) => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
+/// `doc` ha uno spazio in almeno un plugin? Un guasto vale sì.
+pub(crate) fn holds(storage: &dyn VaultStorage, roots: &[Utf8PathBuf], doc: &DocId) -> bool {
+    roots
+        .iter()
+        .any(|root| !matches!(there(storage.stat(&space_dir(root, doc))), Ok(None)))
+}
+
+/// **Lo spazio di `doc` si fa da parte**, in ogni spazio dati di plugin: la nota
+/// non c'è più, e il suo nome è di un'altra. Finisce sotto `~displaced`, come
+/// ogni occupante, anche se la nota che arriva non ha niente da mettere al suo
+/// posto.
+pub(crate) fn set_aside(
+    storage: &dyn VaultStorage,
+    roots: &[Utf8PathBuf],
+    doc: &DocId,
+) -> Migration {
+    let mut migration = Migration::default();
+    for root in roots {
+        let space = space_dir(root, doc);
+        let plugin = root.file_name().unwrap_or(root.as_str());
+        match there(storage.stat(&space))
+            .and_then(|there| there.map(|_| displace(storage, &space, &space)).transpose())
+        {
+            Ok(None) => {}
+            Ok(Some(displaced)) => migration.messages.push(format!(
+                "{plugin}: {doc} is another note now; the data of the previous one \
+                 were moved to {displaced}"
+            )),
+            Err(error) => migration.strand(plugin, &space, error),
+        }
+    }
+    migration
 }
 
 /// **Mette al sicuro lo spazio di una nota che entra nel cestino**, sotto
@@ -166,7 +296,7 @@ pub(crate) fn park(
     doc: &DocId,
     trash: &DocId,
 ) -> Migration {
-    migrate_between(storage, roots, doc, &|root| {
+    migrate_between(storage, roots, doc, Occupant::GivesWay, &|root| {
         (space_dir(root, doc), parked_dir(root, trash))
     })
 }
@@ -178,8 +308,9 @@ pub(crate) fn unpark(
     roots: &[Utf8PathBuf],
     trash: &DocId,
     to: &DocId,
+    occupant: Occupant,
 ) -> Migration {
-    migrate_between(storage, roots, trash, &|root| {
+    migrate_between(storage, roots, trash, occupant, &|root| {
         (parked_dir(root, trash), space_dir(root, to))
     })
 }
@@ -190,6 +321,7 @@ fn migrate_between(
     storage: &dyn VaultStorage,
     roots: &[Utf8PathBuf],
     subject: &DocId,
+    occupant: Occupant,
     route: &dyn Fn(&Utf8Path) -> (Utf8PathBuf, Utf8PathBuf),
 ) -> Migration {
     let mut migration = Migration::default();
@@ -207,7 +339,7 @@ fn migrate_between(
                     .push(format!("{plugin}: {source} is not a folder"));
                 continue;
             }
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => false,
+            Err(error) if is_absence(&error) => false,
             Err(error) => {
                 migration.strand(plugin, &source, error);
                 continue;
@@ -219,9 +351,9 @@ fn migrate_between(
             // sorgente manca, e qui la sorgente c'è. Lasciarlo lì fermerebbe
             // ogni rinomina futura di questa nota; si sposta di lato e si
             // dice, come ogni occupante.
-            match crate::error::optional(storage.stat(&aside)) {
+            match there(storage.stat(&aside)) {
                 Ok(None) => {}
-                Ok(Some(_)) => match displace(storage, &aside) {
+                Ok(Some(_)) => match displace(storage, &aside, &aside) {
                     Ok(stale) => migration.messages.push(format!(
                         "{plugin}: {aside} held an interrupted move; it was moved to {stale}"
                     )),
@@ -235,22 +367,33 @@ fn migrate_between(
                     continue;
                 }
             }
-            move_space(storage, &source, &destination)
+            move_space(storage, &source, &destination, occupant)
         } else {
             match storage.stat(&aside) {
-                Ok(stat) if stat.is_dir() => land(storage, &aside, &destination),
+                Ok(stat) if stat.is_dir() => land(storage, &aside, &destination, occupant),
                 Ok(_) => {
                     migration
                         .messages
                         .push(format!("{plugin}: {aside} is not a folder"));
                     continue;
                 }
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(error) if is_absence(&error) => continue,
                 Err(error) => Err(error),
             }
         };
         match landed {
-            Ok(displaced) => {
+            Ok(Landed::Beside(beside)) => {
+                migration.messages.push(format!(
+                    "{plugin}: {destination} already holds newer data; \
+                     the data of {subject} were kept in {beside}"
+                ));
+                migration.moved.push(Moved {
+                    source,
+                    destination: beside,
+                    displaced: None,
+                });
+            }
+            Ok(Landed::InPlace(displaced)) => {
                 if let Some(displaced) = &displaced {
                     migration.messages.push(format!(
                         "{plugin}: {destination} already held another document space; \
@@ -296,13 +439,17 @@ fn move_aside(source: &Utf8Path) -> Utf8PathBuf {
 /// convenzione ha scritto) e nessuna nota lo eredita per omonimia.
 const DISPLACED_SUFFIX: &str = "~displaced";
 
-/// Sposta `destination` sotto il primo nome libero della famiglia
+/// Sposta `space` sotto il primo nome libero della famiglia di `destination`,
 /// `{nome}~displaced`, `{nome}~displaced-2`, …, e torna il path scelto.
 ///
 /// Ogni candidato si prova con `rename_no_replace`: la verifica e la mossa
 /// sono una sola operazione, e un nome occupato nel frattempo non si
 /// sovrascrive.
-fn displace(storage: &dyn VaultStorage, destination: &Utf8Path) -> std::io::Result<Utf8PathBuf> {
+fn displace(
+    storage: &dyn VaultStorage,
+    space: &Utf8Path,
+    destination: &Utf8Path,
+) -> std::io::Result<Utf8PathBuf> {
     let name = destination.file_name().unwrap_or("space");
     for n in 1u64.. {
         let candidate = match n {
@@ -310,7 +457,7 @@ fn displace(storage: &dyn VaultStorage, destination: &Utf8Path) -> std::io::Resu
             n => format!("{name}{DISPLACED_SUFFIX}-{n}"),
         };
         let path = destination.with_file_name(candidate);
-        match storage.rename_no_replace(destination, &path) {
+        match storage.rename_no_replace(space, &path) {
             Ok(()) => return Ok(path),
             Err(and) if and.kind() == std::io::ErrorKind::AlreadyExists => {}
             Err(and) => return Err(and),
@@ -319,8 +466,18 @@ fn displace(storage: &dyn VaultStorage, destination: &Utf8Path) -> std::io::Resu
     unreachable!("i nomi di lato non finiscono: a ogni giro il candidato è diverso")
 }
 
+/// Dove è arrivato uno spazio.
+#[derive(Debug)]
+enum Landed {
+    /// Sulla destinazione, con ciò che la occupava spostato qui.
+    InPlace(Option<Utf8PathBuf>),
+    /// Accanto alla destinazione, che tiene dati più nuovi ([`Occupant::Stays`]).
+    Beside(Utf8PathBuf),
+}
+
 /// Porta lo spazio che sta di lato (`aside`) sulla destinazione, spostando
-/// prima di lato ciò che la occupa. Torna dove è finito quell'occupante.
+/// prima di lato ciò che la occupa — o mettendosi accanto, se `occupant` dice
+/// che ciò che c'è resta. Una cartella vuota non ha dati da difendere.
 ///
 /// La sorgente a questo punto sta sotto `aside` e non più sotto nessuno dei
 /// suoi nomi, quindi ciò che si trova sulla destinazione è per costruzione
@@ -329,9 +486,17 @@ fn land(
     storage: &dyn VaultStorage,
     aside: &Utf8Path,
     destination: &Utf8Path,
-) -> std::io::Result<Option<Utf8PathBuf>> {
-    let displaced = match crate::error::optional(storage.stat(destination))? {
-        Some(_) => Some(displace(storage, destination)?),
+    occupant: Occupant,
+) -> std::io::Result<Landed> {
+    if occupant == Occupant::Stays {
+        if let Some(stat) = there(storage.stat(destination))? {
+            if !stat.is_dir() || !storage.list(destination)?.is_empty() {
+                return displace(storage, aside, destination).map(Landed::Beside);
+            }
+        }
+    }
+    let displaced = match there(storage.stat(destination))? {
+        Some(_) => Some(displace(storage, destination, destination)?),
         None => None,
     };
     if let Err(and) = storage.rename_no_replace(aside, destination) {
@@ -348,7 +513,7 @@ fn land(
             ),
         });
     }
-    Ok(displaced)
+    Ok(Landed::InPlace(displaced))
 }
 
 /// Sposta una cartella di spazio per-documento, **passando di lato**.
@@ -409,16 +574,17 @@ fn move_space(
     storage: &dyn VaultStorage,
     source: &Utf8Path,
     destination: &Utf8Path,
-) -> std::io::Result<Option<Utf8PathBuf>> {
+    occupant: Occupant,
+) -> std::io::Result<Landed> {
     let aside = move_aside(source);
-    if crate::error::optional(storage.stat(&aside))?.is_some() {
+    if there(storage.stat(&aside))?.is_some() {
         return Err(std::io::Error::new(
             std::io::ErrorKind::AlreadyExists,
             format!("{aside} contains an interrupted document-space move"),
         ));
     }
     storage.rename(source, &aside)?;
-    land(storage, &aside, destination).map_err(|and| {
+    land(storage, &aside, destination, occupant).map_err(|and| {
         // La sorgente torna sotto il suo nome. Se non ci torna resta sotto
         // l'intermedio, che la raccolta non tocca e la ripresa completa.
         match storage.rename_no_replace(&aside, source) {
@@ -507,6 +673,12 @@ pub(crate) fn collect(
                     source: and,
                 })?;
             removed_count += 1;
+            // Una cancellazione che nessuno ha chiesto a mano lascia detto cosa
+            // ha tolto.
+            tracing::info!(
+                target: "fub.kernel",
+                "spazio per-documento di una nota che non c'è più, tolto: {}", entry.path
+            );
         }
     }
     Ok(removed_count)
@@ -902,6 +1074,41 @@ mod tests {
         );
         assert!(!storage.0.exists(&move_aside(&space_dir(&root, &from))));
         assert!(!storage.0.exists(&beside(&root, "b.md~displaced")));
+    }
+
+    /// Una mossa interrotta rimasta accanto alla **destinazione** non ferma
+    /// l'annullamento: i dati tornano sotto il nome di prima, e la mossa
+    /// interrotta resta dov'era, da riprendere.
+    #[test]
+    fn undo_gets_past_an_interrupted_move_of_the_destination() {
+        let storage = MemStorage::new();
+        let root = Utf8PathBuf::from("/vault/.fub/data/plugins/test");
+        let roots = vec![root.clone()];
+        let from = DocId::new("a.md");
+        let to = DocId::new("b.md");
+        let leftover = move_aside(&space_dir(&root, &to));
+        storage
+            .write(&space_dir(&root, &from).join("annotation"), b"data of a")
+            .expect("written");
+        storage
+            .write(&leftover.join("annotation"), b"interrupted")
+            .expect("written");
+
+        let migration = migrate(&storage, &roots, &from, &to);
+        assert!(migration.stranded.is_none(), "{:?}", migration.messages);
+        let errors = migration.undo(&storage);
+
+        assert!(errors.is_empty(), "{errors:?}");
+        assert_eq!(
+            annotation(&storage, &root, "a.md").as_deref(),
+            Some(&b"data of a"[..]),
+            "the data is back under the old name"
+        );
+        assert!(!storage.exists(&space_dir(&root, &to)));
+        assert_eq!(
+            storage.read(&leftover.join("annotation")).expect("kept"),
+            b"interrupted"
+        );
     }
 
     /// Il nome intermedio di una mossa interrotta, accanto a una sorgente che

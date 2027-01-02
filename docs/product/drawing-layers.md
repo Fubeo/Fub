@@ -44,30 +44,35 @@ menu ha i comandi su quello corrente:
   voce spenta dice perché;
 - **Individua oggetto** apre l'albero sulla riga dell'ultimo oggetto scelto,
   aprendo il livello e i gruppi che lo contengono, anche se erano stati chiusi
-  a mano; non cambia il disegno. Senza niente di scelto è spenta.
+  a mano, e svuotando un filtro che la nasconde; non cambia il disegno. Senza
+  niente di scelto è spenta.
 
 Penna, evidenziatore, forme, testi e immagini, incollate o dal vault, vanno nel
-livello corrente. Se è nascosto o bloccato il gesto non scrive, e un annuncio
-dice perché e che cosa fare. Scegliere oggetti tutti in un livello lo rende
-corrente: la riga dell'albero degli oggetti mostra il nome («Note»), e
-per chi legge a voce il nome dice «Livello «Note», corrente».
+livello corrente. Lo stesso vale, nel Completo, per ciò che si incolla, un
+simbolo, un grafico o una forma messi con un comando; **Incolla davanti** e
+**Incolla dietro**, con qualcosa di scelto, mettono accanto a quello. Se è
+nascosto o bloccato il gesto non scrive, e un annuncio dice perché e che cosa
+fare. Scegliere oggetti tutti in un livello lo rende corrente: la riga
+dell'albero degli oggetti mostra il nome («Note»), e per chi legge a voce il
+nome dice «Livello «Note», corrente».
 
 Il livello corrente è del disegno, non del riquadro: due riquadri sullo stesso
 disegno disegnano nello stesso livello, e la scelta resta quando l'editor si
 rimonta o il file si rilegge, finché il documento resta aperto. Se il livello
 corrente se ne va (cancellato da un altro riquadro, dal testo, annullato) si
-disegna nel livello più alto che si vede e non è bloccato; se torna, con
-Annulla o Ripeti, torna corrente. Lo stesso vale per un livello che un altro
-programma ha scritto senza un id: se dopo un cambio da fuori Fub non lo
-riconosce con certezza, il pulsante mostra il livello più alto invece di
-indicarne un altro. In un livello così, se non è quello in cui il Completo
-disegnerebbe da sé, i suoi strumenti si fermano e un avviso offre **Prepara il
-livello**: un passo che si annulla e non cambia il disegno, poi ci si disegna.
-Un nome che si sta scrivendo resta sul suo oggetto anche
-se il disegno cambia da fuori; se l'oggetto se ne va, un annuncio dice il nome
-non dato. Nel Completo, Oggetto › Disponi › **Sposta sul
-livello corrente** porta gli oggetti scelti in cima a quel livello; un livello
-corrente nascosto o bloccato non li riceve, e l'annuncio dice perché.
+disegna nel livello più alto che si vede e non è bloccato; se torna, con Annulla
+o Ripeti, torna corrente. Lo stesso vale per un livello che un altro programma
+ha scritto senza un id: se dopo un cambio da fuori Fub non lo riconosce con
+certezza, il pulsante mostra il livello più alto invece di indicarne un altro.
+In un livello così si disegna come in ogni altro, anche con gli strumenti e i
+comandi del Completo: se serve, Fub gli dà un id nello stesso passo del primo
+oggetto, e un solo Annulla toglie tutti e due. Se il motore rifiuta il gesto, o
+se intanto il livello se ne va, il file resta com'era. Un nome che si sta
+scrivendo resta sul suo oggetto anche se il disegno cambia da fuori; se
+l'oggetto se ne va, un annuncio dice il nome non dato. Nel Completo, Oggetto ›
+Disponi › **Sposta sul livello corrente** porta gli oggetti scelti in cima a
+quel livello; un livello corrente nascosto o bloccato non li riceve, e
+l'annuncio dice perché.
 
 Nella barra «Disponi», **Sposta in un livello** porta gli oggetti scelti in cima
 a un altro livello, nell'ordine in cui stavano, dove si vedevano e con lo stile
@@ -106,6 +111,9 @@ si rinomina, e l'editor dice perché e che cosa fare: «Il suo livello è
 bloccato: sblocca il livello per cambiargli il nome.». Così un oggetto con
 parti che il disegno non sa riscrivere, che resta com'è.
 
+Le parti di un altro programma che Fub non sa modificare si vedono nel disegno
+ma non hanno una riga. Se ci sono soltanto quelle, il pannello lo dice.
+
 ## Il filtro
 
 In cima al pannello il campo «Cerca fra gli oggetti» e la scelta del tipo:
@@ -138,15 +146,18 @@ dice; `Esc` lascia tutto com'era.
 - **Col dito** la riga si tiene premuta un momento, e si solleva: un dito
   che si muove subito scorre l'elenco, come sempre.
 - **Dalla tastiera** `Alt` con `Freccia su` o `Freccia giù` porta la riga
-  attiva di un passo, davanti o dietro: entra in un gruppo aperto che
-  incontra, esce da quello che la contiene quando ne è al bordo e passa da
+  attiva di un passo, davanti o dietro: entra in un gruppo o in un
+  sottolivello aperto che incontra, esce da quello che la contiene quando ne è
+  al bordo e passa da
   un livello a quello accanto. Il passo conta anche le righe che il filtro
   non mostra, perché è un passo nel disegno. Al bordo lo si dice: «È già
   davanti a tutto.», «È già il primo livello.».
 
 Una riga scelta porta con sé le altre righe scelte, nell'ordine in cui
-stavano; una che non lo era prima si sceglie. Un livello va da solo, e soltanto
-fra i livelli; un oggetto va dentro un livello, non fra un livello e l'altro.
+stavano; una che non lo era prima si sceglie. Un livello va da solo: fra i
+livelli, o lasciato sul mezzo della riga di un altro livello dentro di lui, dove
+diventa un **sottolivello**. Un oggetto va dentro un livello, non fra un livello
+e l'altro; accanto a un sottolivello ci sta, sopra o sotto.
 Entrando in un gruppo o in un livello trasformato l'oggetto riceve la
 trasformazione che lo lascia dove si vedeva, come con «Sposta in un livello»,
 e tiene lo stile che ereditava; un foglio di stile del disegno che lo
@@ -165,7 +176,8 @@ Le righe restano dove sono, e l'editor dice perché, se si sposta:
 - qualcosa dentro un livello o un gruppo bloccato;
 - un collegamento dentro un altro collegamento;
 - un gruppo dentro sé stesso;
-- un livello insieme a degli oggetti, o un oggetto fra i livelli;
+- un livello insieme a degli oggetti o dentro un gruppo, o un oggetto fra i
+  livelli;
 - qualcosa dentro un livello o un gruppo che la sua trasformazione schiaccia,
   perché non si inverte;
 - qualcosa che un foglio di stile del disegno farebbe vedere diverso, quando
@@ -196,7 +208,7 @@ La modalità «Disegna dietro» mette il nuovo oggetto sotto il primo oggetto
 scelto, nello stesso livello; senza scelta va in fondo al livello. «Disegna
 normale» torna al modo di sempre, che mette il nuovo in cima. Il modo sta
 nella sessione: cambiarlo non cambia il file, e riaprendo il disegno torna
-normale. Il comando è `view.drawMode` (famiglia `vista`, K6 T11).
+normale. Si sceglie in ≡ › Visualizza › «Modalità di disegno».
 
 «Disegna dentro», che crea il nuovo oggetto dentro un tracciato, non c'è
 ancora nel Completo: il file non ha ancora il gruppo di ritaglio che serve.
@@ -215,8 +227,18 @@ ognuno è un passo di annulla.
 - **Un livello bloccato** non si rinomina e non si elimina: il doppio clic sul
   nome non apre il campo e l'editor dice di sbloccarlo. Il lucchetto e
   l'occhio restano attivi.
-- **Un livello nuovo** nasce sopra tutti gli altri, col primo nome «Livello N»
-  libero, e diventa quello in cui si disegna.
+- **Un livello nuovo** nasce subito sopra quello corrente, anche se è nascosto o
+  bloccato, col primo nome «Livello N» («Layer N» in inglese) libero, e diventa quello in cui si disegna.
+- **Il «Menu dei livelli»**, in testa alla scheda, ha i comandi di sempre e
+  altri che fa il motore: **Duplica** copia il livello subito sopra, con la
+  sua opacità, il suo modo di fusione e il suo isolamento, e si disegna sulla
+  copia; **Nuovo sottolivello** ne mette uno vuoto in cima al
+  livello corrente, che resta quello in cui si disegna; **Crea maschera di
+  ritaglio** fa ritagliare il livello, o il gruppo scelto, dal suo oggetto più
+  alto, e **Rilascia** lo annulla; **Raccogli in un nuovo livello** ci porta gli
+  oggetti scelti; **Appiattisci** porta tutto il disegno nel livello corrente, e
+  scarta i livelli nascosti. Il disegno resta uguale: un livello con un'opacità,
+  una fusione, un filtro, una maschera o un ritaglio diventa un gruppo che li tiene.
 - **Lo spostamento delle righe** resta quello di questa pagina: il motore non
   ha ancora un comando per spostare, e un livello dentro sé stesso resta
   rifiutato come prima.

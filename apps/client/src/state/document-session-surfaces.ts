@@ -76,7 +76,7 @@ export class SessionSurfaces implements Iterable<DocumentSurface> {
 
   /// Se la superficie `id` ha ancora qualcosa da scrivere, in vista o staccata.
   awaits(id: string): boolean {
-    return [...this].some((surface) => surface.id === id && this.held.has(surface));
+    return [...this].some((surface) => surface.id === id && this.held.awaits(surface));
   }
 
   /// Se la superficie `id`, attaccata o ancora a scrivere, segue il file quando
@@ -101,6 +101,17 @@ export class SessionSurfaces implements Iterable<DocumentSurface> {
       if (source.length === 1 && surface === source[0]) continue;
       try {
         surface.sync(update);
+      } catch (error) {
+        console.error(error);
+      }
+    }
+  }
+
+  /// Il file ha un nome nuovo: lo sente chi deve ridirlo fuori da questa pagina.
+  renamed(id: string): void {
+    for (const surface of [...this]) {
+      try {
+        surface.renamed?.(id);
       } catch (error) {
         console.error(error);
       }

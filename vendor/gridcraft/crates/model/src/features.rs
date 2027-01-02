@@ -55,6 +55,36 @@ pub struct TableColumn {
     /// deleted; inserted columns are unmapped.
     #[serde(default)]
     pub xml: Option<XmlColumnPr>,
+    /// The formats Excel gives the column's cells when it adds rows. They move with the column;
+    /// inserted columns have none. The border slots belong to the table, and stay empty here.
+    #[serde(default)]
+    pub formats: TableFormats,
+}
+
+/// The formats a table, or one of its columns, keeps for its parts: Excel applies them to the
+/// cells it adds, they don't change how the present ones look.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TableFormats {
+    pub header: Option<Box<Style>>,
+    pub data: Option<Box<Style>>,
+    pub totals: Option<Box<Style>>,
+    pub header_border: Option<Box<Style>>,
+    pub table_border: Option<Box<Style>>,
+    pub totals_border: Option<Box<Style>>,
+    /// Names of cell styles for the same parts.
+    pub header_style: Option<String>,
+    pub data_style: Option<String>,
+    pub totals_style: Option<String>,
+}
+
+/// What a table says of itself: the comment of the name manager and the alternative text.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TableDescription {
+    pub comment: Option<String>,
+    pub alt_text: Option<String>,
+    pub alt_summary: Option<String>,
 }
 
 /// A table column's binding to an XML map (`<xmlColumnPr>`).
@@ -93,6 +123,10 @@ pub struct Table {
     /// The connection (`xl/connections.xml`) an XML table is bound through.
     #[serde(default)]
     pub connection_id: Option<u32>,
+    #[serde(default)]
+    pub formats: TableFormats,
+    #[serde(default)]
+    pub description: TableDescription,
 }
 
 impl Table {
@@ -219,6 +253,9 @@ pub enum CfRule {
     IconSet {
         set: String,
         thresholds: Vec<CfValueKind>,
+        /// The icons a value takes only above their threshold, not at it (`gte="0"`).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        above: Vec<usize>,
         reverse: bool,
         show_value: bool,
     },
@@ -284,6 +321,9 @@ pub struct Validation {
     pub error_message: String,
     pub error_style: ErrorStyle,
     pub show_error: bool,
+    /// The input method the cells ask for (`imeMode`), as the file names it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ime: Option<String>,
 }
 
 impl Default for Validation {
@@ -303,6 +343,7 @@ impl Default for Validation {
             error_message: String::new(),
             error_style: ErrorStyle::Stop,
             show_error: true,
+            ime: None,
         }
     }
 }
@@ -686,6 +727,21 @@ pub enum FilterCriterion {
         set: String,
         id: Option<u32>,
     },
+    /// Like `Values`, plus whole periods of dates (`dateGroupItem`): each is a year followed by as
+    /// many of month, day, hour, minute and second as the period states.
+    Dates {
+        values: Vec<String>,
+        blanks: bool,
+        periods: Vec<Vec<u32>>,
+    },
+    /// A period relative to when the filter was last applied (`dynamicFilter`: `today`, `Q1`,
+    /// `M5`…), as the file states it, with the bounds computed then: `min` inclusive, `max`
+    /// exclusive. Kept from files.
+    Period {
+        kind: String,
+        min: Option<f64>,
+        max: Option<f64>,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -693,6 +749,18 @@ pub struct AutoFilter {
     pub range: RangeRef,
     /// Column offset within `range` → criterion.
     pub criteria: Vec<(u32, FilterCriterion)>,
+    /// Column offset within `range` → how the file hides that column's dropdown.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hidden_buttons: Vec<(u32, HiddenButton)>,
+}
+
+/// How a filter column hides its dropdown.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum HiddenButton {
+    /// `hiddenButton="1"`: a macro turned the dropdown off.
+    Hidden,
+    /// `showButton="0"`: the header cell is merged with its neighbour's.
+    NotShown,
 }
 
 /// A slicer: an on-sheet filter widget bound to one column of a table. Clicking its value tiles
@@ -729,7 +797,11 @@ pub struct PrintSettings {
     pub paper: String,
     /// Margins in inches: left, right, top, bottom, header, footer.
     pub margins: [f32; 6],
+    /// The print area; with several, the first one (the others are in `more_print_areas`).
     pub print_area: Option<RangeRef>,
+    /// The print areas after the first: each prints on pages of its own, like Excel.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub more_print_areas: Vec<RangeRef>,
     pub title_rows: Option<(u32, u32)>,
     pub title_cols: Option<(u32, u32)>,
     /// Percent scale, or fit to pages (wide, tall).
@@ -796,6 +868,16 @@ impl HfPage {
 }
 
 impl PrintSettings {
+    /// Every print area, in the order they print.
+    pub fn print_areas(&self) -> impl Iterator<Item = RangeRef> + '_ {
+        self.print_area.into_iter().chain(self.more_print_areas.iter().copied())
+    }
+    /// Replaces the print areas; none prints the whole used range.
+    pub fn set_print_areas(&mut self, areas: impl IntoIterator<Item = RangeRef>) {
+        let mut areas = areas.into_iter();
+        self.print_area = areas.next();
+        self.more_print_areas = areas.collect();
+    }
     /// The pair used by page `number` (1-based, as `&P` prints it); `first` is the sheet's first page.
     pub fn hf_page(&self, first: bool, number: usize) -> HfPage {
         if self.different_first && first {
@@ -840,6 +922,7 @@ impl Default for PrintSettings {
             paper: "Letter".into(),
             margins: [0.7, 0.7, 0.75, 0.75, 0.3, 0.3],
             print_area: None,
+            more_print_areas: vec![],
             title_rows: None,
             title_cols: None,
             scale: 100,

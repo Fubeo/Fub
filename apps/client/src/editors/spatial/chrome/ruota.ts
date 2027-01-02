@@ -4,6 +4,8 @@
 // gira la scelta in un passo, Annulla o Esc chiudono. Sta in mezzo alla
 // tavola, a poco più di un quarto dell'altezza, come `svzPlace` senza ancora.
 
+import { resolvedLanguage } from "../../../i18n/strings";
+import { keepFieldHistory } from "../../../ui/field-history";
 import { iconEl } from "../../../ui/icons";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 import { t } from "../strings";
@@ -34,9 +36,9 @@ export function parseRotateAngle(raw: string, fallback: number): number {
   return Number.isFinite(n) ? n : fallback;
 }
 
+/// L'angolo come si scrive nella lingua di adesso: «22,5°» o «22.5°».
 export function formatRotateAngle(deg: number): string {
-  const rounded = Math.round(deg * 100) / 100;
-  return `${String(rounded).replace(".", ",")}°`;
+  return `${new Intl.NumberFormat(resolvedLanguage(), { maximumFractionDigits: 2, useGrouping: false }).format(deg)}°`;
 }
 
 export function stepRotateAngle(current: number, delta: number): number {
@@ -53,8 +55,7 @@ export function rotateDialogSpot(host: { width: number; height: number }, box: {
 }
 
 export function openRotateDialog(opts: RotateDialogOptions): RotateDialogHandle {
-  const life = openLifetime();
-  opts.lifetime?.add(() => life.close());
+  const life = opts.lifetime?.child() ?? openLifetime();
   const doc = opts.host.ownerDocument;
   const step = opts.stepDeg ?? 15;
   let deg = opts.initialDeg ?? 90;
@@ -161,6 +162,7 @@ export function openRotateDialog(opts: RotateDialogOptions): RotateDialogHandle 
     const ke = ev as KeyboardEvent;
     // I tasti restano qui: il disegno sotto non deve sentirli.
     ke.stopPropagation();
+    if (keepFieldHistory(ke)) return;
     if (ke.key === "Escape") {
       ke.preventDefault();
       close(true);

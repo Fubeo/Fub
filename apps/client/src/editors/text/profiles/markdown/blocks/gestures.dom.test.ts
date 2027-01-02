@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { markdown } from "@codemirror/lang-markdown";
-import { history } from "@codemirror/commands";
+import { history, undo } from "@codemirror/commands";
 import { EditorState, Prec, type Extension } from "@codemirror/state";
 import { EditorView, runScopeHandlers } from "@codemirror/view";
 import { markdownGrammar } from "../grammar";
@@ -222,5 +222,34 @@ describe("un clic fuori dai blocchi toglie la selezione (gesti 58)", () => {
     view.contentDOM.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
     document.body.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     expect(view.state.field(blockSelection)).not.toBeNull();
+  });
+});
+
+describe("«Sposta in…» col testo di nessuno in mezzo", () => {
+  it("non si offre per due voci con un paragrafo fra loro; per una sola sì", () => {
+    const doc = "- Genitore\n\n  - A\n\n  Testo in mezzo.\n\n  - B\n";
+    const view = mount(doc, 0, { move: {} as NonNullable<BlocksOptions["move"]> });
+    const blocks = view.state.field(blockModel).blocks;
+    const at = (text: string) => blocks.findIndex((block) => view.state.sliceDoc(block.from, block.to).trimStart().startsWith(text));
+    const offered = () => show(view, at("- A")).mainItems(view.plugin(handlesView)!.shown!, (run) => run).some((entry) => entry.label === "Sposta in…");
+    expect(offered()).toBe(true);
+    view.dispatch(selectBlocks(view.state, blocks, at("- A"), at("- B")));
+    expect(offered()).toBe(false);
+  });
+});
+
+describe("«Colore» su più blocchi scelti", () => {
+  it("li colora in una modifica sola: un Annulla li riprende tutti", () => {
+    const doc = "Uno\n\nDue\n\nTre";
+    const view = mount(doc);
+    view.dispatch(selectBlocks(view.state, view.state.field(blockModel).blocks, 0, 2));
+    const handles = show(view, 0);
+    const color = handles.mainItems(handles.shown!, (run) => run).find((item) => item.label === "Colore")!;
+    const text = (color.items as unknown as { items: { label: string; run: () => void }[] }[])[0]!;
+    text.items.find((item) => item.label === "Rosso")!.run();
+    const red = (word: string) => `<span class="fub-color-red">${word}</span>`;
+    expect(view.state.doc.toString()).toBe([red("Uno"), red("Due"), red("Tre")].join("\n\n"));
+    undo(view);
+    expect(view.state.doc.toString()).toBe(doc);
   });
 });

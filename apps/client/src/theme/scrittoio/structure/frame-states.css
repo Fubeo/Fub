@@ -385,8 +385,7 @@ body[data-context-menu] > .toast-stack {
 }
 
 /* ── La barra in una fila (`kit-bar`) ────────────────────────────────────────
-   La stessa barra della barra a schede quando sta in una fila sola: il
-   vassoio (`kit-bar`), i foglietti senza nome (`kit-bar-group`), gli stessi
+   Il vassoio (`kit-bar`), i foglietti senza nome (`kit-bar-group`), i
    pulsanti (`kit-bar-button`) e campi (`kit-bar-field`). Le classi le mette
    chi costruisce la barra: la barra di formato delle note, la testa del
    disegno, la barra del PDF. Lo scorrimento resta di ciascuna: la barra di
@@ -425,7 +424,7 @@ body[data-context-menu] > .toast-stack {
 .kit-options-row .kit-bar-button {
   flex: none;
 }
-/* Col mouse i pulsanti della fila sono alti 28, come nella barra a schede; col
+/* Col mouse i pulsanti della fila sono alti 28; col
    dito sono bersagli da 44. */
 @media (pointer: fine) {
   .kit-bar-button,

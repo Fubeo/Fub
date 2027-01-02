@@ -7,6 +7,7 @@ import { openLifetime } from "../../ui/lifetime";
 import { CELL_SIDE, parseJson, SHEET_TABS } from "./engine-parts";
 import { footerStats, footerTabColors, mountFooter } from "./piede";
 import { workbookView } from "./workbook";
+import { perche } from "./motivi";
 import type { GridEngine } from "./engine";
 
 export const sheetsMethods = {
@@ -82,7 +83,7 @@ export const sheetsMethods = {
           const sheet = this._workbook?.sheets.find((item) => item.id === id);
           if (!sheet || id !== this.activeSheetId()) return false;
           const run = await this.run("sheet.rename", JSON.stringify({ sheet: sheet.name, name }));
-          if (!run.ok && run.error) this._refuse(t("grid.workbook.command_failed", { error: run.error }));
+          if (!run.ok && run.error) this._refuse(t("grid.workbook.command_failed", { error: perche(run) ?? run.error }));
           return run.ok;
         },
         onDone: () => {

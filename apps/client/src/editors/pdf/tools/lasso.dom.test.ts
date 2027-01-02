@@ -5,6 +5,7 @@ import { createAnnotationSession, type PdfAnnotationHost } from "../annotation-s
 import type { PdfDoc, PdfTileHandle } from "../doc";
 import { setHandTool } from "../hand";
 import { pageX } from "../layout";
+import { syncPages } from "../pages";
 import { mountPdfView } from "../view";
 import { clearSelection, getSelection, marksInsideLasso, playSamples, setSelection, toShapes } from "./lasso";
 
@@ -273,6 +274,26 @@ describe("la penna, l'evidenziatore e la gomma, col puntatore", () => {
     expect(t.items()).toHaveLength(0);
     expect(await t.session.undo()).toBe(true);
     expect(t.items().map((m) => m.id)).toEqual(t.ids);
+    t.close();
+  });
+
+  it("una passata della gomma su due pagine è un passo d'annulla solo", async () => {
+    setHandTool("eraser");
+    const t = editing([RECT]);
+    const second = (await t.session.add(2, RECT))!;
+    const [one, two] = t.state.layout.pages;
+    const below = (two!.top - one!.top) / (one!.width / 595);
+    // Fin dove si vedono tutte e due.
+    t.state.els.scroll.scrollTop = two!.top - 300;
+    syncPages(t.state);
+    t.pointer("pointerdown", 100, 110);
+    t.pointer("pointermove", 100, below + 110);
+    t.pointer("pointerup", 100, below + 110);
+    await settle();
+    expect([t.items(), t.session.store.items(2)]).toEqual([[], []]);
+    expect(await t.session.undo()).toBe(true);
+    expect(t.items().map((m) => m.id)).toEqual(t.ids);
+    expect(t.session.store.items(2).map((m) => m.id)).toEqual([second.id]);
     t.close();
   });
 });

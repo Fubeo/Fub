@@ -380,10 +380,17 @@ pub fn layouts(wb: &Workbook, opts: &PrintOptions) -> Vec<SheetLayout> {
         if opts.all_sheets && ovr.is_none() && wb.sheet(si).is_some_and(|s| print_range(s).is_none()) {
             continue;
         }
-        if let Some(mut l) = layout_sheet(wb, si, opts, ovr) {
-            l.pages.truncate(MAX_PAGES - pages);
-            pages += l.pages.len();
-            out.push(l);
+        // Several print areas print one after the other, each from a new page.
+        let more = wb.sheet(si).filter(|_| ovr.is_none()).map(|s| s.print.more_print_areas.clone()).unwrap_or_default();
+        for area in std::iter::once(ovr).chain(more.into_iter().map(Some)) {
+            if pages >= MAX_PAGES {
+                break;
+            }
+            if let Some(mut l) = layout_sheet(wb, si, opts, area) {
+                l.pages.truncate(MAX_PAGES - pages);
+                pages += l.pages.len();
+                out.push(l);
+            }
         }
     }
     if out.is_empty() && opts.all_sheets {
@@ -1528,8 +1535,11 @@ pub fn render_pdf(wb: &Workbook, layouts: &[SheetLayout], file: &str, path: &str
     let mut page_no = 0usize;
     let mut pending_links = Vec::new();
     let mut printed_blocks = Vec::new();
+    let mut last_sheet = None;
     for lay in layouts {
         let Some(sh) = wb.sheet(lay.sheet) else { continue };
+        // Only the first print area opens the sheet: the others follow on.
+        let opens_sheet = last_sheet.replace(lay.sheet) != Some(lay.sheet);
         let mut cf = if sh.cond_formats.is_empty() { None } else { Some(crate::cf::CfCache::new()) };
         let k = lay.k();
         let (aw, ah) = lay.avail();
@@ -1580,7 +1590,7 @@ pub fn render_pdf(wb: &Workbook, layouts: &[SheetLayout], file: &str, path: &str
                 date: date.clone(),
                 time: time.clone(),
             };
-            draw_header_footer(pg, lay, lay.settings.hf_page(pi == 0, page_no), &cx);
+            draw_header_footer(pg, lay, lay.settings.hf_page(opens_sheet && pi == 0, page_no), &cx);
         }
     }
     for link in pending_links {
@@ -1714,9 +1724,15 @@ fn page_setup(s: &mut Session, p: &Json) -> Result<Json> {
     let title_cols = parse_cols("titleCols")?;
     let print_area = match p.get("printArea") {
         None => None,
-        Some(Json::Null) => Some(None),
-        Some(Json::String(t)) if t.trim().is_empty() => Some(None),
-        Some(Json::String(t)) => Some(Some(RangeRef::parse(split_sheet(t).1).ok_or_else(|| bad(CMD, format!("`printArea` is not a range: `{t}`")))?)),
+        Some(Json::Null) => Some(vec![]),
+        Some(Json::String(t)) if t.trim().is_empty() => Some(vec![]),
+        // Several areas are separated by commas; each one prints from a new page.
+        Some(Json::String(t)) => Some(
+            t.split(',')
+                .map(|part| RangeRef::parse(split_sheet(part.trim()).1))
+                .collect::<Option<Vec<_>>>()
+                .ok_or_else(|| bad(CMD, format!("`printArea` is not a range: `{t}`")))?,
+        ),
         Some(_) => return Err(bad(CMD, "`printArea` must be a range like \"A1:F50\"")),
     };
     let row_breaks: Option<Vec<u32>> = p.get("rowBreaks").and_then(Json::as_array).map(|a| {
@@ -1796,7 +1812,7 @@ fn page_setup(s: &mut Session, p: &Json) -> Result<Json> {
             pr.footer = f.clone();
         }
         if let Some(a) = print_area {
-            pr.print_area = a;
+            pr.set_print_areas(a);
         }
         if let Some(t) = title_rows {
             pr.title_rows = t;

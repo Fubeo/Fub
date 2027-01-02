@@ -34,49 +34,49 @@ textarea { font-family: ui-monospace, monospace; font-size: 11px; }
 <section>
 <h2 data-i18n="options.templates">Templates</h2>
 <p class="hint" data-i18n="options.templates.hint">Import/export templates as JSON. Templates carry triggers, target mode, variables, filters and bounded logic — never arbitrary JavaScript.</p>
-<div class="row"><button id="exportTemplates">Export templates JSON</button>
+<div class="row"><button id="exportTemplates" data-i18n="options.templates.export">Export templates JSON</button>
 <input type="file" id="importFile" accept="application/json,.json"></div>
-<div class="row"><label for="templateText">Templates (JSON array)</label>
+<div class="row"><label for="templateText" data-i18n="options.templates.text">Templates (JSON array)</label>
 <textarea id="templateText" rows="10"></textarea></div>
-<div class="row"><button id="saveTemplates">Validate &amp; save templates</button></div>
+<div class="row"><button id="saveTemplates" data-i18n="options.templates.save">Validate &amp; save templates</button></div>
 </section>
 
 <section>
 <h2 data-i18n="options.selectors">Selectors</h2>
 <p class="hint" data-i18n="options.selectors.hint">Up to 16 custom CSS selectors captured with every clip (article context). Invalid selectors are reported, never executed as code.</p>
 
-<div class="row"><label for="selectorsText">Selectors (JSON: [{name, selector}])</label>
+<div class="row"><label for="selectorsText" data-i18n="options.selectors.text">Selectors (JSON: [{name, selector}])</label>
 <textarea id="selectorsText" rows="4" placeholder='[{"name":"price","selector":".price"}]'></textarea></div>
-<div class="row"><button id="saveSelectors">Validate &amp; save selectors</button></div>
+<div class="row"><button id="saveSelectors" data-i18n="options.selectors.save">Validate &amp; save selectors</button></div>
 </section>
 
 <section>
 <h2 data-i18n="options.ai">Assistant (opt-in)</h2>
-<div class="warn"><strong>Off by default.</strong> When enabled, page context is sent to the configured provider only after you preview the exact request and press Ask — never automatically. Results never write to the vault by themselves.</div>
-<div class="row"><label><input type="checkbox" id="aiEnabled"> Enable assistant (opt-in)</label></div>
-<div class="row"><label for="aiProvider">Provider</label>
+<div class="warn"><strong data-i18n="options.ai.off">Off by default.</strong> <span data-i18n="options.ai.warning">When enabled, page context is sent to the configured provider only after you preview the exact request and press Ask — never automatically. Results never write to the vault by themselves.</span></div>
+<div class="row"><label><input type="checkbox" id="aiEnabled"> <span data-i18n="options.ai.enable">Enable assistant (opt-in)</span></label></div>
+<div class="row"><label for="aiProvider" data-i18n="options.ai.provider">Provider</label>
 <select id="aiProvider">
-<option value="local">Local model (Ollama-compatible, localhost)</option>
-<option value="remote">Remote OpenAI-compatible endpoint (API key required)</option>
+<option value="local" data-i18n="options.ai.provider.local">Local model (Ollama-compatible, localhost)</option>
+<option value="remote" data-i18n="options.ai.provider.remote">Remote OpenAI-compatible endpoint (API key required)</option>
 </select></div>
-<div class="row"><label for="aiLocalBase">Local base URL</label><input type="text" id="aiLocalBase" maxlength="512"></div>
-<div class="row"><label for="aiLocalModel">Local model</label><input type="text" id="aiLocalModel" maxlength="128"></div>
-<div class="row"><label for="aiRemoteBase">Remote base URL (https only recommended)</label><input type="text" id="aiRemoteBase" maxlength="512" placeholder="https://api.example.com"></div>
-<div class="row"><label for="aiRemoteModel">Remote model</label><input type="text" id="aiRemoteModel" maxlength="128"></div>
+<div class="row"><label for="aiLocalBase" data-i18n="options.ai.local.base">Local base URL</label><input type="text" id="aiLocalBase" maxlength="512"></div>
+<div class="row"><label for="aiLocalModel" data-i18n="options.ai.local.model">Local model</label><input type="text" id="aiLocalModel" maxlength="128"></div>
+<div class="row"><label for="aiRemoteBase" data-i18n="options.ai.remote.base">Remote base URL (https only)</label><input type="text" id="aiRemoteBase" maxlength="512" placeholder="https://api.example.com"></div>
+<div class="row"><label for="aiRemoteModel" data-i18n="options.ai.remote.model">Remote model</label><input type="text" id="aiRemoteModel" maxlength="128"></div>
 <div class="row"><label for="aiKey" data-i18n="options.key.label">Remote API key (never in pages, addresses or captures)</label>
 <div class="keyrow"><input type="password" id="aiKey" maxlength="512" autocomplete="off" spellcheck="false" autocapitalize="off" aria-describedby="aiKeyState">
 <button type="button" id="aiKeyToggle" aria-controls="aiKey" data-i18n="options.key.show">Show key</button></div>
 <div id="aiKeyState" class="small" aria-live="polite"></div></div>
 <div class="row"><input type="checkbox" id="aiKeyRemember" aria-describedby="aiKeyRememberHint"> <label for="aiKeyRemember" class="inline" data-i18n="options.key.remember">Remember the key on this device</label>
 <p id="aiKeyRememberHint" class="hint" data-i18n="options.key.remember.hint">Off: the key stays in the browser's memory and is gone when you close the browser. On: the key is written to the browser profile on this disk, where programs running as you, or a copy of your profile, can read it.</p></div>
-<div class="row"><label for="aiContext">Default context sent on Ask</label>
+<div class="row"><label for="aiContext" data-i18n="options.ai.context">Default context sent on Ask</label>
 <select id="aiContext">
-<option value="selection">Selection</option>
-<option value="article">Article</option>
-<option value="highlights">Highlights</option>
-<option value="custom">Custom (typed per request)</option>
+<option value="selection" data-i18n="popup.capture.selection">Selection</option>
+<option value="article" data-i18n="options.ai.context.article">Article</option>
+<option value="highlights" data-i18n="popup.capture.highlights">Highlights</option>
+<option value="custom" data-i18n="options.ai.context.custom">Custom (typed per request)</option>
 </select></div>
-<div class="row"><button id="saveAi">Save assistant settings</button>
+<div class="row"><button id="saveAi" data-i18n="options.ai.save">Save assistant settings</button>
 <button type="button" id="clearKey" data-i18n="options.key.forget">Forget the key</button></div>
 </section>
 

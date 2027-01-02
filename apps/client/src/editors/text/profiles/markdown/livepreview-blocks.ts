@@ -2,7 +2,7 @@
 // codice e il callout col cursore dentro.
 import type { Text } from "@codemirror/state";
 import type { SyntaxNode } from "@lezer/common";
-import { calloutHead } from "./callout-head";
+import { calloutHead, opensQuoted } from "./callout-head";
 import type { LiveDeco, Reveal } from "./livepreview-model";
 
 /// I recinti (C1): con `riga` si vedono sempre, con `elemento` col cursore nel
@@ -48,7 +48,7 @@ export function decorateQuoteMark(mark: { from: number; to: number }, doc: Text,
 /// che un blocco di fuori ha già vestito.
 export function decorateCallout(node: SyntaxNode, doc: Text, reveal: Reveal, from: number, to: number, rows: Set<number>, out: LiveDeco[]): boolean {
   const open = doc.lineAt(node.from);
-  const head = node.parent?.name === "Document" ? calloutHead(open.text) : null;
+  const head = node.parent?.name === "Document" && !opensQuoted(node) ? calloutHead(open.text) : null;
   if (!head) return false;
   const first = doc.lineAt(Math.max(node.from, from)).number;
   const last = doc.lineAt(Math.min(node.to, to)).number;

@@ -5,7 +5,6 @@
 import { t, plural, type Key } from "../../i18n/strings";
 import { type SurfaceClipboardOp } from "../core/editor-menu";
 import { clipboardSupports, readClipboard, writeClipboardData, writeClipboardText } from "../../platform/clipboard";
-import { openLifetime } from "../../ui/lifetime";
 import { parsePageRanges } from "./page-ranges";
 import { cardKindOf } from "../core/cards/contract";
 import { inkKey } from "./ink-erase";
@@ -269,7 +268,10 @@ export const clipboardMethods = {
     this._lastPaste = null;
     void write.then(
       () => {
-        if (cut && !this._destroyed && this._source === source) this._cutSelection(clipboard);
+        if (!cut || this._destroyed) return;
+        // Cambiata la lavagna mentre si copiava, non si toglie niente: si dice.
+        if (this._source === source) this._cutSelection(clipboard);
+        else this._showNotice(t("canvas.clipboard.cut_kept"));
       },
       () => {
         if (!this._destroyed) this._showNotice(t("editor_menu.copy_failed"));
@@ -366,7 +368,7 @@ export const clipboardMethods = {
    */
   async _trashSelectedFiles(this: CanvasEngine): Promise<void> {
     const trash = this._options.onTrashPath;
-    if (!trash || !this._doc || this._readOnly) return;
+    if (!trash || !this._doc || this._readOnly || this._isSceneOversized()) return;
     const chosen = this._selectedNodes();
     const paths = [...new Set(chosen.filter((node) => node.type === "file").map((node) => cardTarget(node).path))]
       .filter(isVaultPath);
@@ -383,6 +385,8 @@ export const clipboardMethods = {
         break;
       }
       if (this._destroyed) return;
+      // Cresciuta oltre il limite nell'attesa: le schede non si toglierebbero, gli altri file restano.
+      if (this._isSceneOversized()) break;
     }
     if (this._destroyed) return;
     if (failure !== null) this._showIntakeError(failure);
@@ -393,7 +397,11 @@ export const clipboardMethods = {
     const gone = new Set(trashed);
     const cards = this._doc.nodes.filter((node) => node.type === "file" && gone.has(cardTarget(node).path)).map((node) => node.id);
     const ids = [...cards, ...(this._source === document ? plain : [])];
-    if (!this._removeNodes(ids, [])) return;
+    if (!this._removeNodes(ids, [])) {
+      // Il file è nel cestino e la sua scheda no: si dice perché, se un rifiuto dell'host non lo dice già.
+      if (failure === null && this._isSceneOversized()) this._showNotice(t("canvas.too_large"));
+      return;
+    }
     this._pruneSelection();
     this._options.onSelectionChange();
     const key = trashed.length > 1
@@ -417,9 +425,9 @@ export const clipboardMethods = {
     const path = cardTarget(one).path;
     if (!isVaultPath(path)) return;
     const id = one.id;
-    const epoch = this._epoch;
-    // Dopo ogni attesa: la lavagna è ancora quella, e la scheda c'è ancora.
-    const alive = (): boolean => !this._destroyed && !this._readOnly && this._epoch === epoch
+    const board = this._board;
+    // Dopo ogni attesa: la lavagna è ancora quella (anche se intanto è cambiata), e la scheda c'è ancora.
+    const alive = (): boolean => !this._destroyed && !this._readOnly && this._board === board
       && this._doc !== null && this._doc.nodes.some((node) => node.id === id);
     const count = await pages.count(path);
     if (!alive()) return;
@@ -469,8 +477,7 @@ export const clipboardMethods = {
    * pezzo che non si legge non chiude il dialogo, e il dialogo dice quale.
    */
   _askPages(this: CanvasEngine, name: string, count: number): Promise<readonly number[] | null> {
-    const own = openLifetime();
-    this._life.add(() => own.close());
+    const own = this._life.child();
     const note = document.createElement("p");
     note.className = "kit-dialog-description";
     const field = textField({
@@ -516,8 +523,7 @@ export const clipboardMethods = {
 
   /** La conferma prima di far nascere più di `SPREAD_CONFIRM_ABOVE` schede (T72); «Annulla» di serie. */
   _confirmSpread(this: CanvasEngine, count: number): Promise<boolean> {
-    const own = openLifetime();
-    this._life.add(() => own.close());
+    const own = this._life.child();
     const handle = openDialog<boolean>({
       title: t("canvas.spread.confirm.title", { n: String(count) }),
       description: t("canvas.spread.confirm.description", { n: String(count) }),
@@ -681,12 +687,15 @@ export const clipboardMethods = {
       }
       choices.push({ id: "paste", ops: read.ops, said, report });
     } else {
-      const update = asUpdates(doc, read.ops);
+      const update = asUpdates(doc, read.ops, this._inkLayersNow() ?? []);
       const copies = asCopies(doc, read.ops, seed, placedAt(spot.at));
-      for (const [id, ops, updated] of [["update", update.ops, update.updated], ["copies", copies, new Set<string>()]] as const) {
+      const none = new Set<string>();
+      for (const [id, ops, updated, restacked] of [
+        ["update", update.ops, update.updated, update.restacked], ["copies", copies, none, none],
+      ] as const) {
         const report = this._checkCode(ops, seed);
         if (!report) return;
-        const said = report.ok && report.summary ? summaryText(report.summary, updated) : "";
+        const said = report.ok && report.summary ? summaryText(report.summary, updated, restacked) : "";
         choices.push({ id, ops, said, report });
       }
       if (choices.every((choice) => choice.said === "")) {
@@ -714,8 +723,7 @@ export const clipboardMethods = {
     const born = new Set(this._doc.nodes.map((node) => node.id));
     const cards = created.filter((id) => born.has(id));
     if (cards.length > 0) {
-      this._selection = cards;
-      this._edgeSelection = [];
+      this._choose(cards);
       this._displaySelection();
       this._options.onSelectionChange();
     }
@@ -729,8 +737,7 @@ export const clipboardMethods = {
    * come «Annulla».
    */
   _confirmPaste(this: CanvasEngine, choices: readonly PasteChoice[], clashes: CodeClashes | null): Promise<PasteChoice | null> {
-    const own = openLifetime();
-    this._life.add(() => own.close());
+    const own = this._life.child();
     const sentences: string[] = [];
     const usable = choices.filter((choice) => choice.said !== "");
     if (!clashes) sentences.push(t("canvas.paste_code.description", { summary: choices[0]!.said }));

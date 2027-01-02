@@ -17,7 +17,8 @@ import type {
 } from "../core/registry";
 import { CanvasEngine, type CanvasCards, type CanvasChange, type CanvasEngineOptions } from "./engine";
 import type { CardEditing, CardEditorPort } from "../core/cards/contract";
-import { canvasCoreLoaded, canvasCoreReady } from "./wasm/core";
+import { canvasCoreLoaded, canvasCoreReady, openCoreNow } from "./wasm/core";
+import { lostCore } from "./engine-names";
 import { t } from "../../i18n/strings";
 import { errorText } from "../../host/errors";
 import { notify } from "../../ui/notify";
@@ -109,58 +110,14 @@ export interface DrawingImagePort {
   pick?(from: string): Promise<string | null>;
 }
 
-/** Signature precisa del mount per Main: factory + modes + fallback. */
-export interface CanvasMountSignature {
-  readonly owner: typeof CANVAS_OWNER;
-  readonly family: typeof CANVAS_FAMILY;
-  readonly defaultProfile: typeof CANVAS_PROFILE;
-  readonly profiles: readonly [typeof CANVAS_PROFILE, typeof CANVAS_SOURCE_PROFILE, typeof VECTOR_PROFILE, typeof PDF_PROFILE];
-  readonly formats: {
-    readonly [CANVAS_FORMAT]: typeof CANVAS_PROFILE;
-    readonly [SVG_FORMAT]: typeof VECTOR_PROFILE;
-    readonly [FUBANN_FORMAT]: typeof PDF_PROFILE;
-  };
-  readonly modes: readonly [
-    { id: "canvas"; presentation: "surface"; contextMode: "live_preview" },
-    { id: "source"; presentation: "surface"; contextMode: "source" },
-    { id: "draw"; presentation: "surface"; contextMode: "live_preview" },
-    { id: "read"; presentation: "rendered"; contextMode: "reading" },
-    { id: "svg-source"; presentation: "surface"; contextMode: "source" },
-  ];
-  /** «Apri come sorgente»: a drawing, and annotations, are also SVG text, with the preview beside. */
-  readonly sourceViews: {
-    readonly [VECTOR_PROFILE]: { readonly family: "text"; readonly profile: "svg" };
-    readonly [PDF_PROFILE]: { readonly family: "text"; readonly profile: "svg" };
-  };
-}
-
-export const CANVAS_MOUNT: CanvasMountSignature = {
-  owner: CANVAS_OWNER,
-  family: CANVAS_FAMILY,
-  defaultProfile: CANVAS_PROFILE,
-  profiles: [CANVAS_PROFILE, CANVAS_SOURCE_PROFILE, VECTOR_PROFILE, PDF_PROFILE],
-  formats: { [CANVAS_FORMAT]: CANVAS_PROFILE, [SVG_FORMAT]: VECTOR_PROFILE, [FUBANN_FORMAT]: PDF_PROFILE },
-  modes: [
-    { id: "canvas", presentation: "surface", contextMode: "live_preview" },
-    { id: "source", presentation: "surface", contextMode: "source" },
-    { id: "draw", presentation: "surface", contextMode: "live_preview" },
-    { id: "read", presentation: "rendered", contextMode: "reading" },
-    { id: "svg-source", presentation: "surface", contextMode: "source" },
-  ],
-  sourceViews: {
-    [VECTOR_PROFILE]: { family: "text", profile: "svg" },
-    [PDF_PROFILE]: { family: "text", profile: "svg" },
-  },
-};
-
 /**
  * La vista ricordata delle lavagne (T36), negli stati di vista di questo
  * computer: una sola memoria per tutte le superfici, così la lavagna
  * riaperta legge dopo l'ultima scrittura di quella chiusa.
  */
 const VIEW_MEMORY = createCanvasViewMemory({
-  get: (key) => api.viewState<unknown>(key),
-  set: (key, value) => api.setViewState(key, value),
+  get: (key, ...vault) => api.viewState<unknown>(key, ...vault),
+  set: (key, value, ...vault) => api.setViewState(key, value, ...vault),
 });
 
 /**
@@ -220,6 +177,16 @@ export function mountCanvasSurface(
   context.parent.append(host, source);
   // Chi ascolta il testo in sospeso delle schede: la sessione, tramite il controller.
   const pendingWatchers = new Set<(pending: boolean) => void>();
+  // Un avviso solo per il campo di una scheda e per l'ispettore: «niente» si
+  // dice quando nessuno dei due tiene più testo.
+  let cardPending = false;
+  let heldTold = false;
+  const pendingChanged = (typed: boolean): void => {
+    const holding = cardPending || inspector.holding();
+    if (holding ? !typed && heldTold : !heldTold) return;
+    heldTold = holding;
+    for (const watcher of [...pendingWatchers]) watcher(holding);
+  };
   // Chi ascolta la banda di stato (T52): la shell, quando la lavagna ha il fuoco.
   const statusWatchers = new Set<() => void>();
   // L'ispettore (T58): legge il testo della lavagna e porta la vista su una
@@ -228,13 +195,17 @@ export function mountCanvasSurface(
   // commit solo, col suo annulla; senza motore non c'è niente da scrivere.
   const inspector = createCanvasInspector({
     source: () => engine?.getDoc() ?? null,
+    pendingChanged,
     // Il salto dall'ispettore entra nella storia di Indietro (T99), come gli altri salti.
     reveal: (byte) => mode === "canvas" && engine !== null && engine.revealSource(byte, "jump"),
     edit: {
       selection: () => engine?.selection() ?? { nodes: [], edges: [] },
       doc: () => engine?.doc() ?? null,
-      commit: (patches) => engine?.commitPatches(patches),
-      readOnly: () => heldReadOnly,
+      commit: (patches) => engine?.commitPatches(patches) ?? false,
+      notice: (text) => engine?.notice(text),
+      // Anche una lavagna che il nucleo non riscrive: i campi si spengono
+      // invece di sembrare modificabili.
+      readOnly: () => engine?.isReadOnly() ?? heldReadOnly,
       // «Sostituisci il file…» (T99): il comando del menu della scheda, che
       // vuole il selettore dei file e una scheda di file sola.
       ...(callbacks.onPickFile
@@ -283,6 +254,7 @@ export function mountCanvasSurface(
       if (patches.length > 0 && patches.every((patch) => patch.kind === "ink")) inspector.inkChanged();
       else inspector.changed();
       callbacks.onChange(context.paneId, change);
+      readSource();
     },
     onSelectionChange: () => {
       inspector.selectionChanged();
@@ -305,13 +277,19 @@ export function mountCanvasSurface(
     ...(callbacks.parts ? { parts: callbacks.parts } : {}),
     ...(compact ? {} : { viewMemory: VIEW_MEMORY }),
     onPendingChange: (pending) => {
-      for (const watcher of [...pendingWatchers]) watcher(pending);
+      cardPending = pending;
+      pendingChanged(pending);
     },
     onStatusChange: () => {
       for (const watcher of [...statusWatchers]) watcher();
     },
     ...(callbacks.onOpenSettings ? { onOpenSettings: callbacks.onOpenSettings } : {}),
   });
+  let mode: "canvas" | "source" = profile === CANVAS_SOURCE_PROFILE ? "source" : "canvas";
+  /// Il testo a sola lettura segue la lavagna finché lo si guarda.
+  const readSource = (): void => {
+    if (mode === "source" && engine) source.textContent = canvasSourceFallback(engine.getDoc());
+  };
   // La tela usa il nucleo, che si carica alla prima lavagna aperta e poi
   // resta. Finché non c'è la superficie tiene ciò che la shell le dice, e lo
   // consegna alla tela appena montata, nello stesso ordine.
@@ -412,7 +390,6 @@ export function mountCanvasSurface(
     });
     resizeWatch.observe(host);
   }
-  let mode: "canvas" | "source" = profile === CANVAS_SOURCE_PROFILE ? "source" : "canvas";
   const surface: EditorSurface = {
     family: CANVAS_FAMILY,
     profile: profile === CANVAS_SOURCE_PROFILE ? CANVAS_SOURCE_PROFILE : CANVAS_PROFILE,
@@ -425,6 +402,7 @@ export function mountCanvasSurface(
       mode = next;
       context.parent.dataset.surfaceMode = next;
       host.hidden = next === "source";
+      readSource();
       // Senza tela il testo resta in vista.
       source.hidden = next !== "source" && !failed;
       offerInspector();
@@ -433,6 +411,10 @@ export function mountCanvasSurface(
       setDoc: (text: string): void => {
         source.textContent = canvasSourceFallback(text);
         if (engine) {
+          // Ciò che si era scritto è del documento di prima: si registra lì,
+          // come il testo di una scheda, e poi si dimentica.
+          inspector.commitPending();
+          inspector.replaced();
           engine.setDoc(text);
           if (compact) engine.fitAll(CARD_FIT_MARGIN);
           inspector.changed();
@@ -452,9 +434,24 @@ export function mountCanvasSurface(
         inspector.changed();
         source.textContent = canvasSourceFallback(text);
       },
+      // Due modifiche lontane fra loro possono comporre un JSON che non si
+      // legge. Un nucleo che non c'è non sa dirlo, e non rifiuta.
+      reads: (next: string): boolean => {
+        try {
+          openCoreNow(next)?.close();
+          return true;
+        } catch (error) {
+          return lostCore(error);
+        }
+      },
       getDoc: (): string => engine?.getDoc() ?? held ?? "",
-      pendingText: (): string | null => engine?.pendingText() ?? null,
-      commitPending: (): void => engine?.commitPending(),
+      pendingText: (): string | null => engine?.pendingText(inspector.typed()) ?? null,
+      // Anche ciò che si è scritto nell'ispettore: chi porta via la superficie
+      // lo chiede finché è attaccata al documento.
+      commitPending: (): void => {
+        engine?.commitPending();
+        inspector.commitPending();
+      },
       watchPending: (listener: (pending: boolean) => void): (() => void) => {
         pendingWatchers.add(listener);
         return () => pendingWatchers.delete(listener);
@@ -516,6 +513,9 @@ export function mountCanvasSurface(
         }
       : {}),
     setReadOnly: (readOnly: boolean): void => {
+      // Ciò che si è scritto nell'ispettore si registra prima di fermarsi, come
+      // il testo di una scheda (`_closeField`).
+      if (readOnly && !heldReadOnly) inspector.commitPending();
       heldReadOnly = readOnly;
       engine?.setReadOnly(readOnly);
       // «Scheda» e «Fili» si spengono (e «Sostituisci il file…» se ne va) subito.
@@ -531,6 +531,7 @@ export function mountCanvasSurface(
       engine?.setSyntaxForms(forms);
     },
     destroy: (): void => {
+      if (!destroyed) inspector.commitPending();
       destroyed = true;
       engine?.destroy();
       engine = null;

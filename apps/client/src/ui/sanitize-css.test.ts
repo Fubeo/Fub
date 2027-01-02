@@ -2,11 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import {
   ThemeCssError,
-  missingThemeRoles,
   sanitizeThemeCss,
   sanitizeUserCss,
+  themeAssetReferences,
   themeCssViolations,
-  unknownThemeHooks,
   type ThemeCssPolicy,
 } from "./sanitize-css";
 
@@ -150,6 +149,26 @@ describe("image-set URL guarding", () => {
   });
 });
 
+describe("gli indirizzi si leggono come li legge il browser", () => {
+  const ns = "theme://acme.paper/";
+  const found = (value: string) =>
+    themeCssViolations(`.brand { background: ${value}; }`, { assetNamespace: ns, allowedHooks: ["brand"] }).map(({ code }) => code);
+
+  it("un commento non nasconde un indirizzo", () => {
+    expect(found(`url( /*), url(https://x.test/a.png), url( */${ns}a.png)`)).toContain("remote-url");
+    expect(found(`url( ${ns}a.png /*), url(https://x.test/a.png) */ )`)).toContain("remote-url");
+    expect(found(`url (${ns}a.png url(https://x.test/a.png))`)).toContain("remote-url");
+    expect(found(`url( ${ns}a.png /*), expression(1), url( */${ns}a.png)`)).toContain("disallowed-value");
+  });
+
+  it("un commento fra gli indirizzi si ammette, e il posto resta giusto", () => {
+    const css = `.brand { background: /* prima */ url("${ns}a.png") /* x */ no-repeat; }`;
+    expect(found(`url("${ns}a.png") /* url(https://x.test) */ no-repeat`)).toEqual([]);
+    const [url] = themeAssetReferences(css);
+    expect(css.slice(url!.start, url!.end)).toBe(`${ns}a.png`);
+  });
+});
+
 describe("allowlist CSS", () => {
   it("applica il default-deny anche a funzioni annidate", () => {
     const css = `:root { --text: #fff; --bg: #000; } .brand {
@@ -204,18 +223,6 @@ describe("allowlist CSS", () => {
     expect(themeCssViolations(skin, { ...POLICY, kind: "skin", requiredRoles: [] }).map(({ code }) => code)).toEqual([
       "at-rule",
     ]);
-  });
-});
-
-describe("presidi puri del contratto", () => {
-  it("elenca ogni ruolo mancante nell'ordine del contratto, una volta sola", () => {
-    expect(missingThemeRoles(":root { --text: #fff; }", ["bg", "text", "accent", "bg"]))
-      .toEqual(["bg", "accent"]);
-  });
-
-  it("elenca solo gli hook fuori vocabolario, una volta sola", () => {
-    expect(unknownThemeHooks(".brand.bad, .bad:hover, .worse {}", ["brand"]))
-      .toEqual(["bad", "worse"]);
   });
 });
 
@@ -287,11 +294,63 @@ describe("il gate del contenuto", () => {
     }
   });
 
+  it("un attributo, un fratello o una parentesi in un commento non aprono il contenuto", () => {
+    for (const css of [
+      '[class~="rich-para"] { color: red; }',
+      "[class=rich-para] { color: red; }",
+      '[*|class ~= "RICH-PARA" i] { color: red; }',
+      '[class*="rich-pa"] { color: red; }',
+      ":is(.pane-editor/*)*/):not(.look-tema) .rich-para { color: red; }",
+      ".look-tema ~ .pane-editor .rich-para { color: red; }",
+      ".look-tema /* x */ + .rich-para { color: red; }",
+    ]) {
+      expect(codes(css), css).toHaveLength(1);
+    }
+    for (const css of [
+      '.look-tema [class~="rich-para"] { color: red; }',
+      '.pane-editor [class^="block-"] { color: red; }',
+      ".look-tema /* ~ */ .rich-para { color: red; }",
+      ".look-tema > .rich-page ~ .rich-para { color: red; }",
+    ]) {
+      expect(codes(css), css).toEqual([]);
+    }
+  });
+
+  it("una regola annidata si legge con quelle che la contengono", () => {
+    for (const css of [
+      ".rich-page { mark { color: red; } }",
+      ".rich-page { @media (min-width: 1px) { & mark { color: red; } } }",
+      ".rich-page { .rich-atom { p { color: red; } } }",
+      ".look-tema, .pane-editor { .rich-para { color: red; } }",
+      ".look-tema { &.rich-para { color: red; } }",
+      ".look-tema { ~ .rich-para { color: red; } }",
+      ".look-tema { :not(&) .rich-para { color: red; } }",
+      '.look-tema { + [title="&"] .rich-para { color: red; } }',
+    ]) {
+      expect(codes(css), css).toHaveLength(1);
+    }
+    for (const css of [
+      ".look-tema { .rich-para { color: red; } }",
+      ".look-tema { & .rich-page { mark { color: red; } } }",
+      '.look-tema { :lang("&") .rich-para { color: red; } }',
+      ".rich-page { .rich-atom { color: red; } }",
+    ]) {
+      expect(codes(css), css).toEqual([]);
+    }
+  });
+
   it("vale per i fogli e per i frammenti come per le pelli", () => {
     expect(codes(".rich-para { color: red; }", { assetNamespace: "", allowedHooks: hooks, gate })).toHaveLength(1);
     expect(() => sanitizeUserCss(".rich-para { color: red; }", hooks, gate)).toThrow(ThemeCssError);
     const fine = ".look-tema .rich-para { color: red; }";
     expect(sanitizeUserCss(fine, hooks, gate)).toBe(fine);
+  });
+
+  it("un commento dentro var() non rende il valore illeggibile", () => {
+    for (const css of [".pane-editor { color: var(/* primario */ --text, var(--bg)); }", ".pane-editor { color: var(\n  /* a */ /* b */\n  --text\n); }"]) {
+      expect(themeCssViolations(css, skin), css).toEqual([]);
+    }
+    expect(themeCssViolations(".pane-editor { color: var(/* x */ text); }", skin)).toHaveLength(1);
   });
 
   it("senza gate non cambia niente", () => {
@@ -309,6 +368,11 @@ describe("il gate del contenuto", () => {
       ".grid-row .active { box-shadow: inset 0 0 0 2px var(--accent); }",
       ".grid-header.selected { color: var(--accent); }",
       ".grid-viewport:focus-visible { box-shadow: none; }",
+      ".grid-viewport { &:focus-visible { box-shadow: none; } }",
+      ".grid-viewport:not(.active) { box-shadow: none; }",
+      ".grid-viewport :is(.grid-row, .grid-header):hover { color: red; }",
+      ".grid-viewport .grid-row[class] { color: red; }",
+      ".grid-viewport ::selection { color: red; }",
     ]) {
       expect(codes(css, sheet), css).toEqual([]);
     }
@@ -318,6 +382,16 @@ describe("il gate del contenuto", () => {
       ".grid-viewport.no-gridlines .grid-header { border-color: transparent; }",
       ".grid-cell { background: red !important; }",
       ".grid-viewport span { color: red; }",
+      // La cornice cercata a pezzi è la cornice.
+      '[class*="grid-viewport"] * { color: red; }',
+      '[class^="grid-view"] span { color: red; }',
+      // Chi non nomina niente prende anche le celle.
+      ".grid-viewport [class] { color: red; }",
+      '.grid-viewport [class*=" "] { color: red; }',
+      ".grid-viewport :hover { color: red; }",
+      ".grid-viewport > /* x */ :not(.grid-row) { color: red; }",
+      // Un `&` fra virgolette non è la regola di fuori.
+      '.grid-viewport { * :lang("*", "&") { color: red; } }',
     ]) {
       expect(codes(css, sheet), css).toHaveLength(1);
     }

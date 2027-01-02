@@ -56,9 +56,10 @@ pub(crate) use compare::{carries, keeps};
 use shown::{expressible, under};
 
 use crate::inventory::{
-    described, empty_properties, equivalent_attribute, read_rels, renumbered, resolve,
-    side_element, skipped_attribute, skipped_element, ContentTypes, InventoryError, Limits,
-    Relationship, Zip, MARKERS, NS_MC, NS_RELATIONSHIPS, NS_W, WRAPPERS,
+    as_links, described, empty_properties, equivalent_attribute, plain, read_rels, renumbered,
+    resolve, side_element, skipped_attribute, skipped_element, skipped_in_field, ContentTypes,
+    InventoryError, Limits, Relationship, Styles, Zip, MARKERS, NS_MC, NS_RELATIONSHIPS, NS_W,
+    WRAPPERS,
 };
 
 /// Le voci di una proprietà o di un contesto, ordinate: tutte, e quelle che
@@ -359,6 +360,9 @@ struct Scanner<'a> {
     /// Ciò che va con il blocco che segue: segni fra due blocchi, l'apertura
     /// di un contenitore di blocchi.
     pending: Vec<Token>,
+    /// Segni fra due righe o due celle che aspettano il paragrafo che segue
+    /// ([`Scanner::between_cells`]).
+    held: Vec<Token>,
     /// Il contesto degli involucri in riga aperti.
     context: Vec<Vec<String>>,
     fields: Vec<Field>,
@@ -398,6 +402,7 @@ pub(crate) fn scan(
         depth: 0,
         blocks: Vec::new(),
         pending: Vec::new(),
+        held: Vec::new(),
         context: Vec::new(),
         fields: Vec::new(),
     };
@@ -732,6 +737,28 @@ impl<'a> Scanner<'a> {
         }
     }
 
+    /// Un segno fra due righe o due celle, nel punto dove lo tiene il codec:
+    /// la fine di un intervallo chiude la cella prima, se c'è (`after`), ogni
+    /// altro segno apre il paragrafo che segue, come fra due blocchi.
+    fn between_cells(&mut self, token: Token, after: bool) {
+        let end = matches!(&token, Token::Obj(obj, _) if obj.name.ends_with("End"));
+        let waiting = !self.held.is_empty();
+        self.held.push(token);
+        if end && after && !waiting {
+            self.close_held();
+        }
+    }
+
+    /// I segni tenuti, in fondo all'ultimo paragrafo del blocco.
+    fn close_held(&mut self) {
+        let held = std::mem::take(&mut self.held);
+        if let Some(block) = self.blocks.last_mut() {
+            let at = block.iter().rposition(|t| matches!(t, Token::Para(_)));
+            let at = at.unwrap_or(block.len());
+            block.splice(at..at, held);
+        }
+    }
+
     fn new_block(&mut self) {
         let pending = std::mem::take(&mut self.pending);
         self.blocks.push(pending);
@@ -904,6 +931,9 @@ impl<'a> Scanner<'a> {
     /// che lo sono): si apre con quelle, poi i suoi figli, poi si chiude.
     fn structure(&mut self, el: El, empty: bool, props: &[&str]) -> Result<(), ScanError> {
         let name = el.name();
+        let grid = matches!(name.as_str(), "w:tbl" | "w:tr");
+        // Una riga della tabella o una cella della riga è già passata.
+        let mut after = false;
         let mut items: Vec<String> = self
             .attrs(&el)
             .into_iter()
@@ -940,6 +970,13 @@ impl<'a> Scanner<'a> {
                     ));
                     opened = true;
                 }
+                if grid && child.ns == NS_W && MARKERS.contains(&child.local.as_str()) {
+                    let marker =
+                        self.object(child, child_empty, ObjKind::Marker, Arc::default())?;
+                    self.between_cells(marker, after);
+                    continue;
+                }
+                after = true;
                 self.inner_block(child, child_empty)?;
             }
         }
@@ -948,6 +985,10 @@ impl<'a> Scanner<'a> {
                 Arc::from(name.as_str()),
                 Arc::new(Sig::of(items)),
             ));
+        }
+        if grid && after && !self.held.is_empty() {
+            // Dopo l'ultima cella: restano nella tabella.
+            self.close_held();
         }
         self.push(Token::Close(Arc::from(name.as_str())));
         Ok(())
@@ -980,6 +1021,9 @@ impl<'a> Scanner<'a> {
     }
 
     fn paragraph(&mut self, el: El, empty: bool) -> Result<(), ScanError> {
+        for marker in std::mem::take(&mut self.held) {
+            self.push(marker);
+        }
         let mut items: Vec<String> = self
             .attrs(&el)
             .into_iter()
@@ -1280,7 +1324,13 @@ impl<'a> Scanner<'a> {
             };
             match local.as_str() {
                 "rPr" => {
-                    let node = self.capture(child, child_empty)?;
+                    let mut node = self.capture(child, child_empty)?;
+                    if !self.fields.is_empty() {
+                        node.children.retain(|prop| {
+                            let local = prop.name.strip_prefix("w:").unwrap_or_default();
+                            skipped_in_field(NS_W, local).is_none()
+                        });
+                    }
                     node.inner_items("w:rPr", &mut props);
                 }
                 "t" | "delText" => {
@@ -1424,8 +1474,14 @@ pub(crate) fn main_of(bytes: &[u8], limits: &Limits) -> Result<Main, ScanError> 
         .get(&part)
         .ok_or(ScanError::Shape("no main document"))?;
     let rels = read_rels(&zip, &part, limits)?;
-    let by_id = described(&zip, &types, &part, &rels);
-    let scan = scan(xml, &by_id, limits)?;
+    let mut by_id = described(&zip, &types, &part, &rels);
+    let plain = plain(xml, Styles::of(&zip, &types)).map(|(part, _)| part);
+    let links = as_links(plain.as_ref().map_or(xml, |part| &part.xml));
+    by_id.extend(links.iter().flat_map(|links| links.rels.iter().cloned()));
+    let parts = [links.as_ref().map(|links| &links.part), plain.as_ref()];
+    let parts = || parts.into_iter().flatten();
+    let read = scan(parts().next().map_or(xml, |part| &part.xml), &by_id, limits)?;
+    let scan = parts().fold(read, |scan, part| part.moved(scan));
     Ok(Main {
         zip,
         types,

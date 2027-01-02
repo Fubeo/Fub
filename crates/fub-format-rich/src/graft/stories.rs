@@ -417,7 +417,10 @@ impl Remap<'_> {
                 let Some(f) = self.o_names.part(kind, id)?.map(str::to_string) else {
                     continue;
                 };
-                if self.base.parts.get(&id) == self.wanted.parts.get(&id) {
+                if crate::table_marks::same_part(
+                    self.base.parts.get(&id),
+                    self.wanted.parts.get(&id),
+                ) {
                     continue;
                 }
                 let bytes = self.story_bytes(kind.class(), &c)?;

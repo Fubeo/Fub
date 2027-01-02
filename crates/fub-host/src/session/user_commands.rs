@@ -21,6 +21,21 @@ impl Host {
             .unwrap_or_else(|| self.system_locale.get())
     }
 
+    /// [`speaking_locale`](Self::speaking_locale) senza aspettare: `None` se un
+    /// altro tiene il workspace. Serve a chi la chiede a ogni gesto e ha già
+    /// quella di prima.
+    #[cfg(feature = "engine-drawing")]
+    pub(crate) fn speaking_locale_now(
+        &self,
+        vault: Option<&str>,
+    ) -> Option<fub_abi::locale::Locale> {
+        let workspace = self
+            .with_session(vault, |session| session.workspace.clone())
+            .ok()?;
+        let locale = workspace.try_read()?.locale();
+        Some(locale)
+    }
+
     /// Un valore dell'host nella lingua di chi guarda, col catalogo del core.
     /// Non **aspetta** il workspace: `mount.*` deve finire anche mentre un
     /// altro writer lo tiene, quindi se il lock non è libero — o un vault non
@@ -103,6 +118,29 @@ impl Host {
         error
     }
 
+    /// L'«Annulla» accanto a un esito: rifiuta se `steps`, i passi che
+    /// quell'esito dichiarò, non sono più quelli dell'ultima operazione del
+    /// vault, altrimenti invoca `command` (`vault.undo`).
+    ///
+    /// Domanda e annullamento stanno nello stesso turno di scrittura: un'altra
+    /// operazione ancora in corso finirebbe fra le due, e si disferebbe quella.
+    pub fn invoke_undo_of(
+        &self,
+        vault: Option<&str>,
+        steps: &[UndoStep],
+        command: &str,
+        args: serde_json::Value,
+        mode: InvokeMode,
+    ) -> Result<CommandOutcome, PluginError> {
+        let workspace = self.with_session(vault, |session| session.workspace.clone())?;
+        let _turn = workspace.write_turn();
+        if workspace.read()?.last_undo_is(steps) {
+            return self.invoke_user_command(vault, command, args, mode);
+        }
+        let refused = PluginError::Conflict(Text::key("host.vault.undo_not_last"));
+        Err(self.localized_error(vault, refused))
+    }
+
     pub fn invoke_user_command(
         &self,
         vault: Option<&str>,
@@ -141,7 +179,7 @@ impl Host {
         {
             // La coda è della macchina e l'azione compone comandi del
             // registro, ognuno col suo prestito: niente sessione presa qui.
-            let result = crate::uri_inbox::invoke(self, &self.uris, &spec, args, mode);
+            let result = crate::uri_inbox::invoke(self, &self.uris, vault, &spec, args, mode);
             return self.localized_host_result(vault, result);
         }
         if command == crate::obsidian_import::OBSIDIAN_IMPORT {
@@ -168,7 +206,7 @@ impl Host {
             )
         })?;
         if let Some(spec) = mount_specs().into_iter().find(|spec| spec.id == command) {
-            let result = self.invoke_mount_command(mounts, storage, spec, args, mode);
+            let result = self.invoke_mount_command(vault, mounts, storage, spec, args, mode);
             return self.localized_host_result(vault, result);
         }
         if command == os_trash_spec().id {

@@ -68,15 +68,15 @@ un percorso obsoleto o un numero divergente fanno fallire la CI.
 | registro dei vault | [`crates/fub-host/src/vaults.rs:51`](../../crates/fub-host/src/vaults.rs) | 1 | vault conosciuti dalla macchina |
 | organizzazione | [`crates/fub-kernel/src/organization.rs:80`](../../crates/fub-kernel/src/organization.rs) | 1 | albero, icone, spazi e voci appuntate |
 | stato di vista | [`crates/fub-kernel/src/viewstate.rs:57`](../../crates/fub-kernel/src/viewstate.rs) | 1 | posizione e stato per esemplare di vista |
-| anagrafe | [`crates/fub-kernel/src/entries.rs:148`](../../crates/fub-kernel/src/entries.rs) | 5 | metadati indicizzati delle voci |
+| anagrafe | [`crates/fub-kernel/src/entries.rs:153`](../../crates/fub-kernel/src/entries.rs) | 5 | metadati indicizzati delle voci |
 | impostazioni | [`crates/fub-kernel/src/settings.rs:115`](../../crates/fub-kernel/src/settings.rs) | 2 | valori per vault e macchina |
 | versioning | [`crates/fub-features/src/versioning/store.rs:6`](../../crates/fub-features/src/versioning/store.rs) | 2 | snapshot dei file |
 | snapshot globale | [`crates/fub-kernel/src/snapshot.rs:26`](../../crates/fub-kernel/src/snapshot.rs) | 1 | manifest autorevole, contenitore e record di recovery |
 | indice di ricerca | [`crates/fub-features/src/search.rs:159`](../../crates/fub-features/src/search.rs) | 11 | campi, opzioni e tokenizer dell'indice |
 | registro delle mutazioni | [`crates/fub-kernel/src/journal.rs:178`](../../crates/fub-kernel/src/journal.rs) | 1 | mutazioni applicate al vault |
-| bozze | [`crates/fub-kernel/src/drafts.rs:111`](../../crates/fub-kernel/src/drafts.rs) | 1 | contenuto non ancora salvato |
-| bundle diagnostico | [`crates/fub-kernel/src/maintenance.rs:242`](../../crates/fub-kernel/src/maintenance.rs) | 1 | copia dei fatti raccolti per la diagnostica |
-| sidecar del cestino | [`crates/fub-kernel/src/vault.rs:174`](../../crates/fub-kernel/src/vault.rs) | 1 | provenienza di una voce cestinata |
+| bozze | [`crates/fub-kernel/src/drafts.rs:112`](../../crates/fub-kernel/src/drafts.rs) | 1 | contenuto non ancora salvato |
+| bundle diagnostico | [`crates/fub-kernel/src/maintenance.rs:244`](../../crates/fub-kernel/src/maintenance.rs) | 1 | copia dei fatti raccolti per la diagnostica |
+| sidecar del cestino | [`crates/fub-kernel/src/vault.rs:152`](../../crates/fub-kernel/src/vault.rs) | 1 | provenienza di una voce cestinata |
 
 ### Derivato
 

@@ -48,6 +48,7 @@ use fub_abi::rules::tag::scan_tags;
 use fub_abi::FormatError;
 
 use crate::destination::dest_text;
+use crate::hidden::MARK;
 use crate::util::longest_run;
 
 /// # Ciò che non si sa scrivere **risale**, non sparisce
@@ -539,7 +540,13 @@ fn write_custom_block(
         // corpo, lo **cancellava dal file** — e `render.rs` intanto lo mostrava
         // (`callout-title`), quindi la stessa nota aveva un titolo in anteprima
         // e nessuno sul disco.
-        let title = attrs.get("title").and_then(|v| v.as_str()).unwrap_or("");
+        // Con un `%%` c'è anche il titolo com'era scritto: decodificato direbbe
+        // un commento dove c'era un escape.
+        let title = attrs
+            .get("source")
+            .or_else(|| attrs.get("title"))
+            .and_then(|v| v.as_str())
+            .unwrap_or("");
         if title.is_empty() {
             out.push_str(&format!("> [!{ty}]\n"));
         } else {
@@ -601,11 +608,97 @@ fn write_inlines(
     blank_after: bool,
     out: &mut String,
 ) -> Result<(), FormatError> {
+    // I segni dei commenti si riscrivono nudi, anche dove la regola non arriva
+    // (l'alias di un embed, un pedice): rileggendoli il commento sarebbe testo.
+    // Un `%%` da leggere sta in un testo suo, e la sua barra torna.
+    let comments = crate::hidden::pairs(inlines);
+    // Per figlio, in ordine: ogni coppia sta tutta dopo quella di prima.
+    let marks: Vec<_> = comments
+        .iter()
+        .flat_map(|(open, close)| [open, close])
+        .collect();
+    let mut next = 0;
     for (at, inline) in inlines.iter().enumerate() {
         let blank_next = inlines.get(at + 1).map_or(blank_after, starts_blank);
-        write_inline(inline, blank_next, out)?;
+        let first = next;
+        while marks.get(next).is_some_and(|mark| mark.at == at) {
+            next += 1;
+        }
+        let here = &marks[first..next];
+        let text = match (inline, crate::hidden::written(inline)) {
+            (Inline::Text(text), _) => text,
+            // Un `COMMENT` che non è un commento da sé porta testo da leggere,
+            // già sciolto: la regola ha preso ciò che sta fra due spezzati.
+            (_, Some(source))
+                if first % 2 == 1
+                    || !matches!(here, [open, close]
+                        if open.from == 0 && close.from + MARK.len() == source.len()) =>
+            {
+                source
+            }
+            (_, Some(source)) => {
+                write_comment(source, out);
+                continue;
+            }
+            _ => {
+                write_inline(inline, blank_next, out)?;
+                continue;
+            }
+        };
+        let around = Percents {
+            marks: here,
+            // Un testo vuoto dice che lì c'era una barra di escape (`push_decoded`).
+            after_bar: crate::hidden::after_bar(inlines, at),
+            before_percent: inlines
+                .get(at + 1)
+                .and_then(crate::hidden::written)
+                .is_some_and(|next| next.starts_with('%')),
+        };
+        write_text(text, blank_next, &around, out);
     }
     Ok(())
+}
+
+/// Un commento intero. Il suo testo è già sciolto, e non è per chi legge: si
+/// riscrive com'è, salvo una barra o un apice inverso che, nudi, si
+/// prenderebbero il segno di chiusura.
+fn write_comment(source: &str, out: &mut String) {
+    let mut chars = source.chars().peekable();
+    while let Some(c) = chars.next() {
+        let takes = match c {
+            '`' => true,
+            '\\' => chars.peek().is_some_and(char::is_ascii_punctuation),
+            _ => false,
+        };
+        if takes {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+}
+
+/// Ciò che un testo non sa da solo dei suoi `%`.
+#[derive(Default)]
+struct Percents<'a> {
+    /// I segni di commento da scrivere nudi, in ordine.
+    marks: &'a [&'a crate::hidden::Mark],
+    /// Prima del testo c'era una barra di escape: un `%%` in testa la riprende.
+    after_bar: bool,
+    /// Ciò che segue, un testo o un commento, comincia per `%`.
+    before_percent: bool,
+}
+
+impl Percents<'_> {
+    fn escapes(&self, at: usize, after: Option<char>) -> bool {
+        let naked = |from: usize| self.marks.binary_search_by_key(&from, |m| m.from).is_ok();
+        if naked(at) {
+            return at == 0 && self.after_bar;
+        }
+        if at > 0 && naked(at - 1) {
+            return false;
+        }
+        after.map_or(self.before_percent, |c| c == '%')
+    }
 }
 
 /// Ciò che l'inline scrive comincia con uno spazio o un a capo?
@@ -646,7 +739,7 @@ fn normalize_table_cell_breaks(cell: &mut String) {
 /// firma permettesse di scrivere.
 fn write_inline(inline: &Inline, blank_after: bool, out: &mut String) -> Result<(), FormatError> {
     match inline {
-        Inline::Text(s) => write_text(s, blank_after, out),
+        Inline::Text(s) => write_text(s, blank_after, &Percents::default(), out),
         Inline::Emph(children) => {
             out.push('*');
             write_inlines(children, false, out)?;
@@ -795,8 +888,8 @@ fn write_inline(inline: &Inline, blank_after: bool, out: &mut String) -> Result<
 /// Ogni barra rovescia in più è un byte nel file dell'utente, quindi il criterio
 /// non è «tutta la punteggiatura ASCII» ma «questo carattere, **qui**, rileggerebbe
 /// come sintassi»: `_` solo fuori da una parola, `<` solo davanti a un nome,
-/// `~ = %` solo raddoppiati, `{` solo davanti a `==` o `>>` (aprirebbe un
-/// commento), `$` solo davanti a ciò che non è spazio (anche
+/// `~ = %` solo raddoppiati (di `~` tutta la fila, un `%` anche fra due testi,
+/// [`Percents`]), `{` solo davanti a `==` o `>>` (aprirebbe un commento), `$` solo davanti a ciò che non è spazio (anche
 /// quando è l'inline che segue, per questo `blank_after`), `^` solo dove sarebbe
 /// un marcatore d'ancora, `#` solo dove [`scan_tags`] prende un tag — che non è una regola somigliante,
 /// è **la** regola, chiamata qui perché sia la stessa da tutt'e due i lati.
@@ -804,7 +897,7 @@ fn write_inline(inline: &Inline, blank_after: bool, out: &mut String) -> Result<
 /// La `&` resta fuori di proposito: escaparla riscriverebbe come letterale
 /// un'entità che il documento aveva (`&amp;` → `\&amp;`), che è la stessa
 /// specie di danno con il segno cambiato.
-fn write_text(s: &str, blank_after: bool, out: &mut String) {
+fn write_text(s: &str, blank_after: bool, percents: &Percents, out: &mut String) {
     // L'insieme dei punti di tag, come vettore: `scan_tags` li torna in
     // ordine di sorgente, e la membership di un indice crescente su un vettore
     // ordinato è una ricerca binaria senza pagare l'hash di ogni domanda.
@@ -820,6 +913,7 @@ fn write_text(s: &str, blank_after: bool, out: &mut String) {
     // …e finora ha scritto solo cifre, cioè il `.` che segue aprirebbe un
     // elenco numerato.
     let mut digits_only = start_row;
+    let last_caret = s.rfind('^');
     let mut the = 0;
     while the < s.len() {
         let c = s[the..]
@@ -838,7 +932,11 @@ fn write_text(s: &str, blank_after: bool, out: &mut String) {
                     && after.is_some_and(char::is_alphanumeric))
             }
             '<' => after.is_some_and(|d| d.is_alphanumeric() || "/!?".contains(d)),
-            '~' | '=' | '%' => after == Some(c),
+            '=' => after == Some(c),
+            // Tutta la fila: sciolta soltanto la prima, le altre due restano un
+            // pedice o un barrato.
+            '~' => after == Some(c) || before == Some(c),
+            '%' => percents.escapes(the, after),
             // `{==` e `{>>` aprono un commento (CriticMarkup): un testo che li
             // porta li porta letterali, e così devono rileggersi.
             '{' => {
@@ -847,7 +945,10 @@ fn write_text(s: &str, blank_after: bool, out: &mut String) {
             }
             '$' => after.map_or(!blank_after, |d| !d.is_whitespace()),
             '^' => {
-                before.is_none_or(char::is_whitespace) && after.is_some_and(char::is_alphanumeric)
+                (before.is_none_or(char::is_whitespace) && after.is_some_and(char::is_alphanumeric))
+                    // La `[` che segue esce con la sua barra: senza la nota che
+                    // apriva, un altro `^` ne farebbe un apice.
+                    || (after == Some('[') && last_caret > Some(the))
             }
             '>' | '-' | '+' | ':' | '|' => start_row,
             '.' | ')' => digits_only && the > 0,
@@ -887,14 +988,15 @@ fn write_dest(url: &str, out: &mut String) {
 /// Converte la sorgente prodotta da [`write_inlines`] nella sua forma interna
 /// a un wikilink. Gli escape aggiunti dal normale testo vengono tolti, ma `]`,
 /// `|` e `\` vengono sempre ricodificati: i primi due non possono diventare
-/// delimitatori dopo che il parser li ha già decodificati.
+/// delimitatori dopo che il parser li ha già decodificati. La barra di un `%`
+/// resta: senza, due aprirebbero un commento.
 fn encode_wikilink_alias(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     let mut chars = s.chars().peekable();
     while let Some(c) = chars.next() {
         if c == '\\' {
             if let Some(n) = chars.next_if(|n| n.is_ascii_punctuation()) {
-                if matches!(n, '\\' | ']' | '|') {
+                if matches!(n, '\\' | ']' | '|' | '%') {
                     out.push('\\');
                 }
                 out.push(n);

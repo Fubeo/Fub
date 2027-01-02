@@ -124,13 +124,13 @@ pub(super) fn notes_move(
         // La rinomina può riuscire e la riscrittura dei link del corpo no: la
         // nota è al posto nuovo, e si dice quali link guardare.
         if renamed_anyway(host, &from, &to, free) {
-            links.push(Failure::of(from.clone(), error));
+            links.push(Failure::of(from.clone(), links_left(host, error)));
             moved.push((from, to));
             continue;
         }
         failed.push(Failure::of(from, error));
     }
-    links.extend(relink::rewrite_property_links(host, &found, &moved));
+    links.extend(relink::rewrite_property_links(host, &found, &moved).failures);
 
     let made = moved.len();
     let count = Arg::int(A_COUNT, made as i64);
@@ -139,20 +139,20 @@ pub(super) fn notes_move(
         (false, true) => said(
             D_MOVE_PARTIAL,
             &folder,
-            vec![count, Arg::text(A_FAILED, why(&failed))],
+            vec![count, Arg::text(A_FAILED, why(host, &failed))],
         ),
         (true, false) => said(
             D_MOVE_RELINK,
             &folder,
-            vec![count, Arg::text(A_LINKS, why(&links))],
+            vec![count, Arg::text(A_LINKS, why(host, &links))],
         ),
         (false, false) => said(
             D_MOVE_PARTIAL_RELINK,
             &folder,
             vec![
                 count,
-                Arg::text(A_FAILED, why(&failed)),
-                Arg::text(A_LINKS, why(&links)),
+                Arg::text(A_FAILED, why(host, &failed)),
+                Arg::text(A_LINKS, why(host, &links)),
             ],
         ),
     };
@@ -173,6 +173,21 @@ pub(super) fn notes_move(
             steps,
         });
     }
+    if !links.is_empty() {
+        // Chi racconta l'esito con parole sue (l'albero raggruppa le note
+        // rimaste per motivo) deve poter dire anche questi: la frase li ha
+        // dentro il testo, `partial` parla solo delle note.
+        let mut sources: Vec<&str> = Vec::new();
+        for doc in links.iter().filter_map(|each| each.subject.as_ref()) {
+            if !sources.contains(&doc.as_str()) {
+                sources.push(doc.as_str());
+            }
+        }
+        outcome = outcome.with_effect(CommandEffect::Custom {
+            ns: "fub.notes.moved".into(),
+            payload: serde_json::json!({ "links": sources }),
+        });
+    }
     Ok(outcome.partially(Partial::of(docs.len(), made, failed)))
 }
 
@@ -187,7 +202,7 @@ pub(super) fn catalog_it(catalog: StringCatalog) -> StringCatalog {
              si spostano lo stesso.",
         )
         .with("note.move.docs.title", "Note da spostare")
-        .with("note.move.docs.desc", "Gli id delle note da spostare.")
+        .with("note.move.docs.desc", "Le note da spostare, una o più.")
         .with("note.move.folder.title", "Cartella")
         .with(
             "note.move.folder.desc",
@@ -244,7 +259,7 @@ pub(super) fn catalog_en(catalog: StringCatalog) -> StringCatalog {
              the others move anyway.",
         )
         .with("note.move.docs.title", "Notes to move")
-        .with("note.move.docs.desc", "The ids of the notes to move.")
+        .with("note.move.docs.desc", "The notes to move, one or more.")
         .with("note.move.folder.title", "Folder")
         .with(
             "note.move.folder.desc",

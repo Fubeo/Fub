@@ -22,6 +22,8 @@ const box = vi.hoisted(() => ({
   /// La prossima chiamata a questa porta aspetta `until` prima di rispondere
   /// (con la risposta di quando è partita): una lettura lenta.
   slowNext: null as { name: string; until: Promise<void> } | null,
+  /// Chi ascolta `setting_changed`: qui lo suona la prova.
+  settingChanged: null as ((event: { key: string }) => void) | null,
 }));
 
 vi.mock("../host/ipc", () => ({
@@ -44,12 +46,27 @@ vi.mock("../host/ipc", () => ({
     },
   ),
 }));
-vi.mock("../state/kernel", () => ({ onEvent: () => () => {} }));
+vi.mock("../state/kernel", () => ({
+  onEvent: (type: string, handler: (event: { key: string }) => void) => {
+    if (type === "setting_changed") box.settingChanged = handler;
+    return () => {};
+  },
+}));
 vi.mock("../ui/notify", () => ({ notify: box.notify, reportThemeTrouble: box.trouble }));
 
 const { createFakeHost, developerModeSetting, extendingTheme } = await import("../host/fake");
-const { currentThemeId, linkedTheme, mountTheme, reloadThemeCatalog, themeCatalog, themeFolderChanged } =
-  await import("./theme");
+const {
+  currentThemeId,
+  DENSITY_KEY,
+  DEVELOPER_THEME_FOLDER_KEY,
+  linkedTheme,
+  mountTheme,
+  reloadThemeCatalog,
+  themeCatalog,
+  themeFolderChanged,
+  themeLinkChanged,
+  whenThemeSettled,
+} = await import("./theme");
 const { openLifetime } = await import("../ui/lifetime");
 const { mountedCss } = await import("./loader");
 const { linkedDiagnosis } = await import("../panels/theme-folder");
@@ -280,13 +297,123 @@ describe("il tema collegato si rimonta a ogni salvataggio", () => {
     await vi.waitFor(() => expect(skin()).toContain("v1"));
     await settle();
     const stale = { ...(await box.host!.module.api.themeLink())!, changed: ["skin.css"] };
-    const { themeLinkChanged } = await import("./theme");
     await box.host!.module.api.unlinkThemeFolder();
     await themeLinkChanged(null);
     folders[FOLDER] = carta("vecchio");
     await themeFolderChanged(stale);
     expect(skin()).not.toContain("vecchio");
     expect(linkedTheme()).toBeNull();
+    lifetime.close();
+  });
+
+  it("scollegata da un'altra finestra, una cartella rifiutata non resta in elenco", async () => {
+    const folders: Record<string, ThemeFolderFake | { reason: "malformed"; detail: string }> = {
+      [FOLDER]: carta("v1"),
+    };
+    const lifetime = start(folders as Folders);
+    await vi.waitFor(() => expect(skin()).toContain("v1"));
+    await settle();
+    folders[FOLDER] = { reason: "malformed", detail: "expected value at line 1 column 3" };
+    box.host!.themeFolderChanged(["manifest.json"]);
+    await vi.waitFor(() => expect(linkedTheme()!.link.state).toBe("refused"));
+
+    // Qui arriva solo l'impostazione cambiata.
+    await box.host!.module.api.unlinkThemeFolder();
+    box.settingChanged!({ key: DEVELOPER_THEME_FOLDER_KEY });
+
+    await vi.waitFor(() => expect(linkedTheme()).toBeNull());
+    await vi.waitFor(() => expect(skin()).not.toContain("v1"));
+    expect((await themeCatalog()).map((theme) => theme.manifest.id)).not.toContain(ID);
+    lifetime.close();
+  });
+
+  it("la stessa impostazione con la stessa cartella non ne perde la storia", async () => {
+    const lifetime = start({ [FOLDER]: carta("v1") });
+    await vi.waitFor(() => expect(skin()).toContain("v1"));
+    await settle();
+    const { since, goodAt } = linkedTheme()!;
+    const reads = () => box.host!.calls.filter((call) => call.gate === "listThemes").length;
+    const before = reads();
+    box.settingChanged!({ key: DEVELOPER_THEME_FOLDER_KEY });
+    await vi.waitFor(() => expect(reads()).toBeGreaterThan(before));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(linkedTheme()).toMatchObject({ since, goodAt });
+    lifetime.close();
+  });
+
+  it("due collegamenti vicini: vale la cartella del secondo", async () => {
+    const lifetime = start({ [FOLDER]: carta("v1") });
+    await vi.waitFor(() => expect(skin()).toContain("v1"));
+    await settle();
+    const link = (await box.host!.module.api.themeLink())!;
+    // Il secondo aspetta ancora le impostazioni quando il primo finisce.
+    const first = themeLinkChanged({ ...link, folder: "/temi/prima" });
+    let release!: () => void;
+    box.slowNext = { name: "queryIndex", until: new Promise<void>((resolve) => (release = resolve)) };
+    const second = themeLinkChanged({ ...link, folder: "/temi/seconda" });
+    expect(box.slowNext).toBeNull();
+    await first;
+    release();
+    await second;
+    expect(linkedTheme()!.link.folder).toBe("/temi/seconda");
+    lifetime.close();
+  });
+
+  it("chiuso il montaggio con una lettura in volo, il tema non si rimonta", async () => {
+    let release!: () => void;
+    box.slowNext = { name: "readTheme", until: new Promise<void>((resolve) => (release = resolve)) };
+    const lifetime = start({ [FOLDER]: carta("v1") });
+    await vi.waitFor(() => expect(box.slowNext).toBeNull());
+    lifetime.close();
+    // Chi aspettava la prima lettura non resta appeso.
+    await whenThemeSettled();
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(skin()).not.toContain("v1");
+  });
+
+  it("chiuso il montaggio, una rilettura rimandata non parte più", async () => {
+    const lifetime = start({ [FOLDER]: carta("v1") });
+    await vi.waitFor(() => expect(skin()).toContain("v1"));
+    await settle();
+    let release!: () => void;
+    box.slowNext = { name: "queryIndex", until: new Promise<void>((resolve) => (release = resolve)) };
+    box.settingChanged!({ key: DENSITY_KEY });
+    await vi.waitFor(() => expect(box.slowNext).toBeNull());
+    box.settingChanged!({ key: DENSITY_KEY });
+    lifetime.close();
+    // Una lettura in più consumerebbe questa.
+    const unread = { name: "queryIndex", until: Promise.resolve() };
+    box.slowNext = unread;
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(box.slowNext).toBe(unread);
+  });
+
+  it("un elenco dei temi che non si legge non butta via le impostazioni lette", async () => {
+    box.host = createFakeHost({
+      settings: [
+        developerModeSetting(true),
+        entry("appearance.theme", "light"),
+        entry("appearance.theme-id", ID),
+        entry(DENSITY_KEY, "compact"),
+      ],
+      themeFolders: { [FOLDER]: carta("v1") },
+      linkedThemeFolder: FOLDER,
+    });
+    const repair = box.host.fault("listThemes", "disco occupato");
+    const lifetime = openLifetime();
+    mountTheme(lifetime, () => {});
+    await whenThemeSettled();
+    expect(mountedCss("preferenze")).toContain("--row-h: 24px");
+    // La scelta resta scritta anche mentre il tema non si può montare.
+    expect(currentThemeId()).toBe(ID);
+
+    // Riletto l'elenco, il tema scelto torna da sé.
+    repair();
+    await reloadThemeCatalog();
+    expect(currentThemeId()).toBe(ID);
+    expect(skin()).toContain("v1");
     lifetime.close();
   });
 });

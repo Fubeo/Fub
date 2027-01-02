@@ -1,6 +1,6 @@
 // Le view `context_menu`: ciò che ne diventa voce, i params che si mandano e i
 // guasti che non si vedono.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { UiNode, ViewSpec } from "../host/contract";
 
 const fake = vi.hoisted(() => ({
@@ -11,6 +11,7 @@ const fake = vi.hoisted(() => ({
 vi.mock("../host/ipc", () => ({ api: { renderView: fake.render, viewAction: fake.action } }));
 vi.mock("./intents", () => ({ applyIntent: fake.intents }));
 
+import { enterVaultVisit, leaveVaultVisit, treeDrawnFor } from "../state/store";
 import { choicesOf, contextMenuItems, hasContextMenuViews, paramsFor, setContextMenuViews } from "./context-views";
 
 const spec = (id: string, names: string[]): ViewSpec =>
@@ -34,6 +35,12 @@ const button = (label: string, action: string, intent = "neutral"): UiNode =>
 beforeEach(() => {
   vi.clearAllMocks();
   setContextMenuViews([]);
+});
+
+afterEach(() => {
+  leaveVaultVisit();
+  enterVaultVisit("");
+  treeDrawnFor(undefined);
 });
 
 describe("view sulla superficie context_menu", () => {
@@ -97,5 +104,119 @@ describe("view sulla superficie context_menu", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("con un vault aperto, renderView e viewAction ricevono il suo nome", async () => {
+    enterVaultVisit("/A");
+    setContextMenuViews([spec("plug.menu", ["target"])]);
+    fake.render.mockResolvedValue(button("Fai", "go"));
+    fake.action.mockResolvedValue({ kind: "navigate", doc_id: "b.md" });
+    const items = await contextMenuItems({ kind: "note", id: "a.md" });
+    expect(fake.render).toHaveBeenCalledWith("plug.menu", undefined, { target: "a.md" }, "/A");
+    items[0]!.run!();
+    await vi.waitFor(() => expect(fake.intents).toHaveBeenCalledWith({ kind: "navigate", doc_id: "b.md" }));
+    expect(fake.action).toHaveBeenCalledWith("plug.menu", null, { target: "a.md" }, "go", { x: 1 }, [], "/A");
+  });
+
+  it("se il vault cambia mentre renderView risponde, non aggiunge voci", async () => {
+    enterVaultVisit("/A");
+    setContextMenuViews([spec("plug.menu", ["target"])]);
+    let answer!: (node: UiNode) => void;
+    fake.render.mockImplementationOnce(() => new Promise<UiNode>((resolve) => { answer = resolve; }));
+    const pending = contextMenuItems({ kind: "note", id: "a.md" });
+    leaveVaultVisit();
+    enterVaultVisit("/B");
+    answer(button("Fai", "go"));
+    expect(await pending).toEqual([]);
+  });
+
+  it("mentre la finestra sta lasciando il vault, non aggiunge voci", async () => {
+    enterVaultVisit("/A");
+    leaveVaultVisit();
+    setContextMenuViews([spec("plug.menu", ["target"])]);
+    fake.render.mockResolvedValue(button("Fai", "go"));
+    expect(await contextMenuItems({ kind: "note", id: "a.md" })).toEqual([]);
+    expect(fake.render).not.toHaveBeenCalled();
+  });
+
+  it("una voce presa in /A non chiama viewAction dopo il passaggio a /B", async () => {
+    enterVaultVisit("/A");
+    setContextMenuViews([spec("plug.menu", ["target"])]);
+    fake.render.mockResolvedValue(button("Fai", "go"));
+    fake.action.mockResolvedValue({ kind: "navigate", doc_id: "b.md" });
+    const items = await contextMenuItems({ kind: "note", id: "a.md" });
+    expect(items).toHaveLength(1);
+    leaveVaultVisit();
+    enterVaultVisit("/B");
+    items[0]!.run!();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(fake.action).not.toHaveBeenCalled();
+    expect(fake.intents).not.toHaveBeenCalled();
+  });
+
+  it("se il vault cambia mentre viewAction risponde, applyIntent non parte; sullo stesso vault sì", async () => {
+    enterVaultVisit("/A");
+    setContextMenuViews([spec("plug.menu", ["target"])]);
+    fake.render.mockResolvedValue(button("Fai", "go"));
+    let answer!: (update: { kind: "navigate"; doc_id: string }) => void;
+    fake.action.mockImplementationOnce(
+      () => new Promise<{ kind: "navigate"; doc_id: string }>((resolve) => { answer = resolve; }),
+    );
+    const items = await contextMenuItems({ kind: "note", id: "a.md" });
+    items[0]!.run!();
+    leaveVaultVisit();
+    enterVaultVisit("/B");
+    answer({ kind: "navigate", doc_id: "b.md" });
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(fake.intents).not.toHaveBeenCalled();
+
+    // Senza cambio di vault l'intento si applica una volta.
+    let sameAnswer!: (update: { kind: "navigate"; doc_id: string }) => void;
+    fake.action.mockImplementationOnce(
+      () => new Promise<{ kind: "navigate"; doc_id: string }>((resolve) => { sameAnswer = resolve; }),
+    );
+    const stayed = await contextMenuItems({ kind: "note", id: "a.md" });
+    stayed[0]!.run!();
+    sameAnswer({ kind: "navigate", doc_id: "b.md" });
+    await vi.waitFor(() => expect(fake.intents).toHaveBeenCalledTimes(1));
+    expect(fake.intents).toHaveBeenCalledWith({ kind: "navigate", doc_id: "b.md" });
+  });
+
+  it("lasciare /A e riaprire /A conta come un cambio", async () => {
+    enterVaultVisit("/A");
+    setContextMenuViews([spec("plug.menu", ["target"])]);
+    let renderAnswer!: (node: UiNode) => void;
+    fake.render.mockImplementationOnce(() => new Promise<UiNode>((resolve) => { renderAnswer = resolve; }));
+    const pending = contextMenuItems({ kind: "note", id: "a.md" });
+    leaveVaultVisit();
+    enterVaultVisit("/A");
+    renderAnswer(button("Fai", "go"));
+    expect(await pending).toEqual([]);
+
+    fake.render.mockResolvedValue(button("Fai", "go"));
+    const items = await contextMenuItems({ kind: "note", id: "a.md" });
+    leaveVaultVisit();
+    enterVaultVisit("/A");
+    items[0]!.run!();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(fake.action).not.toHaveBeenCalled();
+
+    let actionAnswer!: (update: { kind: "navigate"; doc_id: string }) => void;
+    fake.action.mockImplementationOnce(
+      () => new Promise<{ kind: "navigate"; doc_id: string }>((resolve) => { actionAnswer = resolve; }),
+    );
+    const fresh = await contextMenuItems({ kind: "note", id: "a.md" });
+    fresh[0]!.run!();
+    leaveVaultVisit();
+    enterVaultVisit("/A");
+    actionAnswer({ kind: "navigate", doc_id: "b.md" });
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(fake.intents).not.toHaveBeenCalled();
   });
 });

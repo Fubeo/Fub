@@ -82,7 +82,7 @@ export function selectionSpeedOf(value: unknown): SelectionSpeed {
 }
 
 /// Come si muove la selezione (la cella attiva e il rettangolo, coi tasti,
-/// coi comandi e col puntatore) con la scelta `speed`: la molla, e se un
+/// col puntatore e coi riempimenti) con la scelta `speed`: la molla, e se un
 /// bersaglio nuovo si vede subito (`snap`, «A scatti»). `override` è la molla
 /// che porta i segni insieme alle colonne che scivolano (`SLIDE`): vale con
 /// ogni scelta, perché i segni non si staccano dalle loro celle.

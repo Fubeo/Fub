@@ -59,16 +59,18 @@ import {
   themeAssetReferences,
   themeAssetUrls,
   themeCssViolations,
+  themeRoleValues,
   type ContentGate,
   type ThemeCssPolicy,
   type ThemeCssViolation,
   type ThemeCssVocabulary,
 } from "../ui/sanitize-css";
 import { contrast } from "./contrast";
+import { contrastPlace } from "./contrast-places";
 import { mountMirroredOptions, mountedThemeOptions, type MirroredOptions } from "./options";
 import type { ContrastPair } from "./contrast-fixture";
 import { THEME_2_PROFILE } from "./scrittoio/profile";
-import { t } from "../i18n/strings";
+import { languageCurrent, t } from "../i18n/strings";
 import {
   THEME_FONT_LIMITS,
   THEME_ICON_LIMITS,
@@ -361,13 +363,13 @@ function replaceTheme(
 const WOFF2_SIGNATURE = [0x77, 0x4f, 0x46, 0x32];
 
 /** La frase del cancello per un guasto della regola dei caratteri. */
-const FONT_FAULT_REASON: Readonly<Record<ThemeFontFault, string>> = {
-  family: `la famiglia vuole lettere e cifre ASCII, - e spazi singoli, al massimo ${THEME_FONT_LIMITS.family_chars}`,
-  series_family: "è una famiglia di serie",
-  reserved_family: "è una parola chiave del CSS, non una famiglia",
-  file: "il file non è fonts/<nome>.woff2 fra gli asset",
-  weight: `il peso dev'essere un intero fra ${THEME_FONT_LIMITS.weights[0]} e ${THEME_FONT_LIMITS.weights[1]}`,
-  style: "lo stile dev'essere normal o italic",
+const FONT_FAULT_REASON: Readonly<Record<ThemeFontFault, () => string>> = {
+  family: () => t("theme.gate.font.family", { limit: THEME_FONT_LIMITS.family_chars }),
+  series_family: () => t("theme.gate.font.series_family"),
+  reserved_family: () => t("theme.gate.font.reserved_family"),
+  file: () => t("theme.gate.font.file"),
+  weight: () => t("theme.gate.font.weight", { min: THEME_FONT_LIMITS.weights[0], max: THEME_FONT_LIMITS.weights[1] }),
+  style: () => t("theme.gate.font.style"),
 };
 
 /** Una voce di `fonts` come arriva dal fascio: ogni campo va controllato. */
@@ -394,43 +396,43 @@ function fontReasons(
   assets: Readonly<Record<string, unknown>>,
 ): string[] {
   const fonts = declaredFonts(manifest);
-  if (fonts === null) return ["caratteri: l'elenco non è una lista"];
+  if (fonts === null) return [t("theme.gate.fonts.not_list")];
   const limits = THEME_FONT_LIMITS;
   const reasons: string[] = [];
   if (fonts.length > limits.fonts) {
-    reasons.push(`caratteri: ${fonts.length} dichiarati, al massimo ${limits.fonts}`);
+    reasons.push(t("theme.gate.fonts.too_many", { n: fonts.length, limit: limits.fonts }));
   }
   const faces = new Set<string>();
   const sizes = new Map<string, number>();
   for (const font of fonts) {
     const family = typeof font?.family === "string" ? font.family : "";
-    const where = `caratteri: ${family || "<senza famiglia>"}`;
+    const entry = family || t("theme.gate.no_family");
     const fault = themeFontFault(font?.family, font?.file, font?.weight, font?.style);
     if (fault !== null) {
-      reasons.push(`${where}: ${FONT_FAULT_REASON[fault]}`);
+      reasons.push(t("theme.gate.fonts.fault", { entry, why: FONT_FAULT_REASON[fault]() }));
       continue;
     }
     const face = `${family.toLowerCase()}|${String(font.weight)}|${String(font.style)}`;
-    if (faces.has(face)) reasons.push(`${where}: la stessa faccia è dichiarata due volte`);
+    if (faces.has(face)) reasons.push(t("theme.gate.fonts.twice", { entry }));
     faces.add(face);
     const file = String(font.file);
     const asset = `${manifest.asset_namespace}${file}`;
     const bytes = Object.prototype.hasOwnProperty.call(assets, asset) ? bytesOf(assets[asset]) : null;
     if (bytes === null) {
-      reasons.push(`${where}: il file ${file} manca dal fascio`);
+      reasons.push(t("theme.gate.fonts.file_missing", { entry, file }));
       continue;
     }
     if (!WOFF2_SIGNATURE.every((byte, index) => bytes[index] === byte)) {
-      reasons.push(`${where}: il file ${file} non è WOFF2`);
+      reasons.push(t("theme.gate.fonts.not_woff2", { entry, file }));
     }
     if (bytes.length > limits.font_bytes) {
-      reasons.push(`${where}: il file ${file} supera ${limits.font_bytes} byte`);
+      reasons.push(t("theme.gate.fonts.file_heavy", { entry, file, limit: limits.font_bytes }));
     }
     sizes.set(file, bytes.length);
   }
   const total = [...sizes.values()].reduce((sum, size) => sum + size, 0);
   if (total > limits.font_total_bytes) {
-    reasons.push(`caratteri: insieme superano ${limits.font_total_bytes} byte`);
+    reasons.push(t("theme.gate.fonts.all_heavy", { limit: limits.font_total_bytes }));
   }
   return reasons;
 }
@@ -463,11 +465,11 @@ export function themeFontFaces(
 }
 
 /** La frase del cancello per un guasto della regola delle icone. */
-const ICON_FAULT_REASON: Readonly<Record<ThemeIconFault, string>> = {
-  name: `il nome vuole lettere minuscole, cifre e -, al massimo ${THEME_ICON_LIMITS.name_chars}`,
-  paths: `servono da 1 a ${THEME_ICON_LIMITS.paths} tracciati`,
-  path_data: "un tracciato porta altro che comandi e numeri di un tracciato SVG",
-  bytes: `i tracciati superano ${THEME_ICON_LIMITS.icon_bytes} byte`,
+const ICON_FAULT_REASON: Readonly<Record<ThemeIconFault, () => string>> = {
+  name: () => t("theme.gate.icon.name", { limit: THEME_ICON_LIMITS.name_chars }),
+  paths: () => t("theme.gate.icon.paths", { limit: THEME_ICON_LIMITS.paths }),
+  path_data: () => t("theme.gate.icon.path_data"),
+  bytes: () => t("theme.gate.icon.bytes", { limit: THEME_ICON_LIMITS.icon_bytes }),
 };
 
 /** Il set di icone letto dal fascio, o perché non si legge. */
@@ -487,22 +489,22 @@ function readIconSet(
   const file: unknown = (manifest as { icons?: unknown }).icons;
   if (file === undefined) return { set: null, reasons: [] };
   if (!themeIconsFileHolds(file)) {
-    return { set: null, reasons: ["icone: il file non è <nome>.json accanto al manifest"] };
+    return { set: null, reasons: [t("theme.gate.icons.file")] };
   }
   const asset = `${manifest.asset_namespace}${String(file)}`;
   const bytes = Object.prototype.hasOwnProperty.call(assets, asset) ? bytesOf(assets[asset]) : null;
-  if (bytes === null) return { set: null, reasons: [`icone: il file ${String(file)} manca dal fascio`] };
+  if (bytes === null) return { set: null, reasons: [t("theme.gate.icons.missing", { file: String(file) })] };
   if (bytes.length > THEME_ICON_LIMITS.set_bytes) {
-    return { set: null, reasons: [`icone: il file ${String(file)} supera ${THEME_ICON_LIMITS.set_bytes} byte`] };
+    return { set: null, reasons: [t("theme.gate.icons.heavy", { file: String(file), limit: THEME_ICON_LIMITS.set_bytes })] };
   }
   let parsed: unknown;
   try {
     parsed = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(bytes)));
   } catch {
-    return { set: null, reasons: [`icone: il file ${String(file)} non è JSON in UTF-8`] };
+    return { set: null, reasons: [t("theme.gate.icons.not_json", { file: String(file) })] };
   }
   if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
-    return { set: null, reasons: [`icone: il file ${String(file)} non è un oggetto { nome: [tracciati] }`] };
+    return { set: null, reasons: [t("theme.gate.icons.not_object", { file: String(file) })] };
   }
   return { set: parsed as Record<string, unknown>, reasons: [] };
 }
@@ -519,11 +521,11 @@ function iconReasons(manifest: ThemeBundleManifest, assets: Readonly<Record<stri
   const entries = Object.entries(reading.set);
   const reasons: string[] = [];
   if (entries.length > THEME_ICON_LIMITS.icons) {
-    reasons.push(`icone: ${entries.length} ridisegnate, al massimo ${THEME_ICON_LIMITS.icons}`);
+    reasons.push(t("theme.gate.icons.too_many", { n: entries.length, limit: THEME_ICON_LIMITS.icons }));
   }
   for (const [name, paths] of entries) {
     const fault = themeIconFault(name, paths);
-    if (fault !== null) reasons.push(`icone: ${name || "<senza nome>"}: ${ICON_FAULT_REASON[fault]}`);
+    if (fault !== null) reasons.push(t("theme.gate.icons.fault", { name: name || t("theme.gate.no_name"), why: ICON_FAULT_REASON[fault]() }));
   }
   return reasons;
 }
@@ -601,25 +603,25 @@ function materializeAssets(
 
 function manifestReasons(manifest: ThemeBundleManifest, light: ThemeLight): string[] {
   const reasons: string[] = [];
-  if (manifest.id.trim() === "") reasons.push("manifest: id mancante");
-  if (manifest.name.trim() === "") reasons.push("manifest: nome mancante");
-  if (manifest.version.trim() === "") reasons.push("manifest: versione mancante");
+  if (manifest.id.trim() === "") reasons.push(t("theme.gate.manifest.no_id"));
+  if (manifest.name.trim() === "") reasons.push(t("theme.gate.manifest.no_name"));
+  if (manifest.version.trim() === "") reasons.push(t("theme.gate.manifest.no_version"));
   if (manifest.engine !== profile.engine) {
-    reasons.push(`manifest: engine ${manifest.engine || "<vuoto>"} incompatibile, serve ${profile.engine}`);
+    reasons.push(t("theme.gate.manifest.engine", { engine: manifest.engine || t("theme.gate.empty"), needed: profile.engine }));
   }
 
   const validLights = manifest.lights.filter((value) => value === "dark" || value === "light");
-  if (manifest.lights.length === 0) reasons.push("manifest: nessuna luce offerta");
+  if (manifest.lights.length === 0) reasons.push(t("theme.gate.manifest.no_light"));
   for (const value of manifest.lights) {
-    if (value !== "dark" && value !== "light") reasons.push(`manifest: luce ${value} sconosciuta`);
+    if (value !== "dark" && value !== "light") reasons.push(t("theme.gate.manifest.light_unknown", { light: String(value) }));
   }
-  if (new Set(validLights).size !== validLights.length) reasons.push("manifest: luci duplicate");
-  if (!validLights.includes(light)) reasons.push(`manifest: luce ${light} non offerta`);
+  if (new Set(validLights).size !== validLights.length) reasons.push(t("theme.gate.manifest.light_twice"));
+  if (!validLights.includes(light)) reasons.push(t("theme.gate.manifest.light_missing", { light }));
 
   const expectedNamespace = `theme://${manifest.id}/`;
   if (manifest.asset_namespace !== expectedNamespace) {
     reasons.push(
-      `manifest: namespace asset ${manifest.asset_namespace || "<vuoto>"} non coincide con ${expectedNamespace}`,
+      t("theme.gate.manifest.namespace", { namespace: manifest.asset_namespace || t("theme.gate.empty"), expected: expectedNamespace }),
     );
   }
 
@@ -631,39 +633,36 @@ function manifestReasons(manifest: ThemeBundleManifest, light: ThemeLight): stri
   if (motionValues.length !== 2 ||
       !motion.has("opacity") ||
       !motion.has("transform")) {
-    reasons.push("manifest: il moto deve dichiarare soltanto opacity e transform");
+    reasons.push(t("theme.gate.manifest.motion"));
   }
   return reasons;
 }
 
-function tokensOf(css: string): Record<string, string> {
-  const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, "");
-  return Object.fromEntries(
-    [...withoutComments.matchAll(/--([_a-zA-Z][_a-zA-Z0-9-]*)\s*:\s*([^;{}]+);/g)].map(
-      (match) => [match[1], match[2].trim()],
-    ),
-  );
-}
 function contrastReasons(sheet: string): string[] {
-  const tokens = tokensOf(sheet);
+  // Il foglio da solo e sotto ognuna delle sue condizioni: una coppia che si
+  // legge solo fuori da un `@media` non è leggibile. Una colpa si dice una volta.
+  return [...new Set(themeRoleValues(sheet).flatMap(contrastReasonsOf))];
+}
+
+function contrastReasonsOf(tokens: ReadonlyMap<string, string>): string[] {
   const reasons: string[] = [];
   // Una coppia con un ruolo che il foglio non dichiara non si conta: per le
   // obbligatorie lo dice già il cancello dei ruoli, le facoltative valgono
   // solo per chi le dichiara.
   for (const [ink, background, threshold, where] of [...profile.contrastPairs, ...(profile.optionalPairs ?? [])]) {
-    const foreground = tokens[ink];
-    const surface = tokens[background];
+    const foreground = tokens.get(ink);
+    const surface = tokens.get(background);
     if (foreground === undefined || surface === undefined) continue;
     try {
       const ratio = contrast(foreground, surface);
       if (ratio < threshold) {
         reasons.push(
-          `contrasto: --${ink} su --${background} è ${ratio.toFixed(2)}:1, sotto ${threshold}:1 (${where})`,
+          t("theme.gate.contrast.low", { ink, background, ratio: ratio.toFixed(2), threshold: String(threshold), where: contrastPlace(where) }),
         );
       }
     } catch (error) {
       const detail = errorText(error);
-      reasons.push(`contrasto: --${ink} su --${background} non misurabile: ${detail}`);
+      reasons.push(t("theme.gate.contrast.unreadable", { ink, background, detail }));
     }
   }
   return reasons;
@@ -674,7 +673,8 @@ function contrastReasons(sheet: string): string[] {
  * si sono controllate. La pelle di serie è lunga (circa 18 mila righe) e ogni
  * cambio di luce, contrasto o tema la ripassava da capo, un centinaio di
  * millisecondi ogni volta. Il controllo è una funzione pura del testo e della
- * politica: a parità dei tre il risultato è lo stesso. Due voci bastano alla
+ * politica, scritta nella lingua dell'interfaccia: a parità dei quattro il
+ * risultato è lo stesso. Due voci bastano alla
  * serie e al tema installato; un profilo nuovo le fa rifare.
  */
 const SKIN_CHECKS_KEPT = 2;
@@ -682,6 +682,7 @@ const skinChecks: {
   readonly css: string;
   readonly profile: ThemeProfile;
   readonly assetNamespace: string;
+  readonly language: string;
   readonly violations: readonly ThemeCssViolation[];
 }[] = [];
 
@@ -722,15 +723,17 @@ function isSeriesSkin(css: string, policy: ThemeCssPolicy): boolean {
 
 function skinViolations(css: string, policy: ThemeCssPolicy): readonly ThemeCssViolation[] {
   if (isSeriesSkin(css, policy)) return [];
+  const language = languageCurrent();
   const at = skinChecks.findIndex((entry) =>
-    entry.profile === profile && entry.assetNamespace === policy.assetNamespace && entry.css === css);
+    entry.profile === profile && entry.assetNamespace === policy.assetNamespace &&
+    entry.language === language && entry.css === css);
   if (at >= 0) {
     const [entry] = skinChecks.splice(at, 1);
     skinChecks.unshift(entry!);
     return entry!.violations;
   }
   const violations = themeCssViolations(css, { ...policy, kind: "skin" });
-  skinChecks.unshift({ css, profile, assetNamespace: policy.assetNamespace, violations });
+  skinChecks.unshift({ css, profile, assetNamespace: policy.assetNamespace, language, violations });
   skinChecks.length = Math.min(skinChecks.length, SKIN_CHECKS_KEPT);
   return violations;
 }
@@ -739,19 +742,19 @@ function skinViolations(css: string, policy: ThemeCssPolicy): readonly ThemeCssV
 export function validateThemeBundle(bundle: ThemeBundle, light: ThemeLight): string[] {
   const reasons = manifestReasons(bundle.manifest, light);
   if (typeof bundle.sheet !== "string" || bundle.sheet.trim() === "") {
-    reasons.push("fascio: foglio mancante");
+    reasons.push(t("theme.gate.bundle.no_sheet"));
   }
   // Per un tema che eredita una pelle assente è il caso normale: lo veste la
   // serie. Chi non eredita e porta una pelle vuota ha perso un file.
   const inherits = bundle.manifest.extends !== undefined;
   if (bundle.skin !== undefined && bundle.skin.trim() === "" && !inherits) {
-    reasons.push("fascio: pelle vuota");
+    reasons.push(t("theme.gate.bundle.empty_skin"));
   }
   if (inherits && bundle.inherited === undefined) {
-    reasons.push(`fascio: eredita da ${bundle.manifest.extends || "<vuoto>"}, che qui non c'è`);
+    reasons.push(t("theme.gate.bundle.no_parent", { parent: bundle.manifest.extends || t("theme.gate.empty") }));
   }
   if (!inherits && bundle.inherited !== undefined) {
-    reasons.push("fascio: porta una pelle ereditata ma non dichiara extends");
+    reasons.push(t("theme.gate.bundle.undeclared_parent"));
   }
 
   const policy: ThemeCssPolicy = {
@@ -764,7 +767,7 @@ export function validateThemeBundle(bundle: ThemeBundle, light: ThemeLight): str
   if (typeof bundle.sheet === "string") {
     for (const violation of themeCssViolations(bundle.sheet, policy)) {
       reasons.push(
-        `foglio: ${violation.code} (${violation.line}:${violation.column}): ${violation.detail}`,
+        t("theme.gate.sheet.violation", { code: violation.code, line: violation.line, column: violation.column, detail: violation.detail }),
       );
     }
     reasons.push(...contrastReasons(bundle.sheet));
@@ -772,18 +775,18 @@ export function validateThemeBundle(bundle: ThemeBundle, light: ThemeLight): str
   if (bundle.skin !== undefined) {
     for (const violation of skinViolations(bundle.skin, policy)) {
       reasons.push(
-        `pelle: ${violation.code} (${violation.line}:${violation.column}): ${violation.detail}`,
+        t("theme.gate.skin.violation", { code: violation.code, line: violation.line, column: violation.column, detail: violation.detail }),
       );
     }
   }
 
   const assets = bundle.assets && typeof bundle.assets === "object" ? bundle.assets : {};
-  if (assets !== bundle.assets) reasons.push("fascio: inventario asset mancante");
+  if (assets !== bundle.assets) reasons.push(t("theme.gate.bundle.no_assets"));
   for (const [asset, value] of Object.entries(assets)) {
     if (!asset.startsWith(bundle.manifest.asset_namespace)) {
-      reasons.push(`asset: ${asset} fuori da ${bundle.manifest.asset_namespace || "<namespace vuoto>"}`);
+      reasons.push(t("theme.gate.asset.outside", { asset, namespace: bundle.manifest.asset_namespace || t("theme.gate.empty_namespace") }));
     }
-    if (bytesOf(value) === null) reasons.push(`asset: ${asset} non contiene byte validi`);
+    if (bytesOf(value) === null) reasons.push(t("theme.gate.asset.no_bytes", { asset }));
   }
   reasons.push(...fontReasons(bundle.manifest, assets));
   reasons.push(...iconReasons(bundle.manifest, assets));
@@ -791,7 +794,7 @@ export function validateThemeBundle(bundle: ThemeBundle, light: ThemeLight): str
   for (const asset of referenced) {
     if (asset.startsWith(bundle.manifest.asset_namespace) &&
         !Object.prototype.hasOwnProperty.call(assets, asset)) {
-      reasons.push(`asset: ${asset} nominato dal CSS ma assente dal fascio`);
+      reasons.push(t("theme.gate.asset.absent", { asset }));
     }
   }
   return reasons;
@@ -802,7 +805,7 @@ function rejectTheme(
   reasons: readonly string[],
   report: ThemeTroubleReporter,
 ): ThemeMountResult {
-  const trouble: ThemeTrouble = { type: "theme", theme: name || "<senza nome>", reasons };
+  const trouble: ThemeTrouble = { type: "theme", theme: name || t("theme.gate.no_name"), reasons };
   report(trouble);
   return { mounted: false, trouble };
 }
@@ -915,7 +918,7 @@ export function mountThemeBundle(
     mountedBundle = null;
     replaceThemeIcons(previousIcons);
     const detail = errorText(error);
-    return rejectTheme(bundle.manifest.name, [`montaggio atomico fallito: ${detail}`], report);
+    return rejectTheme(bundle.manifest.name, [t("theme.gate.mount_failed", { detail })], report);
   }
 }
 

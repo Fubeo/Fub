@@ -191,7 +191,7 @@ export const IMPORT_COMMANDS: CommandSpec[] = params.get("importa") === "1"
     importCommand("import.commit", "Completa un'importazione in anteprima", "Ricontrolla l'anteprima e le note di partenza, poi importa. Ripeterla restituisce la ricevuta di prima.", "vault", ["job", "Importazione"]),
     importCommand("import.cancel", "Scarta un'importazione in anteprima", "Toglie la sorgente depositata e mai importata. Un'importazione interrotta va prima annullata.", "vault", ["job", "Importazione"]),
     importCommand("import.rollback", "Annulla un'importazione", "Rimette le note com'erano prima dell'importazione, se nessuno le ha cambiate dopo.", "vault", ["job", "Importazione"]),
-    importCommand("import.normalize", "Normalizza le note importate", "Sistema fine riga, spazi in coda e vecchie forme di attività ed evidenziazioni, con anteprima.", "documents"),
+    importCommand("import.normalize", "Normalizza le note importate", "Rende uguali i fine riga e toglie gli spazi in coda, con anteprima.", "documents"),
     importCommand("import.dedupe", "Salta le importazioni ripetute", "Prepara il salto delle note che hanno lo stesso id o la stessa impronta della sorgente.", "documents"),
   ]
   : [];
@@ -379,7 +379,7 @@ export const SETTINGS: SettingEntry[] = [
     spec: {
       key: "appearance.theme-id",
       label: "Tema installato",
-      description: "L'id del tema montato; si sceglie dal catalogo dei temi.",
+      description: "Il tema in uso; si sceglie dal catalogo dei temi.",
       group: "Aspetto",
       scope: "machine",
       kind: { kind: "text", default: "fub.serie" },

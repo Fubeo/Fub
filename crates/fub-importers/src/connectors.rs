@@ -39,12 +39,11 @@ use fub_abi::PluginError;
 use fub_abi::model::DocId;
 use fub_abi::rules::path::resolution_key;
 
-use crate::common::{
-    bad_args, is_cancelled, resolve_destination, sanitize_component, write_asset, write_doc,
-};
+use crate::common::{is_cancelled, resolve_destination, title_file_stem, write_asset, write_doc};
 use crate::notes;
 use crate::notion;
-use crate::notion_api_properties::{front_matter_lines, PropertyReport};
+use crate::notion_api_properties::{front_matter_lines, link_values, PropertyReport};
+use crate::source_errors::{self as errors, bad};
 
 /// Un 429 del connettore: il giro aspetta `{wait}` secondi e riprova (`{attempt}` di `{retries}`).
 const RATE_LIMITED: &str = "transfer.connector.rate_limited";
@@ -70,10 +69,12 @@ const DATABASE_FORMULAS_UNTITLED: &str = "transfer.connector.database_formulas_u
 const ROW_FORMULA_KEPT: &str = "transfer.connector.row_formula_kept";
 /// Un rollup di una riga Notion, tenuto come valore.
 const ROW_ROLLUP_KEPT: &str = "transfer.connector.row_rollup_kept";
-/// Le formule e i rollup di Airtable restano valori calcolati, le relazioni restano link.
-const AIRTABLE_FORMULAS_KEPT: &str = "transfer.connector.airtable_formulas_kept";
-/// Una tabella Airtable che non si legge: `{table}` è il nome, `{reason}` il perché.
-const AIRTABLE_TABLE_FAILED: &str = "transfer.connector.airtable_table_failed";
+/// Una riga Notion di cui non si è letto il contenuto: `{title}`, `{reason}`.
+const ROW_CONTENT_FAILED: &str = "transfer.connector.row_content_failed";
+/// Una relazione di cui Notion ha dato solo le prime voci: `{title}`, `{property}`; il perché è la riga dopo.
+const RELATION_CUT: &str = "transfer.connector.relation_cut";
+/// Il tetto dei blocchi di un database: `{count}` righe senza il contenuto.
+const ROWS_WITHOUT_CONTENT: &str = "transfer.connector.rows_without_content";
 
 /// Le frasi del rapporto di questo importatore (chiave, italiano, inglese).
 pub(crate) const PHRASES: &[crate::notes::Phrase] = &[
@@ -138,20 +139,24 @@ pub(crate) const PHRASES: &[crate::notes::Phrase] = &[
         "row `{title}`: rollup `{property}` kept as value (not translated)",
     ),
     (
-        AIRTABLE_FORMULAS_KEPT,
-        "Formule e rollup restano come valori calcolati; le relazioni restano come link [[nome]]",
-        "formulas/rollups kept as computed values; relations kept as [[name]] links",
+        ROW_CONTENT_FAILED,
+        "Riga «{title}»: il contenuto della pagina non è stato letto; la nota ha solo le proprietà",
+        "row `{title}`: the page content could not be read; the note only has the properties",
     ),
     (
-        AIRTABLE_TABLE_FAILED,
-        "La tabella «{table}» non è stata letta: {reason}",
-        "table `{table}`: {reason}",
+        RELATION_CUT,
+        "Riga «{title}»: della relazione «{property}» sono entrate solo le prime voci",
+        "row `{title}`: only the first entries of the relation `{property}` came in",
+    ),
+    (
+        ROWS_WITHOUT_CONTENT,
+        "Il database supera {limit} blocchi: {count} righe entrano con le sole proprietà, senza il contenuto della pagina",
+        "the database exceeds {limit} blocks: {count} rows come in with their properties only, without the page content",
     ),
 ];
 
 pub const NOTION_VERSION: &str = "2022-06-28";
 pub const NOTION_HOST: &str = "api.notion.com";
-pub const AIRTABLE_HOST: &str = "api.airtable.com";
 /// Bounded 429 retries; then the import reports instead of spinning.
 const MAX_RATE_RETRIES: usize = 5;
 
@@ -178,7 +183,7 @@ impl ConnectorSecrets for NoSecrets {
     }
 }
 
-fn auth_token(
+pub(crate) fn auth_token(
     request: &ImportRequest,
     owner: &str,
     secrets: &dyn ConnectorSecrets,
@@ -200,19 +205,18 @@ fn auth_token(
                 return Ok(v);
             }
         }
-        return Err(bad_args(format!(
-            "{owner}: `options.token_env={name}` is set but empty in this environment"
-        )));
+        return Err(bad(
+            errors::API_EMPTY_VARIABLE,
+            vec![errors::file(name), errors::service(owner)],
+        ));
     }
     if let Some(saved) = secrets.token(owner) {
         return Ok(saved);
     }
-    Err(bad_args(format!(
-        "{owner}: missing credential: save a token for `{owner}` on this machine, or set `options.token_env` naming an injected secret"
-    )))
+    Err(bad(errors::API_NO_TOKEN, vec![errors::service(owner)]))
 }
 
-fn fetch_json(
+pub(crate) fn fetch_json(
     net: &dyn HostNetwork,
     req: HttpRequest,
     owner: &str,
@@ -254,7 +258,14 @@ fn try_fetch_json(
             FetchError::Other(if is_cancelled(&e) {
                 e
             } else {
-                PluginError::Io(format!("{owner}: network failure for `{entry}`: {e}").into())
+                PluginError::Io(errors::said(
+                    errors::API_NETWORK,
+                    vec![
+                        errors::service(owner),
+                        Arg::text("entry", entry),
+                        Arg::text("detail", e.message().to_string()),
+                    ],
+                ))
             })
         })?;
         if resp.status == 429 && attempt <= MAX_RATE_RETRIES {
@@ -279,31 +290,16 @@ fn try_fetch_json(
             continue;
         }
         if !(200..300).contains(&resp.status) {
-            let hint = match resp.status {
-                401 | 403 => " (credential rejected; supply a fresh authorized token)",
-                404 => " (check the source id)",
-                _ => "",
-            };
-            // Authentication failures may echo secrets. No response body from
-            // those calls enters a report or persisted staging manifest.
-            let detail = if matches!(resp.status, 401 | 403) {
-                String::new()
-            } else {
-                let body = String::from_utf8_lossy(&resp.body);
-                format!(": {}", body.chars().take(500).collect::<String>())
-            };
             return Err(FetchError::Status(
                 resp.status,
-                bad_args(format!(
-                    "{owner}: HTTP {} for `{entry}`{hint}{detail}",
-                    resp.status
-                )),
+                errors::refused(owner, resp.status, entry, &resp.body),
             ));
         }
-        let value: serde_json::Value = serde_json::from_slice(&resp.body).map_err(|e| {
-            FetchError::Other(bad_args(format!(
-                "{owner}: response for `{entry}` is not JSON: {e}"
-            )))
+        let value: serde_json::Value = serde_json::from_slice(&resp.body).map_err(|_| {
+            FetchError::Other(bad(
+                errors::API_UNREADABLE,
+                vec![errors::service(owner), Arg::text("entry", entry)],
+            ))
         })?;
         return Ok((resp.status, value));
     }
@@ -349,9 +345,7 @@ impl NotionApiImport {
             .and_then(|v| v.as_str())
             .filter(|s| !s.is_empty())
             .map(str::to_string)
-            .ok_or_else(|| {
-                bad_args("notion: set `options.page_id` (or `options.database_id` for a database)")
-            })
+            .ok_or_else(|| bad(errors::NOTION_NO_PAGE, Vec::new()))
     }
 }
 
@@ -379,7 +373,7 @@ impl ImportProvider for NotionApiImport {
             headers: notion_headers(&token),
             body: None,
         };
-        let (page_status, page_val) =
+        let (page_status, mut page_val) =
             match try_fetch_json(net, req, "notion", &url, &mut report.log) {
                 Ok(v) => v,
                 Err(FetchError::Status(404, _)) => {
@@ -426,8 +420,19 @@ impl ImportProvider for NotionApiImport {
             .and_then(|v| v.as_str())
             .unwrap_or(&root_id)
             .to_string();
+        whole_relations(net, &token, &mut page_val, &title, &mut report.log)?;
         let root = NotionPage::new(id, title, page_val, blocks);
-        write_pages(root, source, request, host, &mut report)?;
+        let mut properties = PropertyReport::default();
+        let shown = root.title.clone();
+        write_pages(
+            vec![root],
+            source,
+            request,
+            host,
+            &mut properties,
+            &mut report,
+        )?;
+        say_properties(&properties, &shown, source, &mut report);
         Ok(report)
     }
 }
@@ -467,7 +472,10 @@ fn fetch_tree(
         {
             *budget += 1;
             if *budget > crate::common::MAX_ENTRIES {
-                return Err(bad_args("Notion page exceeds 10000 blocks"));
+                return Err(bad(
+                    errors::NOTION_TOO_MANY_BLOCKS,
+                    vec![errors::limit(crate::common::MAX_ENTRIES)],
+                ));
             }
             if block.get("has_children").and_then(|v| v.as_bool()) == Some(true) {
                 let child = block.get("id").and_then(|v| v.as_str()).map(str::to_string);
@@ -523,6 +531,21 @@ impl NotionPage {
             blocks,
             children,
         }
+    }
+
+    /// Le proprietà di una riga di database. Una pagina qualunque ha il solo
+    /// titolo, che la nota porta già in `title`.
+    fn own_properties(&self) -> Option<&serde_json::Map<String, serde_json::Value>> {
+        let props = self.payload.get("properties")?.as_object()?;
+        let row = props
+            .values()
+            .any(|p| p.get("type").and_then(|t| t.as_str()) != Some("title"))
+            || self
+                .payload
+                .pointer("/parent/type")
+                .and_then(|t| t.as_str())
+                == Some("database_id");
+        row.then_some(props)
     }
 
     fn count(&self) -> usize {
@@ -585,13 +608,8 @@ fn place_pages(
     log: &mut Vec<TransferNote>,
     out: &mut Vec<Placed>,
 ) {
-    let base = sanitize_component(&page.title).unwrap_or_else(|| "Untitled".to_string());
-    let mut stem = base.clone();
-    let mut n = 1;
-    while stem == FOLDER_PAGE || !siblings.insert(resolution_key(&stem)) {
-        n += 1;
-        stem = format!("{base}-{n}");
-    }
+    let base = title_file_stem(&page.title).unwrap_or_else(|| "Untitled".to_string());
+    let stem = own_name(base, siblings);
     let join = |name: &str| {
         if folder.is_empty() {
             name.to_string()
@@ -616,35 +634,69 @@ fn place_pages(
     }
 }
 
+/// Il nome di una nota fra quelle dello stesso import: chi ha già un omonimo
+/// prende un numero. Si decide prima di guardare il vault, così l'anteprima e
+/// l'import dicono lo stesso nome.
+pub(crate) fn own_name(base: String, taken: &mut std::collections::HashSet<String>) -> String {
+    let mut name = base.clone();
+    let mut n = 1;
+    while !taken.insert(resolution_key(&name)) {
+        n += 1;
+        name = format!("{base}-{n}");
+    }
+    name
+}
+
+/// L'import si è fermato al tetto delle note: le righe che restano non entrano.
+pub(crate) fn rows_left_out(source: &ImportSource) -> TransferNote {
+    notes::warning(
+        notes::LIMIT_ROWS,
+        vec![notes::count("limit", crate::common::MAX_DOCS_PER_IMPORT)],
+    )
+    .about(source.name.clone())
+}
+
 /// Il nome fisso della pagina di una cartella.
 const FOLDER_PAGE: &str = "_index";
 
-/// Il link con cui le pagine dell'import si chiamano: `[[Titolo]]` quando il
+/// Il link con cui le note dell'import si chiamano: `[[Titolo]]` quando il
 /// nome basta a trovarla, il path intero quando nel vault c'è un omonimo.
-fn page_links(
-    placed: &[Placed],
-    host: &dyn HostApi,
-) -> std::collections::HashMap<String, notion::PageRef> {
+pub(crate) fn import_links(placed: &[(&DocId, &str)], host: &dyn HostApi) -> Vec<String> {
     let mut docs: std::collections::HashSet<DocId> = host
         .list_documents(None)
         .map(|p| p.items.into_iter().collect())
         .unwrap_or_default();
-    docs.extend(placed.iter().map(|p| p.doc.clone()));
+    docs.extend(placed.iter().map(|(doc, _)| (*doc).clone()));
     let mut names: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
     for doc in &docs {
         *names.entry(resolution_key(doc.page_name())).or_default() += 1;
     }
     placed
         .iter()
-        .map(|p| {
-            let name = p.doc.page_name();
-            let link = if name == p.page.title && names.get(&resolution_key(name)) == Some(&1) {
+        .map(|(doc, title)| {
+            let name = doc.page_name();
+            if name == *title && names.get(&resolution_key(name)) == Some(&1) {
                 notion::wikilink(name, name)
             } else {
-                let path = p.doc.as_str();
-                let path = path.strip_suffix(".md").unwrap_or(path);
-                notion::wikilink(path, &p.page.title)
-            };
+                let path = doc.as_str();
+                notion::wikilink(path.strip_suffix(".md").unwrap_or(path), title)
+            }
+        })
+        .collect()
+}
+
+fn page_links(
+    placed: &[Placed],
+    host: &dyn HostApi,
+) -> std::collections::HashMap<String, notion::PageRef> {
+    let named: Vec<(&DocId, &str)> = placed
+        .iter()
+        .map(|p| (&p.doc, p.page.title.as_str()))
+        .collect();
+    placed
+        .iter()
+        .zip(import_links(&named, host))
+        .map(|(p, link)| {
             (
                 notion::plain_id(&p.page.id),
                 notion::PageRef {
@@ -659,29 +711,33 @@ fn page_links(
 /// Scrive le pagine dell'albero, ciascuna dopo i suoi allegati; nel rapporto
 /// la nota viene prima dei suoi file.
 fn write_pages(
-    root: NotionPage,
+    roots: Vec<NotionPage>,
     source: &ImportSource,
     request: &ImportRequest,
     host: &mut dyn HostApi,
+    properties: &mut PropertyReport,
     report: &mut ImportReport,
 ) -> Result<(), PluginError> {
-    if root.count() > crate::common::MAX_DOCS_PER_IMPORT {
-        return Err(bad_args(format!(
-            "Notion page tree exceeds {} pages",
-            crate::common::MAX_DOCS_PER_IMPORT
-        )));
+    if roots.iter().map(NotionPage::count).sum::<usize>() > crate::common::MAX_DOCS_PER_IMPORT {
+        return Err(bad(
+            errors::NOTION_TOO_MANY_PAGES,
+            vec![errors::limit(crate::common::MAX_DOCS_PER_IMPORT)],
+        ));
     }
     let mut placed = Vec::new();
-    place_pages(
-        root,
-        "",
-        &mut std::collections::HashSet::new(),
-        host,
-        request,
-        &source.name,
-        &mut report.log,
-        &mut placed,
-    );
+    let mut names = std::collections::HashSet::from([resolution_key(FOLDER_PAGE)]);
+    for root in roots {
+        place_pages(
+            root,
+            "",
+            &mut names,
+            host,
+            request,
+            &source.name,
+            &mut report.log,
+            &mut placed,
+        );
+    }
     let pages = page_links(&placed, host);
     let conventions = notion::Conventions::of(host);
     let mut taken = std::collections::HashSet::new();
@@ -697,11 +753,20 @@ fn write_pages(
             taken: &mut taken,
             report: ImportReport::new(request.mode),
         };
+        let mut log = Vec::new();
+        let mut front = String::new();
+        if let Some(props) = page.own_properties() {
+            let mut props = props.clone();
+            link_values(&mut props, &pages, &mut |url, name| {
+                downloads.place_property(url, name, &mut log)
+            })?;
+            front = front_matter_lines(&props, properties);
+        }
         let mut render = notion::Render {
             conventions: &conventions,
             pages: &pages,
             attachments: &mut downloads,
-            log: Vec::new(),
+            log,
             entry: entry.clone(),
         };
         let body = render.blocks(&page.blocks)?;
@@ -711,13 +776,16 @@ fn write_pages(
         report.log.extend(written.log);
         report.log.extend(log);
         let text = format!(
-            "---\ntitle: {}\nsource_id: {}\nsource_file: {}\nsource_payload_json: {}\nsource_blocks_json: {}\n---\n\n{}\n",
+            "---\ntitle: {}\nsource_id: {}\nsource_file: {}\nsource_payload_json: {}\nsource_blocks_json: {}\n{front}---\n\n{}",
             crate::common::yaml_scalar(&page.title),
             crate::common::yaml_scalar(&page.id),
             crate::common::yaml_scalar(&source.name),
             crate::common::yaml_scalar(&page.payload.to_string()),
             crate::common::yaml_scalar(&serde_json::Value::Array(page.blocks).to_string()),
-            body.trim_end()
+            match body.trim_end() {
+                "" => String::new(),
+                body => format!("{body}\n"),
+            }
         );
         write_doc(host, request, &doc, &text, outcome, &entry, report)?;
         report.documents[first..].rotate_right(1);
@@ -729,16 +797,16 @@ fn write_pages(
 /// cartella degli allegati del vault (`files.attachment-folder`, che con `./`
 /// segue la nota), con un link relativo. Gli URL firmati scadono in un'ora:
 /// quello che non si scarica resta un link all'URL, col perché nel rapporto.
-struct Downloads<'h> {
-    host: &'h mut dyn HostApi,
-    request: &'h ImportRequest,
-    note: DocId,
-    folder: String,
-    entry: String,
+pub(crate) struct Downloads<'h> {
+    pub(crate) host: &'h mut dyn HostApi,
+    pub(crate) request: &'h ImportRequest,
+    pub(crate) note: DocId,
+    pub(crate) folder: String,
+    pub(crate) entry: String,
     /// I file già promessi in questo import: l'anteprima non li scrive, e due
     /// allegati omonimi non devono prendersi lo stesso posto.
-    taken: &'h mut std::collections::HashSet<DocId>,
-    report: ImportReport,
+    pub(crate) taken: &'h mut std::collections::HashSet<DocId>,
+    pub(crate) report: ImportReport,
 }
 
 impl notion::Attachments for Downloads<'_> {
@@ -748,7 +816,44 @@ impl notion::Attachments for Downloads<'_> {
         name: &str,
         log: &mut Vec<TransferNote>,
     ) -> Result<Option<String>, PluginError> {
-        let name = sanitize_component(name).unwrap_or_else(|| "attachment".to_string());
+        let doc = self.place_file(url, name, log)?;
+        Ok(doc.map(|doc| relative_url(&self.note, &doc)))
+    }
+}
+
+impl Downloads<'_> {
+    /// Un file di una proprietà: `[[percorso]]`, la forma dei link che
+    /// l'indice segue anche nelle proprietà. Un nome che in un wikilink non
+    /// sta diventa un link Markdown.
+    pub(crate) fn place_property(
+        &mut self,
+        url: &str,
+        name: &str,
+        log: &mut Vec<TransferNote>,
+    ) -> Result<Option<String>, PluginError> {
+        let Some(doc) = self.place_file(url, name, log)? else {
+            return Ok(None);
+        };
+        Ok(Some(if doc.as_str().contains(['[', ']', '|', '#', '^']) {
+            format!(
+                "[{}]({})",
+                notion::escape(name),
+                relative_url(&self.note, &doc)
+            )
+        } else {
+            format!("[[{}]]", doc.as_str())
+        }))
+    }
+
+    fn place_file(
+        &mut self,
+        url: &str,
+        name: &str,
+        log: &mut Vec<TransferNote>,
+    ) -> Result<Option<DocId>, PluginError> {
+        let name = crate::common::sanitize_component(name)
+            .or_else(|| short_file_name(name))
+            .unwrap_or_else(|| "attachment".to_string());
         let (stem, ext) = match name.rsplit_once('.') {
             Some((stem, ext)) if !stem.is_empty() && !ext.is_empty() => {
                 (stem.to_string(), format!(".{ext}"))
@@ -817,7 +922,19 @@ impl notion::Attachments for Downloads<'_> {
         ) {
             return Ok(None);
         }
-        Ok(Some(relative_url(&self.note, &doc)))
+        Ok(Some(doc))
+    }
+}
+
+/// Il nome di un file che com'è non sta in un vault (una barra, troppo
+/// lungo), con la sua estensione.
+fn short_file_name(name: &str) -> Option<String> {
+    match name.rsplit_once('.') {
+        Some((stem, ext)) if (1..=10).contains(&ext.len()) && !ext.contains(['/', '\\', ' ']) => {
+            let stem: String = title_file_stem(stem)?.chars().take(60).collect();
+            crate::common::sanitize_component(&format!("{}.{ext}", stem.trim_end()))
+        }
+        _ => title_file_stem(name),
     }
 }
 
@@ -910,7 +1027,7 @@ fn relative_url(from: &DocId, to: &DocId) -> String {
     out
 }
 
-fn percent_encode_segment(segment: &str) -> String {
+pub(crate) fn percent_encode_segment(segment: &str) -> String {
     let mut out = String::new();
     for byte in segment.bytes() {
         match byte {
@@ -934,6 +1051,186 @@ fn notion_plain(value: &serde_json::Value) -> String {
         .unwrap_or_default()
 }
 
+/// Quanti blocchi si leggono in tutto per le righe di un database: oltre, le
+/// righe che restano entrano con le sole proprietà e il rapporto lo dice.
+const MAX_DATABASE_BLOCKS: usize = 100_000;
+/// Righe di fila senza risposta, oltre le quali il guasto è di tutto l'import:
+/// non è ancora stato scritto niente, e una fila di note vuote non serve.
+const MAX_ROW_FAILURES: usize = 5;
+
+/// Il contenuto delle righe di un database, una richiesta o più per riga.
+#[derive(Default)]
+struct RowContent {
+    blocks: usize,
+    failures: usize,
+    left_out: usize,
+}
+
+impl RowContent {
+    /// I blocchi della pagina di una riga; vuoti, col perché nel rapporto, se
+    /// non si leggono.
+    fn of(
+        &mut self,
+        net: &dyn HostNetwork,
+        token: &str,
+        row: &str,
+        title: &str,
+        log: &mut Vec<TransferNote>,
+    ) -> Result<Vec<serde_json::Value>, PluginError> {
+        if self.blocks >= MAX_DATABASE_BLOCKS {
+            self.left_out += 1;
+            return Ok(Vec::new());
+        }
+        let mut budget = 0usize;
+        let read = fetch_tree(net, token, row, 0, &mut budget, log);
+        self.blocks += budget;
+        match read {
+            Ok(blocks) => {
+                self.failures = 0;
+                Ok(blocks)
+            }
+            Err(e) if is_cancelled(&e) => Err(e),
+            Err(e) => {
+                self.failures += 1;
+                if self.failures >= MAX_ROW_FAILURES {
+                    return Err(e);
+                }
+                log.push(
+                    notes::warning(ROW_CONTENT_FAILED, vec![Arg::text("title", title)])
+                        .about(row.to_string()),
+                );
+                log.push(notes::failed(&e).about(row.to_string()));
+                Ok(Vec::new())
+            }
+        }
+    }
+}
+
+/// Notion dà con la riga le prime 25 voci di una relazione: le altre si
+/// chiedono una pagina alla volta.
+fn whole_relations(
+    net: &dyn HostNetwork,
+    token: &str,
+    row: &mut serde_json::Value,
+    title: &str,
+    log: &mut Vec<TransferNote>,
+) -> Result<(), PluginError> {
+    let Some(page) = row.get("id").and_then(|v| v.as_str()).map(str::to_string) else {
+        return Ok(());
+    };
+    let props = row.get_mut("properties").and_then(|p| p.as_object_mut());
+    for (name, prop) in props.into_iter().flatten() {
+        let cut = prop.get("has_more").and_then(|v| v.as_bool()) == Some(true);
+        let id = prop.get("id").and_then(|v| v.as_str()).map(str::to_string);
+        let (true, true, Some(id)) = (cut, prop.get("relation").is_some(), id) else {
+            continue;
+        };
+        match relation_items(net, token, &page, &id, log) {
+            Ok(items) => prop["relation"] = serde_json::Value::Array(items),
+            Err(e) if is_cancelled(&e) => return Err(e),
+            Err(e) => {
+                log.push(
+                    notes::warning(
+                        RELATION_CUT,
+                        vec![
+                            Arg::text("title", title),
+                            Arg::text("property", name.as_str()),
+                        ],
+                    )
+                    .about(page.clone()),
+                );
+                log.push(notes::failed(&e).about(page.clone()));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn relation_items(
+    net: &dyn HostNetwork,
+    token: &str,
+    page: &str,
+    property: &str,
+    log: &mut Vec<TransferNote>,
+) -> Result<Vec<serde_json::Value>, PluginError> {
+    let mut items = Vec::new();
+    let mut cursor: Option<String> = None;
+    loop {
+        // L'id di una proprietà arriva già scritto per un indirizzo.
+        let mut url =
+            format!("https://{NOTION_HOST}/v1/pages/{page}/properties/{property}?page_size=100");
+        if let Some(c) = &cursor {
+            url.push_str(&format!("&start_cursor={c}"));
+        }
+        let req = HttpRequest {
+            url: url.clone(),
+            method: HttpMethod::Get,
+            headers: notion_headers(token),
+            body: None,
+        };
+        let (_, v) = fetch_json(net, req, "notion", &url, log)?;
+        let results = v.get("results").and_then(|r| r.as_array());
+        items.extend(
+            results
+                .into_iter()
+                .flatten()
+                .filter_map(|item| item.get("relation").cloned()),
+        );
+        cursor = v
+            .get("next_cursor")
+            .and_then(|c| c.as_str())
+            .filter(|c| !c.is_empty())
+            .map(str::to_string);
+        if cursor.is_none() || items.len() >= crate::common::MAX_ENTRIES {
+            return Ok(items);
+        }
+    }
+}
+
+/// Le formule e i rollup di una riga, che restano valori.
+fn formulas_kept(
+    row: &serde_json::Value,
+    title: &str,
+    source: &ImportSource,
+    log: &mut Vec<TransferNote>,
+) {
+    let props = row.get("properties").and_then(|p| p.as_object());
+    for (name, prop) in props.into_iter().flatten() {
+        let key = match prop.get("type").and_then(|t| t.as_str()) {
+            Some("formula") => ROW_FORMULA_KEPT,
+            Some("rollup") => ROW_ROLLUP_KEPT,
+            _ => continue,
+        };
+        log.push(
+            notes::info(
+                key,
+                vec![
+                    Arg::text("title", title),
+                    Arg::text("property", name.as_str()),
+                ],
+            )
+            .about(source.name.clone()),
+        );
+    }
+}
+
+/// Ciò che le proprietà hanno da dire, una volta sola alla fine.
+fn say_properties(
+    properties: &PropertyReport,
+    shown: &str,
+    source: &ImportSource,
+    report: &mut ImportReport,
+) {
+    for info in properties.info(shown) {
+        let note = notes::note(NoteLevel::Info, info);
+        report.log.push(note.about(source.name.clone()));
+    }
+    for warning in properties.warnings(shown) {
+        let note = notes::note(NoteLevel::Warning, warning);
+        report.log.push(note.about(source.name.clone()));
+    }
+}
+
 impl NotionApiImport {
     #[allow(clippy::too_many_arguments)]
     fn import_database(
@@ -948,18 +1245,20 @@ impl NotionApiImport {
     ) -> Result<ImportReport, PluginError> {
         let db_title = db_val
             .get("title")
-            .and_then(|t| t.as_array())
-            .and_then(|a| a.first())
-            .and_then(|t| t.get("plain_text"))
-            .and_then(|t| t.as_str());
+            .map(notion_plain)
+            .filter(|title| !title.is_empty());
+        let db_title = db_title.as_deref();
         let db_note = match db_title {
             Some(title) => notes::info(DATABASE_FORMULAS, vec![Arg::text("title", title)]),
             None => notes::info(DATABASE_FORMULAS_UNTITLED, Vec::new()),
         };
         report.log.push(db_note.about(source.name.clone()));
         let mut properties = PropertyReport::default();
+        let mut rows: Vec<NotionPage> = Vec::new();
+        let mut content = RowContent::default();
+        let mut count = 0usize;
         let mut cursor: Option<String> = None;
-        loop {
+        'pages: loop {
             let url = format!("https://{NOTION_HOST}/v1/databases/{db_id}/query");
             let mut payload = serde_json::json!({"page_size": 100});
             if let Some(c) = &cursor {
@@ -977,67 +1276,35 @@ impl NotionApiImport {
                 .and_then(|r| r.as_array())
                 .cloned()
                 .unwrap_or_default();
-            for row in &results {
-                if report.documents.len() >= crate::common::MAX_DOCS_PER_IMPORT {
-                    break;
+            for mut row in results {
+                if count >= crate::common::MAX_DOCS_PER_IMPORT {
+                    report.log.push(rows_left_out(source));
+                    break 'pages;
                 }
-                let row_id = row.get("id").and_then(|v| v.as_str()).unwrap_or("?");
+                let row_id = row
+                    .get("id")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("?")
+                    .to_string();
                 let title = row
                     .get("properties")
                     .and_then(|p| {
-                        p.as_object()?.values().find_map(|prop| {
-                            prop.get("title")?
-                                .as_array()?
-                                .first()?
-                                .get("plain_text")?
-                                .as_str()
-                                .map(str::to_string)
-                        })
+                        p.as_object()?
+                            .values()
+                            .find_map(|prop| prop.get("title").map(notion_plain))
                     })
+                    .filter(|title| !title.trim().is_empty())
                     .unwrap_or_else(|| row_id.chars().take(8).collect());
-                let stem = sanitize_component(&title).unwrap_or_else(|| "row".to_string());
-                let wanted = request.destination(&format!("{stem}.md"));
-                let (doc, outcome) =
-                    resolve_destination(host, request, wanted, &source.name, &mut report.log);
-                let mut fm = format!(
-                    "---\ntitle: {}\nsource_id: {}\nsource_file: {}\nsource_payload_json: {}\n",
-                    crate::common::yaml_scalar(&title),
-                    crate::common::yaml_scalar(row_id),
-                    crate::common::yaml_scalar(&source.name),
-                    crate::common::yaml_scalar(&row.to_string()),
-                );
-                if let Some(props) = row.get("properties").and_then(|p| p.as_object()) {
-                    for (k, prop) in props {
-                        let typ = prop.get("type").and_then(|t| t.as_str()).unwrap_or("?");
-                        if matches!(typ, "formula" | "rollup") {
-                            let key = if typ == "formula" {
-                                ROW_FORMULA_KEPT
-                            } else {
-                                ROW_ROLLUP_KEPT
-                            };
-                            report.log.push(
-                                notes::info(
-                                    key,
-                                    vec![
-                                        Arg::text("title", title.as_str()),
-                                        Arg::text("property", k.as_str()),
-                                    ],
-                                )
-                                .about(source.name.clone()),
-                            );
-                        }
-                    }
-                    fm.push_str(&front_matter_lines(props, &mut properties));
+                formulas_kept(&row, &title, source, &mut report.log);
+                whole_relations(host, token, &mut row, &title, &mut report.log)?;
+                let blocks = content.of(host, token, &row_id, &title, &mut report.log)?;
+                let page = NotionPage::new(row_id, title, row, blocks);
+                if count + page.count() > crate::common::MAX_DOCS_PER_IMPORT {
+                    report.log.push(rows_left_out(source));
+                    break 'pages;
                 }
-                fm.push_str("---\n\n");
-                if let Err(e) = write_doc(host, request, &doc, &fm, outcome, &source.name, report) {
-                    if is_cancelled(&e) {
-                        return Err(e);
-                    }
-                    report
-                        .log
-                        .push(notes::failed(&e).about(source.name.clone()));
-                }
+                count += page.count();
+                rows.push(page);
             }
             cursor = v
                 .get("next_cursor")
@@ -1047,231 +1314,21 @@ impl NotionApiImport {
                 break;
             }
         }
-        let shown = db_title.unwrap_or("Database");
-        for info in properties.info(shown) {
-            let note = notes::note(NoteLevel::Info, info);
-            report.log.push(note.about(source.name.clone()));
+        if content.left_out > 0 {
+            report.log.push(
+                notes::warning(
+                    ROWS_WITHOUT_CONTENT,
+                    vec![
+                        notes::count("limit", MAX_DATABASE_BLOCKS),
+                        notes::count("count", content.left_out),
+                    ],
+                )
+                .about(source.name.clone()),
+            );
         }
-        for warning in properties.warnings(shown) {
-            let note = notes::note(NoteLevel::Warning, warning);
-            report.log.push(note.about(source.name.clone()));
-        }
+        write_pages(rows, source, request, host, &mut properties, report)?;
+        say_properties(&properties, db_title.unwrap_or("Database"), source, report);
         Ok(std::mem::replace(report, ImportReport::new(request.mode)))
-    }
-}
-
-// --- Airtable ---------------------------------------------------------------
-
-pub struct AirtableApiImport {
-    secrets: std::sync::Arc<dyn ConnectorSecrets>,
-}
-
-impl Default for AirtableApiImport {
-    fn default() -> Self {
-        Self {
-            secrets: std::sync::Arc::new(NoSecrets),
-        }
-    }
-}
-
-impl AirtableApiImport {
-    pub fn boxed() -> Box<dyn ImportProvider> {
-        Box::new(AirtableApiImport::default())
-    }
-
-    /// The connector reading the tokens saved on this machine.
-    pub fn with_secrets(secrets: std::sync::Arc<dyn ConnectorSecrets>) -> Box<dyn ImportProvider> {
-        Box::new(AirtableApiImport { secrets })
-    }
-
-    fn base_and_table(request: &ImportRequest) -> Result<(String, Vec<String>), PluginError> {
-        let base = request
-            .options
-            .get("base_id")
-            .and_then(|v| v.as_str())
-            .filter(|s| !s.is_empty())
-            .map(str::to_string)
-            .ok_or_else(|| bad_args("airtable: set `options.base_id`"))?;
-        let tables = request
-            .options
-            .get("tables")
-            .and_then(|v| v.as_array())
-            .map(|a| {
-                a.iter()
-                    .filter_map(|t| t.as_str())
-                    .map(str::to_string)
-                    .collect::<Vec<_>>()
-            })
-            .filter(|t| !t.is_empty())
-            .unwrap_or_default();
-        Ok((base, tables))
-    }
-}
-
-impl ImportProvider for AirtableApiImport {
-    fn can_handle(&self, source: &ImportSource) -> bool {
-        source.name.starts_with("airtable://")
-    }
-
-    fn import(
-        &mut self,
-        source: &ImportSource,
-        request: &ImportRequest,
-        host: &mut dyn HostApi,
-    ) -> Result<ImportReport, PluginError> {
-        let token = auth_token(request, AIRTABLE, self.secrets.as_ref())?;
-        let (base, tables) = Self::base_and_table(request)?;
-        let mut report = ImportReport::new(request.mode);
-        // Table list (when `tables` is empty, enumerate — schema call).
-        let wanted_tables: Vec<String> = if tables.is_empty() {
-            let url = format!("https://{AIRTABLE_HOST}/v0/meta/bases/{base}/tables");
-            let req = HttpRequest {
-                url: url.clone(),
-                method: HttpMethod::Get,
-                headers: vec![fub_abi::net::HttpHeader::new(
-                    "Authorization",
-                    format!("Bearer {token}"),
-                )],
-                body: None,
-            };
-            let (_, v) = fetch_json(host, req, "airtable", &url, &mut report.log)?;
-            v.get("tables")
-                .and_then(|t| t.as_array())
-                .map(|a| {
-                    a.iter()
-                        .filter_map(|t| t.get("name").and_then(|n| n.as_str()).map(str::to_string))
-                        .collect()
-                })
-                .unwrap_or_default()
-        } else {
-            tables
-        };
-        if wanted_tables.is_empty() {
-            return Err(bad_args("airtable: no tables selected or listed"));
-        }
-        report
-            .log
-            .push(notes::info(AIRTABLE_FORMULAS_KEPT, Vec::new()).about(source.name.clone()));
-        for table in &wanted_tables {
-            let mut offset: Option<String> = None;
-            loop {
-                let mut url = format!("https://{AIRTABLE_HOST}/v0/{base}/{table}?pageSize=100");
-                if let Some(o) = &offset {
-                    url.push_str(&format!("&offset={o}"));
-                }
-                let req = HttpRequest {
-                    url: url.clone(),
-                    method: HttpMethod::Get,
-                    headers: vec![fub_abi::net::HttpHeader::new(
-                        "Authorization",
-                        format!("Bearer {token}"),
-                    )],
-                    body: None,
-                };
-                let (_, v) = match fetch_json(host, req, "airtable", &url, &mut report.log) {
-                    Ok(v) => v,
-                    Err(e) if is_cancelled(&e) => return Err(e),
-                    Err(e) => {
-                        report.log.push(
-                            notes::warning(
-                                AIRTABLE_TABLE_FAILED,
-                                vec![Arg::text("table", table.as_str()), notes::reason(&e)],
-                            )
-                            .about(source.name.clone()),
-                        );
-                        break;
-                    }
-                };
-                let records = v
-                    .get("records")
-                    .and_then(|r| r.as_array())
-                    .cloned()
-                    .unwrap_or_default();
-                for rec in &records {
-                    if report.documents.len() >= crate::common::MAX_DOCS_PER_IMPORT {
-                        break;
-                    }
-                    let rec_id = rec.get("id").and_then(|v| v.as_str()).unwrap_or("?");
-                    let fields = rec.get("fields");
-                    let title = fields
-                        .and_then(|f| {
-                            f.get("Name")
-                                .or_else(|| f.get("name"))
-                                .or_else(|| f.get("Title"))
-                        })
-                        .and_then(|v| v.as_str())
-                        .map(str::to_string)
-                        .unwrap_or_else(|| rec_id.chars().take(8).collect());
-                    let stem = sanitize_component(&title).unwrap_or_else(|| "record".to_string());
-                    let tstem = sanitize_component(table).unwrap_or_else(|| "table".to_string());
-                    let wanted = request.destination(&format!("{tstem}-{stem}.md"));
-                    let (doc, outcome) =
-                        resolve_destination(host, request, wanted, &source.name, &mut report.log);
-                    let mut fm = format!(
-                        "---\ntitle: {}\nsource_id: {}\ntable: {}\nsource_file: {}\nsource_payload_json: {}\n",
-                        crate::common::yaml_scalar(&title),
-                        crate::common::yaml_scalar(rec_id),
-                        crate::common::yaml_scalar(table),
-                        crate::common::yaml_scalar(&source.name),
-                        crate::common::yaml_scalar(&rec.to_string()),
-                    );
-                    if let Some(fields) = fields.and_then(|f| f.as_object()) {
-                        for (k, val) in fields {
-                            if val.is_array()
-                                && val
-                                    .as_array()
-                                    .is_some_and(|a| a.iter().all(|x| x.as_str().is_some()))
-                            {
-                                // Linked records: keep as wikilinks by id.
-                                let links = val
-                                    .as_array()
-                                    .unwrap()
-                                    .iter()
-                                    .filter_map(|x| x.as_str())
-                                    .map(|id| format!("[[{id}]]"))
-                                    .collect::<Vec<_>>()
-                                    .join(", ");
-                                fm.push_str(&format!(
-                                    "{}: {}\n",
-                                    crate::common::yaml_scalar(k),
-                                    crate::common::yaml_scalar(&links)
-                                ));
-                            } else if val.is_string() {
-                                fm.push_str(&format!(
-                                    "{}: {}\n",
-                                    crate::common::yaml_scalar(k),
-                                    crate::common::yaml_scalar(val.as_str().unwrap_or(""))
-                                ));
-                            } else if val.is_number() || val.is_boolean() {
-                                fm.push_str(&format!("{}: {val}\n", crate::common::yaml_scalar(k)));
-                            } else {
-                                fm.push_str(&format!(
-                                    "{}: {}\n",
-                                    crate::common::yaml_scalar(k),
-                                    crate::common::yaml_scalar(&val.to_string())
-                                ));
-                            }
-                        }
-                    }
-                    fm.push_str("---\n\n");
-                    if let Err(e) =
-                        write_doc(host, request, &doc, &fm, outcome, &source.name, &mut report)
-                    {
-                        if is_cancelled(&e) {
-                            return Err(e);
-                        }
-                        report
-                            .log
-                            .push(notes::failed(&e).about(source.name.clone()));
-                    }
-                }
-                offset = v.get("offset").and_then(|o| o.as_str()).map(str::to_string);
-                if offset.is_none() {
-                    break;
-                }
-            }
-        }
-        Ok(report)
     }
 }
 

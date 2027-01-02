@@ -28,9 +28,11 @@ use vectorcraft_doc::{Document, LayerColor, Node, NodeKind, WidthProfile};
 use vectorcraft_geom::Affine;
 
 use crate::campioni::{self, CampioniDelFile};
+use crate::livelli_vuoti;
 use crate::mappa::{Elemento, Mappa};
 use crate::perdite::{self, Perdite};
 use crate::ricetta;
+use crate::trasformazioni_css::Fogli;
 
 /// Il prefisso degli id sintetici della copia per l'import.
 pub const PREFISSO_SINTETICO: &str = "fubtmp-";
@@ -134,11 +136,11 @@ pub(crate) fn importa(testo: &str, revisione: u64) -> Result<Copia, ErroreApertu
         .and_then(|at| attributi(testo, at))
         .map_or(Affine::IDENTITY, |(_, a)| matrice_della_radice(&a));
     let mut elementi = elementi(testo, &scena.items, base);
-    let (campioni_del_file, usi) = campioni::leggi(testo, &scena.items);
+    let (mut campioni_del_file, usi) = campioni::leggi(testo, &scena.items);
     let (copia_testo, _, profili) = copia_per_l_import(testo, &mut elementi, &scena.items);
     let senza_carta = elementi.iter().any(|e| e.motivo == Some(CARTA_FUORI));
 
-    let documento = if elementi.is_empty() && scena.items.len() <= 1 {
+    let mut documento = if elementi.is_empty() && scena.items.len() <= 1 {
         // Niente da importare: una scena troncata o vuota.
         Document::new(0.0, 0.0)
     } else {
@@ -160,17 +162,17 @@ pub(crate) fn importa(testo: &str, revisione: u64) -> Result<Copia, ErroreApertu
             Err(panico) => return Err(ErroreApertura::Panico(panico)),
         }
     };
-    let mut documento = documento;
-    let simboli = crate::simboli::leggi(&scena.items, &mut documento);
+    let mut simboli = crate::simboli::leggi(&scena.items, base, &mut documento);
     let legate = crate::simboli::istanze_legate(&scena.items, &simboli, &documento);
+    simboli.segna_usati_da_altri(&scena.items, &legate);
     for e in elementi.iter_mut().filter(|e| legate.contains(&e.percorso)) {
         e.motivo = None;
     }
     let tavole = crate::tavole::leggi(testo, &scena.items, base, &mut documento);
     gruppi_di_fub(&elementi, &mut documento);
-    livelli_vuoti(&elementi, &mut documento);
+    livelli_vuoti::aggiungi(&elementi, &mut documento);
     if senza_carta {
-        cima_vuota_via(&elementi, &mut documento);
+        livelli_vuoti::cima_via(&elementi, &mut documento);
     }
     // Le ricette dopo l'import, prima della mappa: gli elementi dentro un
     // oggetto rifatto restano fuori dalla mappa.
@@ -178,6 +180,7 @@ pub(crate) fn importa(testo: &str, revisione: u64) -> Result<Copia, ErroreApertu
         testo,
         &scena.items,
         &mut elementi,
+        base,
         &mut documento,
         &mut perdite,
     );
@@ -192,17 +195,23 @@ pub(crate) fn importa(testo: &str, revisione: u64) -> Result<Copia, ErroreApertu
         modificabile = false;
     }
     let mut mappa = Mappa::nuova(elementi, &mut documento);
-    profili_nel_motore(&mappa, &profili, &mut documento);
+    crate::profilo::motore::sui_contorni(&mappa, &profili, &mut documento);
     spazi_fra_le_righe(&mappa, &mut documento);
     testi_in_area(&mappa, &mut documento);
     testi_verticali(&mappa, &mut documento);
     angoli_dei_riquadri(&mappa, &mut documento);
     crate::ricetta::nomi_di_ruolo(&ricette, &mut documento);
+    mappa.ricette = ricette;
+    mappa.leggi_il_resto(testo, &scena.items, &mut documento);
     mappa.lega_le_facce(&documento);
     mappa.lega_i_ritagli(&documento);
-    mappa.ricette = ricette;
-    campioni::nel_motore(&campioni_del_file, &usi, &mappa, &mut documento);
+    mappa.lega_i_pezzi(&documento, base);
+    campioni_del_file.coperti =
+        campioni::nel_motore(&campioni_del_file, &usi, &mappa, &mut documento);
     let guide = crate::guide::leggi(testo, &scena.items, base, &mappa, &tavole, &mut documento);
+    // Le quote scrivono la misura della scena, dove 96 unità sono un pollice.
+    documento.dimension_px =
+        Some(crate::gesti::forme::scala(base)).filter(|k| k.is_finite() && *k > 0.0);
     perdite::classifica(&mut perdite, testo, &scena.items, &mappa);
     Ok(Copia {
         revisione,
@@ -335,62 +344,6 @@ impl Sciogli<'_> {
     }
 }
 
-/// I livelli di Fub che l'import non porta nel motore diventano livelli
-/// vuoti del motore con il loro nome, perché ci si possa disegnare: il
-/// lettore SVG del motore toglie i gruppi senza figli, e un disegno nuovo
-/// comincia proprio con un livello vuoto. Solo i livelli sotto la radice;
-/// ognuno va sotto il livello del motore del primo livello di Fub che lo
-/// segue, se c'è, altrimenti in cima. Uno nascosto resta nascosto; quelli
-/// bloccati li blocca [`Mappa::nuova`].
-fn livelli_vuoti(elementi: &[Elemento], doc: &mut Document) {
-    let mut livelli: Vec<&Elemento> = elementi
-        .iter()
-        .filter(|e| e.ruolo == Role::Layer && e.genitore.is_none() && e.motivo.is_none())
-        .collect();
-    livelli.sort_by(|a, b| a.percorso.cmp(&b.percorso));
-    let mut nomi: HashSet<String> = HashSet::new();
-    doc.walk(|n| {
-        if let Some(nome) = &n.name {
-            nomi.insert(nome.clone());
-        }
-    });
-    for (i, e) in livelli.iter().enumerate() {
-        if nomi.contains(&e.nome) {
-            continue;
-        }
-        let sopra = livelli[i + 1..].iter().find_map(|s| {
-            doc.layers
-                .iter()
-                .position(|l| l.name.as_deref() == Some(s.nome.as_str()))
-        });
-        let mut livello = Node::layer(doc.alloc_id(), &e.nome, LayerColor::Preset(0));
-        livello.visible = !e.nascosto;
-        let livello = Arc::new(livello);
-        match sopra {
-            Some(j) => doc.layers.insert(j, livello),
-            None => doc.layers.push(livello),
-        }
-        nomi.insert(e.nome.clone());
-    }
-}
-
-/// Senza la carta, un disegno di soli livelli vuoti (un disegno nuovo) non
-/// ha niente da importare, e l'import fa un livello vuoto suo che starebbe
-/// per la radice accanto ai livelli di Fub di [`livelli_vuoti`]: si toglie,
-/// così il primo oggetto disegnato va nel livello di Fub e la cima del
-/// motore è quella del file. Si toglie solo un livello vuoto che non viene
-/// da un elemento di Fub, e solo se resta almeno un livello.
-fn cima_vuota_via(elementi: &[Elemento], doc: &mut Document) {
-    let di_fub: HashSet<&str> = elementi.iter().map(|e| e.nome.as_str()).collect();
-    let estraneo = |l: &Arc<Node>| {
-        l.children().is_some_and(|c| c.is_empty())
-            && !l.name.as_deref().is_some_and(|n| di_fub.contains(n))
-    };
-    if doc.layers.iter().any(|l| !estraneo(l)) {
-        doc.layers.retain(|l| !estraneo(l));
-    }
-}
-
 fn motivo_sola_lettura(r: ReadOnly) -> &'static str {
     match r {
         ReadOnly::Doctype => "c'è un DOCTYPE",
@@ -416,8 +369,10 @@ fn elementi(testo: &str, items: &[Item], base: Affine) -> Vec<Elemento> {
         in_risorsa: bool,
         indice: Option<usize>,
         evenodd: bool,
+        velati: [bool; 2],
     }
     let mut visti: HashMap<Vec<usize>, Visto> = HashMap::new();
+    let fogli = Fogli::di(&crate::resto::fogli(testo));
     for item in items {
         let Item::Element(e) = item else { continue };
         let genitore = e
@@ -425,22 +380,19 @@ fn elementi(testo: &str, items: &[Item], base: Affine) -> Vec<Elemento> {
             .split_last()
             .map(|(_, g)| g.to_vec())
             .unwrap_or_default();
-        let (ctm_genitore, risorsa_genitore, indice_genitore, evenodd_genitore) =
+        let (ctm_genitore, risorsa_genitore, indice_genitore, evenodd_genitore, velati) =
             match visti.get(&genitore) {
-                Some(v) => (v.ctm, v.in_risorsa, v.indice, v.evenodd),
-                None => (Some(base), false, None, false),
+                Some(v) => (v.ctm, v.in_risorsa, v.indice, v.evenodd, v.velati),
+                None => (Some(base), false, None, false, [false; 2]),
             };
         let attr = attributi(testo, e.span.bytes[0])
             .map(|(_, a)| a)
             .unwrap_or_default();
         let evenodd =
             valore(&attr, "fill-rule").map_or(evenodd_genitore, |r| r.trim() == "evenodd");
-        let propria = match valore(&attr, "transform") {
-            Some(t) => leggi_trasformazione(t),
-            None => Some(Affine::IDENTITY),
-        };
-        let stile_con_transform = valore(&attr, "style").is_some_and(|s| s.contains("transform"));
-        let propria = if stile_con_transform { None } else { propria };
+        let opacita = ["fill-opacity", "stroke-opacity"].map(|k| valore(&attr, k));
+        let velati = crate::mappa::velati(opacita, velati);
+        let propria = fogli.propria(e.tag, &attr);
         let ctm = match (ctm_genitore, propria) {
             (Some(g), Some(p)) => Some(g * p),
             _ => None,
@@ -475,14 +427,14 @@ fn elementi(testo: &str, items: &[Item], base: Affine) -> Vec<Elemento> {
                 motivo,
                 testo: (e.tag == "text").then(|| info_testo(testo, e)),
                 clip_path: valore(&attr, "clip-path").is_some(),
-                ritaglio: valore(&attr, "clip-path").and_then(|v| {
-                    let v = v.trim();
-                    let id = v.strip_prefix("url(#")?.strip_suffix(')')?;
-                    (!id.is_empty()).then(|| id.to_string())
-                }),
+                ritaglio: valore(&attr, "clip-path").and_then(crate::mappa::id_di_url),
                 privato: valore(&attr, "fub:role") == Some("private"),
                 ritaglia: false,
                 evenodd,
+                velati,
+                pittura: crate::mappa::Pittura::di(e.tag, &attr),
+                scritti: crate::mappa::scritti(e.role, &attr),
+                misure: crate::forma_letta::misure(e.role, &attr),
             });
         }
         // La forma di un `clipPath` privato: la scena non scende in una
@@ -491,7 +443,9 @@ fn elementi(testo: &str, items: &[Item], base: Affine) -> Vec<Elemento> {
         if let (Some(k), "clipPath", true) =
             (indice, e.tag, valore(&attr, "fub:role") == Some("private"))
         {
-            if let Some((tag, ruolo, inizio)) = forma_del_ritaglio(testo, e.span.bytes) {
+            if let Some((tag, ruolo, inizio)) =
+                crate::forma_letta::forma_del_ritaglio(testo, e.span.bytes)
+            {
                 let a = attributi(testo, inizio).map(|(_, a)| a).unwrap_or_default();
                 let mut percorso = e.path.clone();
                 percorso.push(0);
@@ -503,10 +457,7 @@ fn elementi(testo: &str, items: &[Item], base: Affine) -> Vec<Elemento> {
                     nome: String::new(),
                     livello: None,
                     genitore: Some(k),
-                    propria: match valore(&a, "transform") {
-                        Some(t) => leggi_trasformazione(t),
-                        None => Some(Affine::IDENTITY),
-                    },
+                    propria: fogli.propria(tag, &a),
                     ctm_genitore: None,
                     bloccato: false,
                     nascosto: false,
@@ -519,6 +470,10 @@ fn elementi(testo: &str, items: &[Item], base: Affine) -> Vec<Elemento> {
                     privato: false,
                     ritaglia: false,
                     evenodd: false,
+                    velati: [false; 2],
+                    pittura: Default::default(),
+                    scritti: Vec::new(),
+                    misure: None,
                 });
             }
         }
@@ -529,34 +484,11 @@ fn elementi(testo: &str, items: &[Item], base: Affine) -> Vec<Elemento> {
                 in_risorsa,
                 indice: indice.or(indice_genitore),
                 evenodd,
+                velati,
             },
         );
     }
     fuori
-}
-
-/// La prima forma dentro il `clipPath` che occupa `span` nel testo: il tag,
-/// il ruolo e dove comincia. `None` se il primo figlio non è una forma (un
-/// commento, un testo, un `use`) o se il `clipPath` è vuoto.
-fn forma_del_ritaglio(testo: &str, span: [usize; 2]) -> Option<(&'static str, Role, usize)> {
-    let b = testo.as_bytes();
-    let (dopo_il_nome, _) = attributi(testo, span[0])?;
-    let fine = dopo_il_nome + testo.get(dopo_il_nome..span[1])?.find('>')?;
-    if b.get(fine.checked_sub(1)?) == Some(&b'/') {
-        return None;
-    }
-    let inizio = fine + 1 + testo.get(fine + 1..span[1])?.find('<')?;
-    let (nome, _) = attributi(testo, inizio)?;
-    let (tag, ruolo) = match testo.get(inizio + 1..nome)? {
-        "path" => ("path", Role::Path),
-        "rect" => ("rect", Role::Rect),
-        "ellipse" => ("ellipse", Role::Ellipse),
-        "circle" => ("circle", Role::Circle),
-        "polygon" => ("polygon", Role::Polygon),
-        "polyline" => ("polyline", Role::Polyline),
-        _ => return None,
-    };
-    Some((tag, ruolo, inizio))
 }
 
 /// Come il file scrive un paragrafo vuoto di un testo in area: uno spazio
@@ -844,7 +776,6 @@ fn info_testo(testo: &str, e: &fub_scene::ElementItem) -> crate::mappa::InfoTest
     let righe = e.lines.clone().unwrap_or_default();
     let corpo = testo.get(e.span.bytes[0]..e.span.bytes[1]).unwrap_or("");
     let mut attributi_delle_righe = std::collections::BTreeSet::new();
-    let mut tspan = 0usize;
     let mut unioni = Vec::new();
     let mut scarti = Vec::new();
     let mut da = 0;
@@ -854,7 +785,6 @@ fn info_testo(testo: &str, e: &fub_scene::ElementItem) -> crate::mappa::InfoTest
         if !corpo[da..].starts_with(|c: char| c.is_ascii_whitespace() || c == '>' || c == '/') {
             continue;
         }
-        tspan += 1;
         let mut unione = None;
         let mut scarto = None;
         for a in attributi(corpo, inizio).map(|(_, a)| a).unwrap_or_default() {
@@ -881,10 +811,11 @@ fn info_testo(testo: &str, e: &fub_scene::ElementItem) -> crate::mappa::InfoTest
         .unwrap_or_default();
     crate::mappa::InfoTesto {
         di_punto: e.wrap.is_none() && e.text_path.is_none() && e.along.is_none(),
-        pezzi: tspan > righe.len(),
+        pezzi: unioni.len() > righe.len(),
         righe,
         attributi_delle_righe,
         attributi: propri,
+        dentro: crate::mappa::dentro_un_testo(corpo),
         wrap: e.wrap,
         tracciato: e.text_path.clone().filter(|_| e.along.is_none()),
         unioni,
@@ -997,9 +928,9 @@ fn copia_per_l_import(
 /// Una linea a spessore variabile del file (`fub:shape="width"`) per il motore: la linea centrale
 /// in `d`, il colore del riempimento come contorno largo quanto il suo punto più largo, con gli
 /// estremi e gli angoli del formato. Il profilo va sul contorno dopo l'import
-/// ([`profili_nel_motore`]). Una linea con un colore che non è scritto sull'elemento (ereditato o in
-/// `style`), che non è un colore pieno, o con un contorno suo resta l'area piena che il motore
-/// legge.
+/// ([`crate::profilo::motore::sui_contorni`]). Una linea con un colore che non è scritto
+/// sull'elemento (ereditato o in `style`), che non è un colore pieno, o con un contorno suo che si
+/// vede resta l'area piena che il motore legge.
 fn linea_variabile(
     v: &fub_scene::varwidth::VarWidth,
     attr: &[Attributo],
@@ -1030,6 +961,20 @@ fn linea_variabile(
     }
     modifiche.push((d.valore_da, d.valore_a, v.spine.clone()));
     modifiche.push((fill.valore_da, fill.valore_a, "none".to_string()));
+    // Il contorno che non si vede lascia il posto a quello della linea.
+    const CONTORNO: [&str; 8] = [
+        "stroke",
+        "stroke-width",
+        "stroke-linecap",
+        "stroke-linejoin",
+        "stroke-miterlimit",
+        "stroke-dasharray",
+        "stroke-dashoffset",
+        "stroke-opacity",
+    ];
+    for a in attr.iter().filter(|a| CONTORNO.contains(&a.nome.as_str())) {
+        modifiche.push((a.da, a.a, String::new()));
+    }
     if let Some(o) = attr.iter().find(|a| a.nome == "fill-opacity") {
         modifiche.push((o.da, o.a, String::new()));
         let valore = o.valore.clone();
@@ -1043,33 +988,11 @@ fn linea_variabile(
         dopo_il_nome,
         dopo_il_nome,
         format!(
-            " stroke=\"{}\" stroke-width=\"{peso}\" stroke-linecap=\"{cap}\" stroke-linejoin=\"{join}\"",
+            " stroke=\"{}\" stroke-width=\"{peso}\" stroke-linecap=\"{cap}\" stroke-linejoin=\"{join}\" stroke-dasharray=\"none\"",
             fub_abi::html::escape(&colore)
         ),
     ));
     Some(profilo)
-}
-
-/// Il profilo di ogni linea a spessore variabile del file sul contorno del suo oggetto del motore.
-fn profili_nel_motore(mappa: &Mappa, profili: &[(String, WidthProfile)], doc: &mut Document) {
-    for (nome, profilo) in profili {
-        let Some(nodo) = mappa
-            .elementi()
-            .iter()
-            .find(|e| &e.nome == nome)
-            .and_then(|e| e.nodo)
-        else {
-            continue;
-        };
-        let Some(n) = doc.node_mut(nodo) else {
-            continue;
-        };
-        for item in &mut n.appearance.items {
-            if let vectorcraft_doc::AppearanceItem::Stroke(s) = item {
-                s.profile = Some(profilo.clone());
-            }
-        }
-    }
 }
 
 /// Le carte da lasciare fuori dalla copia per l'import: se fra i figli
@@ -1204,7 +1127,7 @@ pub(crate) fn valore<'a>(attr: &'a [Attributo], nome: &str) -> Option<&'a str> {
 }
 
 /// Le entità XML sciolte (le cinque predefinite e i riferimenti numerici).
-fn sciogli(s: &str) -> String {
+pub(crate) fn sciogli(s: &str) -> String {
     if !s.contains('&') {
         return s.to_string();
     }
@@ -1399,7 +1322,7 @@ pub(crate) fn leggi_trasformazione(s: &str) -> Option<Affine> {
         }
         let aperta = rest.find('(')?;
         let nome = rest[..aperta].trim();
-        let chiusa = rest.find(')')?;
+        let chiusa = aperta + rest[aperta..].find(')')?;
         let args = numeri(&rest[aperta + 1..chiusa]);
         if args.is_empty() && !rest[aperta + 1..chiusa].trim().is_empty() {
             return None;
@@ -1458,6 +1381,7 @@ mod tests {
         ));
         assert_eq!(leggi_trasformazione("translate(a)"), None);
         assert_eq!(leggi_trasformazione("wobble(1)"), None);
+        assert_eq!(leggi_trasformazione("a)b(1"), None);
         assert_eq!(leggi_trasformazione(""), Some(Affine::IDENTITY));
         assert_eq!(numeri("1e2-3.5.5"), vec![100.0, -3.5, 0.5]);
     }

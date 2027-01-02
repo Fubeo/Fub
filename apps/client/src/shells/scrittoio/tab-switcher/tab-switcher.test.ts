@@ -128,6 +128,25 @@ describe("tab-switcher (T16)", () => {
     expect(world.aside).toEqual(["Due.md"]);
   });
 
+  it("il secondo colpo sopra chi l'ha aperta la chiude e fa il suo doppio clic", () => {
+    const over = document.createElement("span");
+    document.body.append(over);
+    over.getBoundingClientRect = () => new DOMRect(10, 10, 100, 20);
+    const run = vi.fn();
+    const hit = (clientX: number, detail: number): void => {
+      document.querySelector(".sw-card")!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, clientX, clientY: 15, detail }));
+    };
+    openTabSwitcher({ second: { over, run } });
+    hit(20, 1);
+    hit(300, 2);
+    expect(isTabSwitcherOpen()).toBe(true);
+    expect(run).not.toHaveBeenCalled();
+    hit(20, 2);
+    expect(isTabSwitcherOpen()).toBe(false);
+    expect(run).toHaveBeenCalledOnce();
+    over.remove();
+  });
+
   it("la riga scelta la dice chi ha il fuoco: il campo, o l'elenco tenendo giù Ctrl", () => {
     openTabSwitcher();
     const field = document.querySelector<HTMLElement>(".sw-q")!;

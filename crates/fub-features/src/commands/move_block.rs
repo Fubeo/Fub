@@ -24,17 +24,24 @@
 //! Un id (`^abc`) resta col blocco, e un titolo resta il titolo: i riferimenti
 //! che li nominano nella nota di partenza (`[[Nota#^abc]]`, `[[#^abc]]`,
 //! `[[Nota#Titolo]]`) si riscrivono verso la nota d'arrivo, nello stesso piano.
-//! Si riscrive soltanto la pagina del link wiki, alias e frammento restano
-//! com'erano; un link Markdown (`[testo](Nota.md#^abc)`) resta com'è e lo dice
-//! la documentazione. Chi linka lo dice l'indice (i backlink della nota di
+//! Si riscrive soltanto la pagina, anche di un link Markdown
+//! (`[testo](Nota.md#^abc)`): alias e frammento restano com'erano. Chi linka lo dice l'indice (i backlink della nota di
 //! partenza), e che il link porti davvero lì lo dice la risoluzione del vault.
 
 use super::*;
+use crate::carried::{
+    boards::relinked, carried_links, read, references::left_behind, request_of, retarget, Arrival,
+    Names, Read,
+};
+use crate::footnotes::{Carried, Taken};
+use crate::source_lines::{
+    block_at, block_lines, closed_with, closer_of, code_indent, content_start, holds_caret,
+    id_owner, is_lone_id, line_range, removal, still_there, with_own_id,
+};
 
 use fub_abi::command::{AppliedPlan, Choice, Reversal, WritePlan, WriteStep};
 use fub_abi::format::LinkInsert;
-use fub_abi::model::{canonical_anchor, heading_slug, Heading, LinkTarget};
-use fub_abi::traits::{Page, ResolvedRef};
+use fub_abi::model::{canonical_anchor, custom_kind, heading_slug, Heading, LinkTarget, ListItem};
 
 /// Il blocco non lascia niente al suo posto.
 pub(super) const LEAVE_NONE: &str = "none";
@@ -67,6 +74,7 @@ pub(super) const E_BLOCK_HEADING: &str = "err.block_move.heading";
 pub(super) const E_BLOCK_INSIDE: &str = "err.block_move.inside";
 pub(super) const E_BLOCK_THERE: &str = "err.block_move.there";
 pub(super) const E_BLOCK_EMBED_MANY: &str = "err.block_move.embed_many";
+pub(super) const E_BLOCK_NO_TEXT: &str = "err.block_move.no_text";
 pub(super) const E_BLOCK_LEAVE: &str = "err.block_move.leave";
 pub(super) const E_BLOCK_NO_ID: &str = "err.block_move.no_id";
 pub(super) const P_BLOCK_MOVE: &str = "plan.block_move";
@@ -95,28 +103,6 @@ enum Leave {
     None,
     Link,
     Embed,
-}
-
-/// Una nota letta per il piano: la revisione su cui si calcola, il testo e il
-/// modello.
-pub(super) struct Read {
-    pub(super) revision: Revision,
-    pub(super) source: String,
-    pub(super) model: DocumentModel,
-}
-
-pub(super) fn read(host: &dyn HostApi, doc: &DocId) -> Result<Read, PluginError> {
-    // Prima la revisione, poi il testo: se la nota cambia in mezzo, la
-    // modifica ha una base vecchia e la scrittura è un conflitto, non un
-    // taglio nei byte sbagliati.
-    let revision = host.document_revision(doc)?;
-    let source = host.read_document(doc)?;
-    let model = host.read_model(doc)?;
-    Ok(Read {
-        revision,
-        source,
-        model,
-    })
 }
 
 pub(super) fn notes_block_move(
@@ -171,6 +157,7 @@ pub(super) fn notes_block_move(
         }
         None => caret_range(context.as_ref(), &request.doc, &from)?,
     };
+    let range = with_own_id(&from.source, &from.model.anchors, range);
     let planned = plan_move(host, &request, from, range)?;
 
     if mode.is_dry_run() {
@@ -192,27 +179,24 @@ pub(super) fn notes_block_move(
     }
 
     let applied = planned.plan.apply(host).map_err(PluginError::from)?;
-    let undo = undo_of(&applied, &request.to);
+    let undo = undo_of(&applied, one(U_BLOCK_MOVE, A_TO, request.to.page_name()));
     Ok(CommandOutcome::notify(planned.done).undoable(undo))
 }
 
 /// L'annullamento del piano: per ogni nota l'inverso della sua modifica, in un
 /// passo solo. Un piano di sole modifiche non ha passi strutturali; se un
 /// giorno ne avesse, sarebbero il cestino e la rinomina di questo registro.
-fn undo_of(applied: &AppliedPlan, to: &DocId) -> Undo {
-    applied.undo(
-        one(U_BLOCK_MOVE, A_TO, to.page_name()),
-        |reversal| match reversal {
-            Reversal::Trash { doc } => UndoStep::Command {
-                command: NOTES_TRASH.to_string(),
-                args: serde_json::json!({ "doc": doc.as_str() }),
-            },
-            Reversal::Rename { from, to } => UndoStep::Command {
-                command: NOTES_RENAME.to_string(),
-                args: serde_json::json!({ "doc": from.as_str(), "to": to.as_str() }),
-            },
+pub(super) fn undo_of(applied: &AppliedPlan, title: Text) -> Undo {
+    applied.undo(title, |reversal| match reversal {
+        Reversal::Trash { doc } => UndoStep::Command {
+            command: NOTES_TRASH.to_string(),
+            args: serde_json::json!({ "doc": doc.as_str() }),
         },
-    )
+        Reversal::Rename { from, to } => UndoStep::Command {
+            command: NOTES_RENAME.to_string(),
+            args: serde_json::json!({ "doc": from.as_str(), "to": to.as_str() }),
+        },
+    })
 }
 
 /// Un piano pronto, e la frase di quando sarà fatto.
@@ -227,30 +211,6 @@ pub(super) fn given_bytes(at: &[f64]) -> Result<(usize, usize), PluginError> {
     let [start, end] = at else { return Err(bad()) };
     let whole = |n: f64| (n.is_finite() && n >= 0.0 && n.fract() == 0.0).then_some(n as usize);
     whole(*start).zip(whole(*end)).ok_or_else(bad)
-}
-
-/// L'intervallo `start..end` portato su righe intere: comincia all'inizio di
-/// una riga, finisce alla fine di una (gli a capo in coda restano fuori), sta
-/// su confini di carattere e non è vuoto. `None` se non è così.
-pub(super) fn line_range(source: &str, start: usize, end: usize) -> Option<(usize, usize)> {
-    if start >= end || end > source.len() {
-        return None;
-    }
-    if !source.is_char_boundary(start) || !source.is_char_boundary(end) {
-        return None;
-    }
-    let bytes = source.as_bytes();
-    if start > 0 && bytes[start - 1] != b'\n' {
-        return None;
-    }
-    let mut end = end;
-    while end > start && matches!(bytes[end - 1], b'\n' | b'\r') {
-        end -= 1;
-    }
-    if end < source.len() && !matches!(bytes[end], b'\n' | b'\r') {
-        return None;
-    }
-    (end > start && !source[start..end].trim().is_empty()).then_some((start, end))
 }
 
 /// Il blocco del cursore: quello di primo livello che lo contiene, o la voce
@@ -269,46 +229,129 @@ pub(super) fn caret_range(
         .ok_or_else(|| PluginError::BadArgs(Text::key(E_BLOCK_NO_CARET)))?;
     // Le coordinate valgono per il file soltanto a buffer pulito (decisione
     // 0007): con un buffer sporco il blocco detto non è quello del disco.
-    let caret = selections
+    let placed = selections
         .placed()
         .ok_or_else(|| PluginError::BadArgs(Text::key(E_BLOCK_DIRTY)))?
-        .all()
+        .all();
+    let selection = placed
         .first()
-        .map(|selection| selection.span.start)
         .ok_or_else(|| PluginError::BadArgs(Text::key(E_BLOCK_NO_CARET)))?;
-    let span = block_at(&from.model.body, caret)
+    if !still_there(&from.source, selection) {
+        return Err(PluginError::Conflict(one(
+            E_BLOCK_CHANGED,
+            A_DOC,
+            doc.page_name(),
+        )));
+    }
+    // In testa al file, prima del segno d'ordine dei byte, il cursore è del
+    // primo blocco.
+    let caret = selection.span.start.max(content_start(&from.source));
+    let span = block_at(&from.source, &from.model.body, caret)
+        .map(|block| item_at(&from.source, block, caret).unwrap_or(block.span()))
+        // Sulla riga di un `^id` che sta da solo: è del blocco di sopra.
+        .or_else(|| id_owner(&from.model.body, &from.model.anchors, caret))
         .ok_or_else(|| PluginError::BadArgs(Text::key(E_BLOCK_NOT_FOUND)))?;
-    line_range(&from.source, span.start, span.end)
+    block_lines(&from.source, span)
         .ok_or_else(|| PluginError::BadArgs(Text::key(E_BLOCK_NOT_FOUND)))
 }
 
-/// Lo span del blocco di primo livello che contiene `at` (la voce, in un
-/// elenco).
-fn block_at(body: &[Block], at: usize) -> Option<Span> {
-    let block = body.iter().find(|block| {
-        let span = block.span();
-        span.start <= at && at <= span.end
-    })?;
-    if let Block::List { items, .. } = block {
-        if let Some(item) = items
-            .iter()
-            .find(|item| item.span.start <= at && at <= item.span.end)
-        {
-            return Some(item.span);
-        }
-    }
-    Some(block.span())
+/// La voce di primo livello di `block` in cui sta il cursore, se è un elenco.
+fn item_at(source: &str, block: &Block, at: usize) -> Option<Span> {
+    let Block::List { items, .. } = block else {
+        return None;
+    };
+    items
+        .iter()
+        .map(|item| item.span)
+        .rfind(|span| holds_caret(source, *span, at))
 }
 
-/// Quanti blocchi di primo livello (o voci di primo livello di un elenco)
-/// l'intervallo tocca, e di che specie è il primo: serve alla trasclusione, che
-/// porta un blocco solo, e a dove scriverne l'id.
-pub(super) fn blocks_in(body: &[Block], start: usize, end: usize) -> (usize, Option<IdPlace>) {
+/// Ciò che l'intervallo tocca: quanti blocchi (o voci), dove si scrive l'id
+/// del primo e l'id che ha già, soltanto il suo.
+pub(super) struct Touched {
+    pub(super) count: usize,
+    pub(super) place: Option<IdPlace>,
+    pub(super) own_id: Option<String>,
+}
+
+/// Quante righe scritte ci sono fra `start` ed `end`, almeno una.
+fn written_lines(source: &str, start: usize, end: usize) -> usize {
+    source
+        .get(start..end)
+        .map(|text| 1 + text.trim_end().bytes().filter(|&b| b == b'\n').count())
+        .unwrap_or(1)
+}
+
+/// Quante righe ci sono da `start` alla fine del testo del titolo in `span`.
+/// Uno con `#` ha una riga sola, anche quando comincia sotto il segno della
+/// sua voce; uno sottolineato con `===` o `---` ne ha di più, e l'ultima non è
+/// testo: un id scritto lì non sarebbe un id, e il titolo non sarebbe più un
+/// titolo.
+fn heading_lines(source: &str, start: usize, span: Span) -> usize {
+    let underlined = written_lines(source, span.start, span.end) > 1;
+    // `start` può stare dentro il titolo: almeno una riga c'è sempre.
+    let lines = written_lines(source, start, span.end);
+    lines.saturating_sub(usize::from(underlined)).max(1)
+}
+
+/// Dove si scrive l'id di una voce di elenco, guardando il suo primo blocco
+/// nel modello: in coda al suo testo (paragrafo o titolo), sulla prima riga se
+/// la voce è vuota, oppure da nessuna parte se comincia con codice, tabella,
+/// citazione o un altro elenco.
+fn item_place(source: &str, start: usize, item: &ListItem) -> IdPlace {
+    match item.blocks.first() {
+        None => IdPlace::Lines { lines: 1 },
+        Some(Block::Paragraph { span, .. }) => IdPlace::Lines {
+            lines: written_lines(source, start, span.end),
+        },
+        Some(Block::Heading { span, .. }) => IdPlace::Lines {
+            lines: heading_lines(source, start, *span),
+        },
+        Some(_) => IdPlace::Nowhere,
+    }
+}
+
+/// L'id che appartiene a questa voce di elenco: quello del suo primo blocco se
+/// è un paragrafo o un titolo (con ancora esplicita), mai un'ancora più
+/// interna.
+fn item_own_id(item: &ListItem) -> Option<String> {
+    match item.blocks.first() {
+        Some(Block::Paragraph { anchor, .. }) => anchor.clone(),
+        Some(Block::Heading {
+            explicit_anchor, ..
+        }) => explicit_anchor.as_deref().map(canonical_anchor),
+        _ => None,
+    }
+}
+
+/// L'id che appartiene a un blocco di primo livello: per un titolo solo la sua
+/// ancora esplicita (non lo slug), per gli altri la sua `anchor()`.
+fn block_own_id(block: &Block) -> Option<String> {
+    match block {
+        Block::Heading {
+            explicit_anchor, ..
+        } => explicit_anchor.as_deref().map(canonical_anchor),
+        _ => block.anchor().map(str::to_string),
+    }
+}
+
+/// Quanti blocchi (o voci di un elenco, anche annidate) l'intervallo tocca,
+/// dove si scrive l'id del primo e quale id ha già: serve alla trasclusione,
+/// che porta un blocco solo, e a dove scriverne l'id. Un `^id` in più sotto
+/// un blocco non conta: è suo.
+pub(super) fn blocks_in(source: &str, body: &[Block], start: usize, end: usize) -> Touched {
     let mut count = 0;
     let mut place = None;
+    let mut own_id = None;
     for block in body {
         let span = block.span();
         if span.end <= start || span.start >= end {
+            continue;
+        }
+        if count > 0 && is_lone_id(block) {
+            if count == 1 && own_id.is_none() {
+                own_id = block_own_id(block);
+            }
             continue;
         }
         match block {
@@ -317,32 +360,69 @@ pub(super) fn blocks_in(body: &[Block], start: usize, end: usize) -> (usize, Opt
                     if item.span.end <= start || item.span.start >= end {
                         continue;
                     }
+                    if item.span.start < start {
+                        // La profondità della ricorsione è quella del modello,
+                        // già limitata dal parser.
+                        let inner = blocks_in(source, &item.blocks, start, end);
+                        if inner.count > 0 {
+                            if count == 0 {
+                                place = inner.place;
+                                own_id = inner.own_id;
+                            }
+                            count += inner.count;
+                            continue;
+                        }
+                    }
+                    if count == 0 {
+                        place = Some(item_place(source, start, item));
+                        own_id = if items.len() == 1 {
+                            item_own_id(item).or_else(|| block_own_id(block))
+                        } else {
+                            item_own_id(item)
+                        };
+                    }
                     count += 1;
-                    place.get_or_insert(IdPlace::Item);
                 }
             }
             Block::Paragraph { .. } | Block::Heading { .. } => {
+                if count == 0 {
+                    place = Some(match block {
+                        Block::Heading { .. } => IdPlace::Lines {
+                            lines: heading_lines(source, start, span),
+                        },
+                        _ => IdPlace::Tail,
+                    });
+                    own_id = block_own_id(block);
+                }
                 count += 1;
-                place.get_or_insert(IdPlace::Tail);
             }
             _ => {
+                if count == 0 {
+                    place = Some(IdPlace::OwnLine);
+                    own_id = block_own_id(block);
+                }
                 count += 1;
-                place.get_or_insert(IdPlace::OwnLine);
             }
         }
     }
-    (count, place)
+    Touched {
+        count,
+        place,
+        own_id,
+    }
 }
 
 /// Dove si scrive l'id di un blocco che non ce l'ha: in coda all'ultima riga
-/// (testo, titolo), in coda alla prima frase di una voce (prima dei figli), o
-/// su una riga sua dopo una riga vuota (codice, tabella, citazione…). È la
-/// stessa regola di `blocks/anchor.ts` nel client.
+/// (testo), in coda alle prime `lines` righe (il testo di una voce, o di un
+/// titolo senza la sua sottolineatura), su una riga sua dopo una riga vuota (codice, tabella, citazione…), o da nessuna
+/// parte se la voce comincia senza testo. È la stessa regola di
+/// `blocks/anchor.ts` nel client.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum IdPlace {
     Tail,
-    Item,
+    Lines { lines: usize },
     OwnLine,
+    Nowhere,
 }
 
 /// Gli a capo di una nota: CRLF se ne ha uno, altrimenti LF.
@@ -354,17 +434,27 @@ pub(super) fn eol_of(source: &str) -> &'static str {
     }
 }
 
+/// In `start` comincia un codice rientrato di primo livello: tolto il rientro,
+/// sarebbe testo.
+fn starts_with_code(from: &Read, start: usize) -> bool {
+    from.model
+        .body
+        .iter()
+        .any(|block| code_indent(&from.source, block) == Some(start))
+}
+
 /// Il testo del blocco come va scritto altrove: a capo LF, e senza il rientro
 /// che aveva dentro un elenco (la prima riga lo dice, e tutte le righe non
-/// vuote devono averlo).
-fn moved_body(text: &str) -> String {
+/// vuote devono averlo). Il rientro che fa di un blocco un codice resta.
+fn moved_body(text: &str, code: bool) -> String {
     let lf = text.replace("\r\n", "\n");
     let first = lf.lines().next().unwrap_or("");
     let indent: String = first
         .chars()
         .take_while(|c| *c == ' ' || *c == '\t')
         .collect();
-    if indent.is_empty()
+    if code
+        || indent.is_empty()
         || !lf
             .lines()
             .all(|line| line.trim().is_empty() || line.starts_with(&indent))
@@ -375,6 +465,70 @@ fn moved_body(text: &str) -> String {
         .map(|line| line.strip_prefix(indent.as_str()).unwrap_or(""))
         .collect::<Vec<_>>()
         .join("\n")
+}
+
+/// Quello che sta prima di `at` in `target` finisce con un elenco, anche di
+/// definizioni, o con una nota a piè di pagina: un testo rientrato messo lì
+/// sotto, anche dopo una riga vuota, ne farebbe parte. `leaving` è il tratto
+/// che se ne va dalla stessa nota, che non conta.
+fn below_a_list(target: &Read, at: usize, leaving: Option<(usize, usize)>) -> bool {
+    target
+        .model
+        .body
+        .iter()
+        .filter(|block| {
+            let start = block.span().start;
+            start < at && !leaving.is_some_and(|(from, to)| (from..to).contains(&start))
+        })
+        .max_by_key(|block| block.span().start)
+        .is_some_and(|block| match block {
+            Block::List { .. } => true,
+            Block::Custom {
+                custom_kind: kind, ..
+            } => kind == custom_kind::FOOTNOTE_DEFINITION || kind == custom_kind::DEFINITION_LIST,
+            _ => false,
+        })
+}
+
+/// Il codice rientrato con cui comincia `body` (il testo che stava da `start`
+/// in `from`), scritto fra due recinti: resta un codice dovunque arrivi, e le
+/// sue righe non cambiano.
+fn code_in_a_fence(from: &Read, start: usize, body: &str) -> String {
+    let written = from
+        .model
+        .body
+        .iter()
+        .find(|block| code_indent(&from.source, block) == Some(start))
+        .and_then(|block| block_lines(&from.source, block.span()))
+        .map_or(0, |(start, end)| from.source[start..end].lines().count());
+    let lines: Vec<&str> = body.split('\n').collect();
+    let (code, rest) = lines.split_at(written.min(lines.len()));
+    let code: Vec<&str> = code.iter().map(|line| without_code_indent(line)).collect();
+    let longest = code
+        .iter()
+        .flat_map(|line| line.split(|c| c != '`'))
+        .map(str::len)
+        .max()
+        .unwrap_or(0);
+    let fence = "`".repeat((longest + 1).max(3));
+    let mut out = format!("{fence}\n{}\n{fence}", code.join("\n"));
+    for line in rest {
+        out.push('\n');
+        out.push_str(line);
+    }
+    out
+}
+
+/// `line` senza le quattro colonne che fanno il codice: quattro spazi, o meno
+/// e poi un tab, che arriva alla quarta.
+fn without_code_indent(line: &str) -> &str {
+    let spaces = line.bytes().take(4).take_while(|b| *b == b' ').count();
+    let rest = &line[spaces..];
+    if spaces < 4 {
+        rest.strip_prefix('\t').unwrap_or(rest)
+    } else {
+        rest
+    }
 }
 
 /// Il segno di voce in testa alla prima riga (`- `, `  1. `), senza la
@@ -397,7 +551,7 @@ fn item_prefix(line: &str) -> Option<&str> {
     (gap > 0).then(|| &line[..indent + marker + gap])
 }
 
-pub(super) fn is_item(line: &str) -> bool {
+fn is_item(line: &str) -> bool {
     item_prefix(line).is_some()
 }
 
@@ -409,9 +563,15 @@ fn last_line(text: &str) -> Option<&str> {
 /// Che cosa si scrive in `target` alla posizione `at` (un inizio di riga, o
 /// la fine) per metterci `body`: una riga vuota prima e dopo, se servono, e gli
 /// a capo della nota. Due voci di elenco una dopo l'altra restano attaccate, così
-/// la voce entra nell'elenco che c'è.
-pub(super) fn insertion(target: &str, at: usize, body: &str) -> String {
+/// la voce entra nell'elenco che c'è. `closer` è la riga che chiude il blocco
+/// lasciato aperto in fondo a ciò che sta prima ([`closer_of`]).
+pub(super) fn insertion(target: &str, at: usize, body: &str, closer: Option<&str>) -> String {
     let eol = eol_of(target);
+    if let Some(closer) = closer {
+        let close = closed_with(&target[..at], closer, eol);
+        let body = body.replace('\n', eol);
+        return format!("{}{eol}{eol}{body}{eol}", &close[at..]);
+    }
     let before = &target[..at];
     let after = &target[at..];
     let joins = last_line(before).is_some_and(is_item) && body.lines().next().is_some_and(is_item);
@@ -442,41 +602,6 @@ pub(super) fn insertion(target: &str, at: usize, body: &str) -> String {
     // Una nota vuota che comincia con righe vuote non ne prende altre.
     let lead = if before.is_empty() { "" } else { lead };
     format!("{lead}{body}{tail}")
-}
-
-/// Che cosa si toglie dalla nota di partenza quando al posto del blocco non
-/// resta niente: le sue righe con l'a capo, e una delle due righe vuote che
-/// resterebbero attaccate. In fondo alla nota anche le righe vuote prima.
-fn removal(source: &str, start: usize, end: usize) -> (usize, usize) {
-    let mut to = end;
-    if source[to..].starts_with("\r\n") {
-        to += 2;
-    } else if source[to..].starts_with('\n') {
-        to += 1;
-    }
-    let blank_before =
-        start == 0 || source[..start].ends_with("\n\n") || source[..start].ends_with("\n\r\n");
-    if to >= source.len() {
-        // In fondo: via anche le righe vuote che lo precedevano, tenendo l'a
-        // capo che chiude la riga prima.
-        let mut from = start;
-        while from > 0 {
-            let line_start = source[..from - 1].rfind('\n').map_or(0, |i| i + 1);
-            if line_start == 0 || !source[line_start..from].trim().is_empty() {
-                break;
-            }
-            from = line_start;
-        }
-        return (from, source.len());
-    }
-    if blank_before {
-        // Una riga vuota dopo il blocco si unirebbe a quella prima.
-        let next_end = source[to..].find('\n').map_or(source.len(), |i| to + i + 1);
-        if source[to..next_end].trim().is_empty() {
-            to = next_end;
-        }
-    }
-    (start, to)
 }
 
 /// Il titolo che `asked` nomina: lo slug (è ciò che manda il dialogo), o il
@@ -539,188 +664,6 @@ pub(super) fn reference(host: &dyn HostApi, doc: &DocId) -> Result<String, Plugi
     crate::formats::link_reference(host, doc)
 }
 
-/// Il link wiki `page` scritto in `from` porta a `doc`? Una pagina vuota è la
-/// nota stessa.
-fn resolves_to(
-    host: &dyn HostApi,
-    page: &str,
-    from: &DocId,
-    doc: &DocId,
-) -> Result<bool, PluginError> {
-    if page.trim().is_empty() {
-        return Ok(from == doc);
-    }
-    match host.query_index(IndexQuery::Resolve {
-        target: LinkTarget::wiki(page),
-        from: Some(from.clone()),
-    }) {
-        Ok(IndexResult::Resolved(Some(ResolvedRef { doc: found, .. }))) => Ok(found == *doc),
-        Ok(_) => Ok(false),
-        // Un host che non sa risolvere: il nome della pagina basta, com'è
-        // scritto o col percorso senza estensione.
-        Err(PluginError::Unserved(_)) => Ok(page == doc.page_name()
-            || doc
-                .as_str()
-                .rsplit_once('.')
-                .is_some_and(|(stem, _)| stem == page)),
-        Err(error) => Err(error),
-    }
-}
-
-/// Ciò che il blocco si porta dietro e per cui un link lo può nominare: gli id
-/// (`^abc`, canonici) e gli slug dei titoli.
-#[derive(Default)]
-struct Names {
-    ids: Vec<String>,
-    slugs: Vec<String>,
-}
-
-impl Names {
-    fn of(model: &DocumentModel, start: usize, end: usize) -> Self {
-        let mut names = Names::default();
-        for anchor in &model.anchors {
-            if anchor.marker.start >= start && anchor.marker.end <= end {
-                names.ids.push(anchor.id.clone());
-            }
-        }
-        for heading in &model.outline {
-            if heading.span.start < start || heading.span.start >= end {
-                continue;
-            }
-            if heading.explicit_anchor.is_some() {
-                names.ids.push(heading.slug.clone());
-            }
-            names.slugs.push(heading.slug.clone());
-        }
-        names
-    }
-
-    fn is_empty(&self) -> bool {
-        self.ids.is_empty() && self.slugs.is_empty()
-    }
-
-    /// Il link nomina qualcosa che si sposta?
-    fn named(&self, heading: Option<&str>, block: Option<&str>) -> bool {
-        match (block, heading) {
-            (Some(block), _) => self.ids.contains(&canonical_anchor(block)),
-            (None, Some(heading)) => self.slugs.contains(&heading_slug(heading)),
-            (None, None) => false,
-        }
-    }
-}
-
-/// Le modifiche che portano verso `reference` i link di `doc` che nominano ciò
-/// che si sposta da `from`, fuori da `skip` (il blocco stesso, che si porta
-/// dietro i suoi). Si riscrive soltanto la pagina dentro `[[…]]`.
-fn retarget(
-    host: &dyn HostApi,
-    doc: &DocId,
-    read: &Read,
-    from: &DocId,
-    names: &Names,
-    reference: &str,
-    skip: Option<(usize, usize)>,
-) -> Result<Vec<TextEdit>, PluginError> {
-    let mut edits = Vec::new();
-    for link in &read.model.links {
-        let LinkTarget::Wiki {
-            page,
-            heading,
-            block,
-        } = &link.target
-        else {
-            continue;
-        };
-        if !names.named(heading.as_deref(), block.as_deref()) {
-            continue;
-        }
-        if skip.is_some_and(|(start, end)| link.span.start >= start && link.span.end <= end) {
-            continue;
-        }
-        if !resolves_to(host, page, doc, from)? {
-            continue;
-        }
-        let Some(written) = read.source.get(link.span.start..link.span.end) else {
-            continue;
-        };
-        let open = if written.starts_with("![[") {
-            3
-        } else if written.starts_with("[[") {
-            2
-        } else {
-            continue;
-        };
-        let inner = &written[open..];
-        let page_len = inner.find(['#', '|', ']']).unwrap_or(inner.len());
-        let at = link.span.start + open;
-        edits.push(TextEdit::replace(Span::new(at, at + page_len), reference));
-    }
-    Ok(edits)
-}
-
-/// Il testo del blocco `[start, end)` di `doc` con i suoi link wiki pronti per
-/// la nota d'arrivo: chi nomina un titolo o un blocco della partenza che
-/// **resta** lì (`[[#Titolo]]`, `[[#^id]]`) riceve la pagina della partenza
-/// (`source_reference`), e chi nomina con la pagina della partenza ciò che si
-/// sposta col blocco (`[[Riunione#^id]]`) la pagina dell'arrivo, come fa
-/// [`retarget`] per i link fuori dal blocco. Un `[[#…]]` verso ciò che si
-/// sposta resta com'è: nell'arrivo nomina la stessa cosa. Si riscrive soltanto
-/// la pagina dentro `[[…]]`.
-fn carried_links(
-    host: &dyn HostApi,
-    doc: &DocId,
-    read: &Read,
-    (start, end): (usize, usize),
-    names: &Names,
-    source_reference: &str,
-    target_reference: &str,
-) -> Result<String, PluginError> {
-    let mut edits: Vec<(usize, usize, &str)> = Vec::new();
-    for link in &read.model.links {
-        if link.span.start < start || link.span.end > end {
-            continue;
-        }
-        let LinkTarget::Wiki {
-            page,
-            heading,
-            block,
-        } = &link.target
-        else {
-            continue;
-        };
-        if heading.is_none() && block.is_none() {
-            continue;
-        }
-        let moves = names.named(heading.as_deref(), block.as_deref());
-        let own_page = page.trim().is_empty();
-        let reference = match (own_page, moves) {
-            (true, false) => source_reference,
-            (false, true) if resolves_to(host, page, doc, doc)? => target_reference,
-            _ => continue,
-        };
-        let Some(written) = read.source.get(link.span.start..link.span.end) else {
-            continue;
-        };
-        let open = if written.starts_with("![[") {
-            3
-        } else if written.starts_with("[[") {
-            2
-        } else {
-            continue;
-        };
-        let inner = &written[open..];
-        let page_len = inner.find(['#', '|', ']']).unwrap_or(inner.len());
-        let at = link.span.start + open - start;
-        edits.push((at, at + page_len, reference));
-    }
-    let mut text = read.source[start..end].to_string();
-    edits.sort_by_key(|&(from, _, _)| std::cmp::Reverse(from));
-    for (from, to, reference) in edits {
-        text.replace_range(from..to, reference);
-    }
-    Ok(text)
-}
-
 /// Un id nuovo per il blocco, che non c'è né nella nota di partenza né in
 /// quella d'arrivo: sei caratteri in base 36, come quelli dell'editor.
 pub(super) fn fresh_id(host: &dyn HostApi, sources: &[&str]) -> Result<String, PluginError> {
@@ -749,31 +692,38 @@ fn base36(mut n: u64) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+/// La posizione dopo l'ultimo carattere non bianco della riga numero `lines`
+/// (o dell'ultima riga, se ce ne sono meno), prima di un eventuale `\r`.
+pub(super) fn end_of_lines(body: &str, lines: usize) -> usize {
+    if lines == 0 {
+        return 0;
+    }
+    let mut offset = 0;
+    let mut at = 0;
+    for (index, line) in body.split_inclusive('\n').enumerate() {
+        at = offset + line.trim_end().len();
+        offset += line.len();
+        if index + 1 == lines {
+            break;
+        }
+    }
+    at
+}
+
 /// Il blocco con l'id scritto dove il kernel lo legge.
 fn with_id(body: &str, id: &str, place: IdPlace) -> String {
     let marker = format!("^{id}");
     match place {
-        IdPlace::OwnLine => format!("{body}\n\n{marker}"),
+        IdPlace::OwnLine | IdPlace::Nowhere => format!("{body}\n\n{marker}"),
         IdPlace::Tail => {
             let trimmed = body.trim_end();
             format!("{trimmed} {marker}")
         }
-        IdPlace::Item => {
-            // La prima frase della voce: le righe fino a una vuota o a una voce
-            // figlia. L'id va in coda all'ultima, prima dei figli.
-            let mut end = 0;
-            for (n, line) in body.split('\n').enumerate() {
-                if n > 0 && (line.trim().is_empty() || is_item(line)) {
-                    break;
-                }
-                end = if n == 0 {
-                    line.len()
-                } else {
-                    end + 1 + line.len()
-                };
-            }
-            let (head, rest) = body.split_at(end);
-            format!("{} {marker}{rest}", head.trim_end())
+        IdPlace::Lines { lines } => {
+            let at = end_of_lines(body, lines);
+            let rest = body[at..]
+                .trim_start_matches(|c: char| c.is_whitespace() && c != '\r' && c != '\n');
+            format!("{} {marker}{rest}", &body[..at])
         }
     }
 }
@@ -802,9 +752,18 @@ fn plan_move(
     let (at, _) = landing(request, &to)?;
     let heading_arg = || heading_text(&to);
 
-    let (count, place) = blocks_in(&from.model.body, start, end);
-    let names = Names::of(&from.model, start, end);
+    let touched = blocks_in(&from.source, &from.model.body, start, end);
+    let notes = Carried::of(&from, (start, end), &Taken::of(&to));
+    let mut names = Names::of(&from.model, start, end);
+    for span in &notes.leaving {
+        names.add(&from.model, span.start, span.end);
+    }
     let target_reference = reference(host, &request.to)?;
+    let arrival = Arrival {
+        doc: &request.to,
+        page: &target_reference,
+        copy: false,
+    };
     let carried = carried_links(
         host,
         &request.doc,
@@ -812,30 +771,37 @@ fn plan_move(
         (start, end),
         &names,
         &reference(host, &request.doc)?,
-        &target_reference,
+        &arrival,
+        notes.renames(),
     )?;
-    let mut body = moved_body(&carried);
+    let code = starts_with_code(&from, start);
+    let mut body = moved_body(&carried, code);
+    // Un blocco lasciato aperto si chiude se gli va dietro qualcosa: un id, le
+    // note a piè di pagina o il testo che nella nota d'arrivo viene dopo.
+    let mut open = closer_of(&from.source, &from.model.body, start, end);
+    if code && below_a_list(&to, at, None) {
+        body = code_in_a_fence(&from, start, &body);
+    }
     // Il link e la trasclusione nominano il blocco col suo id, se ne ha uno;
     // la trasclusione glielo dà se non ce l'ha.
-    let own_id = (count == 1)
-        .then(|| {
-            from.model
-                .anchors
-                .iter()
-                .find(|anchor| anchor.marker.start >= start && anchor.marker.end <= end)
-                .map(|anchor| anchor.id.clone())
-        })
-        .flatten();
+    let own_id = (touched.count == 1).then_some(touched.own_id).flatten();
     let block_id = match request.leave {
         Leave::Embed => {
-            if count != 1 {
+            if touched.count != 1 {
                 return Err(PluginError::BadArgs(Text::key(E_BLOCK_EMBED_MANY)));
             }
             match own_id {
                 Some(id) => Some(id),
                 None => {
+                    let place = touched.place.unwrap_or(IdPlace::OwnLine);
+                    if place == IdPlace::Nowhere {
+                        return Err(PluginError::BadArgs(Text::key(E_BLOCK_NO_TEXT)));
+                    }
                     let id = fresh_id(host, &[&from.source, &to.source])?;
-                    body = with_id(&body, &id, place.unwrap_or(IdPlace::OwnLine));
+                    if let Some(closer) = open.take() {
+                        body = closed_with(&body, &closer, "\n");
+                    }
+                    body = with_id(&body, &id, place);
                     Some(id)
                 }
             }
@@ -843,9 +809,48 @@ fn plan_move(
         _ => own_id,
     };
 
+    // Le note a piè di pagina che il blocco richiama vanno in fondo alla nota
+    // d'arrivo, dopo il blocco se ci va anche lui.
+    let mut definitions = Vec::new();
+    for span in &notes.brought {
+        definitions.push(carried_links(
+            host,
+            &request.doc,
+            &from,
+            (span.start, span.end),
+            &names,
+            &reference(host, &request.doc)?,
+            &arrival,
+            notes.renames(),
+        )?);
+    }
+    let definitions = definitions.join("\n\n").replace("\r\n", "\n");
     // La nota d'arrivo: il blocco al suo posto, e i link che lei stessa aveva
     // verso ciò che arriva.
-    let mut target_edits = vec![TextEdit::insert(at, insertion(&to.source, at, &body))];
+    let mut target_edits = Vec::new();
+    let to_end = to.source.len();
+    let to_closer = closer_of(&to.source, &to.model.body, 0, to_end);
+    let closing = |at: usize| to_closer.as_deref().filter(|_| at == to_end);
+    if !definitions.is_empty() || !to.source[at..].trim().is_empty() {
+        if let Some(closer) = open {
+            body = closed_with(&body, &closer, "\n");
+        }
+    }
+    if !definitions.is_empty() {
+        let end = to_end;
+        if at == end {
+            body = format!("{}\n\n{definitions}", body.trim_end());
+        } else {
+            target_edits.push(TextEdit::insert(
+                end,
+                insertion(&to.source, end, &definitions, closing(end)),
+            ));
+        }
+    }
+    target_edits.push(TextEdit::insert(
+        at,
+        insertion(&to.source, at, &body, closing(at)),
+    ));
     if !names.is_empty() {
         target_edits.extend(retarget(
             host,
@@ -853,8 +858,8 @@ fn plan_move(
             &to,
             &request.doc,
             &names,
-            &target_reference,
-            None,
+            &arrival,
+            &[],
         )?);
     }
 
@@ -879,13 +884,43 @@ fn plan_move(
             Some(format!("{prefix}{written}"))
         }
     };
-    let mut source_edits = vec![match leave_text {
-        None => {
-            let (from_byte, to_byte) = removal(&from.source, start, end);
-            TextEdit::delete(Span::new(from_byte, to_byte))
-        }
-        Some(text) => TextEdit::replace(Span::new(start, end), text),
-    }];
+    // Una nota a piè di pagina scritta nel blocco e richiamata anche da ciò che
+    // resta sta in tutte e due le note.
+    let eol = eol_of(&from.source);
+    let left: Vec<String> = leave_text
+        .into_iter()
+        .chain(
+            notes
+                .kept
+                .iter()
+                .map(|span| from.source[span.start..span.end].to_string()),
+        )
+        .collect();
+    let mut gone = notes.lines_leaving(&from.source, (start, end));
+    let mut source_edits = Vec::new();
+    if left.is_empty() {
+        gone.push(removal(&from.source, start, end));
+    } else {
+        source_edits.push(TextEdit::replace(
+            Span::new(start, end),
+            left.join(&eol.repeat(2)),
+        ));
+    }
+    source_edits.extend(
+        crate::footnotes::joined(gone)
+            .into_iter()
+            .map(|(from, to)| TextEdit::delete(Span::new(from, to))),
+    );
+    let mut moved = notes.leaving.clone();
+    moved.push(Span::new(start, end));
+    source_edits.extend(left_behind(
+        host,
+        &request.doc,
+        &from,
+        &moved,
+        &names,
+        &arrival,
+    )?);
     if !names.is_empty() {
         source_edits.extend(retarget(
             host,
@@ -893,8 +928,8 @@ fn plan_move(
             &from,
             &request.doc,
             &names,
-            &target_reference,
-            Some((start, end)),
+            &arrival,
+            &moved,
         )?);
     }
 
@@ -908,29 +943,10 @@ fn plan_move(
             request_of(from.revision.clone(), source_edits),
         );
 
-    // Le altre note che linkano ciò che si sposta.
-    if !names.is_empty() {
-        for linking in backlinkers(host, &request.doc)? {
-            if linking == request.doc || linking == request.to {
-                continue;
-            }
-            if !crate::formats::understands(host, &linking, fub_abi::options::source::PROSE) {
-                continue;
-            }
-            let read = read(host, &linking)?;
-            let edits = retarget(
-                host,
-                &linking,
-                &read,
-                &request.doc,
-                &names,
-                &target_reference,
-                None,
-            )?;
-            if !edits.is_empty() {
-                plan = plan.edit(linking, request_of(read.revision, edits));
-            }
-        }
+    // Le altre note, e le lavagne, che nominano ciò che si sposta.
+    for (other, revision, edits) in relinked(host, &request.doc, &names, &arrival, &[&request.to])?
+    {
+        plan = plan.edit(other, request_of(revision, edits));
     }
 
     let where_key = if request.heading.is_some() {
@@ -972,7 +988,11 @@ fn plan_within(
     if at >= start && at <= cut_to {
         return Err(PluginError::BadArgs(Text::key(E_BLOCK_THERE)));
     }
-    let body = moved_body(&source[start..end]);
+    let code = starts_with_code(&from, start);
+    let mut body = moved_body(&source[start..end], code);
+    if code && below_a_list(&from, at, Some((start, end))) {
+        body = code_in_a_fence(&from, start, &body);
+    }
     // Si toglie prima, poi si inserisce sul testo senza il blocco: le righe
     // vuote attorno al punto d'arrivo si contano su ciò che resterà.
     let mut without = String::with_capacity(source.len());
@@ -983,7 +1003,19 @@ fn plan_within(
     } else {
         at
     };
-    let insert = insertion(&without, landing, &body);
+    // L'ultimo blocco della nota, lasciato aperto: si chiude se il testo gli va
+    // dietro, o se è lui a salire sopra altro.
+    let mut before = None;
+    if let Some(closer) = closer_of(source, &from.model.body, 0, source.len()) {
+        if closer_of(source, &from.model.body, start, end).is_some() {
+            if !without[landing..].trim().is_empty() {
+                body = closed_with(&body, &closer, "\n");
+            }
+        } else if at == source.len() {
+            before = Some(closer);
+        }
+    }
+    let insert = insertion(&without, landing, &body, before.as_deref());
     let mut after = String::with_capacity(without.len() + insert.len());
     after.push_str(&without[..landing]);
     after.push_str(&insert);
@@ -1013,42 +1045,6 @@ fn plan_within(
         ],
     );
     Ok(Planned { plan, done })
-}
-
-pub(super) fn request_of(revision: Revision, mut edits: Vec<TextEdit>) -> EditRequest {
-    edits.sort_by_key(|edit| (edit.span.start, edit.span.end));
-    EditRequest::new(revision, edits)
-}
-
-/// Le note che linkano `doc`, tutte, pagina per pagina.
-fn backlinkers(host: &dyn HostApi, doc: &DocId) -> Result<Vec<DocId>, PluginError> {
-    const WINDOW: u32 = 200;
-    let mut out: Vec<DocId> = Vec::new();
-    let mut offset = 0u32;
-    loop {
-        let page = match host.query_index(IndexQuery::Backlinks {
-            target: doc.clone(),
-            page: Some(Page {
-                offset,
-                limit: WINDOW,
-            }),
-        }) {
-            Ok(result) => result.backlinks()?,
-            // Senza indice dei backlink i link delle altre note restano com'erano.
-            Err(PluginError::Unserved(_)) => return Ok(out),
-            Err(error) => return Err(error),
-        };
-        let got = page.items.len() as u32;
-        for found in page.items {
-            if !out.contains(&found.source) {
-                out.push(found.source);
-            }
-        }
-        offset += got;
-        if got == 0 || offset >= page.total {
-            return Ok(out);
-        }
-    }
 }
 
 #[cfg(test)]

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { connectorAttrs } from "../scene/connectors";
 import { SceneEngine } from "../scene/engine";
-import { MAX_NESTING } from "../scene/ops";
+import { MAX_BATCH, MAX_NESTING } from "../scene/ops";
 import type { Point } from "../scene/matrix";
 import { SourceText } from "../scene/text";
 import { parseXml, type XmlDocument } from "../scene/xml";
@@ -331,6 +331,66 @@ describe("writeDiagram", () => {
     const group = all(layer).find((each) => each.tag === "g" && each.children[0]?.text === "g5")!;
     const [e1, e2] = all(root).filter((each) => each.attrs["fub:shape"] === "connector");
     expect([e1!.attrs["fub:from"], e2!.attrs["fub:from"]]).toEqual([`${group.attrs.id} bottom`, undefined]);
+  });
+
+  it("un connettore non si aggancia a un testo vuoto né a una forma o a una linea senza misura, che non si scrivono", () => {
+    const words: TextNode = { type: "text", key: "t", locked: false, spin: null, at: [0, 0], width: null, frame: null, content: content(" "), opacity: 1 };
+    const group: Node = { type: "group", key: "g", locked: false, spin: null, name: "", children: [{ ...words, key: "t2" }] };
+    const dot: Node = { type: "path", key: "p", locked: false, spin: null, points: [[10, 10], [10, 10]], closed: false, smooth: false, look: LOOK, start: null, end: null };
+    const dots: Node = { type: "group", key: "gp", locked: false, spin: null, name: "", children: [{ ...dot, key: "p2" }] };
+    const line = (key: string, from: string): LineNode => ({
+      type: "line",
+      key,
+      locked: false,
+      spin: null,
+      kind: "straight",
+      from: { node: from, anchor: "right", at: [50, 50] },
+      to: { node: "b", anchor: "left", at: [200, 125] },
+      look: { stroke: { color: "#1e1e1e", width: 2, dash: "solid" }, fill: null, opacity: 1 },
+      start: null,
+      end: null,
+      labels: [],
+      route: null,
+    });
+    const { root } = written(diagramOf([words, shape("z", [0, 0, 0, 0]), group, dot, dots, shape("b", [200, 100, 100, 50]), line("e1", "t"), line("e2", "z"), line("e3", "g"), line("e4", "p"), line("e5", "gp")]));
+    const lines = all(root).filter((each) => each.attrs["fub:shape"] === "connector");
+    expect(lines.map((each) => each.attrs["fub:from"])).toEqual([undefined, undefined, undefined, undefined, undefined]);
+    // L'altro capo, su una forma che c'è, resta agganciato.
+    for (const each of lines) byId(root, each.attrs["fub:to"]!.split(" ")[0]!);
+  });
+
+  it("l'etichetta di una forma semitrasparente è semitrasparente, anche in un gruppo", () => {
+    const pale = shape("a", [0, 0, 100, 50], { label: content("Piano"), look: { ...LOOK, opacity: 0.4 } });
+    const { root } = written(diagramOf([{ type: "group", key: "g", locked: false, spin: null, name: "", children: [pale] }]));
+    expect(rectsOf(root).map((each) => each.attrs.opacity)).toEqual(["0.4"]);
+    expect(layersOf(root).flatMap(all).filter((each) => each.tag === "text").map((each) => each.attrs.opacity)).toEqual(["0.4"]);
+  });
+
+  it("più oggetti bloccati di quanti ne prende un passo solo entrano lo stesso", { timeout: 60_000 }, () => {
+    const nodes = Array.from({ length: MAX_BATCH + 1 }, (_, i) => ({ ...shape(`s${i}`, [(i % 100) * 20, Math.floor(i / 100) * 20, 10, 10]), locked: true }));
+    const { text } = written(diagramOf(nodes));
+    expect(text.split('fub:locked="true"')).toHaveLength(MAX_BATCH + 2);
+  });
+
+  it("più connettori di quanti ne ricalcola un passo solo entrano lo stesso", { timeout: 60_000 }, () => {
+    const line = (i: number): LineNode => ({
+      type: "line",
+      key: `e${i}`,
+      locked: false,
+      spin: null,
+      kind: "straight",
+      from: { node: "a", anchor: "right", at: [100, 25] },
+      to: { node: "b", anchor: "left", at: [200, 125] },
+      look: { stroke: { color: "#1e1e1e", width: 2, dash: "solid" }, fill: null, opacity: 1 },
+      start: null,
+      end: null,
+      labels: [],
+      route: null,
+    });
+    // Le forme dopo i connettori: agganciate in un passo dopo il loro.
+    const nodes: Node[] = [...Array.from({ length: MAX_BATCH + 1 }, (_, i) => line(i)), shape("a", [0, 0, 100, 50]), shape("b", [200, 100, 100, 50])];
+    const { text } = written(diagramOf(nodes));
+    expect(text.split('fub:from="')).toHaveLength(MAX_BATCH + 2);
   });
 
   it("con gli stessi id, lo stesso diagramma è lo stesso testo", () => {

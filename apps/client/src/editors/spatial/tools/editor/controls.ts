@@ -4,7 +4,6 @@
 
 import { DURATION, animate } from "../../../../moto";
 import { keyOf } from "../../describe";
-import { rivediAvviso } from "../../motore/livello-gesto";
 import { elementChildren } from "../../scene/model";
 import { t } from "../../strings";
 import { HANDLE_REACH_PX, LABEL_ROOM_PX } from "../../painter/overlay";
@@ -69,6 +68,8 @@ export interface ControlsContext {
   /// Mostra il pulsante delle immagini del vault nella colonna: non col motore del
   /// Completo, dove come in VectorCraft l'immagine si mette da File › Inserisci.
   syncInsert: () => void;
+  /// La barra della selezione: i comandi che servono, i nomi e i tasti.
+  syncArrange: () => void;
   refresh: () => void;
 }
 
@@ -78,7 +79,7 @@ export function installControls(ctx: EditorContext): void {
     life, has, relabels, drawingFonts, style, widthsNow, root, surface, insertGroup, imageButton,
     widthButtons, showWidthLabels, undoButton, redoButton, deleteButton, selectionButton,
     propertiesButton, layerGroup, layersButton, layerText, layerStateText, historyPanel, accessPanel, panel, pageButton, historyButton, accessButton, titleInput, arrangeBar, nameArrange,
-    arrangeButtons, arrangeMore, duplicateButton, groupButton, ungroupButton, linkText, openLinkText, linkButton, openLinkButton, unlinkButton, orderButton,
+    arrangeButtons, arrangeMore, duplicateButton, groupButton, ungroupButton, linkButton, openLinkButton, unlinkButton, orderButton,
     intoButton, alignButton, shapeButton, opacityField, opacityInput, linkLayer, painter, builder, paintSource, chosenSheet, editable, isolatedNode, isolationChain, currentLayers, announce, showPage,
     readFirst, showGrid, viewArea, selectedUnits, inOrder, frameNow, showHandles, outlineNow,
     syncTree, showHistory, syncHistory, showAccess, syncAccess, syncDescriptions, showPanel, syncProperties, changeField, options
@@ -228,7 +229,6 @@ export function installControls(ctx: EditorContext): void {
   /// Il pulsante dei livelli c'è quando l'interfaccia li offre, e mostra il
   /// nome del livello corrente e il suo stato; l'albero dice qual è.
   function syncLayers(): void {
-    rivediAvviso(ctx);
     layerGroup.hidden = !has("layers");
     layersButton.disabled = !editable();
     ctx.layersMenuButton.hidden = !has("layers") || (ctx.livelliMotore?.() ?? null) === null;
@@ -400,9 +400,9 @@ export function installControls(ctx: EditorContext): void {
     // Cercare i collegamenti fra gli oggetti scelti costa: se il pulsante non
     // c'è, non serve sapere se si spegne.
     linkButton.disabled = !linkButton.hidden && ctx.shownLink === null && units.length > 0 && holdsLinks(ctx.engine.model!, units);
-    nameArrange(linkButton, linkText(), "Mod-k");
     openLinkButton.hidden = options.links === undefined || (ctx.shownLink?.target ?? null) === null;
-    nameArrange(openLinkButton, openLinkText(), "Alt-Enter");
+    // I nomi seguono il collegamento scelto, e i tasti il motore che arriva o si spegne.
+    for (const command of ctx.barCommands) nameArrange(command.control, command.label(), command.binding, command.engine);
     unlinkButton.hidden = !has("links") || !units.some(isLink);
     // Con un livello solo, che ha già tutto, non c'è dove spostare.
     const layers = rootLayers(currentLayers());
@@ -434,6 +434,7 @@ export function installControls(ctx: EditorContext): void {
     else surface.focus({ preventScroll: true });
   };
 
+  ctx.syncArrange = syncArrange;
   ctx.syncInsert = () => {
     insertGroup.hidden = !ctx.insertsImages(ctx.features) || ctx.completoMotore?.()?.conMotore?.() === true;
   };
@@ -530,6 +531,13 @@ export function installControls(ctx: EditorContext): void {
         // primi: nel disegno grande è quasi tutto il loro compito.
         if (ctx.index === null) {
           readFirst(() => ctx.currentIndex());
+          panelsTimer = setTimeout(panelsTask, 0);
+          return;
+        }
+        // E ciò che le proprietà contano girando tutto il disegno, una volta
+        // per scena: alla prima scelta in un disegno grande era un terzo del
+        // loro compito, che su una macchina lenta passava i 50 ms.
+        if (!ctx.warmProperties()) {
           panelsTimer = setTimeout(panelsTask, 0);
           return;
         }
@@ -669,6 +677,7 @@ export function installControls(ctx: EditorContext): void {
   ctx.refresh = refresh;
 
   const refreshScene = (): void => {
+    const unita = ctx.scene.root.units;
     ctx.scene = builder.build(paintSource());
     // L'albero degli oggetti si ricava nel passo che cambia il disegno, o,
     // dentro un tratto, dopo il fotogramma (`panelsAfterFrame`): chi poi
@@ -693,6 +702,8 @@ export function installControls(ctx: EditorContext): void {
     showPage();
     // L'unità può essere cambiata, e con lei il passo della griglia.
     showGrid();
+    // E con lei le misure che il motore ha lasciato sul foglio.
+    if (ctx.scene.root.units !== unita) ctx.motoreVista?.();
     ctx.index = null;
     ctx.marks = null;
     ctx.selection = inOrder(ctx.selection);

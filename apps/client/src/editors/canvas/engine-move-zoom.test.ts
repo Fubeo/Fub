@@ -654,6 +654,19 @@ describe("CanvasEngine: spargi le pagine di un PDF (T72)", () => {
     engine.destroy();
   });
 
+  it("se la lavagna cambia altrove mentre si scelgono le pagine, le schede nascono lo stesso", async () => {
+    const { engine, host } = open(3);
+    choose(engine, host);
+    spread(engine);
+    await vi.waitFor(() => expect(dialogField().value).toBe("1-3"));
+    const other = JSON.parse(engine.getDoc()) as { nodes: Array<Record<string, unknown>> };
+    other.nodes.push({ id: "z", type: "text", x: 0, y: 2000, width: 240, height: 140, text: "altrove" });
+    engine.syncDoc(JSON.stringify(other));
+    answer("spread");
+    await vi.waitFor(() => expect(placed(engine)).toHaveLength(3));
+    engine.destroy();
+  });
+
   it("un intervallo fa nascere solo le sue pagine, e sotto le 13 niente gruppo", async () => {
     const { engine, host } = open(24);
     choose(engine, host);

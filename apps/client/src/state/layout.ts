@@ -39,7 +39,7 @@ import { MAIN_PANE } from "../host/contract";
 import type { SurfaceOverride } from "../editors/core/registry";
 import { isLook, type Look } from "../theme/content-look";
 import { canSplit } from "./layout-limits";
-import { emit, readState, writeState } from "./store";
+import { emit, openVaultRoot, readState, VaultMemory } from "./store";
 
 /// Cosa tiene una linguetta.
 ///
@@ -437,9 +437,9 @@ function openTabIn(id: string, tab: Tab, l: Layout): void {
   if (!p) return;
   pushHistory(p, p.active >= 0 && p.active < p.tabs.length ? p.tabs[p.active]! : null);
   placeTab(p, tab);
+  propagateToLinked(id, tab, l);
   l.focus = id;
   changed();
-  propagateToLinked(id, tab, l);
 }
 
 /// Rende attiva `tab` nel riquadro: se c'è già ci si sposta sopra, e una view
@@ -499,6 +499,14 @@ export function sameTab(a: Tab, b: Tab): boolean {
   if (a.k === "view" && b.k === "view") return a.view === b.view;
   if (a.k === "shell" && b.k === "shell") return a.shell === b.shell;
   return false;
+}
+
+/// Dov'è adesso, nel riquadro `id`, la scheda che un gesto ha preso a `index`,
+/// o -1 se non c'è più. Il posto di prima vale finché ci sta ancora lei.
+export function placeOfTab(id: string, tab: Tab, index: number, l: Layout = layout): number {
+  const tabs = l.panes[id]?.tabs ?? [];
+  const here = tabs[index];
+  return here && sameTab(here, tab) ? index : tabs.findIndex((each) => sameTab(each, tab));
 }
 
 /// La superficie scelta per una linguetta, o `null` per quella del registro.
@@ -1056,7 +1064,7 @@ function removeNode(n: LayoutNode, pane: string): LayoutNode | null {
 /// volta, quindi si pota subito invece di insegnare a tutti i lettori a
 /// ignorarla. Stessa cosa per una divisione dentro una divisione dello stesso
 /// verso: sono la stessa fila.
-function flatten(n: LayoutNode): LayoutNode {
+export function flatten(n: LayoutNode): LayoutNode {
   if (n.k === "leaf") return n;
   let merged = false;
   const children = n.children.flatMap((c) => {
@@ -1083,6 +1091,19 @@ const LAYOUT_KEY = "layout";
 /// Si legge ancora — una volta, per non far ripartire in Live Preview chi
 /// stava leggendo — e non si riscrive più. Vedi `loadLayout`.
 const MODE_KEY_LEGACY = "mode";
+
+/// La modalità dei riquadri di una finestra che non si ricorda.
+let startMode: Promise<string | undefined> = Promise.resolve(undefined);
+
+/// La finestra del vault. Senza `join`: finché la sua non è letta, sullo schermo
+/// ci sono ancora i riquadri del vault di prima, e non c'è niente da unire. Se
+/// non si è potuta leggere, quella sul disco resta com'è fino alla riapertura.
+const memory = new VaultMemory<Layout>({
+  key: LAYOUT_KEY,
+  parse: async (saved) => parseLayout(saved) ?? defaultLayout(await startMode),
+  toDisk: persistableLayout,
+  apply: (read) => { layout = read; },
+});
 
 /// Annuncia che il layout è cambiato e lo mette da parte.
 ///
@@ -1128,7 +1149,7 @@ export function persistableLayout(l: Layout = layout): Layout {
 function changed(): void {
   if (trying) return;
   emit("layout");
-  writeState(LAYOUT_KEY, persistableLayout(layout));
+  memory.save(layout);
 }
 
 /// Rilegge la finestra com'era, e **la migrazione della modalità**.
@@ -1157,12 +1178,16 @@ function changed(): void {
 /// nuovi (`editor.default-mode`): vale solo quando non c'è niente da
 /// ricordare, e arriva come promessa perché la si chiede insieme alle altre due.
 export async function loadLayout(preferred?: Promise<string | undefined>): Promise<void> {
-  const [saved, inheritedMode, preferredMode] = await Promise.all([
-    readState<unknown>(LAYOUT_KEY),
-    readState<string>(MODE_KEY_LEGACY),
-    preferred ?? Promise.resolve(undefined),
-  ]);
-  layout = parseLayout(saved) ?? defaultLayout(validMode(inheritedMode) ?? validMode(preferredMode));
+  const vault = openVaultRoot();
+  const opening = memory.open();
+  const mode = startMode = Promise.all([
+    readState<string>(MODE_KEY_LEGACY, vault),
+    preferred?.catch(() => undefined),
+  ]).then(([inherited, chosen]) => validMode(inherited) ?? validMode(chosen));
+  if (await opening) return;
+  const start = await mode;
+  // Arrivata a vault cambiato: è la finestra dell'altro.
+  if (vault === openVaultRoot()) layout = defaultLayout(start);
 }
 
 function validMode(v: unknown): string | undefined {

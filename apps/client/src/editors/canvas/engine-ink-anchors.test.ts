@@ -125,11 +125,11 @@ function camera(host: HTMLElement): { x: number; y: number; zoom: number } {
 
 let clock = 0;
 
-/// Un tratto della penna per i punti `world` della lavagna, su `target`.
-function pen(host: HTMLElement, target: Element, world: readonly (readonly [number, number])[]): void {
+/// Un tratto della penna (o di `pointer`) per i punti `world` della lavagna, su `target`.
+function pen(host: HTMLElement, target: Element, world: readonly (readonly [number, number])[], pointer: PointerEventInit = {}): void {
   const cam = camera(host);
   const at = ([x, y]: readonly [number, number]) => ({ clientX: x * cam.zoom + cam.x, clientY: y * cam.zoom + cam.y });
-  const base = { pointerId: 7, pointerType: "pen" } as const;
+  const base = { pointerId: 7, pointerType: "pen", ...pointer };
   target.dispatchEvent(pointerEvent("pointerdown", { ...base, ...at(world[0]!), button: 0, buttons: 1, pressure: 0.5, timeStamp: clock }));
   for (const point of world.slice(1)) {
     clock += 8;
@@ -137,7 +137,7 @@ function pen(host: HTMLElement, target: Element, world: readonly (readonly [numb
   }
   const end = clock + 4;
   clock += 100;
-  document.dispatchEvent(pointerEvent("pointerup", { ...base, ...at(world[world.length - 1]!), button: 0, buttons: 0, pressure: 0, timeStamp: end }));
+  target.dispatchEvent(pointerEvent("pointerup", { ...base, ...at(world[world.length - 1]!), button: 0, buttons: 0, pressure: 0, timeStamp: end }));
 }
 
 type Json = Record<string, unknown>;
@@ -585,6 +585,37 @@ describe("l'inchiostro sulle celle di un foglio (T38)", () => {
     sheet.scroll(4);
     expect(drawn(host, "fogli")).toEqual([]);
     expect(engine.getDoc()).toBe(source);
+  });
+});
+
+describe("i tratti scelti e la tastiera", () => {
+  it("Tab su una scheda sceglie lei sola: i tratti presi col lazo non restano scelti", () => {
+    const { engine, host } = mounted();
+    const viewport = host.querySelector<HTMLElement>(".canvas-viewport")!;
+    const chosen = () => host.querySelectorAll(".canvas-stage > .canvas-lasso .canvas-lasso-chosen path").length;
+    pen(host, viewport, [[100, 300], [140, 320], [180, 330]]);
+    engine.commands().find((command) => command.id === "canvas.tool.lasso")!.run();
+    pen(host, viewport, [[80, 280], [200, 280], [200, 350], [80, 350], [80, 282]], { pointerId: 1, pointerType: "mouse" });
+    expect(chosen()).toBe(1);
+    viewport.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
+    expect(host.querySelectorAll(".canvas-node.selected")).toHaveLength(1);
+    expect(chosen()).toBe(0);
+  });
+
+  it("dopo Duplica sono scelte le copie e basta: il tratto di prima non è più scelto", () => {
+    const { engine, host } = mounted();
+    const viewport = host.querySelector<HTMLElement>(".canvas-viewport")!;
+    const chosen = () => host.querySelectorAll(".canvas-stage > .canvas-lasso .canvas-lasso-chosen path").length;
+    const run = (id: string) => engine.commands().find((command) => command.id === id)!.run();
+    pen(host, viewport, [[100, 300], [140, 320], [180, 330]]);
+    run("canvas.tool.lasso");
+    pen(host, viewport, [[-900, -900], [2900, -900], [2900, 2900], [-900, 2900], [-900, -890]], { pointerId: 1, pointerType: "mouse" });
+    const cards = host.querySelectorAll(".canvas-node.selected").length;
+    expect(cards).toBeGreaterThan(0);
+    expect(chosen()).toBe(1);
+    run("canvas.duplicate");
+    expect(host.querySelectorAll(".canvas-node.selected")).toHaveLength(cards);
+    expect(chosen()).toBe(0);
   });
 });
 

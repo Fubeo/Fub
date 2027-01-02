@@ -103,6 +103,11 @@ export function watchTyped(root: HTMLElement, name: () => string, rule?: TypedRu
   const before = new WeakMap<TextControl, string>();
   const typed = new Set<TextControl>();
   const places = new WeakMap<TextControl, string | null>();
+  /// I campi già in vista all'ultimo gesto: non sono il rifacimento di nessuno.
+  const met = new WeakSet<TextControl>();
+  const meet = (): void => {
+    for (const control of root.querySelectorAll<TextControl>("input, textarea")) met.add(control);
+  };
   /// I campi rifatti prendono il posto di quelli che non ci sono più.
   const follow = (): void => {
     const gone = [...typed].filter((control) => !root.contains(control) && places.get(control));
@@ -114,21 +119,35 @@ export function watchTyped(root: HTMLElement, name: () => string, rule?: TypedRu
       const now = here.get(place);
       if (!now) continue;
       typed.delete(old);
+      // C'era già: il campo di prima è stato tolto con la sua riga, e questo è
+      // salito al suo posto.
+      if (met.has(now)) continue;
       typed.add(now);
       before.set(now, before.get(old) ?? "");
       places.set(now, place);
     }
+    // Da qui anche i campi rifatti si conoscono: tolta poi la riga di uno, quello
+    // che sale al suo posto non è il suo rifacimento.
+    meet();
   };
   const onFocus = (event: Event): void => {
     const control = textControl(event.target);
     follow();
+    meet();
     if (control && !typed.has(control)) before.set(control, control.value);
   };
   const onInput = (event: Event): void => {
     const control = textControl(event.target);
     if (!control) return;
     follow();
+    meet();
     if (!before.has(control)) before.set(control, control.defaultValue);
+    // Tornato com'era non tiene più niente: un valore che il programma vi
+    // scrive dopo non è testo di chi scrive.
+    if (control.value === before.get(control)) {
+      typed.delete(control);
+      return;
+    }
     typed.add(control);
     places.set(control, placeOf(root, control));
   };

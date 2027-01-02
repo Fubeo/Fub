@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { COMMANDS, type IndexQuery, type IndexResult } from "../../host/contract";
 import { dayAt, dayPosition, movedSpan, openingStart, spanShape, timelineColumns } from "./timeline";
 import { mountBaseSurface } from "./surface";
+import { emit } from "../../state/store";
 
 const notified = vi.hoisted(() => [] as { message: string; tone?: string; action?: { label: string; run: () => void } }[]);
 vi.mock("../../ui/notify", () => ({
@@ -16,7 +17,10 @@ vi.mock("../../ui/notify", () => ({
 }));
 vi.mock("../../i18n/strings", async (real) => ({ ...await real<typeof import("../../i18n/strings")>(), resolvedLanguage: () => "it" }));
 
-afterEach(() => { notified.length = 0; vi.useRealTimers(); });
+const week = vi.hoisted(() => ({ first: 1 }));
+vi.mock("../../state/dates", async (real) => ({ ...await real<typeof import("../../state/dates")>(), firstWeekday: () => week.first }));
+
+afterEach(() => { notified.length = 0; week.first = 1; vi.useRealTimers(); });
 
 describe("le regole della linea del tempo", () => {
   it("le colonne partono dal primo giorno della scala, con oggi nella seconda", () => {
@@ -97,7 +101,7 @@ const civil = (value: unknown): string | null => {
   return date?.kind === "date" ? `${date.value.year}-${String(date.value.month).padStart(2, "0")}-${String(date.value.day).padStart(2, "0")}` : null;
 };
 
-const mount = (notes: Record<string, string>, view: { start?: string; end?: string } = { start: "inizio", end: "fine" }, options: { conflictOn?: string } = {}) => {
+const mount = (notes: Record<string, string>, view: { start?: string; end?: string } = { start: "inizio", end: "fine" }, options: { conflictOn?: string; labels?: Record<string, string>; figure?: (doc: string) => Element } = {}) => {
   const files = new Map<string, Stored>(Object.entries(notes).map(([doc, text]) => [doc, { text }]));
   const host = document.createElement("div");
   document.body.append(host);
@@ -108,7 +112,7 @@ const mount = (notes: Record<string, string>, view: { start?: string; end?: stri
     if (!query) throw new Error("unexpected query");
     if (query.op === "parse") return { kind: "custom", value: { views: ["Tempi"], types: ["timeline"] } };
     if (query.op === "plan") return { kind: "custom", value: {
-      view: "Tempi", view_type: "timeline", columns: [], column_labels: {}, required_props: [], all_properties: false,
+      view: "Tempi", view_type: "timeline", columns: [], column_labels: options.labels ?? {}, required_props: [], all_properties: false,
       group: null, limit: null, map: null, create_defaults: {}, date_key: null, start_key: view.start ?? null, end_key: view.end ?? null,
     } };
     if (query.op === "derive") return { kind: "custom", value: { summaries: {}, rows: docs().map(({ doc, properties }) => {
@@ -149,7 +153,7 @@ const mount = (notes: Record<string, string>, view: { start?: string; end?: stri
     queryIndex, invokeCommand,
     viewState: async () => null as never, setViewState: async () => {},
     onOpenDocument: onOpen, revision: () => "r1",
-  });
+  }, options.figure ? { figure: options.figure } : {});
   surface.buffer.setDoc("views:\n  - name: Tempi\n    type: table\n    fub: {view: timeline, start: inizio, end: fine}\n");
   return { host, files, surface, invokeCommand, onOpen, done: () => { surface.destroy(); host.remove(); } };
 };
@@ -189,6 +193,33 @@ const key = (target: HTMLElement, name: string, modifiers: { shiftKey?: boolean;
   target.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true, ...modifiers }));
 
 describe("la linea del tempo nella superficie", () => {
+  it("la figura davanti al nome c'è solo se chi monta la chiede", async () => {
+    for (const figure of [undefined, (doc: string): Element => Object.assign(document.createElement("i"), { title: doc })]) {
+      const { host, done } = mount(NOTES, undefined, figure ? { figure } : {});
+      try {
+        await vi.waitFor(() => expect(host.querySelector(".base-tl-row .base-tl-name")).not.toBeNull());
+        const row = host.querySelector<HTMLElement>(".base-tl-row[data-doc]")!;
+        const name = row.querySelector<HTMLElement>(".base-tl-name")!;
+        expect(name.querySelector("i")?.title).toBe(figure ? row.dataset.doc : undefined);
+        expect(name.textContent).not.toBe("");
+      } finally { done(); }
+    }
+  });
+
+  it("cambiato il primo giorno della settimana, le colonne si riallineano senza scorrere", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+    const { host, done } = mount(NOTES);
+    try {
+      await ready(host);
+      const title = () => host.querySelector(".base-tl-title")!.textContent;
+      for (const [first, shown] of [[7, "9 ago – 3 ott 2026"], [6, "8 ago – 2 ott 2026"], [1, "10 ago – 4 ott 2026"]] as const) {
+        week.first = first;
+        emit("dates");
+        expect(title()).toBe(shown);
+      }
+    } finally { done(); }
+  });
+
   it("mostra le note come barre fra inizio e fine, un punto senza fine, e segna la fine prima dell'inizio", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: NOW });
     const { host, done } = mount(NOTES);
@@ -241,8 +272,64 @@ describe("la linea del tempo nella superficie", () => {
       const said = notified[notified.length - 1]!;
       expect(said).toMatchObject({ message: "«Mostra» spostata: 15 agosto 2026 → 23 agosto 2026.", action: { label: "Annulla" } });
       said.action!.run();
-      await vi.waitFor(() => expect(files.get("Mostra.md")!.text).toBe("---\ninizio: 2026-08-12\nfine: 2026-08-20\n---\n# Mostra\n"));
-      expect(invokeCommand.mock.calls.filter(([command]) => command === COMMANDS.undo)).toHaveLength(2);
+      await vi.waitFor(() => expect(files.get("Mostra.md")!.text).toBe('---\ninizio: "2026-08-12"\nfine: "2026-08-20"\n---\n# Mostra\n'));
+      // Riscrive le sue date: l'annulla del vault disferebbe l'ultima cosa fatta da chiunque.
+      expect(invokeCommand).not.toHaveBeenCalledWith(COMMANDS.undo);
+      await vi.waitFor(() => expect(notified[notified.length - 1]!.message).toBe("«Mostra» è tornata dov'era."));
+    } finally { done(); }
+  });
+
+  it("perso il puntatore a metà, la barra torna al suo posto e il gesto finisce senza scrivere", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+    const { host, files, done } = mount(NOTES);
+    try {
+      await ready(host);
+      sized(host);
+      const before = files.get("Mostra.md")!.text;
+      const mostra = bar(host, "Mostra.md");
+      pointer(mostra, "pointerdown", 55);
+      pointer(mostra, "pointermove", 85);
+      expect(mostra.textContent).toBe("15 ago → 23 ago");
+      pointer(mostra, "lostpointercapture", 85);
+      expect(mostra.dataset.dragging).toBeUndefined();
+      expect(bar(host, "Mostra.md").textContent).toBe("12 ago → 20 ago");
+      // Il gesto è finito: un rilascio che arriva dopo non scrive niente.
+      pointer(bar(host, "Mostra.md"), "pointerup", 85);
+      await Promise.resolve();
+      expect(files.get("Mostra.md")!.text).toBe(before);
+    } finally { done(); }
+  });
+
+  it("«Annulla» non disfa ciò che si è scritto dopo: se una delle date è cambiata lo dice e non tocca niente", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+    const { host, files, invokeCommand, done } = mount(NOTES);
+    try {
+      await ready(host);
+      sized(host);
+      drag(bar(host, "Mostra.md"), 55, 85);
+      await vi.waitFor(() => expect(notified[notified.length - 1]?.action).toBeDefined());
+      const undo = notified[notified.length - 1]!.action!;
+      // La fine cambia dopo lo spostamento: la prima data, già rimessa, torna quella spostata.
+      const now = '---\ninizio: "2026-08-15"\nfine: 2026-09-01\n---\n# Mostra\n';
+      files.get("Mostra.md")!.text = now;
+      undo.run();
+      await vi.waitFor(() => expect(notified[notified.length - 1]).toMatchObject({ tone: "guasto", message: "«Mostra» è cambiata dopo lo spostamento: «Annulla» non l'ha toccata." }));
+      expect(files.get("Mostra.md")!.text).toBe(now);
+      expect(invokeCommand).not.toHaveBeenCalledWith(COMMANDS.undo);
+    } finally { done(); }
+  });
+
+  it("un «Annulla» che non riesce dice la nota e il perché", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+    const { host, invokeCommand, done } = mount(NOTES);
+    try {
+      await ready(host);
+      sized(host);
+      drag(bar(host, "Mostra.md"), 55, 85);
+      await vi.waitFor(() => expect(notified[notified.length - 1]?.action).toBeDefined());
+      invokeCommand.mockRejectedValue(new Error("il disco è pieno"));
+      notified[notified.length - 1]!.action!.run();
+      await vi.waitFor(() => expect(notified[notified.length - 1]).toMatchObject({ tone: "guasto", message: "L'annullamento su «Mostra» non è riuscito: il disco è pieno" }));
     } finally { done(); }
   });
 
@@ -273,7 +360,8 @@ describe("la linea del tempo nella superficie", () => {
       sized(host);
       drag(bar(host, "Mostra.md"), 55, 85);
       await vi.waitFor(() => expect(host.querySelector(".base-status")!.textContent).toContain("è cambiata mentre la spostavi"));
-      expect(files.get("Mostra.md")!.text).toBe("---\ninizio: 2026-08-12\nfine: 2026-08-20\n---\n# Mostra\n");
+      // La data di prima è riscritta, non annullata: fra virgolette, come ogni data spostata.
+      expect(files.get("Mostra.md")!.text).toBe('---\ninizio: "2026-08-12"\nfine: 2026-08-20\n---\n# Mostra\n');
       expect(bar(host, "Mostra.md").textContent).toBe("12 ago → 20 ago");
     } finally { done(); }
   });
@@ -305,6 +393,24 @@ describe("la linea del tempo nella superficie", () => {
       expect(onOpen).toHaveBeenCalledWith("Mostra.md");
       await Promise.resolve();
       expect(invokeCommand.mock.calls.filter(([command]) => command === "note.property.set")).toHaveLength(0);
+    } finally { done(); }
+  });
+
+  it("un bordo che si prende, in una barra che non si sposta, non apre la nota quando lo si lascia", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+    const { host, onOpen, done } = mount({ "Mostra.md": NOTES["Mostra.md"]!.replace("inizio:", "file.mtime:") }, { start: "file.mtime", end: "fine" });
+    try {
+      await ready(host);
+      sized(host);
+      expect(bar(host, "Mostra.md").dataset.grip).toBeUndefined();
+      const edge = bar(host, "Mostra.md").querySelector<HTMLElement>('.base-tl-edge[data-grip="high"]')!;
+      // Il clic che il browser manda dopo il rilascio.
+      edge.click();
+      expect(onOpen).not.toHaveBeenCalled();
+      pointer(edge, "pointerdown", 55);
+      pointer(edge, "pointerup", 55);
+      edge.click();
+      expect(onOpen).toHaveBeenCalledTimes(1);
     } finally { done(); }
   });
 
@@ -356,6 +462,46 @@ describe("la linea del tempo nella superficie", () => {
       expect(host.querySelector(".base-tl-tick")!.textContent).toBe("2025");
       option("Settimane").click();
       expect(option("Settimane").getAttribute("aria-pressed")).toBe("true");
+    } finally { done(); }
+  });
+
+  it("la scala e la scelta dell'inizio dicono le proprietà col nome che il file dà loro", async () => {
+    const labels = { inizio: "Apertura", fine: "Chiusura" };
+    const { host, done } = mount(NOTES, undefined, { labels });
+    const without = mount(NOTES, {}, { labels });
+    try {
+      await ready(host);
+      expect(host.querySelector(".base-tl-axis-label")!.textContent).toBe("Apertura → Chiusura");
+      await vi.waitFor(() => expect(without.host.querySelector(".base-tl-empty")).not.toBeNull());
+      expect([...without.host.querySelectorAll(".base-tl-start-key option:not([disabled])")].map((each) => each.textContent)).toEqual(["Apertura", "Chiusura"]);
+    } finally { done(); without.done(); }
+  });
+
+  it("il fuoco resta sul comando della testa dopo il ridisegno", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+    const { host, done } = mount(NOTES);
+    try {
+      await ready(host);
+      for (const command of [".base-tl-next", ".base-tl-prev", ".base-tl-today", '.base-tl-zoom-option[data-zoom="months"]']) {
+        const before = host.querySelector<HTMLButtonElement>(command)!;
+        before.focus();
+        before.click();
+        await vi.waitFor(() => expect(document.activeElement).toBe(host.querySelector(command)));
+        expect(before.isConnected).toBe(false);
+      }
+    } finally { done(); }
+  });
+
+  it("da tastiera un bordo non passa l'altro, e una barra rovesciata si raddrizza", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+    const { host, files, invokeCommand, done } = mount({ "Giorno.md": "---\ninizio: 2026-08-14\nfine: 2026-08-14\n---\n", "Rovescio.md": NOTES["Rovescio.md"] });
+    try {
+      await ready(host);
+      key(track(host, "Giorno.md"), "ArrowRight", { altKey: true });
+      key(track(host, "Giorno.md"), "ArrowLeft", { altKey: true, shiftKey: true });
+      expect(invokeCommand).not.toHaveBeenCalled();
+      key(track(host, "Rovescio.md"), "ArrowRight", { altKey: true, shiftKey: true });
+      await vi.waitFor(() => expect(files.get("Rovescio.md")!.text).toContain('fine: "2026-09-02"'));
     } finally { done(); }
   });
 

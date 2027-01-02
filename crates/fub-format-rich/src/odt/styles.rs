@@ -8,6 +8,7 @@
 
 use std::collections::{BTreeSet, HashMap};
 
+use super::read::points as length_points;
 use super::xml::{Element, Tree};
 use crate::projection::{self, Align, Layout, Line, Look, Mark};
 
@@ -228,25 +229,6 @@ fn hex(value: &str) -> Option<String> {
     let digits = value.strip_prefix('#')?;
     (digits.len() == 6 && digits.bytes().all(|b| b.is_ascii_hexdigit()))
         .then(|| value.to_ascii_lowercase())
-}
-
-/// Una lunghezza ODF in punti.
-fn length_points(value: &str) -> Option<f32> {
-    let value = value.trim();
-    let split = value
-        .find(|c: char| c.is_ascii_alphabetic())
-        .unwrap_or(value.len());
-    let n: f32 = value[..split].trim().parse().ok()?;
-    let per = match &value[split..] {
-        "pt" => 1.0,
-        "pc" => 12.0,
-        "in" => 72.0,
-        "cm" => 72.0 / 2.54,
-        "mm" => 72.0 / 25.4,
-        "px" => 0.75,
-        _ => return None,
-    };
-    Some(n * per)
 }
 
 /// Rientri, spaziature e interlinea che uno stile scrive: `None` dove eredita.

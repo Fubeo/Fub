@@ -1,6 +1,6 @@
 // Carta del PDF: segue il tema, sempre chiara, sempre scura, scura di notte (20-7) (T8).
 // Portato da `PLAN-ui/src/pdf-view.js` (righe 16-52, 466-476, 485-486).
-import { api } from "../../host/ipc";
+import { viewStateHere } from "../../state/here";
 import { t } from "../../i18n/strings";
 import { currentTheme } from "../../theme/theme";
 import { iconEl } from "../../ui/icons";
@@ -57,10 +57,6 @@ export function pdfPaperNight(): boolean {
   return isAppDark();
 }
 
-export function currentPaperMode(): PdfPaperMode {
-  return paperMode;
-}
-
 export function onPaperChange(listener: () => void): Teardown {
   paperListeners.add(listener);
   return () => {
@@ -113,7 +109,7 @@ export function retoneAll(): void {
 export function setPaperMode(mode: PdfPaperMode): void {
   if (mode !== "sistema") paperOwn = mode;
   paperMode = mode;
-  void api.setViewState(PAPER_STATE_KEY, mode).catch(() => {});
+  void viewStateHere().write(PAPER_STATE_KEY, mode).catch(() => {});
   retoneAll();
 }
 
@@ -182,6 +178,8 @@ function appendPaperControls(pop: HTMLElement): void {
 export function holdPaper(life: Lifetime): void {
   holders += 1;
   if (holders === 1) {
+    // Senza nessuno che la tenesse il tema può essere cambiato senza dirlo.
+    cachedTone = null;
     if (typeof MutationObserver !== "undefined" && typeof document !== "undefined") {
       const mo = new MutationObserver(() => retoneAll());
       mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
@@ -193,8 +191,8 @@ export function holdPaper(life: Lifetime): void {
   }
 
   let disposed = false;
-  void api
-    .viewState(PAPER_STATE_KEY)
+  void viewStateHere()
+    .read(PAPER_STATE_KEY)
     .then((saved) => {
       if (disposed || typeof saved !== "string") return;
       const parsed = parsePaperMode(saved);

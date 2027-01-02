@@ -6,6 +6,7 @@ import { onLanguage, t } from "../i18n/strings";
 import { DURATION, prepareExit } from "../moto";
 import type { PopoverHandle } from "../kit/popover";
 import { clipboardSupports, writeClipboardData, writeClipboardText } from "../platform/clipboard";
+import { declareField } from "../state/open-fields";
 import { on } from "../state/store";
 import {
   DIAGRAM_STYLE_IDS,
@@ -22,6 +23,7 @@ import {
 } from "../theme/diagram-style";
 import { identifier } from "./a11y";
 import { displayBinding } from "./commands";
+import { keepFieldHistory } from "./field-history";
 import type {
   DiagramDirection,
   DiagramMenuModel,
@@ -39,10 +41,13 @@ import type {
   DiagramOwnColors,
   TokenReader,
 } from "./mermaid-styles";
+import { diagramTitle, titleEdit, withoutTitle } from "./mermaid-title";
 import { notify, withCode } from "./notify";
 import { cssomStyleDescendants, withPageNonce } from "./stylesheets";
 import { attributeValue, external, isAllowedLink } from "./sanitize";
 import { composingKey } from "../kit/ime";
+
+export { diagramTitle, titleEdit, withoutTitle } from "./mermaid-title";
 
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 const XLINK_NAMESPACE = "http://www.w3.org/1999/xlink";
@@ -431,7 +436,7 @@ async function pngOf(rendered: Rendered): Promise<Uint8Array> {
 }
 
 async function saveExport(name: string, type: string, bytes: Uint8Array): Promise<void> {
-  const outcome = await api.saveArtifact(name, type, Array.from(bytes));
+  const outcome = await api.saveArtifact(name, type, bytes);
   if (outcome.status === "saved") notify(t("mermaid.export.saved", { path: outcome.path }));
 }
 
@@ -450,128 +455,6 @@ async function chooseStyle(style: DiagramStyleId): Promise<void> {
     setDiagramStylePreference(before);
     notify(t("mermaid.style.failed", { reason: errorText(error) }), "guasto");
   }
-}
-
-// ---------------------------------------------------------------------------
-// Il sorgente che il menu legge e riscrive: il titolo, la direzione del flusso.
-// ---------------------------------------------------------------------------
-
-/// La riga `title:` del frontmatter: dove comincia, dove finisce (senza l'a
-/// capo, con le righe che la continuano) e il valore scritto. `null` se non
-/// c'è un frontmatter o non ha un titolo.
-interface TitleLine {
-  readonly from: number;
-  readonly to: number;
-  readonly written: string;
-  readonly continuation: readonly string[];
-}
-
-const TITLE_KEY = /^(\s*)title\s*:(.*)$/;
-
-function titleLine(source: string, end: number): TitleLine | null {
-  let from = source.indexOf("\n") + 1;
-  while (from < end) {
-    const stop = source.indexOf("\n", from);
-    const lineEnd = stop < 0 || stop >= end ? end : stop;
-    const line = source.slice(from, lineEnd).replace(/\r$/, "");
-    const match = TITLE_KEY.exec(line);
-    if (match && line.trim() !== "---") {
-      // Le righe più rientrate della chiave la continuano (`title: |`, o un
-      // valore che va a capo).
-      const indent = match[1]!.length;
-      const continuation: string[] = [];
-      let to = lineEnd;
-      let next = lineEnd + 1;
-      while (next < end) {
-        const nextStop = source.indexOf("\n", next);
-        const nextEnd = nextStop < 0 || nextStop >= end ? end : nextStop;
-        const text = source.slice(next, nextEnd).replace(/\r$/, "");
-        if (text.trim() === "---" || !text.trim() || /^\s*/.exec(text)![0].length <= indent) break;
-        continuation.push(text.trim());
-        to = nextEnd;
-        next = nextEnd + 1;
-      }
-      return { from, to: source[to - 1] === "\r" ? to - 1 : to, written: match[2]!.trim(), continuation };
-    }
-    from = lineEnd + 1;
-  }
-  return null;
-}
-
-/// Il valore di uno scalare YAML su una riga: tolte le virgolette, coi loro
-/// escape, o il commento di uno scalare semplice.
-function yamlValue(written: string, continuation: readonly string[]): string {
-  if (/^[|>][+-]?$/.test(written)) return continuation.join(written.startsWith("|") ? "\n" : " ");
-  if (written.startsWith("\"")) {
-    const closed = /^"((?:[^"\\]|\\.)*)"/.exec(written);
-    if (closed) {
-      try {
-        return JSON.parse(`"${closed[1]!}"`) as string;
-      } catch {
-        return closed[1]!.replace(/\\(.)/g, "$1");
-      }
-    }
-  }
-  if (written.startsWith("'")) {
-    const closed = /^'((?:[^']|'')*)'/.exec(written);
-    if (closed) return closed[1]!.replace(/''/g, "'");
-  }
-  return [written.replace(/\s+#.*$/, ""), ...continuation].join(" ");
-}
-
-/// Il `title` del frontmatter di Mermaid, senza virgolette; `null` se non c'è.
-export function diagramTitle(source: string): string | null {
-  const end = frontmatterEnd(source);
-  if (end === 0) return null;
-  const line = titleLine(source, end);
-  if (!line) return null;
-  const value = yamlValue(line.written, line.continuation).replace(/\s+/g, " ").trim();
-  return value || null;
-}
-
-/// Un titolo come scalare YAML: semplice se si legge uguale, altrimenti fra
-/// virgolette doppie. Mermaid legge il frontmatter con lo schema JSON: un
-/// titolo che sembra un numero, un booleano o che ha `: ` e ` #` va fra
-/// virgolette.
-function yamlScalar(value: string): string {
-  const plain = /^[^\s\-?:,[\]{}#&*!|>'"%@`]/.test(value)
-    && !/:(\s|$)|\s#|[\\"]/.test(value)
-    && !/^(true|false|null|yes|no|on|off|~)$/i.test(value)
-    && !/^[-+]?(\.?\d|0x|\.inf|\.nan)/i.test(value);
-  return plain ? value : JSON.stringify(value);
-}
-
-/// La modifica che dà al diagramma il titolo `title` (la didascalia, E26):
-/// riscrive la riga `title:` del frontmatter, la aggiunge, o la toglie con un
-/// titolo vuoto, e con lei il frontmatter se resta vuoto. `null` se il titolo
-/// è già quello.
-export function titleEdit(source: string, title: string): SourceEdit | null {
-  const clean = title.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").replace(/\s+/g, " ").trim();
-  if ((diagramTitle(source) ?? "") === clean) return null;
-  const written = clean ? `title: ${yamlScalar(clean)}` : null;
-  const end = frontmatterEnd(source);
-  if (end === 0) return written ? { from: 0, to: 0, insert: `---\n${written}\n---\n` } : null;
-  const line = titleLine(source, end);
-  if (line && written) return { from: line.from, to: line.to, insert: written };
-  if (!line) {
-    if (!written) return null;
-    const at = source.indexOf("\n") + 1;
-    return { from: at, to: at, insert: `${written}\n` };
-  }
-  // Via il titolo: con lui il frontmatter, se non resta altro.
-  const opener = source.indexOf("\n") + 1;
-  const closer = source.lastIndexOf("\n", end - 2) + 1;
-  const rest = source.slice(opener, line.from) + source.slice(Math.min(line.to + 1, end), closer);
-  if (!rest.trim()) return { from: 0, to: end, insert: "" };
-  const stop = source.indexOf("\n", line.to);
-  return { from: line.from, to: stop < 0 ? line.to : stop + 1, insert: "" };
-}
-
-/// Il sorgente senza il titolo: la didascalia lo mostra sotto il disegno, e
-/// Mermaid non lo ridisegna dentro.
-export function withoutTitle(source: string): string {
-  const edit = titleEdit(source, "");
-  return edit ? source.slice(0, edit.from) + edit.insert + source.slice(edit.to) : source;
 }
 
 // ---------------------------------------------------------------------------
@@ -702,6 +585,10 @@ export function problemSentence(problem: DiagramProblem): string {
   if (problem.line === null) return text.charAt(0).toUpperCase() + text.slice(1);
   return `${t("mermaid.problem.line", { line: problem.line })}: ${text}`;
 }
+
+// ---------------------------------------------------------------------------
+// Il sorgente che il menu legge e riscrive: la direzione del flusso.
+// ---------------------------------------------------------------------------
 
 /// La direzione di un diagramma di flusso, come la scrive Mermaid.
 export type FlowDirectionWritten = "TD" | "TB" | "LR" | "RL" | "BT";
@@ -1435,7 +1322,7 @@ export function createMermaidView(source: string, options: MermaidViewOptions = 
     life.listen(captionText, "keydown", (event: KeyboardEvent) => {
       // I tasti della didascalia sono suoi, non della nota attorno.
       event.stopPropagation();
-      if (composingKey(event)) return;
+      if (composingKey(event) || keepFieldHistory(event)) return;
       if (event.key === "Enter" || event.key === "Escape") {
         event.preventDefault();
         if (event.key === "Escape") {
@@ -1445,10 +1332,34 @@ export function createMermaidView(source: string, options: MermaidViewOptions = 
         captionText.blur();
       }
     });
-    life.listen(captionText, "blur", () => {
-      const edit = titleEdit(source, captionText.textContent ?? "");
-      if (edit) options.editSource?.(edit);
-    });
+    // Ricorda il testo già scritto: se chi ospita non aggiorna subito il
+    // sorgente, un `blur` dopo il salvataggio non scrive una seconda volta.
+    let written = title;
+    const writeCaption = () => {
+      const text = captionText.textContent ?? "";
+      if (text === written || text === title) return;
+      const edit = titleEdit(source, text);
+      if (!edit) return;
+      const prev = written;
+      written = text;
+      try {
+        options.editSource?.(edit);
+      } catch (error) {
+        written = prev;
+        throw error;
+      }
+    };
+    life.add(declareField({
+      name: () => t("mermaid.caption"),
+      at: () => captionText,
+      holds: () => {
+        const text = captionText.textContent ?? "";
+        return captionText.isConnected && text !== written && text !== title && titleEdit(source, text) !== null;
+      },
+      text: () => captionText.textContent ?? "",
+      commit: () => writeCaption(),
+    }));
+    life.listen(captionText, "blur", writeCaption);
   }
 
   render();

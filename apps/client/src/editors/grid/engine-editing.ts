@@ -414,6 +414,41 @@ export const editingMethods = {
     });
   },
 
+  /// Vero se il fuoco è nel campo in cui si scrive la cella aperta.
+  _writingIn(this: GridEngine, editing: EditingState): boolean {
+    return (editing.owner === "cell" ? this._cellEditorHost : this._formulaHost).contains(document.activeElement);
+  },
+
+  /// Registra la cella aperta per chi salva o rilegge il disco. Se ci si sta
+  /// scrivendo resta aperta, col suo testo e il suo cursore: chiusa, i tasti
+  /// dopo andrebbero persi, o al posto di ciò che è appena entrato. Un testo
+  /// rifiutato la chiude, e l'avviso lo ridice. `writing`: il fuoco era nel suo
+  /// campo prima della prova di una formula, che intanto lo dà al foglio.
+  _recordOpen(this: GridEngine, writing: boolean): void {
+    const editing = this._editing;
+    if (!editing) return;
+    const inside = this._writingIn(editing);
+    if (!inside && (!writing || this._fieldElsewhere())) {
+      this._finishEditing(true, "input", false);
+      return;
+    }
+    // Provata la formula, il fuoco torna alla cella rimasta aperta (`_leaveLeap`).
+    if (!inside && this._leaping) this._leaping.open = null;
+    if (editing.draft === editing.original) return;
+    const refused = this.refusal().count;
+    const after = fileInput(closeOpenParens(editing.draft), this._decimal);
+    this._commitCells([{ position: editing.position, after }], "input", true);
+    if (this._editing !== editing) return;
+    if (this.refusal().count !== refused) {
+      this._finishEditing(false, "input", false);
+      return;
+    }
+    editing.original = editing.draft;
+    editing.theirs = null;
+    this._draftNotice.hidden = true;
+    this._pendingChanged();
+  },
+
   _finishEditing(this: GridEngine, commit: boolean, origin: EditorChangeOrigin, restoreFocus = true): void {
     const editing = this._editing;
     if (!editing) return;

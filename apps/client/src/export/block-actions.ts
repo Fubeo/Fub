@@ -20,11 +20,13 @@
 // trasclusa, un capitolo di un libro (T78) non lo sono, e del loro menu
 // restano soltanto le voci che non scrivono e non portano nella nota.
 
+import { shortText } from "../rules/short-text";
 import { plural, t, type Key } from "../i18n/strings";
 import { byteToCharIndex } from "../rules/offsets";
 import { PAGE_BREAK_LINE, isPageBreak } from "../rules/page-break";
 import { showContextMenu, type MenuHeader, type MenuItem } from "../ui/menu";
 import { notify } from "../ui/notify";
+import { addedByContent, ownText } from "./content/changes";
 import { blockId, printBlocks, sourceSpanOf } from "./paginate/measure";
 import { exportDiagramStyleName } from "./sections/diagrams";
 import { SECTIONS } from "./sections/index";
@@ -51,13 +53,20 @@ export interface ExportNote {
   reveal(span: Span): void;
 }
 
+/// L'inizio della riga di `index`: se il file comincia con il BOM (`\uFEFF`),
+/// la prima riga comincia subito dopo, così il segno resta in testa al file.
+function lineStartOf(text: string, index: number): number {
+  const start = text.lastIndexOf("\n", index - 1) + 1;
+  return start === 0 && text.startsWith("\uFEFF") ? 1 : start;
+}
+
 /// Il testo con `<!-- pagina -->` sulla riga prima di quella dove comincia
 /// il blocco (`start`, in byte UTF-8). `null` se il blocco non comincia una
 /// riga: sta dentro un altro (una citazione, un elenco).
 export function withPageBreak(text: string, start: number): string | null {
   const at = byteToCharIndex(text, start);
   if (start < 0 || at > text.length) return null;
-  const lineStart = text.lastIndexOf("\n", at - 1) + 1;
+  const lineStart = lineStartOf(text, at);
   if (!/^[ \t]*$/u.test(text.slice(lineStart, at))) return null;
   const eol = text.includes("\r\n") ? "\r\n" : "\n";
   return `${text.slice(0, lineStart)}${PAGE_BREAK_LINE}${eol}${text.slice(lineStart)}`;
@@ -69,7 +78,7 @@ export function withoutPageBreak(text: string, span: Span): string | null {
   const from = byteToCharIndex(text, span.start);
   const to = byteToCharIndex(text, span.end);
   if (span.start < 0 || to > text.length || !isPageBreak(text.slice(from, to))) return null;
-  const lineStart = text.lastIndexOf("\n", from - 1) + 1;
+  const lineStart = lineStartOf(text, from);
   if (!/^[ \t]*$/u.test(text.slice(lineStart, from))) return null;
   const lineEnd = text.indexOf("\n", to);
   if (lineEnd >= 0 && !/^[ \t\r]*$/u.test(text.slice(to, lineEnd))) return null;
@@ -101,12 +110,19 @@ function flat(text: string | null): string {
   return (text ?? "").replace(/\s+/gu, " ").trim();
 }
 
+/// `element` sta in un pezzo aggiunto dalla sezione Contenuto (le proprietà, le
+/// pagine di un PDF in coda): non è un blocco della nota.
+function isAdded(element: HTMLElement, page: HTMLElement): boolean {
+  for (let node: Node | null = element; node && node !== page; node = node.parentNode) if (addedByContent(node)) return true;
+  return false;
+}
+
 /// Il contenuto di un blocco: la specie e il testo; per ciò che non ha testo
 /// (un'immagine, un diagramma) ciò che lo distingue.
 function contentOf(element: HTMLElement): string {
-  const text = flat(element.textContent);
+  const text = flat(ownText(element));
   const image = element.matches("img") ? element : element.querySelector("img");
-  const extra = text === "" ? (image?.getAttribute("alt") ?? image?.getAttribute("src") ?? "") : "";
+  const extra = text === "" ? (image?.getAttribute("alt") || image?.getAttribute("src") || "") : "";
   return `${element.tagName.toLowerCase()}\u0000${text}\u0000${extra}`;
 }
 
@@ -121,14 +137,15 @@ function describeAll(page: HTMLElement): Described[] {
   const out: Described[] = [];
   const headings: string[] = [];
   const seen = new Map<string, number>();
-  printBlocks(page, { hidden: true }).forEach((element, index) => {
+  const blocks = printBlocks(page, { hidden: true }).filter((element) => !isAdded(element, page));
+  blocks.forEach((element, index) => {
     const content = contentOf(element);
     const section = headings.filter(Boolean);
     const key = JSON.stringify([section, content]);
     const occurrence = seen.get(key) ?? 0;
     seen.set(key, occurrence + 1);
-    const text = flat(element.textContent);
-    const preview = text.length > PREVIEW ? `${text.slice(0, PREVIEW - 1)}…` : text;
+    const text = flat(ownText(element));
+    const preview = shortText(text, PREVIEW);
     out.push({ element, id: blockId(element, index), ref: { section, content, occurrence, preview } });
     const level = headingLevel(element);
     if (level > 0) {
@@ -145,8 +162,8 @@ function sameRef(a: BlockRef, b: BlockRef): boolean {
 
 /// I blocchi lasciati fuori dal PDF, per lo spazio aperto.
 export class BlockExclusions {
-  #refs: BlockRef[] = [];
-  #ids: string[] = [];
+  #entries: { readonly ref: BlockRef; readonly id: string }[] = [];
+  #ids: readonly string[] = [];
 
   /// Le identità dei blocchi lasciati fuori nella resa di adesso
   /// (`PrintLayout.excluded`).
@@ -155,7 +172,7 @@ export class BlockExclusions {
   }
 
   get count(): number {
-    return this.#refs.length;
+    return this.#entries.length;
   }
 
   /// Il blocco `element` della resa `page`: chi è, e come si ritrova.
@@ -165,20 +182,22 @@ export class BlockExclusions {
   }
 
   add(ref: BlockRef, id: string): void {
-    if (this.#refs.some((other) => sameRef(other, ref))) return;
-    this.#refs.push(ref);
-    this.#ids = [...this.#ids.filter((other) => other !== id), id];
+    if (this.#entries.some((entry) => sameRef(entry.ref, ref))) return;
+    this.#entries = [...this.#entries.filter((entry) => entry.id !== id), { ref, id }];
+    this.#ids = this.#entries.map((entry) => entry.id);
   }
 
-  remove(ref: BlockRef, id: string): boolean {
-    const before = this.#refs.length;
-    this.#refs = this.#refs.filter((other) => !sameRef(other, ref));
-    this.#ids = this.#ids.filter((other) => other !== id);
-    return this.#refs.length !== before;
+  remove(ref: BlockRef): boolean {
+    const next = this.#entries.filter((entry) => !sameRef(entry.ref, ref));
+    if (next.length === this.#entries.length) return false;
+    this.#entries = next;
+    this.#ids = this.#entries.map((entry) => entry.id);
+    return true;
   }
 
   clear(): void {
-    this.#refs = [];
+    if (this.#entries.length === 0) return;
+    this.#entries = [];
     this.#ids = [];
   }
 
@@ -186,25 +205,19 @@ export class BlockExclusions {
   /// `changed` se le identità sono altre, `lost` i blocchi che non ci sono più
   /// come erano, dimenticati.
   resolve(page: HTMLElement): { readonly changed: boolean; readonly lost: readonly BlockRef[] } {
-    if (this.#refs.length === 0) {
-      const changed = this.#ids.length > 0;
-      this.#ids = [];
-      return { changed, lost: [] };
-    }
+    if (this.#entries.length === 0) return { changed: false, lost: [] };
     const blocks = describeAll(page);
-    const kept: BlockRef[] = [];
+    const kept: { readonly ref: BlockRef; readonly id: string }[] = [];
     const lost: BlockRef[] = [];
-    const ids: string[] = [];
-    for (const ref of this.#refs) {
-      const found = blocks.find((block) => sameRef(block.ref, ref));
-      if (found) {
-        kept.push(ref);
-        ids.push(found.id);
-      } else lost.push(ref);
+    for (const entry of this.#entries) {
+      const found = blocks.find((block) => sameRef(block.ref, entry.ref));
+      if (found) kept.push({ ref: entry.ref, id: found.id });
+      else lost.push(entry.ref);
     }
+    const ids = kept.map((entry) => entry.id);
     const changed = ids.length !== this.#ids.length || ids.some((id) => !this.#ids.includes(id));
-    this.#refs = kept;
-    this.#ids = ids;
+    this.#entries = kept;
+    if (changed) this.#ids = ids;
     return { changed, lost };
   }
 }
@@ -270,7 +283,7 @@ function kindOf(element: HTMLElement): Kind {
   if (tag === "HR") return "separator";
   if (tag === "TABLE" || element.querySelector(":scope > table")) return "table";
   if (tag === "PRE") return "code";
-  if (tag === "FIGURE" || tag === "IMG" || (tag === "P" && flat(element.textContent) === "" && element.querySelector("img"))) return "image";
+  if (tag === "FIGURE" || tag === "IMG" || (tag === "P" && flat(ownText(element)) === "" && element.querySelector("img"))) return "image";
   if (tag === "P") return "paragraph";
   return "block";
 }
@@ -446,7 +459,7 @@ function skipItem(element: HTMLElement, host: BlockActionsHost): MenuItem {
         label: t("pdf_export.block.restore"),
         hint: t("pdf_export.block.restore_hint"),
         run: () => {
-          if (host.exclusions.remove(found.ref, found.id)) host.excludedChanged();
+          if (host.exclusions.remove(found.ref)) host.excludedChanged();
         },
       });
     },
@@ -460,6 +473,9 @@ export interface BlockClickOptions extends BlockActionsHost {
   readonly pages: HTMLElement;
   /// Le pagine sono miniature (la vista «tutte»): il clic sceglie la pagina.
   allPages(): boolean;
+  /// L'identità con cui le pagine portano un blocco della resa (`null`: non è
+  /// della nota); di serie `blockId`.
+  idOf?(element: HTMLElement, index: number): string | null;
 }
 
 const SELECTED = "is-selected";
@@ -484,7 +500,7 @@ export function attachBlockActions(options: BlockClickOptions): () => void {
     const index = Number(band.dataset["blockIndex"]);
     const element = Number.isSafeInteger(index) ? printBlocks(page)[index] : undefined;
     // Le pagine e la resa sono della stessa impaginazione, o il clic non vale.
-    if (!element || blockId(element, index) !== id) return;
+    if (!element || (options.idOf ?? blockId)(element, index) !== id) return;
     event.preventDefault();
     const bands = [...options.pages.querySelectorAll<HTMLElement>(".export-fascia[data-block]")].filter((other) => other.dataset["block"] === id);
     const firstOnPage = bands.some((other) => other.dataset["pageTop"] !== undefined);

@@ -12,7 +12,7 @@
 // e ogni posto, col percorso intero, nella ricerca.
 
 import type { DrawingCommandInfo, DrawingDisabledReason } from "../../../host/contract";
-import { resolvedLanguage } from "../../../i18n/strings";
+import { catalogLanguage, resolvedLanguage } from "../../../i18n/strings";
 import { displayBinding, keyboardPlatform } from "../../../ui/commands";
 import { scrittaDelTasto } from "./tastiera";
 import type { MenuItem } from "../../../ui/menu";
@@ -145,9 +145,15 @@ export function statoVoce(voce: VoceIndice, stato: StatoComandi): { readonly dis
   return { disabled: true, perche: testoPerche(info.disabled_reason) };
 }
 
+/// Una voce del client che nessuno fa (le finestre di VectorCraft che in Fub sono quelle dei comandi
+/// del motore, `tool.select`…): il menu e la ricerca non la mostrano, perché non partirebbe mai.
+function senzaChiLaFa(voce: VoceIndice, stato: StatoComandi): boolean {
+  return "client" in voce.chiamata && stato.clientVoce !== undefined && stato.clientVoce(voce.chiamata.client) === undefined;
+}
+
 /// Il nome di una voce nella lingua della shell.
 export function nomeVoce(voce: VoceIndice): string {
-  return resolvedLanguage() === "en" ? voce.etichetta.en : voce.etichetta.it;
+  return catalogLanguage(resolvedLanguage()) === "en" ? voce.etichetta.en : voce.etichetta.it;
 }
 
 /// Il nome di ogni pezzo di un posto: la scheda (`colonna`) o il gruppo
@@ -188,6 +194,8 @@ const NOMI_PEZZO: Readonly<Record<string, DrawKey>> = {
   tracciato: "draw.completo.sotto.tracciato",
   disponi: "draw.completo.sotto.disponi",
   fusione: "draw.completo.sotto.fusione",
+  "pittura-dinamica": "draw.completo.sotto.pittura-dinamica",
+  "sul-tracciato": "draw.completo.sotto.sul-tracciato",
   inviluppo: "draw.completo.sotto.inviluppo",
   blocca: "draw.completo.sotto.blocca",
   nascondi: "draw.completo.sotto.nascondi",
@@ -232,7 +240,27 @@ export function percorsoPosto(posto: string): string {
 /// legge come lo porta il suo tasto fisico sulla tastiera di chi scrive (`tastiera.ts`).
 export function tastoMostrato(regola: RegolaTasti | null, id: string): string | undefined {
   const tasto = regola === null ? null : tastoDelComando(regola, id);
-  return tasto === null ? undefined : scrittaDelTasto(displayBinding(tasto), keyboardPlatform(globalThis.navigator?.platform ?? "") === "mac");
+  if (tasto === null) return undefined;
+  // Un tasto senza Ctrl, Cmd o Alt (`D`, `/`) vale per il carattere che scrive, non per il suo posto.
+  if (regola?.nudi?.get(id) === tasto) return tasto.startsWith("Shift-") ? displayBinding(tasto) : tasto.toUpperCase();
+  const scritta = scrittaTasto(tasto);
+  return scritta !== displayBinding(tasto) && ZOOM_DI_CHI_SCRIVE.test(scritta) ? undefined : scritta;
+}
+
+/// Lo zoom vale per il carattere che il tasto scrive (`vault-images.ts`,
+/// `vistaComeVectorCraft`), e l'editor lo sente prima del motore: sulla tastiera
+/// italiana `Ctrl+]` del motore cade su Ctrl++, che ingrandisce.
+const ZOOM_DI_CHI_SCRIVE = /^(?:Ctrl\+|⌘)[+=-]$/;
+
+/// La lettera di uno strumento (`A`, `Shift+C`, `\\`) come si legge sulla tastiera di
+/// chi scrive; `+` e `-` valgono per il carattere, e restano come sono.
+export function scrittaStrumento(tasto: string): string {
+  return tasto === "+" || tasto === "-" ? tasto : scrittaDelTasto(tasto, keyboardPlatform(globalThis.navigator?.platform ?? "") === "mac");
+}
+
+/// Un tasto nella forma di Fub, come si legge sulla tastiera di chi scrive.
+export function scrittaTasto(tasto: string): string {
+  return scrittaDelTasto(displayBinding(tasto), keyboardPlatform(globalThis.navigator?.platform ?? "") === "mac");
 }
 
 /// Le file di ≡ › Selezione › Uguale (K6 T15, giro 6): prima gli oggetti, nell'ordine dell'indice, poi il testo
@@ -411,6 +439,7 @@ export function menuComando(indice: Indice, stato: StatoComandi, esegui: EseguiV
   const gruppi = new Map<string, Array<{ id: string; riga: MenuItem | string }>>();
   const sotti = new Map<string, Array<{ id: string; riga: MenuItem }>>();
   for (const voce of indice.voci) {
+    if (voce.valori === true || senzaChiLaFa(voce, stato)) continue;
     const [scheda, gruppo, sotto, oltre] = voce.posto.split("/");
     if (scheda !== "menu" || gruppo === undefined || !(gruppo in NOMI_PEZZO) || oltre !== undefined) continue;
     if (sotto !== undefined && !(sotto in NOMI_PEZZO)) continue;
@@ -478,8 +507,9 @@ export function menuNonCaricato(riprova: () => void): MenuItem[] {
 /// Tutte le voci dell'indice per la ricerca Ctrl+/, col posto, il tasto e il
 /// perché di quelle spente. Chi le filtra sceglie con `rankCommands`.
 export function vociRicerca(indice: Indice, stato: StatoComandi, esegui: EseguiVoce, regola: RegolaTasti | null = null): VoceRicerca[] {
-  // Le letture interne (posto `interno`) le usano l'ispettore e i test: non sono voci per chi cerca.
-  return indice.voci.filter((voce) => voce.posto !== "interno").map((voce) => {
+  // Le letture interne (posto `interno`) le usano l'ispettore e i test, e le voci coi loro `valori`
+  // il loro strumento o pannello: non sono voci per chi cerca.
+  return indice.voci.filter((voce) => voce.posto !== "interno" && voce.valori !== true && !senzaChiLaFa(voce, stato)).map((voce) => {
     const { disabled, perche } = statoVoce(voce, stato);
     const hint = tastoMostrato(regola, voce.id);
     return {
@@ -506,7 +536,7 @@ export function vociRicerca(indice: Indice, stato: StatoComandi, esegui: EseguiV
 export function vociTuttoPer(indice: Indice, stato: StatoComandi, vuoto: StatoComandi, esegui: EseguiVoce, regola: RegolaTasti | null = null): VoceTuttoPer[] {
   if (vuoto.per === null) return [];
   const vuole = (voce: VoceIndice): boolean => {
-    if (voce.posto === "interno" || !("comando" in voce.chiamata)) return false;
+    if (voce.posto === "interno" || voce.valori === true || !("comando" in voce.chiamata)) return false;
     const info = vuoto.per?.get(voce.chiamata.comando);
     return info !== undefined && !info.enabled && info.disabled_reason === "no_selection";
   };

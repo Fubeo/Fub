@@ -6,10 +6,11 @@
 import { isErrorKind } from "../../host/errors";
 import { api } from "../../host/ipc";
 import { t } from "../../i18n/strings";
-import { heldReason, inTime, LEAVE_WAIT_MS } from "../../state/document-session-held";
+import { heldReason, inTime, LEAVE_WAIT_MS, type Closing } from "../../state/document-session-held";
 import { declareField } from "../../state/open-fields";
 import { vaultArg } from "../../state/store";
 import type { Teardown } from "../lifetime";
+import { notify } from "../notify";
 import { defaultLayout, fromInspectorTab, MARGIN_KEY, parseLayout, type MarginLayout, type MarginView } from "./model";
 
 /// Una modifica: dalla disposizione di adesso a quella nuova. Si può rifare su
@@ -31,6 +32,10 @@ interface Kept extends VaultLayout {
   readonly idle: boolean;
   /// Quando ciò che manca al disco è scritto, o non si può scrivere.
   landed(): Promise<void>;
+  /// L'ultima modifica, come la conosce il giro di chiusura (`Closing.fields`).
+  readonly edited: object;
+  /// C'è qualcosa che il disco non ha.
+  readonly waiting: boolean;
 }
 
 function openLayout(vault: string | undefined): Kept {
@@ -43,6 +48,10 @@ function openLayout(vault: string | undefined): Kept {
   let legacy: string | null = null;
   let views: readonly MarginView[] = [];
   let unsaved = false;
+  /// Disposizione scritta da un Fub più nuovo (`v > 1`): si lavora in memoria
+  /// con quella di serie senza mai sovrascrivere il disco.
+  let future = false;
+  let toldFuture = false;
   let reading: Promise<void> | null = null;
   let writing: Promise<void> | null = null;
   /// L'ultima modifica, e quella di cui si è già detto che non si scrive.
@@ -115,6 +124,15 @@ function openLayout(vault: string | undefined): Kept {
   };
 
   const save = (): void => {
+    if (future) {
+      unsaved = false;
+      letGo();
+      if (!toldFuture) {
+        toldFuture = true;
+        notify(t("margine.newer_version"), "guasto");
+      }
+      return;
+    }
     unsaved = true;
     hold();
     // Un rifiuto lo dice chi chiude, che riprova.
@@ -151,6 +169,12 @@ function openLayout(vault: string | undefined): Kept {
       throw error;
     }
     state = "ready";
+    future =
+      typeof saved === "object" &&
+      saved !== null &&
+      !Array.isArray(saved) &&
+      typeof (saved as Record<string, unknown>).v === "number" &&
+      ((saved as Record<string, unknown>).v as number) > 1;
     layout = saved === null || saved === undefined ? defaultLayout() : parseLayout(saved);
     legacy = typeof tab === "string" && tab.length > 0 ? tab : null;
     convert();
@@ -175,6 +199,12 @@ function openLayout(vault: string | undefined): Kept {
       return bars.size === 0 && state !== "reading" && pending.length === 0 && !unsaved;
     },
     landed: () => (held ? commit() : Promise.resolve()),
+    get edited() {
+      return edited;
+    },
+    get waiting() {
+      return held !== null;
+    },
     change(edit) {
       // Senza un vault la disposizione vive quanto la sua barra: un avviso
       // premuto dopo scriverebbe nel vault aperto nel frattempo.
@@ -223,8 +253,17 @@ export function vaultLayout(vault: string | undefined): VaultLayout {
 
 /// Le disposizioni in viaggio, dopo che i campi aperti sono già stati aspettati:
 /// una modifica può arrivare mentre la chiusura scrive il resto. Si aspetta poco, e
-/// chi non risponde non ferma nessuno.
-export async function flushMarginLayouts(): Promise<void> {
-  const landed = Promise.allSettled([...kept.values()].map((layout) => layout.landed()));
-  await inTime(landed, LEAVE_WAIT_MS).catch(() => {});
+/// chi non risponde non ferma nessuno: falso se qualcuno è rimasto senza risposta.
+/// Una modifica che `closing` ha già detto e lasciato indietro non conta: chi
+/// chiude per la seconda volta non va fermato di nuovo per la stessa cosa.
+export async function flushMarginLayouts(closing?: Closing): Promise<boolean> {
+  const answers = await Promise.all([...kept.values()].map((layout) =>
+    inTime(layout.landed().catch(() => {}), LEAVE_WAIT_MS)
+      .then(() => true, () => closing?.fields.has(layout.edited) ?? false)));
+  return !answers.includes(false);
+}
+
+/// Le modifiche che il disco non ha ancora, una per disposizione.
+export function waitingMarginLayouts(): object[] {
+  return [...kept.values()].filter((layout) => layout.waiting).map((layout) => layout.edited);
 }

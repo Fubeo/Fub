@@ -1,6 +1,10 @@
 //! La differenza, i livelli: lo stato del corpo, i posti, i livelli nuovi e i loro attributi.
 
 use super::*;
+use crate::trasparenza::Cambio;
+
+/// L'oggetto di prima coi valori nuovi, e gli attributi che li scrivono.
+type Scritta = (Arc<Node>, Map<String, Value>);
 
 impl Lavoro<'_> {
     /// La parte di cui `n` risponde da sé quando si chiede se è ricco. Un
@@ -63,19 +67,7 @@ impl Lavoro<'_> {
     /// nuovo.
     pub(super) fn stato_del_corpo(&mut self, nodo: &Node, riscritto: bool, id: &str) {
         if riscritto {
-            if let Some(prima) = self
-                .elemento(nodo.id)
-                .and_then(Elemento::id_del_file)
-                .map(str::to_string)
-            {
-                self.set.retain(|op| {
-                    let solo_stato = op["attrs"].as_object().is_some_and(|a| {
-                        a.keys()
-                            .all(|k| k == "display" || k == "fub:locked" || k == "fub:guide")
-                    });
-                    !(op["id"] == prima && solo_stato)
-                });
-            }
+            self.stato_di_prima_via(nodo.id);
         }
         let mut attrs = Map::new();
         if !nodo.visible {
@@ -92,6 +84,25 @@ impl Lavoro<'_> {
             self.set
                 .push(json!({ "op": "set", "id": id, "attrs": attrs }));
         }
+    }
+
+    /// Toglie il `set` dello stato ([`Lavoro::stato`]) dall'elemento di prima
+    /// di un oggetto riscritto, che se ne va: per id del file, o per quello
+    /// che `stato` gli ha dato con un `ident`.
+    pub(super) fn stato_di_prima_via(&mut self, nodo: NodeId) {
+        let prima = self
+            .elemento(nodo)
+            .and_then(Elemento::id_del_file)
+            .map(str::to_string)
+            .or_else(|| self.ids.get(&nodo).cloned());
+        let Some(prima) = prima else { return };
+        self.set.retain(|op| {
+            let solo_stato = op["attrs"].as_object().is_some_and(|a| {
+                a.keys()
+                    .all(|k| k == "display" || k == "fub:locked" || k == "fub:guide")
+            });
+            !(op["id"] == prima && solo_stato)
+        });
     }
 
     /// Il posto di un oggetto nuovo fra i fratelli di dopo, figli di
@@ -121,6 +132,88 @@ impl Lavoro<'_> {
             Some(carta) => json!({ "after": carta }),
             None => json!({ "first": true }),
         }
+    }
+
+    /// Rifiuta un'opacità, una fusione o un isolamento nuovi che un foglio di
+    /// stile del file vincerebbe: scritti, non cambierebbero niente.
+    pub(super) fn nessun_foglio_vince(&self, b: &Node, a: &Node) -> Result<(), Rifiuto> {
+        let cambia = [
+            a.opacity != b.opacity,
+            a.blend != b.blend,
+            a.isolate != b.isolate,
+        ];
+        let copre =
+            (self.elemento(a.id)).map_or([false; 3], |e| self.copia.mappa.dai_fogli(e).copre);
+        if cambia.iter().zip(copre).any(|(c, vince)| *c && vince) {
+            return Err(no("un foglio di stile del file vince su ciò che si scrive"));
+        }
+        Ok(())
+    }
+
+    /// L'opacità, la fusione e l'isolamento cambiati che si scrivono
+    /// sull'elemento: l'oggetto di prima con i valori di dopo, per il resto
+    /// del confronto, e gli attributi. Chi lascia uno di loro lo toglie dal
+    /// suo elemento, e resta com'è con le parti di altri programmi; un valore
+    /// nuovo lo scrivono così un'immagine e un livello, che una ricetta non
+    /// porta, un gruppo che ne ha una dentro, e un link, che riscritto non
+    /// sarebbe più il suo elemento.
+    /// `None` se non ne cambia nessuno, o se il cambio chiede la ricetta.
+    /// Non scrive niente.
+    pub(super) fn trasparenza_scritta(
+        &self,
+        b: &Node,
+        a: &Node,
+        livello: bool,
+    ) -> Result<Option<Scritta>, Rifiuto> {
+        let cambio = Cambio {
+            opacita: (a.opacity != b.opacity).then(|| f64::from(a.opacity)),
+            fusione: (a.blend != b.blend).then_some(a.blend),
+            isolamento: (a.isolate != b.isolate).then_some(a.isolate),
+        };
+        let Some(e) = self.elemento(a.id).filter(|_| !cambio.vuoto()) else {
+            return Ok(None);
+        };
+        let immagine = e.tag == "image";
+        let con_gli_attributi = immagine
+            || livello
+            || e.tag == "a"
+            || cambio.toglie_soltanto()
+            || (e.tag == "g" && ha_un_immagine(b));
+        if !con_gli_attributi {
+            return Ok(None);
+        }
+        if immagine && cambio.isolamento == Some(true) {
+            return Err(no("un'immagine non si isola"));
+        }
+        let di_prima = (f64::from(b.opacity), b.blend, b.isolate);
+        let scritta = e.pittura.trasparenza.as_deref();
+        let attrs = (scritta.cloned().unwrap_or_default())
+            .con(&cambio, di_prima)
+            .map_err(no)?;
+        let mut nuovo = b.clone();
+        (nuovo.opacity, nuovo.blend, nuovo.isolate) = (a.opacity, a.blend, a.isolate);
+        Ok(Some((Arc::new(nuovo), attrs)))
+    }
+
+    /// Il resto del confronto dopo [`Lavoro::trasparenza_scritta`], e il suo
+    /// `set`; un oggetto che si riscrive intero la porta già con sé.
+    pub(super) fn confronta_velato(
+        &mut self,
+        b: &Arc<Node>,
+        a: &Arc<Node>,
+        prima: &Posti<'_>,
+        (radice, livello): (bool, bool),
+        attrs: Option<Map<String, Value>>,
+    ) -> Result<(), Rifiuto> {
+        if attrs.is_none() || !uguali(b, a) {
+            self.confronta_comune(b, a, prima, radice, livello)?;
+        }
+        if let Some(attrs) = attrs.filter(|_| !self.riscritti.contains(&a.id)) {
+            let id = self.bersaglio(a.id)?;
+            self.set
+                .push(json!({ "op": "set", "id": id, "attrs": attrs }));
+        }
+        Ok(())
     }
 
     /// Bloccato e nascosto: il `set` di `fub:locked` e di `display` se il
@@ -236,6 +329,30 @@ impl Lavoro<'_> {
         Ok(Some(c))
     }
 
+    /// Un livello unito a un altro che diventa un gruppo col suo aspetto
+    /// (`famiglie/livelli_uniti.rs`): lo stesso `<g>` senza `fub:layer`.
+    /// Rende `b` come gruppo, così si scrive soltanto il resto che cambia.
+    pub(super) fn livello_in_gruppo(
+        &mut self,
+        b: &Arc<Node>,
+        a: &Arc<Node>,
+    ) -> Result<Arc<Node>, Rifiuto> {
+        let (NodeKind::Layer { children, clip, .. }, NodeKind::Group { .. }) = (&b.kind, &a.kind)
+        else {
+            return Ok(b.clone());
+        };
+        let id = self.bersaglio(a.id)?;
+        self.set
+            .push(json!({ "op": "set", "id": id, "attrs": { "fub:layer": null } }));
+        self.in_gruppo.insert(id);
+        let mut gruppo = (**b).clone();
+        gruppo.kind = NodeKind::Group {
+            children: children.clone(),
+            clip: *clip,
+        };
+        Ok(Arc::new(gruppo))
+    }
+
     /// Un livello nuovo del motore in cima al documento: un `<g>` figlio della
     /// radice ([`Lavoro::attributi_del_livello`]), al suo posto fra i livelli.
     /// I suoi oggetti e sottolivelli vengono dopo, ciascuno col suo `add`.
@@ -286,7 +403,7 @@ impl Lavoro<'_> {
         let attrs = self.attributi_del_livello(l, None)?;
         self.add.push(json!({
             "op": "add", "parent": "#root", "pos": pos,
-            "elem": { "tag": "g", "attrs": attrs, "children": [] },
+            "elem": { "tag": "g", "attrs": attrs, "children": self.titoli_del_nuovo(l, dopo) },
         }));
         Ok(())
     }
@@ -324,8 +441,11 @@ impl Lavoro<'_> {
     /// immagini sbiadite) si rifiuta. Un livello che ritaglia (Duplica di un
     /// livello che ritaglia) ha il suo `clip-path` e un `clipPath` privato
     /// nuovo ([`Lavoro::ritaglio_del_livello_nuovo`]), nelle coordinate del
-    /// `genitore`. Il colore del motore non si scrive: il formato non lo ha,
-    /// e il motore ne dà uno a ogni livello nuovo.
+    /// `genitore`; l'opacità, il modo di fusione e l'isolamento sono quelli
+    /// dell'originale, e così la maschera e il filtro
+    /// ([`Lavoro::effetti_del_livello_nuovo`]). Il colore del motore non si
+    /// scrive: il formato non lo ha, e il motore ne dà uno a ogni livello
+    /// nuovo.
     pub(super) fn attributi_del_livello(
         &mut self,
         l: &Node,
@@ -356,6 +476,7 @@ impl Lavoro<'_> {
         let mut attrs = Map::new();
         attrs.insert("id".into(), json!(id));
         attrs.insert("fub:layer".into(), json!(nome));
+        self.effetti_del_livello_nuovo(l, genitore, &mut attrs)?;
         if let Some(ritaglio) = self.ritaglio_del_livello_nuovo(l, genitore)? {
             attrs.insert("clip-path".into(), json!(ritaglio));
         }
@@ -372,17 +493,54 @@ impl Lavoro<'_> {
         if !l.visible {
             attrs.insert("display".into(), json!("none"));
         }
+        if l.opacity < 1.0 {
+            attrs.insert("opacity".into(), json!(numero(f64::from(l.opacity), 3)));
+        }
+        if let Some(stile) = stile_della_fusione(l) {
+            attrs.insert("style".into(), json!(stile));
+        }
         Ok(attrs)
     }
 
     /// Il nome di un livello nuovo. Duplica livello nomina la copia «X copy»
     /// col nome del livello nel motore, che per un livello di Fub è il suo
-    /// id: la copia prende il nome che si vede, `fub:layer`, con « copia».
+    /// id: la copia prende il nome che si vede, `fub:layer`, con « copia»
+    /// (« copy» in inglese). Un
+    /// sottolivello copiato dentro di lui tiene il suo nome e basta.
     pub(super) fn nome_della_copia(&self, nome: &str) -> String {
-        let mappa = &self.copia.mappa;
-        nome.strip_suffix(" copy")
-            .and_then(|id| mappa.dell_id(id))
-            .and_then(|i| mappa.elementi()[i].livello.as_deref())
-            .map_or_else(|| nome.to_string(), |vero| format!("{vero} copia"))
+        let vero = |id: &str| {
+            let mappa = &self.copia.mappa;
+            mappa.elementi()[mappa.dell_id(id)?].livello.as_deref()
+        };
+        let copia = nome.strip_suffix(" copy").and_then(vero);
+        copia
+            .map(|vero| match self.copia.mappa.lingua {
+                crate::lingua::Lingua::It => format!("{vero} copia"),
+                crate::lingua::Lingua::En => format!("{vero} copy"),
+            })
+            .or_else(|| vero(nome).map(str::to_string))
+            .unwrap_or_else(|| nome.to_string())
     }
+}
+
+/// Lo `style` di un livello che si fonde o isola la fusione, come lo scrive
+/// FubDraw (formato della scena, effetti §5); `None` se non fa né l'uno né
+/// l'altro.
+fn stile_della_fusione(l: &Node) -> Option<String> {
+    use vectorcraft_color::BlendMode;
+    let modo = (l.blend != BlendMode::Normal)
+        .then(|| format!("mix-blend-mode: {}", crate::trasparenza::nome_css(l.blend)));
+    let isola = l.isolate.then(|| "isolation: isolate".to_string());
+    let parti: Vec<String> = modo.into_iter().chain(isola).collect();
+    (!parti.is_empty()).then(|| parti.join("; "))
+}
+
+/// Vero se `n` ha dentro un'immagine, a qualunque profondità: la sua ricetta
+/// non la porta.
+fn ha_un_immagine(n: &Node) -> bool {
+    let mut si = false;
+    vectorcraft_doc::swatches::walk_with_masks(n, &mut |m| {
+        si |= matches!(m.kind, NodeKind::Image(_) | NodeKind::PlacedDocument(_));
+    });
+    si
 }

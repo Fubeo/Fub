@@ -71,9 +71,12 @@ montano (`paneOnly`).
   cambia. Cursore, selezione, ricerca e clic vengono dal motore e delle
   fasce non sanno niente; chi legge la pagina intera (accessibilità, gomma,
   lazo) la chiede per una volta, senza farla seguire.
-- **La densità dei tasselli** (`paint/tiles.ts`): oltre `DX_MAXPX` pixel
-  dipende dalle misure della pagina, quindi un Invio in Scrittura la cambia
-  per tutta la pagina. Ogni tassello sta sempre dove lo mette la densità con
+- **La densità dei tasselli** (`paint/tiles.ts`): quella dello schermo, fino a
+  `DX_MAXPX` pixel per pagina; oltre, a uno zoom altissimo, la pagina resta
+  più morbida. Di una pagina più alta di un A4 della sua larghezza conta solo
+  quell'altezza: la pagina sola di Scrittura è nitida come le altre, per lungo
+  che sia il documento. Sotto quell'altezza, oltre il tetto, un Invio cambia
+  la densità di tutta la pagina. Ogni tassello sta sempre dove lo mette la densità con
   cui è dipinto: se cambia, quelli in vista si ridipingono e si spostano
   insieme, gli altri si buttano.
 - **La banda di stato**: la pagina letta (quella a due quinti dell'altezza) e
@@ -231,15 +234,17 @@ montano (`paneOnly`).
   (`hit` con `story`), e Maiusc e un clic in un'altra mettono il cursore. Ctrl
   e un clic seguono il link che si vede sotto il puntatore, anche in una casella
   ruotata. Gli
-  appunti scrivono testo e HTML del motore; un incolla troppo grande (16 MB di
+  appunti scrivono testo e HTML del motore; «Taglia» copia, e toglie solo se la
+  scrittura è riuscita (entro 2 secondi); un incolla troppo grande (16 MB di
   testo, 96 MB d'immagine) lo dice invece di bloccare. In sola lettura e in
   Lettura si sceglie e si copia ma non si scrive; in Lettura frecce e spazio
   scorrono. Tab rientra nel testo; si esce come da una nota
   (`editors/core/tab-exit.ts`): Esc concede per due secondi il Tab che porta
   il fuoco fuori, e lo dice al lettore di schermo, o l'impostazione
   `editor.tab-focus` lo fa uscire sempre. La copia per i lettori di schermo (`.dx-flow`) dà le righe delle
-  pagine in vista, rifatta 300 ms dopo l'ultima modifica cambiando solo i
-  paragrafi diversi (una pagina lunga si legge a fasce, e fra due il motore
+  pagine in vista, rifatta 300 ms dopo l'ultima modifica, da qualunque parte
+  arrivi (un tasto, la barra, un altro riquadro), e quando cambiano le pagine
+  in vista, toccando solo i paragrafi diversi (una pagina lunga si legge a fasce, e fra due il motore
   serve i tasti): la lista di
   disegno non ha titoli, elenchi o tabelle da dire. Il dito non c'è ancora.
 - **I pannelli** (parte `side`, `side/index.ts`): Revisioni, Commenti e
@@ -293,7 +298,11 @@ montano (`paneOnly`).
   valgono come nel corpo. Una casella troppo stretta per avere un dentro (15 punti) si
   prende con un clic, e il doppio ci scrive. Durante il trascinamento si
   muove solo la cornice: il motore riceve un comando al rilascio
-  (`arrange.*`). Il menu dà testo intorno, rotazione, ordine, testo
+  (`arrange.*`). Con più oggetti scelti il comando vale per tutti in un passo
+  di Annulla: quelli che il motore dà al solo primo (spostare, testo intorno,
+  ordine) li ripete l'adattatore (`run_on_chosen`). Il testo intorno vale solo
+  nel corpo: altrove menu e vassoio lo rifiutano con le stesse parole
+  (`wrapsHere`). Il menu dà testo intorno, rotazione, ordine, testo
   alternativo ed Elimina. Un disegno di Fub nasce dal «/» o si riapre con un
   doppio clic nell'editor dei disegni (`objects/drawing.ts`,
   `editors/documenti/objects/drawing-svg.ts`): nel pacchetto entrano l'SVG e il PNG di
@@ -339,6 +348,11 @@ montano (`paneOnly`).
   suo scorrimento e il suo pittore, e un solo motore: ogni comando porta la
   selezione del riquadro che lo manda, l'annulla è uno per documento (ADR
   0252), e una modifica fatta in un riquadro ridipinge l'altro.
+  **Il cursore e il testo scelto** seguono il testo mentre l'altro riquadro
+  scrive o annulla: il motore dà loro un nome (`DocSelection.place`), così anche
+  un tasto partito prima di sapere della modifica finisce dove il cursore si
+  vedeva. Un clic calcolato sulla pagina di prima, e gli altri oggetti scelti
+  insieme (`also`), restano dove dicono di essere.
   **Le celle scelte** sono del riquadro: il motore dà loro un nome, che sta
   nella selezione (`DocSelection.cells`) e torna indietro com'è. Il motore le
   ritrova dopo le modifiche altrui (testo, aspetto, annulla, righe e colonne

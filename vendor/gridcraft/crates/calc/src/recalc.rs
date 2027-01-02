@@ -42,6 +42,7 @@ type HashSet<K> = std::collections::HashSet<K, BuildHasherDefault<FxHasher>>;
 
 use gridcraft_core::{Array, CellError, CellRef, RangeRef, Value};
 use gridcraft_formula::Expr;
+use gridcraft_formula::ast::SheetSel;
 use gridcraft_model::{CalcMode, Workbook};
 
 use crate::eval::{Area, Evaluator, Host, precedents};
@@ -432,6 +433,13 @@ struct PassHost<'a> {
     tainted: HashSet<Key>,
     /// Whether the formula being evaluated has read a previous value.
     taint: bool,
+    /// Recalculating every formula, not what an edit touched: a formula this engine can't
+    /// calculate keeps the value it has ([`PassHost::kept_value`]).
+    full: bool,
+    /// What the formulas this engine can't calculate had spilled, in a full recalculation.
+    kept_arrays: HashMap<Key, std::sync::Arc<Array>>,
+    /// The defined names already looked at by [`unavailable`].
+    known_names: HashMap<(usize, String), bool>,
 }
 
 impl<'a> PassHost<'a> {
@@ -462,9 +470,180 @@ impl<'a> PassHost<'a> {
             members: HashSet::default(),
             tainted: HashSet::default(),
             taint: false,
+            full: false,
+            kept_arrays: HashMap::default(),
+            known_names: HashMap::default(),
         }
     }
+
+    /// The value a formula keeps in a full recalculation because this engine can't calculate it:
+    /// it calls a function the engine doesn't have, or reads another workbook. Nothing it reads
+    /// needs to have changed (inserting a row elsewhere), so `#NAME?` or `#REF!` would replace a
+    /// good value. A formula without a value yet is calculated as usual. What it had spilled stays too.
+    fn kept_value(&mut self, k: Key, expr: &Expr) -> Option<Value> {
+        if !self.full {
+            return None;
+        }
+        let cell = self.wb.sheet(k.0)?.cell(k.1)?;
+        if matches!(cell.value, Value::Empty) || !unavailable(self.wb, k.0, expr, &mut self.known_names) {
+            return None;
+        }
+        if let Some(a) = self.kept_arrays.get(&k) {
+            self.spills.insert(k, a.clone());
+        }
+        Some(cell.value.clone())
+    }
 }
+
+/// A step of [`cannot_calculate`]'s walk: an expression to look at, or a LET or LAMBDA variable
+/// that comes into scope or goes out of it.
+enum Step<'e> {
+    Look(&'e Expr),
+    Bind(&'e str),
+    Unbind(usize),
+}
+
+/// Whether `expr` calls a function this engine doesn't have, or reads another workbook. The
+/// defined names it uses that no variable hides go to `names`: what they stand for counts too.
+fn cannot_calculate(wb: &Workbook, sheet: usize, expr: &Expr, names: &mut Vec<(usize, String)>) -> bool {
+    let external = |name: &str| name.contains('[');
+    let mut scope: Vec<&str> = Vec::new();
+    let mut steps = vec![Step::Look(expr)];
+    while let Some(step) = steps.pop() {
+        let e = match step {
+            Step::Bind(name) => {
+                scope.push(name);
+                continue;
+            }
+            Step::Unbind(len) => {
+                scope.truncate(len);
+                continue;
+            }
+            Step::Look(e) => e,
+        };
+        let bound = |name: &str| scope.iter().any(|v| gridcraft_formula::same_name(v, name));
+        match e {
+            Expr::Ref(r) => {
+                let elsewhere = match &r.sheet {
+                    SheetSel::Current => false,
+                    SheetSel::Named(name) => external(name),
+                    SheetSel::Span(first, last) => external(first) || external(last),
+                };
+                if elsewhere {
+                    return true;
+                }
+            }
+            Expr::Name(name) if !bound(name) => {
+                if external(name) {
+                    return true;
+                }
+                match name.split_once('!') {
+                    Some((of, bare)) => names.extend(wb.sheet_index(&gridcraft_core::unquote_sheet(of)).map(|i| (i, bare.to_string()))),
+                    None => names.push((sheet, name.clone())),
+                }
+            }
+            // A variable is in scope from the value after its own to the end of the LET.
+            Expr::Call(name, args) if name == "LET" => {
+                steps.push(Step::Unbind(scope.len()));
+                for pair in args.chunks(2).rev() {
+                    match pair {
+                        [Expr::Name(variable), value] => steps.extend([Step::Bind(variable), Step::Look(value)]),
+                        other => steps.extend(other.iter().rev().map(Step::Look)),
+                    }
+                }
+            }
+            Expr::Call(name, args) if name == "LAMBDA" => {
+                steps.push(Step::Unbind(scope.len()));
+                if let Some((body, parameters)) = args.split_last() {
+                    steps.push(Step::Look(body));
+                    steps.extend(parameters.iter().map(|p| match p {
+                        Expr::Name(n) => Step::Bind(n.trim_start_matches('[').trim_end_matches(']')),
+                        other => Step::Look(other),
+                    }));
+                }
+            }
+            Expr::Call(name, args) => {
+                if !bound(name) && !crate::eval::is_known_function(name) {
+                    if wb.name(name, sheet).is_none() {
+                        return true;
+                    }
+                    names.push((sheet, name.clone()));
+                }
+                steps.extend(args.iter().rev().map(Step::Look));
+            }
+            Expr::Array(rows) => steps.extend(rows.iter().flatten().map(Step::Look)),
+            Expr::Unary(_, e) | Expr::Paren(e) => steps.push(Step::Look(e)),
+            Expr::Binary(_, a, b) => steps.extend([Step::Look(b), Step::Look(a)]),
+            Expr::Invoke(callee, args) => {
+                steps.extend(args.iter().rev().map(Step::Look));
+                steps.push(Step::Look(callee));
+            }
+            _ => {}
+        }
+    }
+    false
+}
+
+/// Whether this engine can't calculate `expr`, by itself or through the names the workbook
+/// defines. A name the workbook doesn't define is just an error. `known` keeps the answer for each
+/// name, as many formulas may use the same one.
+fn unavailable(wb: &Workbook, sheet: usize, expr: &Expr, known: &mut HashMap<(usize, String), bool>) -> bool {
+    let mut names = Vec::new();
+    if cannot_calculate(wb, sheet, expr, &mut names) {
+        return true;
+    }
+    names.into_iter().any(|(at, name)| {
+        let first = (at, name.to_ascii_uppercase());
+        if let Some(&answer) = known.get(&first) {
+            return answer;
+        }
+        // The names that this one leads to, each looked at once (names may refer to each other).
+        let mut seen: HashSet<(usize, String)> = HashSet::default();
+        let mut pending = vec![first.clone()];
+        let mut answer = false;
+        while let Some((at, name)) = pending.pop() {
+            if answer || !seen.insert((at, name.clone())) {
+                continue;
+            }
+            if let Some(def) = wb.name(&name, at)
+                && let Ok(e) = gridcraft_formula::parse_name(&def.formula)
+            {
+                let mut more = Vec::new();
+                answer = cannot_calculate(wb, def.scope.unwrap_or(at), &e, &mut more);
+                pending.extend(more.into_iter().map(|(at, name)| (at, name.to_ascii_uppercase())));
+            }
+        }
+        known.insert(first, answer);
+        answer
+    })
+}
+
+/// The arrays that the formulas this engine can't calculate show now: the saved values around
+/// them go with theirs, as nothing else can give them again.
+fn kept_arrays(wb: &Workbook) -> HashMap<Key, std::sync::Arc<Array>> {
+    let mut known = HashMap::default();
+    let mut kept = HashMap::default();
+    for (si, sheet) in wb.sheets.iter().enumerate() {
+        for (&anchor, range) in &sheet.spill_ranges {
+            // A range in a file may cover the whole sheet, whatever it holds.
+            if range.width() as u64 * range.height() as u64 > MAX_KEPT_CELLS {
+                continue;
+            }
+            let Some(expr) = sheet.cell(anchor).and_then(|c| c.formula.as_ref()).and_then(|f| f.expr_arc()) else { continue };
+            if !unavailable(wb, si, &expr, &mut known) {
+                continue;
+            }
+            let values = range.iter().map(|c| sheet.value(c)).collect();
+            if let Some(a) = Array::new(range.height() as usize, range.width() as usize, values) {
+                kept.insert((si, anchor), std::sync::Arc::new(a));
+            }
+        }
+    }
+    kept
+}
+
+/// The largest saved array kept for a formula this engine can't calculate.
+const MAX_KEPT_CELLS: u64 = 1 << 20;
 
 /// Whether an array result at `k` can't spill: it is in a table, or its area runs off the sheet,
 /// overlaps merged cells, holds other cells, or another formula's spill (unless that formula is
@@ -580,13 +759,18 @@ impl PassHost<'_> {
             self.suspend = Some(k);
             return Value::Error(CellError::Calc);
         }
+        let expr = std::sync::Arc::clone(expr);
+        if let Some(v) = self.kept_value(k, &expr) {
+            self.pending.remove(&k);
+            self.results.insert(k, v.clone());
+            return v;
+        }
         self.in_progress.insert(k);
         self.depth += 1;
         let outer_taint = std::mem::replace(&mut self.taint, false);
         if self.iterate {
             self.stack.push(k);
         }
-        let expr = std::sync::Arc::clone(expr);
         let v = {
             let mut ev = Evaluator::new(self, k.0, k.1);
             ev.value(&expr)
@@ -931,6 +1115,7 @@ impl Calc {
         self.rebuild(wb);
         // Spills are laid out again from the formulas where they are now (a structural edit moves
         // or deletes the formulas, not the values they spilled).
+        let kept = kept_arrays(wb);
         for i in 0..wb.sheets.len() {
             if wb.sheet(i).is_some_and(|s| !s.spill_ranges.is_empty() || !s.spill.is_empty())
                 && let Some(sh) = wb.sheet_mut(i)
@@ -940,7 +1125,36 @@ impl Calc {
             }
         }
         let all: Vec<Key> = self.graph.nodes.keys().copied().collect();
-        self.run(wb, all, true);
+        self.run(wb, all, Some(kept));
+    }
+
+    /// Updates the graph after a structural edit of a workbook in manual calculation mode: the
+    /// formulas keep the values they show, as in Excel, and only those written by the edit
+    /// (`changed`, or without a value yet) are evaluated.
+    pub fn structure_changed(&mut self, wb: &mut Workbook, changed: &[Key]) {
+        self.rebuild(wb);
+        for i in 0..wb.sheets.len() {
+            // Spills go with their formula: one that is gone takes its values away.
+            let orphans: Vec<CellRef> = wb
+                .sheet(i)
+                .map_or_else(Vec::new, |sh| sh.spill_ranges.keys().copied().filter(|&a| !self.graph.nodes.contains_key(&(i, a))).collect());
+            if orphans.is_empty() {
+                continue;
+            }
+            if let Some(sh) = wb.sheet_mut(i) {
+                for anchor in orphans {
+                    if let Some(r) = sh.spill_ranges.remove(&anchor) {
+                        sh.spill.retain(|c, _| !r.contains(*c));
+                    }
+                }
+            }
+        }
+        let fresh = |k: &Key| wb.sheet(k.0).and_then(|s| s.cell(k.1)).is_some_and(|c| c.value == Value::Empty);
+        let mut own: Vec<Key> = self.graph.nodes.keys().copied().filter(fresh).collect();
+        own.extend(changed.iter().copied().filter(|k| self.graph.nodes.contains_key(k)));
+        own.sort_unstable();
+        own.dedup();
+        self.run(wb, own, None);
     }
 
     /// Updates the graph for cells whose content changed and recalculates what depends on them.
@@ -977,7 +1191,7 @@ impl Calc {
         if wb.calc.mode == CalcMode::Manual {
             // Only the edited formulas themselves are evaluated.
             let own: Vec<Key> = changed.iter().copied().filter(|k| self.graph.nodes.contains_key(k)).collect();
-            self.run(wb, own, false);
+            self.run(wb, own, None);
             return;
         }
         let mut seeds: Vec<Key> = changed.to_vec();
@@ -1025,7 +1239,7 @@ impl Calc {
         let dirty = self.dirty_closure(wb, &seeds);
         let t1 = prof_now();
         let n = dirty.len();
-        self.run(wb, dirty, false);
+        self.run(wb, dirty, None);
         if std::env::var_os("GRIDCRAFT_PROFILE").is_some() {
             eprintln!("recalc: {} seeds, closure {} cells {:.1} ms, run {:.1} ms", seeds.len(), n, t1 - t0, prof_now() - t1);
         }
@@ -1065,7 +1279,7 @@ impl Calc {
     }
 
     /// Evaluates the dirty set and writes results (and spills) back.
-    fn run(&mut self, wb: &mut Workbook, mut dirty: Vec<Key>, full: bool) {
+    fn run(&mut self, wb: &mut Workbook, mut dirty: Vec<Key>, kept: Option<HashMap<Key, std::sync::Arc<Array>>>) {
         let mut dynamic_again = !self.graph.dynamic.is_empty();
         self.last_recalc_cells = 0;
         for _round in 0..8 {
@@ -1086,6 +1300,8 @@ impl Calc {
             let (results, spills, cycles) = {
                 let mut host = PassHost::new(wb, &exprs, &mut rng, now);
                 host.iterate = wb.calc.iterative;
+                host.full = kept.is_some();
+                host.kept_arrays = kept.clone().unwrap_or_default();
                 for k in &dirty {
                     host.calculate(*k);
                 }
@@ -1203,7 +1419,7 @@ impl Calc {
                     }
                 }
             }
-            if full {
+            if kept.is_some() {
                 // Everything was already evaluated once; spill dependents need another pass.
             }
             if std::env::var_os("GRIDCRAFT_PROFILE").is_some() {

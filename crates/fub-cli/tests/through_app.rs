@@ -6,7 +6,12 @@ use std::process::{Command, Output};
 use std::sync::Arc;
 use std::time::Duration;
 
+use fub_abi::command::{CommandEffect, InvokeMode};
 use fub_host::control::{answer, ControlServer};
+use serde_json::{json, Value};
+
+use super::mcp::{fixture, vault_writer, writer};
+use super::mcp_piani::files;
 
 struct App {
     host: Arc<fub_host::Host>,
@@ -213,4 +218,142 @@ fn with_the_app_open_componenti_turns_bundles_off_and_on_through_it() {
         &["config", "--get", "plugins.disabled"],
     ));
     assert_eq!(disabled["data"]["value"], serde_json::json!([]));
+}
+
+/// Due vault aperti nella stessa app: una connessione dell'MCP lavora soltanto
+/// nel suo, anche quando davanti c'è l'altro.
+#[test]
+fn una_connessione_mcp_lavora_soltanto_nel_suo_vault() {
+    let f = fixture();
+    let other = f.vault.with_file_name("altro");
+    std::fs::create_dir_all(other.join("Agente")).unwrap();
+    std::fs::write(other.join("Agente/nota.md"), "# Nota\n").unwrap();
+    let app = app(&f.vault, &f.config);
+    app.host
+        .open(camino::Utf8Path::from_path(&other).unwrap())
+        .unwrap();
+    app.host.wait_indexed(None).unwrap();
+    // La connessione legge i nomi dal registro dei vault, che l'app scrive
+    // poco dopo l'apertura.
+    while !std::fs::read_to_string(f.config.join("vaults.json"))
+        .is_ok_and(|text| text.contains("altro"))
+    {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+
+    let own = f.vault.to_str().unwrap().to_string();
+    let foreign = other.to_str().unwrap().to_string();
+    let clip = |vault: Option<&str>, note: &str| {
+        let mut target = json!({ "mode": "create", "folder": "Agente", "note": note });
+        if let Some(vault) = vault {
+            target["vault"] = json!(vault);
+        }
+        json!({ "command": "capture.apply", "args": { "payload_json":
+            json!({ "v": 1, "title": "Ritaglio", "markdown": "x", "target": target }).to_string() } })
+    };
+    let link = |query: &str| json!({ "command": "uri.apply", "args": { "uri": format!("fub://new?{query}") } });
+    let applied = |mut call: Value| {
+        call["apply"] = json!(true);
+        call
+    };
+
+    for mut server in [writer(&f), vault_writer(&f)] {
+        let before = (files(&f.vault), files(&other));
+        for call in [
+            link("vault=altro&name=Agente%2Fno"),
+            link(&format!("name=Agente%2Fno&%76ault={foreign}")),
+            link("vault=ignoto&name=Agente%2Fno"),
+            clip(Some(&foreign), "no"),
+            clip(Some("altro"), "no"),
+        ] {
+            for call in [call.clone(), applied(call)] {
+                let denied = server.refused("fub_invoke", call.clone());
+                assert!(denied.starts_with("denied:"), "{call}: {denied}");
+                assert!(denied.contains("vault"), "{denied}");
+                assert_eq!((files(&f.vault), files(&other)), before, "{call}");
+            }
+        }
+    }
+
+    // Senza nominarlo, o nominando il proprio per radice o per nome.
+    let mut server = writer(&f);
+    let there = files(&other);
+    for (n, call) in [
+        link("name=Agente%2Fn0"),
+        link("vault=vault&name=Agente%2Fn1"),
+        link(&format!("vault={own}&name=Agente%2Fn2")),
+        clip(None, "n3"),
+        clip(Some("vault"), "n4"),
+        clip(Some(&own), "n5"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let here = files(&f.vault);
+        server.ok("fub_invoke", call.clone());
+        assert_eq!(files(&f.vault), here, "{call}: la prova scrive");
+        server.ok("fub_invoke", applied(call.clone()));
+        assert!(f.vault.join(format!("Agente/n{n}.md")).exists(), "{call}");
+        assert_eq!(files(&f.vault).len(), here.len() + 1, "{call}");
+        assert_eq!(files(&other), there, "{call}");
+    }
+}
+
+/// Ciò che è della macchina e non del vault resta all'app: una connessione
+/// non prende i collegamenti in attesa e non cambia il token di un
+/// connettore, qualunque sia la sua radice di scrittura.
+#[test]
+fn una_connessione_mcp_non_usa_i_comandi_della_macchina() {
+    let f = fixture();
+    let app = app(&f.vault, &f.config);
+    let token = f.config.join("connectors/notion.token");
+    let save = |token: &str| json!({ "connector": "notion", "token": token });
+    app.host
+        .invoke_user_command(None, "connector.token", save("di-prima"), InvokeMode::Apply)
+        .unwrap();
+    let before = std::fs::read(&token).unwrap();
+    assert!(app.host.receive_uri("fub://new?vault=altro&name=Attesa"));
+
+    for mut server in [writer(&f), vault_writer(&f)] {
+        for (command, args) in [
+            ("uri.pending", json!({})),
+            ("connector.token", save("nuovo")),
+            ("connector.token", save("")),
+        ] {
+            for apply in [false, true] {
+                let denied = server.refused(
+                    "fub_invoke",
+                    json!({ "command": command, "args": args, "apply": apply }),
+                );
+                assert!(denied.starts_with("denied:"), "{command} {apply}: {denied}");
+                assert!(!denied.contains("Attesa"), "{denied}");
+                assert_eq!(std::fs::read(&token).unwrap(), before);
+            }
+        }
+        // Ciò che è rifiutato non si offre, e il totale conta ciò che si offre.
+        let mut ids = Vec::new();
+        let total = loop {
+            let page = server.ok("fub_commands", json!({ "limit": 200, "offset": ids.len() }));
+            let items = page["items"].as_array().unwrap();
+            ids.extend(items.iter().map(|c| c["id"].as_str().unwrap().to_string()));
+            if items.is_empty() {
+                break page["total"].clone();
+            }
+        };
+        assert!(!ids.iter().any(|id| id == "uri.pending"), "{ids:?}");
+        assert!(!ids.iter().any(|id| id == "connector.token"), "{ids:?}");
+        assert!(ids.iter().any(|id| id == "connector.tokens"), "{ids:?}");
+        assert_eq!(total, ids.len());
+    }
+
+    // Il collegamento aspetta ancora la persona, e l'app lo prende.
+    let taken = app
+        .host
+        .invoke_user_command(None, "uri.pending", json!({}), InvokeMode::Apply)
+        .unwrap();
+    let CommandEffect::Custom { payload, .. } = taken.effect else {
+        panic!("uri.pending non dice che cosa aspetta");
+    };
+    assert_eq!(payload["actions"].as_array().unwrap().len(), 1, "{payload}");
+    assert!(payload.to_string().contains("Attesa"), "{payload}");
 }

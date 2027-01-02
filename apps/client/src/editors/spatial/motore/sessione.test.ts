@@ -5,10 +5,15 @@
 // `stale` che rimanda il testo intero una volta, la fila, il tempo limite e
 // la chiusura.
 
-import { afterEach, describe, expect, it, vi } from "vitest";
-import type { DrawingGesture, DrawingOutcome, DrawingSync, PluginError } from "../../../host/contract";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { DRAWING_COMMAND_FAMILY_PREPARE, type DrawingGesture, type DrawingOutcome, type DrawingSync, type PluginError } from "../../../host/contract";
 import { createFakeHost, type DrawingFake, type FakeHost } from "../../../host/fake";
 import { DocumentSessionCollection, type DocumentSessionApi } from "../../../state/document-session";
+import { openLifetime } from "../../../ui/lifetime";
+import { SceneEngine } from "../scene/engine";
+import { doc } from "../scene/test-support";
+import type { EditorContext } from "../tools/editor/context";
+import { idProvvisorio } from "./livello-provvisorio";
 import { apriSessione, TEMPO_LIMITE_MS, TRATTIENI_AL_PIU_MS, type ArgomentiRifiutati, type GestoMotore, type MotoreAssente, type SessioneMotore } from "./sessione";
 
 const DOC = "disegni/mappa.svg";
@@ -249,6 +254,86 @@ describe("`stale`", () => {
   });
 });
 
+describe("un livello che nel file non ha un id", () => {
+  const LIVELLI = doc('<g fub:layer="Sotto"><rect x="0" y="0" width="5" height="5" fill="#000000"/></g><g fub:layer="Sopra"></g>');
+  const X = "l7k7k7k7k";
+  const CON_ID = LIVELLI.replace('<g fub:layer="Sotto"', `<g id="${X}" fub:layer="Sotto"`);
+  const vita = openLifetime();
+  afterAll(() => vita.close());
+
+  /// Un id provvisorio per «Sotto», come lo dà l'editor.
+  function provvisorio(): string {
+    const ctx = { engine: SceneEngine.open(LIVELLI), life: vita, newIds: () => ({ next: () => X }) } as unknown as EditorContext;
+    return idProvvisorio(ctx, { id: null, path: [0], name: "Sotto", locked: false, hidden: false, matrix: [1, 0, 0, 1, 0, 0] });
+  }
+  const testi = (host: FakeHost) => syncs(host).map(({ change }) => (change.kind === "text" ? change.value.text : "edits"));
+
+  it("la copia riceve l'id prima del gesto, una volta, e il testo vero prima della richiesta che non lo porta", async () => {
+    const host = createFakeHost({ drawing: { gesto: (gesture) => esito(gesture.revision), comando: (request) => esito(request.revision) } });
+    const sessione = await apri(host, LIVELLI);
+    const layer = provvisorio();
+    await sessione.gesto({ ...GESTO, layer, phase: "preview" });
+    await sessione.gesto({ ...GESTO, layer });
+    expect(testi(host)).toEqual([CON_ID]);
+    expect(gesti(host).map((uno) => uno.layer)).toEqual([X, X]);
+    expect(gesti(host).every((uno) => uno.revision === syncs(host)[0]!.revision)).toBe(true);
+    // Lo stato di uno strumento non legge il disegno: la copia resta com'è.
+    await sessione.comando({ id: DRAWING_COMMAND_FAMILY_PREPARE, selection: [], value: { famiglia: "nucleo" }, preview: false });
+    expect(testi(host)).toEqual([CON_ID]);
+    await sessione.comando({ id: "disegno.object.group", selection: [], value: {}, preview: false });
+    expect(testi(host)).toEqual([CON_ID, LIVELLI]);
+    await sessione.comando({ id: "disegno.symbol.place", selection: [], value: { name: "Uno", layer }, preview: false });
+    expect(testi(host)).toEqual([CON_ID, LIVELLI, CON_ID]);
+    expect(sessions!.get(DOC)!.text()).toBe(LIVELLI);
+  });
+
+  it("un cambio del documento arriva intero a una copia con l'id, e il gesto dopo riparte da lì", async () => {
+    const host = createFakeHost({ drawing: { gesto: (gesture) => esito(gesture.revision) } });
+    const sessione = await apri(host, LIVELLI);
+    const layer = provvisorio();
+    await sessione.gesto({ ...GESTO, layer });
+    modifica('width="5"', 'width="9"');
+    await sessione.gesto({ ...GESTO, layer });
+    const largo = (testo: string): string => testo.replace('width="5"', 'width="9"');
+    expect(testi(host)).toEqual([CON_ID, largo(LIVELLI), largo(CON_ID)]);
+    modifica('width="9"', 'width="7"');
+    await sessione.gesto(GESTO);
+    modifica('width="7"', 'width="6"');
+    await sessione.gesto(GESTO);
+    expect(testi(host).slice(3)).toEqual([LIVELLI.replace('width="5"', 'width="7"'), "edits"]);
+  });
+
+  it("uno `stale` rimanda la copia con l'id", async () => {
+    let volte = 0;
+    const host = createFakeHost({ drawing: { gesto: (gesture) => esito(gesture.revision, volte++ === 0 ? "stale" : null) } });
+    const sessione = await apri(host, LIVELLI);
+    expect(((await sessione.gesto({ ...GESTO, layer: provvisorio() })) as DrawingOutcome).refused).toBeNull();
+    expect(testi(host)).toEqual([CON_ID, CON_ID]);
+  });
+
+  it("un livello che non c'è più si dice, e al motore non arriva niente", async () => {
+    const host = createFakeHost({ drawing: { gesto: (gesture) => esito(gesture.revision) } });
+    const sessione = await apri(host, LIVELLI);
+    const layer = provvisorio();
+    modifica('<g fub:layer="Sotto"><rect x="0" y="0" width="5" height="5" fill="#000000"/></g>', "");
+    const risposta = (await sessione.gesto({ ...GESTO, layer })) as ArgomentiRifiutati;
+    expect(risposta.kind).toBe("argomenti");
+    expect(risposta.message).toContain("«Sotto»");
+    expect(gesti(host)).toEqual([]);
+    expect(sessione.stato()).toBe("aperta");
+  });
+
+  it("un livello che intanto ha preso un id va al motore con quello", async () => {
+    const host = createFakeHost({ drawing: { gesto: (gesture) => esito(gesture.revision) } });
+    const sessione = await apri(host, LIVELLI);
+    const layer = provvisorio();
+    modifica('<g fub:layer="Sotto"', '<g id="l9z9z9z9z" fub:layer="Sotto"');
+    await sessione.gesto({ ...GESTO, layer });
+    expect(gesti(host).map((uno) => uno.layer)).toEqual(["l9z9z9z9z"]);
+    expect(testi(host)).toEqual(["edits"]);
+  });
+});
+
 describe("un trascinamento non si interrompe (`trattieni`)", () => {
   const PREVIEW: GestoMotore = { ...GESTO, phase: "preview" };
   const ordine = (host: FakeHost) =>
@@ -269,6 +354,14 @@ describe("un trascinamento non si interrompe (`trattieni`)", () => {
     lascia();
     expect(await lettura).toEqual(esito("0"));
     expect(ordine(host)).toEqual(["drawingGesture", "drawingGesture", "drawingGesture", "drawingCommand"]);
+  });
+
+  it("la preparazione di una famiglia non aspetta: il gesto può aspettare lei", async () => {
+    const host = createFakeHost({ drawing: { comando: (request) => esito(request.revision) } });
+    const session = await apri(host);
+    session.trattieni();
+    const prepara = session.comando({ id: DRAWING_COMMAND_FAMILY_PREPARE, selection: [], value: { famiglia: "testo" } });
+    expect(await prepara).toEqual(esito("0"));
   });
 
   it("due trattenute: i comandi partono quando le lascia tutte, e lasciare due volte non conta", async () => {
@@ -306,6 +399,30 @@ describe("un trascinamento non si interrompe (`trattieni`)", () => {
     await session.chiudi();
     expect(await comando).toBeNull();
     expect(host.atGate("drawingCommand")).toHaveLength(0);
+  });
+
+  it("il motore si guasta a metà trascinamento: il comando in attesa risponde subito, non dopo il tetto", async () => {
+    vi.useFakeTimers();
+    const host = createFakeHost({
+      drawing: {
+        gesto: () => {
+          throw new Error("rotto");
+        },
+        comando: (request) => esito(request.revision),
+      },
+    });
+    const session = await apri(host);
+    session.trattieni();
+    let risposta: unknown = "in attesa";
+    void session.comando({ id: "disegno.spessore", selection: ["r-1"], value: 3 }).then((esito) => {
+      risposta = esito;
+    });
+    await session.gesto(PREVIEW);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(risposta).toEqual({ kind: "assente", perche: "errore" });
+    expect(host.atGate("drawingCommand")).toHaveLength(0);
+    // Il tetto del trascinamento finisce con la sessione.
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
 

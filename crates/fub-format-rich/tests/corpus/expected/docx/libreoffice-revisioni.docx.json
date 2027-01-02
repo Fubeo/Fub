@@ -3,7 +3,7 @@
   "sha256": "617ce535ab4a84792624c7bc8d7ec9b235a83e7f75609e86f6a8d66bf57e2976",
   "open": {
     "readonly": null,
-    "projection": "e5e569895496edaab49fafeff16feb3f11b2facb0d9e8a9ce6811ee0b6d9f28b",
+    "projection": "fcdc0342ab47436cbb9ef47ca4898077cddc89771929f909d87da65919547c42",
     "blocks": 2,
     "comments": 0
   },
@@ -41,13 +41,16 @@
   },
   "export": {
     "html": [
-      "la copia HTML non porta: 1 parola su 9, 2 revisioni tracciate"
+      "words missing from the HTML copy: 1 of 9",
+      "tracked changes missing from the HTML copy: 2 of 2"
     ],
     "txt": [
-      "la copia Testo semplice non porta: 1 parola su 9, 2 revisioni tracciate"
+      "words missing from the TXT copy: 1 of 9",
+      "tracked changes missing from the TXT copy: 2 of 2"
     ],
     "latex": [
-      "la copia LaTeX non porta: 1 parola su 9, 2 revisioni tracciate"
+      "words missing from the LaTeX copy: 1 of 9",
+      "tracked changes missing from the LaTeX copy: 2 of 2"
     ],
     "rtf": [],
     "odt": [],

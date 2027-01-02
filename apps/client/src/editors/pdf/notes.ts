@@ -3,11 +3,13 @@
 import { t } from "../../i18n/strings";
 import { animate } from "../../moto/animate";
 import { motionLevel } from "../../moto/level";
+import { keepFieldHistory } from "../../ui/field-history";
 import { iconEl } from "../../ui/icons";
 import { notify } from "../../ui/notify";
 import { PDF_NOTE, PDF_NOTE_COLOR_ATTR, type PdfNoteColorIt } from "./annotations";
-import { notifyHandChange, PDF_HAND } from "./hand";
+import { chooseHand, PDF_HAND } from "./hand";
 import { pageX } from "./layout";
+import { goToPage } from "./pages";
 import type { Lifetime } from "../../ui/lifetime";
 import { declareField } from "../../state/open-fields";
 import type { PdfViewState } from "./state";
@@ -26,9 +28,14 @@ interface OpenNoteState {
   readonly el: HTMLDivElement;
   readonly page1Based: number;
   readonly id: string;
-  readonly fresh: boolean;
-  readonly initialText: string;
-  readonly initialColor: PdfNoteColorIt;
+  /// Appena posato, e ancora soltanto nostro: chiuso vuoto se ne va. Con
+  /// parole arrivate da un'altra parte è un foglietto come gli altri (`follow`).
+  fresh: boolean;
+  /// Il testo e il colore che il file aveva l'ultima volta che il foglietto li
+  /// ha presi: un cambio arrivato da fuori li porta avanti se qui non si è
+  /// scritto (`follow`).
+  initialText: string;
+  initialColor: PdfNoteColorIt;
   color: PdfNoteColorIt;
   textarea: HTMLTextAreaElement | null;
   /// La chiusura si è fermata qui perché il file non l'ha preso: Esc non lo
@@ -48,8 +55,9 @@ interface NoteDraft {
   readonly fresh: boolean;
   readonly text: string;
   readonly color: PdfNoteColorIt;
-  /// Il testo che il file ha.
+  /// Il testo e il colore che il file aveva quando si è cominciato a scrivere.
   readonly was: string;
+  readonly wasColor: PdfNoteColorIt;
 }
 const NOTE_DRAFTS = new WeakMap<PdfViewState, Map<string, NoteDraft>>();
 
@@ -57,6 +65,19 @@ function keepDraft(state: PdfViewState, id: string, draft: NoteDraft): void {
   let drafts = NOTE_DRAFTS.get(state);
   if (!drafts) NOTE_DRAFTS.set(state, (drafts = new Map()));
   drafts.set(id, draft);
+}
+
+/// L'ultimo testo scritto da questa vista in ogni foglietto: ritrovarlo nel file
+/// non è un cambio fatto altrove.
+const OWN_TEXTS = new WeakMap<PdfViewState, Map<string, string>>();
+
+/// Il testo da scrivere: quello della bozza, o tutti e due se intanto il
+/// foglietto ha preso altre parole da un altro riquadro o programma.
+function bothTexts(state: PdfViewState, id: string, draft: NoteDraft, now: string): string {
+  if (draft.text === draft.was) return now;
+  const known = now === draft.was || now === draft.text || now === OWN_TEXTS.get(state)?.get(id);
+  if (known || now.trim() === "") return draft.text;
+  return draft.text.trim() === "" ? now : `${now}\n\n${draft.text}`;
 }
 
 /// Una bozza che non può più entrare nel file lo dice, una volta, e ridice il
@@ -88,6 +109,9 @@ function dropOpen(state: PdfViewState): void {
   const open = OPEN_NOTES.get(state);
   if (!open) return;
   const kept = NOTE_DRAFTS.get(state)?.get(open.id);
+  // Se la bozza di questo foglietto si sta scrivendo, `complete` toglie e
+  // rimette il segno nello stesso giro sincrono: il foglietto non è sparito.
+  if (kept && SAVING.has(kept)) return;
   NOTE_DRAFTS.get(state)?.delete(open.id);
   closeNote(state, true);
   const draft = open.textarea && changed(open) ? { text: open.textarea.value, was: open.initialText } : kept;
@@ -100,15 +124,34 @@ export function leaveNotes(state: PdfViewState): void {
   dropOrphans(state);
   for (const [id, draft] of [...(NOTE_DRAFTS.get(state) ?? [])]) {
     const locked = state.annotations?.store.isLocked() ?? false;
-    void saveDraft(state, id, draft).then((saved) => {
-      // `delete` dice se la bozza c'era ancora: un altro giro può averla già detta.
-      if (!saved && NOTE_DRAFTS.get(state)?.delete(id)) giveUp(state, draft, t(locked ? "pdf.ann.lost_locked" : "pdf.ann.lost_file"));
-    });
+    void saveDraft(state, id, draft)
+      .catch(() => false)
+      .then((saved) => {
+        // `delete` dice se la bozza c'era ancora: un altro giro può averla già detta.
+        if (!saved && NOTE_DRAFTS.get(state)?.delete(id)) giveUp(state, draft, t(locked ? "pdf.ann.lost_locked" : "pdf.ann.lost_file"));
+      });
   }
 }
 
 function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v;
+}
+
+/// Un segno così lontano dalla finestra che il suo foglietto non ha più dove stare.
+function isFar(state: PdfViewState, y: number, zp: number): boolean {
+  const ch = state.ch || state.els.stage.clientHeight || 600;
+  return y + PDF_NOTE * zp < -ch * 0.5 || y > ch * 1.5;
+}
+
+/// Porta in vista la pagina di un segno lontano, o il suo foglietto si
+/// richiuderebbe appena aperto.
+function bringNear(state: PdfViewState, page: number, id: string): void {
+  const box = state.layout.pages[page - 1];
+  const size = state.doc.pages[page - 1];
+  const mark = state.annotations?.store.items(page).find((m) => m.id === id);
+  if (!box || !size?.[0] || !mark) return;
+  const zp = box.width / size[0];
+  if (isFar(state, box.top + (mark.y ?? 0) * zp - state.els.scroll.scrollTop, zp)) goToPage(state, page, mark.y ?? 0);
 }
 
 function placeNote(state: PdfViewState, open: OpenNoteState): void {
@@ -127,7 +170,7 @@ function placeNote(state: PdfViewState, open: OpenNoteState): void {
   const y = box.top + (mark.y ?? 0) * zp - state.els.scroll.scrollTop;
   const ch = state.ch || state.els.stage.clientHeight || 600;
   const cw = state.cw || state.els.stage.clientWidth || 800;
-  if (y + PDF_NOTE * zp < -ch * 0.5 || y > ch * 1.5) {
+  if (isFar(state, y, zp)) {
     closeNote(state, false);
     return;
   }
@@ -161,21 +204,59 @@ const SAVING = new WeakMap<NoteDraft, Promise<boolean>>();
 /// Scrive una bozza; `false` se il file non l'ha presa, e la bozza resta. Una
 /// già partita non si riscrive: si aspetta quella.
 function saveDraft(state: PdfViewState, id: string, draft: NoteDraft): Promise<boolean> {
-  let saving = SAVING.get(draft);
-  if (!saving) {
-    saving = writeDraft(state, id, draft).finally(() => SAVING.delete(draft));
-    SAVING.set(draft, saving);
-  }
+  const existing = SAVING.get(draft);
+  if (existing) return existing;
+  // La bozza deve entrare in `SAVING` prima che `writeDraft` inizi: fino al
+  // primo `await`, `complete` toglie e rimette il segno nello stesso giro
+  // sincrono, e l'ascolto `ann` controlla `SAVING` subito in `dropOrphans`.
+  let resolve!: (saved: boolean) => void;
+  let reject!: (error: unknown) => void;
+  const saving = new Promise<boolean>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  // I chiamanti con `void saveDraft(...)` non ascoltano un rifiuto; chi fa `await` lo riceve comunque.
+  void saving.catch(() => {});
+  SAVING.set(draft, saving);
+  const finish = (saved: boolean): void => {
+    SAVING.delete(draft);
+    if (saved || markIsThere(state, draft.page, id)) return;
+    if (OPEN_NOTES.get(state)?.id === id) dropOpen(state);
+    else dropOrphans(state);
+  };
+  void writeDraft(state, id, draft).then(
+    (saved) => {
+      finish(saved);
+      resolve(saved);
+    },
+    (error: unknown) => {
+      finish(false);
+      reject(error);
+    },
+  );
   return saving;
 }
 
 async function writeDraft(state: PdfViewState, id: string, draft: NoteDraft): Promise<boolean> {
   if (!state.annotations?.store.writable()) return false;
-  // Il testo e il colore di un foglietto nuovo sono parte della sua nascita: annullando se ne va intero.
-  const patch = { text: draft.text, c: draft.color };
-  const saved = await (draft.fresh
-    ? state.annotations.complete(draft.page, id, patch)
-    : state.annotations.set(draft.page, [{ id, patch }]));
+  const mark = state.annotations.store.items(draft.page).find((each) => each.id === id);
+  if (!mark) return false;
+  const now = mark.text ?? "";
+  const text = bothTexts(state, id, draft, now);
+  const met = text !== draft.text;
+  // Il colore scelto altrove resta, se qui non lo si è cambiato.
+  const patch = { text, c: draft.color === draft.wasColor ? mark.c : draft.color };
+  let own = OWN_TEXTS.get(state);
+  if (!own) OWN_TEXTS.set(state, (own = new Map()));
+  own.set(id, text);
+  // Il testo e il colore di un foglietto nuovo sono parte della sua nascita:
+  // annullando se ne va intero. Con parole d'altri dentro non è più solo nostro.
+  const saved = text === now && patch.c === mark.c
+    ? true
+    : await (draft.fresh && !met
+      ? state.annotations.complete(draft.page, id, patch)
+      : state.annotations.set(draft.page, [{ id, patch }]));
+  if (saved && met && draft.text !== draft.was && draft.text.trim() !== "") notify(t("pdf.ann.both_texts", { doc: state.title }));
   const drafts = NOTE_DRAFTS.get(state);
   if (saved && drafts?.get(id) === draft) drafts.delete(id);
   return saved;
@@ -204,25 +285,32 @@ function declareNotes(state: PdfViewState, life: Lifetime): void {
     },
     commit: async () => {
       closeNote(state);
-      for (const [id, draft] of [...(NOTE_DRAFTS.get(state) ?? [])]) {
-        // Il foglietto tolto da un'altra parte non ha più dove scrivere.
-        if (!markIsThere(state, draft.page, id)) {
-          dropOrphans(state);
-          continue;
-        }
-        if (await saveDraft(state, id, draft)) continue;
-        openNote(state, draft.page, id, draft.fresh);
-        const open = OPEN_NOTES.get(state);
-        if (open) {
-          open.refused = true;
-          // In sola lettura non c'è un campo: il fuoco va al foglietto, che
-          // risponde a Esc.
-          if (!open.textarea) {
-            open.el.tabIndex = -1;
-            open.el.focus({ preventScroll: true });
+      for (const id of [...(NOTE_DRAFTS.get(state)?.keys() ?? [])]) {
+        let tried: NoteDraft | undefined;
+        for (let draft = NOTE_DRAFTS.get(state)?.get(id); draft && draft !== tried; draft = NOTE_DRAFTS.get(state)?.get(id)) {
+          tried = draft;
+          // Il foglietto tolto da un'altra parte non ha più dove scrivere.
+          if (!markIsThere(state, draft.page, id)) {
+            dropOrphans(state);
+            break;
           }
+          if (await saveDraft(state, id, draft)) continue;
+          // Intanto la bozza non c'è più o cambia: si guarda cosa resta.
+          if (NOTE_DRAFTS.get(state)?.get(id) !== draft) continue;
+          bringNear(state, draft.page, id);
+          openNote(state, draft.page, id, draft.fresh);
+          const open = OPEN_NOTES.get(state);
+          if (open) {
+            open.refused = true;
+            // In sola lettura non c'è un campo: il fuoco va al foglietto, che
+            // risponde a Esc.
+            if (!open.textarea) {
+              open.el.tabIndex = -1;
+              open.el.focus({ preventScroll: true });
+            }
+          }
+          throw new Error(t("document.held_refused"));
         }
-        throw new Error(t("document.held_refused"));
       }
     },
   }));
@@ -233,18 +321,24 @@ export function closeNote(state: PdfViewState, skipSave = false): void {
   if (!open) return;
   OPEN_NOTES.delete(state);
   open.stop();
+  // Togliere il foglietto col fuoco dentro lascerebbe la tastiera a nessuno.
+  const focused = open.el.contains(document.activeElement);
   open.el.remove();
+  if (focused) state.els.scroll.focus({ preventScroll: true });
 
   if (skipSave || !state.annotations) return;
-  const nextText = open.textarea ? open.textarea.value : open.initialText;
-  if (open.fresh && nextText.trim() === "") {
+  // Senza campo vale la bozza o ciò che il file ha ora: il testo dell'apertura può essere vecchio.
+  const stored = state.annotations.store.items(open.page1Based).find((m) => m.id === open.id)?.text ?? "";
+  const nextText = open.textarea ? open.textarea.value : (NOTE_DRAFTS.get(state)?.get(open.id)?.text ?? stored);
+  if (open.fresh && nextText.trim() === "" && stored.trim() === "") {
+    NOTE_DRAFTS.get(state)?.delete(open.id);
     void state.annotations.retract(open.page1Based, open.id);
     return;
   }
   // Un foglietto in sola lettura non ha cambiato niente: la bozza, se c'è, resta.
   if (!open.textarea) return;
   if (changed(open)) {
-    const draft: NoteDraft = { page: open.page1Based, fresh: open.fresh, text: nextText, color: open.color, was: open.initialText };
+    const draft: NoteDraft = { page: open.page1Based, fresh: open.fresh, text: nextText, color: open.color, was: open.initialText, wasColor: open.initialColor };
     // Col PDF bloccato la scrittura sarebbe rifiutata: il testo resta da parte.
     keepDraft(state, open.id, draft);
     void saveDraft(state, open.id, draft);
@@ -261,11 +355,18 @@ export function openNote(state: PdfViewState, page1Based: number, id: string, fr
 
   const edit = state.mode === "edit" && (store?.writable() ?? false);
   const storedColor = (mark.c as PdfNoteColorIt) || "giallo";
-  const initialText = mark.text ?? "";
   // Un testo scritto e non ancora preso dal file riparte da dov'era.
   const draft = NOTE_DRAFTS.get(state)?.get(id);
+  if (!draft) OWN_TEXTS.get(state)?.delete(id);
+  const initialText = draft?.was ?? mark.text ?? "";
+  // Un foglietto nuovo non ancora preso dal file resta nuovo anche se chi riapre non lo sa.
+  const isFresh = fresh || (draft?.fresh ?? false);
   const color = draft?.color ?? storedColor;
   const shownText = draft?.text ?? initialText;
+  const showColor = (c: PdfNoteColorIt): void => {
+    el.setAttribute(PDF_NOTE_COLOR_ATTR, c);
+    for (const each of el.querySelectorAll<HTMLButtonElement>("[data-c]")) each.setAttribute("aria-pressed", String(each.dataset.c === c));
+  };
 
   const el = document.createElement("div");
   el.className = "pdk-note";
@@ -292,7 +393,7 @@ export function openNote(state: PdfViewState, page1Based: number, id: string, fr
     delBtn.addEventListener("click", () => {
       NOTE_DRAFTS.get(state)?.delete(id);
       closeNote(state, true);
-      if (fresh) void state.annotations?.retract(page1Based, id);
+      if (open.fresh) void state.annotations?.retract(page1Based, id);
       else void state.annotations?.del(page1Based, new Set([id]));
       state.els.scroll.focus({ preventScroll: true });
     });
@@ -314,6 +415,7 @@ export function openNote(state: PdfViewState, page1Based: number, id: string, fr
   el.append(header);
 
   let textarea: HTMLTextAreaElement | null = null;
+  let grow = (): void => {};
   if (edit) {
     textarea = document.createElement("textarea");
     textarea.rows = 1;
@@ -324,7 +426,7 @@ export function openNote(state: PdfViewState, page1Based: number, id: string, fr
     el.append(textarea);
     // Cresce col testo fino a 260 px, poi scorre (come il simulatore).
     const area = textarea;
-    const grow = (): void => {
+    grow = (): void => {
       area.style.height = "auto";
       area.style.height = `${Math.min(260, area.scrollHeight)}px`;
       const cur = OPEN_NOTES.get(state);
@@ -355,22 +457,23 @@ export function openNote(state: PdfViewState, page1Based: number, id: string, fr
         if (!cur) return;
         cur.color = c;
         // Il colore scelto è anche quello del prossimo foglietto.
-        PDF_HAND.style.note.c = c;
-        notifyHandChange();
-        el.setAttribute(PDF_NOTE_COLOR_ATTR, c);
-        for (const sib of footer.querySelectorAll<HTMLButtonElement>("[data-c]")) {
-          sib.setAttribute("aria-pressed", String(sib.dataset.c === c));
-        }
+        chooseHand({ style: { note: { c } } });
+        showColor(c);
         // Col mouse si torna a scrivere; dalla tastiera si resta sui colori.
         if (e.detail && textarea) textarea.focus({ preventScroll: true });
       });
       footer.append(btn);
     }
     el.append(footer);
-  } else {
-    const body = document.createElement("div");
-    body.className = shownText ? "pdk-nt" : "pdk-nt none";
-    body.textContent = shownText || t("pen_case.note.empty");
+  }
+  const body = edit ? null : document.createElement("div");
+  const showBody = (text: string): void => {
+    if (!body) return;
+    body.className = text ? "pdk-nt" : "pdk-nt none";
+    body.textContent = text || t("pen_case.note.empty");
+  };
+  if (body) {
+    showBody(shownText);
     el.append(body);
   }
 
@@ -381,13 +484,14 @@ export function openNote(state: PdfViewState, page1Based: number, id: string, fr
       if (OPEN_NOTES.get(state)?.refused) {
         NOTE_DRAFTS.get(state)?.delete(id);
         closeNote(state, true);
-        if (fresh) void state.annotations?.retract(page1Based, id);
+        if (open.fresh) void state.annotations?.retract(page1Based, id);
       } else {
         closeNote(state);
       }
       state.els.scroll.focus({ preventScroll: true });
     } else {
       // Gli altri tasti restano al foglietto: Spazio su un colore non scorre il PDF.
+      keepFieldHistory(e);
       e.stopPropagation();
     }
   };
@@ -410,18 +514,42 @@ export function openNote(state: PdfViewState, page1Based: number, id: string, fr
     textarea.readOnly = readOnly;
     for (const btn of lockable) btn.disabled = readOnly;
   };
+  /// Il foglietto cambiato altrove: ciò che qui non si è toccato lo segue. Un
+  /// testo a metà resta com'è, e alla chiusura i due si tengono (`bothTexts`).
+  const follow = (): void => {
+    const now = state.annotations?.store.items(page1Based).find((each) => each.id === id);
+    if (!now || OPEN_NOTES.get(state) !== open || NOTE_DRAFTS.get(state)?.has(id)) return;
+    const text = now.text ?? "";
+    if (text.trim() !== "") open.fresh = false;
+    if (!textarea || textarea.value === open.initialText || textarea.value === text) {
+      if (textarea && textarea.value !== text) {
+        const at = textarea.selectionStart;
+        textarea.value = text;
+        textarea.setSelectionRange(at, at);
+        grow();
+      }
+      open.initialText = text;
+      showBody(text);
+    }
+    const c = (now.c as PdfNoteColorIt) || "giallo";
+    if (open.color === open.initialColor || open.color === c) {
+      if (open.color !== c) showColor((open.color = c));
+      open.initialColor = c;
+    }
+  };
   const stopAnn = state.onEvent("ann", () => {
-    if (markIsThere(state, page1Based, id)) applyLock();
-    else dropOpen(state);
+    if (!markIsThere(state, page1Based, id)) return dropOpen(state);
+    applyLock();
+    follow();
   });
 
   const open: OpenNoteState = {
     el,
     page1Based,
     id,
-    fresh,
+    fresh: isFresh,
     initialText,
-    initialColor: storedColor,
+    initialColor: draft?.wasColor ?? storedColor,
     color,
     textarea,
     refused: false,

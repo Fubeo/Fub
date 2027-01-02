@@ -44,8 +44,9 @@ function numberForm(locale: string): NumberForm {
   // Uno spazio delle migliaia (il francese ne usa uno stretto, che nessuno
   // scrive a mano) vale ogni spazio; l'apostrofo svizzero vale tutti e due.
   const groupClass = /^[\s  ]$/u.test(group) ? "[\\s\\u00a0\\u202f]" : group === "’" || group === "'" ? "['’]" : escapeRegExp(group);
+  // Le migliaia non cominciano da zero: in italiano «0.123» non è 123.
   const form: NumberForm = {
-    pattern: new RegExp(`^(?:(\\d{1,3}(?:${groupClass}\\d{3})+)|(\\d+))?(?:${escapeRegExp(decimal)}(\\d+))?$`, "u"),
+    pattern: new RegExp(`^(?:([1-9]\\d{0,2}(?:${groupClass}\\d{3})+)|(\\d+))?(?:${escapeRegExp(decimal)}(\\d+))?$`, "u"),
     group: new RegExp(groupClass, "gu"),
     decimal,
     plainDot: group !== ".",

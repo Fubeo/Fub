@@ -12,6 +12,7 @@ import { objectKey, WORKBOOK_SCALE } from "./workbook";
 import { gestureRect, indexAt, type AxisLayout, type ObjectGesture, type ObjectRect } from "./engine-geometry";
 import { sameObjectPlace } from "./engine-host";
 import { MOVABLE, HANDLES, DRAG_SLOP, SUMMARY_OBJECTS, zoneOf, Drawing } from "./engine-parts";
+import { perche } from "./motivi";
 import type { GridEngine } from "./engine";
 
 export const objectsMethods = {
@@ -182,6 +183,7 @@ export const objectsMethods = {
         return true;
       case "Delete":
       case "Backspace":
+        if (this._readOnly) this._noticeReadOnly();
         if (kind && this.commandable()) {
           this._selectObject(null);
           this.command("object.delete", JSON.stringify({ kind, id: object.id }));
@@ -196,6 +198,7 @@ export const objectsMethods = {
       case "ArrowLeft":
       case "ArrowRight": {
         const rect = this._objectRect(object);
+        if (this._readOnly) this._noticeReadOnly();
         if (!kind || !rect || !this.commandable()) return true;
         const step = (event.shiftKey ? 10 : 1) * WORKBOOK_SCALE * this._frame.zoom;
         const dx = event.key === "ArrowLeft" ? -step : event.key === "ArrowRight" ? step : 0;
@@ -263,15 +266,19 @@ export const objectsMethods = {
     const frame = this._frame;
     const scale = WORKBOOK_SCALE * frame.zoom;
     // `rect` sta nel piano della zona da cui l'oggetto è partito: nel
-    // riquadro una fascia ferma non è scorsa. Dove l'angolo cade sopra le
-    // righe o le colonne bloccate l'ancora è loro, e lì un punto sta fermo
-    // con lo scorrimento; altrove è del corpo.
+    // riquadro una fascia ferma non è scorsa. Dove il gesto porta l'angolo
+    // sopra le righe o le colonne bloccate l'ancora è loro, e lì un punto sta
+    // fermo con lo scorrimento; altrove è del corpo, anche se lo scorrimento
+    // ne aveva già portato l'angolo sotto la fascia.
     const from = this._objectZone(object);
     const scroll = this._zoneScroll(from === "left" || from === "corner", from === "top" || from === "corner");
     const screenX = rect.left - scroll.left - frame.rowHeader;
     const screenY = rect.top - scroll.top - frame.columnHeader;
-    const frozenX = frame.frozenColumns > 0 && screenX < frame.frozenWidth;
-    const frozenY = frame.frozenRows > 0 && screenY < frame.frozenHeight;
+    const start = this._objectRect(object);
+    const underX = start !== null && from !== "left" && from !== "corner" && start.left - scroll.left - frame.rowHeader < frame.frozenWidth;
+    const underY = start !== null && from !== "top" && from !== "corner" && start.top - scroll.top - frame.columnHeader < frame.frozenHeight;
+    const frozenX = frame.frozenColumns > 0 && screenX < frame.frozenWidth && !underX;
+    const frozenY = frame.frozenRows > 0 && screenY < frame.frozenHeight && !underY;
     const x = Math.max(0, frozenX ? screenX : screenX + this._viewport.scrollLeft);
     const y = Math.max(0, frozenY ? screenY : screenY + this._viewport.scrollTop);
     // Sulla stessa linea di una riga o di una colonna nascosta l'ancora resta
@@ -296,10 +303,16 @@ export const objectsMethods = {
     const placed = { key, before: object, rect: { ...rect, left: frame.rowHeader + x, top: frame.columnHeader + y }, zone: zoneOf(frozenX, frozenY) };
     this._placed = placed;
     this._render();
+    // Al bordo del foglio l'oggetto resta dov'era: il file non cambia, e il
+    // riquadro provvisorio non lo toglierebbe nessuna rilettura.
+    const alike = (left: number, right: number) => Math.abs(left - right) < 0.01;
+    const still = row === object.row && column === object.column
+      && alike(params.dx, object.dx) && alike(params.dy, object.dy)
+      && alike(params.width, object.width) && alike(params.height, object.height);
     void this.run("object.move", JSON.stringify(params)).then((run) => {
-      if (run.ok || this._placed !== placed) return;
+      if ((run.ok && !still) || this._placed !== placed) return;
       this._placed = null;
-      if (run.error) this._refuse(t("grid.workbook.command_failed", { error: run.error }));
+      if (!run.ok && run.error) this._refuse(t("grid.workbook.command_failed", { error: perche(run) ?? run.error }));
       this._render();
     });
   },

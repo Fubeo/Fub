@@ -15,8 +15,8 @@ import { api } from "../host/ipc";
 import { settings, vaultEntries, vaultFolders, WITHOUT_PAGE } from "../host/query";
 import { importDropped, type Dropped, type ImportOutcome } from "../ui/vault-transfer";
 import { COMMANDS, type CommandOutcome, type Undo } from "../host/contract";
-import { emit, openVaultRoot, setCommandSpecs, state, vaultArg } from "./store";
-import { folderForNote } from "../rules/mirrored";
+import { emit, openVaultRoot, setCommandSpecs, state, vaultArg, vaultVisit } from "./store";
+import { folderForNote, trimmed } from "../rules/mirrored";
 import { notify } from "../ui/notify";
 import { errorText } from "../host/errors";
 import { t } from "../i18n/strings";
@@ -87,9 +87,9 @@ export async function folderOfNote(doc: string): Promise<string | undefined> {
   const declared = (await settings().catch(() => []))
     .find((item) => item.spec.key === "files.new-note-folder")?.value;
   if (typeof declared !== "string") return undefined;
-  const trimmed = declared.trim();
-  if (trimmed !== "." && !trimmed.startsWith("./")) return undefined;
-  return folderForNote(trimmed, doc);
+  const written = trimmed(declared);
+  if (written !== "." && !written.startsWith("./")) return undefined;
+  return folderForNote(written, doc);
 }
 
 /// Un id relativo alla radice del vault: niente barra iniziale, niente
@@ -100,23 +100,25 @@ function isVaultPath(doc: string): boolean {
 
 /// Duplica un file accanto all'originale (`note.duplicate`): il kernel sceglie
 /// il nome libero e copia i byte. Torna l'id della copia, dall'effetto `navigate`.
-export async function duplicateNote(doc: string, folder?: string): Promise<string | null> {
+export async function duplicateNote(doc: string, folder?: string, vault = openVaultRoot()): Promise<string | null> {
   const args = folder === undefined ? { doc } : { doc, folder };
-  const outcome = await api.invokeCommand(COMMANDS.duplicate, args, undefined, openVaultRoot());
+  const outcome = await api.invokeCommand(COMMANDS.duplicate, args, undefined, vault);
   refreshDocuments();
   return outcome.effect.kind === "navigate" ? outcome.effect.doc : null;
 }
 
 /// Passa una voce del vault al sistema: la mostra nel file manager o, con
 /// `open`, la apre col programma che il sistema sceglie. Un programma non si
-/// apre (aprirlo vorrebbe dire eseguirlo): si mostra, e lo si dice.
-export async function handToSystem(path: string, open: boolean): Promise<void> {
+/// apre (aprirlo vorrebbe dire eseguirlo): si mostra, e lo si dice. `vault` è
+/// quello della voce: chi la offre in un avviso lo dà, perché al clic la
+/// finestra può averne aperto un altro.
+export async function handToSystem(path: string, open: boolean, vault = openVaultRoot()): Promise<void> {
   try {
-    const outcome = await api.revealInSystem(path, open, openVaultRoot());
+    const outcome = await api.revealInSystem(path, open, vault);
     if (outcome.status === "no_opener") notify(t("explorer.system_none"), "guasto");
     if (outcome.status === "executable") {
       notify(t("explorer.system_executable"), "info");
-      await handToSystem(path, false);
+      await handToSystem(path, false, vault);
     }
   } catch (error) {
     notify(t("explorer.system_failed", { reason: errorText(error) }), "guasto");
@@ -237,10 +239,9 @@ export async function importIntoVault(dropped: Dropped, folder: string): Promise
 ///
 /// `system` passa da `trash.os`, che prova il cestino del sistema e ripiega su
 /// quello del vault senza perdere la nota: il ripiego si dice, perché chi ha
-/// scelto il cestino di sistema la cercherebbe lì.
-export async function trashNote(id: string): Promise<Undo | null> {
-  // Il vault è quello di quando parte il gesto: `settings()` aspetta.
-  const vault = openVaultRoot();
+/// scelto il cestino di sistema la cercherebbe lì. `vault` è la radice catturata
+/// all'inizio del gesto, così un comando tardivo non tocca un altro vault.
+export async function trashNote(id: string, vault = openVaultRoot()): Promise<Undo | null> {
   const choice = (await settings()).find((entry) => entry.spec.key === "files.trash")?.value;
   if (choice !== "system") {
     const outcome = await api.invokeCommand(COMMANDS.trash, { doc: id }, undefined, vault);
@@ -256,19 +257,25 @@ export async function trashNote(id: string): Promise<Undo | null> {
 }
 
 /// Il cestino scelto è quello del sistema? Lì la nota esce dal vault, e
-/// l'annullamento dell'app non la riporta.
+/// l'annullamento dell'app non la riporta. Se le impostazioni non si leggono
+/// vale «sì»: chi chiama chiede conferma, e una domanda in più costa meno di
+/// una nota uscita dal vault senza averlo chiesto.
 export async function trashesToSystem(): Promise<boolean> {
   try {
     return (await settings()).find((entry) => entry.spec.key === "files.trash")?.value === "system";
   } catch {
-    return false;
+    return true;
   }
 }
 
-/// Annulla l'ultima operazione del vault (`vault.undo`), per il gesto
-/// «Annulla» accanto a un esito.
-export async function undoLastOperation(): Promise<void> {
-  await api.invokeCommand(COMMANDS.undo, undefined, undefined, openVaultRoot());
+/// Annulla l'operazione di un esito (`vault.undo`), per il gesto «Annulla»
+/// accanto alla sua frase. `visit` è la permanenza (`vaultVisit()`) del gesto:
+/// se intanto il vault è cambiato, rifiuta prima di toccare quello nuovo.
+/// `undo` è l'`outcome.undo` di quell'esito: se dopo c'è stata un'altra
+/// operazione l'host rifiuta, invece di disfare quella.
+export async function undoLastOperation(visit: number | null, undo: Undo): Promise<void> {
+  if (visit === null || visit !== vaultVisit()) throw new Error(t("undo.other_vault"));
+  await api.invokeCommand(COMMANDS.undo, undefined, undefined, openVaultRoot(), undo.steps);
   refreshDocuments();
 }
 

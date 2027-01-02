@@ -558,9 +558,13 @@ function disegnaContorno(contesto: ContestoSezione, azioni: AzioniContorno): () 
           return;
         }
         // Chi sta scrivendo in un campo non lo perde: la sezione si rifà quando il fuoco esce.
-        vita.listen(corpo, "focusout", (evento) => {
+        // Una volta sola: rifatta la sezione, il campo di adesso è di chi ci scrive.
+        const attesa = vita.child();
+        attesa.listen(corpo, "focusout", (evento) => {
           const verso = (evento as FocusEvent).relatedTarget;
-          if (!vita.closed && !(verso instanceof Node && corpo.contains(verso)) && corpo.isConnected) rifai();
+          if ((verso instanceof Node && corpo.contains(verso)) || !corpo.isConnected) return;
+          attesa.close();
+          rifai();
         });
       },
       () => undefined,

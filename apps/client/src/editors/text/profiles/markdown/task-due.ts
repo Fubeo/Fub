@@ -5,13 +5,14 @@
 // del compito: il primo paragrafo, righe che lo continuano comprese, senza la
 // sintassi — conta ciò che si legge. Il testo dentro `code`, l'etichetta di un
 // link e l'interno di un wikilink senza alias contano; i segni, la destinazione
-// di un link, un'immagine e un embed no. Qui sta solo come le due superfici
+// di un link, un'immagine, un embed, una formula, un commento e una nota no. Qui sta solo come le due superfici
 // ricavano quel testo — dall'albero Lezer la Live, dal DOM la Lettura — e come
 // riportano il tratto trovato al loro posto. Il corpus (`corpus.test.ts`,
 // famiglia «scadenza») le tiene d'accordo col modello.
 import type { Tree } from "@lezer/common";
-import { dueUrgency, taskDue, type TaskDue } from "../../../../rules/mirrored";
-import { wikilink } from "../../../../rules/syntax";
+import { DUE_MARK, dueUrgency, REMINDER_MARK, taskDue, type TaskDue } from "../../../../rules/mirrored";
+import { scanTags, textSpans, wikilink } from "../../../../rules/syntax";
+import { commentCutsOf, containerMath, FOOTNOTE_REFERENCE, footnoteStands, isMathContainer, nativeCuts, nativeInlines, scanInlineFootnotes, writtenLink } from "./render-inline";
 
 /// Come si mostra una scadenza: rossa se è passata e arancio se è vicina,
 /// col compito aperto; sbagliata se la data non si legge; normale altrimenti.
@@ -33,10 +34,24 @@ export function dueLook(due: TaskDue, done: boolean, today: string): DueLook {
   return urgency === "later" ? "plain" : urgency;
 }
 
+/// Le classi della pastiglia in Lettura.
+export const taskDueClass = (look: DueLook): string => (look === "plain" ? "task-due" : `task-due task-due-${look}`);
+
 /// Un testo leggibile e, per ogni sua unità, la posizione da cui viene.
 export interface Projection {
   text: string;
   at: number[];
+  /// Gli elementi in riga del sorgente, segni compresi (solo la Live): chi
+  /// toglie una data non ne lascia uno a metà (`task-mark-write.ts`).
+  elements?: readonly InlineElement[];
+}
+
+/// Un elemento in riga. `keeps` se porta qualcosa che il testo non mostra (la
+/// destinazione di un link, la nota di un alias): non si toglie con la data.
+export interface InlineElement {
+  readonly from: number;
+  readonly to: number;
+  readonly keeps: boolean;
 }
 
 /// La scadenza di una proiezione, riportata alle posizioni d'origine:
@@ -60,7 +75,6 @@ const SYNTAX_NODES = new Set([
   "StrikethroughMark",
   "SuperscriptMark",
   "SubscriptMark",
-  "HighlightMark",
   "QuoteMark",
   "HTMLTag",
   "Comment",
@@ -80,6 +94,52 @@ export function liveTaskEnd(tree: Tree, boxFrom: number, rowEnd: number): number
     if (node.name === "ListItem") break;
   }
   return rowEnd;
+}
+
+/// Ciò che l'albero non dice del testo di un compito, letto come fa la Live:
+/// le formule, i commenti e le note, che il modello non conta, e i segni degli
+/// evidenziati. Con gli elementi in riga che `text` contiene.
+function beyondTheTree(tree: Tree, text: string, offset: number, from: number, to: number): { skip: [number, number][]; elements: InlineElement[] } {
+  const skip: [number, number][] = [];
+  const elements: InlineElement[] = [];
+  const read = (a: number, b: number) => text.slice(a - offset, b - offset);
+  tree.iterate({
+    from,
+    to,
+    enter(node) {
+      if (!isMathContainer(node.name)) return undefined;
+      const start = Math.max(node.from, offset), end = Math.min(node.to, offset + text.length);
+      // Il testo dato non copre il contenitore: non se ne legge la sintassi.
+      if (start !== node.from || end !== node.to) return false;
+      const own = read(start, end);
+      const { formulas } = containerMath(own, node.node);
+      const natives = nativeInlines(node.node, start, end, (link) => writtenLink(read, link), formulas);
+      for (const native of natives) {
+        elements.push({ from: native.from, to: native.to, keeps: read(native.from, native.from + 1) === "[" });
+        if (FOOTNOTE_REFERENCE.test(read(native.from, native.to))) skip.push([native.from, native.to]);
+      }
+      const cuts = [...nativeCuts(natives), ...formulas];
+      const hidden = commentCutsOf(read(offset, end), tree, natives, offset)
+        .filter((cut) => start <= cut.from && cut.to <= end);
+      const notes = scanInlineFootnotes(own)
+        .map((note) => ({ from: start + note.from, to: start + note.to }))
+        .filter((note) => footnoteStands(note, natives));
+      for (const cut of [...formulas, ...hidden, ...notes]) skip.push([cut.from, cut.to]);
+      cuts.push(...hidden, ...notes);
+      if (own.includes("==")) {
+        for (const found of [...wikilink(own), ...scanTags(own)]) cuts.push({ from: start + found.from, to: start + found.to });
+        // Un evidenziato non va a capo: ogni riga si legge da sé.
+        for (let at = own.indexOf("\n"); at >= 0; at = own.indexOf("\n", at + 1)) cuts.push({ from: start + at, to: start + at + 1 });
+        for (const span of textSpans(own, cuts.map((cut) => ({ from: cut.from - start, to: cut.to - start })))) {
+          if (!span.name.endsWith(":highlight")) continue;
+          skip.push([start + span.from, start + span.contentFrom], [start + span.contentTo, start + span.to]);
+          elements.push({ from: start + span.from, to: start + span.to, keeps: false });
+        }
+      }
+      return false;
+    },
+  });
+  return { skip, elements };
 }
 
 /// Il testo di `[from, to)` senza la sintassi inline, come lo legge la regola.
@@ -109,12 +169,17 @@ export function liveProjection(tree: Tree, text: string, offset: number, from: n
   // I wikilink fuori dal codice e dagli indirizzi: dentro il loro tratto
   // valgono i loro segni e non quelli di Lezer.
   const links: [number, number][] = [];
-  const skip: [number, number][] = [];
+  // Senza una data né un promemoria nessuno chiede di più: la Live passa di
+  // qui per ogni compito a vista.
+  const { skip, elements } = text.includes(DUE_MARK) || text.includes(REMINDER_MARK)
+    ? beyondTheTree(tree, text, offset, from, to)
+    : { skip: [], elements: [] };
   for (const w of wikilink(text.slice(from - offset, to - offset))) {
     const linkFrom = from + w.from;
     const linkTo = from + w.to;
     if (opaque.some(([a, b]) => a < linkTo && linkFrom < b)) continue;
     links.push([linkFrom, linkTo]);
+    elements.push({ from: linkFrom, to: linkTo, keeps: w.embed || w.alias !== null });
     if (w.embed) {
       skip.push([linkFrom, linkTo]);
       continue;
@@ -136,7 +201,7 @@ export function liveProjection(tree: Tree, text: string, offset: number, from: n
     read += unit === "\n" || unit === "\r" ? " " : unit;
     at.push(pos);
   }
-  return { text: read, at };
+  return { text: read, at, elements };
 }
 
 /// Gli elementi che in una voce resa sono un blocco: dove uno di loro comincia,
@@ -162,6 +227,8 @@ function firstParagraph(item: HTMLElement): Node[] {
   return inline;
 }
 
+const UNREAD = ".math-inline, .math-block, .embed, .footnote-inline, sup:has(> .footnote-ref)";
+
 /// Il testo del compito di una voce resa (`li.task`): i nodi di testo del suo
 /// primo paragrafo, con la posizione di ognuno.
 export function readingProjection(item: HTMLElement): { projection: Projection; nodes: { node: Text; start: number }[] } {
@@ -177,9 +244,9 @@ export function readingProjection(item: HTMLElement): { projection: Projection; 
       for (let index = 0; index < value.length; index++) at.push(start + index);
       return;
     }
-    // Una formula resa non è testo del compito, come nel modello; un elemento
-    // nascosto non si legge.
-    if (!(node instanceof HTMLElement) || node.hidden || node.matches(".math-inline, .math-block")) return;
+    // Una formula, un embed e una nota resi non sono testo del compito, come
+    // nel modello; un elemento nascosto non si legge.
+    if (!(node instanceof HTMLElement) || node.hidden || node.matches(UNREAD)) return;
     for (const child of node.childNodes) visit(child);
   };
   for (const node of firstParagraph(item)) visit(node);

@@ -36,7 +36,6 @@ use fub_abi::{
     DrawingOutcome, DrawingPointer, DrawingPointerKind, DrawingPreview, DrawingRefusal,
     DrawingStyle, DrawingTool,
 };
-use fub_scene::Role;
 use serde_json::{json, Map, Value};
 use vectorcraft_doc::appearance::Appearance;
 use vectorcraft_doc::color::{Color, Paint};
@@ -46,7 +45,7 @@ use vectorcraft_geom::{Affine, Point};
 use vectorcraft_tools::PaintDefaults;
 
 use super::{Contesto, Strumento};
-use crate::differenza::numero;
+use crate::differenza::{numero, scrivi_trasformazione};
 use crate::mappa::Posti;
 
 /// La misura sotto cui una forma tirata è un tocco, in pixel dello schermo
@@ -112,37 +111,9 @@ pub(crate) fn scala(m: Affine) -> f64 {
 /// alto né nascosto né bloccato; senza livelli, la radice.
 pub(crate) fn destinazione(cx: &Contesto<'_>) -> Result<Destinazione, DrawingRefusal> {
     let copia = cx.copia;
-    let mut livelli: Vec<_> = copia
+    let scelto = copia
         .mappa
-        .elementi()
-        .iter()
-        .filter(|e| e.ruolo == Role::Layer)
-        .collect();
-    livelli.sort_by(|a, b| a.percorso.cmp(&b.percorso));
-    let scelto = match cx.gesto.layer.as_deref() {
-        Some(id) => {
-            // Un livello che non c'è più: non c'è dove disegnare.
-            let e = livelli
-                .iter()
-                .find(|e| e.id.as_deref() == Some(id))
-                .ok_or(DrawingRefusal::Locked)?;
-            if e.nascosto {
-                return Err(DrawingRefusal::Hidden);
-            }
-            if e.bloccato {
-                return Err(DrawingRefusal::Locked);
-            }
-            Some(*e)
-        }
-        None if livelli.is_empty() => None,
-        None => Some(
-            *livelli
-                .iter()
-                .rev()
-                .find(|e| !e.nascosto && !e.bloccato)
-                .ok_or(DrawingRefusal::Locked)?,
-        ),
-    };
+        .livello_dove_disegnare(cx.gesto.layer.as_deref())?;
     let radice_inversa = copia.radice.inverse();
     match scelto {
         Some(e) => {
@@ -396,6 +367,19 @@ impl Forma {
         let [sotto] = &path.subpaths[..] else {
             return None;
         };
+        // In un livello ruotato o inclinato un rettangolo e un'ellisse si scrivono con le loro misure
+        // e una `transform` che li tiene dritti nel disegno.
+        let [a, b, c, d, ..] = locale.as_coeffs();
+        let quasi_zero = |v: f64| v.abs() <= 1e-9 * scala(locale).max(1.0);
+        let storto = matches!(self.tool, DrawingTool::Rect | DrawingTool::Ellipse)
+            && !(quasi_zero(b) && quasi_zero(c))
+            && !(quasi_zero(a) && quasi_zero(d));
+        let nel_livello = locale;
+        let locale = if storto {
+            Affine::scale(scala(locale))
+        } else {
+            locale
+        };
         let punti: Vec<Point> = sotto.anchors.iter().map(|a| locale * a.p).collect();
         let tratto = nodo
             .appearance
@@ -478,6 +462,11 @@ impl Forma {
         };
         attrs.insert("stroke".into(), json!(stroke));
         attrs.insert("stroke-width".into(), json!(t2(spessore)));
+        if storto {
+            let t = nel_livello * locale.inverse();
+            let scritta = scrivi_trasformazione(t, nel_livello.inverse(), nodo, 0.01);
+            attrs.insert("transform".into(), json!(scritta));
+        }
         // L'opacità di uno strato che dipinge, soltanto sotto 1: come la
         // scrive `differenza_scrittura::scrivi_aspetto` (la «Tinta» di una
         // forma nuova è un riempimento a 0,14).

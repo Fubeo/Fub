@@ -31,11 +31,10 @@ carte non vanno con le loro tavole (la regola S015) non cambia le tavole.
 Il **menu ≡ › Oggetto › Tavole da disegno** ha i comandi di VectorCraft:
 
 - **Converti in tavole** fa una tavola per ogni oggetto scelto, grande quanto
-  lui;
+  lui, e non parte se uno è un [collegamento](drawing-shapes.md#fusioni-e-collegamenti);
 - **Ridisponi tutte le tavole…** le mette in fila (griglia per righe o per
   colonne, una riga, una colonna), da sinistra o da destra, con la distanza
-  scelta e, se la casella lo dice, col disegno che va con loro; una tavola
-  bloccata resta dov'è;
+  scelta e, se la casella lo dice, col disegno che va con loro;
 - **Adatta ai limiti del disegno** e **Adatta agli oggetti scelti** stringono
   una tavola intorno al disegno: quella su cui sta il centro degli oggetti
   scelti, o la prima.
@@ -58,8 +57,10 @@ pannello Tavole di VectorCraft:
   Elimina e Taglia sono spenti. **Alt+clic su Nuova tavola** apre «Opzioni
   nuova tavola», come in VectorCraft: nome, X, Y, larghezza e altezza già
   scritti come la farebbe il clic semplice (le misure dell'ultima tavola, 20
-  alla sua destra; senza tavole 612 × 792 nell'origine). OK la aggiunge e la
-  fa attuale, Annulla non aggiunge niente.
+  alla sua destra; senza tavole, 20 a destra della pagina). OK la aggiunge e la
+  fa attuale, Annulla non aggiunge niente. Il nome di partenza è «Tavola N»
+  («Artboard N» in inglese)
+  col primo numero libero: con «Tavola 1», «2» e «4» la nuova è «Tavola 5».
 
 Il colore di fondo di una tavola, il blocco e i segni (centro, mirino, aree
 video) il file non li tiene ancora: la sezione non li mostra, e un comando che

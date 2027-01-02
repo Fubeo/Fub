@@ -4,6 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { INK_MAX_SAMPLES, type InkSample } from "../../ink/sample";
 import type { Point } from "../spatial/scene/matrix";
+import { centerOf } from "../spatial/tools/recognize";
 import { RULER_WIDTH_PX } from "../spatial/tools/ruler";
 import { HOLD_MIN_PX, inkShapeOf, outlinePoints, shapeKind, shapeOutline, shapeSamples, StrokeGuide, type Recognized, type StrokeGuideOptions } from "./ink-shapes";
 
@@ -192,6 +193,23 @@ describe("la guida del tratto", () => {
     if (straight?.kind !== "line") throw new Error("non è una linea");
     const angle = (Math.atan2(straight.to[1] - straight.from[1], straight.to[0] - straight.from[0]) * 180) / Math.PI;
     expect(Math.abs(angle / 15 - Math.round(angle / 15))).toBeLessThan(1e-9);
+  });
+
+  it("la punta riportata sul centro della forma non la fa sparire", () => {
+    let shift = false;
+    const guide = new StrokeGuide(options({ shift: () => shift }));
+    const stroke = samples(held(SIX[2]![1]));
+    guide.add(stroke);
+    expect(guide.hold()).toBe(true);
+    const shape = guide.shapeNow();
+    if (shape?.kind !== "rect") throw new Error("non è un rettangolo");
+    const [x, y] = centerOf(shape);
+    guide.add(samples([[x + 40, y]]));
+    guide.add(samples([[x, y]]));
+    expect(guide.shapeNow()).toEqual(shape);
+    shift = true;
+    expect(guide.shapeNow()?.kind).toBe("rect");
+    expect(guide.finish(stroke, false).shape).not.toBeNull();
   });
 
   it("Maiusc tiene dritto il tratto a passi di 15°, anche premuto a metà; senza, niente cambia", () => {

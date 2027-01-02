@@ -124,7 +124,10 @@ export function themeBody(context: SectionContext): HTMLElement {
     reset.className = "export-link";
     reset.id = "export-theme-reset";
     reset.textContent = plural(own, "pdf_export.theme.reset.one", "pdf_export.theme.reset.other");
-    reset.addEventListener("click", () => context.change(withoutOwn(context.profile)));
+    reset.addEventListener("click", () => {
+      context.fonts?.dropChoices();
+      context.change(withoutOwn(context.profile));
+    });
     body.append(reset);
   }
   return body;

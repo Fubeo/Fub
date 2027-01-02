@@ -497,6 +497,9 @@ export interface PrintPaginatorOptions {
   readonly mount?: PrintMount;
   readonly settings: PrintSettings;
   readonly onUpdate: (result: SlicedResult) => void;
+  /// Una resa o un'impaginazione nuova è cominciata: finirà con `onUpdate` o
+  /// con `onError`, e un errore di prima non vale più.
+  readonly onStart?: () => void;
   readonly onError?: (error: unknown) => void;
   readonly scheduler?: Scheduler;
   /// Dove sta il contenitore fuori dallo schermo: di serie `document.body`.
@@ -612,6 +615,7 @@ export class PrintPaginator {
 
   private async load(again: RenderedDocument | null = null): Promise<void> {
     const generation = ++this.generation;
+    this.options.onStart?.();
     let rendered: RenderedDocument;
     if (again !== null) rendered = again;
     else {
@@ -700,6 +704,7 @@ export class PrintPaginator {
       },
       scheduler: this.options.scheduler,
     });
+    this.options.onStart?.();
     this.slices.start(this.visible);
   }
 

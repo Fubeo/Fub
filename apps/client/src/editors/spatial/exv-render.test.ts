@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { col, exvBounds, exvParts, num } from "./exv-render";
+import { col, exvAway, exvBounds, exvParts, num } from "./exv-render";
 import type { ExvScene } from "./exv-scene";
 
 const labels = { frame: "Cornice", image: "Immagine", embed: "Pagina incorporata" };
@@ -53,5 +53,16 @@ describe("exv-render", () => {
     const b = exvBounds([{ id: "r", type: "rectangle", x: 0, y: 0, width: 10, height: 10, angle: Math.PI / 4 }])!;
     expect(b[0]).toBeCloseTo(5 - Math.SQRT2 * 5);
     expect(b[2]).toBeCloseTo(5 + Math.SQRT2 * 5);
+  });
+
+  it("l'opacità si vede anche in un testo, una cornice e un'immagine", () => {
+    const half = (id: string, type: string, extra = {}) => ({ id, type, x: 0, y: 0, width: 50, height: 20, opacity: 40, ...extra });
+    const { parts } = exvParts({ elements: [half("t", "text", { text: "a" }), half("f", "frame"), half("i", "image"), half("r", "rectangle"), half("p", "text", { text: "b", opacity: 100 })] }, clean, labels);
+    expect(parts.map(([id, html]) => [id, (html.match(/ opacity="0.4"/g) ?? []).length])).toEqual([["t", 1], ["f", 1], ["i", 1], ["r", 1], ["p", 0]]);
+  });
+
+  it("nascosta una forma, se ne va anche il testo che porta", () => {
+    const hidden = new Set(["r1"]);
+    expect(scene.elements.filter((e) => exvAway(e, hidden)).map((e) => e.id)).toEqual(["r1", "t1"]);
   });
 });

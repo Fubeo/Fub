@@ -22,6 +22,11 @@ use lopdf::{
 };
 use sha2::{Digest, Sha256};
 
+#[path = "annotated_export/limits.rs"]
+mod limits;
+#[path = "annotated_export/streams.rs"]
+mod streams;
+
 // ---------------------------------------------------------------------------
 // Il banco
 // ---------------------------------------------------------------------------
@@ -403,6 +408,7 @@ fn the_redacted_pdf_has_no_trace_of_what_is_covered() {
     assert_eq!(path, "Gare/Bando (redacted).pdf");
 
     let all = everything(&bytes);
+    assert_nothing_covered("la pagina coperta", &bytes);
     assert!(
         !contains(&all, "SEGRETO"),
         "il testo coperto, il commento o il titolo sono rimasti"
@@ -694,4 +700,644 @@ fn note_colors_export_with_matching_c_and_icon_appearance() {
             "{name}: aspetto senza «{fill}»: {text}"
         );
     }
+}
+
+// ---------------------------------------------------------------------------
+// Che cosa c'è nel PDF redatto
+// ---------------------------------------------------------------------------
+
+/// Ciò che un PDF di prova scrive in tutto quello che appartiene solo alla
+/// pagina coperta.
+const COVERED: &str = "SEGRETO";
+
+/// Le annotazioni con una copertura sulla prima pagina e nient'altro.
+fn covered_first(pdf: &[u8]) -> String {
+    covered_with(pdf, "")
+}
+
+/// Come [`covered_first`], con `more` prima della copertura.
+fn covered_with(pdf: &[u8], more: &str) -> String {
+    format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:fub=\"https://fubeo.github.io/ns/scene/1\" fub:version=\"1\" fub:digest=\"{}\">\
+         <g id=\"p0001\" fub:page=\"1\" fub:page-size=\"200 200\">{more}<rect x=\"0\" y=\"0\" width=\"100\" height=\"100\" fill=\"#000000\"/></g>\
+         </svg>",
+        digest(pdf)
+    )
+}
+
+/// Un PDF di pagine 200 × 200, una per ogni contenuto, con le risorse sul
+/// nodo `/Pages`: ogni pagina le eredita tutte.
+struct Bench {
+    doc: Document,
+    pages: ObjectId,
+    kids: Vec<ObjectId>,
+}
+
+impl Bench {
+    fn new(contents: &[&str], resources: impl FnOnce(&mut Document) -> Dictionary) -> Bench {
+        let mut doc = Document::with_version("1.7");
+        let pages = doc.new_object_id();
+        let resources = resources(&mut doc);
+        let resources = doc.add_object(resources);
+        let kids: Vec<ObjectId> = contents
+            .iter()
+            .map(|content| {
+                let content = stream(&mut doc, Dictionary::new(), content);
+                doc.add_object(
+                    dictionary! { "Type" => "Page", "Parent" => pages, "Contents" => content },
+                )
+            })
+            .collect();
+        doc.objects.insert(
+            pages,
+            Object::Dictionary(dictionary! {
+                "Type" => "Pages",
+                "Kids" => kids.iter().map(|id| Object::Reference(*id)).collect::<Vec<_>>(),
+                "Count" => kids.len() as i64,
+                "Resources" => resources,
+                "MediaBox" => vec![0.into(), 0.into(), 200.into(), 200.into()],
+            }),
+        );
+        let catalog = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages });
+        doc.trailer.set("Root", catalog);
+        Bench { doc, pages, kids }
+    }
+
+    fn page(&mut self, index: usize) -> &mut Dictionary {
+        self.doc.get_dictionary_mut(self.kids[index]).unwrap()
+    }
+
+    fn catalog(&mut self) -> &mut Dictionary {
+        self.doc.catalog_mut().unwrap()
+    }
+}
+
+fn stream(doc: &mut Document, dict: Dictionary, content: &str) -> ObjectId {
+    doc.add_object(Stream::new(dict, content.as_bytes().to_vec()).with_compression(false))
+}
+
+fn square(size: i64) -> Vec<Object> {
+    vec![0.into(), 0.into(), size.into(), size.into()]
+}
+
+/// Un'immagine di 7 × 1 pixel i cui byte sono `pixels`.
+fn image(doc: &mut Document, pixels: &str) -> ObjectId {
+    assert_eq!(pixels.len(), 7);
+    let dict = dictionary! {
+        "Type" => "XObject", "Subtype" => "Image", "Width" => 7, "Height" => 1,
+        "ColorSpace" => "DeviceGray", "BitsPerComponent" => 8,
+    };
+    stream(doc, dict, pixels)
+}
+
+fn form(doc: &mut Document, resources: Option<Object>, content: &str) -> ObjectId {
+    let mut dict = dictionary! { "Type" => "XObject", "Subtype" => "Form", "BBox" => square(200) };
+    if let Some(resources) = resources {
+        dict.set("Resources", resources);
+    }
+    stream(doc, dict, content)
+}
+
+fn secret(what: &str) -> Object {
+    Object::string_literal(format!("{COVERED} {what}"))
+}
+
+/// La regola del PDF redatto: ciò che appartiene solo a una pagina coperta
+/// non è in nessun oggetto del file, né nelle chiavi, né nei nomi, né nelle
+/// stringhe, né nei flussi decompressi; e ogni oggetto è di una pagina, cioè
+/// si raggiunge dal catalogo.
+fn assert_nothing_covered(what: &str, bytes: &[u8]) {
+    fn walk(object: &Object, found: &mut Vec<Vec<u8>>, next: &mut Vec<ObjectId>) {
+        let dict = match object {
+            Object::Reference(id) => return next.push(*id),
+            Object::Name(bytes) | Object::String(bytes, _) => return found.push(bytes.clone()),
+            Object::Array(items) => return items.iter().for_each(|i| walk(i, found, next)),
+            Object::Stream(stream) => {
+                found.push(stream.content.clone());
+                if let Ok(content) = stream.decompressed_content() {
+                    found.push(content);
+                }
+                &stream.dict
+            }
+            Object::Dictionary(dict) => dict,
+            _ => return,
+        };
+        for (key, value) in dict.iter() {
+            found.push(key.clone());
+            walk(value, found, next);
+        }
+    }
+    assert!(!contains(bytes, COVERED), "{what}: nei byte del file");
+    let doc = Document::load_mem(bytes).unwrap();
+    let mut next = Vec::new();
+    let mut found = Vec::new();
+    walk(
+        &Object::Dictionary(doc.trailer.clone()),
+        &mut found,
+        &mut next,
+    );
+    let mut reached = std::collections::BTreeSet::new();
+    while let Some(id) = next.pop() {
+        if reached.insert(id) {
+            let object = doc.objects.get(&id).unwrap_or(&Object::Null);
+            found.clear();
+            walk(object, &mut found, &mut next);
+            for bytes in &found {
+                assert!(!contains(bytes, COVERED), "{what}: nell'oggetto {object:?}");
+            }
+        }
+    }
+    let lost: Vec<_> = doc
+        .objects
+        .iter()
+        // La tabella dei riferimenti sta fuori dal catalogo per definizione.
+        .filter(|(id, object)| {
+            let table = object.as_stream().is_ok_and(|stream| {
+                stream.dict.get(b"Type").and_then(Object::as_name).ok() == Some(b"XRef".as_slice())
+            });
+            !table && !reached.contains(id)
+        })
+        .collect();
+    assert!(lost.is_empty(), "{what}: oggetti di nessuno, {lost:?}");
+}
+
+/// La pagina `index` (da 0) disegnata a 72 punti per pollice, RGBA.
+fn drawn(bytes: &[u8], index: usize) -> Vec<u8> {
+    use hayro::hayro_interpret::InterpreterSettings;
+    let pdf = hayro::hayro_syntax::Pdf::new(std::sync::Arc::new(bytes.to_vec())).unwrap();
+    let settings = InterpreterSettings {
+        render_annotations: false,
+        ..InterpreterSettings::default()
+    };
+    hayro::render(
+        &pdf.pages()[index],
+        &hayro::RenderCache::new(),
+        &settings,
+        &hayro::RenderSettings {
+            x_scale: 1.0,
+            y_scale: 1.0,
+            width: Some(200),
+            height: Some(200),
+            bg_color: hayro::vello_cpu::color::palette::css::WHITE,
+        },
+    )
+    .data_as_u8_slice()
+    .to_vec()
+}
+
+/// Il colore a (`x`, `y`) dall'alto di una pagina di [`drawn`].
+fn at(pixels: &[u8], x: usize, y: usize) -> [u8; 3] {
+    let start = (y * 200 + x) * 4;
+    pixels[start..start + 3].try_into().unwrap()
+}
+
+/// Redige `bench`, con la prima pagina coperta: niente di lei nel file, e la
+/// seconda è un contenuto, non un'immagine, disegnato come prima.
+fn assert_redacts(what: &str, bench: Bench) -> Vec<u8> {
+    let pdf = save(bench.doc);
+    assert!(
+        contains(&everything(&pdf), COVERED),
+        "{what}: la prova non prova niente"
+    );
+    let report = redacted(&host(&pdf, &covered_first(&pdf))).unwrap();
+    let bytes = only_artifact(&report).1;
+    assert_nothing_covered(what, &bytes);
+    let infos = messages(&report, NoteLevel::Info);
+    assert!(
+        infos.iter().any(|m| m.starts_with("Page 1 became")),
+        "{what}: {infos:?}"
+    );
+    let warnings = messages(&report, NoteLevel::Warning);
+    assert!(
+        !warnings.iter().any(|m| m.contains("could not be read")),
+        "{what}: {warnings:?}"
+    );
+    let before = drawn(&pdf, 1);
+    assert!(
+        before.iter().any(|v| *v != 255),
+        "{what}: la seconda pagina è bianca"
+    );
+    assert!(
+        before == drawn(&bytes, 1),
+        "{what}: la seconda pagina è cambiata"
+    );
+    bytes
+}
+
+#[test]
+fn a_page_brings_only_the_images_and_forms_it_draws() {
+    let bench = Bench::new(
+        &[
+            "100 0 0 100 0 0 cm /A Do /B Do",
+            "q 100 0 0 100 20 20 cm /C#31 Do Q /D Do",
+        ],
+        |doc| {
+            let a = image(doc, COVERED);
+            let b = form(doc, None, "(SEGRETO nel modulo) pop");
+            let c = image(doc, "PALESE!");
+            let d = form(doc, None, "0.5 g 150 150 20 20 re f");
+            dictionary! { "XObject" => dictionary! { "A" => a, "B" => b, "C1" => c, "D" => d, "SEGRETO" => a } }
+        },
+    );
+    let bytes = assert_redacts("immagini e moduli", bench);
+    assert!(contains(&everything(&bytes), "PALESE!"));
+}
+
+#[test]
+fn every_kind_of_resource_is_copied_by_name() {
+    let glyph = |doc: &mut Document, text: &str| {
+        stream(
+            doc,
+            Dictionary::new(),
+            &format!("1000 0 d0 0 0 600 600 re f % {text}"),
+        )
+    };
+    let mut bench = Bench::new(
+        &[
+            "/P1 gs /Pattern cs /P1 scn 0 0 9 9 re f /P1 sh /P1 cs 1 scn /OC /P1 BDC EMC \
+             BT /P1 9 Tf (A) Tj /T 20 Tf (S) Tj ET",
+            "/P2 gs /Pattern cs /P2 scn 0 0 50 50 re f /Cs cs 1 scn 60 0 30 30 re f \
+             /OC /P2 BDC 100 0 30 30 re f EMC q 0 100 40 40 re W n /P2 sh Q \
+             BT 100 150 Td /P2 20 Tf (A) Tj /T 20 Tf [(P) 3 <50>] TJ ET \
+             q 10 0 0 10 150 150 cm BI /W 1 /H 1 /BPC 8 /CS /Cs ID x EI Q",
+        ],
+        |doc| {
+            let mut kinds: Vec<Dictionary> = (0..7).map(|_| Dictionary::new()).collect();
+            for (name, text) in [("P1", COVERED), ("P2", "PALESE")] {
+                let tint = |doc: &mut Document| {
+                    let tint = dictionary! { "FunctionType" => 4, "Domain" => vec![0.into(), 1.into()], "Range" => vec![0.into(), 1.into()] };
+                    stream(doc, tint, &format!("{{ 0.5 mul }} % {text}"))
+                };
+                let program = stream(doc, dictionary! { "Subtype" => "Type1C" }, text);
+                let descriptor = doc.add_object(dictionary! { "Type" => "FontDescriptor", "FontName" => text, "Flags" => 32, "FontFile3" => program });
+                let font = doc.add_object(dictionary! { "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Helvetica", "FontDescriptor" => descriptor });
+                let tile = stream(
+                    doc,
+                    dictionary! {
+                        "Type" => "Pattern", "PatternType" => 1, "PaintType" => 1, "TilingType" => 1,
+                        "BBox" => square(10), "XStep" => 10, "YStep" => 10,
+                        "Resources" => dictionary! { "Font" => dictionary! { "F" => font } },
+                    },
+                    &format!("0.3 g 0 0 5 5 re f % {text}"),
+                );
+                let function = tint(doc);
+                let separation = Object::Array(vec![
+                    "Separation".into(),
+                    Object::Name(text.into()),
+                    "DeviceGray".into(),
+                    function.into(),
+                ]);
+                let shading = doc.add_object(dictionary! {
+                    "ShadingType" => 2, "ColorSpace" => separation.clone(),
+                    "Coords" => square(40), "Extend" => vec![true.into(), true.into()],
+                    "Function" => dictionary! { "FunctionType" => 2, "Domain" => vec![0.into(), 1.into()], "N" => 1 },
+                });
+                let mut group =
+                    dictionary! { "Type" => "XObject", "Subtype" => "Form", "BBox" => square(200) };
+                group.set(
+                    "Group",
+                    dictionary! { "S" => "Transparency", "CS" => "DeviceGray" },
+                );
+                let group = stream(doc, group, &format!("0.7 g 0 0 200 200 re f % {text}"));
+                let state = doc.add_object(dictionary! { "Type" => "ExtGState", "ca" => 0.5, "SMask" => dictionary! { "S" => "Luminosity", "G" => group } });
+                let layer = doc.add_object(
+                    dictionary! { "Type" => "OCG", "Name" => Object::string_literal(text) },
+                );
+                for (dict, value) in kinds.iter_mut().zip([
+                    font.into(),
+                    tile.into(),
+                    shading.into(),
+                    state.into(),
+                    separation,
+                    layer.into(),
+                ] as [Object; 6])
+                {
+                    dict.set(
+                        if name == "P2" && matches!(value, Object::Array(_)) {
+                            "Cs"
+                        } else {
+                            name
+                        },
+                        value,
+                    );
+                }
+            }
+            let (covered, shown) = (glyph(doc, COVERED), glyph(doc, "PALESE"));
+            let type3 = doc.add_object(dictionary! {
+                "Type" => "Font", "Subtype" => "Type3", "FontBBox" => square(1000),
+                "FontMatrix" => vec![0.001.into(), 0.into(), 0.into(), 0.001.into(), 0.into(), 0.into()],
+                "FirstChar" => 80, "LastChar" => 83, "Widths" => vec![Object::Integer(1000); 4],
+                "Encoding" => dictionary! { "Differences" => vec![80.into(), "p".into(), 83.into(), "s".into()] },
+                "CharProcs" => dictionary! { "p" => shown, "s" => covered },
+            });
+            kinds[0].set("T", type3);
+            let mut resources = Dictionary::new();
+            for (key, dict) in [
+                "Font",
+                "Pattern",
+                "Shading",
+                "ExtGState",
+                "ColorSpace",
+                "Properties",
+            ]
+            .into_iter()
+            .zip(kinds)
+            {
+                resources.set(key, dict);
+            }
+            resources
+        },
+    );
+    let layers: Vec<Object> = bench
+        .doc
+        .objects
+        .iter()
+        .filter(|(_, object)| {
+            object.as_dict().is_ok_and(|dict| {
+                dict.get(b"Type").and_then(Object::as_name).ok() == Some(b"OCG".as_slice())
+            })
+        })
+        .map(|(id, _)| Object::Reference(*id))
+        .collect();
+    assert_eq!(layers.len(), 2);
+    let order = vec![
+        Object::Array(vec![secret("titolo dei livelli"), layers[0].clone()]),
+        layers[1].clone(),
+    ];
+    bench.catalog().set(
+        "OCProperties",
+        dictionary! {
+            "OCGs" => layers.clone(),
+            "D" => dictionary! { "Name" => secret("configurazione"), "Order" => order, "ON" => layers },
+        },
+    );
+    let bytes = assert_redacts("ogni categoria", bench);
+    let doc = Document::load_mem(&bytes).unwrap();
+    let properties = dict(&doc, doc.catalog().unwrap().get(b"OCProperties").unwrap());
+    assert_eq!(
+        properties.get(b"OCGs").unwrap().as_array().unwrap().len(),
+        1
+    );
+    assert!(contains(&everything(&bytes), "PALESE"));
+}
+
+#[test]
+fn what_a_form_uses_follows_the_same_rule() {
+    // Il modulo della seconda pagina ha un suo dizionario di risorse, lo
+    // stesso della prima; dentro ce n'è uno senza risorse, che usa quelle di
+    // chi lo disegna; e un'annotazione ha un aspetto con le stesse risorse.
+    let mut bench = Bench::new(&["/A Do", "/F Do"], |doc| {
+        let a = image(doc, COVERED);
+        let b = image(doc, "PALESE!");
+        let inner = form(doc, None, "q 50 0 0 50 0 0 cm /B Do Q");
+        let shared = doc.add_object(
+            dictionary! { "XObject" => dictionary! { "A" => a, "B" => b, "I" => inner } },
+        );
+        let outer = form(doc, Some(shared.into()), "/I Do q 1 0 0 1 60 60 cm /I Do Q");
+        dictionary! { "XObject" => dictionary! { "A" => a, "F" => outer } }
+    });
+    let shared = bench
+        .doc
+        .objects
+        .values()
+        .find_map(|object| {
+            object
+                .as_stream()
+                .ok()?
+                .dict
+                .get(b"Resources")
+                .ok()
+                .cloned()
+        })
+        .unwrap();
+    let stamp = form(&mut bench.doc, Some(shared), "q 20 0 0 20 0 0 cm /B Do Q");
+    let stamp = bench.doc.add_object(dictionary! {
+        "Type" => "Annot", "Subtype" => "Stamp", "AP" => dictionary! { "N" => stamp },
+        "Rect" => vec![100.into(), 100.into(), 180.into(), 180.into()],
+    });
+    bench.page(1).set("Annots", vec![stamp.into()]);
+    let pdf = save(bench.doc);
+    let bytes = only_artifact(&redacted(&host(&pdf, &covered_first(&pdf))).unwrap()).1;
+    assert_nothing_covered("moduli annidati", &bytes);
+    let pixels = drawn(&bytes, 1);
+    // I due disegni del modulo e il timbro, sul terzo pixel dell'immagine.
+    let gray = [b'L'; 3];
+    assert_eq!(at(&pixels, 17, 180), gray);
+    assert_eq!(at(&pixels, 77, 120), gray);
+    assert_eq!(at(&pixels, 102, 98), gray);
+}
+
+#[test]
+fn an_object_does_not_bring_what_it_only_refers_to() {
+    let mut bench = Bench::new(&["/A Do", "100 0 0 100 0 0 cm /B Do"], |doc| {
+        let a = image(doc, COVERED);
+        let b = image(doc, "PALESE!");
+        dictionary! { "XObject" => dictionary! { "A" => a, "B" => b } }
+    });
+    let content = bench.page(0).get(b"Contents").unwrap().clone();
+    let hidden = stream(&mut bench.doc, Dictionary::new(), "SEGRETO nei metadati");
+    // Una pagina senza `/Type` e il suo contenuto, raggiunti da ogni parte.
+    let page = bench
+        .doc
+        .add_object(dictionary! { "Contents" => content, "Title" => secret("pagina") });
+    let names = [
+        "Metadata",
+        "PieceInfo",
+        "AF",
+        "StructParent",
+        "Parent",
+        "P",
+        "OPI",
+        "Alternates",
+        "Thumb",
+        "B",
+        "AA",
+        "Altro",
+    ];
+    let image = bench
+        .doc
+        .objects
+        .iter()
+        .find_map(|(id, object)| (object.as_stream().ok()?.content == b"PALESE!").then_some(*id))
+        .unwrap();
+    let link = bench.doc.add_object(dictionary! {
+        "Type" => "Annot", "Subtype" => "Link",
+        "Rect" => vec![0.into(), 0.into(), 50.into(), 50.into()],
+        "BS" => dictionary! { "W" => 1, "Altro" => page }, "C" => hidden, "Contents" => secret("link"),
+        "A" => dictionary! { "S" => "URI", "URI" => Object::string_literal("https://example.org"), "Next" => page },
+    });
+    let first = bench.kids[0];
+    let jump = bench.doc.add_object(dictionary! {
+        "Type" => "Annot", "Subtype" => "Link",
+        "Rect" => vec![0.into(), 60.into(), 50.into(), 90.into()],
+        "Dest" => vec![first.into(), "XYZ".into(), page.into(), hidden.into(), Object::Null],
+    });
+    let lost = bench.doc.add_object(dictionary! {
+        "Type" => "Annot", "Subtype" => "Link",
+        "Rect" => vec![0.into(), 60.into(), 50.into(), 90.into()],
+        "Dest" => vec![page.into(), "Fit".into()],
+    });
+    for name in names {
+        for target in [image, bench.kids[1], bench.pages] {
+            let dict = match bench.doc.get_object_mut(target).unwrap() {
+                Object::Stream(stream) => &mut stream.dict,
+                other => other.as_dict_mut().unwrap(),
+            };
+            if !dict.has(name.as_bytes()) {
+                dict.set(name, vec![Object::Reference(page), hidden.into()]);
+            }
+        }
+    }
+    bench
+        .page(1)
+        .set("Annots", vec![link.into(), jump.into(), lost.into()]);
+    for name in [
+        "Outlines",
+        "Names",
+        "AcroForm",
+        "Metadata",
+        "PieceInfo",
+        "AF",
+        "StructTreeRoot",
+    ] {
+        bench.catalog().set(name, page);
+    }
+    let bytes = assert_redacts("riferimenti di lato", bench);
+    let doc = Document::load_mem(&bytes).unwrap();
+    let pages = page_ids(&doc);
+    let annots = doc
+        .get_dictionary(pages[1])
+        .unwrap()
+        .get(b"Annots")
+        .unwrap()
+        .as_array()
+        .unwrap()
+        .clone();
+    assert_eq!(annots.len(), 2, "il collegamento e il salto restano");
+    let dest = dict(&doc, &annots[1]).get(b"Dest").unwrap();
+    assert_eq!(
+        dest.as_array().unwrap()[0],
+        Object::Reference(pages[0]),
+        "una destinazione può essere la pagina coperta"
+    );
+}
+
+#[test]
+fn a_page_that_cannot_be_read_becomes_an_image() {
+    for (what, content) in [
+        ("operatore sconosciuto", "/B Do 1 2 boh"),
+        ("stringa aperta", "/B Do (testo"),
+        ("nome rotto", "/B Do /X#zz gs"),
+    ] {
+        let bench = Bench::new(&["/A Do", content], |doc| {
+            let a = image(doc, COVERED);
+            let b = form(doc, None, "0 0 100 100 re f");
+            dictionary! { "XObject" => dictionary! { "A" => a, "B" => b } }
+        });
+        let pdf = save(bench.doc);
+        let report = redacted(&host(&pdf, &covered_first(&pdf))).unwrap();
+        let bytes = only_artifact(&report).1;
+        assert_nothing_covered(what, &bytes);
+        let warnings = messages(&report, NoteLevel::Warning);
+        assert!(
+            warnings
+                .iter()
+                .any(|m| m.starts_with("Page 2 became an image")),
+            "{what}: {warnings:?}"
+        );
+        assert_eq!(at(&drawn(&bytes, 1), 50, 150), [0; 3], "{what}");
+    }
+}
+
+#[test]
+fn a_note_under_a_cover_is_not_exported() {
+    let bench = Bench::new(&["", ""], |_| Dictionary::new());
+    let pdf = save(bench.doc);
+    let note = |x: u32, body: &str| {
+        format!("<text x=\"{x}\" y=\"50\" font-size=\"10\" fub:note=\"{body}\">Nota</text>")
+    };
+    let under = note(10, "SEGRETO sotto") + &note(150, "PALESE accanto");
+    let source = covered_with(&pdf, &under).replacen(
+        "fill=\"#000000\"/>",
+        &format!("fill=\"#000000\"/>{}", note(20, "PALESE sopra")),
+        1,
+    );
+    let report = redacted(&host(&pdf, &source)).unwrap();
+    let bytes = only_artifact(&report).1;
+    assert_nothing_covered("note coperte", &bytes);
+    let all = everything(&bytes);
+    assert!(contains(&all, "PALESE accanto") && contains(&all, "PALESE sopra"));
+    let infos = messages(&report, NoteLevel::Info);
+    assert!(
+        infos.iter().any(|m| m.starts_with("1 note is under")),
+        "{infos:?}"
+    );
+}
+
+#[test]
+fn a_hidden_layer_stays_hidden_in_the_image() {
+    // Lo stesso livello spento, detto in ogni modo che un PDF conosce: il
+    // gruppo, un'appartenenza dietro un riferimento o scritta sul posto, con
+    // una regola o con un'espressione.
+    let mut bench = Bench::new(
+        &[
+            "/OC /G BDC 110 0 10 10 re f EMC /OC /R BDC 120 0 10 10 re f EMC \
+             /OC /D BDC 130 0 10 10 re f EMC /OC /E BDC 140 0 10 10 re f EMC \
+             /OC /ER BDC 150 0 10 10 re f EMC /OC /N BDC 160 0 10 10 re f EMC \
+             /F Do 180 0 10 10 re f",
+            "",
+        ],
+        |doc| {
+            let group = doc.add_object(
+                dictionary! { "Type" => "OCG", "Name" => Object::string_literal("Bozza") },
+            );
+            let direct = dictionary! { "Type" => "OCMD", "OCGs" => group };
+            let expression =
+                dictionary! { "Type" => "OCMD", "VE" => vec!["And".into(), group.into()] };
+            let shown = dictionary! { "Type" => "OCMD", "VE" => vec!["Not".into(), group.into()] };
+            let by_rule = doc.add_object(direct.clone());
+            let by_expression = doc.add_object(expression.clone());
+            let inner = form(
+                doc,
+                Some(dictionary! { "Properties" => dictionary! { "D" => direct.clone() } }.into()),
+                "/OC /D BDC 170 0 10 10 re f EMC",
+            );
+            dictionary! {
+                "Properties" => dictionary! {
+                    "G" => group, "R" => by_rule, "D" => direct, "E" => expression,
+                    "ER" => by_expression, "N" => shown,
+                },
+                "XObject" => dictionary! { "F" => inner },
+            }
+        },
+    );
+    let group = bench
+        .doc
+        .objects
+        .iter()
+        .find_map(|(id, object)| object.as_dict().ok()?.has(b"Name").then_some(*id))
+        .unwrap();
+    bench.catalog().set(
+        "OCProperties",
+        dictionary! { "OCGs" => vec![group.into()], "D" => dictionary! { "OFF" => vec![group.into()] } },
+    );
+    let pdf = save(bench.doc);
+    let bytes = only_artifact(&redacted(&host(&pdf, &covered_first(&pdf))).unwrap()).1;
+    let pixels = drawn(&bytes, 0);
+    for (x, what) in [
+        (115, "gruppo"),
+        (125, "regola"),
+        (135, "regola sul posto"),
+        (145, "espressione sul posto"),
+        (155, "espressione"),
+        (175, "dentro un modulo"),
+    ] {
+        assert_eq!(at(&pixels, x, 195), [255; 3], "{what}");
+    }
+    assert_eq!(at(&pixels, 165, 195), [0; 3], "«non spento» si vede");
+    assert_eq!(
+        at(&pixels, 185, 195),
+        [0; 3],
+        "ciò che non ha livello si vede"
+    );
 }

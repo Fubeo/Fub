@@ -159,10 +159,6 @@ describe("i due cataloghi", () => {
     }
   });
   it("traducono le superfici di editing e i loro fallback", () => {
-    expect(IT["grid.a11y.superficie"]).toBe("Foglio di calcolo");
-    expect(EN["grid.a11y.superficie"]).toBe("Spreadsheet");
-    expect(IT["viewer.bytes_unavailable"]).toBe("Anteprima binaria non disponibile");
-    expect(EN["viewer.bytes_unavailable"]).toBe("Binary preview unavailable");
     expect(IT["surface.unavailable"]).toBe("Nessuna superficie disponibile");
     expect(EN["surface.unavailable"]).toBe("No surface available");
   });
@@ -271,6 +267,17 @@ describe("i nomi fra graffe", () => {
 
   it("un argomento che non compare nel template non compare nemmeno nel testo", () => {
     expect(expand("fermo", { count: 3 })).toBe("fermo");
+  });
+
+  it("un motivo che ha già il suo punto non ne fa uscire due", () => {
+    const said = (reason: string) => t("windows.local_error", { reason });
+    expect(said("il disco è pieno.")).toBe("Il tuo testo è ancora in questa finestra: il disco è pieno.");
+    expect(said("il disco è pieno")).toBe("Il tuo testo è ancora in questa finestra: il disco è pieno.");
+    // Vale anche per i cataloghi che arrivano dopo, e a metà della frase.
+    const late = catalog({ "a.b": "No: {reason}. Riprova.", "a.file": "{name}.svg" }, { en: { "a.b": "No: {reason}. Retry.", "a.file": "{name}.svg" } });
+    expect(late.t("a.b", { reason: "non si legge." })).toBe("No: non si legge. Riprova.");
+    // Il punto di un'estensione non chiude niente, e resta.
+    expect(late.t("a.file", { name: "S.p.A." })).toBe("S.p.A..svg");
   });
 
   it("chi chiama `t` con la chiave scritta deve passare i nomi del modello", () => {

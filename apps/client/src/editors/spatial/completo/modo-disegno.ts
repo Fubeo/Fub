@@ -5,7 +5,7 @@
 // lo tiene per il segno e lo rilegge dal valore che il motore ha accettato, non dal clic.
 import { openDialog } from "../../../kit/dialog";
 import { textButton } from "../../../kit/button";
-import { openLifetime } from "../../../ui/lifetime";
+import type { Lifetime } from "../../../ui/lifetime";
 import { t } from "../strings";
 
 /// I modi che la scelta manda al motore (Dentro non c'è ancora).
@@ -19,9 +19,10 @@ export interface PortaModoDisegno {
 }
 
 /// Apre la scelta. Annulla e Esc non cambiano niente; scegliere il modo già attivo non manda niente;
-/// una scelta nuova manda un solo comando, perché il dialogo si chiude alla prima risposta.
-export function apriModoDisegno(porta: PortaModoDisegno): Promise<void> {
-  const vita = openLifetime();
+/// una scelta nuova manda un solo comando, perché il dialogo si chiude alla prima risposta. Chiuso il
+/// disegno (`life`), la scelta se ne va con lui, come con Annulla.
+export function apriModoDisegno(porta: PortaModoDisegno, life: Lifetime): Promise<void> {
+  const vita = life.child();
   const attivo = porta.leggi();
   // Dentro è nella scelta, spenta: il pulsante è disabilitato, e sotto c'è il perché.
   const corpo = document.createElement("div");

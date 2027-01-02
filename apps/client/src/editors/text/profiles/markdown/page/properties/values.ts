@@ -127,7 +127,7 @@ export function figure(name: string): SVGElement | null {
 export function chipElement(text: string, kind: "list" | "tags"): HTMLElement {
   const chip = document.createElement("span");
   chip.className = kind === "tags" ? "cm-fub-prop-chip cm-fub-prop-tag" : "cm-fub-prop-chip";
-  chip.textContent = kind === "tags" ? `#${text.replace(/^#/, "")}` : text;
+  chip.textContent = kind === "tags" ? `#${text.replace(/^#+/, "").trim()}` : text;
   return chip;
 }
 

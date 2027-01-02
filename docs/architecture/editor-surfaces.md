@@ -218,7 +218,9 @@ cambio esterno aggiorna i due rami senza aggiungere un evento locale.
 
 Prima di inviare un cambio esterno, `HistoryFootprints` conserva al massimo 512
 intervalli non vuoti e anchor di cancellazione, soltanto come coordinate UTF-16:
-non conserva testo, inversi o frame. `footprintsOverlap()` valuta il
+non conserva testo, inversi o frame. Registra anche ciò che scrivono annulla e
+ripeti, in due stati, uno per ramo: ciò che ha scritto un annulla smette di
+contare quando non resta niente da ripetere. `footprintsOverlap()` valuta il
 `ChangeDesc` reale. Quando il controllo segnala un overlap o una metadata
 sconosciuta, anche per un errore di mapping, fa eseguire a
 `resetNativeHistory()` due transazioni pubbliche
@@ -241,6 +243,12 @@ contro il testo autorevole, usando la stessa normalizzazione dei terminatori per
 preimmagine e testo obiettivo. Un'operazione stantia, malformata o incoerente
 lascia invariato il buffer e riallinea la superficie sorgente col testo
 autorevole.
+
+Prima di arrendersi, il pannello e la porta delle schede ribasano sul testo
+autorevole la modifica di una superficie rimasta indietro (`rebaseStaleChange`).
+Il testo fuso entra solo se la superficie sa leggerlo (`reads` del suo buffer: lo
+dichiarano disegno e lavagna): due modifiche lontane fra loro possono comporre un
+SVG o un JSON rotto, e allora resta il testo autorevole.
 
 Quando la validazione riesce, la sessione aggiorna una volta testo e dirty,
 pianifica salvataggio e bozza e diffonde l'operazione alle superfici sottoscritte

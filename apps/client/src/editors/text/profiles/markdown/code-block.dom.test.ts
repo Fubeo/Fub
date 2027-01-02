@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { markdown } from "@codemirror/lang-markdown";
-import { EditorState, Prec } from "@codemirror/state";
+import { Compartment, EditorState, Prec, StateEffect } from "@codemirror/state";
 import { EditorView, runScopeHandlers } from "@codemirror/view";
 import { markdownGrammar } from "./grammar";
 import { livePreview } from "./livepreview";
 import { liveReveal, type RevealPolicy } from "../../live-reveal";
 import { codeBodyText, codeFenceAt, languageName, removeEmptyBlock, setLanguage } from "./code-block";
+import { insideCard } from "./card-rows";
 import { parsed, parsedView } from "./test-support";
 
 const clipboard = vi.hoisted(() => ({ text: [] as string[] }));
@@ -35,13 +36,13 @@ afterEach(() => {
   clipboard.text.length = 0;
 });
 
-function mount(doc: string, anchor: number, policy: RevealPolicy = "mai"): EditorView {
+function mount(doc: string, anchor: number, policy: RevealPolicy = "mai", card = false): EditorView {
   const view = new EditorView({
     parent: document.body,
     state: EditorState.create({
       doc,
       selection: { anchor },
-      extensions: [markdown({ base: markdownGrammar }), livePreview({ openWikilink() {}, searchTag() {} }), Prec.highest(liveReveal.of(policy))],
+      extensions: [markdown({ base: markdownGrammar }), livePreview({ openWikilink() {}, searchTag() {} }), Prec.highest(liveReveal.of(policy)), insideCard.of(card)],
     }),
   });
   parsedView(view);
@@ -65,9 +66,11 @@ describe("le regole del blocco", () => {
     const state = parsed(EditorState.create({ doc: SOURCE, extensions: markdown({ base: markdownGrammar }) }));
     const fence = codeFenceAt(state, SOURCE.indexOf("fn"))!;
     expect(codeBodyText(state, fence)).toBe("fn main() {}\nlet x = 1;");
-    expect(state.update(setLanguage(fence, "python")).state.doc.toString()).toBe(SOURCE.replace("rust", "python"));
+    expect(state.update(setLanguage(state, fence, "python")).state.doc.toString()).toBe(SOURCE.replace("rust", "python"));
     const bare = parsed(EditorState.create({ doc: "```\nx\n```", extensions: markdown({ base: markdownGrammar }) }));
-    expect(bare.update(setLanguage(codeFenceAt(bare, 4)!, "sql")).state.doc.toString()).toBe("```sql\nx\n```");
+    expect(bare.update(setLanguage(bare, codeFenceAt(bare, 4)!, "sql")).state.doc.toString()).toBe("```sql\nx\n```");
+    const rich = parsed(EditorState.create({ doc: '```js title="a b" {1,3}\nx\n```', extensions: markdown({ base: markdownGrammar }) }));
+    expect(rich.update(setLanguage(rich, codeFenceAt(rich, 26)!, "typescript")).state.doc.toString()).toBe('```typescript title="a b" {1,3}\nx\n```');
   });
 });
 
@@ -143,6 +146,18 @@ describe("in Live con `mai`", () => {
     expect(view.state.doc.toString()).toBe(SOURCE.replace("rust", "python"));
   });
 
+  it("tolto il blocco, il suo menu aperto non cambia la lingua a quello dopo", () => {
+    const two = "```rust\nuno\n```\n\n```js\ndue\n```\n";
+    const view = mount(two, two.indexOf("uno"));
+    document.querySelector<HTMLButtonElement>(".cm-fub-code-lang")!.click();
+    const field = document.querySelector<HTMLInputElement>(".cm-fub-code-languages input")!;
+    field.value = "pyt";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    view.dispatch({ changes: { from: 0, to: two.indexOf("```js") } });
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    expect(view.state.doc.toString()).toBe("```js\ndue\n```\n");
+  });
+
   it("«A capo» spento non scrive nel file", () => {
     const view = mount(SOURCE, SOURCE.indexOf("fn"));
     const wrap = () => document.querySelector<HTMLButtonElement>(".cm-fub-code-wrap")!;
@@ -154,6 +169,44 @@ describe("in Live con `mai`", () => {
     expect(view.state.doc.toString()).toBe(SOURCE);
     wrap().click();
     expect(document.querySelectorAll(".cm-fub-code-nowrap")).toHaveLength(0);
+  });
+});
+
+describe("in una scheda della lavagna", () => {
+  it("il codice non va a capo finché non lo si chiede, blocco per blocco", () => {
+    const doc = "```js\nuno\n```\n\n```js\ndue\n```\n\n    tre\n";
+    const view = mount(doc, doc.indexOf("uno"), "mai", true);
+    const rows = () => [...document.querySelectorAll(".cm-fub-code-nowrap")].map((line) => line.textContent).filter((text) => /^ *(uno|due|tre)$/.test(text!));
+    expect(rows()).toEqual(["uno", "due", "    tre"]);
+    const wrap = () => document.querySelector<HTMLButtonElement>(".cm-fub-code-wrap")!;
+    expect(wrap().getAttribute("aria-pressed")).toBe("false");
+    wrap().click();
+    expect(wrap().getAttribute("aria-pressed")).toBe("true");
+    expect(rows()).toEqual(["due", "    tre"]);
+    expect(view.state.doc.toString()).toBe(doc);
+  });
+});
+
+describe("«A capo» segue il suo blocco", () => {
+  const two = "```rust\nuno\n```\n\n```js\ndue\n```\n";
+  const pressed = () => [...document.querySelectorAll(".cm-fub-code-wrap")].map((button) => button.getAttribute("aria-pressed"));
+
+  it("un blocco tolto non lascia il suo a quello che prende il posto", () => {
+    const view = mount(two, two.indexOf("uno"));
+    document.querySelector<HTMLButtonElement>(".cm-fub-code-wrap")!.click();
+    expect(pressed()).toEqual(["false", "true"]);
+    view.dispatch({ changes: { from: 0, to: two.indexOf("```js") } });
+    expect(pressed()).toEqual(["true"]);
+    expect(document.querySelectorAll(".cm-fub-code-nowrap")).toHaveLength(0);
+  });
+
+  it("scrivere prima del blocco o nella sua lingua non lo cambia", () => {
+    const view = mount(two, two.indexOf("uno"));
+    document.querySelector<HTMLButtonElement>(".cm-fub-code-wrap")!.click();
+    view.dispatch({ changes: { from: 0, insert: "Prima\n\n" } });
+    expect(pressed()).toEqual(["false", "true"]);
+    view.dispatch(setLanguage(view.state, codeFenceAt(view.state, view.state.doc.toString().indexOf("uno"))!, "python"));
+    expect(pressed()).toEqual(["false", "true"]);
   });
 });
 
@@ -219,5 +272,32 @@ describe("con le altre politiche", () => {
     mount(SOURCE, 0, "riga");
     expect(text()).toContain("```rust");
     expect(document.querySelector(".cm-fub-code-header")).toBeNull();
+  });
+});
+
+describe("l'elenco dei linguaggi mentre la nota cambia", () => {
+  const openList = (view: EditorView) => {
+    view.dom.querySelector<HTMLElement>(".cm-fub-code-lang")!.click();
+    const rows = [...document.querySelectorAll<HTMLElement>("[role=option]")];
+    return rows.find((row) => row.textContent?.includes("Python"))!;
+  };
+
+  it("scrive nel suo blocco anche se il testo prima è cresciuto", () => {
+    const view = mount(`${SOURCE}\n\n\`\`\`js\nb\n\`\`\``, SOURCE.indexOf("fn"));
+    const python = openList(view);
+    view.dispatch({ changes: { from: 0, insert: "Una riga arrivata da un altro riquadro\n\n" } });
+    python.click();
+    expect(view.state.doc.toString()).toContain("```python\nfn main() {}");
+    expect(view.state.doc.toString()).toContain("```js\nb");
+  });
+
+  it("in sola lettura non scrive", () => {
+    const lock = new Compartment();
+    const view = mount(SOURCE, SOURCE.indexOf("fn"));
+    view.dispatch({ effects: StateEffect.appendConfig.of(lock.of([])) });
+    const python = openList(view);
+    view.dispatch({ effects: lock.reconfigure(EditorState.readOnly.of(true)) });
+    python.click();
+    expect(view.state.doc.toString()).toBe(SOURCE);
   });
 });

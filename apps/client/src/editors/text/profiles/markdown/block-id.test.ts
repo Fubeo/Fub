@@ -57,6 +57,12 @@ describe("gli id di blocco, a pezzi", () => {
     walk();
   });
 
+  it("un `^id` in testa a un paragrafo che continua è testo, e si vede", () => {
+    expect(ranges(stateOf("Paragrafo\n\n^abc\nContinua"))).toEqual([]);
+    expect(ranges(stateOf("Paragrafo\n\n^abc\n# Titolo"))).toHaveLength(1);
+    expect(ranges(stateOf("Paragrafo\n\n^abc"))).toHaveLength(1);
+  });
+
   it("anche quando il parser si ferma a ogni passo, come su una macchina carica", () => {
     // Ogni lettura dell'orologio salta 25 ms: il budget di 20 ms di una
     // transazione finisce dopo un solo passo del parser, e l'albero resta a

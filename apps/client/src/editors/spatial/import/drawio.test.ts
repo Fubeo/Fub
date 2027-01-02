@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { TEXT_FAMILY } from "../tools/text";
 import type { Diagram, GroupNode, ImageNode, LineNode, Node, PathNode, ShapeNode, TextNode } from "./diagram";
 import { drawioInPng, NotDrawio, readDrawio } from "./drawio";
+import { pagesOf } from "./drawio/file";
 
 // I file delle prove, scritti come li scrive draw.io: un modello con la
 // radice, il livello di partenza e le celle.
@@ -99,6 +100,14 @@ describe("il file", () => {
     expect(diagram.layers).toHaveLength(1);
   });
 
+  it("le pagine compresse hanno un tetto in tutto, non una per una", async () => {
+    const bytes = new TextEncoder().encode(model(vertex("a", "", [0, 0, 40, 40], "Una")));
+    const page = `<diagram>${base64(await compressed(bytes, "deflate-raw"))}</diagram>`;
+    const file = `<mxfile>${page.repeat(3)}</mxfile>`;
+    expect(pagesOf(file, bytes.length * 3)).toHaveLength(3);
+    expect(() => pagesOf(file, bytes.length * 3 - 1)).toThrow(NotDrawio);
+  });
+
   it("legge un modello solo, senza tavole, e la carta bianca non è un colore", () => {
     const diagram = readDrawio(model(vertex("a", "", [0, 0, 10, 10]), ' background="#FFFFFF"'));
     expect(diagram.boards).toEqual([]);
@@ -114,6 +123,102 @@ describe("il file", () => {
       ["Sfondo", false, false, ["a"]],
       ["Note", true, true, ["b"]],
     ]);
+  });
+
+  it("legge le forme messe direttamente sotto la radice, senza livelli", () => {
+    const diagram = readDrawio(
+      `<mxGraphModel><root><mxCell id="0"/>${vertex("a", "", [0, 0, 10, 10], "", "0")}${vertex("b", "", [20, 0, 10, 10], "", "0")}</root></mxGraphModel>`,
+    );
+    expect(diagram.layers.map(({ name, nodes }) => [name, nodes.map((node) => node.key)])).toEqual([["", ["a", "b"]]]);
+  });
+
+  it("tiene l'ordine di disegno fra livelli e forme sotto la radice", () => {
+    const diagram = readDrawio(
+      `<mxGraphModel><root><mxCell id="0"/>${vertex("a", "", [0, 0, 10, 10], "", "0")}<mxCell id="1" value="Sfondo" parent="0"/>${vertex("b", "", [10, 0, 10, 10], "", "1")}${vertex("c", "", [20, 0, 10, 10], "", "0")}${vertex("d", "", [30, 0, 10, 10], "", "0")}</root></mxGraphModel>`,
+    );
+    expect(diagram.layers.map((layer) => layer.name)).toEqual(["", "Sfondo", ""]);
+    expect(diagram.layers.map((layer) => layer.nodes.map((node) => node.key))).toEqual([["a"], ["b"], ["c", "d"]]);
+  });
+
+  it("mette una forma senza genitore noto in un suo livello, non in uno nascosto", () => {
+    const diagram = readDrawio(
+      `<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0" visible="0"/>${vertex("a", "", [0, 0, 10, 10])}${vertex("z", "", [20, 0, 10, 10], "", "manca")}</root></mxGraphModel>`,
+    );
+    expect(diagram.layers.map(({ hidden, nodes }) => [hidden, nodes.map((node) => node.key)])).toEqual([
+      [true, ["a"]],
+      [false, ["z"]],
+    ]);
+  });
+
+  it("legge le celle che un file guasto mette dentro sé stesse", () => {
+    const own = readDrawio(`<mxGraphModel><root><mxCell id="1" parent="1"/>${vertex("a", "", [0, 0, 10, 10])}</root></mxGraphModel>`);
+    expect(top(own).map((node) => node.key)).toEqual(["a"]);
+    const ring = readDrawio(
+      model(`${vertex("a", "", [0, 0, 90, 90], "", "b")}${vertex("b", "placeholders=1;", [5, 5, 50, 50], "%manca%", "a")}${vertex("c", "", [1, 1, 10, 10], "", "b")}`),
+    );
+    for (const key of ["a", "b", "c"]) expect(find(ring, key), key).toBeDefined();
+  });
+
+  it("legge una volta sola i figli di due celle con lo stesso id", () => {
+    const diagram = readDrawio(model(`${vertex("a", "", [0, 0, 90, 90])}${vertex("a", "", [5, 5, 50, 50], "", "a")}${vertex("c", "", [1, 1, 10, 10], "", "a")}`));
+    expect(JSON.stringify(diagram.layers).split('"key":"c"')).toHaveLength(2);
+    // Le due celle ci sono tutte e due: a leggersi una volta sola sono i figli.
+    expect(JSON.stringify(diagram.layers).split('"key":"a"')).toHaveLength(3);
+    const twins = readDrawio(model(`${vertex("a", "", [0, 0, 90, 90])}${vertex("a", "", [100, 0, 90, 90])}${vertex("c", "", [1, 1, 10, 10], "", "a")}`));
+    expect(JSON.stringify(twins.layers).split('"key":"a"')).toHaveLength(3);
+    expect(JSON.stringify(twins.layers).split('"key":"c"')).toHaveLength(2);
+  });
+
+  it("tiene anche una pagina con le forme direttamente sotto la radice", () => {
+    const first = model(vertex("a", "", [0, 0, 40, 40], "Uno"));
+    const second = `<mxGraphModel><root><mxCell id="0"/>${vertex("b", "", [0, 0, 40, 40], "Due", "0")}</root></mxGraphModel>`;
+    const diagram = readDrawio(`<mxfile><diagram name="Prima" id="p1">${first}</diagram><diagram name="Seconda" id="p2">${second}</diagram></mxfile>`);
+    expect(diagram.boards.map((board) => board.name)).toEqual(["Prima", "Seconda"]);
+    expect(find(diagram, "0:a").type).toBe("shape");
+    expect(find(diagram, "1:b").type).toBe("shape");
+  });
+
+  it("unisce i livelli uguali di più pagine, e non quelli nascosti con quelli che si vedono", () => {
+    const page = (name: string, id: string, layers: string): string =>
+      `<diagram name="${name}" id="${name}"><mxGraphModel><root><mxCell id="0"/>${layers}${vertex(id, "", [0, 0, 40, 40], "", "2")}${vertex(`${id}2`, "", [50, 0, 40, 40], "", "1")}</root></mxGraphModel></diagram>`;
+    const layer = (id: string, name: string, visible = true): string => `<mxCell id="${id}" value="${name}" parent="0"${visible ? "" : ' visible="0"'}/>`;
+    const diagram = readDrawio(
+      `<mxfile>${page("Uno", "a", layer("1", "Base") + layer("2", "Note", false))}${page("Due", "b", layer("1", "Base") + layer("2", "Note"))}${page("Tre", "c", layer("2", "Note") + layer("1", "Base"))}</mxfile>`,
+    );
+    const found = diagram.layers.map(({ name, hidden, nodes }) => [name, hidden, nodes.map((node) => node.key)]);
+    expect(found).toEqual([
+      ["Base", false, ["0:a2", "1:b2"]],
+      ["Note", false, ["1:b", "2:c"]],
+      ["Base", false, ["2:c2"]],
+      ["Note", true, ["0:a"]],
+    ]);
+  });
+
+  it("dice quanti oggetti nascosti, o dentro un contenitore ripiegato, restano fuori", () => {
+    const hidden = vertex("x", "", [20, 0, 10, 10]).replace('vertex="1"', 'vertex="1" visible="0"');
+    const folded = vertex("s", "swimlane;", [0, 50, 90, 90], "Corsia").replace('vertex="1"', 'vertex="1" collapsed="1"');
+    const diagram = readDrawio(
+      model(`${vertex("a", "", [0, 0, 10, 10])}${hidden}${vertex("y", "", [1, 1, 5, 5], "", "x")}${folded}${vertex("d", "", [5, 30, 10, 10], "", "s")}`),
+    );
+    expect(diagram.notes).toEqual([{ kind: "hidden", count: 3, sample: "" }]);
+    expect(JSON.stringify(diagram.layers)).not.toContain('"key":"d"');
+  });
+
+  it("non aggiunge un livello vuoto per le forme nascoste sotto la radice", () => {
+    const hidden = vertex("x", "", [20, 0, 10, 10], "", "0").replace('vertex="1"', 'vertex="1" visible="0"');
+    const diagram = readDrawio(
+      `<mxGraphModel><root><mxCell id="0"/><mxCell id="1" value="Sfondo" parent="0"/>${vertex("a", "", [0, 0, 10, 10])}${hidden}</root></mxGraphModel>`,
+    );
+    expect(diagram.layers.map(({ name, nodes }) => [name, nodes.map((node) => node.key)])).toEqual([["Sfondo", ["a"]]]);
+  });
+
+  it("legge anche un arco messo direttamente sotto la radice", () => {
+    const line = `<mxCell id="e" style="edgeStyle=none;" edge="1" parent="0" source="a" target="b"><mxGeometry relative="1" as="geometry"/></mxCell>`;
+    const diagram = readDrawio(
+      `<mxGraphModel><root><mxCell id="0"/>${vertex("a", "", [0, 0, 40, 20], "", "0")}${vertex("b", "", [100, 0, 40, 20], "", "0")}${line}</root></mxGraphModel>`,
+    );
+    expect(diagram.layers.map(({ name, nodes }) => [name, nodes.map((node) => node.key)])).toEqual([["", ["a", "b", "e"]]]);
+    expect(find(diagram, "e")).toMatchObject({ type: "line", from: { node: "a" }, to: { node: "b" } });
   });
 
   it("legge il file dentro un SVG di draw.io, e toglie i caratteri che XML non ammette", () => {

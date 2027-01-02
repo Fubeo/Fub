@@ -32,6 +32,7 @@ impl Reader<'_> {
                 if let Some(link) = link {
                     c.link = Some(link);
                     c.link_tooltip = k.attr("w:tooltip").and_then(crate::bounded_link_tooltip).map(std::sync::Arc::from);
+                    c.link_frame = k.attr("w:tgtFrame").and_then(craft_wordmodel::props::LinkFrame::from_name);
                     // History on stays `None`: it is what the writer writes for a link with none.
                     c.link_history = match k.attr("w:history") {
                         Some(v) if crate::units::is_off_val(v) => Some(craft_wordmodel::props::LinkHistory::Off),
@@ -145,6 +146,7 @@ impl Reader<'_> {
         p.link = ctx.link.clone();
         p.link_tooltip = ctx.link_tooltip.clone();
         p.link_history = ctx.link_history;
+        p.link_frame = ctx.link_frame;
         p.ins = ctx.ins;
         p.del = ctx.del;
         p.fmt_change = self.rpr_change(rpr);
@@ -156,6 +158,7 @@ impl Reader<'_> {
             link: ctx.link.clone(),
             link_tooltip: ctx.link_tooltip.clone(),
             link_history: ctx.link_history,
+            link_frame: ctx.link_frame,
             ins: ctx.ins,
             del: ctx.del,
             ..Default::default()
@@ -377,6 +380,7 @@ impl Reader<'_> {
         let mut bp = base_props.unwrap_or_default();
         (bp.link, bp.link_tooltip, bp.link_history, bp.ins, bp.del) =
             (props.link.clone(), props.link_tooltip.clone(), props.link_history, props.ins, props.del);
+        bp.link_frame = props.link_frame;
         if base.is_empty() {
             return;
         }

@@ -9,10 +9,11 @@
 // `ui/dialogs.ts`: niente DOM proprio qui oltre a quelle.
 
 import type { SurfaceWorkspace, SurfaceWorkspaceAction, SurfaceWorkspaceChoice } from "../core/registry";
+import { confirm } from "../../platform/confirm";
 import { notify } from "../../ui/notify";
 import { pickFromList, promptText } from "../../ui/dialogs";
 import { t, type DrawKey } from "./strings";
-import { eliminaSpazio, nuovoIdSpazio, rinominaSpazio, salvaSpazio, stessoNome, type SpazioSalvato } from "./tools/saved-workspaces";
+import { eliminaSpazio, nuovoIdSpazio, rinominaSpazio, salvaSpazio, stessoNome, type EsitoSalvataggio, type SpazioSalvato } from "./tools/saved-workspaces";
 import { NOME_PRESET, spaziDisponibili, type SpaziDisponibili } from "./tools/workspace-choices";
 import type { WorkspaceChoice } from "./preferences";
 
@@ -26,7 +27,8 @@ export interface WorkspaceBandDeps {
   /// Scrive lo spazio scelto (`draw.workspace`).
   readonly choose: (space: string) => void;
   /// Scrive l'elenco degli spazi salvati, come le voci vanno lette.
-  readonly writeSaved: (raw: readonly string[]) => void;
+  /// Falso se la scrittura non riesce, e allora l'ha già detto.
+  readonly writeSaved: (raw: readonly string[]) => Promise<boolean>;
   /// La colonna, la scheda e la sezione dell'editor aperto, per salvarle.
   readonly snapshot: () => Omit<SpazioSalvato, "id" | "nome">;
   /// Riporta lo spazio in uso ai suoi dati di serie (il preset o Completo).
@@ -47,6 +49,33 @@ function nomiPreset(): string[] {
   return chiavi.map((chiave) => t(chiave));
 }
 
+/// Dice se il nome si può usare per uno spazio salvato: rifiuta un nome vuoto o
+/// uguale a uno di serie, mostrando il suo avviso.
+function nomeUsabile(nome: string): boolean {
+  const pulito = nome.trim();
+  if (pulito === "") {
+    notify(t("draw.workspace.save.empty"), "guasto");
+    return false;
+  }
+  if (nomiPreset().some((preset) => stessoNome(preset, pulito))) {
+    notify(t("draw.workspace.save.preset", { name: pulito }), "guasto");
+    return false;
+  }
+  return true;
+}
+
+/// Il messaggio per un esito che non ha cambiato l'elenco degli spazi salvati.
+function messaggioEsito(esito: EsitoSalvataggio): string {
+  switch (esito) {
+    case "nome-vuoto":
+      return t("draw.workspace.save.empty");
+    case "nome-occupato":
+      return t("draw.workspace.save.taken");
+    case "non-trovato":
+      return t("draw.workspace.manage.gone");
+  }
+}
+
 /// Lo spazio della banda: ciò che è in uso, l'elenco e le azioni.
 export function createWorkspaceBand(deps: WorkspaceBandDeps): SurfaceWorkspace {
   const leggi = (): SpaziDisponibili =>
@@ -60,23 +89,24 @@ export function createWorkspaceBand(deps: WorkspaceBandDeps): SurfaceWorkspace {
     });
     if (nome === null) return;
     const pulito = nome.trim();
-    if (pulito === "") {
-      notify(t("draw.workspace.save.empty"), "guasto");
-      return;
-    }
-    if (nomiPreset().some((preset) => stessoNome(preset, pulito))) {
-      notify(t("draw.workspace.save.preset", { name: pulito }), "guasto");
-      return;
+    if (!nomeUsabile(pulito)) return;
+    const occupato = leggi().salvati.find((spazio) => stessoNome(spazio.nome, pulito));
+    if (occupato !== undefined) {
+      const sostituisce = await confirm(t("draw.workspace.save.replace", { name: occupato.nome }), {
+        title: t("draw.workspace.save.title"),
+        okLabel: t("draw.workspace.save.replace.ok"),
+      });
+      if (!sostituisce) return;
     }
     const stato = deps.read();
     const esistente = leggi().salvati.find((spazio) => stessoNome(spazio.nome, pulito));
     const id = esistente?.id ?? nuovoIdSpazio(stato.savedRaw);
     const esito = salvaSpazio(stato.savedRaw, { id, nome: pulito, ...deps.snapshot() });
     if (typeof esito === "string") {
-      notify(t("draw.workspace.save.taken"), "guasto");
+      notify(messaggioEsito(esito), "guasto");
       return;
     }
-    deps.writeSaved(esito);
+    if (!(await deps.writeSaved(esito))) return;
     deps.choose(id);
     notify(t("draw.workspace.saved", { name: pulito }));
   };
@@ -84,7 +114,6 @@ export function createWorkspaceBand(deps: WorkspaceBandDeps): SurfaceWorkspace {
   /// «Gestisci»: si sceglie uno spazio salvato, poi lo si rinomina o lo si
   /// elimina. Le voci che non si capiscono restano nell'elenco come sono.
   const gestisci = async (): Promise<void> => {
-    const stato = deps.read();
     const salvati = leggi().salvati;
     if (salvati.length === 0) {
       notify(t("draw.workspace.manage.none"));
@@ -115,23 +144,27 @@ export function createWorkspaceBand(deps: WorkspaceBandDeps): SurfaceWorkspace {
         okLabel: t("draw.workspace.manage.rename"),
       });
       if (nuovo === null) return;
-      const esito = rinominaSpazio(stato.savedRaw, id, nuovo);
+      const pulito = nuovo.trim();
+      if (!nomeUsabile(pulito)) return;
+      const stato = deps.read();
+      const esito = rinominaSpazio(stato.savedRaw, id, pulito);
       if (typeof esito === "string") {
-        notify(esito === "nome-occupato" ? t("draw.workspace.save.taken") : t("draw.workspace.manage.failed", { reason: esito }), "guasto");
+        notify(messaggioEsito(esito), "guasto");
         return;
       }
-      deps.writeSaved(esito);
+      if (!(await deps.writeSaved(esito))) return;
       notify(t("draw.workspace.manage.rename.done"));
       return;
     }
+    const stato = deps.read();
     const esito = eliminaSpazio(stato.savedRaw, id);
     if (typeof esito === "string") {
-      notify(t("draw.workspace.manage.failed", { reason: esito }), "guasto");
+      notify(messaggioEsito(esito), "guasto");
       return;
     }
-    deps.writeSaved(esito);
+    if (!(await deps.writeSaved(esito))) return;
     // Lo spazio in uso, se è questo, torna al Completo di serie.
-    if (stato.space === id) deps.choose("full");
+    if (deps.read().space === id) deps.choose("full");
     notify(t("draw.workspace.manage.delete.done"));
   };
 

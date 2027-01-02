@@ -125,6 +125,7 @@ export type Feature =
   | "colors"
   | "tips"
   | "selection"
+  | "flags"
   | "arrange"
   | "layers"
   | "grid"
@@ -153,6 +154,9 @@ const COMMANDS: readonly FeatureSpec[] = [
   // comandi che le cambiano.
   { id: "tips", label: "draw.feature.tips" },
   { id: "selection", label: "draw.feature.selection" },
+  // Bloccare e nascondere, con le vie per tornare indietro: nel Semplice la
+  // barretta ha «Blocca», come nel simulatore.
+  { id: "flags", label: "draw.feature.flags", simple: true },
   { id: "arrange", label: "draw.feature.arrange" },
   { id: "layers", label: "draw.feature.layers" },
   // Nel Semplice la griglia si accende da Viste della banda e con «#», come nel
@@ -205,11 +209,6 @@ export const SPAZI_COMPLETO: readonly string[] = [
   "tipografia",
   "web",
 ];
-
-/// Vero se `value` è il nome di uno spazio di lavoro.
-export function isWorkspace(value: unknown): value is Workspace {
-  return typeof value === "string" && (WORKSPACES as readonly string[]).includes(value);
-}
 
 /// Le parti che l'editor offre nello spazio `workspace` del profilo
 /// `profile`. Le annotazioni di un PDF hanno solo i loro strumenti.
@@ -276,8 +275,4 @@ export function toolKeyText(binding: string): string {
 export function toolKeys(spec: ToolSpec): string {
   return [spec.shortcut, ...(spec.aliases ?? [])].filter(Boolean).join(" ");
 }
-
-/// Una riga dell'elenco dei tasti: i tasti, nella forma delle scorciatoie
-/// della shell, e che cosa fanno.
-export type KeyRow = readonly [keys: string, label: DrawKey];
 

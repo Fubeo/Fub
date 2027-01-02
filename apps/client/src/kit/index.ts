@@ -32,7 +32,7 @@ export { colorWell } from "./color/well";
 export type { ColorWell, ColorWellOptions } from "./color/well";
 export { createColorPicker } from "./color/picker";
 export type { ColorChoice, ColorPicker, ColorPickerOptions, ColorPickerText } from "./color/picker";
-export { contrastRatio, formatColor, parseColor, parseHex, toHexText } from "./color/model";
+export { formatColor, parseColor, parseHex, toHexText } from "./color/model";
 export type { ColorFormat, Rgba } from "./color/model";
 
 export { createFontPicker, fontButton, FONT_SOURCES } from "./font-picker";

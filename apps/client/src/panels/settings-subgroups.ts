@@ -44,16 +44,6 @@ export function openSubgroup(body: HTMLElement, sectionId: string, subgroup: str
   body.append(heading);
 }
 
-/// Il nodo prima del quale finisce il sottogruppo di `item`: il titolo
-/// seguente, o nessuno se è l'ultimo. Un blocco che appartiene a un
-/// sottogruppo (il catalogo dei temi sotto «Tema e colori») va lì, non in coda
-/// alla sezione.
-export function subgroupEnd(item: Element): Element | null {
-  let next = item.nextElementSibling;
-  while (next !== null && !next.classList.contains(TITLE_CLASS)) next = next.nextElementSibling;
-  return next;
-}
-
 /// Nasconde i titoli rimasti senza righe da mostrare. Come per le sezioni,
 /// contano le righe che la ricerca sa leggere (`[data-search]`): un titolo
 /// senza nessuna, sopra soli blocchi, resta.

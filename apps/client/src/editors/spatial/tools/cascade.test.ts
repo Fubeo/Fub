@@ -175,6 +175,27 @@ describe("valori che dipendono da altro", () => {
     expect(c.value(rect, "fill")).toMatchObject({ text: "red", attr: true });
   });
 
+  it("in un cerchio di variabili non vale nessuna, da qualunque parte si cominci", () => {
+    const css = "rect { --a: var(--b, red); --b: var(--a, blue); fill: var(--a, teal); stroke: var(--b, teal) }";
+    // Due cerchi con `--a` in comune: ci stanno tutte e tre.
+    const twice = "rect { --a: var(--x, red) var(--b, red); --b: var(--x, blue); --x: var(--a, lime); --out: var(--b, teal) }";
+    const order = (sheet: string, asked: readonly string[]): string[] => {
+      const rect = el("rect", { id: "r" });
+      const c = cascade(sheet, el("svg", {}, [rect]));
+      const keys = new Map(asked.map((p) => [p, c.value(rect, p).key]));
+      return [...asked].sort().map((p) => `${p}=${keys.get(p)}`);
+    };
+    expect(order(css, ["fill", "stroke"])).toEqual(["fill=#008080", "stroke=#008080"]);
+    expect(order(css, ["stroke", "fill"])).toEqual(["fill=#008080", "stroke=#008080"]);
+    const missing = ["--a=\u0000missing", "--b=\u0000missing", "--out= teal".replace(" ", ""), "--x=\u0000missing"];
+    for (const asked of [["--a", "--b", "--x", "--out"], ["--b", "--x", "--a", "--out"], ["--x", "--out", "--b", "--a"], ["--out", "--a", "--x", "--b"]]) {
+      expect(order(twice, asked), asked.join(" ")).toEqual(missing);
+    }
+    // Chi usa il cerchio da fuori prende la sua alternativa, e resta valido.
+    const rect = el("rect", { id: "r" });
+    expect(cascade("rect { --a: var(--a, red); --c: var(--a, navy) }", el("svg", {}, [rect])).value(rect, "--c").key).toBe("navy");
+  });
+
   it("font si scioglie in tutte le sue proprietà, anche quelle che non nomina", () => {
     const text = el("text", { id: "t" });
     const g = el("g", { id: "g", "font-variant": "small-caps" }, [text]);
@@ -197,6 +218,11 @@ describe("valori che dipendono da altro", () => {
     expect(normal("1.0px")).toBe("1");
     expect(normal("url( 'a.svg#x' )")).toBe("url(a.svg#x)");
     expect(normal("Arial ,  'Fira Sans'")).toBe('arial,"Fira Sans"');
+  });
+
+  it("un colore con l'opacità scritta male resta com'è scritto", () => {
+    expect(normal("rgba(1, 2, 3, 0.5)")).toBe("#01020380");
+    for (const alpha of ["1.2.3", ".", "1.2.3%"]) expect(normal(`rgba(1, 2, 3, ${alpha})`)).toBe(`rgba(1,2,3,${alpha})`);
   });
 });
 
@@ -272,6 +298,8 @@ describe("trasformazioni e opacità accumulate", () => {
     expect(cssOrigin("right top", false)).toBeNull();
     expect(cssTransform("translate(10%)")).toBeNull();
     expect(cssTransform("none")).toEqual([1, 0, 0, 1, 0, 0]);
+    expect(cssTransform("scale(2 .5)")).toEqual([2, 0, 0, 0.5, 0, 0]);
+    for (const scale of ["scale(50%)", "scale(Infinity)", "scale(0x10)", "scaleX(1e999x)"]) expect(cssTransform(scale), scale).toBeNull();
   });
 
   it("un'opacità che dipende da una condizione resta un simbolo", () => {
@@ -297,6 +325,21 @@ describe("dove una proprietà si vede", () => {
     expect(renders(g, "opacity")).toBe(true);
     expect(renders(title, "opacity")).toBe(false);
     expect(renders(el("use"), "fill")).toBe(true);
+    const [cut, inner] = [el("path"), el("svg")];
+    el("svg", {}, [el("clipPath", {}, [cut]), inner, el("path")]);
+    expect(renders(cut, "clip-rule")).toBe(true);
+    expect(renders(rect, "clip-rule")).toBe(false);
+    for (const boxed of [inner, el("image"), el("symbol"), el("marker"), el("pattern")]) expect(renders(boxed, "overflow"), boxed.local).toBe(true);
+    expect(renders(g, "overflow")).toBe(false);
+  });
+
+  it("senza una dichiarazione un riquadro dentro il disegno taglia, la radice no", () => {
+    const inner = el("svg", { id: "i" });
+    const root = el("svg", { id: "s" }, [inner]);
+    expect(key("", root, inner, "overflow")).toBe("hidden");
+    expect(key("", root, root, "overflow")).toBe("visible");
+    expect(key("#i { overflow: revert }", root, inner, "overflow")).toBe("hidden");
+    expect(key("#i { overflow: initial }", root, inner, "overflow")).toBe("visible");
     expect(renders({ ...el("div"), uri: "http://www.w3.org/1999/xhtml" }, "fill")).toBe(true);
   });
 });

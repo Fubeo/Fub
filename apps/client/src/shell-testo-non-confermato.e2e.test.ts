@@ -107,7 +107,7 @@ async function halfTitle(): Promise<HTMLInputElement> {
   return field;
 }
 
-const KEPT = "La scheda resta aperta: Risposta: il testo non è ancora inviato. Invialo, oppure premi Esc nel campo per lasciarlo.";
+const KEPT = "La scheda resta com'è: Risposta: il testo non è ancora inviato. Invialo, oppure premi Esc nel campo per lasciarlo.";
 
 describe("la scheda che si vede tiene del testo non confermato", () => {
   const gestures: readonly (readonly [string, () => unknown])[] = [
@@ -407,7 +407,7 @@ describe("il titolo a metà, che perdendo il fuoco lascia il nome di prima", () 
     expect(field.isConnected).toBe(true);
     expect(field.value).toBe("Riunione di mar");
     expect(document.activeElement).toBe(field);
-    expect((await said())[0]).toContain("La scheda resta aperta: ");
+    expect((await said())[0]).toContain("La scheda resta com'è: ");
   });
 
   it("Ctrl+W su una nota che non si apre, che ha solo la testata, lo tiene", async () => {
@@ -432,7 +432,7 @@ describe("il titolo a metà, che perdendo il fuoco lascia il nome di prima", () 
     await settle();
     expect(document.activeElement).toBe(field);
     expect(field.value).toBe("Riunione di mar");
-    expect((await said())[0]).toContain("La scheda resta aperta: ");
+    expect((await said())[0]).toContain("La scheda resta com'è: ");
     field.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
     press(row("Benvenuto"));
     await settle();
@@ -458,7 +458,7 @@ describe("la shell che porta altrove il fuoco o la scheda", () => {
     expect(field.isConnected).toBe(true);
     expect(field.value).toBe("Riunione di mar");
     expect(document.activeElement).toBe(field);
-    expect((await said())[0]).toContain("La scheda resta aperta: ");
+    expect((await said())[0]).toContain("La scheda resta com'è: ");
   };
 
   it("una nota nuova non nasce, anche chiesta due volte", async () => {
@@ -468,6 +468,21 @@ describe("la shell che porta altrove il fuoco o la scheda", () => {
     await titleStays(field);
     await run("shell.note.new");
     await titleStays(field);
+    expect(notes()).toEqual(before);
+  });
+
+  it("un disegno nuovo e una nota del giorno, chiesti da tastiera, non nascono", async () => {
+    const field = await heldTitle();
+    const before = notes();
+    const { startCommand } = await import("./ui/palette");
+    const { paletteHost } = await import("./state/palette-host");
+    for (const id of ["drawing.create", "note.daily"]) {
+      const spec = { id, title: id, description: "", keybinding: null, params: [], scope: { writes: true, reach: "document", reversible: true }, surfaces: [] } as const;
+      startCommand({ id, title: id, description: "", category: "", keys: null, source: "", spec } as never, paletteHost);
+      await titleStays(field);
+    }
+    expect(document.getElementById("command-palette")).toBeNull();
+    expect(document.querySelector(".draw-new")).toBeNull();
     expect(notes()).toEqual(before);
   });
 
@@ -682,7 +697,7 @@ describe("un campo che scrive da sé", () => {
     await settle();
     expect(names()).toEqual(["Benvenuto", "Riunione"]);
     expect(document.activeElement).toBe(field);
-    expect((await said())[0]).toContain("La scheda resta aperta: Titolo: il file è di sola lettura.");
+    expect((await said())[0]).toContain("La scheda resta com'è: Titolo: il file è di sola lettura.");
   });
 });
 

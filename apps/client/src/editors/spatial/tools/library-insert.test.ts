@@ -12,7 +12,7 @@ import { drawStrings } from "../strings";
 import type { Elem } from "../scene/serialize";
 import { NewIds } from "./edit";
 import { labelable, textBox } from "./label-hosts";
-import { libraryElem, PAPER_COLOR, PAPER_WIDTH, forPreview } from "./library-insert";
+import { libraryElem, PAPER_COLOR, PAPER_WIDTH } from "./library-insert";
 import { LIBRARY, libraryShape, type LibraryShape } from "./shape-library";
 import { arrowPath } from "./shapes";
 import { TEXT_FAMILY } from "./text";
@@ -330,27 +330,6 @@ describe("libraryElem", () => {
   });
 });
 
-describe("forPreview", () => {
-  it("toglie i `<title>` e gli id a ogni profondità e lascia il resto com'è", () => {
-    const shape = libraryShape("school-number-line")!;
-    const elem = libraryElem(shape, boxOf(...shape.size), STYLE, "Retta", new NewIds(() => false));
-    expect(walk(elem).some((each) => each.tag === "title")).toBe(true);
-    const plain = forPreview(elem);
-    expect(walk(plain).some((each) => each.tag === "title")).toBe(false);
-    expect(walk(plain).some((each) => each.attrs.id !== undefined)).toBe(false);
-    expect(walk(plain).length).toBe(walk(elem).length - 1);
-    // Il resto è uguale, riga per riga.
-    const kept = walk(elem).filter((each) => each.tag !== "title");
-    walk(plain).forEach((each, i) => {
-      const { id: _id, ...attrs } = kept[i]!.attrs;
-      expect(each.attrs).toEqual(attrs);
-      expect(each.tag).toBe(kept[i]!.tag);
-      expect(each.text).toBe(kept[i]!.text);
-    });
-    const rect = libraryElem(libraryShape("basic-rectangle")!, boxOf(10, 10), STYLE, "", new NewIds(() => false));
-    expect(forPreview(rect).attrs).toEqual({ x: "37.5", y: "-12.25", width: "10", height: "10", fill: "none", stroke: "#0072b2", "stroke-width": "3" });
-  });
-});
 describe("le etichette nelle forme delle raccolte", () => {
   it("ogni forma chiusa ne riceve una, in un riquadro del testo dentro di lei; quelle della scuola no", () => {
     for (const shape of LIBRARY) {

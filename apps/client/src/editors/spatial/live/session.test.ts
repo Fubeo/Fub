@@ -19,6 +19,8 @@ const box = vi.hoisted(() => ({
   host: null as FakeHost | null,
   confirm: null as unknown as Mock,
   notify: null as unknown as Mock,
+  /// Quante volte la sessione ha chiuso ogni pannello, nell'ordine di apertura.
+  closes: [] as number[],
 }));
 
 vi.mock("../../../host/ipc", () => ({
@@ -31,11 +33,23 @@ vi.mock("../../../host/ipc", () => ({
   ),
 }));
 vi.mock("../../../platform/confirm", () => ({ confirm: (...args: unknown[]) => box.confirm(...args) }));
+vi.mock("./panel", async (original) => {
+  const real = await original<typeof import("./panel")>();
+  return {
+    ...real,
+    openLivePanel: (...args: Parameters<typeof real.openLivePanel>) => {
+      const panel = real.openLivePanel(...args);
+      const nth = box.closes.push(0) - 1;
+      return { ...panel, close: () => { box.closes[nth]! += 1; panel.close(); } };
+    },
+  };
+});
 vi.mock("../../../ui/notify", () => ({ notify: (...args: unknown[]) => box.notify(...args) }));
 
 const { createFakeHost } = await import("../../../host/fake");
 const { setReducedMotionPreference } = await import("../../../theme/reduced-motion");
 const { documentSessions } = await import("../../../state/document-session");
+const { reserveLend, unlend } = await import("../../../state/lend");
 const { startLive } = await import("./session");
 const registry = await import("./registry");
 
@@ -151,6 +165,33 @@ describe("i commit del tablet", () => {
       { t: "nack", c: "2", reason: "invalid-elem", index: 0 },
       { t: "nack", c: "3", reason: "missing-parent", index: 0 },
     ]);
+  });
+
+  it("col disegno in prestito a un'altra app non entrano, e chi disegna sa perché", async () => {
+    await begin();
+    emit(JOIN);
+    const reservation = reserveLend(DOC, () => true);
+    try {
+      commit("1", [stroke("o5e6f7a8b")]);
+      expect(text()).toBe(HOUSE);
+      reservation.commit("VectorCraft");
+      commit("2", [stroke("o5e6f7a8b")]);
+      expect(text()).toBe(HOUSE);
+      expect(documentSessions.isDirty(DOC)).toBe(false);
+      await settle();
+      expect(sent()).toMatchObject([
+        { t: "nack", c: "1", reason: "read-only" },
+        { t: "nack", c: "2", reason: "read-only", detail: "Aperto in VectorCraft. Fub non lo modifica finché non lo riprendi." },
+      ]);
+    } finally {
+      reservation.cancel();
+      unlend(DOC);
+    }
+    // Ripreso il disegno, lo stesso tratto entra.
+    commit("3", [stroke("o5e6f7a8b")]);
+    await settle();
+    expect(sent().pop()).toMatchObject({ t: "ack", c: "3", duplicate: false });
+    expect(text()).toContain("o5e6f7a8b");
   });
 
   it("un duplicato o un commit vuoto rispondono al seq di adesso", async () => {
@@ -308,6 +349,28 @@ describe("il pannello e l'indicatore", () => {
     expect(document.querySelector(".modale")).toBeNull();
     registry.liveFor(DOC)!.show();
     expect(document.querySelector(".modale")!.textContent).toContain("Tablet di Ada");
+  });
+
+  it("il pannello aperto si chiude con la sessione", async () => {
+    await begin();
+    expect(document.querySelector(".modale")).not.toBeNull();
+    await registry.liveFor(DOC)!.stop();
+    await settle();
+    expect(document.querySelector(".modale")).toBeNull();
+  });
+
+  it("un pannello già chiuso non resta alla sessione: alla fine chiude solo quello aperto", async () => {
+    box.closes = [];
+    await begin();
+    const close = (): void => document.querySelector<HTMLButtonElement>(".modale .palette-actions button:last-child")!.click();
+    close();
+    registry.liveFor(DOC)!.show();
+    close();
+    registry.liveFor(DOC)!.show();
+    await registry.liveFor(DOC)!.stop();
+    await settle();
+    expect(document.querySelector(".modale")).toBeNull();
+    expect(box.closes).toEqual([0, 0, 1]);
   });
 
   it("l'indicatore sta su ogni foglio, apre il pannello e accende «Segui il tablet»", async () => {

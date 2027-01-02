@@ -1,0 +1,824 @@
+diff --git a/crates/calc/src/tests.rs b/crates/calc/src/tests.rs
+index 7fb2a3458..d3653d23b 100644
+--- a/crates/calc/src/tests.rs
++++ b/crates/calc/src/tests.rs
+@@ -449,6 +449,8 @@ fn arrays_do_not_spill_in_tables() {
+         filter: vec![],
+         table_type: None,
+         connection_id: None,
++        formats: Default::default(),
++        description: Default::default(),
+     });
+     t.set("C4", "=SEQUENCE(2)");
+     t.set("E1", "=SEQUENCE(4)");
+@@ -1010,6 +1012,7 @@ fn subtotal_skips_filtered_rows() {
+             formula: None,
+             unique_name: None,
+             xml: None,
++            formats: Default::default(),
+         }],
+         style: String::new(),
+         banded_rows: false,
+@@ -1020,6 +1023,8 @@ fn subtotal_skips_filtered_rows() {
+         filter: crit(),
+         table_type: None,
+         connection_id: None,
++        formats: Default::default(),
++        description: Default::default(),
+     });
+     sh.autofilter = Some(AutoFilter { range: gridcraft_core::RangeRef::parse("C1:C7").unwrap(), criteria: crit() });
+     // Rows 3 and 5 are filtered out; row 9 (outside both filters) is hidden by hand.
+diff --git a/crates/engine/src/cmd/extra.rs b/crates/engine/src/cmd/extra.rs
+index 8b28ba6c6..5f5f05cf0 100644
+--- a/crates/engine/src/cmd/extra.rs
++++ b/crates/engine/src/cmd/extra.rs
+@@ -869,6 +869,7 @@ fn table_resize(s: &mut Session, p: &Json) -> Result<Json> {
+                 formula: None,
+                 unique_name: None,
+                 xml: None,
++                formats: Default::default(),
+             }));
+         }
+         t.columns = cols;
+diff --git a/crates/engine/src/cmd/forecast.rs b/crates/engine/src/cmd/forecast.rs
+index a174d0972..29a909e85 100644
+--- a/crates/engine/src/cmd/forecast.rs
++++ b/crates/engine/src/cmd/forecast.rs
+@@ -388,7 +388,15 @@ fn forecast_sheet(s: &mut Session, p: &Json) -> Result<Json> {
+             totals_row: false,
+             columns: headers
+                 .iter()
+-                .map(|h| TableColumn { name: h.clone(), totals: TotalsFn::None, totals_label: None, formula: None, unique_name: None, xml: None })
++                .map(|h| TableColumn {
++                    name: h.clone(),
++                    totals: TotalsFn::None,
++                    totals_label: None,
++                    formula: None,
++                    unique_name: None,
++                    xml: None,
++                    formats: Default::default(),
++                })
+                 .collect(),
+             style: "TableStyleMedium2".into(),
+             banded_rows: true,
+@@ -399,6 +407,8 @@ fn forecast_sheet(s: &mut Session, p: &Json) -> Result<Json> {
+             filter: vec![],
+             table_type: None,
+             connection_id: None,
++            formats: Default::default(),
++            description: Default::default(),
+         });
+         let q = gridcraft_formula::quote_sheet(&sheet_name);
+         let col_ref = |c: u32| format!("{q}!${0}$2:${0}${end_row}", col_letters(c));
+diff --git a/crates/engine/src/cmd/insert.rs b/crates/engine/src/cmd/insert.rs
+index c582d404b..dd17a56ba 100644
+--- a/crates/engine/src/cmd/insert.rs
++++ b/crates/engine/src/cmd/insert.rs
+@@ -334,7 +334,15 @@ fn insert_table(s: &mut Session, p: &Json) -> Result<Json> {
+             totals_row: false,
+             columns: names
+                 .into_iter()
+-                .map(|n| TableColumn { name: n, totals: TotalsFn::None, totals_label: None, formula: None, unique_name: None, xml: None })
++                .map(|n| TableColumn {
++                    name: n,
++                    totals: TotalsFn::None,
++                    totals_label: None,
++                    formula: None,
++                    unique_name: None,
++                    xml: None,
++                    formats: Default::default(),
++                })
+                 .collect(),
+             style,
+             banded_rows: true,
+@@ -345,6 +353,8 @@ fn insert_table(s: &mut Session, p: &Json) -> Result<Json> {
+             filter: vec![],
+             table_type: None,
+             connection_id: None,
++            formats: Default::default(),
++            description: Default::default(),
+         });
+         cx.structural = true;
+         Ok(json!({"table": name, "range": r.a1()}))
+diff --git a/crates/engine/src/cmd/sheet.rs b/crates/engine/src/cmd/sheet.rs
+index 555c2fb79..7d048e6d2 100644
+--- a/crates/engine/src/cmd/sheet.rs
++++ b/crates/engine/src/cmd/sheet.rs
+@@ -456,6 +456,15 @@ fn move_columns(s: &mut Session, p: &Json) -> Result<Json> {
+             for (offset, info) in moved_lines {
+                 sh.cols.insert(destination + offset, info);
+             }
++            // A table column keeps its totals, formula, mapping and formats where it goes.
++            for t in sh.tables.iter_mut() {
++                for offset in 0..count {
++                    let index = |col: u32| col.checked_sub(t.range.start.col).map(|i| i as usize).filter(|i| *i < t.columns.len());
++                    if let (Some(from), Some(to)) = (index(moved_from + offset), index(destination + offset)) {
++                        t.columns.swap(from, to);
++                    }
++                }
++            }
+         }
+         for cell in touched {
+             cx.touch(sheet, cell);
+@@ -1076,6 +1085,7 @@ fn shift_table_columns(t: &mut gridcraft_model::Table, at: u32, count: u32, inse
+                     formula: None,
+                     unique_name: None,
+                     xml: None,
++                    formats: Default::default(),
+                 };
+                 t.columns.insert((idx + k).min(t.columns.len()), col);
+             }
+diff --git a/crates/engine/src/tests.rs b/crates/engine/src/tests.rs
+index 529ef0308..1b6a14e30 100644
+--- a/crates/engine/src/tests.rs
++++ b/crates/engine/src/tests.rs
+@@ -810,6 +810,33 @@ fn move_columns_can_reorder_left_and_ignores_drops_inside_the_selection() {
+     assert_eq!(s.doc().unwrap().undo.len(), undo);
+ }
+ 
++#[test]
++fn moved_table_columns_keep_what_the_table_knows_of_them() {
++    let mut s = s();
++    s.execute("range.setValues", json!({"range": "B1", "values": [["a", "b", "c"], [1, 2, 3]]})).unwrap();
++    s.execute("insert.table", json!({"range": "B1:D2", "hasHeaders": true})).unwrap();
++    let wb = std::sync::Arc::make_mut(&mut s.doc_mut().unwrap().wb);
++    let at = wb.sheets.iter().position(|sh| !sh.tables.is_empty()).unwrap();
++    for (i, col) in std::sync::Arc::make_mut(&mut wb.sheets[at]).tables[0].columns.iter_mut().enumerate() {
++        col.unique_name = Some(format!("u{i}"));
++        col.formats.data_style = Some(format!("f{i}"));
++    }
++    let columns = |s: &Session| {
++        let t = &s.doc().unwrap().wb.active().unwrap().tables[0];
++        t.columns.iter().map(|c| (c.unique_name.clone().unwrap_or_default(), c.formats.data_style.clone().unwrap_or_default())).collect::<Vec<_>>()
++    };
++    let named = |ids: &[u32]| ids.iter().map(|i| (format!("u{i}"), format!("f{i}"))).collect::<Vec<_>>();
++    // To the right, back to the left, then two at once.
++    s.execute("sheet.moveColumns", json!({"cols": "B:B", "before": 3})).unwrap();
++    assert_eq!(columns(&s)[1], named(&[0])[0]);
++    s.execute("edit.undo", json!({})).unwrap();
++    assert_eq!(columns(&s), named(&[0, 1, 2]));
++    s.execute("sheet.moveColumns", json!({"cols": "D:D", "before": 2})).unwrap();
++    assert_eq!(columns(&s), named(&[0, 2, 1]));
++    s.execute("sheet.moveColumns", json!({"cols": "C:D", "before": 1})).unwrap();
++    assert_eq!(columns(&s).len(), s.doc().unwrap().wb.active().unwrap().tables[0].range.width() as usize);
++}
++
+ #[test]
+ fn insert_copied_cells_inserts_rows_columns_and_blocks() {
+     // Issue #21: Insert Copied Cells.
+diff --git a/crates/model/src/features.rs b/crates/model/src/features.rs
+index aa250b9b0..535656e7c 100644
+--- a/crates/model/src/features.rs
++++ b/crates/model/src/features.rs
+@@ -55,6 +55,36 @@ pub struct TableColumn {
+     /// deleted; inserted columns are unmapped.
+     #[serde(default)]
+     pub xml: Option<XmlColumnPr>,
++    /// The formats Excel gives the column's cells when it adds rows. They move with the column;
++    /// inserted columns have none. The border slots belong to the table, and stay empty here.
++    #[serde(default)]
++    pub formats: TableFormats,
++}
++
++/// The formats a table, or one of its columns, keeps for its parts: Excel applies them to the
++/// cells it adds, they don't change how the present ones look.
++#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
++#[serde(default)]
++pub struct TableFormats {
++    pub header: Option<Box<Style>>,
++    pub data: Option<Box<Style>>,
++    pub totals: Option<Box<Style>>,
++    pub header_border: Option<Box<Style>>,
++    pub table_border: Option<Box<Style>>,
++    pub totals_border: Option<Box<Style>>,
++    /// Names of cell styles for the same parts.
++    pub header_style: Option<String>,
++    pub data_style: Option<String>,
++    pub totals_style: Option<String>,
++}
++
++/// What a table says of itself: the comment of the name manager and the alternative text.
++#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
++#[serde(default)]
++pub struct TableDescription {
++    pub comment: Option<String>,
++    pub alt_text: Option<String>,
++    pub alt_summary: Option<String>,
+ }
+ 
+ /// A table column's binding to an XML map (`<xmlColumnPr>`).
+@@ -93,6 +123,10 @@ pub struct Table {
+     /// The connection (`xl/connections.xml`) an XML table is bound through.
+     #[serde(default)]
+     pub connection_id: Option<u32>,
++    #[serde(default)]
++    pub formats: TableFormats,
++    #[serde(default)]
++    pub description: TableDescription,
+ }
+ 
+ impl Table {
+diff --git a/crates/xlsx/src/sheet_read.rs b/crates/xlsx/src/sheet_read.rs
+index 9155beef0..1abc3541e 100644
+--- a/crates/xlsx/src/sheet_read.rs
++++ b/crates/xlsx/src/sheet_read.rs
+@@ -9,8 +9,8 @@ use gridcraft_core::{CellError, CellRef, DateSystem, MAX_COLS, MAX_ROWS, RangeRe
+ use gridcraft_formula::Expr;
+ use gridcraft_model::{
+     AutoFilter, Cell, CfOperator, CfRule, CfValueKind, Comment, CondFormat, EditRange, ErrorStyle, FilterCriterion, Formula, Hyperlink, LineInfo,
+-    NoteBox, NoteCorner, Orientation, PasswordHash, Sheet, SheetProtection, Sparkline, SparklineKind, Table, TableColumn, TotalsFn, Validation,
+-    ValidationKind, XmlColumnPr,
++    NoteBox, NoteCorner, Orientation, PasswordHash, Sheet, SheetProtection, Sparkline, SparklineKind, Style, Table, TableColumn, TableDescription,
++    TableFormats, TotalsFn, Validation, ValidationKind, XmlColumnPr,
+ };
+ 
+ use crate::IoError;
+@@ -942,6 +942,25 @@ pub fn read_autofilter(cx: &mut Ctx<'_>, e: &El) -> Option<AutoFilter> {
+     Some(AutoFilter { range, criteria })
+ }
+ 
++/// The formats `e` (a table or one of its columns) names for its parts. A number no format
++/// answers to is left out. Only a table has the border slots.
++fn read_table_formats(dxfs: &[Style], e: &El, table: bool) -> TableFormats {
++    let dxf = |attr: &str| e.attr_u32(attr).and_then(|i| dxfs.get(i as usize)).cloned().map(Box::new);
++    let border = |attr: &str| if table { dxf(attr) } else { None };
++    let style = |attr: &str| e.attr(attr).map(str::to_string);
++    TableFormats {
++        header: dxf("headerRowDxfId"),
++        data: dxf("dataDxfId"),
++        totals: dxf("totalsRowDxfId"),
++        header_border: border("headerRowBorderDxfId"),
++        table_border: border("tableBorderDxfId"),
++        totals_border: border("totalsRowBorderDxfId"),
++        header_style: style("headerRowCellStyle"),
++        data_style: style("dataCellStyle"),
++        totals_style: style("totalsRowCellStyle"),
++    }
++}
++
+ pub fn read_table(cx: &mut Ctx<'_>, x: &El) -> Option<Table> {
+     let range = x.attr("ref").and_then(RangeRef::parse)?;
+     let name = x.attr("displayName").or_else(|| x.attr("name")).unwrap_or("Table").to_string();
+@@ -983,6 +1002,7 @@ pub fn read_table(cx: &mut Ctx<'_>, x: &El) -> Option<Table> {
+                                 denormalized: x.flag("denormalized", false),
+                             })
+                         }),
++                        formats: read_table_formats(&cx.dxfs, c, false),
+                     }
+                 })
+                 .collect()
+@@ -992,6 +1012,10 @@ pub fn read_table(cx: &mut Ctx<'_>, x: &El) -> Option<Table> {
+     // Only XML tables are kept as such: a query table's definition hangs off the table part, which
+     // is rewritten, so it would lose it.
+     let xml_table = x.attr("tableType") == Some("xml");
++    let alt = x.child("extLst").and_then(|l| l.kids("ext").find_map(|e| e.child("table")));
++    let alt = |attr: &str| alt.and_then(|t| t.attr(attr)).map(xml::decode_xstring);
++    let description =
++        TableDescription { comment: x.attr("comment").map(xml::decode_xstring), alt_text: alt("altText"), alt_summary: alt("altTextSummary") };
+     Some(Table {
+         id: x.attr_u32("id").unwrap_or(0),
+         name,
+@@ -1008,6 +1032,8 @@ pub fn read_table(cx: &mut Ctx<'_>, x: &El) -> Option<Table> {
+         filter: x.child("autoFilter").and_then(|e| read_autofilter(cx, e)).map(|af| af.criteria).unwrap_or_default(),
+         table_type: xml_table.then(|| "xml".to_string()),
+         connection_id: x.attr_u32("connectionId").filter(|_| xml_table),
++        formats: read_table_formats(&cx.dxfs, x, true),
++        description,
+     })
+ }
+ 
+diff --git a/crates/xlsx/src/sheet_write.rs b/crates/xlsx/src/sheet_write.rs
+index cfef17544..fce68f70d 100644
+--- a/crates/xlsx/src/sheet_write.rs
++++ b/crates/xlsx/src/sheet_write.rs
+@@ -6,7 +6,7 @@ use std::fmt::Write as _;
+ use gridcraft_core::{CellError, CellRef, MAX_COLS, MAX_ROWS, RangeRef, Value};
+ use gridcraft_model::{
+     Cell, CfOperator, CfRule, CfValueKind, Color, CondFormat, ErrorStyle, FilterCriterion, LineInfo, NoteBox, NoteCorner, Orientation, Sheet,
+-    SparklineKind, Style, Table, TotalsFn, Validation, ValidationKind, Workbook, default_icon_thresholds, icon_count,
++    SparklineKind, Style, Table, TableFormats, TotalsFn, Validation, ValidationKind, Workbook, default_icon_thresholds, icon_count,
+ };
+ 
+ use crate::drawing::{Obj, image_content_type, image_ext};
+@@ -1228,6 +1228,29 @@ fn autofilter_xml(range: RangeRef, criteria: &[(u32, FilterCriterion)], out: &mu
+     s
+ }
+ 
++/// The attributes naming the formats of a table or of one of its columns.
++fn table_formats_xml(f: &TableFormats, dxfs: &mut Vec<Style>) -> String {
++    let mut s = String::new();
++    for (attr, style) in [
++        ("headerRowDxfId", &f.header),
++        ("dataDxfId", &f.data),
++        ("totalsRowDxfId", &f.totals),
++        ("headerRowBorderDxfId", &f.header_border),
++        ("tableBorderDxfId", &f.table_border),
++        ("totalsRowBorderDxfId", &f.totals_border),
++    ] {
++        if let Some(style) = style {
++            let _ = write!(s, " {attr}=\"{}\"", dxf_id(dxfs, style));
++        }
++    }
++    for (attr, name) in [("headerRowCellStyle", &f.header_style), ("dataCellStyle", &f.data_style), ("totalsRowCellStyle", &f.totals_style)] {
++        if let Some(name) = name {
++            let _ = write!(s, " {attr}=\"{}\"", esc_attr(name));
++        }
++    }
++    s
++}
++
+ fn table_xml(t: &Table, cols: &[String], name: &str, id: u32, out: &mut Out) -> String {
+     let mut s =
+         format!("{XML_DECL}<table xmlns=\"{NS_MAIN}\" id=\"{id}\" name=\"{0}\" displayName=\"{0}\" ref=\"{1}\"", esc_attr(name), t.range.a1());
+@@ -1236,7 +1259,8 @@ fn table_xml(t: &Table, cols: &[String], name: &str, id: u32, out: &mut Out) ->
+     }
+     if t.totals_row {
+         s.push_str(" totalsRowCount=\"1\"");
+-    } else {
++    } else if t.columns.iter().all(|c| c.totals == TotalsFn::None && c.totals_label.is_none()) {
++        // A table that had a totals row keeps what it held in its columns, for when it comes back.
+         s.push_str(" totalsRowShown=\"0\"");
+     }
+     if let Some(ty) = &t.table_type {
+@@ -1245,6 +1269,10 @@ fn table_xml(t: &Table, cols: &[String], name: &str, id: u32, out: &mut Out) ->
+     if let Some(c) = t.connection_id {
+         let _ = write!(s, " connectionId=\"{c}\"");
+     }
++    if let Some(c) = &t.description.comment {
++        let _ = write!(s, " comment=\"{}\"", esc_attr(&encode_xstring(c)));
++    }
++    s.push_str(&table_formats_xml(&t.formats, &mut out.dxfs));
+     s.push('>');
+     if t.header_row && t.filter_button {
+         let end_row = if t.totals_row { t.range.end.row.saturating_sub(1).max(t.range.start.row) } else { t.range.end.row };
+@@ -1260,27 +1288,28 @@ fn table_xml(t: &Table, cols: &[String], name: &str, id: u32, out: &mut Out) ->
+         }
+         let _ = write!(s, " name=\"{}\"", esc_attr(&encode_xstring(name)));
+         let totals = col.map(|c| c.totals).unwrap_or_default();
+-        if t.totals_row {
+-            let f = match totals {
+-                TotalsFn::None => None,
+-                TotalsFn::Average => Some("average"),
+-                TotalsFn::Count => Some("count"),
+-                TotalsFn::CountNums => Some("countNums"),
+-                TotalsFn::Max => Some("max"),
+-                TotalsFn::Min => Some("min"),
+-                TotalsFn::Sum => Some("sum"),
+-                TotalsFn::StdDev => Some("stdDev"),
+-                TotalsFn::Var => Some("var"),
+-                TotalsFn::Custom => Some("custom"),
+-            };
+-            if let Some(f) = f {
+-                let _ = write!(s, " totalsRowFunction=\"{f}\"");
+-            } else if let Some(l) = col.and_then(|c| c.totals_label.as_ref()) {
+-                let _ = write!(s, " totalsRowLabel=\"{}\"", esc_attr(l));
+-            }
++        let f = match totals {
++            TotalsFn::None => None,
++            TotalsFn::Average => Some("average"),
++            TotalsFn::Count => Some("count"),
++            TotalsFn::CountNums => Some("countNums"),
++            TotalsFn::Max => Some("max"),
++            TotalsFn::Min => Some("min"),
++            TotalsFn::Sum => Some("sum"),
++            TotalsFn::StdDev => Some("stdDev"),
++            TotalsFn::Var => Some("var"),
++            TotalsFn::Custom => Some("custom"),
++        };
++        if let Some(f) = f {
++            let _ = write!(s, " totalsRowFunction=\"{f}\"");
++        } else if let Some(l) = col.and_then(|c| c.totals_label.as_ref()) {
++            let _ = write!(s, " totalsRowLabel=\"{}\"", esc_attr(l));
++        }
++        if let Some(c) = col {
++            s.push_str(&table_formats_xml(&c.formats, &mut out.dxfs));
+         }
+         let calc = col.and_then(|c| c.formula.as_ref()).filter(|f| !f.is_empty());
+-        let custom = if t.totals_row && totals == TotalsFn::Custom { col.and_then(|c| c.totals_label.as_ref()) } else { None };
++        let custom = if totals == TotalsFn::Custom { col.and_then(|c| c.totals_label.as_ref()) } else { None };
+         let xml = col.and_then(|c| c.xml.as_ref());
+         if calc.is_none() && custom.is_none() && xml.is_none() {
+             s.push_str("/>");
+@@ -1307,9 +1336,20 @@ fn table_xml(t: &Table, cols: &[String], name: &str, id: u32, out: &mut Out) ->
+     let style = if t.style.is_empty() { String::new() } else { format!(" name=\"{}\"", esc_attr(&t.style)) };
+     let _ = write!(
+         s,
+-        "<tableStyleInfo{} showFirstColumn=\"{}\" showLastColumn=\"{}\" showRowStripes=\"{}\" showColumnStripes=\"{}\"/></table>",
++        "<tableStyleInfo{} showFirstColumn=\"{}\" showLastColumn=\"{}\" showRowStripes=\"{}\" showColumnStripes=\"{}\"/>",
+         style, t.first_col as u8, t.last_col as u8, t.banded_rows as u8, t.banded_cols as u8
+     );
++    let d = &t.description;
++    if d.alt_text.is_some() || d.alt_summary.is_some() {
++        let _ = write!(s, "<extLst><ext uri=\"{{504A1905-F514-4f6f-8877-14C23A59335A}}\" xmlns:x14=\"{X14_NS}\"><x14:table");
++        for (attr, text) in [("altText", &d.alt_text), ("altTextSummary", &d.alt_summary)] {
++            if let Some(text) = text {
++                let _ = write!(s, " {attr}=\"{}\"", esc_attr(&encode_xstring(text)));
++            }
++        }
++        s.push_str("/></ext></extLst>");
++    }
++    s.push_str("</table>");
+     s
+ }
+ 
+diff --git a/crates/xlsx/src/tests/array_export.rs b/crates/xlsx/src/tests/array_export.rs
+index a39bcefda..bbffa3081 100644
+--- a/crates/xlsx/src/tests/array_export.rs
++++ b/crates/xlsx/src/tests/array_export.rs
+@@ -215,7 +215,15 @@ fn calculated_table_column_keeps_formula_and_cell_value() {
+         header_row: true,
+         totals_row: false,
+         columns: vec![
+-            TableColumn { name: "Input".into(), totals: TotalsFn::None, totals_label: None, formula: None, unique_name: None, xml: None },
++            TableColumn {
++                name: "Input".into(),
++                totals: TotalsFn::None,
++                totals_label: None,
++                formula: None,
++                unique_name: None,
++                xml: None,
++                formats: Default::default(),
++            },
+             TableColumn {
+                 name: "Output".into(),
+                 totals: TotalsFn::None,
+@@ -223,6 +231,7 @@ fn calculated_table_column_keeps_formula_and_cell_value() {
+                 formula: Some("A2*2".into()),
+                 unique_name: None,
+                 xml: None,
++                formats: Default::default(),
+             },
+         ],
+         style: "TableStyleLight1".into(),
+@@ -234,6 +243,8 @@ fn calculated_table_column_keeps_formula_and_cell_value() {
+         filter: vec![],
+         table_type: None,
+         connection_id: None,
++        formats: Default::default(),
++        description: Default::default(),
+     });
+     let bytes = write_xlsx(&wb).unwrap();
+     let mut pkg = Package::open(&bytes).unwrap();
+@@ -263,7 +274,15 @@ fn this_row_references_are_written_in_long_form() {
+         header_row: true,
+         totals_row: false,
+         columns: vec![
+-            TableColumn { name: "Input".into(), totals: TotalsFn::None, totals_label: None, formula: None, unique_name: None, xml: None },
++            TableColumn {
++                name: "Input".into(),
++                totals: TotalsFn::None,
++                totals_label: None,
++                formula: None,
++                unique_name: None,
++                xml: None,
++                formats: Default::default(),
++            },
+             TableColumn {
+                 name: "Output".into(),
+                 totals: TotalsFn::None,
+@@ -271,6 +290,7 @@ fn this_row_references_are_written_in_long_form() {
+                 formula: Some("[@Input]*2".into()),
+                 unique_name: None,
+                 xml: None,
++                formats: Default::default(),
+             },
+         ],
+         style: "TableStyleLight1".into(),
+@@ -282,6 +302,8 @@ fn this_row_references_are_written_in_long_form() {
+         filter: vec![],
+         table_type: None,
+         connection_id: None,
++        formats: Default::default(),
++        description: Default::default(),
+     });
+     let bytes = write_xlsx(&wb).unwrap();
+     let mut pkg = Package::open(&bytes).unwrap();
+@@ -425,7 +447,15 @@ fn implicit_intersection_metadata_distinguishes_table_rows_and_columns() {
+         header_row: true,
+         totals_row: false,
+         columns: vec![
+-            TableColumn { name: "Input".into(), totals: TotalsFn::None, totals_label: None, formula: None, unique_name: None, xml: None },
++            TableColumn {
++                name: "Input".into(),
++                totals: TotalsFn::None,
++                totals_label: None,
++                formula: None,
++                unique_name: None,
++                xml: None,
++                formats: Default::default(),
++            },
+             TableColumn {
+                 name: "Output".into(),
+                 totals: TotalsFn::None,
+@@ -433,6 +463,7 @@ fn implicit_intersection_metadata_distinguishes_table_rows_and_columns() {
+                 formula: Some("[@Input]*2".into()),
+                 unique_name: None,
+                 xml: None,
++                formats: Default::default(),
+             },
+         ],
+         style: "TableStyleLight1".into(),
+@@ -444,6 +475,8 @@ fn implicit_intersection_metadata_distinguishes_table_rows_and_columns() {
+         filter: vec![],
+         table_type: None,
+         connection_id: None,
++        formats: Default::default(),
++        description: Default::default(),
+     });
+     sh.cells.set(at("A2"), Cell::value(Value::Number(3.0)));
+     sh.cells.set(at("B2"), formula("[@Input]*2", 6.0));
+diff --git a/crates/xlsx/src/tests/pivot_tests.rs b/crates/xlsx/src/tests/pivot_tests.rs
+index 808f9dcc8..9291c87fe 100644
+--- a/crates/xlsx/src/tests/pivot_tests.rs
++++ b/crates/xlsx/src/tests/pivot_tests.rs
+@@ -65,7 +65,15 @@ fn workbook() -> Workbook {
+         totals_row: false,
+         columns: headers
+             .iter()
+-            .map(|h| TableColumn { name: (*h).into(), totals: TotalsFn::None, totals_label: None, formula: None, unique_name: None, xml: None })
++            .map(|h| TableColumn {
++                name: (*h).into(),
++                totals: TotalsFn::None,
++                totals_label: None,
++                formula: None,
++                unique_name: None,
++                xml: None,
++                formats: Default::default(),
++            })
+             .collect(),
+         style: "TableStyleMedium2".into(),
+         banded_rows: true,
+@@ -76,6 +84,8 @@ fn workbook() -> Workbook {
+         filter: vec![],
+         table_type: None,
+         connection_id: None,
++        formats: Default::default(),
++        description: Default::default(),
+     });
+     wb.names.push(DefinedName { name: "SalesData".into(), scope: None, formula: "Data!$A$1:$F$9".into(), comment: String::new(), hidden: false });
+ 
+diff --git a/crates/xlsx/src/tests/roundtrip.rs b/crates/xlsx/src/tests/roundtrip.rs
+index d324016c8..a1765bda2 100644
+--- a/crates/xlsx/src/tests/roundtrip.rs
++++ b/crates/xlsx/src/tests/roundtrip.rs
+@@ -317,8 +317,17 @@ fn sample() -> Workbook {
+                 formula: None,
+                 unique_name: None,
+                 xml: None,
++                formats: Default::default(),
++            },
++            TableColumn {
++                name: "Amount".into(),
++                totals: TotalsFn::Sum,
++                totals_label: None,
++                formula: None,
++                unique_name: None,
++                xml: None,
++                formats: Default::default(),
+             },
+-            TableColumn { name: "Amount".into(), totals: TotalsFn::Sum, totals_label: None, formula: None, unique_name: None, xml: None },
+             TableColumn {
+                 name: "Tax".into(),
+                 totals: TotalsFn::Custom,
+@@ -326,6 +335,7 @@ fn sample() -> Workbook {
+                 formula: Some("Q2*0.1".into()),
+                 unique_name: None,
+                 xml: None,
++                formats: Default::default(),
+             },
+         ],
+         style: "TableStyleLight9".into(),
+@@ -340,6 +350,8 @@ fn sample() -> Workbook {
+         ],
+         table_type: None,
+         connection_id: None,
++        formats: Default::default(),
++        description: Default::default(),
+     });
+     let png = b"\x89PNG\r\n\x1a\n0000IHDRfake".to_vec();
+     s.images.push(Image {
+@@ -825,8 +837,24 @@ fn writing_repairs_invalid_models() {
+         header_row: true,
+         totals_row: false,
+         columns: vec![
+-            TableColumn { name: "X".into(), totals: TotalsFn::None, totals_label: None, formula: None, unique_name: None, xml: None },
+-            TableColumn { name: "x".into(), totals: TotalsFn::None, totals_label: None, formula: None, unique_name: None, xml: None },
++            TableColumn {
++                name: "X".into(),
++                totals: TotalsFn::None,
++                totals_label: None,
++                formula: None,
++                unique_name: None,
++                xml: None,
++                formats: Default::default(),
++            },
++            TableColumn {
++                name: "x".into(),
++                totals: TotalsFn::None,
++                totals_label: None,
++                formula: None,
++                unique_name: None,
++                xml: None,
++                formats: Default::default(),
++            },
+         ],
+         style: String::new(),
+         banded_rows: true,
+@@ -837,6 +865,8 @@ fn writing_repairs_invalid_models() {
+         filter: vec![],
+         table_type: None,
+         connection_id: None,
++        formats: Default::default(),
++        description: Default::default(),
+     });
+     s.cells.set(at("B2"), Cell { value: Value::Number(1.0), formula: None, style: StyleId(9999), rich: None });
+     let (back, _) = read_xlsx(&write_xlsx(&wb).unwrap()).unwrap();
+@@ -1100,7 +1130,15 @@ fn table_newline_column_and_backslash_name_survive() {
+     s.set_value(at("A1"), Value::text("Handle\nBars"));
+     s.set_value(at("B1"), Value::text("Name"));
+     s.set_value(at("B2"), Value::text("x"));
+-    let col = |n: &str| TableColumn { name: n.into(), totals: TotalsFn::None, totals_label: None, formula: None, unique_name: None, xml: None };
++    let col = |n: &str| TableColumn {
++        name: n.into(),
++        totals: TotalsFn::None,
++        totals_label: None,
++        formula: None,
++        unique_name: None,
++        xml: None,
++        formats: Default::default(),
++    };
+     s.tables.push(Table {
+         id: 1,
+         name: "\\_Prime.1".into(),
+@@ -1117,6 +1155,8 @@ fn table_newline_column_and_backslash_name_survive() {
+         filter: vec![],
+         table_type: None,
+         connection_id: None,
++        formats: Default::default(),
++        description: Default::default(),
+     });
+     s.cells.set(at("D1"), Cell::formula(Formula::new("COUNTA(\\_Prime.1[Name])")));
+     let (back, _) = read_xlsx(&write_xlsx(&wb).unwrap()).unwrap();
+@@ -1148,8 +1188,17 @@ fn header_and_totals_table_without_data_row_survives() {
+                 formula: None,
+                 unique_name: None,
+                 xml: None,
++                formats: Default::default(),
++            },
++            TableColumn {
++                name: "Amount".into(),
++                totals: TotalsFn::Sum,
++                totals_label: None,
++                formula: None,
++                unique_name: None,
++                xml: None,
++                formats: Default::default(),
+             },
+-            TableColumn { name: "Amount".into(), totals: TotalsFn::Sum, totals_label: None, formula: None, unique_name: None, xml: None },
+         ],
+         style: "TableStyleMedium2".into(),
+         banded_rows: true,
+@@ -1160,6 +1209,8 @@ fn header_and_totals_table_without_data_row_survives() {
+         filter: vec![],
+         table_type: None,
+         connection_id: None,
++        formats: Default::default(),
++        description: Default::default(),
+     });
+     let (back, report) = read_xlsx(&write_xlsx(&wb).unwrap()).unwrap();
+     assert!(report.warnings.is_empty(), "{:?}", report.warnings);
+@@ -1391,7 +1442,15 @@ fn a_table_filter_criteria_survive_a_round_trip() {
+         range: rr("A1:A4"),
+         header_row: true,
+         totals_row: false,
+-        columns: vec![TableColumn { name: "Region".into(), totals: TotalsFn::None, totals_label: None, formula: None, unique_name: None, xml: None }],
++        columns: vec![TableColumn {
++            name: "Region".into(),
++            totals: TotalsFn::None,
++            totals_label: None,
++            formula: None,
++            unique_name: None,
++            xml: None,
++            formats: Default::default(),
++        }],
+         style: "TableStyleMedium2".into(),
+         banded_rows: true,
+         banded_cols: false,
+@@ -1401,6 +1460,8 @@ fn a_table_filter_criteria_survive_a_round_trip() {
+         filter: vec![],
+         table_type: None,
+         connection_id: None,
++        formats: Default::default(),
++        description: Default::default(),
+     });
+     // The dropdown of a table's header cell installs the sheet AutoFilter over the table's
+     // range, and `data.filterBy` stores its criteria there.
+@@ -1428,8 +1489,15 @@ fn a_partial_sheet_filter_is_not_folded_into_a_table() {
+     for (a, v) in [("A1", "Id"), ("B1", "Region"), ("A2", "1"), ("B2", "East"), ("A3", "2"), ("B3", "West")] {
+         s.set_value(at(a), Value::text(v));
+     }
+-    let column =
+-        |name: &str| TableColumn { name: name.into(), totals: TotalsFn::None, totals_label: None, formula: None, unique_name: None, xml: None };
++    let column = |name: &str| TableColumn {
++        name: name.into(),
++        totals: TotalsFn::None,
++        totals_label: None,
++        formula: None,
++        unique_name: None,
++        xml: None,
++        formats: Default::default(),
++    };
+     s.tables.push(Table {
+         id: 1,
+         name: "Sales".into(),
+@@ -1446,6 +1514,8 @@ fn a_partial_sheet_filter_is_not_folded_into_a_table() {
+         filter: vec![],
+         table_type: None,
+         connection_id: None,
++        formats: Default::default(),
++        description: Default::default(),
+     });
+     s.autofilter =
+         Some(AutoFilter { range: rr("B1:B3"), criteria: vec![(0, FilterCriterion::Values { values: vec!["East".into()], blanks: false })] });
+diff --git a/crates/xlsx/src/tests/source_forms.rs b/crates/xlsx/src/tests/source_forms.rs
+index 3edc9a594..72f5a0f31 100644
+--- a/crates/xlsx/src/tests/source_forms.rs
++++ b/crates/xlsx/src/tests/source_forms.rs
+@@ -437,10 +437,15 @@ fn a_drawing_and_its_charts_stay_as_the_file_had_them_while_their_objects_do() {
+ 
+ /// A workbook with its own table style, whose formats sit among the conditional ones.
+ fn with_table_style(table_style_info: &str) -> Vec<u8> {
++    with_table("", r#"<tableColumn id="1" name="a"/><tableColumn id="2" name="b"/>"#, table_style_info)
++}
++
++/// A workbook with a table: its own attributes, its columns, and what follows them.
++fn with_table(attrs: &str, columns: &str, tail: &str) -> Vec<u8> {
+     let styles = r#"<?xml version="1.0"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:xr9="http://schemas.microsoft.com/office/spreadsheetml/2016/revision9"><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="1"><fill><patternFill patternType="none"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="1"><xf/></cellXfs><dxfs count="3"><dxf><font><b/><color rgb="FF00AA11"/></font></dxf><dxf><font><color rgb="FF112233"/></font></dxf><dxf><fill><patternFill patternType="solid"><fgColor theme="4" tint="0.79998168889431442"/><bgColor rgb="FFABCDEF"/></patternFill></fill><border><top style="thin"><color auto="1"/></top></border></dxf></dxfs><tableStyles count="2" defaultTableStyle="Aziendale &amp; blu" defaultPivotStyle="PivotStyleLight16"><tableStyle name="Aziendale &amp; blu" pivot="0" count="3" xr9:uid="{0}"><tableStyleElement type="headerRow" dxfId="2"/><tableStyleElement type="firstRowStripe" size="2" dxfId="0"/><tableStyleElement type="lastColumn" dxfId="99"/></tableStyle><tableStyle name="Vuoto" table="0" count="0"/></tableStyles></styleSheet>"#;
+     let rels = r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rT" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/table" Target="../tables/table1.xml"/></Relationships>"#;
+     let table = format!(
+-        r#"<table xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" id="1" name="T" displayName="T" ref="A1:B2"><tableColumns count="2"><tableColumn id="1" name="a"/><tableColumn id="2" name="b"/></tableColumns>{table_style_info}</table>"#
++        r#"<table xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" id="1" name="T" displayName="T" ref="A1:B2"{attrs}><tableColumns count="2">{columns}</tableColumns>{tail}</table>"#
+     );
+     super::minimal(
+         r#"<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>a</t></is></c><c r="B1" t="inlineStr"><is><t>b</t></is></c></row><row r="2"><c r="A2"><v>1</v></c></row></sheetData><conditionalFormatting sqref="D1"><cfRule type="expression" dxfId="1" priority="1"><formula>A2=1</formula></cfRule></conditionalFormatting><tableParts count="1"><tablePart r:id="rT"/></tableParts>"#,
+@@ -487,6 +492,60 @@ fn the_workbooks_own_table_styles_stay_with_their_formats() {
+     }
+ }
+ 
++#[test]
++fn a_table_keeps_its_formats_and_its_alternative_text() {
++    let file = with_table(
++        r#" comment="Vendite &amp; resi" headerRowDxfId="2" dataDxfId="0" tableBorderDxfId="2" headerRowCellStyle="Titolo &amp; 1""#,
++        r#"<tableColumn id="1" name="a" dataDxfId="0" totalsRowDxfId="2" dataCellStyle="Virgola"/><tableColumn id="2" name="b" headerRowDxfId="99" tableBorderDxfId="0"/>"#,
++        r#"<tableStyleInfo name="TableStyleMedium2" showRowStripes="1"/><extLst><ext uri="{504A1905-F514-4f6f-8877-14C23A59335A}" xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main"><x14:table altText="Vendite" altTextSummary="Le vendite &quot;nette&quot;"/></ext></extLst>"#,
++    );
++    let (mut wb, _) = read_xlsx(&file).unwrap();
++    let read = wb.sheets[0].tables[0].clone();
++    assert!(read.formats.data.as_ref().is_some_and(|s| s.font.bold));
++    // A number no format answers to is left out, and so is a border slot, which only a table has.
++    assert_eq!(read.columns[1].formats, Default::default());
++    assert_eq!(read.description.alt_summary.as_deref(), Some("Le vendite \"nette\""));
++    // The formats are numbered again: one more rule comes before them.
++    let sheet = std::sync::Arc::make_mut(&mut wb.sheets[0]);
++    let mut rule = sheet.cond_formats[0].clone();
++    if let gridcraft_model::CfRule::Expression { style, .. } = &mut rule.rule {
++        style.font.italic = true;
++    }
++    sheet.cond_formats.push(rule);
++    let mut counts = Vec::new();
++    for _ in 0..2 {
++        let out = write_xlsx(&wb).unwrap();
++        let root = crate::xml::parse(part(&out, "xl/styles.xml").as_bytes()).unwrap();
++        let dxfs: Vec<_> = root.child("dxfs").unwrap().kids("dxf").collect();
++        counts.push(dxfs.len());
++        let text = part(&out, "xl/tables/table1.xml");
++        let table = crate::xml::parse(text.as_bytes()).unwrap();
++        let named = |attr: &str| dxfs[table.attr_u32(attr).unwrap() as usize];
++        assert_ne!(table.attr("dataDxfId"), Some("0"), "{text}");
++        assert!(named("dataDxfId").path(&["font", "b"]).is_some());
++        let fill = named("headerRowDxfId").path(&["fill", "patternFill", "fgColor"]).unwrap();
++        assert_eq!(fill.attr("tint"), Some("0.79998168889431442"));
++        assert_eq!(table.attr("comment"), Some("Vendite & resi"));
++        wb = read_xlsx(&out).unwrap().0;
++        let again = &wb.sheets[0].tables[0];
++        assert_eq!((&again.formats, &again.columns, &again.description), (&read.formats, &read.columns, &read.description));
++    }
++    // Saved and read again, nothing piles up.
++    assert_eq!(counts[0], counts[1]);
++}
++
++#[test]
++fn a_hidden_totals_row_keeps_what_it_held() {
++    let columns = r#"<tableColumn id="1" name="a" totalsRowLabel="Totale"/><tableColumn id="2" name="b" totalsRowFunction="custom"><totalsRowFormula>SUM(A2:A2)</totalsRowFormula></tableColumn>"#;
++    let (wb, _) = read_xlsx(&with_table("", columns, "")).unwrap();
++    let out = write_xlsx(&wb).unwrap();
++    let text = part(&out, "xl/tables/table1.xml");
++    assert!(!text.contains("totalsRowShown") && !text.contains("totalsRowCount"), "{text}");
++    let again = read_xlsx(&out).unwrap().0;
++    assert_eq!(again.sheets[0].tables[0].columns, wb.sheets[0].tables[0].columns);
++    assert_eq!(again.sheets[0].tables[0].columns[1].totals_label.as_deref(), Some("SUM(A2:A2)"));
++}
++
+ #[test]
+ fn a_table_without_a_style_stays_without() {
+     let (wb, _) = read_xlsx(&with_table_style(r#"<tableStyleInfo showRowStripes="1"/>"#)).unwrap();

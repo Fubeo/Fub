@@ -15,14 +15,15 @@
 // main): per ogni foto la quota di pixel diversi, con la soglia del banco
 // visivo, e per quelle che cambiano un'immagine prima | dopo | differenza.
 // Scrive `confronto.json` e una riga per tappa cambiata.
-import { spawn } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { PNG } from "pngjs";
 import pixelmatch from "pixelmatch";
+import { gtkWatcher, openWithRetry } from "./display.mjs";
 import { KEY, openSession, waitForDriver } from "./driver.mjs";
+import { spawnDriver, stopDriver } from "./processi.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, "../../../..");
@@ -59,11 +60,15 @@ export const DIFF_THRESHOLD = 0.001;
 /// (caratteri, pezzi caricati dopo, il primo disegno di un foglio).
 const OPEN_MS = 20_000;
 const SETTLE_MS = 1_500;
+/// Quanto si aspetta un avvio dell'app prima di riprovarlo, e quanto il driver
+/// e l'app hanno per uscire: come nel banco degli scenari (`run.mjs`).
+const START_MS = 120_000;
+const STOP_MS = 5_000;
 
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 /// Vero quando nessuna animazione o transizione è in corso: le righe
 /// dell'albero e i riquadri sono al loro posto.
-const STILL_SCRIPT = "return document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming?.().iterations === Infinity);";
+export const STILL_SCRIPT = "return document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming?.().iterations === Infinity);";
 
 /// Vero quando l'elemento è fermo e il suo centro lo colpisce: lo stesso
 /// riquadro della lettura precedente (le letture di `waitFor` distano 100 ms)
@@ -260,22 +265,60 @@ async function tour(app, out, light, options) {
   const root = mkdtempSync(join(tmpdir(), "fub-giro-"));
   const vault = join(root, "vault");
   const config = join(root, "config");
-  cpSync(join(repo, CORPUS), vault, { recursive: true });
-  rmSync(join(vault, "README.md"), { force: true });
-  rmSync(join(vault, ".gitattributes"), { force: true });
-  mkdirSync(config, { recursive: true });
-  writeFileSync(join(config, "settings.json"), JSON.stringify({ version: 2, values: { "appearance.theme": light } }, null, 2) + "\n");
+  /// Vault e impostazioni nuovi a ogni avvio: dopo un avvio riprovato le note
+  /// direbbero «modificata 3 minuti fa» invece di «adesso», e la foto
+  /// cambierebbe senza che Fub sia cambiato.
+  const prepare = () => {
+    for (const dir of [vault, config]) rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    cpSync(join(repo, CORPUS), vault, { recursive: true });
+    rmSync(join(vault, "README.md"), { force: true });
+    rmSync(join(vault, ".gitattributes"), { force: true });
+    mkdirSync(config, { recursive: true });
+    writeFileSync(join(config, "settings.json"), JSON.stringify({ version: 2, values: { "appearance.theme": light } }, null, 2) + "\n");
+  };
   const base = `http://127.0.0.1:${options.port}`;
-  const driver = spawn(options.driver, [
-    "--port", String(options.port), "--native-port", String(options.port + 1),
-    ...(options.nativeDriver ? ["--native-driver", options.nativeDriver] : []),
-  ], { env: { ...process.env, FUB_VAULT: vault, FUB_CONFIG_DIR: config }, stdio: "ignore", detached: true });
+  const log = (text) => console.log(text);
+  const gtkListeners = new Set();
+  let driver = null;
+  const stop = () => stopDriver(driver, { graceMs: STOP_MS, log });
+  const start = async () => {
+    prepare();
+    driver = spawnDriver(options.driver, [
+      "--port", String(options.port), "--native-port", String(options.port + 1),
+      ...(options.nativeDriver ? ["--native-driver", options.nativeDriver] : []),
+    ], {
+      env: { ...process.env, FUB_VAULT: vault, FUB_CONFIG_DIR: config },
+      onStderr: gtkWatcher((line) => gtkListeners.forEach((listener) => listener(line))),
+    });
+    const waiting = new AbortController();
+    try {
+      await Promise.race([waitForDriver(base, undefined, waiting.signal), driver.failed]);
+    } finally {
+      waiting.abort();
+    }
+  };
+  const retries = [];
   const steps = [];
   let errors = [];
   let session = null;
   try {
-    await waitForDriver(base);
-    session = await openSession(base, app);
+    await start();
+    session = await openWithRetry(`avvio (${light})`, {
+      open: (signal) => openSession(base, app, { signal }),
+      watch: (listener) => {
+        gtkListeners.add(listener);
+        return () => gtkListeners.delete(listener);
+      },
+      restart: async () => {
+        await stop();
+        await start();
+      },
+      log: (text) => {
+        retries.push(text);
+        log(text);
+      },
+      timeoutMs: START_MS,
+    });
     await session.waitFor("return !!document.querySelector('#file-list .tree-row');", [], 120_000);
     await session.execute(ERRORS_SCRIPT);
     await session.execute(HIDE_TOASTS_SCRIPT);
@@ -301,15 +344,13 @@ async function tour(app, out, light, options) {
     errors = (await session.execute("return window.__fubGiro ?? [];")) ?? [];
   } finally {
     await session?.close();
-    try {
-      process.kill(-driver.pid, "SIGTERM");
-    } catch {
-      // già uscito
-    }
-    await pause(2_000);
+    // Finché tutto è uscito: Fub ha un'istanza sola, e l'app della luce dopo
+    // cederebbe a quella ancora viva senza aprire la finestra che il driver
+    // aspetta.
+    await stop();
     rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
-  return { steps, errors };
+  return { steps, errors, retries };
 }
 
 async function main() {
@@ -330,10 +371,12 @@ async function main() {
   const app = resolve(args.app ?? join(repo, "target/release/fub"));
   const steps = [];
   const errors = [];
+  const retries = [];
   for (const light of LIGHTS) {
     try {
       const run = await tour(app, out, light, options);
       steps.push(...run.steps);
+      retries.push(...run.retries);
       errors.push(...run.errors.filter((e) => !errors.includes(e)));
     } catch (error) {
       steps.push({ id: "avvio", light, ok: false, error: `l'app non è partita: ${String(error?.message ?? error).slice(0, 300)}` });
@@ -346,7 +389,7 @@ async function main() {
   } catch {
     // un worktree: .git è un file, il commit lo dice chi chiama
   }
-  writeFileSync(join(out, "giro.json"), JSON.stringify({ commit: args.commit ?? commit, steps, errors }, null, 2) + "\n");
+  writeFileSync(join(out, "giro.json"), JSON.stringify({ commit: args.commit ?? commit, steps, errors, retries }, null, 2) + "\n");
   const failed = steps.filter((s) => !s.ok).length;
   console.log(`giro: ${steps.length - failed}/${steps.length} tappe, ${errors.length} errori della pagina`);
 }

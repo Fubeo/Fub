@@ -605,6 +605,43 @@ fn a_failed_journal_append_does_not_roll_back_or_duplicate_the_rename() {
     );
 }
 
+/// Un file toccato senza cambiarlo ha solo una data nuova: è lo stesso
+/// contenuto, e la rinomina riesce.
+#[test]
+fn a_touched_source_is_still_the_same_document() {
+    let mut fixture = internal_rename_fixture(false, false);
+    std::fs::File::options()
+        .write(true)
+        .open(fixture.root.join("a.txt"))
+        .and_then(|file| {
+            file.set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000))
+        })
+        .expect("la data cambia");
+
+    fixture
+        .ws
+        .rename_document(&DocId::new("a.txt"), &DocId::new("b.txt"))
+        .expect("la rinomina esplicita di un file toccato");
+    let prepared = fixture
+        .ws
+        .prepare_explicit_rename(&DocId::new("b.txt"), &DocId::new("c.txt"))
+        .expect("prepare")
+        .expect("documento");
+    std::fs::File::options()
+        .write(true)
+        .open(fixture.root.join("b.txt"))
+        .and_then(|file| {
+            file.set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(2_000_000))
+        })
+        .expect("la data cambia");
+    let parsed = prepared.invoke().expect("invoke detached");
+    assert!(
+        fixture.ws.commit_explicit_rename(parsed).is_ok(),
+        "la sola data ha fermato la rinomina"
+    );
+    assert!(fixture.root.join("c.txt").exists());
+}
+
 #[test]
 fn a_stale_commit_rolls_the_invoked_move_back_without_a_rename_fact() {
     let mut fixture = internal_rename_fixture(false, false);

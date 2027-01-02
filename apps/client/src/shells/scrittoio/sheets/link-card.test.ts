@@ -20,8 +20,9 @@ vi.mock("../../../host/query", () => ({
     const key = target.kind === "wiki" ? target.value.page : target.kind === "path" ? target.value : "";
     return world.resolved.get(key) ?? null;
   },
-  renderEmbed: async (doc: string, heading: string | null, block: string | null) => {
+  renderEmbed: async (doc: string, heading: string | null = null, block: string | null = null) => {
     world.embeds.push([doc, heading, block]);
+    if (heading === "Sparita" || heading === "page=3") throw new Error(`manca: ${heading}`);
     return {
       doc_id: doc,
       html: `<p>Dentro ${doc} <a href="x.md">un link</a></p><script>alert(1)</script><pre><code>pub fn contrasto()</code></pre><div class="markdown-table-scroll"><table><tr><td>1</td></tr></table></div>`,
@@ -29,7 +30,7 @@ vi.mock("../../../host/query", () => ({
     };
   },
 }));
-vi.mock("../../../state/layout", () => ({ activeDoc: () => "Corrente.md" }));
+vi.mock("../../../state/layout", () => ({ activeDoc: (pane?: string) => pane === "secondo" ? "Altrove/Vicina.md" : "Corrente.md" }));
 vi.mock("../../../state/leave-pane", () => ({ leavesFor: () => true }));
 vi.mock("../../../state/store", () => ({ state: { activeSpace: "Diario" } }));
 vi.mock("../../../state/vault", () => ({
@@ -120,6 +121,52 @@ describe("la scheda", () => {
     expect(body.querySelector(".markdown-table-scroll")?.getAttribute("tabindex")).toBe("-1");
   });
 
+  it("un percorso con «#sezione» mostra la sezione, decodificata", async () => {
+    for (const [path, shown] of [
+      ["Guida.md#Prima%20parte", ["Guida.md", "Prima parte", null]],
+      ["Guida.md#%5Eb1", ["Guida.md", null, "b1"]],
+      ["Guida.md#50%", ["Guida.md", "50%", null]],
+      ["Guida.md", ["Guida.md", null, null]],
+    ] as const) {
+      const link = document.createElement("a");
+      link.className = "internal-path";
+      link.dataset.path = path;
+      expect([linkOf(link)!.heading, linkOf(link)!.block], path).toEqual([shown[1], shown[2]]);
+    }
+    world.resolved.set("Guida.md#Prima%20parte", { doc: "Guida.md" });
+    const link = document.createElement("a");
+    link.className = "internal-path";
+    link.dataset.path = "Guida.md#Prima%20parte";
+    document.getElementById("panes")!.append(link);
+    expect((await hover(link))?.textContent).toContain("Dentro Guida.md");
+    expect(world.embeds).toEqual([["Guida.md", "Prima parte", null]]);
+  });
+
+  it("un punto che non c'è più mostra la nota intera, quella che il clic apre", async () => {
+    world.resolved.set("Guida", { doc: "Guida.md" });
+    expect((await hover(wikilink("Guida", { wikilinkHeading: "Sparita" })))?.textContent).toContain("Dentro Guida.md");
+    expect(world.embeds).toEqual([["Guida.md", "Sparita", null], ["Guida.md", null, null]]);
+  });
+
+  it("un percorso si risolve dalla nota che lo contiene: il riquadro senza fuoco, o la nota riportata", async () => {
+    const link = (into: HTMLElement): HTMLElement => {
+      const a = document.createElement("a");
+      a.className = "internal-path";
+      a.dataset.path = "Spese.md";
+      into.append(a);
+      return a;
+    };
+    const pane = document.createElement("div");
+    pane.dataset.pane = "secondo";
+    const embed = document.createElement("div");
+    embed.dataset.linksFrom = "Riunioni/Verbale.md";
+    pane.append(embed);
+    document.getElementById("panes")!.append(pane);
+    await hover(link(pane));
+    await hover(link(embed));
+    expect(world.asked.map((each) => each.from)).toEqual(["Altrove/Vicina.md", "Riunioni/Verbale.md"]);
+  });
+
   it("i tre gesti aprono dove dicono", async () => {
     world.resolved.set("Nota", { doc: "Nota.md" });
     const card = (await hover(wikilink("Nota")))!;
@@ -140,6 +187,42 @@ describe("la scheda", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(world.created).toEqual([["Nuova idea", "Diario"]]);
     expect(world.opened).toEqual([["Diario/Nuova idea.md", "here"]]);
+  });
+
+  it("se il collegamento dice una cartella la nota nasce in quella, non nello spazio attivo", async () => {
+    const card = (await hover(wikilink("Progetti/Nuova.md")))!;
+    expect(card.querySelector(".link-card-title")?.textContent).toBe("Nuova");
+    expect(card.querySelector(".link-card-where")?.textContent).toBe("Progetti");
+    card.querySelector<HTMLButtonElement>(".link-card-action")!.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(world.created).toEqual([["Progetti/Nuova", undefined]]);
+  });
+
+  it("il nome di una nota può avere un punto", async () => {
+    const card = (await hover(wikilink("Sig. Rossi")))!;
+    expect(card.querySelector(".link-card-title")?.textContent).toBe("Sig. Rossi");
+    card.querySelector<HTMLButtonElement>(".link-card-action")!.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(world.created).toEqual([["Sig. Rossi", "Diario"]]);
+  });
+
+  it("un file che manca si dice, e non diventa una nota", async () => {
+    const card = (await hover(wikilink("foto.png")))!;
+    expect(card.querySelector(".link-card-title")?.textContent).toBe("foto.png");
+    expect(card.querySelector(".link-card-note")?.textContent).toBe("Immagine che manca");
+    expect(card.querySelector(".link-card-action")).toBeNull();
+  });
+
+  it("un percorso che manca non offre di creare, e si legge senza codifica", async () => {
+    const link = document.createElement("a");
+    link.className = "internal-path";
+    link.dataset.path = "Carte/La%20mia%20nota.md#Uno";
+    document.getElementById("panes")!.append(link);
+    const card = (await hover(link))!;
+    expect(card.querySelector(".link-card-title")?.textContent).toBe("La mia nota");
+    expect(card.querySelector(".link-card-where")?.textContent).toBe("Carte");
+    expect(card.querySelector(".link-card-note")?.textContent).toContain("non esiste");
+    expect(card.querySelector(".link-card-action")).toBeNull();
   });
 
   it("passare su ciò che non è un collegamento non apre niente", async () => {

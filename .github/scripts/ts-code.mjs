@@ -108,6 +108,11 @@ export function codeOnly(text) {
       index += 2;
       previous = ")";
       word = pair;
+    } else if (char === "!" && text[index + 1] !== "=" && previous !== "(" && /[\w$)\]]/.test(text[index - 1] ?? "")) {
+      // `x! / 2`: il `!` attaccato a un valore è di TypeScript e non lo cambia,
+      // quindi la `/` che segue è una divisione. Dopo `return`, o dopo la `)`
+      // di un `if`, `previous` è `(`: lì il `!` nega ciò che segue.
+      index++;
     } else if (char === "(") {
       parens.push(!property && /^(?:if|while|for|with)$/.test(word));
       index++;
@@ -154,6 +159,8 @@ export function selfTestCode() {
     // La revisione #528: una parola chiave scritta come proprietà è un nome.
     ["una divisione dopo il metodo if", "y = obj.if(x) / 2; z = \"/\";", "y = obj.if(x) / 2; z = \" \";"],
     ["una divisione dopo il metodo while con ?.", "y = q?.while(a) / 2 / 3; z = '{';", "y = q?.while(a) / 2 / 3; z = ' ';"],
+    ["una divisione dopo il ! di TypeScript", "y = a! / 2 / b[0]! / f(c)! / 3; z = '{';", "y = a! / 2 / b[0]! / f(c)! / 3; z = ' ';"],
+    ["una regex dopo il ! che nega", "if (a) !/'/.test(b) && a != /'/ && !/'/.test(c); z = '{';", "if (a) !/ /.test(b) && a != / / && !/ /.test(c); z = ' ';"],
     ["una divisione dopo la proprietà return", "y = o.return / 2 / 3; z = '{';", "y = o.return / 2 / 3; z = ' ';"],
   ];
   for (const [label, source, expected] of cases) {

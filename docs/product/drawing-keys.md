@@ -48,33 +48,39 @@ quel tasto. Vale questo ordine:
 
 ## Gli strumenti del motore
 
-Gli strumenti del motore pronti nel Completo prendono la lettera di VectorCraft,
-anche dove nello Standard la stessa lettera sceglie uno strumento di Fub:
-Selezione (`V`), Selezione diretta (`A`), Lazo (`Q`), Bacchetta magica (`Y`), Penna (`P`), Aggiungi e
-Togli punto (`+` e `-`), Punto di ancoraggio (`Maiusc+C`), Testo (`T`), Segmento
-(`\`), Rettangolo (`M`), Ellisse (`L`), Pennello a macchia (`Maiusc+B`), Matita
-(`N`), Gomma (`Maiusc+E`), Forbici (`C`), Ruota (`R`), Rifletti (`O`), Scala
-(`S`), Costruzione forme (`Maiusc+M`), Sfumatura (`G`), Contagocce (`I`), Mano
-(`H`), Trasformazione libera (`E`), Ruota vista (`Maiusc+H` senza selezione) e Zoom (`Z`). Col motore
-presente nessuna lettera sceglie uno strumento di Fub: una lettera di uno
-strumento non ancora pronto (per esempio `Maiusc+W`, Larghezza) non fa
-niente, e `Maiusc+H`/`Maiusc+V` non capovolgono. La lettera da sola e quella con
-`Maiusc` sono due tasti. Il Completo si apre sempre sulla Selezione di
+Ogni strumento del motore prende nel Completo la lettera di VectorCraft, anche
+dove nello Standard la stessa lettera sceglie uno strumento di Fub: per esempio
+Selezione (`V`), Selezione diretta (`A`), Penna (`P`), Aggiungi e Togli punto
+(`+` e `-`), Testo (`T`), Segmento (`\`), Rettangolo (`M`), Ellisse (`L`),
+Pennello (`B`), Matita (`N`), Forbici (`C`), Sfumatura (`G`), Mano (`H`),
+Larghezza (`Maiusc+W`), Ruota vista (`Maiusc+H` senza selezione) e Zoom (`Z`).
+L'elenco intero è nella finestra «Tasti del disegno» del menu ≡; il cassetto
+degli strumenti mostra la lettera accanto al nome. Col motore presente nessuna
+lettera sceglie uno strumento di Fub, e `Maiusc+H`/`Maiusc+V` non capovolgono.
+La lettera da sola e quella con `Maiusc` sono due tasti. Il Completo si apre sempre sulla Selezione di
 VectorCraft, qualunque strumento fosse acceso prima, e ci torna dopo `Esc` su un
 tracciato e all'uscita dal testo, come VectorCraft. Senza motore (non ancora
 caricato) restano i tasti di Fub.
 
 Un tasto **non parte** mentre si scrive: in un campo di testo, mentre un IME
 compone, e con una lettera, una cifra o un segno quando lo strumento vuole il
-testo. Un tasto con `Ctrl`, `⌘` o `Alt` parte anche allora.
+testo. Mentre lo strumento Testo scrive sul foglio, un tasto con `Ctrl`, `⌘` o
+`Alt` chiude il testo e parte; in un campo di un pannello e con un IME no.
+In un elenco a discesa le lettere e le frecce scelgono la voce, e in un cursore a
+scorrimento le frecce cambiano il valore: lì non scelgono uno strumento e non
+spostano la selezione.
 
 Un tasto con un segno vale anche per la sua **posizione**, quella della
 tastiera americana su cui VectorCraft lo scrive, con o senza `Maiusc`. Prima
 conta il carattere che il tasto scrive, poi la posizione. Sulla tastiera
-italiana `Ctrl+[` (Indietro di un posto) è `Ctrl+È`, `Ctrl+]` è `Ctrl++`,
-`Ctrl+/` (Aggiungi riempimento) è `Ctrl+-`, `Ctrl+Maiusc+.` è il tasto del
-punto anche se con Maiusc dà `:`, Segmento (`\`) è `Ù`, `/` (Nessun colore) è
+italiana `Ctrl+[` (Indietro di un posto) è `Ctrl+È`, `Ctrl+Maiusc+.` è il tasto
+del punto anche se con Maiusc dà `:`, Segmento (`\`) è `Ù`, `/` (Nessun colore) è
 il tasto del meno; `+` (Aggiungi punto) resta il tasto `+`, perché lo scrive.
+Lo zoom vale per il carattere: sulla tastiera italiana `Ctrl++` e `Ctrl+-`
+ingrandiscono e rimpiccioliscono, e Avanti di un posto (`Ctrl+]`) e Aggiungi
+riempimento (`Ctrl+/`), che cadrebbero lì, non mostrano un tasto: se ne sceglie
+uno in Impostazioni › Scorciatoie.
+`Ctrl+'` è la griglia anche lì, dove l'apostrofo sta al posto del `-` americano.
 Il menu ≡ e la ricerca dei comandi scrivono il segno che il tasto porta sulla
 tastiera di chi disegna: lo impara da ogni tasto premuto, o lo chiede al
 sistema dove la WebView lo dice; prima, per la lingua italiana, usa la
@@ -91,12 +97,16 @@ nessun tasto è mostrato.
 Col motore presente i tasti senza `Ctrl` o `Alt` sono quelli di VectorCraft:
 
 - le frecce spostano la selezione (`Maiusc` per il passo grande, `Alt` per
-  spostare una copia), col comando Sposta leggermente del motore;
+  spostare una copia), col comando Sposta leggermente del motore. Ogni
+  pressione è un passo, anche quando si preme in fretta; tenute giù, le frecce
+  continuano finché il tasto non si lascia, e con `Alt` lasciano una copia per
+  volta;
 - `Canc` e `Backspace` cancellano la selezione (o i punti scelti con la
   Selezione diretta);
 - `D` riempimento e contorno predefiniti, `X` scambia il lato attivo,
   `Maiusc+X` scambia i colori, `/` nessun colore, `,` l'ultimo colore, `.`
-  l'ultima sfumatura, `Maiusc+D` la modalità di disegno;
+  l'ultima sfumatura, `Maiusc+D` la modalità di disegno. Un comando a cui si dà
+  un altro tasto in Impostazioni › Scorciatoie lascia la sua lettera;
 - `Esc` e `Invio` vanno prima allo strumento; senza niente da chiudere `Esc`
   toglie la selezione;
 - la lettera di uno strumento lo sceglie (sopra);
@@ -109,6 +119,10 @@ Col motore presente i tasti senza `Ctrl` o `Alt` sono quelli di VectorCraft:
   non uscirebbe mai dal foglio. Il suggerimento del foglio per i lettori di
   schermo lo dice;
 - `Spazio` tenuto, col puntatore sul foglio, trascina la vista come la Mano.
+
+I pulsanti, i menu e la finestra «Tasti del disegno» del menu ≡ mostrano questi
+tasti, compresi quelli cambiati in Impostazioni › Scorciatoie; un comando che col
+motore non ha un tasto non ne mostra. Senza motore mostrano quelli di Fub.
 
 Mentre lo strumento Testo scrive, le lettere, le frecce, lo `Spazio`, `Invio` e
 `Canc` sono del testo. I tasti che aveva solo lo Standard (`Tab` fra gli oggetti,
@@ -162,7 +176,7 @@ non la carica.
   mentre si scrive, prima di salvare.
 - **Cambiare un tasto** lo salva quando si esce dal campo; un campo vuoto vuol
   dire «nessun tasto». Un tasto che non si sa premere (una lettera senza
-  modificatori, `Maiusc` su un segno) lo dice e non salva niente. «Azzera»
+  modificatori, un modificatore che non esiste) lo dice e non salva niente. «Azzera»
   torna al tasto del motore.
 - **L'insieme di tasti** sceglie fra quelli del motore: «Di serie» e
   «Classico». Con dei tasti cambiati la scelta mostra «Personalizzato», e

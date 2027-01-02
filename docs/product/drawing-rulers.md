@@ -9,9 +9,9 @@
 Il [disegno](drawing.md) ha la sua unità di misura, che vale per i campi e
 per ciò che l'editor dice. Le **guide del documento**, linee orizzontali e
 verticali scritte nel file, restano dove sono quando un disegno le porta,
-scritte da un altro programma o da una versione precedente. Lo Standard non
-le mostra, non le crea e non le cambia: i righelli e le guide se ne sono
-andati con lui (decisione 0231). Le unità sono in
+scritte da un altro programma o da una versione precedente. Il Semplice, e il
+Completo senza motore, non le mostrano, non le creano e non le cambiano
+(decisione 0231). Le unità sono in
 `apps/client/src/editors/spatial/tools/rulers.ts`.
 
 Il **Completo** col motore le riporta come in VectorCraft
@@ -23,10 +23,12 @@ Il **Completo** col motore le riporta come in VectorCraft
 - una guida nuova si tira dal righello in alto (orizzontale) o a sinistra
   (verticale), con qualunque strumento; con Alt cambia asse, con Maiusc si
   aggancia alle tacche del righello; con lo strumento Tavola è della tavola
-  sotto il puntatore; lasciata sopra un righello non nasce;
+  sotto il puntatore; lasciata sopra un righello non nasce; Esc a metà
+  trascinamento la annulla;
 - con gli strumenti di selezione una guida si prende e si sposta (il
   cursore lo dice), con Alt se ne lascia una copia, e lasciata sopra un
-  righello si toglie;
+  righello si toglie; Esc a metà la riporta dov'era, come fa un cambio
+  delle guide che arriva da un altro riquadro;
 - un clic su una guida la sceglie (si colora come la selezione e toglie gli
   oggetti scelti), Maiusc+clic ne aggiunge un'altra o la toglie, un clic
   fuori dalle guide le lascia; trascinarne una sposta tutte le scelte, Canc
@@ -86,7 +88,10 @@ Nell'unità del documento ci sono:
   quarto; 6, 12, 18, 36 o 72 punti, da 12; in pixel restano quelli di
   sempre;
 - le misure che si leggono accanto al puntatore e quelle che si dicono:
-  «Misure: 20 millimetri × 10,6 millimetri.», e le coordinate del cursore.
+  «Misure: 20 millimetri × 10,6 millimetri.», e le coordinate del cursore;
+- le stesse misure quando le scrive il motore del Completo (la Misura, le
+  forme, i raggi, le distanze dell'aggancio, le aree in unità al quadrato),
+  coi numeri nella lingua dell'interfaccia.
 
 Lo spessore del contorno, la dimensione del testo e gli angoli restano nelle
 loro unità.
@@ -100,7 +105,7 @@ verticale; con Maiusc la linea va a passi di 45°, e senza si aggancia come
 gli altri strumenti. Il disegno non cambia e non c'è un passo di annulla. La
 linea e le misure restano sul foglio fino alla misura dopo; Esc a metà
 trascinamento la annulla e riporta quella di prima, e un altro strumento le
-toglie. Con «Etichette delle misure» spenta resta solo la linea. A uno zoom
+toglie. Con «Etichette di misura» spenta resta solo la linea. A uno zoom
 fatto dopo, le scritte si rifanno alla scala nuova, come i segni del
 passaggio di «Misura e ispeziona».
 
@@ -129,6 +134,12 @@ estensione, le frecce e il numero.
   «disegno:reale» (1:10 scrive 10 per ogni unità del foglio), linea, frecce,
   linee di estensione e testo. La finestra non manda un valore fuori dai
   limiti e spegne OK con una scala sbagliata.
+- **Il numero** è la misura della scena, come nel resto di Fub: 96 pixel sono
+  un pollice, 25,4 mm o 72 punti, anche se il foglio ha un'altra scala.
+  L'unità è quella delle opzioni, all'inizio i punti, e non segue quella del
+  documento. Una quota disegnata quando Fub contava 72 pixel per pollice
+  tiene il numero di allora finché non la si cambia o non si usa «Applica a
+  tutti».
 - **La sezione «Quota» del Design** c'è quando ogni oggetto scelto è una
   quota: cambia la distanza della linea dall'oggetto misurato, apre le
   opzioni della prima quota (OK le manda a tutte le scelte) e «Applica a

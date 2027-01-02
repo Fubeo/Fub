@@ -11,11 +11,11 @@
 import type { SceneEngine } from "../scene/engine";
 import { parseFragment, rawOf, scopeOf } from "../scene/model";
 import type { Op } from "../scene/ops";
-import { attributeKey, type Elem } from "../scene/serialize";
+import { attributeKey, type Elem, type Run } from "../scene/serialize";
 import { NS_SVG, type NodeId, type XmlDocument } from "../scene/xml";
 
-/// Gli elementi che hanno testo e non figli.
-const TEXT_TAGS: ReadonlySet<string> = new Set(["tspan", "title", "desc"]);
+/// Gli elementi che hanno testo, o i pezzi di una riga, e non figli.
+const TEXT_TAGS: ReadonlySet<string> = new Set(["tspan", "textPath", "title", "desc"]);
 
 function read(doc: XmlDocument, id: NodeId): Elem | null {
   const element = doc.element(id);
@@ -27,12 +27,22 @@ function read(doc: XmlDocument, id: NodeId): Elem | null {
   }
   const tag = element.local;
   if (TEXT_TAGS.has(tag)) {
-    let text = "";
+    const runs: Run[] = [];
+    let pieces = false;
     for (const child of element.children) {
       const node = doc.nodes[child]!;
-      if (node.kind === "text" || node.kind === "cdata") text += node.value;
+      if (node.kind === "text" || node.kind === "cdata") {
+        runs.push(node.value);
+      } else if (node.kind === "element") {
+        // Un pezzo ha solo testo dentro: altro non sta in un'operazione, e
+        // l'eco torna com'era arrivata.
+        const piece = read(doc, child);
+        if (piece === null || piece.tag !== "tspan" || piece.runs !== undefined) return null;
+        runs.push({ text: piece.text ?? "", attrs: piece.attrs });
+        pieces = true;
+      }
     }
-    return { tag, attrs, text };
+    return pieces ? { tag, attrs, runs } : { tag, attrs, text: runs.join("") };
   }
   const children: Elem[] = [];
   for (const child of element.children) {

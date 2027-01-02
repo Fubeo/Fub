@@ -32,17 +32,24 @@ const RECORD_SUFFIX: &str = ".record";
 const STAGING_SUFFIX: &str = ".staging";
 const OLD_SUFFIX: &str = ".old";
 const REJECTED_SUFFIX: &str = ".rejected";
+
+/// Il lock di scrittura del vault quando non può stare accanto alla radice: lo
+/// prende l'host, e non è contenuto del vault. Uno snapshot non lo porta.
+pub const INNER_WRITER_LOCK: &str = ".fub/writer.lock";
+
 static TRANSACTION_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
 mod apply;
 mod disk;
+mod extras;
 mod recovery;
 
 use disk::{
     acquire_lock, collect_authoritative, create_private_directory_all, io_error, normalize_path,
     read_regular_file, symlink_metadata, sync_parent, sync_tree, transaction_id,
-    validate_payload_tree, write_regular_file,
+    validate_payload_tree, write_dated_file, write_regular_file, Collected,
 };
+use extras::{FileDate, SnapshotExtras};
 
 pub use apply::{
     apply_snapshot, recover_snapshots, SnapshotApplier, SnapshotApplyReport, SnapshotFault,
@@ -204,6 +211,7 @@ pub struct SnapshotBundle {
     manifest: SnapshotManifest,
     base_revision: Revision,
     files: BTreeMap<String, Vec<u8>>,
+    extras: SnapshotExtras,
 }
 
 impl SnapshotBundle {
@@ -219,6 +227,7 @@ impl SnapshotBundle {
             manifest,
             base_revision,
             files,
+            extras: SnapshotExtras::default(),
         };
         bundle.validate()?;
         Ok(bundle)
@@ -230,8 +239,9 @@ impl SnapshotBundle {
         if !metadata.is_dir() {
             return Err(SnapshotError::InvalidRoot(root.to_owned()));
         }
-        let mut files = BTreeMap::new();
-        collect_authoritative(root, root, &mut files)?;
+        let mut found = Collected::default();
+        collect_authoritative(root, root, &mut found)?;
+        let Collected { files, extras } = found;
         let entries = files
             .iter()
             .map(|(path, bytes)| entry_for_path(path, bytes))
@@ -242,6 +252,7 @@ impl SnapshotBundle {
             manifest,
             base_revision,
             files,
+            extras,
         };
         bundle.validate()?;
         Ok(bundle)
@@ -255,7 +266,12 @@ impl SnapshotBundle {
     /// claim, così il confronto sotto lock continua a proteggere dalle
     /// scritture avvenute dopo l'osservazione.
     pub fn rebased(self, base_revision: Revision) -> Result<Self, SnapshotError> {
-        Self::new(self.manifest, base_revision, self.files)
+        let bundle = Self {
+            base_revision,
+            ..self
+        };
+        bundle.validate()?;
+        Ok(bundle)
     }
 
     /// Legge un contenitore snapshot (`manifest.json` + `payload/`).
@@ -312,7 +328,14 @@ impl SnapshotBundle {
             files.insert(entry.path.clone(), bytes);
         }
 
-        Self::new(envelope.manifest, envelope.base_revision, files)
+        let bundle = Self {
+            manifest: envelope.manifest,
+            base_revision: envelope.base_revision,
+            files,
+            extras: envelope.extras,
+        };
+        bundle.validate()?;
+        Ok(bundle)
     }
 
     /// Pubblica il contenitore con una directory temporanea sorella e rename.
@@ -369,7 +392,7 @@ impl SnapshotBundle {
     fn validate(&self) -> Result<(), SnapshotError> {
         self.manifest.validate_files(&self.files)?;
         validate_digest(&self.base_revision, "<base_revision>")?;
-        Ok(())
+        self.extras.validate(&self.files)
     }
 
     fn write_container(&self, path: &Utf8Path) -> Result<(), SnapshotError> {
@@ -379,6 +402,7 @@ impl SnapshotBundle {
             schema_version: SNAPSHOT_SCHEMA_VERSION,
             base_revision: self.base_revision.clone(),
             manifest: self.manifest.clone(),
+            extras: self.extras.clone(),
         };
         let manifest = serde_json::to_vec(&envelope)
             .map_err(|error| SnapshotError::Serialization(error.to_string()))?;
@@ -389,8 +413,9 @@ impl SnapshotBundle {
                 create_private_directory_all(parent)
                     .map_err(|source| io_error("create snapshot payload parent", parent, source))?;
             }
-            write_regular_file(&destination, bytes)?;
+            write_dated_file(&destination, bytes, self.extras.modified_at(relative))?;
         }
+        self.extras.create_folders(&path.join(PAYLOAD_DIR))?;
         sync_tree(path)?;
         Ok(())
     }
@@ -401,6 +426,10 @@ struct SnapshotEnvelope {
     schema_version: SchemaVersion,
     base_revision: Revision,
     manifest: SnapshotManifest,
+    /// Facoltativi e fuori dal digest: uno snapshot di prima si legge ancora,
+    /// e un Fub di prima legge questo ignorandoli.
+    #[serde(flatten)]
+    extras: SnapshotExtras,
 }
 
 fn entry_for_path(path: &str, bytes: &[u8]) -> Result<SnapshotEntry, SnapshotError> {
@@ -465,7 +494,7 @@ fn classify_path(
             .ok_or_else(|| SnapshotError::InvalidPath(path.to_owned()))?;
         return Ok((SnapshotClass::Plugin, format!("plugin:{owner}"), None));
     }
-    if path == ".fub/data/entries.json" {
+    if disk::is_derived_file(path) {
         return Err(SnapshotError::ExcludedDerived(path.to_owned()));
     }
     if path.starts_with(".trash/") {
@@ -504,7 +533,21 @@ fn validate_catalog_entry(entry: &SnapshotEntry) -> Result<(), SnapshotError> {
 }
 
 fn validate_relative_path(path: &str) -> Result<(), SnapshotError> {
-    if path.is_empty() || path.contains('\\') || path.contains('\0') || path.starts_with('/') {
+    validate_path_on(path, cfg!(windows))
+}
+
+/// Un path relativo e canonico, scrivibile su questa macchina.
+///
+/// I nomi che solo Windows rifiuta (`Perché?.md`) altrove sono nomi come gli
+/// altri, e una nota così non deve lasciare senza copia tutto il vault. Su
+/// Windows `:` apre un flusso nascosto, `\` cambia cartella e `CON` è un
+/// dispositivo: lì uno snapshot che li contiene si ferma al preflight.
+fn validate_path_on(path: &str, windows: bool) -> Result<(), SnapshotError> {
+    if path.is_empty()
+        || (windows && path.contains('\\'))
+        || path.contains('\0')
+        || path.starts_with('/')
+    {
         return Err(SnapshotError::InvalidPath(path.to_owned()));
     }
     let candidate = Path::new(path);
@@ -515,7 +558,9 @@ fn validate_relative_path(path: &str) -> Result<(), SnapshotError> {
                 let name = name
                     .to_str()
                     .ok_or_else(|| SnapshotError::InvalidPath(path.to_owned()))?;
-                validate_portable_component(name, path)?;
+                if windows {
+                    validate_windows_component(name, path)?;
+                }
                 saw = true;
             }
             _ => return Err(SnapshotError::InvalidPath(path.to_owned())),
@@ -528,7 +573,7 @@ fn validate_relative_path(path: &str) -> Result<(), SnapshotError> {
     Ok(())
 }
 
-fn validate_portable_component(name: &str, path: &str) -> Result<(), SnapshotError> {
+fn validate_windows_component(name: &str, path: &str) -> Result<(), SnapshotError> {
     if name.ends_with(['.', ' '])
         || name.chars().any(|character| {
             character.is_control() || matches!(character, '<' | '>' | ':' | '"' | '|' | '?' | '*')

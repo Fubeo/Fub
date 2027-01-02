@@ -721,7 +721,7 @@ def nomi(cs, al_piu=4):
 
 def testo_confronto(c, tutti, fatti, corto=False):
     rs = confronta(c, tutti, fatti)
-    out = [f"{quando(c['t'])} [{c['id']}] {c['testo']}" + (f" (#{c['pr']})" if c.get("pr") else "")
+    out = [f"{quando(c['t'])} [{c['id']}] (senza le condizioni) {c['testo']}" + (f" (#{c['pr']})" if c.get("pr") else "")
            + (" (ricostruito)" if c.get("ricostruito") else ""), "  cambia: " + ", ".join(f"{k} {v}".strip() for k, v in c["voci"].items())]
     for g in ("velocità", "qualità"):
         for r in (r for r in rs if MISURE[r["misura"]][1] == g):
@@ -818,7 +818,9 @@ def cambio(a):
         return 2
     r = {"t": round(t), "testo": testo[0][:140], "pr": None, "voci": voci or {"detto": testo[0][:60]}, "mano": True}
     if atteso:
-        r.update(atteso=atteso, controllo=round(max(t, ORA) + giorni * 86400))
+        from telemetria_condizioni import agenti_veri  # quel modulo importa questo
+        # Si decide prima quanti casi servono, e si annota quanti agenti lavoravano davvero.
+        r.update(atteso=atteso, controllo=round(max(t, ORA) + giorni * 86400), casi_minimi=CASI, agenti_veri=agenti_veri(t - 86400, t))
     if not scrivi([r]):
         print("questo cambio è già annotato, non lo riscrivo")
         return 0
@@ -862,7 +864,7 @@ def sezione(da):
         rs = [x for x in confronta(c, tutti, fatti) if x["verdetto"] != "non si può dire"]
         if rs and detti < 3:
             detti += 1
-            r.append(f"- Prima e dopo «{c['testo'][:60]}»: " + "; ".join(
+            r.append(f"- Prima e dopo, senza le condizioni, «{c['testo'][:60]}»: " + "; ".join(
                 f"{MISURE[x['misura']][0]} {riassunto(x['misura'], x['prima'])} → {riassunto(x['misura'], x['dopo'])}, {x['verdetto']}"
                 for x in rs) + ". " + (giudizio(rs) or ""))
     if not detti:

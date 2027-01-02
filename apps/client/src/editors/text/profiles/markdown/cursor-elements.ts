@@ -9,6 +9,7 @@
 import { type EditorState, type SelectionRange, StateField } from "@codemirror/state";
 import { syntaxTree } from "@codemirror/language";
 import type { SyntaxNode } from "@lezer/common";
+import { isStrictlyInsideCode } from "./parser";
 import { containerMath, isMathContainer } from "./render-inline";
 
 export type CursorElement =
@@ -65,6 +66,8 @@ function pairAt(state: EditorState, range: Span, pattern: RegExp): { from: numbe
   for (const match of line.text.matchAll(pattern)) {
     const at = match.index;
     if (at < start && end < at + match[0].length || (at <= start && end <= at + match[0].length && start !== end)) {
+      // Una coppia scritta dentro il codice è testo; una che lo contiene no.
+      if (isStrictlyInsideCode(state, line.from + at + 1)) continue;
       return { from: line.from + at, to: line.from + at + match[0].length };
     }
   }
@@ -83,6 +86,19 @@ export const HTML_TWIN: Partial<Record<CursorElement, string>> = {
   strong: "strong", em: "em", strike: "del", sup: "sup", sub: "sub", highlight: "mark",
 };
 const htmlPair = (tag: string): RegExp => new RegExp(`<${tag}>(?:(?!</${tag}>)[^\\n])*?</${tag}>`, "g");
+
+/// Dove si inserisce qualcosa che ha parentesi sue (un'immagine, il richiamo di
+/// una nota, un altro collegamento): su `range`, o subito dopo il wikilink o
+/// l'incorporamento che un suo estremo spezzerebbe.
+export function besideWikilink(state: EditorState, range: Pick<Span, "from" | "to">): { from: number; to: number } {
+  for (const at of [range.to, range.from]) {
+    const link = pairAt(state, { from: at, to: at, empty: true }, WIKILINK_PAIR);
+    if (!link) continue;
+    const after = Math.max(range.to, link.to);
+    return { from: after, to: after };
+  }
+  return range;
+}
 
 /// Dentro una formula `$…$`, letta sul suo contenitore come fa la Lettura: può
 /// cominciare su una riga e chiudere sulla seguente.
@@ -139,7 +155,7 @@ export interface ElementMarks {
 const MARK_OF: Partial<Record<CursorElement, string>> = {
   strong: "EmphasisMark", em: "EmphasisMark", strike: "StrikethroughMark", sup: "SuperscriptMark", sub: "SubscriptMark",
 };
-const PAIR_MARKS: Partial<Record<CursorElement, readonly [number, number]>> = { highlight: [2, 2], underline: [3, 4] };
+const PAIR_MARKS: Partial<Record<CursorElement, readonly [number, number]>> = { highlight: [2, 2], comment: [2, 2], underline: [3, 4] };
 const TWIN_MARKS = (tag: string): readonly [number, number] => [tag.length + 2, tag.length + 3];
 
 /// L'elemento `element` più interno che contiene `range`, coi suoi segni: ciò

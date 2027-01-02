@@ -8,7 +8,8 @@ import { createTextEngine } from "../../engine";
 import { markdownGrammar } from "./grammar";
 import { livePreview } from "./livepreview";
 import { Race } from "../../../../ui/race";
-import { matchingDocuments } from "../../../../host/query";
+import { matchingDocuments, vaultStatus } from "../../../../host/query";
+import { forwardNotice } from "../../../../state/kernel";
 import { embedTasksBlocks, fillQueryBlock, markTaskDues, TASKS_QUERY_VIEW } from "./query-block";
 import { parsedView } from "./test-support";
 
@@ -17,6 +18,7 @@ import { parsedView } from "./test-support";
 vi.mock("../../../../host/query", async (importActual) => ({
   ...(await importActual<typeof import("../../../../host/query")>()),
   matchingDocuments: vi.fn(),
+  vaultStatus: vi.fn(async () => ({ indexing: "ready" })),
 }));
 
 /// Chi monta le view, finto: ricorda cosa gli si chiede.
@@ -356,6 +358,7 @@ describe("la pastiglia della scadenza", () => {
 describe("il recinto ```query```", () => {
   type Found = Awaited<ReturnType<typeof matchingDocuments>>;
   const found = (docs: string[]): Found => ({ items: docs.map((doc) => ({ doc })), total: docs.length }) as unknown as Found;
+  const indexAdvances = (): void => forwardNotice({ event: { type: "index_updated" } } as never);
 
   for (const ending of ["rigetta", "risolve"] as const) {
     it(`un giro scaduto la cui ricerca ${ending} non scrive nel blocco`, async () => {
@@ -385,6 +388,73 @@ describe("il recinto ```query```", () => {
       life.close();
     });
   }
+
+  it("mentre il vault indicizza non dice «nessuna nota», e si rifà quando l'indice è pronto", async () => {
+    const search = vi.mocked(matchingDocuments);
+    const status = vi.mocked(vaultStatus);
+    search.mockReset();
+    search.mockResolvedValue(found([]));
+    status.mockResolvedValue({ indexing: "running" } as never);
+    const block = document.createElement("div");
+    const life = openLifetime();
+    await new Race().last((expected) => fillQueryBlock(block, "nota", expected, life));
+    expect(block.textContent).toBe("Indicizzazione in corso…");
+
+    // A metà: ciò che c'è si vede, e si dice che non è tutto.
+    search.mockResolvedValue(found(["Prima.md"]));
+    indexAdvances();
+    await vi.waitFor(() => expect(block.textContent).toContain("Prima"));
+    expect(block.textContent).toContain("Indicizzazione in corso…");
+
+    status.mockResolvedValue({ indexing: "ready" } as never);
+    search.mockResolvedValue(found(["Prima.md", "Seconda.md"]));
+    indexAdvances();
+    await vi.waitFor(() => expect(block.textContent).toContain("Seconda"));
+    expect(block.textContent).not.toContain("Indicizzazione");
+
+    // Con l'indice pronto il blocco non segue più ogni salvataggio.
+    const asked = search.mock.calls.length;
+    indexAdvances();
+    await Promise.resolve();
+    expect(search).toHaveBeenCalledTimes(asked);
+    life.close();
+  });
+
+  it("l'indice finito mentre la risposta è in volo non si perde, e una resa chiusa non chiede più", async () => {
+    const search = vi.mocked(matchingDocuments);
+    const status = vi.mocked(vaultStatus);
+    let answer!: (value: Found) => void;
+    search.mockReset();
+    search.mockReturnValueOnce(new Promise<Found>((resolve) => { answer = resolve; }));
+    search.mockResolvedValue(found(["Nuova.md"]));
+    status.mockResolvedValueOnce({ indexing: "running" } as never);
+    status.mockResolvedValue({ indexing: "running" } as never);
+    const block = document.createElement("div");
+    const life = openLifetime();
+    const first = new Race().last((expected) => fillQueryBlock(block, "nota", expected, life));
+    indexAdvances();
+    answer(found([]));
+    await first;
+    await vi.waitFor(() => expect(block.textContent).toContain("Nuova"));
+
+    life.close();
+    const asked = search.mock.calls.length;
+    indexAdvances();
+    await Promise.resolve();
+    expect(search).toHaveBeenCalledTimes(asked);
+    status.mockResolvedValue({ indexing: "ready" } as never);
+  });
+
+  it("le note trovate si scrivono dalla cartella della nota che ha il blocco", async () => {
+    const search = vi.mocked(matchingDocuments);
+    search.mockReset();
+    search.mockResolvedValueOnce(found(["Diario/Ieri.md", "Spese/Sconto 50%.md"]));
+    const block = document.createElement("div");
+    await new Race().last((expected) => fillQueryBlock(block, "nota", expected, openLifetime(), "Diario/Oggi.md"));
+    const links = [...block.querySelectorAll<HTMLElement>("a.internal-path")];
+    expect(links.map((link) => link.dataset.path)).toEqual(["Ieri.md", "../Spese/Sconto%2050%25.md"]);
+    expect(links.map((link) => link.textContent)).toEqual(["Diario/Ieri", "Spese/Sconto 50%"]);
+  });
 
   it("un errore vero del giro corrente si dice nel blocco", async () => {
     const search = vi.mocked(matchingDocuments);

@@ -1362,6 +1362,89 @@
       }
     },
     {
+      "input": "[k:true] [n:>2]",
+      "typing": false,
+      "out": {
+        "ok": {
+          "any": [
+            {
+              "all": [
+                {
+                  "negated": false,
+                  "predicate": {
+                    "kind": "property",
+                    "filter": {
+                      "key": "k",
+                      "test": {
+                        "op": "contains",
+                        "kind": "bool",
+                        "value": true
+                      }
+                    }
+                  }
+                },
+                {
+                  "negated": false,
+                  "predicate": {
+                    "kind": "property",
+                    "filter": {
+                      "key": "n",
+                      "test": {
+                        "op": "greater_than",
+                        "kind": "number",
+                        "value": 2.0
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "input": "[﻿k] line:(rosa)",
+      "typing": false,
+      "out": {
+        "ok": {
+          "any": [
+            {
+              "all": [
+                {
+                  "negated": false,
+                  "predicate": {
+                    "kind": "property",
+                    "filter": {
+                      "key": "﻿k",
+                      "test": {
+                        "op": "exists"
+                      }
+                    }
+                  }
+                },
+                {
+                  "negated": false,
+                  "predicate": {
+                    "kind": "scoped",
+                    "scope": "line",
+                    "text": {
+                      "text": "rosa",
+                      "mode": "terms",
+                      "fields": [],
+                      "tolerance": "exact",
+                      "partial_last_term": false,
+                      "case_sensitive": false
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
       "input": "ore 10:30 https://esempio.it/x",
       "typing": false,
       "out": {
@@ -2430,6 +2513,36 @@
       "out": "device"
     },
     {
+      "path": "CON .md",
+      "naming": "existing",
+      "out": null
+    },
+    {
+      "path": "CON .md",
+      "naming": "new",
+      "out": "device"
+    },
+    {
+      "path": "com¹.md",
+      "naming": "existing",
+      "out": null
+    },
+    {
+      "path": "com¹.md",
+      "naming": "new",
+      "out": "device"
+    },
+    {
+      "path": "conout$.md",
+      "naming": "existing",
+      "out": null
+    },
+    {
+      "path": "conout$.md",
+      "naming": "new",
+      "out": "device"
+    },
+    {
       "path": "note?.md",
       "naming": "existing",
       "out": null
@@ -2610,6 +2723,36 @@
       "out": "machine"
     },
     {
+      "path": ".FUB/settings.json",
+      "naming": "existing",
+      "out": "machine"
+    },
+    {
+      "path": ".FUB/settings.json",
+      "naming": "new",
+      "out": "machine"
+    },
+    {
+      "path": "Projects/.Trash/note.md",
+      "naming": "existing",
+      "out": "machine"
+    },
+    {
+      "path": "Projects/.Trash/note.md",
+      "naming": "new",
+      "out": "machine"
+    },
+    {
+      "path": ".traſh/note.md",
+      "naming": "existing",
+      "out": "machine"
+    },
+    {
+      "path": ".traſh/note.md",
+      "naming": "new",
+      "out": "machine"
+    },
+    {
       "path": ".fubbo/note.md",
       "naming": "existing",
       "out": null
@@ -2676,6 +2819,26 @@
     },
     {
       "path": "NULL.md",
+      "naming": "new",
+      "out": null
+    },
+    {
+      "path": "CON a.md",
+      "naming": "existing",
+      "out": null
+    },
+    {
+      "path": "CON a.md",
+      "naming": "new",
+      "out": null
+    },
+    {
+      "path": "conın$.md",
+      "naming": "existing",
+      "out": null
+    },
+    {
+      "path": "conın$.md",
       "naming": "new",
       "out": null
     },
@@ -2824,6 +2987,10 @@
       "out": "note.md"
     },
     {
+      "path": "a/﻿b.md",
+      "out": "a/﻿b.md"
+    },
+    {
       "path": "folder / note.md",
       "out": "folder/note.md"
     },
@@ -2864,6 +3031,14 @@
     {
       "s": "  spaces around  ",
       "out": "spaces around"
+    },
+    {
+      "s": "﻿bom",
+      "out": "﻿bom"
+    },
+    {
+      "s": "nel",
+      "out": "nel"
     },
     {
       "s": "UPPERCASE",
@@ -2991,7 +3166,27 @@
     {
       "from": "x.svg",
       "to": "nota:1.md",
-      "out": "nota:1.md"
+      "out": "./nota:1.md"
+    },
+    {
+      "from": "x.svg",
+      "to": "nota:1/dentro.md",
+      "out": "./nota:1/dentro.md"
+    },
+    {
+      "from": "a/x.svg",
+      "to": "nota:1.md",
+      "out": "../nota:1.md"
+    },
+    {
+      "from": "x.svg",
+      "to": "c:1.md",
+      "out": "c:1.md"
+    },
+    {
+      "from": "x.svg",
+      "to": "più:1.md",
+      "out": "più:1.md"
     },
     {
       "from": "x.svg",

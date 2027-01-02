@@ -8,20 +8,26 @@ impl crate::resources::ResourceHost for Host {
         vault: Option<&str>,
         id: &DocId,
     ) -> Result<crate::resources::ResourceDescriptor, PluginError> {
-        self.in_session(vault, |session| {
-            let prepared = {
-                let workspace = session.workspace.read()?;
-                workspace
-                    .prepare_resource_open(id)
-                    .map_err(PluginError::from)?
-            };
-            let lease = prepared.invoke().map_err(PluginError::from)?;
-            let id = DocId::new(lease.path.clone());
-            let mime = crate::resources::resource_mime_or_octet(&id).to_owned();
-            self.resources
-                .write()?
-                .open(session.root.to_string(), id, lease, mime)
-        })
+        let (root, prepared) = self.in_session(vault, |session| {
+            let prepared = session
+                .workspace
+                .read()?
+                .prepare_resource_open(id)
+                .map_err(PluginError::from)?;
+            Ok((session.root.clone(), prepared))
+        })?;
+        // Il disco si tocca senza tenere le sessioni: un disco lento fermerebbe
+        // chi apre o chiude un altro vault, e dietro di lui tutti i comandi.
+        let lease = prepared.invoke().map_err(PluginError::from)?;
+        let id = DocId::new(lease.path.clone());
+        let mime = crate::resources::resource_mime_or_octet(&id).to_owned();
+        // Il vault può essersi chiuso nel frattempo: si registra solo in una
+        // sessione ancora aperta, nell'ordine Sessions -> Resources.
+        let sessions = self.sessions.read()?;
+        sessions.session(&root)?;
+        self.resources
+            .write()?
+            .open(root.to_string(), id, lease, mime)
     }
 
     fn resource_read(
@@ -30,19 +36,20 @@ impl crate::resources::ResourceHost for Host {
         offset: u64,
         len: u32,
     ) -> Result<Vec<u8>, PluginError> {
-        // Ordine unico Sessions -> Resources. Il registro delle sessioni tiene
-        // viva l'apertura; né workspace né tabella risorse attraversano l'I/O.
-        let sessions = self.sessions.read()?;
-        let lease = self.resources.read()?.lease(handle)?;
-        let session = sessions.session(&lease.root)?;
+        // Ordine unico Sessions -> Resources. Né le sessioni, né il workspace,
+        // né la tabella risorse attraversano l'I/O.
         let prepared = {
+            let sessions = self.sessions.read()?;
+            let lease = self.resources.read()?.lease(handle)?;
+            let session = sessions.session(&lease.root)?;
             let workspace = session.workspace.read()?;
             workspace
                 .prepare_resource_read(lease, offset, crate::resources::clamp_chunk(len) as usize)
                 .map_err(PluginError::from)?
         };
         let bytes = prepared.invoke().map_err(PluginError::from)?;
-        // resource_close può revocare anche una lettura in volo. L'handle non
+        // resource_close, o la chiusura del vault, può revocare anche una
+        // lettura in volo. L'handle non
         // si riusa: una riapertura non può rendere valido questo risultato.
         if self.resources.read()?.resolve(handle).is_none() {
             return Err(PluginError::BadArgs(
@@ -75,6 +82,10 @@ impl crate::resources::ResourceWrite for Host {
         reuse: crate::resources::ResourceReuse,
     ) -> Result<crate::resources::ResourceWriteReceipt, PluginError> {
         let id = doc_id(id.as_str())?;
+        // Il vault si sceglie una volta: senza nome è il corrente di adesso, e
+        // un cambio a metà non può confrontare con uno e scrivere nell'altro.
+        let root = self.session_root(vault)?;
+        let vault = Some(root.as_str());
         let reuse_same = reuse == crate::resources::ResourceReuse::SameContent;
         // Riusare un file che c'è e ricoprirne uno alla sua revisione sono due
         // domande diverse: insieme non hanno un senso da indovinare.

@@ -505,6 +505,8 @@ fn invoked() -> BTreeSet<String> {
     let client = root().join("../../apps/client/src");
     [
         "host/ipc.ts",
+        "host/artifact-transport.ts",
+        "host/document-package-transport.ts",
         "editors/media/transport.ts",
         "shells/mobile/bridge.ts",
     ]

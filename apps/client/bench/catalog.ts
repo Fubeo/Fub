@@ -31,7 +31,7 @@ import { mount as mount } from "../src/theme/loader";
 import { contrast } from "../src/theme/contrast";
 import { mountTree, mountWebviewFocusMonitor } from "../src/ui/node";
 import { openLifetime } from "../src/ui/lifetime";
-import { COMPONENTS } from "../src/theme/scrittoio/anatomia";
+import { LIVE_COMPONENTS } from "../src/theme/scrittoio/anatomia";
 import { anatomyProof, keepScrollersReachable } from "../src/dev/catalogo/anatomia";
 import { FAMILIES, LEADINGS, PROSE, SCALE, WEIGHTS } from "../src/dev/catalogo/caratteri";
 import { SAMPLES } from "../src/dev/catalogo/samples";
@@ -91,7 +91,7 @@ function section(title: string): HTMLElement {
  * (`anatomyProof`): ogni foto è quella di un selettore reale. */
 function anatomy(): void {
   const grid = section("Shell anatomy");
-  for (const component of COMPONENTS) {
+  for (const component of LIVE_COMPONENTS) {
     for (const state of component.states) {
       const cell = el("div", "cella");
       cell.append(el("span", "didascalia", `${component.name} · ${state.label}`));

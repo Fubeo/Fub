@@ -38,12 +38,17 @@ impl StatoFamiglia for Stato {
     }
 
     /// Il modo di disegno è della sessione: cambiarlo è una lettura, niente passo.
-    fn legge(&self, id: &str) -> bool {
+    fn legge(id: &str) -> bool {
         id == MODO_DI_DISEGNO
     }
 
     /// Solo `normal` e `behind` si fanno; il resto si dice prima del motore, in italiano.
-    fn argomenti_della_copia(id: &str, _copia: &Copia, _selezione: &[String], valore: Value) -> Result<Value, PluginError> {
+    fn argomenti_della_copia(
+        id: &str,
+        _copia: &Copia,
+        _selezione: &[String],
+        valore: Value,
+    ) -> Result<Value, PluginError> {
         if id != MODO_DI_DISEGNO {
             return Ok(valore);
         }

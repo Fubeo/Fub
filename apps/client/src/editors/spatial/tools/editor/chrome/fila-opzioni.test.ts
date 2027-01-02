@@ -196,6 +196,33 @@ describe("fila delle opzioni dello strumento (Piano 8 T11 + T23)", () => {
     life.close();
   });
 
+  it("la scheda dello spessore chiusa con Esc si riapre al primo clic", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const life = openLifetime();
+    const ctx = fakeCtx({ tool: "rect" });
+    const row = createToolOptionsRow({ host, ctx, lifetime: life });
+    row.sync();
+    const open = (): Element | null => document.querySelector(".draw-spessore");
+    const btn = row.element.querySelector<HTMLButtonElement>(".draw-opzioni-wbtn")!;
+    btn.click();
+    expect(open()).not.toBeNull();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    expect(open()).toBeNull();
+    btn.click();
+    expect(open()).not.toBeNull();
+    // Cambiata la misura, il pulsante è lo stesso: un clic la chiude.
+    document.querySelector<HTMLElement>(".draw-spessore input")!.focus();
+    ctx.setWidth(9);
+    row.sync();
+    expect(row.element.querySelector(".draw-opzioni-wbtn")).toBe(btn);
+    expect(btn.textContent).toContain("9");
+    btn.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    btn.click();
+    expect(open()).toBeNull();
+    life.close();
+  });
+
   it("è una barra degli strumenti: un punto di Tab, le frecce la percorrono", () => {
     const host = document.createElement("div");
     document.body.append(host);

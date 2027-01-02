@@ -1,0 +1,107 @@
+diff --git a/crates/calc/src/recalc.rs b/crates/calc/src/recalc.rs
+--- a/crates/calc/src/recalc.rs
++++ b/crates/calc/src/recalc.rs
+@@ -1128,6 +1128,35 @@ impl Calc {
+         self.run(wb, all, Some(kept));
+     }
+ 
++    /// Updates the graph after a structural edit of a workbook in manual calculation mode: the
++    /// formulas keep the values they show, as in Excel, and only those written by the edit
++    /// (`changed`, or without a value yet) are evaluated.
++    pub fn structure_changed(&mut self, wb: &mut Workbook, changed: &[Key]) {
++        self.rebuild(wb);
++        for i in 0..wb.sheets.len() {
++            // Spills go with their formula: one that is gone takes its values away.
++            let orphans: Vec<CellRef> = wb
++                .sheet(i)
++                .map_or_else(Vec::new, |sh| sh.spill_ranges.keys().copied().filter(|&a| !self.graph.nodes.contains_key(&(i, a))).collect());
++            if orphans.is_empty() {
++                continue;
++            }
++            if let Some(sh) = wb.sheet_mut(i) {
++                for anchor in orphans {
++                    if let Some(r) = sh.spill_ranges.remove(&anchor) {
++                        sh.spill.retain(|c, _| !r.contains(*c));
++                    }
++                }
++            }
++        }
++        let fresh = |k: &Key| wb.sheet(k.0).and_then(|s| s.cell(k.1)).is_some_and(|c| c.value == Value::Empty);
++        let mut own: Vec<Key> = self.graph.nodes.keys().copied().filter(fresh).collect();
++        own.extend(changed.iter().copied().filter(|k| self.graph.nodes.contains_key(k)));
++        own.sort_unstable();
++        own.dedup();
++        self.run(wb, own, None);
++    }
++
+     /// Updates the graph for cells whose content changed and recalculates what depends on them.
+     pub fn cells_changed(&mut self, wb: &mut Workbook, changed: &[Key]) {
+         let mut cleared: Vec<(usize, RangeRef)> = Vec::new();
+diff --git a/crates/engine/src/cmd/mod.rs b/crates/engine/src/cmd/mod.rs
+--- a/crates/engine/src/cmd/mod.rs
++++ b/crates/engine/src/cmd/mod.rs
+@@ -302,7 +302,7 @@ pub(crate) fn cell_param_on(s: &Session, p: &Json, key: &str, sheet: usize) -> R
+ 
+ /// Applies an edit to a copy of the active workbook, then recalculates and commits it.
+ /// `changed` collects cells whose content changed; set `structural` for row/column/sheet edits
+-/// (full recalc).
++/// (full recalc, unless calculation is manual).
+ pub struct Ctx<'a> {
+     pub wb: Workbook,
+     pub changed: Vec<Key>,
+@@ -345,7 +345,9 @@ pub(crate) fn commit<R>(d: &mut DocState, f: impl FnOnce(&mut Ctx) -> Result<R>)
+     if let Some(t0) = t0 {
+         eprintln!("commit: edit {:?}, {} changed", t0.elapsed(), changed.len());
+     }
+-    if structural {
++    if structural && wb.calc.mode == gridcraft_model::CalcMode::Manual {
++        d.calc.structure_changed(&mut wb, &changed);
++    } else if structural {
+         d.calc.recalc_all(&mut wb);
+     } else if !changed.is_empty() {
+         d.calc.cells_changed(&mut wb, &changed);
+diff --git a/crates/engine/src/tests.rs b/crates/engine/src/tests.rs
+--- a/crates/engine/src/tests.rs
++++ b/crates/engine/src/tests.rs
+@@ -2662,6 +2662,41 @@ fn structural_edits_move_spills_with_their_formula() {
+     assert_eq!(col(&s), [Value::Empty, Value::Empty, Value::Empty, Value::Empty]);
+ }
+ 
++#[test]
++fn structural_edits_in_manual_mode_keep_the_values_shown() {
++    let mut s = s();
++    s.execute("cell.set", json!({"cell": "A1", "input": "10"})).unwrap();
++    s.execute("cell.set", json!({"cell": "B1", "input": "=A1*2"})).unwrap();
++    s.execute("cell.set", json!({"cell": "D1", "input": "=SEQUENCE(A1/5)"})).unwrap();
++    s.execute("formulas.calculationOptions", json!({"mode": "manual"})).unwrap();
++    s.execute("cell.set", json!({"cell": "A1", "input": "15"})).unwrap();
++    s.execute("home.insertRows", json!({"rows": "1:1"})).unwrap();
++    assert_eq!(v(&s, "B2"), Value::Number(20.0), "nothing recalculates by itself");
++    assert_eq!((v(&s, "D2"), v(&s, "D3"), v(&s, "D4")), (Value::Number(1.0), Value::Number(2.0), Value::Empty), "a spill moves with its formula");
++    // A formula typed afterwards is still evaluated, and Calculate Now brings the rest up to date.
++    s.execute("cell.set", json!({"cell": "C2", "input": "=A2"})).unwrap();
++    assert_eq!((v(&s, "C2"), v(&s, "B2")), (Value::Number(15.0), Value::Number(20.0)));
++    s.execute("formulas.calculateNow", json!({})).unwrap();
++    assert_eq!((v(&s, "B2"), v(&s, "D4")), (Value::Number(30.0), Value::Number(3.0)));
++    // Deleting the formula's row takes the values it spilled with it.
++    s.execute("home.deleteRows", json!({"rows": "2:2"})).unwrap();
++    assert_eq!((v(&s, "D2"), v(&s, "D3")), (Value::Empty, Value::Empty));
++}
++
++#[test]
++fn a_structural_edit_in_manual_mode_evaluates_the_formulas_it_writes() {
++    let mut s = s();
++    for (cell, input) in [("A1", "Costo"), ("A2", "1"), ("A3", "2"), ("C1", "=A2")] {
++        s.execute("cell.set", json!({"cell": cell, "input": input})).unwrap();
++    }
++    s.execute("insert.table", json!({"range": "A1:A3", "headers": true})).unwrap();
++    s.execute("formulas.calculationOptions", json!({"mode": "manual"})).unwrap();
++    s.execute("cell.set", json!({"cell": "A2", "input": "5"})).unwrap();
++    s.execute("table.totalRow", json!({"table": "Table1", "on": true})).unwrap();
++    s.execute("table.totalFunction", json!({"table": "Table1", "column": "Costo", "function": "sum"})).unwrap();
++    assert_eq!((v(&s, "A4"), v(&s, "C1")), (Value::Number(7.0), Value::Number(1.0)));
++}
++
+ #[test]
+ fn clearing_a_distant_blocker_unblocks_the_spill() {
+     let mut s = s();

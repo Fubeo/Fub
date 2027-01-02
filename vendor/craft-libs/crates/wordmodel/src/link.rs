@@ -49,6 +49,24 @@ fn scheme(url: &str) -> Option<String> {
 /// Where a `HYPERLINK` field code points, as a `w:hyperlink` reads: `url`, `url#bookmark` (`\l`)
 /// or `#bookmark`. None for any other field, or one with no target.
 pub fn hyperlink_target(instr: &str) -> Option<String> {
+    hyperlink_field(instr).map(|f| f.target)
+}
+
+/// What a `HYPERLINK` field code says.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HyperlinkField {
+    /// Where it points: see [`hyperlink_target`].
+    pub target: String,
+    /// `\o`: the ScreenTip.
+    pub tooltip: Option<String>,
+    /// `\t`: the frame the target opens in.
+    pub frame: Option<String>,
+    /// It holds nothing else a `w:hyperlink` can't say (`\n`, `\m`, an unknown switch, a second address).
+    pub whole: bool,
+}
+
+/// Reads a `HYPERLINK` field code. None for any other field, or one with no target.
+pub fn hyperlink_field(instr: &str) -> Option<HyperlinkField> {
     // Only a `HYPERLINK` code is split up (a field's code may run to megabytes).
     if !instr.trim_start().get(..9).is_some_and(|k| k.eq_ignore_ascii_case("HYPERLINK")) {
         return None;
@@ -59,30 +77,36 @@ pub fn hyperlink_target(instr: &str) -> Option<String> {
         return None;
     }
     let is_switch = |(a, quoted): &&(String, bool)| !quoted && a.starts_with('\\');
-    let (mut url, mut anchor) = (None, None);
+    let (mut url, mut anchor, mut tooltip, mut frame, mut whole) = (None, None, None, None, true);
     while let Some(arg @ (a, _)) = args.next() {
         if !is_switch(&arg) {
+            whole &= url.is_none();
             url = url.or(Some(a.as_str()));
             continue;
         }
         // `\l` names a bookmark, `\o` a tooltip, `\t` a frame, `\*` `\#` `\@` a format; `\m` and `\n` take none.
         let takes = matches!(a.to_ascii_lowercase().as_str(), "\\l" | "\\o" | "\\t" | "\\*" | "\\#" | "\\@");
         let value = takes.then(|| args.next_if(|v| !is_switch(v))).flatten();
-        if a.eq_ignore_ascii_case("\\l")
-            && let Some((v, _)) = value
-        {
-            anchor = Some(v.as_str());
+        match (a.to_ascii_lowercase().as_str(), value) {
+            ("\\l", Some((v, _))) => anchor = Some(v.as_str()),
+            ("\\o", Some((v, _))) => tooltip = Some(v.clone()),
+            ("\\t", Some((v, _))) => frame = Some(v.clone()),
+            // How the result looks: the result itself carries it.
+            ("\\*" | "\\#" | "\\@", _) => {}
+            _ => whole = false,
         }
     }
     let url = url.map(str::trim).filter(|u| !u.is_empty());
     let anchor = anchor.map(|a| a.trim().trim_start_matches('#')).filter(|a| !a.is_empty());
-    match (url, anchor) {
+    let target = match (url, anchor) {
         // `\l` replaces a fragment the address already has, as in Word.
-        (Some(u), Some(a)) => Some(format!("{}#{a}", u.split_once('#').map_or(u, |(base, _)| base))),
-        (Some(u), None) => Some(u.to_string()),
-        (None, Some(a)) => Some(format!("#{a}")),
-        (None, None) => None,
-    }
+        (Some(u), Some(a)) => format!("{}#{a}", u.split_once('#').map_or(u, |(base, _)| base)),
+        (Some(u), None) => u.to_string(),
+        (None, Some(a)) => format!("#{a}"),
+        (None, None) => return None,
+    };
+    let said = |v: Option<String>| v.filter(|v| !v.trim().is_empty());
+    Some(HyperlinkField { target, tooltip: said(tooltip), frame: said(frame), whole })
 }
 
 /// A field code's words: the field's name, its switches and its arguments, each with whether
@@ -118,6 +142,18 @@ fn field_args(instr: &str) -> Vec<(String, bool)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hyperlink_field_codes_keep_their_tip_and_frame() {
+        let read = |code: &str| hyperlink_field(code).map(|f| (f.target, f.tooltip, f.frame, f.whole));
+        let some = |t: &str| Some(t.to_string());
+        assert_eq!(read(r#"HYPERLINK "u" \o "A tip" \t "_blank" \* MERGEFORMAT"#), Some(("u".into(), some("A tip"), some("_blank"), true)));
+        assert_eq!(read(r#"HYPERLINK \l "a" \o "" "#), Some(("#a".into(), None, None, true)));
+        for code in [r#"HYPERLINK "u" \n"#, r#"HYPERLINK "u" \z"#, r#"HYPERLINK "u" "v""#, r#"HYPERLINK "u" \l"#] {
+            assert_eq!(read(code), Some(("u".into(), None, None, false)), "{code}");
+        }
+        assert_eq!(read("PAGE"), None);
+    }
 
     /// Every reader's `HYPERLINK` cases: switches with and without values, quotes, escapes, spelling.
     #[test]

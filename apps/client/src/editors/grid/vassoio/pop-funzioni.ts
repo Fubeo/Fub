@@ -10,7 +10,7 @@ import { readResult } from "../dialogs/result";
 import { t as dialogT, type DialogKey } from "../dialogs/strings";
 import { functionLabel, functionTexts } from "../funzioni";
 import { FUNCTIONS } from "../comandi/tabs/base";
-import { editing, toGrid, type TrayPop } from "./pop-comune";
+import { editing, toGrid, where, type TrayPop } from "./pop-comune";
 import type { TrayContext } from "./sezioni";
 import { t } from "./strings";
 
@@ -127,12 +127,16 @@ export const functionsPop =
   (category?: string, label?: string): TrayPop =>
   async (ctx, anchor) => {
     const writing = editing(ctx);
+    const cell = where(ctx);
     const entries = await functionList(ctx, category);
     if (ctx.life.closed || !anchor.isConnected) return null;
+    // Come `commentPop`: intanto si è andati altrove o si è cominciato a
+    // scrivere, e il riquadro prenderebbe il fuoco a chi scrive.
+    if (where(ctx) !== cell || (!writing && editing(ctx))) return null;
     const title = label ?? t("i-fn");
     const list: readonly OfficeListEntry[] =
       entries === null ? [{ t: t("fn.failed") }] : entries.length === 0 ? [{ t: t("fn.empty") }] : entries;
     const back = toGrid(ctx);
-    if (writing) return quietList(ctx, anchor, list, title, back);
+    if (editing(ctx)) return quietList(ctx, anchor, list, title, back);
     return officeList(anchor, list, { label: title, w: 348, cls: "xl-fnl", keep: true, back });
   };

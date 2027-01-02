@@ -1,13 +1,14 @@
 // @vitest-environment happy-dom
 //
 // Il calendario della Base (T17): le regole pure (le settimane del mese, il
-// primo giorno della lingua, la data spostata che tiene la sua forma) e la
+// primo giorno scelto, la data spostata che tiene la sua forma) e la
 // superficie vera con un core finto che tiene le note come testo. Il
 // trascinamento passa da `mutate` e `note.property.set` con il valore letto
 // come confronto, e la prova rilegge la data dal file.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { IndexQuery, IndexResult } from "../../host/contract";
-import { addDays, BASE_DOC_MIME, firstWeekday, monthWeeks, movedDateValue } from "./calendar";
+import { addDays, BASE_DOC_MIME, monthWeeks, movedDateValue } from "./calendar";
+import { emit } from "../../state/store";
 import { mountBaseSurface } from "./surface";
 
 const notified = vi.hoisted(() => [] as { message: string; tone?: string; action?: { label: string; run: () => void } }[]);
@@ -16,7 +17,11 @@ vi.mock("../../ui/notify", () => ({
 }));
 vi.mock("../../i18n/strings", async (real) => ({ ...await real<typeof import("../../i18n/strings")>(), resolvedLanguage: () => "it" }));
 
-afterEach(() => { notified.length = 0; vi.useRealTimers(); });
+// Il primo giorno della settimana di chi guarda (1 lunedì … 7 domenica).
+const week = vi.hoisted(() => ({ first: 1, reads: 0 }));
+vi.mock("../../state/dates", async (real) => ({ ...await real<typeof import("../../state/dates")>(), firstWeekday: () => { week.reads += 1; return week.first; } }));
+
+afterEach(() => { notified.length = 0; week.first = 1; vi.useRealTimers(); });
 
 describe("le regole del calendario", () => {
   it("il mese comincia dal primo giorno della settimana e si chiude coi giorni del mese dopo", () => {
@@ -31,13 +36,6 @@ describe("le regole del calendario", () => {
     expect(sunday).toHaveLength(6);
     // Febbraio 2027 da lunedì: quattro settimane giuste.
     expect(monthWeeks(2027, 2, 1)).toHaveLength(4);
-  });
-
-  it("il primo giorno della settimana segue la lingua", () => {
-    expect(firstWeekday("it")).toBe(1);
-    expect(firstWeekday("en-US")).toBe(0);
-    expect(firstWeekday("en-GB")).toBe(1);
-    expect(firstWeekday("non-una-lingua-vera-!!")).toBe(1);
   });
 
   it("i giorni si contano in UTC, anche sopra il cambio dell'ora e dell'anno", () => {
@@ -76,7 +74,7 @@ const frontmatter = (text: string): Record<string, string> => Object.fromEntries
   (text.split("---")[1] ?? "").split("\n").filter((line) => line.includes(":")).map((line) => [line.slice(0, line.indexOf(":")).trim(), line.slice(line.indexOf(":") + 1).trim()]),
 );
 
-const mount = (notes: Record<string, string>, view: { date?: string } = { date: "quando" }) => {
+const mount = (notes: Record<string, string>, view: { date?: string } = { date: "quando" }, figure?: (doc: string) => Element) => {
   const files = new Map<string, Stored>(Object.entries(notes).map(([doc, text]) => [doc, { text }]));
   const host = document.createElement("div");
   document.body.append(host);
@@ -119,7 +117,7 @@ const mount = (notes: Record<string, string>, view: { date?: string } = { date: 
     queryIndex, invokeCommand,
     viewState: async () => null as never, setViewState: async () => {},
     onOpenDocument: onOpen, revision: () => "r1",
-  });
+  }, figure ? { figure } : {});
   surface.buffer.setDoc("views:\n  - name: Agenda\n    type: table\n    fub: {view: calendar, date: quando}\n");
   return { host, files, surface, invokeCommand, onOpen, done: () => { surface.destroy(); host.remove(); } };
 };
@@ -158,6 +156,67 @@ const drag = (from: HTMLElement, to: HTMLElement) => {
 };
 
 describe("il calendario nella superficie", () => {
+  it("la figura davanti al titolo c'è solo se chi monta la chiede", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-08-19T09:30:00+02:00") });
+    for (const figure of [undefined, (doc: string): Element => Object.assign(document.createElement("i"), { title: doc })]) {
+      const { host, done } = mount(NOTES, undefined, figure);
+      try {
+        await ready(host);
+        const note = day(host, "2026-08-03").querySelector<HTMLElement>('[data-doc="Mostra.md"]')!;
+        expect(note.querySelector("i")?.title).toBe(figure ? "Mostra.md" : undefined);
+        expect(note.textContent).toBe("Mostra");
+      } finally { done(); }
+    }
+  });
+
+  it("la settimana comincia dal giorno scelto nelle impostazioni, e un cambio la ridisegna", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 7, 5, 10, 0));
+    const base = mount(NOTES);
+    await ready(base.host);
+    const first = () => base.host.querySelector<HTMLElement>(".base-cal-day")!.dataset.day;
+    expect(first()).toBe("2026-07-27");
+    week.first = 7;
+    emit("dates");
+    await vi.waitFor(() => expect(first()).toBe("2026-07-26"));
+    // Un cambio che non è del primo giorno non ridisegna.
+    const drawn = day(base.host, "2026-08-03");
+    emit("dates");
+    expect(day(base.host, "2026-08-03")).toBe(drawn);
+    base.done();
+    week.first = 1;
+    const { reads } = week;
+    emit("dates");
+    // Chiusa, non ascolta più: nessuno chiede il primo giorno.
+    expect(week.reads).toBe(reads);
+  });
+
+  it("a mezzanotte il segno di oggi passa al giorno nuovo", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 7, 5, 23, 59));
+    const { host, done } = mount(NOTES);
+    await ready(host);
+    const marked = () => host.querySelector<HTMLElement>('.base-cal-day [aria-current="date"], .base-cal-day[aria-current="date"]')
+      ?.closest<HTMLElement>(".base-cal-day")?.dataset.day;
+    expect(marked()).toBe("2026-08-05");
+    vi.setSystemTime(new Date(2026, 7, 6, 0, 0));
+    emit("today");
+    expect(marked()).toBe("2026-08-06");
+    done();
+  });
+
+  it("anche il calendario senza note ricomincia dal giorno scelto", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 7, 5, 10, 0));
+    const { host, done } = mount({});
+    const first = () => host.querySelector<HTMLElement>(".base-cal-day")?.dataset.day;
+    await vi.waitFor(() => expect(first()).toBe("2026-07-27"));
+    week.first = 7;
+    emit("dates");
+    expect(first()).toBe("2026-07-26");
+    done();
+  });
+
   it("mostra il mese di oggi con le note nei loro giorni, anche nei giorni del mese dopo", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-08-19T09:30:00+02:00") });
     const { host, done } = mount(NOTES);
@@ -274,6 +333,68 @@ describe("il calendario nella superficie", () => {
       key(day(host, "2026-08-31"), "ArrowRight");
       expect(host.querySelector(".base-cal-title")!.textContent).toBe("Settembre 2026");
       await vi.waitFor(() => expect(document.activeElement).toBe(day(host, "2026-09-01")));
+    } finally { done(); }
+  });
+
+  it("i comandi della testa tengono il fuoco: due volte Invio su «Mese dopo» sono due mesi", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-08-19T09:30:00+02:00") });
+    const { host, onOpen, done } = mount(NOTES);
+    try {
+      await ready(host);
+      const focused = () => document.activeElement as HTMLElement;
+      const title = () => host.querySelector(".base-cal-title")!.textContent;
+      host.querySelector<HTMLElement>(".base-cal-next")!.focus();
+      for (const month of ["Settembre 2026", "Ottobre 2026"]) {
+        focused().click();
+        await vi.waitFor(() => expect(focused().isConnected && focused().matches(".base-cal-next")).toBe(true));
+        expect(title()).toBe(month);
+      }
+      host.querySelector<HTMLElement>(".base-cal-prev")!.focus();
+      focused().click();
+      await vi.waitFor(() => expect(focused().matches(".base-cal-prev")).toBe(true));
+      expect(title()).toBe("Settembre 2026");
+      expect(onOpen).not.toHaveBeenCalled();
+      // Anche «Data», se un cambio del vault ridisegna il mese.
+      const select = host.querySelector<HTMLElement>(".base-cal-date select")!;
+      select.focus();
+      week.first = 7;
+      emit("dates");
+      await vi.waitFor(() => expect(select.isConnected).toBe(false));
+      await vi.waitFor(() => expect(focused().matches(".base-cal-date select")).toBe(true));
+    } finally { done(); }
+  });
+
+  it("una nota `.markdown` si sposta di giorno come una `.md`", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-08-19T09:30:00+02:00") });
+    const { host, files, done } = mount({ "Consegna.markdown": "---\nquando: 2026-08-03\n---\n" });
+    try {
+      await ready(host);
+      const note = day(host, "2026-08-03").querySelector<HTMLElement>(".base-cal-event")!;
+      expect(note.draggable).toBe(true);
+      drag(note, day(host, "2026-08-10"));
+      await vi.waitFor(() => expect(files.get("Consegna.markdown")!.text).toContain("2026-08-10"));
+    } finally { done(); }
+  });
+
+  it("una nota col valore che non è una data non toglie la proprietà dalla scelta", async () => {
+    const { host, done } = mount({ ...NOTES, "Incerta.md": "---\nquando: presto\n---\n" }, {});
+    try {
+      await vi.waitFor(() => expect([...host.querySelectorAll(".base-cal-date-key option:not([disabled])")].map((each) => each.textContent)).toEqual(["quando"]));
+    } finally { done(); }
+  });
+
+  it("la nota spostata oltre la fine del mese porta il calendario con sé", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-08-19T09:30:00+02:00") });
+    const { host, files, done } = mount({ "Mostra.md": "---\nquando: 2026-08-31\n---\n" });
+    try {
+      await ready(host);
+      const note = day(host, "2026-08-31").querySelector<HTMLElement>('[data-doc="Mostra.md"]')!;
+      note.focus();
+      note.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", shiftKey: true, bubbles: true, cancelable: true }));
+      await vi.waitFor(() => expect(files.get("Mostra.md")!.text).toContain("2026-09-07"));
+      await vi.waitFor(() => expect(host.querySelector(".base-cal-title")!.textContent).toBe("Settembre 2026"));
+      await vi.waitFor(() => expect((document.activeElement as HTMLElement | null)?.dataset.doc).toBe("Mostra.md"));
+      expect(docsIn(host, "2026-09-07")).toEqual(["Mostra.md"]);
     } finally { done(); }
   });
 

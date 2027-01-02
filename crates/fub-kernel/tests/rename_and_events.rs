@@ -319,7 +319,7 @@ fn rename_rewrites_a_partial_path_link() {
 
     assert_eq!(
         ws.read_source(&DocId::new("Note/index.lnk")).unwrap(),
-        "Beta\nAltraCosa"
+        "Progetti/Beta\nAltraCosa"
     );
     let bl = ws.backlinks(&DocId::new("Note/Progetti/Beta.lnk"));
     assert_eq!(bl.len(), 1);

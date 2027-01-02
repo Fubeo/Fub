@@ -12,7 +12,6 @@ export {
   worldPrep,
   worldSeed,
   worldSettle,
-  worldShake,
   worldShock,
   worldWake,
   type ToolKind,

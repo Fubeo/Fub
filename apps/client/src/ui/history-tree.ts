@@ -62,18 +62,23 @@ export function computeHistoryLayout(
     }
   }
 
-  const head = headTs !== undefined && byTs.has(headTs) ? headTs : vs[0]?.ts;
+  // Senza testa (ci sono solo copie tenute da un conflitto) nessuna versione è
+  // quella di adesso: la più recente dà soltanto il tronco a cui appoggiarsi.
+  const head = headTs !== undefined && byTs.has(headTs) ? headTs : undefined;
+  const trunk = head ?? vs[0]?.ts;
   const lane = new Map<number, number>();
   const live = new Set<number>();
-  let top = head;
+  let top = trunk;
 
-  if (head !== undefined) {
-    for (let cur = byTs.get(head); cur; cur = cur.parent !== undefined ? byTs.get(cur.parent) : undefined) {
+  // Le madri arrivano da un provider, e possono girare in tondo: una versione
+  // che ha già la sua corsia chiude la catena.
+  if (trunk !== undefined) {
+    for (let cur = byTs.get(trunk); cur && !lane.has(cur.ts); cur = cur.parent !== undefined ? byTs.get(cur.parent) : undefined) {
       lane.set(cur.ts, 0);
-      live.add(cur.ts);
+      if (head !== undefined) live.add(cur.ts);
     }
     if (top !== undefined) {
-      for (let child = (kids.get(top) ?? [])[0]; child; child = (kids.get(child.ts) ?? [])[0]) {
+      for (let child = (kids.get(top) ?? [])[0]; child && !lane.has(child.ts); child = (kids.get(child.ts) ?? [])[0]) {
         lane.set(child.ts, 0);
         top = child.ts;
       }
@@ -92,12 +97,14 @@ export function computeHistoryLayout(
 
   for (const v of vs) {
     if (lane.has(v.ts)) continue;
-    const chain: HistoryTreeRow[] = [];
+    const chain = new Set<HistoryTreeRow>();
     let x: HistoryTreeRow | undefined = v;
-    while (x && !lane.has(x.ts)) {
-      chain.push(x);
+    while (x && !lane.has(x.ts) && !chain.has(x)) {
+      chain.add(x);
       x = x.parent !== undefined ? byTs.get(x.parent) : undefined;
     }
+    // Un giro non si stacca da nessun'altra versione.
+    if (x && chain.has(x)) x = undefined;
     const a = row.get(v.ts) ?? 0;
     const b = x ? (row.get(x.ts) ?? vs.length - 1) : vs.length - 1;
     let l = 1;
@@ -115,6 +122,7 @@ export function computeHistoryLayout(
 
 function buildRailsSvg(doc: Document, layout: HistoryLayout, index: number, v: HistoryTreeRow | null): SVGSVGElement {
   const X = (l: number) => 7 + l * 13;
+  const living = layout.headRow >= 0;
   const W = layout.lanes * 13 + 2;
   const cy = 14;
 
@@ -135,8 +143,8 @@ function buildRailsSvg(doc: Document, layout: HistoryLayout, index: number, v: H
     const x = X(br.lane);
     if (br.lane === 0) {
       if (index < br.a || index > br.b || !v) continue;
-      if (index > br.a) addPath(`M${x} 0V${cy}`, index > layout.headRow);
-      if (index < br.b) addPath(`M${x} ${cy}V28`, index >= layout.headRow);
+      if (index > br.a) addPath(`M${x} 0V${cy}`, living && index > layout.headRow);
+      if (index < br.b) addPath(`M${x} ${cy}V28`, living && index >= layout.headRow);
     } else if (index >= br.a && index < br.b) {
       if (index > br.a) addPath(`M${x} 0V${cy}`);
       addPath(`M${x} ${cy}V28`);
@@ -199,11 +207,6 @@ export function resetHistoryTreeStateForTests(): void {
   activeUndoNotice = null;
   activeUndoKey = null;
   undoRenderGen = 0;
-}
-
-function syncBoxCount(host: HTMLElement, count: number): void {
-  const badge = host.closest(".box")?.querySelector<HTMLElement>(":scope > header.box-h > .box-n");
-  if (badge) badge.textContent = String(count);
 }
 
 export function renderHistoryTree(
@@ -286,6 +289,9 @@ export function renderHistoryTree(
 
   const list = docObj.createElement("div");
   list.className = "history-tree";
+  // Quante versioni, comprese quelle piegate: lo legge il numero accanto al
+  // nome del riquadro (`margin/count.ts`), che così sparisce con l'albero.
+  list.dataset.count = String(payload.versions.length);
 
   const isQuiet = (v: HistoryTreeRow, i: number): boolean =>
     layout.lane.get(v.ts) === 0 &&
@@ -452,14 +458,12 @@ export function renderHistoryTree(
 
   renderRows();
   host.replaceChildren(list);
-  syncBoxCount(host, payload.versions.length);
 
   // `ui/node.ts` monta il nuovo `.ui-custom` prima di inserirlo nel DOM con
-  // `replaceWith`: contatore nel riquadro e fuoco si riallineano al microtask.
+  // `replaceWith`: il fuoco si riallinea al microtask.
   let disposed = false;
   queueMicrotask(() => {
     if (disposed || !list.isConnected) return;
-    syncBoxCount(host, payload.versions.length);
     // Solo se il ridisegno l'ha perso davvero: chi è altrove ci resta.
     if (focusedTs && focusLost()) rowOf.get(focusedTs)?.focus();
   });

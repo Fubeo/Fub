@@ -36,8 +36,11 @@ Dove un componente offre `file` o `adattato` il suo contenuto lo disegna
 quella meccanica, e una pelle, un tema o un frammento lo vestono soltanto
 sotto `.look-tema`. Il sanitizer lo fa rispettare con il gate del contenuto
 (`CONTENT_GATE` in `apps/client/src/theme/scrittoio/anatomia.ts`, violazione
-`content-look`): le classi di contenuto dei componenti con `gate`, e ogni
-selettore di tipo dentro le loro cornici. Ha `gate` il foglio di calcolo; il
+`content-look`): le classi di contenuto dei componenti con `gate`, anche
+cercate con un attributo (`[class~="…"]`), e dentro le loro cornici ogni
+selettore che non nomina una classe (un tipo, `*`, `[class]`, `:hover` da
+solo, `:not(…)`). Una regola annidata si legge con quelle che la contengono; un
+fratello di `.look-tema` non sta sotto. Ha `gate` il foglio di calcolo; il
 testo di un documento lo dipinge il motore sulla sua tela, fuori dalla pelle.
 
 Un editor non scrive un ruolo del tema sull'elemento: sull'elemento vanno i
@@ -56,7 +59,8 @@ per il documento (`DocumentWindowRequest.profile`) e lo monta su un
 `TextEngine` nudo, senza completamenti dal vault né slash palette. Un documento
 la cui superficie non è di testo — tela, foglio, base, media — non vi si apre,
 e la shell lo dice. Dal bridge del documento arrivano anche il tema, come
-strati montati (`theme/loader.ts`), e tornano indietro i link e i tag cliccati
+strati montati (`theme/loader.ts`), e, una volta sola, il punto del testo su cui
+la finestra è stata chiesta (`reveal`); tornano indietro i link e i tag cliccati
 nella finestra, che la finestra principale apre.
 
 La tastiera è ordinata per contesto: il popup di completamento e le keymap

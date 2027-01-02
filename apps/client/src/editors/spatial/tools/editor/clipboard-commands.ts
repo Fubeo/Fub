@@ -132,6 +132,12 @@ export interface Placed {
   readonly href: string;
 }
 
+/// Un'immagine codificata, col posto del suo file fra quelli dati: uno che
+/// non si legge non c'è, e gli altri non prendono il suo posto.
+export interface EncodedImage extends Placed {
+  readonly of: number;
+}
+
 /// Ciò che un incolla o un rilascio porta al disegno: un SVG scritto come
 /// testo, file SVG, immagini raster.
 export interface Carried {
@@ -148,13 +154,15 @@ export interface Carried {
 export interface ClipboardCommandsContext {
   codec: ImageCodec | null;
   sizeText: (bytes: number) => string;
+  /// Lascia lo strumento che disegna per la Selezione. Vero se è cambiato.
+  backToSelect: () => boolean;
   viewBounds: () => Bounds;
   inSight: (p: Point) => boolean;
   placeImages: (pictures: readonly Placed[], at: Point | null) => void;
   /// I byte di `sources` come entrano nel disegno, con le loro misure: dentro il peso che il
   /// disegno ha ancora, e se serve ridotti dopo averlo chiesto. `null` se non si fa, detto a voce;
   /// `gone` dice se nel frattempo l'editor è cambiato.
-  encodeImages: (sources: readonly Blob[], gone: () => boolean) => Promise<Placed[] | null>;
+  encodeImages: (sources: readonly Blob[], gone: () => boolean) => Promise<EncodedImage[] | null>;
   /// Fino a quando l'incolla dei tasti va nello stesso punto: Ctrl+Maiusc+V
   /// lo chiede, e l'evento del browser arriva subito dietro.
   inPlaceUntil: number;
@@ -165,7 +173,7 @@ export interface ClipboardCommandsContext {
   carriedBy: (data: DataTransfer | null) => Carried | null;
   pasteCarried: (carried: Carried, at: Point | null, inPlace: boolean) => Promise<void>;
   rebaseFrom: (locate: ((href: string) => string | null) | null) => (href: string) => string | null;
-  pasteSvgs: (texts: ReadonlyArray<{ readonly text: string | null; readonly name: string | null }>, at: Point | null, inPlace: boolean, how?: PasteHow) => Promise<void>;
+  pasteSvgs: (texts: ReadonlyArray<{ readonly text: string | null; readonly name: string | null }>, at: Point | null, inPlace: boolean, how?: PasteHow) => Promise<boolean>;
   pasteFromMenu: (inPlace: boolean) => Promise<void>;
   copyStyle: () => void;
   pasteStyle: () => void;
@@ -246,16 +254,19 @@ export function installClipboardCommands(ctx: EditorContext): void {
 
   /// I byte di `sources` come entrano nel disegno, dentro il peso che resta: `null` se non si fa,
   /// detto a voce. `codec` c'è.
-  async function encodeImages(sources: readonly Blob[], gone: () => boolean): Promise<Placed[] | null> {
+  async function encodeImages(sources: readonly Blob[], gone: () => boolean): Promise<EncodedImage[] | null> {
     if (codec === null) {
       announce(t("draw.image.unreadable"));
       return null;
     }
     const pictures: Picture[] = [];
+    const places: number[] = [];
     try {
-      for (const source of sources) {
+      for (const [at, source] of sources.entries()) {
         const picture = await pictureOf(source, codec);
-        if (picture !== null) pictures.push(picture);
+        if (picture === null) continue;
+        pictures.push(picture);
+        places.push(at);
       }
       if (gone()) return null;
       if (pictures.length === 0) {
@@ -265,7 +276,7 @@ export function installClipboardCommands(ctx: EditorContext): void {
       const docBytes = utf8Length(ctx.engine.text);
       const budget = budgetFor(docBytes, pictures.length);
       if (budget < MIN_ROOM) {
-        announce(t("draw.image.full", { limit: sizeText(MAX_EDIT_BYTES) }));
+        ctx.refuse(t("draw.image.full", { limit: sizeText(MAX_EDIT_BYTES) }));
         return null;
       }
       const limits = limitsFor(pictures.map((picture) => picture.encoded.bytes.length), budget);
@@ -277,14 +288,15 @@ export function installClipboardCommands(ctx: EditorContext): void {
           if (picture.encoded.bytes.length <= limits[i]!) continue;
           const reduced = await reduce(picture.decoded, limits[i]!);
           if (reduced === null) {
-            announce(t("draw.image.failed"));
+            ctx.refuse(t("draw.image.failed"));
             return null;
           }
           picture.encoded = reduced;
         }
         if (gone()) return null;
       }
-      return pictures.map((picture) => ({
+      return pictures.map((picture, i) => ({
+        of: places[i]!,
         width: picture.decoded.width,
         height: picture.decoded.height,
         href: dataUri(picture.encoded.type, picture.encoded.bytes),
@@ -298,8 +310,8 @@ export function installClipboardCommands(ctx: EditorContext): void {
   /// `files` sul foglio, in un gesto solo: al cursore se si vede, o al
   /// centro della vista, scelti, con lo strumento della selezione.
   async function addImages(files: readonly File[], at: Point | null): Promise<void> {
-    if (ctx.asking || ctx.disposed || files.length === 0) return;
-    if (!editable()) return;
+    if (ctx.disposed || files.length === 0 || !editable()) return;
+    if (ctx.asking) return announce(t("draw.paste.busy"));
     if (codec === null) {
       announce(t("draw.image.unreadable"));
       return;
@@ -316,6 +328,24 @@ export function installClipboardCommands(ctx: EditorContext): void {
       ctx.asking = false;
     }
   }
+
+  /// Gli strumenti del motore che scelgono: ciò che entra si muove già con loro.
+  const CHOOSING: ReadonlySet<string> = new Set(["selection", "directSelection", "groupSelection"]);
+
+  /// Ciò che è appena entrato è scelto, e si muove con la Selezione: anche uno
+  /// strumento del motore che disegna le lascia il posto. Vero se lo strumento
+  /// è cambiato.
+  const backToSelect = (): boolean => {
+    const drawing = ctx.motoreTool != null && !CHOOSING.has(ctx.motoreTool);
+    const other = ctx.tool !== "select" && ctx.tools.some((spec) => spec.id === "select");
+    if (other) {
+      ctx.tool = "select";
+      syncControls();
+    }
+    if (drawing) ctx.tornaAllaSelezione();
+    return other || drawing;
+  };
+  ctx.backToSelect = backToSelect;
 
   /// Le immagini nel livello che riceve, una sopra l'altra con uno scarto.
   const placeImages = (pictures: readonly Placed[], at: Point | null): void => {
@@ -357,15 +387,11 @@ export function installClipboardCommands(ctx: EditorContext): void {
     if (page !== null) ops.push({ op: "page", viewBox: page });
     // Il documento è cambiato mentre si decideva: deve restare modificabile.
     if (utf8Length(ctx.engine.text) + hrefBytes > MAX_EDIT_BYTES) {
-      announce(t("draw.image.full", { limit: sizeText(MAX_EDIT_BYTES) }));
+      ctx.refuse(t("draw.image.full", { limit: sizeText(MAX_EDIT_BYTES) }));
       return;
     }
     if (commit("draw.action.image", asGesture(ops)) === null) return;
-    const switched = ctx.tool !== "select" && ctx.tools.some((spec) => spec.id === "select");
-    if (switched) {
-      ctx.tool = "select";
-      syncControls();
-    }
+    const switched = backToSelect();
     select(keys);
     const added = plural(keys.length, "draw.added.image.one", "draw.added.image.other");
     const now = switched ? ` ${t("draw.announce.tool", { tool: t(toolSpec("select").label) })}` : "";
@@ -490,14 +516,14 @@ export function installClipboardCommands(ctx: EditorContext): void {
     if (data === null) return;
     const units = selectedUnits();
     if (units.length === 0) {
-      announce(t("draw.selected.none"));
+      ctx.refuse(t("draw.selected.none"));
       return;
     }
     if (kind === "cut" && !editable()) return;
     event.preventDefault();
     const svg = selectionSvg(withLabels(units));
     if (svg === null) {
-      announce(t("draw.copy.failed"));
+      ctx.refuse(t("draw.copy.failed"));
       return;
     }
     copyEvent = event;
@@ -554,14 +580,25 @@ export function installClipboardCommands(ctx: EditorContext): void {
   };
   ctx.carriedBy = carriedBy;
 
+  /// Quante volte Esc o «Interrompi» hanno fermato un incolla.
+  let stops = 0;
+
   /// Porta `carried` sul foglio: gli SVG in un passo, poi le immagini nel
-  /// loro. Un file più grande di un disegno modificabile non si legge.
+  /// loro. Un file più grande di un disegno modificabile non si legge. Chi
+  /// ferma un passo ferma anche quelli dopo, e così un disegno che intanto è
+  /// diventato un altro: il resto non entra in quello.
   async function pasteCarried(carried: Carried, at: Point | null, inPlace: boolean): Promise<void> {
+    const before = stops;
+    const loaded = ctx.loads;
+    const gone = (): boolean => ctx.disposed || stops !== before || ctx.loads !== loaded;
     // Senza disegni di altri programmi l'incolla non aspetta niente in più.
     const files = carried.foreignFiles ?? [];
     if (carried.foreign || files.length > 0) {
-      const texts = await Promise.all(files.map((file) => file.text().catch(() => "")));
+      // Uno troppo grande vale come uno che non si legge: «non è entrato».
+      const texts = await Promise.all(files.map((file) => (file.size > MAX_EDIT_BYTES ? "" : file.text().catch(() => ""))));
+      if (gone()) return;
       await pasteForeign(carried.foreign ? [carried.foreign, ...texts] : texts, at, inPlace);
+      if (gone()) return;
     }
     if (carried.text !== null) {
       await pasteSvgs([{ text: carried.text, name: null }], at, inPlace);
@@ -571,7 +608,9 @@ export function installClipboardCommands(ctx: EditorContext): void {
       const texts = await Promise.all(
         carried.svgs.map(async (file) => ({ text: file.size > MAX_EDIT_BYTES ? null : await file.text().catch(() => ""), name: file.name })),
       );
+      if (gone()) return;
       await pasteSvgs(texts, at, inPlace);
+      if (gone()) return;
     }
     if (carried.images.length > 0) await addImages(carried.images, at);
   }
@@ -579,8 +618,10 @@ export function installClipboardCommands(ctx: EditorContext): void {
 
   /// Incolla i disegni di Excalidraw o di draw.io di `texts`: il lettore
   /// dell'importazione ne fa un disegno di FubDraw, che entra come un SVG, e
-  /// poi si dice che cosa non è entrato o è entrato cambiato.
+  /// poi si dice che cosa non è entrato o è entrato cambiato. Se l'SVG non
+  /// entra, il perché l'ha già detto l'incolla.
   async function pasteForeign(texts: readonly string[], at: Point | null, inPlace: boolean): Promise<void> {
+    const loaded = ctx.loads;
     const { pastedDrawing } = await import("../../import/paste");
     const svgs: Array<{ readonly text: string; readonly name: null }> = [];
     const notes: string[] = [];
@@ -594,8 +635,8 @@ export function installClipboardCommands(ctx: EditorContext): void {
         failed = true;
       }
     }
-    if (ctx.disposed) return;
-    if (svgs.length > 0) await pasteSvgs(svgs, at, inPlace);
+    if (ctx.disposed || ctx.loads !== loaded) return;
+    if (svgs.length > 0 && !(await pasteSvgs(svgs, at, inPlace))) return;
     if (ctx.disposed) return;
     const said = [failed ? t("draw.paste.foreign.failed") : "", ...notes].filter(Boolean);
     if (said.length > 0) announce(said.join(" "));
@@ -639,9 +680,13 @@ export function installClipboardCommands(ctx: EditorContext): void {
   /// lo strumento della selezione; con `inPlace`, dove dicono le loro
   /// coordinate. Un testo `null` è più grande di un disegno modificabile.
   /// Un incolla lungo mostra la sua barra, e Esc lo interrompe. `how` dice
-  /// come va un incolla che non viene dagli appunti.
-  async function pasteSvgs(texts: ReadonlyArray<{ readonly text: string | null; readonly name: string | null }>, at: Point | null, inPlace: boolean, how: PasteHow = {}): Promise<void> {
-    if (ctx.asking || ctx.disposed || texts.length === 0 || !editable()) return;
+  /// come va un incolla che non viene dagli appunti. `true` se sono entrati.
+  async function pasteSvgs(texts: ReadonlyArray<{ readonly text: string | null; readonly name: string | null }>, at: Point | null, inPlace: boolean, how: PasteHow = {}): Promise<boolean> {
+    if (ctx.disposed || texts.length === 0 || !editable()) return false;
+    if (ctx.asking) {
+      announce(t("draw.paste.busy"));
+      return false;
+    }
     cancelGesture();
     ctx.asking = true;
     const run = { stopped: false };
@@ -665,10 +710,12 @@ export function installClipboardCommands(ctx: EditorContext): void {
     };
     const gone = (): boolean => ctx.disposed || run.stopped || ctx.loads !== loaded || !editable() || ctx.engine.text !== before;
     /// Smette, e dice perché se è chi disegna a saperlo.
-    const quit = (): void => {
-      if (ctx.disposed || ctx.loads !== loaded) return;
+    const quit = (): false => {
+      if (run.stopped) stops += 1;
+      if (ctx.disposed || ctx.loads !== loaded) return false;
       if (run.stopped) announce(t("draw.paste.stopped"));
       else if (ctx.engine.text !== before) announce(t("draw.paste.changed"));
+      return false;
     };
     try {
       if (texts.reduce((sum, each) => sum + (each.text?.length ?? 0), 0) >= BIG_PASTE) {
@@ -686,13 +733,13 @@ export function installClipboardCommands(ctx: EditorContext): void {
       const said = problem === null ? "" : t(PASTE_PROBLEMS[problem], { limit: sizeText(MAX_EDIT_BYTES) });
       if (sources.length === 0) {
         announce(said);
-        return;
+        return false;
       }
       const ids = newIds();
       const to = target(ids);
       const model = ctx.engine.model;
       const container = to === null || model === null ? null : containerOf(model, to);
-      if (to === null || model === null || container === null) return;
+      if (to === null || model === null || container === null) return false;
       const inView = at !== null && inSight(at);
       const base: Point = inView ? at : toScene(ctx.camera, viewCenter());
       const distance = COPY_STEP_PX / ctx.camera.scale;
@@ -742,17 +789,14 @@ export function installClipboardCommands(ctx: EditorContext): void {
       if (gone()) return quit();
       const page = grownPage(bounds);
       if (page !== null) ops.push({ op: "page", viewBox: page });
-      if (commit(how.label ?? "draw.action.paste", asGesture(ops)) === null) return;
+      if (commit(how.label ?? "draw.action.paste", asGesture(ops)) === null) return false;
       series = lone === null ? null : { text: lone, at: base, count: first };
-      const switched = ctx.tool !== "select" && ctx.tools.some((spec) => spec.id === "select");
-      if (switched) {
-        ctx.tool = "select";
-        syncControls();
-      }
+      const switched = backToSelect();
       select(keys);
       const now = switched ? ` ${t("draw.announce.tool", { tool: t(toolSpec("select").label) })}` : "";
       announce(`${how.told?.() ?? plural(keys.length, "draw.pasted.one", "draw.pasted.other")}${now} ${objects()}${said === "" ? "" : ` ${said}`}`);
       how.done?.();
+      return true;
     } finally {
       if (ctx.pasting === run) ctx.pasting = null;
       ctx.asking = false;
@@ -798,7 +842,7 @@ export function installClipboardCommands(ctx: EditorContext): void {
     }
     if (ctx.disposed) return;
     if (svg === null && foreign === null && images.length === 0) {
-      announce(t("draw.paste.nothing"));
+      ctx.refuse(t("draw.paste.nothing"));
       return;
     }
     if (svg === null && foreign !== null) {
@@ -830,7 +874,7 @@ export function installClipboardCommands(ctx: EditorContext): void {
     }
     const carried = carriedBy(event.clipboardData);
     if (carried === null) {
-      announce(t("draw.paste.nothing"));
+      ctx.refuse(t("draw.paste.nothing"));
       return;
     }
     event.preventDefault();
@@ -841,7 +885,7 @@ export function installClipboardCommands(ctx: EditorContext): void {
   if (options.motore) {
     life.add(
       registraCronologia(options.motore, () => {
-        ctx.history.clear();
+        ctx.history.clear(true);
         syncControls();
       }),
     );
@@ -858,12 +902,12 @@ export function installClipboardCommands(ctx: EditorContext): void {
     if (!has("style") || ctx.engine.model === null) return;
     const units = selectedUnits();
     if (units.length === 0) {
-      announce(t("draw.selected.none"));
+      ctx.refuse(t("draw.selected.none"));
       return;
     }
     const style = styleOf(ctx.engine.model, units[0]!);
     if (style === null) {
-      announce(t("draw.style.none"));
+      ctx.refuse(t("draw.style.none"));
       return;
     }
     copiedStyle = style;

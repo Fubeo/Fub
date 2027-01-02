@@ -222,11 +222,25 @@
     }, function (e) { error(String(e.message || e)); });
   }
 
+  // Le righe che non sono un'origine (http://, un testo qualunque) o che
+  // passano il limite: l'elenco salvato non le ha.
+  function droppedOrigins(kind, lines, kept) {
+    return lines.filter(function (line) {
+      var one = {};
+      one[kind] = [line];
+      var n = FubInterpreter.sanitizeGrants(one)[kind][0];
+      return !n || kept.indexOf(n) === -1;
+    });
+  }
+
   function saveOrigins() {
-    var grants = FubInterpreter.sanitizeGrants({
+    var lines = {
       provider: parseOriginLines($("providerOrigins").value),
       images: parseOriginLines($("imageOrigins").value)
-    });
+    };
+    var grants = FubInterpreter.sanitizeGrants(lines);
+    var dropped = droppedOrigins("provider", lines.provider, grants.provider)
+      .concat(droppedOrigins("images", lines.images, grants.images));
     $("providerOrigins").value = grants.provider.join("\n");
     $("imageOrigins").value = grants.images.join("\n");
     get(["fub-ai"]).then(function (got) {
@@ -234,6 +248,10 @@
       renderPermState(ai, grants);
     });
     set({ "fub-origins": grants }).then(function () {
+      if (dropped.length) {
+        error(t("options.origins.dropped", "Not saved, because they are not https:// addresses or there are more than 32: ") + dropped.join(", "));
+        return;
+      }
       status(t("options.origins.saved", "Origins saved. Request browser permission to mirror them."));
     }, function (e) { error(String(e.message || e)); });
   }

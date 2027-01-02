@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
 import { EditorState, Text } from "@codemirror/state";
 import { markdown } from "@codemirror/lang-markdown";
@@ -5,6 +6,7 @@ import { markdownGrammar } from "../grammar";
 import { allDiscussions } from "./model";
 import { archiveEscape, archiveUnescape, clearArchiveChanges, deleteChanges, readArchive, resolveChanges } from "./resolve";
 import { archiveRuns } from "./margin";
+import { renderMarkdown } from "../render";
 import { parsed } from "../test-support";
 
 // Risolvi, Elimina e l'archivio dei risolti in fondo alla nota (D12 C).
@@ -20,7 +22,7 @@ function stateOf(doc: string): EditorState {
 function resolve(doc: string, n = 0): string {
   const state = stateOf(doc);
   const found = allDiscussions(state)[n]!;
-  return state.update({ changes: resolveChanges(state.doc, found, WHEN) }).state.doc.toString();
+  return state.update({ changes: resolveChanges(state, found, WHEN) }).state.doc.toString();
 }
 
 describe("Risolvi", () => {
@@ -32,6 +34,20 @@ describe("Risolvi", () => {
       + "%%> @Anna Bianchi 2026-11-08 17:40: Entro venerdì.%%\n"
       + "%%> @Luca 2026-11-09 09:12: Confermato.%%\n",
     );
+  });
+  it.each([
+    ["un codice", "```js\nlet a;\n", "```"],
+    ["un codice senza a capo in fondo", "~~~~\nlet a;", "\n~~~~"],
+    ["un commento HTML", "<!-- appunti\ndel testo\n", "-->"],
+    ["un blocco HTML", "<pre>\nx\n", "</pre>"],
+  ])("la nota finisce con %s lasciato aperto: si chiude, e l'archivio va dopo", (_name, tail, closer) => {
+    const after = resolve(`{==Passo==}{>>@A: x<<}.\n\n${tail}`);
+    expect(after.startsWith(`Passo.\n\n${tail}${closer}\n\n%%fub:risolto `)).toBe(true);
+    expect(readArchive(Text.of(after.split("\n")))).toHaveLength(1);
+  });
+  it("una formula lasciata aperta in fondo non nasconde l'archivio", () => {
+    const after = resolve("{==Passo==}{>>@A: x<<}.\n\n$$\nx + 1\n");
+    expect(readArchive(Text.of(after.split("\n")))).toHaveLength(1);
   });
   it("un secondo Risolvi si accoda all'archivio, senza righe vuote in mezzo", () => {
     const doc = "Uno {==a==}{>>@A: x<<} e {==b==}{>>@B: y<<}.\n";
@@ -70,6 +86,33 @@ describe("Risolvi", () => {
   });
 });
 
+describe("i % nell'archivio", () => {
+  it("una serie di % resta dentro il commento, e si rilegge com'era", () => {
+    for (const text of ["%", "%%", "%%%", "%%%%%", "a %%% b", "100%%%", "%\\%", "%\\\\%", "fine %\\", "%\\%%\\", "\\%%", "%{==a==}%", "\\{==a==}"]) {
+      const escaped = archiveEscape(text);
+      expect(escaped, text).not.toContain("%%");
+      expect(escaped.endsWith("%"), text).toBe(false);
+      expect(archiveUnescape(escaped), text).toBe(text);
+    }
+  });
+  it("una barra in fondo non apre il commento: niente dell'archivio si legge nella nota", () => {
+    for (const text of ["C:\\foto\\", "C:\\foto\\\\", "\\", "100%", "100%\\", "100%\\\\", "100%\\\\\\"]) {
+      const out = resolve(`Il {==passo==}{>>@A: segreto ${text} <<} qui.\n`);
+      expect(readArchive(Text.of(out.split("\n")))[0]?.messages[0]?.text, text).toBe(`segreto ${text}`);
+      expect(renderMarkdown(out).html, text).not.toMatch(/segreto|risolto/);
+    }
+  });
+  it("un archivio scritto prima si rilegge uguale", () => {
+    expect(archiveUnescape("50%\\% netto e 10%\\")).toBe("50%% netto e 10%");
+    expect(archiveUnescape("a %\\%% b")).toBe("a %%% b");
+  });
+  it("Risolvi su un messaggio con %%% tiene il messaggio nell'archivio", () => {
+    const out = resolve("Il {==passo==}{>>@A: prima %%% dopo<<}.\n");
+    expect(readArchive(Text.of(out.split("\n")))[0]).toMatchObject({ messages: [{ text: "prima %%% dopo" }] });
+    expect(out).toContain("%%> @A: prima %\\%\\% dopo%%");
+  });
+});
+
 describe("Elimina", () => {
   it("toglie segni e messaggi, senza archivio", () => {
     const state = stateOf("Il {==passo==}{>>@A: x<<}{>>@B: y<<} qui.\n");
@@ -90,6 +133,46 @@ describe("Svuota i risolti", () => {
     const doc = "Prima.\n\n%%fub:risolto 2026-11-16 14:02: q%%\n%%> @A: m%%\n\nDopo.\n";
     const state = stateOf(doc);
     expect(state.update({ changes: clearArchiveChanges(state.doc)! }).state.doc.toString()).toBe("Prima.\n\n\nDopo.\n");
+  });
+  it("due gruppi d'archivio separati in fondo alla nota se ne vanno senza sovrapporsi", () => {
+    const a = `%%fub:risolto ${WHEN}: primo%%\n%%> @A: uno%%`;
+    const b = `%%fub:risolto ${WHEN}: secondo%%\n%%> @B: due%%`;
+    const clear = (doc: string): string => {
+      const state = stateOf(doc);
+      return state.update({ changes: clearArchiveChanges(state.doc)! }).state.doc.toString();
+    };
+    expect(clear(`testo\n\n${a}\n\n${b}`)).toBe("testo");
+    expect(clear(`testo\n\n${a}\n\n${b}\n`)).toBe("testo\n");
+    expect(clear(`testo\n\n${a}\n\n\n\n${b}`)).toBe("testo");
+    expect(clear(`${a}\n\n${b}`)).toBe("");
+  });
+  it("un gruppo in mezzo e uno in fondo: il primo fa il taglio in mezzo, il secondo chiude la nota", () => {
+    const a = `%%fub:risolto ${WHEN}: primo%%\n%%> @A: uno%%`;
+    const b = `%%fub:risolto ${WHEN}: secondo%%\n%%> @B: due%%`;
+    const state = stateOf(`uno\n\n${a}\n\ndue\n\n${b}`);
+    expect(state.update({ changes: clearArchiveChanges(state.doc)! }).state.doc.toString()).toBe("uno\n\n\ndue");
+  });
+  it("un solo gruppo in fondo alla nota, con e senza a capo finale", () => {
+    const a = `%%fub:risolto ${WHEN}: primo%%\n%%> @A: uno%%`;
+    const without = stateOf(`testo\n\n${a}`);
+    expect(without.update({ changes: clearArchiveChanges(without.doc)! }).state.doc.toString()).toBe("testo");
+    const withNewline = stateOf(`testo\n\n${a}\n`);
+    expect(withNewline.update({ changes: clearArchiveChanges(withNewline.doc)! }).state.doc.toString()).toBe("testo\n");
+  });
+  it("un archivio mostrato come esempio in un blocco di codice è codice: non si legge, non si nasconde e non si svuota", () => {
+    const example = "%%fub:risolto 2026-11-16 14:02: q%%\n%%> @A: m%%";
+    for (const code of [`\`\`\`\n${example}\n\`\`\``, `~~~md\n\n${example}\n~~~`, `<pre>\n${example}\n</pre>`]) {
+      const only = stateOf(`Così:\n\n${code}\n`);
+      expect(readArchive(only.doc), code).toEqual([]);
+      expect(archiveRuns(only.doc), code).toEqual([]);
+      expect(clearArchiveChanges(only.doc), code).toBeNull();
+      // Con l'archivio vero sotto se ne va solo quello.
+      const both = stateOf(`Così:\n\n${code}\n\n${example}\n`);
+      expect(both.update({ changes: clearArchiveChanges(both.doc)! }).state.doc.toString()).toBe(`Così:\n\n${code}\n`);
+    }
+    // Il codice chiuso dentro un elenco non copre l'archivio che segue.
+    const listed = stateOf(`- \`\`\`js\n  x\n  \`\`\`\n\n${example}\n`);
+    expect(readArchive(listed.doc)).toHaveLength(1);
   });
   it("senza archivio non c'è niente da svuotare", () => {
     expect(clearArchiveChanges(Text.of(["Solo testo."]))).toBeNull();

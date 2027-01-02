@@ -290,6 +290,8 @@ pub struct Disegno {
     /// Le preferenze del motore che i comandi hanno cambiato e che l'host
     /// non ha ancora preso ([`Disegno::prendi_le_preferenze_cambiate`]).
     preferenze: crate::preferenze::CambioPreferenze,
+    /// La lingua dei nomi che si danno a ciò che nasce ([`Disegno::parla`]).
+    lingua: crate::lingua::Lingua,
     // Ultima: cade dopo la sessione, e con l'ultima istanza svuota le cache.
     _presa: Presa,
 }
@@ -353,7 +355,7 @@ impl Disegno {
             revision: 0,
             mapped: copia.mappati(),
             unmapped: copia.non_mappati(),
-            losses: copia.perdite.clone(),
+            losses: crate::perdite::da_mandare(&copia.perdite),
         };
         aperto.validate()?;
         Ok((
@@ -364,11 +366,20 @@ impl Disegno {
                 banco,
                 servizi,
                 preferenze: Default::default(),
+                lingua: Default::default(),
                 _presa: presa,
             },
             aperto,
             avvisi,
         ))
+    }
+
+    /// La lingua di chi disegna: i livelli, le tavole e i campioni che nascono
+    /// da qui in poi si chiamano così, e i rifiuti si dicono così ([`crate::frasi`]). I nomi già nel
+    /// file non cambiano.
+    pub fn parla(&mut self, lingua: crate::lingua::Lingua) {
+        self.lingua = lingua;
+        self.copia.mappa.lingua = lingua;
     }
 
     /// L'istanza, come la nomina il contratto.
@@ -415,10 +426,13 @@ impl Disegno {
         {
             Pronta::Gia => Ok(()),
             Pronta::Nuova(mut copia) => {
-                self.banco
-                    .installa(&mut copia)
-                    .map_err(|_| DrawingRefusal::Unsupported)?;
+                if let Err(motivo) = self.banco.installa(&mut copia) {
+                    self.sincronia.non_installata(motivo);
+                    return Err(DrawingRefusal::Unsupported);
+                }
                 self.copia = *copia;
+                self.copia.mappa.lingua = self.lingua;
+                self.sincronia.installata();
                 Ok(())
             }
         }
@@ -431,6 +445,12 @@ impl Disegno {
         self.pronta(revisione, massimo).is_ok()
     }
 
+    /// Se un gesto è cominciato e non è finito: un trascinamento, o un
+    /// tracciato aperto che aspetta il suo `commit`.
+    pub fn a_meta(&self) -> bool {
+        self.banco.in_corso.is_some()
+    }
+
     /// Un pezzo di gesto. Un gesto a una revisione diversa da quella del
     /// testo è `stale`; se il reimport non è finito lo aspetta.
     pub fn gesto(&mut self, gesto: DrawingGesture) -> Result<DrawingOutcome, PluginError> {
@@ -440,7 +460,8 @@ impl Disegno {
                 return Ok(rifiutato(gesto.revision, rifiuto));
             }
         }
-        let esito = self.banco.gesto(&self.copia, &gesto);
+        let mut esito = self.banco.gesto(&self.copia, &gesto);
+        crate::frasi::perdite(self.lingua, &mut esito.losses);
         esito.validate()?;
         Ok(esito)
     }
@@ -467,6 +488,7 @@ impl Disegno {
                 });
             }
         }
+        crate::frasi::comandi(self.lingua, &mut comandi);
         comandi
     }
 
@@ -482,17 +504,34 @@ impl Disegno {
         richiesta: DrawingCommandRequest,
     ) -> Result<DrawingOutcome, PluginError> {
         if e_preferenza(&richiesta.id) && !richiesta.preview {
-            self.preferenze_del_disegno();
+            // Un gesto lasciato a metà si annulla.
+            if self.banco.in_corso.is_some() {
+                self.banco.ripristina(&self.copia);
+            }
+            self.banco.preferenze_del_disegno();
+        }
+        // Un comando che arriva a metà di un gesto vede le preferenze del disegno, non quelle del
+        // gesto; se il gesto resta vivo (lo stato e le opzioni di uno strumento) le ritrova.
+        let del_gesto = self
+            .banco
+            .in_corso
+            .is_some()
+            .then(|| self.banco.sessione.prefs.clone());
+        if del_gesto.is_some() {
+            self.banco.preferenze_del_disegno();
         }
         let prima = crate::preferenze::json_di(&self.banco.sessione.prefs);
         let esito = self.comando_e_basta(richiesta);
         let dopo = crate::preferenze::json_di(&self.banco.sessione.prefs);
+        let cambi = crate::preferenze::differenza(&prima, &dopo);
         if prima != dopo {
-            let cambi = crate::preferenze::differenza(&prima, &dopo);
             self.banco.prefs = crate::preferenze::con(&self.banco.prefs, &cambi);
             self.preferenze.aggiungi(&prima, &dopo);
         }
-        esito
+        if let Some(prefs) = del_gesto.filter(|_| self.banco.in_corso.is_some()) {
+            self.banco.sessione.prefs = crate::preferenze::con(&prefs, &cambi);
+        }
+        crate::frasi::esito(self.lingua, esito)
     }
 
     /// Le preferenze del motore che i comandi hanno cambiato dall'ultima
@@ -559,22 +598,6 @@ impl Disegno {
         esito.reading = Some(crate::preferenze::lettura_senza_cartelle(lettura));
         esito.validate()?;
         Ok(esito)
-    }
-
-    /// La sessione torna alle preferenze del disegno, senza ciò che uno
-    /// strumento di K5 ha cambiato per il suo gesto, come prima di un gesto
-    /// con uno strumento del motore: le opzioni tenute degli strumenti
-    /// restano. Un gesto lasciato a metà si annulla.
-    fn preferenze_del_disegno(&mut self) {
-        if self.banco.in_corso.is_some() {
-            self.banco.ripristina(&self.copia);
-        }
-        let sessione = &mut self.banco.sessione;
-        let tenute = std::mem::take(&mut sessione.prefs.tool_settings);
-        let raggio = sessione.prefs.corner_radius;
-        sessione.prefs = self.banco.prefs.clone();
-        sessione.prefs.tool_settings = tenute;
-        sessione.prefs.corner_radius = raggio;
     }
 
     fn comando_e_basta(

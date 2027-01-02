@@ -20,8 +20,8 @@
 //! motore diventa quello della ricetta, messo dove l'elemento sta, nascosto e
 //! bloccato come l'elemento. Una ricetta che non vale non blocca mai
 //! l'apertura e non si perde: l'elemento resta grafica semplice con un avviso, e la ricetta resta nel
-//! file finché si può leggere (rotta) o cade alla scrittura dopo (cambiata
-//! fuori da Fub, orfana, doppia). Una versione più nuova apre il disegno in
+//! file finché si può leggere (rotta) o cade alla scrittura dopo (orfana, doppia). Di un elemento
+//! cambiato fuori da Fub vale ciò che si riconosce ancora ([`crate::ritocco`]). Una versione più nuova apre il disegno in
 //! sola lettura. Alla scrittura ([`Scritte`]) la differenza riscrive il blocco
 //! delle ricette solo se cambia.
 //!
@@ -29,7 +29,7 @@
 //! collegamento a un file o un simbolo o un motivo che il documento non ha la
 //! fanno rifiutare, così nessun percorso del disco arriva al motore.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::ops::Range;
 
 use fub_scene::Item;
@@ -57,7 +57,7 @@ pub const AVVISO: &str = "la ricetta ";
 /// alla sua `transform`: lo stato dell'oggetto, nascosto e bloccato, che il
 /// corpo espanso non porta e che la differenza scrive con un `set`, come lo
 /// spostamento.
-const STATO: [&str; 2] = ["display", "fub:locked"];
+pub(crate) const STATO: [&str; 2] = ["display", "fub:locked"];
 
 /// L'impronta del testo di un elemento con la ricetta (formato della ricetta,
 /// §2): quella del motore ([`vectorcraft_svg::element_hash`], che non conta la
@@ -350,6 +350,8 @@ pub fn costrutti(n: &Node) -> Vec<Costrutto> {
         NodeKind::Intertwine { .. } => out.push(Intreccio),
     }
     let (mut riempimenti, mut contorni) = (0, 0);
+    // I contorni che dipingono: uno senza colore non sta sopra a niente.
+    let mut dipinti = 0;
     for item in &appearance.items {
         let (paint, effetti) = match item {
             AppearanceItem::Fill(f) => {
@@ -361,6 +363,7 @@ pub fn costrutti(n: &Node) -> Vec<Costrutto> {
             }
             AppearanceItem::Stroke(s) => {
                 contorni += 1;
+                dipinti += usize::from(!matches!(s.paint, Paint::None));
                 if s.profile.is_some() {
                     out.push(SpessoreVariabile);
                 }
@@ -385,7 +388,14 @@ pub fn costrutti(n: &Node) -> Vec<Costrutto> {
                 (&s.paint, !s.effects.is_empty())
             }
         };
-        if effetti {
+        // Un modo di fusione, uno strato nascosto o il contorno sotto il
+        // riempimento: `fill` e `stroke` di SVG non li dicono.
+        let (fusione, nascosto) = match item {
+            AppearanceItem::Fill(f) => (f.blend != BlendMode::Normal, !f.visible),
+            AppearanceItem::Stroke(s) => (s.blend != BlendMode::Normal, !s.visible),
+        };
+        let sotto = item.is_fill() && dipinti > 0;
+        if effetti || (!matches!(paint, Paint::None) && (fusione || nascosto || sotto)) {
             out.push(AspettoImpilato);
         }
         match paint {
@@ -582,6 +592,28 @@ impl Ricette {
         self.applicate.contains(id)
     }
 
+    /// La ricetta valida di `id`, com'è scritta.
+    pub(crate) fn valida(&self, id: &str) -> Option<&str> {
+        let mut voci = self.voci.iter();
+        let voce = voci.find(|v| v.per == id && v.stato == Stato::Valida)?;
+        Some(&voce.testo)
+    }
+
+    /// La `ricetta` di un oggetto per la sua copia `nuovo`, scritta come
+    /// `corpo`.
+    pub(crate) fn per_la_copia(ricetta: &str, nuovo: &str, corpo: &str) -> Option<String> {
+        let (_, attr) = crate::apertura::attributi(ricetta, 0)?;
+        let mut testo = ricetta.to_string();
+        for a in attr.iter().rev() {
+            match a.nome.as_str() {
+                "for" => testo.replace_range(a.valore_da..a.valore_a, nuovo),
+                "hash" => testo.replace_range(a.valore_da..a.valore_a, &impronta(corpo)),
+                _ => {}
+            }
+        }
+        Some(testo)
+    }
+
     /// Quante ricette porta il file.
     pub fn quante(&self) -> usize {
         self.voci.len()
@@ -595,6 +627,7 @@ pub(crate) fn leggi(
     testo: &str,
     items: &[Item],
     elementi: &mut [Elemento],
+    radice: Affine,
     doc: &mut Document,
     perdite: &mut Perdite,
 ) -> (Ricette, Option<String>) {
@@ -633,6 +666,7 @@ pub(crate) fn leggi(
     let mut piu_nuova: Option<u32> = None;
     let mut viste: HashSet<String> = HashSet::new();
     let mut coperti: Vec<Vec<usize>> = Vec::new();
+    let mut lettore = None;
     for v in &voci {
         let blocco = blocchi.iter().position(|b| b.0 == v.metadata);
         let elemento = elementi
@@ -648,7 +682,7 @@ pub(crate) fn leggi(
             stato: Stato::Tenuta,
             blocco,
         };
-        let esito = (|| -> Result<Vec<u8>, (Stato, String)> {
+        let esito = (|| -> Result<Letta<'_>, (Stato, String)> {
             let (Some(i), Some(_)) = (elemento, &nome) else {
                 return Err((Stato::DaTogliere, String::new()));
             };
@@ -680,22 +714,16 @@ pub(crate) fn leggi(
                 .get(e.percorso.as_slice())
                 .and_then(|[da, a]| testo.get(*da..*a))
                 .unwrap_or_default();
-            if v.hash.as_deref() != Some(impronta(corpo).as_str()) {
-                return Err((
-                    Stato::DaTogliere,
-                    "non vale più: l'elemento è cambiato fuori da Fub, si apre come grafica semplice"
-                        .into(),
-                ));
-            }
+            let ritoccato = v.hash.as_deref() != Some(impronta(corpo).as_str());
             let byte = v.bytes().ok_or_else(|| {
                 (
                     Stato::Tenuta,
                     "non si legge (base64 rotto): resta com'è, l'oggetto è grafica semplice".into(),
                 )
             })?;
-            Ok(byte)
+            Ok((byte, ritoccato.then_some(corpo)))
         })();
-        let byte = match esito {
+        let (byte, ritoccato) = match esito {
             Ok(b) => b,
             Err((stato, motivo)) => {
                 if let (Some(nome), false) = (&nome, motivo.is_empty()) {
@@ -712,7 +740,31 @@ pub(crate) fn leggi(
             None | Some([]) => Err(Posto::di(elementi, i)),
             Some(_) => Err(None),
         };
-        match applica(doc, &elementi[i], nodo, &byte) {
+        let applicata = match ritoccato {
+            None => applica(doc, &elementi[i], nodo, &byte, radice),
+            // Un altro programma ha cambiato il corpo: vale ciò che si riconosce ancora.
+            Some(corpo) => {
+                let lettore =
+                    lettore.get_or_insert_with(|| crate::ritocco::Lettore::di(testo, items));
+                let e = &elementi[i];
+                match ritoccata(doc, e, nodo, &byte, radice, lettore, corpo) {
+                    Ok((ruolo, cambiato)) => {
+                        if cambiato {
+                            perdite.approssimato(nome.clone(), format!("{AVVISO}{RITOCCATA}"));
+                        }
+                        Ok(ruolo)
+                    }
+                    Err(Rifiutata::Motivo(_)) => {
+                        perdite.approssimato(nome, format!("{AVVISO}{CAMBIATA}"));
+                        voce.stato = Stato::DaTogliere;
+                        ricette.voci.push(voce);
+                        continue;
+                    }
+                    Err(altro) => Err(altro),
+                }
+            }
+        };
+        match applicata {
             Ok(ruolo) => {
                 ricette.nomi.extend(ruolo);
                 voce.stato = Stato::Valida;
@@ -874,6 +926,50 @@ fn togli_segnaposto(doc: &mut Document, id: NodeId) {
     }
 }
 
+/// L'avviso di una ricetta che non si riconosce più nel corpo.
+const CAMBIATA: &str =
+    "non vale più: l'elemento è cambiato fuori da Fub, si apre come grafica semplice";
+/// L'avviso di un gruppo ritoccato che resta un gruppo.
+const RITOCCATA: &str =
+    "vale in parte: l'elemento è cambiato fuori da Fub, e le parti cambiate sono come sono nel file";
+
+/// I byte di una ricetta, e il corpo del file se un altro programma l'ha ritoccato.
+type Letta<'a> = (Vec<u8>, Option<&'a str>);
+
+/// Ciò che un oggetto riprende dopo la mappa ([`nomi_di_ruolo`]).
+type Ruolo = Option<(NodeId, Option<String>)>;
+
+/// Come [`applica`], per un elemento che ha un altro `corpo` da quello della ricetta
+/// ([`crate::ritocco`]). Dice anche se una parte non è più quella della ricetta; `doc` cambia solo
+/// se riesce.
+fn ritoccata(
+    doc: &mut Document,
+    e: &Elemento,
+    nodo: Result<NodeId, Option<Posto>>,
+    byte: &[u8],
+    radice: Affine,
+    lettore: &mut crate::ritocco::Lettore<'_>,
+    corpo: &str,
+) -> Result<(Ruolo, bool), Rifiutata> {
+    let dubbio = || Rifiutata::Motivo(String::new());
+    let (Ok(nodo), Some(ctm)) = (nodo, e.ctm()) else {
+        return Err(dubbio());
+    };
+    let letto = doc.node(nodo).cloned().ok_or_else(dubbio)?;
+    let mut prova = doc.clone();
+    let ruolo = applica(&mut prova, e, Ok(nodo), byte, radice)?;
+    let nuovo = lettore.ricomponi(prova, &letto, corpo, ctm, radice);
+    let crate::ritocco::Ricomposto {
+        doc: nuovo,
+        cambiato,
+    } = nuovo.ok_or_else(dubbio)?;
+    *doc = nuovo;
+    if let Some(n) = doc.node_mut(nodo).filter(|_| cambiato) {
+        senza_nomi_dentro(n);
+    }
+    Ok((ruolo, cambiato))
+}
+
 /// Applica i byte di una ricetta all'oggetto dell'elemento `e`: `nodo` è
 /// l'oggetto del motore con il suo nome, o il posto dove metterlo se l'import
 /// non l'ha portato (`None`: nessuno o più di uno).
@@ -888,7 +984,8 @@ fn applica(
     e: &Elemento,
     nodo: Result<NodeId, Option<Posto>>,
     byte: &[u8],
-) -> Result<Option<(NodeId, Option<String>)>, Rifiutata> {
+    radice: Affine,
+) -> Result<Ruolo, Rifiutata> {
     let manca = || Rifiutata::Motivo("non trova il suo oggetto nel motore".into());
     if matches!(nodo, Err(None)) {
         return Err(manca());
@@ -901,6 +998,8 @@ fn applica(
         RecipeError::Newer(n) => Rifiutata::Nuova(n),
         altro => Rifiutata::Motivo(format!("non si legge ({altro})")),
     })?;
+    // Vale ciò che il motore ha letto, non solo il testo della ricetta.
+    senza_file(&vectorcraft_svg::recipe_of(&letto))?;
     risorse_presenti(doc, &letto)?;
     let (nodo, messo) = match nodo {
         Ok(n) => (n, false),
@@ -939,6 +1038,8 @@ fn applica(
         senza_nomi_dentro(n);
         n.name = nome_del_file;
         n.transform(ctm, Scaling::from(true));
+        let simboli = crate::simboli::arte_nel_file(radice);
+        crate::simboli::istanze_per(n, &|_| simboli);
         n.visible = visibile;
         n.locked = bloccato;
         // Una fusione col nome del file sarebbe una fusione con un nome:
@@ -987,6 +1088,41 @@ fn senza_file(byte: &[u8]) -> Result<(), Rifiutata> {
     }
 }
 
+/// I simboli che usano le ricette di `testo` che hanno ancora il loro elemento,
+/// col nome che hanno nel motore. L'import legge un simbolo d'altri soltanto se un `<use>`
+/// lo mostra, e l'arte espansa di una ricetta non ne ha
+/// ([`crate::simboli::usi_provvisori`]).
+pub(crate) fn simboli_usati(testo: &str, items: &[Item]) -> BTreeSet<String> {
+    let mut nomi = BTreeSet::new();
+    let voci = vectorcraft_svg::recipes(testo);
+    if voci.is_empty() || voci.len() > MAX_RICETTE || !testo.contains("<symbol") {
+        return nomi;
+    }
+    let elementi: HashSet<&str> = items
+        .iter()
+        .filter_map(|i| match i {
+            Item::Element(e) => e.id.as_deref(),
+            _ => None,
+        })
+        .collect();
+    for v in &voci {
+        if !elementi.contains(v.for_id.as_str()) {
+            continue;
+        }
+        let letto = v
+            .bytes()
+            .and_then(|b| vectorcraft_svg::node_from_recipe(&b).ok());
+        let mut coda: Vec<&Node> = letto.iter().collect();
+        while let Some(n) = coda.pop() {
+            if let NodeKind::SymbolInstance { symbol, .. } = &n.kind {
+                nomi.insert(symbol.clone());
+            }
+            coda.extend(n.children().into_iter().flatten().map(|c| c.as_ref()));
+        }
+    }
+    nomi
+}
+
 /// Rifiuta una ricetta che usa un simbolo o un motivo che il documento non ha.
 fn risorse_presenti(doc: &Document, n: &Node) -> Result<(), Rifiutata> {
     if let NodeKind::SymbolInstance { symbol, .. } = &n.kind {
@@ -1015,9 +1151,6 @@ fn risorse_presenti(doc: &Document, n: &Node) -> Result<(), Rifiutata> {
     Ok(())
 }
 
-/// Toglie i nomi agli oggetti dentro `n`: vengono dal documento in cui la
-/// ricetta è nata e non devono confondersi con gli elementi di questo. Restano
-/// i nomi che per il motore sono un ruolo ([`nome_di_ruolo`]).
 /// Gli id di `n` e di ogni nodo dentro.
 fn ids_dentro(n: &Node) -> HashSet<vectorcraft_doc::NodeId> {
     let mut ids = HashSet::new();
@@ -1054,6 +1187,9 @@ fn senza_legami_esterni(n: &mut Node, dentro: &HashSet<vectorcraft_doc::NodeId>)
     }
 }
 
+/// Toglie i nomi agli oggetti dentro `n`: vengono dal documento in cui la
+/// ricetta è nata e non devono confondersi con gli elementi di questo. Restano
+/// i nomi che per il motore sono un ruolo ([`nome_di_ruolo`]).
 fn senza_nomi_dentro(n: &mut Node) {
     let shaper = n.extras().shaper.is_some();
     let grafico = n.extras().graph.is_some();
@@ -1093,8 +1229,13 @@ fn nome_di_ruolo(shaper: bool, grafico: bool, pittura: bool, nome: &str) -> bool
 /// I byte della ricetta di `n`, nello spazio del suo elemento (`locale`
 /// porta dal documento del motore lì), senza i nomi degli oggetti dentro. Il
 /// nome di un gruppo della Pittura dinamica resta: è il suo ruolo, e senza il
-/// motore non lo riconoscerebbe alla riapertura (`is_live_paint`).
-pub(crate) fn codifica(n: &Node, locale: Affine) -> Result<Vec<u8>, String> {
+/// motore non lo riconoscerebbe alla riapertura (`is_live_paint`). Un'istanza ha la matrice che va
+/// con l'arte del simbolo com'è nel file: la ricetta resta giusta se la radice cambia scala.
+pub(crate) fn codifica(
+    n: &Node,
+    locale: Affine,
+    simboli: &crate::simboli::ScritturaDeiSimboli,
+) -> Result<Vec<u8>, String> {
     let mut copia = n.clone();
     if !vectorcraft_tools::builder::is_live_paint(&copia) {
         copia.name = None;
@@ -1103,6 +1244,7 @@ pub(crate) fn codifica(n: &Node, locale: Affine) -> Result<Vec<u8>, String> {
     let dentro = ids_dentro(&copia);
     senza_legami_esterni(&mut copia, &dentro);
     copia.transform(locale, Scaling::from(true));
+    crate::simboli::istanze_per(&mut copia, &|nome| simboli.scala(nome).inverse());
     let byte = vectorcraft_svg::recipe_of(&copia);
     match senza_file(&byte) {
         Ok(()) => Ok(byte),
@@ -1110,6 +1252,14 @@ pub(crate) fn codifica(n: &Node, locale: Affine) -> Result<Vec<u8>, String> {
         Err(Rifiutata::Nuova(v)) => Err(format!("è di una versione più nuova ({v})")),
     }
 }
+
+/// Le ricette dopo il gesto passerebbero [`MAX_RICETTE`]: alla riapertura il
+/// file non ne applicherebbe nessuna e non si potrebbe più scrivere.
+#[derive(Debug)]
+pub(crate) struct TroppeRicette;
+
+/// I `remove` di un blocco, col percorso che li ordina, e il suo `add`.
+type Operazioni = (Vec<(Vec<usize>, Value)>, Option<Value>);
 
 /// Le ricette che un gesto scrive: le nuove e gli elementi che non le
 /// tengono più.
@@ -1123,18 +1273,25 @@ pub(crate) struct Scritte {
 
 impl Scritte {
     /// Le operazioni che riscrivono il blocco delle ricette, se cambia:
-    /// i `remove` (col percorso, per ordinarli) e l'`add`.
-    pub(crate) fn operazioni(
-        &self,
-        ricette: &Ricette,
-    ) -> (Vec<(Vec<usize>, Value)>, Option<Value>) {
+    /// i `remove` (col percorso, per ordinarli) e l'`add`. Un gesto che ne
+    /// aggiunge oltre [`MAX_RICETTE`] si rifiuta.
+    pub(crate) fn operazioni(&self, ricette: &Ricette) -> Result<Operazioni, TroppeRicette> {
         let cade = |v: &Voce| v.stato == Stato::DaTogliere || self.via.contains(&v.per);
         // Le ricette in un `<metadata>` che non è figlio della radice non si
         // riscrivono: restano dove sono.
         let cambia =
             !self.nuove.is_empty() || ricette.voci.iter().any(|v| v.blocco.is_some() && cade(v));
         if !cambia {
-            return (Vec::new(), None);
+            return Ok((Vec::new(), None));
+        }
+        // Una fuori dai blocchi resta nel file anche se il suo oggetto se ne va.
+        let restano = ricette
+            .voci
+            .iter()
+            .filter(|v| v.blocco.is_none() || !cade(v))
+            .count();
+        if !self.nuove.is_empty() && restano + self.nuove.len() > MAX_RICETTE {
+            return Err(TroppeRicette);
         }
         let mut remove = Vec::new();
         let mut raw = String::new();
@@ -1164,7 +1321,7 @@ impl Scritte {
         let add = (!raw.is_empty()).then(|| {
             serde_json::json!({ "op": "add", "parent": "#root", "pos": { "first": true }, "raw": raw })
         });
-        (remove, add)
+        Ok((remove, add))
     }
 }
 
@@ -1220,11 +1377,46 @@ mod prove {
         );
         let mut doc = Document::new(0.0, 0.0);
         let mut perdite = Perdite::nuove();
-        let (ricette, motivo) = leggi(&testo, &[], &mut [], &mut doc, &mut perdite);
+        let (ricette, motivo) = leggi(
+            &testo,
+            &[],
+            &mut [],
+            Affine::IDENTITY,
+            &mut doc,
+            &mut perdite,
+        );
         assert!(motivo.is_some_and(|m| m.contains("ricette")));
         assert_eq!(ricette.quante(), MAX_RICETTE + 1);
         assert!(ricette.applicate.is_empty());
         assert!(ricette.voci.iter().all(|v| v.stato == Stato::Tenuta));
+    }
+
+    /// Il gesto che porterebbe il file oltre il limite si rifiuta: scritto, il
+    /// file non si potrebbe più cambiare. Quello che lo raggiunge passa.
+    #[test]
+    fn un_gesto_non_scrive_piu_ricette_del_limite() {
+        let voce = |k: usize| Voce {
+            per: format!("o{k}"),
+            testo: "<r/>".into(),
+            stato: Stato::Tenuta,
+            blocco: Some(0),
+        };
+        let ricette = Ricette {
+            voci: (1..MAX_RICETTE).map(voce).collect(),
+            ..Ricette::default()
+        };
+        let mut scritte = Scritte::default();
+        scritte.nuove.push("<r/>".into());
+        assert!(scritte.operazioni(&ricette).is_ok());
+        scritte.nuove.push("<r/>".into());
+        assert!(scritte.operazioni(&ricette).is_err());
+        // Una che cade lascia il posto a una nuova.
+        scritte.via.insert("o1".into());
+        assert!(scritte.operazioni(&ricette).is_ok());
+        // Non se sta fuori dai blocchi: il gesto non la toglie dal file.
+        let mut fuori = ricette;
+        fuori.voci[0].blocco = None;
+        assert!(scritte.operazioni(&fuori).is_err());
     }
 
     /// Ogni costrutto compare una volta sola e i tre esiti ci sono.

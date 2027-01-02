@@ -135,22 +135,45 @@ export function revisionsOf(list: readonly EngineChange[]): SideRevision[] {
   return out;
 }
 
+/** Il commento che apre il filo di ognuno; in un giro di genitori, il primo dell'elenco. */
+function rootsOf(list: readonly EngineComment[]): Map<number, number> {
+  const parents = new Map(list.map((comment) => [comment.id, comment.parent]));
+  const roots = new Map<number, number>();
+  for (const { id } of list) {
+    const climbed = new Set<number>();
+    let top = id;
+    // Chi è già salito porta dritto alla cima; un genitore che non c'è più è la fine.
+    while (!roots.has(top) && !climbed.has(top)) {
+      climbed.add(top);
+      const parent = parents.get(top);
+      if (parent === null || parent === undefined || !parents.has(parent)) break;
+      top = parent;
+    }
+    // Tornati su uno già visto: chi ha cominciato apre il filo.
+    const root = roots.get(top) ?? (parents.has(parents.get(top) ?? NaN) ? id : top);
+    for (const one of climbed) roots.set(one, root);
+  }
+  return roots;
+}
+
 /**
  * I fili dei commenti: un commento senza genitore apre un filo, le risposte
- * gli si mettono sotto nell'ordine del motore. Una risposta il cui genitore
- * non c'è più resta un filo a sé, invece di sparire.
+ * gli si mettono sotto nell'ordine del motore, anche quelle date a una
+ * risposta. Una risposta il cui genitore non c'è più resta un filo a sé,
+ * invece di sparire.
  */
 export function commentsOf(list: readonly EngineComment[]): SideComment[] {
-  const ids = new Set(list.map((comment) => comment.id));
+  const roots = rootsOf(list);
   const replies = new Map<number, DocCommentReply[]>();
   for (const comment of list) {
-    if (comment.parent === null || !ids.has(comment.parent)) continue;
-    const thread = replies.get(comment.parent) ?? [];
+    const root = roots.get(comment.id)!;
+    if (root === comment.id) continue;
+    const thread = replies.get(root) ?? [];
     thread.push({ author: comment.author, when: when(comment.date), text: comment.text });
-    replies.set(comment.parent, thread);
+    replies.set(root, thread);
   }
   return list
-    .filter((comment) => comment.parent === null || !ids.has(comment.parent))
+    .filter((comment) => roots.get(comment.id) === comment.id)
     .map((comment) => ({
       id: String(comment.id),
       quote: comment.quote,

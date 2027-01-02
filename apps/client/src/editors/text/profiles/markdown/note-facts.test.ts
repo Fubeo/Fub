@@ -244,6 +244,13 @@ describe("il posto della riga a ogni battuta", () => {
     }
   });
 
+  it("tolto il titolo in cima, la riga non resta sotto un titolo che non c'è più", () => {
+    for (const insert of ["   ", "\n\n"]) {
+      const { state } = apply(factsState("# A\n\nciao"), { from: 0, to: 3, insert });
+      expect(placed(state), JSON.stringify(insert)).toEqual({ at: 0, side: -1 });
+    }
+  });
+
   it("dopo modifiche a caso è dove la mette una lettura da capo", () => {
     const base = "Prima.\n\n# Titolo\n\nTesto.\n\n## Due\n\nAltro.\n\n# Ancora\n\nFine.\n";
     const pieces = ["a", "\n", "\n\n", "# ", "## ", "```\n", "---\n", "===\n", "> ", "- ", "#", "---\ntags: [a]\n---\n"];
@@ -333,6 +340,24 @@ describe("nella superficie", () => {
     ed.setMode("live_preview");
     expect(reading.querySelector(".note-facts")).toBeNull();
     expect(parent.querySelector(".cm-content .note-facts")).not.toBeNull();
+    ed.destroy();
+  });
+
+  it("rifatta la riga, il fuoco resta sulla sua parte, in Scrittura e in Lettura", () => {
+    setLanguage("it");
+    const { ed, parent, draw } = surface();
+    draw(FACTS);
+    for (const [turn, mode] of (["live_preview", "reading"] as const).entries()) {
+      ed.setMode(mode);
+      const row = () => parent.querySelector<HTMLElement>(mode === "reading" ? ".markdown-rendered .note-facts" : ".cm-content .note-facts")!;
+      const before = row();
+      before.querySelector<HTMLElement>(".note-fact")!.focus();
+      expect(document.activeElement).toBe(before.querySelector(".note-fact"));
+      draw({ ...FACTS, links: 10 + turn });
+      expect(row()).not.toBe(before);
+      expect(row().textContent).toContain(`${10 + turn} collegamenti`);
+      expect(document.activeElement).toBe(row().querySelector(".note-fact"));
+    }
     ed.destroy();
   });
 

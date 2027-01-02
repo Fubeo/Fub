@@ -229,7 +229,11 @@ export function diagnose(error: unknown, tex: string): MathDiagnosis {
   // Prima le graffe, come nel prototipo: KaTeX lo dice in tre modi diversi.
   const { unclosed, unopened } = braces(tex);
   if (unclosed.length > 0 && unopened.length === 0) {
-    const closed = tex + "}".repeat(unclosed.length);
+    // Dopo un commento la graffa va a capo: sulla sua riga ne farebbe parte.
+    // Le altre chiusure non ne hanno bisogno: con un commento in fondo KaTeX
+    // segnala prima quello.
+    const commented = firstComment(tex.slice(tex.lastIndexOf("\n") + 1)) >= 0;
+    const closed = tex + (commented ? "\n" : "") + "}".repeat(unclosed.length);
     return { problem: { kind: "unclosed", count: unclosed.length }, fix: { label: { kind: "close" }, tex: closed, caret: closed.length } };
   }
   if (unopened.length > 0 && unclosed.length === 0) {
@@ -345,7 +349,10 @@ export function diagnose(error: unknown, tex: string): MathDiagnosis {
   if (message.startsWith("Unknown column alignment")) return none({ kind: "alignment" });
   if (message.startsWith("only one infix operator per group")) return none({ kind: "infix" });
 
-  const near = at >= 0 ? tex.slice(Math.max(0, at - 6), at + Math.max(length, 1) + 7).trim() : "";
+  // Il taglio può cadere a metà di un'emoji: il mezzo segno rimasto si toglie.
+  const near = at >= 0
+    ? tex.slice(Math.max(0, at - 6), at + Math.max(length, 1) + 7).replace(/^[\uDC00-\uDFFF]|[\uD800-\uDBFF]$/g, "").trim()
+    : "";
   return none({ kind: "other", near: near || null });
 }
 
@@ -375,7 +382,7 @@ function withoutMathDelimiters(tex: string): string {
   return out;
 }
 
-/// Il primo `%` che comincia un commento (non `\%`).
+/// Il primo `%` che comincia un commento (non `\%`), o `-1`.
 function firstComment(tex: string): number {
   for (let i = 0; i < tex.length; i++) {
     if (tex[i] === "\\") i++;

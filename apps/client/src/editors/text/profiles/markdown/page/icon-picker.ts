@@ -105,7 +105,9 @@ export function openIconPicker(
   remove.textContent = liveStrings.t("page.icon.remove_short");
   remove.setAttribute("aria-label", liveStrings.t("page.icon.remove"));
   own.listen(remove, "click", () => {
-    if (data.icon) {
+    // Anche un valore che la testata non mostra (un path scritto da un'altra
+    // app) è un'icona della nota, e «Togli» lo toglie.
+    if (data.icon || host.currentProperty("icon")?.value.trim()) {
       choose(null);
       return;
     }
@@ -204,7 +206,10 @@ export function openIconPicker(
       first = found[0]?.char ?? null;
       grid.replaceChildren(...found.map(({ char, name }) => choice(char, char, name)));
       if (found.length === 0) grid.append(empty(liveStrings.t("page.icon.none")));
-    }, () => {});
+    }, () => {
+      if (question !== asked || own.closed || tab !== "emoji") return;
+      grid.replaceChildren(empty(liveStrings.t("page.icon.unavailable")));
+    });
   };
 
   const draw = (): void => {

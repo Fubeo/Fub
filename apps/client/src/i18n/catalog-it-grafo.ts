@@ -3,8 +3,6 @@
 
 export const IT_GRAFO = {
   // Comandi, modalità, stati e annulla
-  "grafo.cmd.edit": "Grafo: Modifica",
-  "grafo.cmd.explore": "Grafo: Esplora",
   "grafo.cmd.path": "Grafo: strada verso…",
   "grafo.cmd.path.desc": "La strada più corta fra la nota aperta e un'altra, accesa nel grafo.",
   "grafo.cmd.mode": "Grafo: Esplora o Modifica",
@@ -81,8 +79,6 @@ export const IT_GRAFO = {
   "grafo.count.summary": "{notes} note · {links} collegamenti",
   "grafo.say.fake": "Nota di prova",
   "grafo.say.fake.toast": "È una nota di prova: serve a vedere quanto regge il grafo.",
-  "grafo.say.ghost.toast": "«{title}» è citata ma non esiste ancora.",
-  "grafo.say.ghost.create": "Crea la nota",
   "grafo.say.file.toast": "«{title}» è un allegato.",
   "grafo.say.links.one": "{n} collegamento",
   "grafo.say.links.other": "{n} collegamenti",
@@ -332,12 +328,8 @@ export const IT_GRAFO = {
   "grafo.path.aria": "Strada più corta: {chain}. {steps}.",
   "grafo.path.aria_sep": ", poi ",
   "grafo.path.only_notes": "La strada va da una nota a un'altra nota.",
+  "grafo.path.not_in_graph": "La strada passa da note che il grafo non mostra ancora: aggiornalo.",
   "grafo.path.same_note": "«{title}» è la nota da cui parte la strada: scegline un'altra.",
   "grafo.path.open_first": "Apri prima una nota: la strada parte da lì.",
-  "grafo.path.no_route": "nessuna strada",
   "grafo.path.placeholder": "Da «{from}» fino a quale nota?",
-  "grafo.path.label": "Fino a quale nota",
-  "grafo.path.foot": "↵ accende la strada · Esc chiude",
-  "grafo.path.foot_none": "Nessuna nota con questo nome · Esc chiude",
-  "grafo.path.foot_dis": "Nessuna catena di collegamenti porta a questa nota · Esc chiude",
 } as const;

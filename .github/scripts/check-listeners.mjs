@@ -85,9 +85,9 @@ const ALLOWED_GLOBAL_FILES = new Set([
 /// che prima facevano sfuggire l'alias (revisione di GUARDIE-1).
 const GLOBAL_ALIAS = new RegExp(
   String.raw`(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=;\n]+)?=\s*` +
-    String.raw`(?:(?:window|document|globalThis|self)(?:\s*\.\s*(?:body|documentElement|defaultView|visualViewport))?` +
-    String.raw`|[\w$.#]*\.\s*(?:ownerDocument|defaultView)(?:\s*\??\.\s*defaultView)?` +
-    String.raw`|(?:window\s*\.\s*)?matchMedia\s*\([^()]*\))` +
+    String.raw`(?:(?:window|document|globalThis|self)(?:\s*\??\.\s*(?:body|documentElement|defaultView|visualViewport))?` +
+    String.raw`|[\w$.#?]*\.\s*(?:ownerDocument|defaultView)(?:\s*\??\.\s*defaultView)?` +
+    String.raw`|(?:(?:window|globalThis|self)\s*\??\.\s*)?matchMedia\s*(?:\?\.\s*)?\([^()]*\)(?:\s*\?\?\s*(?:null|undefined))?)` +
     String.raw`(?:\s*!(?!=))?(?:\s+as\s+[\w$.<>[\]|&\s]+?)?\s*[;,\n)]`,
   "g",
 );
@@ -116,11 +116,14 @@ function quoted(value) {
 /// Le righe logiche del codice: una catena spezzata da Prettier
 /// (`window` a capo `.addEventListener(…)`) torna una riga sola, col numero
 /// della riga dove comincia. Una riga che comincia con `...` (uno spread) non
-/// è una catena: resta una riga sua, come ogni altro argomento a capo.
+/// è una catena: resta una riga sua, come ogni altro argomento a capo. Le
+/// righe vuote (anche quelle lasciate da un commento tolto) non spezzano la
+/// catena.
 function logicalLines(code) {
   const lines = [];
   for (const [index, line] of code.split("\n").entries()) {
     const trimmed = line.trim();
+    if (!trimmed) continue;
     if (lines.length && /^(?:\?\.|\.(?!\.\.))/.test(trimmed)) {
       lines[lines.length - 1].code += trimmed;
     } else {
@@ -128,6 +131,39 @@ function logicalLines(code) {
     }
   }
   return lines;
+}
+
+/// Il tipo scritto fra il nome e il suo `=`: `: number`, `: () => void`.
+const ANNOTATION = String.raw`:(?:[^=;]|=>)+`;
+
+/// Il nome di chi chiude una sottoscrizione: assegnato, o dichiarato col suo
+/// tipo. Come per i timer, i due punti sono di un tipo solo dopo `const`,
+/// `let` o `var`.
+const DISPOSER = String.raw`(#?\w*(?:stop|dispose|unsubscribe)\w*)\s*`;
+const SUBSCRIBED = String.raw`=(?![=>])\s*[\s\S]*\.\s*subscribe\s*\($`;
+const ASSIGNED_DISPOSER = new RegExp(String.raw`(?<![\w$])${DISPOSER}${SUBSCRIBED}`, "i");
+const TYPED_DISPOSER = new RegExp(String.raw`\b(?:const|let|var)\s+${DISPOSER}${ANNOTATION}${SUBSCRIBED}`, "i");
+
+const TIMER_CALL = String.raw`(?:[A-Za-z_$][\w$]*\s*\.\s*)?(?:setTimeout|setInterval|requestAnimationFrame|requestIdleCallback)\s*\($`;
+/// Il nome a cui va un timer: assegnato, o dichiarato col suo tipo. Il tipo
+/// vale solo dopo `const`, `let` o `var`: altrove i due punti sono di un
+/// `case`, di un ternario o di una chiave.
+const ASSIGNED_TIMER = new RegExp(String.raw`([A-Za-z_$][\w$]*(?:\.#[\w$]+|\.[\w$]+)?)\s*=\s*${TIMER_CALL}`);
+const TYPED_TIMER = new RegExp(String.raw`\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*${ANNOTATION}=\s*${TIMER_CALL}`);
+
+const OBSERVER_NEW = String.raw`new\s+(?:(?:window|globalThis|self)\s*\.\s*)?(?:MutationObserver|ResizeObserver|IntersectionObserver|PerformanceObserver)\s*\($`;
+/// Il nome a cui va un osservatore, con la stessa regola dei timer.
+const ASSIGNED_OBSERVER = new RegExp(String.raw`([A-Za-z_$][\w$]*(?:\.#[\w$]+|\.[\w$]+)?)\s*=\s*${OBSERVER_NEW}`);
+const TYPED_OBSERVER = new RegExp(String.raw`\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*${ANNOTATION}=\s*${OBSERVER_NEW}`);
+
+/// Ogni riscontro di `pattern` in `code`, col pezzo dell'istruzione che lo
+/// precede, riscontro compreso: chi possiede il secondo primitivo di una riga
+/// si cerca nella sua istruzione, non in quella del primo.
+function occurrences(code, pattern) {
+  return [...code.matchAll(new RegExp(pattern.source, `${pattern.flags}g`))].map((match) => {
+    const start = code.lastIndexOf(";", match.index) + 1;
+    return { before: code.slice(start, match.index + match[0].length), from: code.slice(match.index) };
+  });
 }
 
 /// `ownerText` è il testo in cui si cerca chi chiude ciò che il file apre: il
@@ -180,7 +216,6 @@ export function violations(text, relative, ownerText = text) {
     String.raw`(?<![.\w$])(?:${handlerTargets.join("|")})\s*\.\s*on[a-z]+\s*=(?![=>])(?!\s*(?:null|undefined)\b)`,
   );
   for (const { line: number, code } of logicalLines(source)) {
-    if (!code) continue;
     const index = number - 1;
     const line = original[index];
 
@@ -190,44 +225,39 @@ export function violations(text, relative, ownerText = text) {
         bareGlobal.test(code) || implicitGlobal.test(code) || handlerProperty.test(code) || aliasListener?.test(code))
     ) {
       found.push({ line: index + 1, kind: "global listener", text: line.trim() });
-      continue;
     }
 
-    if (subscription.test(code)) {
+    for (const { before } of occurrences(code, subscription)) {
       // Un disposer nominato e assegnato è la forma strutturale minima di
       // ownership: una sottoscrizione anonima non ha una porta di uscita.
       // Il nome deve servire a qualcosa: un `const stop = bus.subscribe(f)`
       // che nessuno chiama, passa o restituisce era verde (#509). Basta che
       // il nome torni altrove nel file; che la chiamata arrivi davvero lo
       // dicono i test del modulo.
-      const named = /(?<![\w$])(#?\w*(?:stop|dispose|unsubscribe)\w*)\s*=\s*[\s\S]*\.subscribe\s*\(/i.exec(code);
+      const named = TYPED_DISPOSER.exec(before) ?? ASSIGNED_DISPOSER.exec(before);
       const used = named !== null &&
         (owners.match(new RegExp(String.raw`(?<![\w$])${quoted(named[1])}(?![\w$])`, "g"))?.length ?? 0) > 1;
       const owned = used ||
         // Il disposer consegnato a un `Lifetime` che lo chiude allo smontaggio.
-        /\b(?:this\s*\.\s*#?)?\w*life\w*\s*\.\s*add\s*\(\s*[\w$.#]+\.subscribe\s*\(/i.test(code) ||
+        /\b(?:this\s*\.\s*#?)?\w*life\w*\s*\.\s*add\s*\(\s*[\w$.#]+\.subscribe\s*\($/i.test(before) ||
         // Un metodo che inoltra la sottoscrizione ne restituisce il disposer a
         // chi chiama, che ne diventa il proprietario.
-        /\bsubscribe\s*:\s*\(?\s*\w*\s*\)?\s*=>\s*[\w$.#]+\.subscribe\s*\(/.test(code);
-      if (!owned) {
-        found.push({ line: index + 1, kind: "subscription", text: line.trim() });
-        continue;
-      }
+        /\bsubscribe\s*:\s*\(?\s*\w*\s*\)?\s*=>\s*[\w$.#]+\.subscribe\s*\($/.test(before);
+      if (!owned) found.push({ line: index + 1, kind: "subscription", text: line.trim() });
     }
 
-    if (timer.test(code)) {
-      const assignment = /(?:(?:const|let|var)\s+)?([A-Za-z_$][\w$]*(?:\.#[\w$]+|\.[\w$]+)?)\s*=\s*(?:[A-Za-z_$][\w$]*\s*\.\s*)?(?:setTimeout|setInterval|requestAnimationFrame|requestIdleCallback)\s*\(/.exec(code);
+    for (const { before, from } of occurrences(code, timer)) {
+      const assignment = TYPED_TIMER.exec(before) ?? ASSIGNED_TIMER.exec(before);
       // Un timer che non fa altro che registrare su una `Lifetime`
       // (`setTimeout(() => lifetime.listen(…))`): su una vita chiusa quella
       // riga non fa niente. Prima bastava che `lifetime.listen` stesse sulla
       // stessa riga, anche col timer dentro l'ascoltatore, che scatta a vita
       // chiusa (#509). La Vita può stare su un oggetto (`this.lifetime`,
       // `this.#lifetime`) o avere un altro nome (`drag.listen`); un secondo
-      // timer sulla stessa riga non ha più quella scusa.
+      // timer sulla stessa riga risponde per sé.
       const ownedByLifetime =
-        /\b(?:setTimeout|requestAnimationFrame|requestIdleCallback)\s*\(\s*\(\s*\)\s*=>\s*\{?\s*(?:this\s*\.\s*)?#?[A-Za-z_$][\w$]*\s*\.\s*listen\s*\(/.test(code) &&
-        (code.match(/\b(?:setTimeout|setInterval|requestAnimationFrame|requestIdleCallback)\s*\(/g)?.length ?? 0) === 1;
-      const ownedBySchedule = /\boptions\s*\.\s*schedule\b/.test(code);
+        /^(?:window\s*\.\s*)?(?:setTimeout|requestAnimationFrame|requestIdleCallback)\s*\(\s*\(\s*\)\s*=>\s*\{?\s*(?:this\s*\.\s*)?#?[A-Za-z_$][\w$]*\s*\.\s*listen\s*\(/.test(from);
+      const ownedBySchedule = /\boptions\s*\.\s*schedule\b/.test(before);
       let owned = ownedByLifetime || ownedBySchedule || ALLOWED_TIMER_FILES.has(relative);
       if (assignment) {
         const id = quoted(assignment[1]);
@@ -240,20 +270,15 @@ export function violations(text, relative, ownerText = text) {
           /\{[^}]*\btimer\s*\}/.test(owners) &&
           /\b(?:clearTimeout|clearInterval)\s*\(\s*[\w$.]+\.timer\s*\)/.test(owners);
       }
-      if (!owned) {
-        found.push({ line: index + 1, kind: "timer", text: line.trim() });
-        continue;
-      }
+      if (!owned) found.push({ line: index + 1, kind: "timer", text: line.trim() });
     }
 
-    if (observer.test(code)) {
+    for (const { before } of occurrences(code, observer)) {
       // `PerformanceObserver` mancava qui, e il suo `disconnect` non contava.
-      const assignment = /(?:(?:const|let|var)\s+)?([A-Za-z_$][\w$]*(?:\.#[\w$]+|\.[\w$]+)?)\s*(?::[^=;\n]+)?=\s*new\s+(?:(?:window|globalThis|self)\s*\.\s*)?(?:MutationObserver|ResizeObserver|IntersectionObserver|PerformanceObserver)\s*\(/.exec(code);
+      const assignment = TYPED_OBSERVER.exec(before) ?? ASSIGNED_OBSERVER.exec(before);
       const owned = assignment &&
         new RegExp(String.raw`\b${quoted(assignment[1])}\s*(?:\?\s*)?\.\s*disconnect\s*\(`).test(owners);
-      if (!owned) {
-        found.push({ line: index + 1, kind: "observer", text: line.trim() });
-      }
+      if (!owned) found.push({ line: index + 1, kind: "observer", text: line.trim() });
     }
   }
   return found;
@@ -305,6 +330,10 @@ function selfTest() {
     ["la finestra in un nome locale (sfuggiva)", 'const w = window;\nw.addEventListener("x", f);', 1],
     ["il documento di un nodo in un nome locale (sfuggiva)", 'const doc = el.ownerDocument;\ndoc.addEventListener("x", f);', 1],
     ["una matchMedia in un nome locale (sfuggiva)", 'const mq = window.matchMedia(q);\nmq.addEventListener("change", f);', 1],
+    ["una matchMedia chiamata con ?. (sfuggiva)", 'const mq = window.matchMedia?.(q);\nmq?.addEventListener("change", f);', 1],
+    ["una matchMedia di una finestra con ?. (sfuggiva)", 'const mq = window?.matchMedia(q);\nmq?.addEventListener("change", f);', 1],
+    ["una matchMedia di globalThis, o null (sfuggiva)", 'const mq = globalThis.matchMedia?.(q) ?? null;\nmq?.addEventListener("change", f);', 1],
+    ["solo il valore di una matchMedia", 'const dark = window.matchMedia?.(q).matches;\ndark.addEventListener("x", f);', 0],
     ["il vecchio addListener (sfuggiva)", "matchMedia(q).addListener(f);", 1],
     ["il nome locale passato a una Vita", 'const mq = matchMedia(q);\nlifetime.listen(mq, "change", f);', 0],
     ["un nome locale per altro", 'const doc = document;\nconst p = doc.createElement("p");', 0],
@@ -320,6 +349,8 @@ function selfTest() {
     ["un alias con l'asserzione non nulla (sfuggiva)", 'const vv = window.visualViewport!;\nvv.addEventListener("resize", f);', 1],
     ["un alias con `as` (sfuggiva)", 'const doc = el.ownerDocument as Document;\ndoc.addEventListener("x", f);', 1],
     ["un alias con `as` a un tipo generico (sfuggiva)", 'const w = el.ownerDocument.defaultView as Window | null;\nw?.addEventListener("x", f);', 1],
+    ["un alias con la catena opzionale (sfuggiva)", 'const doc = el?.ownerDocument;\ndoc?.addEventListener("x", f);', 1],
+    ["un alias della finestra con la catena opzionale (sfuggiva)", 'const vv = window?.visualViewport;\nvv?.addEventListener("resize", f);', 1],
     ["un timer che registra sulla Vita dell'oggetto", 'setTimeout(() => this.lifetime.listen(document, "x", f), 0);', 0],
     ["un timer che registra sulla Vita privata", 'setTimeout(() => this.#lifetime.listen(document, "x", f), 0);', 0],
     ["un timer che registra su una Vita con un altro nome", 'setTimeout(() => drag.listen(document, "x", f), 0);', 0],
@@ -350,6 +381,24 @@ function selfTest() {
     ["un PerformanceObserver col disconnect (falso rosso)", "const o = new PerformanceObserver(f);\no.disconnect();", 0],
     ["un osservatore tipato col disconnect", "const o: ResizeObserver = new ResizeObserver(f);\no.disconnect();", 0],
     ["un timer che registra e poi fa altro", 'setTimeout(() => { lifetime.listen(document, "x", f); setTimeout(g, 9); }, 0);', 1],
+    // Le righe vuote in mezzo, i tipi scritti e la seconda violazione.
+    ["la catena spezzata da un commento (sfuggiva)", 'window\n  // nota\n  .addEventListener("x", f);', 1],
+    ["la catena spezzata da una riga vuota", "bus\n\n  .subscribe(f);", 1],
+    ["un timer tipato col suo clear (falso rosso)", "const t: number = setTimeout(f, 1);\nclearTimeout(t);", 0],
+    ["un timer tipato col tipo del timer (falso rosso)", "let t: ReturnType<typeof setTimeout> = setTimeout(f, 1);\nclearTimeout(t);", 0],
+    ["un timer tipato senza clear", "const t: number = setTimeout(f, 1);", 1],
+    ["un timer in un `case`", "case a: t = setTimeout(f, 1);\nclearTimeout(t);", 0],
+    ["un osservatore in un `case`", "case a: o = new ResizeObserver(f);\no.disconnect();", 0],
+    ["un osservatore lasciato in un `case` col nome di uno chiuso (sfuggiva)", "const a = new ResizeObserver(f);\na.disconnect();\ncase a: o = new ResizeObserver(g);", 1],
+    ["un disposer in un `case`", "case Mode.stop: dispose = bus.subscribe(f);\ndispose();", 0],
+    ["una sottoscrizione lasciata in un `case stop` (sfuggiva)", "const stop = 1;\ncase stop: x = bus.subscribe(f);", 1],
+    ["un disposer tipato (falso rosso)", "const stop: () => void = bus.subscribe(f);\nstop();", 0],
+    ["un disposer tipato che nessuno usa", "const stop: () => void = bus.subscribe(f);", 1],
+    ["due timer, il secondo senza clear (sfuggiva)", "const t = setTimeout(f, 1); setTimeout(g, 2);\nclearTimeout(t);", 1],
+    ["due timer col loro clear", "const t = setTimeout(f, 1); const u = setTimeout(g, 2);\nclearTimeout(t); clearTimeout(u);", 0],
+    ["due sottoscrizioni, la seconda anonima (sfuggiva)", "const stop = a.subscribe(f); b.subscribe(g);\nstop();", 1],
+    ["due osservatori, il secondo senza disconnect (sfuggiva)", "const o = new ResizeObserver(f); new ResizeObserver(g);\no.disconnect();", 1],
+    ["un ascoltatore e un timer sulla stessa riga (sfuggiva)", 'window.addEventListener("x", f); setTimeout(g, 1);', 2],
   ];
   const failures = [];
   try {

@@ -44,6 +44,7 @@ import {
   completionKeymap,
   moveCompletionSelection,
 } from "@codemirror/autocomplete";
+import { clipboardNeedsFocus } from "./clipboard-focus";
 import { selectionColumnFit } from "./selection-fit";
 import {
   defaultKeymap,
@@ -55,10 +56,10 @@ import {
   undoDepth,
   redoDepth,
 } from "@codemirror/commands";
-import { highlightSelectionMatches, openSearchPanel, searchKeymap } from "@codemirror/search";
+import { highlightSelectionMatches, openSearchPanel } from "@codemirror/search";
 import type { SyntaxNode } from "@lezer/common";
 import { vim } from "@replit/codemirror-vim";
-import { insertedLineBreaks } from "./line-breaks";
+import { insertedLineBreaks, openedFrom, sourceEffect, sourceOffset, sourceText } from "./line-breaks";
 import { vimLines } from "./vim-lines";
 import { lintKeymap } from "@codemirror/lint";
 import { currentTheme as getCurrentTheme, type Theme } from "../../theme/theme";
@@ -80,6 +81,7 @@ import { propertiesDisplay, propertiesDisplayOf, type PropertiesDisplay } from "
 import { liveGuide, liveReveal, MATH_DOLLAR_SETTING, MATH_HELP_SETTING, MATH_SOURCE_SETTING, mathClassic, mathDollar, mathHelp, mathHelpOf, mathSource, revealPolicyOf, type MathHelp, type RevealPolicy } from "./live-reveal";
 import { pasteHtml } from "./paste-html";
 import { indentGuides } from "./indent-guides";
+import { searchKeys } from "./search-keys";
 import { softCursor } from "./soft-cursor";
 import { typewriter } from "./typewriter";
 import { cursorBlock, refreshCursorBlock } from "./cursor-block";
@@ -423,7 +425,7 @@ export class TextEngine {
     this.applyOrigin = "replace";
     try {
       this.view.setState(
-        EditorState.create({ doc: text, extensions: this.extensions(this.lineSeparator(text)) }),
+        EditorState.create({ doc: text, extensions: [this.extensions(this.lineSeparator(text)), openedFrom(text, this.lineSeparator(text) ?? "\n")] }),
       );
       this.footprints.reset();
     } finally {
@@ -438,7 +440,18 @@ export class TextEngine {
     const separator = this.view.state.lineBreak;
     const normalizedText = requested.text.replace(/\r\n?/g, "\n");
     const current = this.view.state.doc.toString();
-    if (current === normalizedText) return;
+    const changed = current !== normalizedText;
+    const source = sourceEffect(
+      this.view.state,
+      requested.text,
+      separator === "\n" ? normalizedText : normalizedText.split("\n").join(separator),
+      changed,
+    );
+    if (!changed) {
+      // Le stesse parole con altri a capo: cambiano solo le posizioni nel file.
+      if (source) this.view.dispatch({ effects: source });
+      return;
+    }
 
     let operation: TextOperation;
     if (requested.operation) {
@@ -460,6 +473,7 @@ export class TextEngine {
         Transaction.addToHistory.of(false),
         Transaction.remote.of(true),
       ],
+      effects: source ?? [],
       userEvent: "sync",
       // Profile filters shape local input, not the session's authoritative text.
       filter: false,
@@ -510,7 +524,7 @@ export class TextEngine {
   }
 
   public getDoc(): string {
-    return this.rendered();
+    return sourceText(this.view.state);
   }
 
   /// Apre la barra trova/sostituisci di CodeMirror, la stessa di `Mod-f` nel
@@ -528,8 +542,11 @@ export class TextEngine {
 
   public revealByteOffset(byteOffset: number): void {
     if (this.disposed) return;
-    const text = this.rendered();
+    const text = sourceText(this.view.state);
     const pos = byteToNormalizedCharIndices(text, [byteOffset])[0];
+    // Chi riapre una nota rimette prima il posto di ieri: la sua correzione, al
+    // fotogramma dopo, riporterebbe lì la pagina col cursore già qui.
+    this.dropScrollCorrection();
     this.view.dispatch({
       selection: { anchor: pos },
       effects: EditorView.scrollIntoView(pos, { y: "start" }),
@@ -538,13 +555,13 @@ export class TextEngine {
   }
 
   public selections(): EditorSelections {
-    const text = this.rendered();
+    const text = sourceText(this.view.state);
     const { ranges, mainIndex } = this.view.state.selection;
     const endpoints = new Array<number>(ranges.length * 2);
     for (let i = 0; i < ranges.length; i += 1) {
       const range = ranges[i];
-      endpoints[2 * i] = this.renderedOffset(range.from);
-      endpoints[2 * i + 1] = this.renderedOffset(range.to);
+      endpoints[2 * i] = sourceOffset(this.view.state, range.from);
+      endpoints[2 * i + 1] = sourceOffset(this.view.state, range.to);
     }
     const byte = charToByteIndices(text, endpoints);
     const selections = ranges.map((_, i) => {
@@ -646,8 +663,7 @@ export class TextEngine {
   public destroy(): void {
     if (this.disposed) return;
     this.disposed = true;
-    this.scrollEpoch += 1;
-    if (this.scrollFrame !== null) cancelAnimationFrame(this.scrollFrame);
+    this.dropScrollCorrection();
     this.settingsGeneration += 1;
     this.stopSettings();
     this.stopGutterMenu();
@@ -933,8 +949,8 @@ export class TextEngine {
     if (this.disposed || !Number.isSafeInteger(anchor.offset) || !Number.isFinite(anchor.top)) return;
     const doc = this.view.state.doc;
     const offset = Math.max(0, Math.min(doc.length, anchor.offset));
-    const epoch = ++this.scrollEpoch;
-    if (this.scrollFrame !== null) cancelAnimationFrame(this.scrollFrame);
+    this.dropScrollCorrection();
+    const epoch = this.scrollEpoch;
     this.view.dispatch({ effects: EditorView.scrollIntoView(offset, { y: "start", yMargin: 0 }) });
     // CodeMirror applica scrollIntoView dopo le richieste di misura del frame.
     // La correzione in pixel deve quindi avvenire nel frame successivo.
@@ -955,6 +971,13 @@ export class TextEngine {
         },
       });
     });
+  }
+
+  /// La correzione in pixel ancora in attesa non vale più: la vista va altrove.
+  private dropScrollCorrection(): void {
+    this.scrollEpoch += 1;
+    if (this.scrollFrame !== null) cancelAnimationFrame(this.scrollFrame);
+    this.scrollFrame = null;
   }
 
   /// Rimpiazza soltanto l'estensione del profilo: la stessa vista conserva
@@ -980,14 +1003,8 @@ export class TextEngine {
     }
   }
 
-  private rendered(state: EditorState = this.view.state): string {
+  private rendered(state: EditorState): string {
     return state.doc.sliceString(0, state.doc.length, state.lineBreak);
-  }
-
-  private renderedOffset(pos: number): number {
-    return this.view.state.lineBreak === "\n"
-      ? pos
-      : pos + this.view.state.doc.lineAt(pos).number - 1;
   }
 
   private lineSeparator(text: string): string | null {
@@ -1041,7 +1058,7 @@ export class TextEngine {
   }
 
   private clearFootprintsWithoutHistory(): void {
-    this.footprints.clearIfNoHistory(undoDepth(this.view.state), redoDepth(this.view.state));
+    this.footprints.keepBranches(undoDepth(this.view.state), redoDepth(this.view.state));
   }
 
   private resetNativeHistory(): boolean {
@@ -1091,7 +1108,10 @@ export class TextEngine {
     const origin = this.updateOrigin(update);
     if (update.docChanged) {
       const operation = this.operationFromUpdate(update);
-      this.footprints.advance(update.changes, origin === "user" && this.isHistoryableLocal(update));
+      // Anche annulla e ripeti scrivono: il comando opposto toglie proprio quel
+      // testo, e con lui ciò che un altro riquadro vi avesse messo dentro.
+      this.footprints.advance(update.changes, origin === "undo" || origin === "redo" ? origin
+        : origin === "user" && this.isHistoryableLocal(update) ? "edit" : null);
       if (origin === "user") {
         this.options.onChange({ text: this.rendered(update.state), operation, origin: "input" });
       } else if (origin === "undo" || origin === "redo") {
@@ -1126,6 +1146,7 @@ export class TextEngine {
       // I fogli di CodeMirror vanno in un `<style>`: senza il nonce della
       // pagina la CSP li rifiuterebbe (`ui/stylesheets.ts`).
       EditorView.cspNonce.of(pageNonce() ?? ""),
+      clipboardNeedsFocus(),
       EditorView.domEventHandlers({
         compositionend: () => {
           if (!this.pendingInput) return;
@@ -1176,7 +1197,7 @@ export class TextEngine {
         { key: "Ctrl-p", run: moveCompletionSelection(false) },
         ...defaultKeymap,
         ...historyKeymap,
-        ...searchKeymap,
+        ...searchKeys,
         ...foldKeymap,
         ...completionKeymap,
         ...lintKeymap,

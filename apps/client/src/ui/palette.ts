@@ -30,11 +30,14 @@ import type { NoticeAction, Tone } from "./notify";
 import type { SelectionBox } from "../editors/core/editor-actions";
 import { type Key, t } from "../i18n/strings";
 import { allCommands, hasCommandForm, listedCommands, loadKeyOverrides, openCommandForm, paletteCommands, readBinding, type CommandEntry } from "./commands";
-import { confirmLabel, needsPlan, planApplies, planList } from "./palette-plan";
+import { whenRoomFor, type RoomForNew } from "./creates-and-opens";
+import { confirmLabel, needsPlan, planApplies, planList, planSummary } from "./palette-plan";
 export { confirmLabel, needsPlan, planApplies, planLines, planList } from "./palette-plan";
 import { enterSurface, exitSurface } from "./motion";
 import { placeActions } from "../kit/dialog-order";
-import { readState, setCommandSpecs, writeState } from "../state/store";
+import { commandMemory, type PaletteHistory, rememberCommand, toggleFavorite } from "../state/command-memory";
+import { setCommandSpecs, vaultVisit } from "../state/store";
+import { undoFailed } from "../state/undo-failed";
 import { openVaultRoot, undoLastOperation, vaultArg } from "../state/vault";
 import { invokeSlash, slashArgs, slashCandidates, slashContextDoc } from "../state/slash";
 import { openLifetime, type Lifetime, type Teardown } from "./lifetime";
@@ -52,8 +55,9 @@ import { proseNodes } from "./prose";
 /// Ciò che la palette chiede alla shell: executere gli intenti, dire qualcosa
 /// all'utente, e mettere in salvo i buffer prima di un comando che scrive. Il
 /// resto (invocare, disegnare, chiedere) è suo.
-export interface PaletteHost {
-  onEffect(effect: CommandEffect): Promise<void> | void;
+export interface PaletteHost extends RoomForNew {
+  /// `vault` è quello in cui il comando è partito.
+  onEffect(effect: CommandEffect, vault?: string): Promise<void> | void;
   /// Dopo l'effetto: l'esito intero e il comando che l'ha dato, per chi deve
   /// fare qualcosa in più (un documento appena nato si apre per scriverci).
   /// Facoltativo: chi non lo dà non cambia.
@@ -82,9 +86,14 @@ export interface PaletteHost {
   // pannello, perché il pannello trascina il DOM e la palette deve restare
   // testabile come funzioni pure.
   flushPendingSave(): Promise<string[]>;
+  // Chiude le finestre di documento del vault, salvandone il testo; falso se
+  // una resta aperta, e lo ha già detto. Assente dove c'è una finestra sola.
+  closeDocumentWindows?(): Promise<boolean>;
   // I comandi che la superficie del riquadro col fuoco aggiunge (il foglio):
   // si rileggono a ogni apertura, perché cambiano col riquadro e la selezione.
   editorCommands?(): CommandEntry[];
+  // Il documento del riquadro col fuoco: lo propone il campo `doc` obbligatorio.
+  activeDocument?(): string | null;
 }
 
 // --- le decisioni, separate dal DOM ----------------------------------------
@@ -201,11 +210,10 @@ function readParameter(
 ): { value: unknown; empty: boolean } | null {
   switch (kind.kind) {
     case "bool": {
-      // Una casella non spuntata **è** il vuoto di un booleano: nella palette
-      // non c'è modo di dire «falso per scelta» diverso da «lasciata com'era»,
-      // e inventarne uno vorrebbe dire scrivere un default che non è nostro.
+      // Il vuoto è la casella mai toccata (`fieldFor`): spenta da chi compila è
+      // un «no», e si manda, perché per il comando assente può voler dire sì.
       const checked = raw === true || raw === "true";
-      return { value: checked, empty: !checked };
+      return { value: checked, empty: !checked && raw !== false };
     }
     case "number": {
       const text = String(raw ?? "").trim();
@@ -250,33 +258,10 @@ function readParameter(
 //
 // La palette ricorda ciò che si è lanciato — non ciò che si è digitato — e
 // propone in cima i recenti, poi i preferiti che esistono ancora. Le due
-// liste vivono nello stato di vista della shell (chiave `palette`), con lo
+// liste le tiene `state/command-memory.ts`, con lo
 // stesso tetto di lettura della cronologia note/ricerche: dieci voci che si
 // guardano in un colpo d'occhio. I preferiti li sceglie la persona, i recenti
 // li sceglie l'uso: mescolarli darebbe una lista che non si sa leggere.
-
-/// Quanti comandi si ricordano, per elenco. Dieci come le recenti note/ricerche.
-export const PALETTE_HISTORY_LIMIT = 10;
-
-/// La forma persistita: due elenchi di id di comando, dalla più recente.
-export interface PaletteHistory {
-  recent: string[];
-  favorites: string[];
-}
-
-/// Da JSON alle due liste, scartando ciò che non regge la forma. Severa come
-/// `parseLayout` e `readLists`: il file lo si apre con un editor di testo, e
-/// una voce non-stringa non deve arrivare fino al registro come se fosse un id.
-export function parsePaletteHistory(v: unknown): PaletteHistory {
-  const empty: PaletteHistory = { recent: [], favorites: [] };
-  if (!v || typeof v !== "object") return empty;
-  const o = v as Record<string, unknown>;
-  const list = (x: unknown): string[] =>
-    Array.isArray(x)
-      ? x.filter((e): e is string => typeof e === "string" && e !== "").slice(0, PALETTE_HISTORY_LIMIT)
-      : [];
-  return { recent: list(o.recent), favorites: list(o.favorites) };
-}
 
 /// I comandi in ordine di proposta: prima i preferiti che esistono ancora
 /// (nell'ordine scelto dalla persona), poi i recenti che esistono ancora e
@@ -324,77 +309,6 @@ export const DOCUMENT_ASK_DELAY_MS = 120;
 /// Spegne la domanda per nome in attesa del modulo aperto: la chiamano la
 /// chiusura della palette e il modulo che ne prende il posto.
 let stopDocumentAsk: (() => void) | null = null;
-/// I recenti e i preferiti di questa macchina, come letti l'ultima volta.
-/// Partono vuoti: `loadPaletteHistory` li rilegge all'apertura del vault.
-let paletteHistory: PaletteHistory = { recent: [], favorites: [] };
-
-/// Rilegge recenti e preferiti dal disco. Assente non è un errore: è il primo
-/// avvio. Un valore che non regge la forma vale come nessun valore.
-export async function loadPaletteHistory(): Promise<void> {
-  paletteHistory = parsePaletteHistory(await readState<unknown>(PALETTE_KEY));
-}
-
-/// La memoria com'era all'ultimo lancio riuscito, per i banchi.
-export function paletteHistoryForTest(): PaletteHistory {
-  return paletteHistory;
-}
-
-/// I comandi lanciati di recente, dal più recente: il menu «/» nel testo li
-/// mette in cima.
-export function recentCommands(): readonly string[] {
-  return paletteHistory.recent;
-}
-
-/// I comandi preferiti, nell'ordine scelto.
-export function favoriteCommands(): readonly string[] {
-  return paletteHistory.favorites;
-}
-
-/// Ricorda un lancio riuscito: la cosa in cima, senza doppioni, al tetto.
-/// Pura la regola, impura la scrittura — come `rememberSearch`.
-export function rememberCommand(id: string): void {
-  paletteHistory = {
-    recent: [id, ...paletteHistory.recent.filter((c) => c !== id)].slice(0, PALETTE_HISTORY_LIMIT),
-    favorites: paletteHistory.favorites,
-  };
-  persistPaletteHistory();
-}
-
-/// Preferito o non più: la scelta della persona, non dell'uso. Torna il nuovo stato.
-export function toggleFavorite(id: string): boolean {
-  const favored = !paletteHistory.favorites.includes(id);
-  paletteHistory = {
-    recent: paletteHistory.recent,
-    favorites: favored
-      ? [...paletteHistory.favorites, id].slice(-PALETTE_HISTORY_LIMIT)
-      : paletteHistory.favorites.filter((c) => c !== id),
-  };
-  persistPaletteHistory();
-  return favored;
-}
-
-/// Solo per i banchi: rilegge la memoria senza toccare il disco.
-export function setPaletteHistoryForTest(history: PaletteHistory): void {
-  paletteHistory = parsePaletteHistory(history);
-}
-
-/// Mette via le due liste. Best effort come `writeState`: una memoria di
-/// comandi non deve fermare un lancio.
-function persistPaletteHistory(): void {
-  writeState(
-    PALETTE_KEY,
-    paletteHistory.recent.length === 0 && paletteHistory.favorites.length === 0
-      ? null
-      : paletteHistory,
-  );
-}
-
-/// La chiave dello stato di vista in cui la palette ricorda recenti e
-/// preferiti. Il vault non entra nella chiave: lo mette lo store da sé.
-/// Macchina e non vault: i comandi di shell esistono prima di ogni vault, e
-/// la memoria è di chi guarda, non di ciò che si guarda.
-export const PALETTE_KEY = "palette";
-
 /// Il conto di ciò che si è scritto nel modulo di un comando (`kit/typed.ts`):
 /// vale anche davanti al piano, finché la palette è aperta.
 let stopTyped: Teardown | null = null;
@@ -475,7 +389,7 @@ export async function openCommandPalette(host: PaletteHost) {
   window.clearTimeout(waitTimer);
   if (generation !== paletteGeneration) return;
   const entries = (): CommandEntry[] => listedCommands([...paletteCommands(), ...viewEntries(host)]);
-  const refresh = chooseSpecs(orderCommands(entries(), paletteHistory), openOverlay(), host);
+  const refresh = chooseSpecs(orderCommands(entries(), commandMemory()), openOverlay(), host);
   // `openOverlay` chiude la palette di prima, e chiudere fa avanzare la
   // generazione: quella che vale adesso è quella di questa palette aperta.
   const opened = paletteGeneration;
@@ -486,7 +400,7 @@ export async function openCommandPalette(host: PaletteHost) {
     host.notify(t("palette.unavailable", { reason: errorText(failure) }), "guasto");
     return;
   }
-  if (first === "late") refresh(orderCommands(entries(), paletteHistory));
+  if (first === "late") refresh(orderCommands(entries(), commandMemory()));
 }
 
 /// Slash shares the command registry, ordering, save queue and outcome delivery
@@ -537,7 +451,7 @@ export async function openSlashPalette(
   setCommandSpecs(specs);
   const doc = slashContextDoc();
   const allowed = new Set(slashCandidates(specs, selection).map((spec) => spec.id));
-  const entries = orderCommands(allCommands(), paletteHistory).filter((entry) => allowed.has(entry.id));
+  const entries = orderCommands(allCommands(), commandMemory()).filter((entry) => allowed.has(entry.id));
   const box = openOverlay(false);
   box.innerHTML = "";
   // Il menu «/» sta **dove si scrive**: sotto il cursore, o sopra se sotto non
@@ -602,6 +516,8 @@ export async function openSlashPalette(
     const spec = entry.spec;
     if (busy || !current() || !spec) return;
     busy = true;
+    const vault = openVaultRoot();
+    const visit = vaultVisit();
     try {
       const result = await invokeSlash(
         spec, args, host.flushPendingSave, current, host.publishContext,
@@ -619,7 +535,7 @@ export async function openSlashPalette(
         heading.textContent = entry.title;
         const summary = document.createElement("div");
         summary.className = "palette-summary";
-        summary.textContent = plan.summary;
+        summary.textContent = planSummary(spec, plan);
         const actions = document.createElement("div");
         actions.className = "palette-actions";
         const apply = document.createElement("button");
@@ -640,7 +556,7 @@ export async function openSlashPalette(
         return;
       }
       closeSlashPalette(owner);
-      await deliverOutcome(result.outcome, host, entry.id);
+      await deliverOutcome(result.outcome, host, entry.id, vault, visit);
     } catch (error) {
       if (current()) host.notify(errorText(error), "guasto");
     } finally {
@@ -693,8 +609,7 @@ export async function openSlashPalette(
       if (!current()) return;
       const raw: Record<string, string | boolean> = {};
       for (const [name, field] of fields) {
-        raw[name] = field instanceof HTMLInputElement && field.type === "checkbox"
-          ? field.checked : field.value;
+        raw[name] = fieldValue(field);
       }
       void run(entry, { ...seed, ...argsFromForm({ ...spec, params: missing }, raw) });
     });
@@ -734,7 +649,13 @@ export async function openSlashPalette(
     }
     box.hidden = true;
     launch(preselected);
-    if (box.childElementCount > 0) box.hidden = false;
+    if (box.childElementCount > 0) {
+      box.hidden = false;
+      // Il modulo ha chiesto il fuoco mentre la scatola era nascosta, e un
+      // campo che non si vede non lo prende: si chiede adesso. Senza, i tasti
+      // restavano alla nota, sopra il testo scelto.
+      box.querySelector<HTMLElement>(".palette-form :is(input, select, textarea)")?.focus();
+    }
     return;
   }
   render();
@@ -758,6 +679,10 @@ export function slashPlace(
 function placeAtCaret(box: HTMLElement, anchor: SelectionBox): void {
   const at = slashPlace(anchor, { width: window.innerWidth, height: window.innerHeight });
   box.style.left = `${at.left}px`;
+  // Il posto che c'è davvero da quel lato: un modulo, più alto dell'elenco, lo
+  // usa per non tagliare i suoi pulsanti.
+  const room = at.above ? at.top - SLASH_GAP : window.innerHeight - at.top - SLASH_GAP;
+  box.style.setProperty("--caret-room", `${Math.max(0, Math.round(room))}px`);
   // Sopra la riga la scatola cresce verso l'alto: il suo bordo basso sta al
   // cursore, qualunque sia l'altezza dell'elenco. Si ancora con `bottom` e non
   // con una traslazione, che l'animazione d'ingresso sovrascriverebbe.
@@ -800,8 +725,9 @@ export function startCommand(entry: CommandEntry, host: PaletteHost, prefill: Re
     runShellCommand(entry, host);
     return;
   }
-  if (openOwnForm(entry, prefill)) return;
-  start(entry, openOverlay(), host, prefill);
+  whenRoomFor(entry.id, host, () => {
+    if (!openOwnForm(entry, prefill)) start(entry, openOverlay(), host, prefill);
+  });
 }
 
 /// Il comando ha un modulo proprio? Allora la palette si chiude, se era
@@ -858,7 +784,7 @@ function openOverlay(closePrevious = true): HTMLElement {
   // aveva ancorato al cursore non deve restargli addosso.
   overlay.removeAttribute("data-anchor");
   const stale = overlay.querySelector<HTMLElement>(".palette-box");
-  for (const property of ["left", "top", "bottom"]) stale?.style.removeProperty(property);
+  for (const property of ["left", "top", "bottom", "--caret-room"]) stale?.style.removeProperty(property);
   enterSurface(overlay);
   // Dopo l'inserimento nel documento: `intrappolaFuoco` mette a fuoco il primo
   // elemento, e un elemento fuori dal documento non lo può prendere.
@@ -945,7 +871,7 @@ function chooseSpecs(
       }
       // Il preferito si vede e si toglie da qui: una stella che resta
       // dov'è, senza una seconda superficie che deve restare d'accordo.
-      const favored = paletteHistory.favorites.includes(spec.id);
+      const favored = commandMemory().favorites.includes(spec.id);
       if (favored) {
         const star = document.createElement("span");
         star.className = "palette-favorite";
@@ -1060,13 +986,13 @@ function start(entry: CommandEntry, box: HTMLElement, host: PaletteHost, prefill
     runShellCommand(entry, host);
     return;
   }
-  if (openOwnForm(entry, prefill)) return;
   const spec = entry.spec!;
-  if (spec.params.length === 0) {
-    void execute(spec, {}, box, host);
-    return;
-  }
-  renderForm(spec, box, host, prefill);
+  whenRoomFor(spec.id, host, () => {
+    // Chiusa mentre la scheda registrava il suo testo: non si fa più niente.
+    if (!box.isConnected || openOwnForm(entry, prefill)) return;
+    if (spec.params.length === 0) void execute(spec, {}, box, host);
+    else renderForm(spec, box, host, prefill);
+  }, closeCommandPalette);
 }
 
 function renderForm(spec: CommandSpec, box: HTMLElement, host: PaletteHost, prefill: Readonly<Record<string, string>> = {}) {
@@ -1139,8 +1065,9 @@ function renderForm(spec: CommandSpec, box: HTMLElement, host: PaletteHost, pref
     // Il listener vive col campo, che se ne va con la palette.
     if (param.kind.kind === "document") field.addEventListener("input", () => docs.suggestLater(field.value));
     // Ciò che chi ha aperto il modulo sa già: i campi di testo e le scelte lo
-    // prendono se è un loro valore.
-    const known = prefill[param.name];
+    // prendono se è un loro valore. «Quale documento?» parte da quello aperto.
+    const open = param.required && param.name === "doc" && param.kind.kind === "document";
+    const known = prefill[param.name] ?? (open ? host.activeDocument?.() ?? undefined : undefined);
     if (known !== undefined && !(field instanceof HTMLInputElement && field.type === "checkbox")) field.value = known;
     fields.set(param.name, field);
     label.appendChild(withPathPicker(spec.id, param.name, param.title, field));
@@ -1170,10 +1097,7 @@ function renderForm(spec: CommandSpec, box: HTMLElement, host: PaletteHost, pref
     e.preventDefault();
     const raw: Record<string, string | boolean> = {};
     for (const [name, field] of fields) {
-      raw[name] =
-        field instanceof HTMLInputElement && field.type === "checkbox"
-          ? field.checked
-          : field.value;
+      raw[name] = fieldValue(field);
     }
     for (const [name, field] of shaped) {
       const read = field.read();
@@ -1186,7 +1110,9 @@ function renderForm(spec: CommandSpec, box: HTMLElement, host: PaletteHost, pref
     if (e.key === "Escape" && !composingKey(e)) closeCommandPalette();
   });
 
-  (form.querySelector("input, select, textarea") as HTMLElement | null)?.focus();
+  const first = form.querySelector<HTMLElement>("input, select, textarea");
+  first?.focus();
+  if (first instanceof HTMLInputElement) first.select(); // scrivere sostituisce la proposta
 }
 
 /// I suggerimenti di un campo, da una fonte: un `<datalist>` che si riempie
@@ -1246,6 +1172,11 @@ function suggester(
   };
 }
 
+function fieldValue(field: ReturnType<typeof fieldFor>): string | boolean {
+  if (!(field instanceof HTMLInputElement) || field.type !== "checkbox") return field.value;
+  return field.indeterminate ? "" : field.checked;
+}
+
 function fieldFor(
   param: ParamSpec,
   datalistId: string,
@@ -1254,6 +1185,8 @@ function fieldFor(
     case "bool": {
       const input = document.createElement("input");
       input.type = "checkbox";
+      // Né sì né no finché non la si tocca: che cosa succede lo decide il comando.
+      input.indeterminate = !param.required;
       return input;
     }
     case "number": {
@@ -1276,7 +1209,7 @@ function fieldFor(
     case "documents": {
       const area = document.createElement("textarea");
       area.rows = 3;
-      area.placeholder = t("palette.docs_placeholder");
+      area.placeholder = t(param.required ? "palette.docs_required_placeholder" : "palette.docs_placeholder");
       return area;
     }
     case "numbers": {
@@ -1295,6 +1228,23 @@ function fieldFor(
   }
 }
 
+/// I comandi che chiudono e riaprono il vault nell'host (il ripristino ricarica
+/// anche questa pagina): una finestra di documento aperta resterebbe sul vault
+/// di prima. L'host li rifiuta finché ce n'è una; qui si chiudono prima, col
+/// testo salvato, così è un gesto solo.
+const REOPENS_VAULT: ReadonlySet<string> = new Set(["vault.snapshot.create", "vault.snapshot.apply"]);
+
+/// Applica il comando; `null` se non è partito perché una finestra è rimasta.
+async function applyCommand(
+  spec: CommandSpec,
+  args: Record<string, unknown>,
+  host: PaletteHost,
+  vault: string | undefined,
+): Promise<CommandOutcome | null> {
+  if (REOPENS_VAULT.has(spec.id) && host.closeDocumentWindows && !await host.closeDocumentWindows()) return null;
+  return api.invokeCommand(spec.id, args, "apply", ...vaultArg(vault));
+}
+
 /// Passo 3: simula se serve, mostra il piano, e applica solo dopo un sì.
 async function execute(
   spec: CommandSpec,
@@ -1305,6 +1255,7 @@ async function execute(
   // Il vault del gesto (FUB-001): il piano si calcola e si applica nello stesso
   // vault, anche se fra la simulazione e il «Applica» ne viene aperto un altro.
   const vault = openVaultRoot();
+  const visit = vaultVisit();
   // **Flush-before-patch** (M3): un comando che scrive documenti riscrive
   // file — il kernel muove i wikilink entranti, la rinomina sposta la nota — e
   // un buffer rimasto sporco li ricoprirebbe col testo di prima al salvataggio
@@ -1323,7 +1274,7 @@ async function execute(
     try {
       const outcome = await api.invokeCommand(spec.id, args, "dry_run", ...vaultArg(vault));
       if (outcome.effect.kind === "plan") {
-        showLayer(spec, args, outcome.effect, box, host, vault);
+        showLayer(spec, args, outcome.effect, box, host, vault, visit);
         return;
       }
       // Un comando che avrebbe dovuto dire cosa farebbe e ha fatto altro: si
@@ -1332,7 +1283,7 @@ async function execute(
       // che l'esito apre lo prende da lì (chiudendo dopo, la palette glielo
       // riporterebbe via).
       closeCommandPalette();
-      await deliverOutcome(outcome, host, spec.id);
+      await deliverOutcome(outcome, host, spec.id, vault, visit);
       return;
     } catch (e) {
       failed(e, box, host);
@@ -1340,9 +1291,10 @@ async function execute(
     }
   }
   try {
-    const outcome = await api.invokeCommand(spec.id, args, "apply", ...vaultArg(vault));
+    const outcome = await applyCommand(spec, args, host, vault);
+    if (!outcome) return;
     closeCommandPalette();
-    await deliverOutcome(outcome, host, spec.id);
+    await deliverOutcome(outcome, host, spec.id, vault, visit);
   } catch (e) {
     failed(e, box, host);
   }
@@ -1355,6 +1307,7 @@ function showLayer(
   box: HTMLElement,
   host: PaletteHost,
   vault: string | undefined,
+  visit: number | null,
 ) {
   box.innerHTML = "";
   const title = document.createElement("div");
@@ -1362,7 +1315,7 @@ function showLayer(
   title.textContent = spec.title;
   const summary = document.createElement("div");
   summary.className = "palette-summary";
-  summary.textContent = plan.summary;
+  summary.textContent = planSummary(spec, plan);
   box.append(title, summary);
 
   box.append(...planList(plan));
@@ -1376,9 +1329,13 @@ function showLayer(
   apply.addEventListener("click", async () => {
     apply.disabled = true;
     try {
-      const outcome = await api.invokeCommand(spec.id, args, "apply", ...vaultArg(vault));
+      const outcome = await applyCommand(spec, args, host, vault);
+      if (!outcome) {
+        apply.disabled = !planApplies(spec, plan);
+        return;
+      }
       closeCommandPalette();
-      await deliverOutcome(outcome, host, spec.id);
+      await deliverOutcome(outcome, host, spec.id, vault, visit);
     } catch (e) {
       failed(e, box, host);
       // Il rifiuto lascia la palette aperta con la frase che dice cosa fare
@@ -1406,6 +1363,8 @@ export async function deliverOutcome(
   outcome: CommandOutcome,
   host: Pick<PaletteHost, "onEffect" | "notify" | "afterOutcome">,
   id?: string,
+  vault = openVaultRoot(),
+  visit = vaultVisit(),
 ) {
   // Un'operazione a metà si **vede** a metà (§23.14). Il `notify` lo dice già a
   // parole — «Note archiviate: 11 · Non spostate: …» — ma con lo stesso colore
@@ -1420,33 +1379,35 @@ export async function deliverOutcome(
   // kernel sa disfare: nessun comando lo dichiara da sé. Senza una frase da
   // dire il gesto non ha dove stare: un'operazione annullabile e muta resta
   // annullabile da `vault.undo`, non da un toast che non c'è.
+  const undo = outcome.undo;
   if (outcome.notify) {
     host.notify(
       outcome.notify,
       outcome.partial ? "guasto" : "info",
-      outcome.undo
+      undo
         ? {
           label: t("app.undo"),
-          hint: outcome.undo.label,
-          run: () => undoLastOperation().catch((error: unknown) =>
-            host.notify(t("commands.undo_failed", { reason: errorText(error) }), "guasto")),
+          hint: undo.label,
+          run: () => undoLastOperation(visit, undo).catch((error: unknown) =>
+            host.notify(undoFailed("commands.undo_failed", undo, error), "guasto")),
         }
         : undefined,
     );
   }
   if (id) rememberCommand(id);
-  await host.onEffect(outcome.effect);
+  await host.onEffect(outcome.effect, ...vaultArg(vault));
   await host.afterOutcome?.(outcome, id);
 }
 
-/// Un comando che fallisce lo dice **dentro la palette**, che è dove l'utente
-/// sta guardando: un errore in console sarebbe un comando che non ha fatto
-/// niente in silenzio.
+/// Un comando che fallisce lo dice **dentro la palette**, dove l'utente guarda,
+/// e una volta sola; chiusa la palette prima della risposta, resta l'avviso.
 function failed(e: unknown, box: HTMLElement, host: PaletteHost) {
-  const message = errorText(e);
-  const error = box.querySelector(".palette-error") ?? document.createElement("div");
+  if (!box.isConnected) return host.notify(errorText(e), "guasto");
+  box.querySelector(".palette-error")?.remove();
+  const error = document.createElement("div");
   error.className = "palette-error";
-  error.textContent = message;
+  error.setAttribute("role", "alert");
+  error.textContent = errorText(e);
   box.appendChild(error);
-  host.notify(message);
+  error.scrollIntoView?.({ block: "nearest" });
 }

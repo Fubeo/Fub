@@ -5,8 +5,8 @@ use std::fmt::Write as _;
 
 use gridcraft_core::{CellError, CellRef, MAX_COLS, MAX_ROWS, RangeRef, Value};
 use gridcraft_model::{
-    Cell, CfOperator, CfRule, CfValueKind, Color, CondFormat, ErrorStyle, FilterCriterion, LineInfo, NoteBox, NoteCorner, Orientation, Sheet,
-    SparklineKind, Style, Table, TotalsFn, Validation, ValidationKind, Workbook, default_icon_thresholds, icon_count,
+    Cell, CfOperator, CfRule, CfValueKind, Color, CondFormat, ErrorStyle, FilterCriterion, HiddenButton, LineInfo, NoteBox, NoteCorner, Orientation,
+    Sheet, SparklineKind, Style, Table, TableFormats, TotalsFn, Validation, ValidationKind, Workbook, default_icon_thresholds, icon_count,
 };
 
 use crate::drawing::{Obj, image_content_type, image_ext};
@@ -147,12 +147,21 @@ pub fn write_sheet(wb: &Workbook, si: usize, selected: bool, out: &mut Out) -> (
         .filter_map(|f| Some((f.model.as_str(), std::str::from_utf8(&f.data).ok()?)))
         .collect();
     let kept = |slot: &str| !crate::passthrough::source_xml(source, slot).is_empty();
+    // The source form `slot` while the model holds `model`, or nothing.
+    let kept_text = |slot: &str, model: &str| crate::passthrough::source(source, slot, model).and_then(|d| std::str::from_utf8(d).ok()).unwrap_or("");
     if sheet.tab_color.is_some() || fit || kept("sheetPr") || kept("outlinePr") || kept("pageSetUpPr") {
         s.push_str("<sheetPr");
         crate::passthrough::push_attrs(&mut s, source, "sheetPr");
         s.push('>');
         if let Some(c) = &sheet.tab_color {
-            let _ = write!(s, "<tabColor {}/>", color_attrs(c));
+            match kept_text("tabColor", &crate::passthrough::model_of(&sheet.tab_color)) {
+                "" => {
+                    let _ = write!(s, "<tabColor {}/>", color_attrs(c));
+                }
+                file => {
+                    let _ = write!(s, "<tabColor{file}/>");
+                }
+            }
         }
         if kept("outlinePr") {
             s.push_str("<outlinePr");
@@ -400,7 +409,10 @@ pub fn write_sheet(wb: &Workbook, si: usize, selected: bool, out: &mut Out) -> (
     s.push_str(crate::passthrough::source_xml(source, "sheetCalcPr"));
 
     // sheetProtection
-    if let Some(p) = &sheet.protection {
+    let file_protection = kept_text("sheetProtection", &crate::passthrough::model_of(&sheet.protection));
+    if !file_protection.is_empty() {
+        let _ = write!(s, "<sheetProtection{file_protection}/>");
+    } else if let Some(p) = &sheet.protection {
         s.push_str("<sheetProtection sheet=\"1\" objects=\"1\" scenarios=\"1\"");
         for (attr, allowed) in [
             ("formatCells", p.format_cells),
@@ -433,8 +445,11 @@ pub fn write_sheet(wb: &Workbook, si: usize, selected: bool, out: &mut Out) -> (
     if let Some(af) = &sheet.autofilter
         && !sheet.tables.iter().any(|t| t.range.intersects(&af.range))
     {
-        s.push_str(&autofilter_xml(af.range, &af.criteria, out));
+        let sort = kept_text("autoFilter.sortState", &crate::passthrough::model_of(&af.range));
+        s.push_str(&autofilter_xml(af.range, &af.criteria, &af.hidden_buttons, sort, out));
     }
+    s.push_str(kept_text("sortState", &crate::passthrough::model_of(&sheet.cells.used_range())));
+    s.push_str(crate::passthrough::source_xml(source, "customSheetViews"));
     if !sheet.merges.is_empty() {
         let merges: Vec<&RangeRef> = sheet.merges.iter().filter(|m| !m.is_single()).collect();
         let _ = write!(s, "<mergeCells count=\"{}\">", merges.len());
@@ -486,11 +501,24 @@ pub fn write_sheet(wb: &Workbook, si: usize, selected: bool, out: &mut Out) -> (
     }
     if !sheet.hyperlinks.is_empty() {
         s.push_str("<hyperlinks>");
+        // Links the file gives to a whole range, while every cell of it still has that link.
+        let ranges = sheet.preserved.iter().flat_map(|p| &p.sources).filter(|f| f.slot == "hyperlink.range");
+        let mut whole: HashMap<CellRef, RangeRef> = HashMap::new();
+        let mut covered: HashSet<CellRef> = HashSet::new();
+        for f in ranges {
+            let Some(r) = std::str::from_utf8(&f.data).ok().and_then(RangeRef::parse) else { continue };
+            let same = |c: CellRef| sheet.hyperlinks.get(&c).is_some_and(|h| crate::passthrough::link_model(None, h) == f.model);
+            if r.iter().all(|c| !covered.contains(&c) && same(c)) {
+                covered.extend(r.iter());
+                whole.insert(r.start, r);
+            }
+        }
         for (c, h) in &sheet.hyperlinks {
             let t = h.target.trim();
-            if t.is_empty() {
+            if t.is_empty() || (covered.contains(c) && !whole.contains_key(c)) {
                 continue;
             }
+            let at = whole.get(c).map_or_else(|| c.a1(), |r| r.a1());
             // `external` is what the file said, or what Insert › Link chose; the scheme test covers
             // links made before the flag existed.
             let external = h.external
@@ -498,7 +526,7 @@ pub fn write_sheet(wb: &Workbook, si: usize, selected: bool, out: &mut Out) -> (
                 || t.to_ascii_lowercase().starts_with("mailto:")
                 || t.starts_with("\\\\")
                 || t.to_ascii_lowercase().starts_with("file:");
-            let _ = write!(s, "<hyperlink ref=\"{}\"", c.a1());
+            let _ = write!(s, "<hyperlink ref=\"{at}\"");
             let kept = |at| crate::passthrough::source(source, "hyperlink.display", &crate::passthrough::link_model(at, h));
             let display = kept(Some(*c)).or_else(|| kept(None)).and_then(|d| std::str::from_utf8(d).ok());
             if external {
@@ -516,7 +544,11 @@ pub fn write_sheet(wb: &Workbook, si: usize, selected: bool, out: &mut Out) -> (
                 }
             } else {
                 let location = t.trim_start_matches('#');
-                let _ = write!(s, " location=\"{}\" display=\"{}\"", esc_attr(location), esc_attr(display.unwrap_or(location)));
+                let _ = write!(s, " location=\"{}\"", esc_attr(location));
+                let plain = !kept_text("hyperlink.plain", &crate::passthrough::link_model(None, h)).is_empty();
+                if let Some(d) = display.or_else(|| (!plain).then_some(location)) {
+                    let _ = write!(s, " display=\"{}\"", esc_attr(d));
+                }
             }
             if let Some(tt) = &h.tooltip {
                 let _ = write!(s, " tooltip=\"{}\"", esc_attr(tt));
@@ -527,13 +559,14 @@ pub fn write_sheet(wb: &Workbook, si: usize, selected: bool, out: &mut Out) -> (
     }
     // Printing.
     let p = &sheet.print;
-    if p.gridlines || p.headings || p.center_h || p.center_v {
+    if p.gridlines || p.headings || p.center_h || p.center_v || kept("printOptions") {
         s.push_str("<printOptions");
         for (a, v) in [("horizontalCentered", p.center_h), ("verticalCentered", p.center_v), ("headings", p.headings), ("gridLines", p.gridlines)] {
             if v {
                 let _ = write!(s, " {a}=\"1\"");
             }
         }
+        crate::passthrough::push_attrs(&mut s, source, "printOptions");
         s.push_str("/>");
     }
     // Unmodelled content kept from the source file (printer settings, controls, OLE objects…).
@@ -618,7 +651,9 @@ pub fn write_sheet(wb: &Workbook, si: usize, selected: bool, out: &mut Out) -> (
             ("firstFooter", &p.first_footer),
         ] {
             if !text.is_empty() {
-                let _ = write!(s, "<{tag}>{}</{tag}>", esc(text));
+                // Spaces at the ends are part of the text only when the file says so.
+                let space = if text.trim() == text.as_str() { "" } else { " xml:space=\"preserve\"" };
+                let _ = write!(s, "<{tag}{space}>{}</{tag}>", esc(text));
             }
         }
         s.push_str("</headerFooter>");
@@ -626,9 +661,21 @@ pub fn write_sheet(wb: &Workbook, si: usize, selected: bool, out: &mut Out) -> (
     for (tag, list, max) in [("rowBreaks", &p.row_breaks, 16383u32), ("colBreaks", &p.col_breaks, 1048575)] {
         let list: Vec<u32> = list.iter().copied().filter(|&b| b > 0).collect();
         if !list.is_empty() {
-            let _ = write!(s, "<{tag} count=\"{0}\" manualBreakCount=\"{0}\">", list.len());
+            let manual = list.iter().map(|b| kept_text(tag, &b.to_string())).filter(|file| file.is_empty() || file.contains(" man=")).count();
+            let _ = write!(s, "<{tag} count=\"{}\"", list.len());
+            if manual > 0 {
+                let _ = write!(s, " manualBreakCount=\"{manual}\"");
+            }
+            s.push('>');
             for b in list {
-                let _ = write!(s, "<brk id=\"{b}\" max=\"{max}\" man=\"1\"/>");
+                match kept_text(tag, &b.to_string()) {
+                    "" => {
+                        let _ = write!(s, "<brk id=\"{b}\" max=\"{max}\" man=\"1\"/>");
+                    }
+                    file => {
+                        let _ = write!(s, "<brk id=\"{b}\"{file}/>");
+                    }
+                }
             }
             let _ = write!(s, "</{tag}>");
         }
@@ -980,7 +1027,9 @@ fn cf_rule_xml(cf: &CondFormat, priority: u32, ext_id: Option<&str>, out: &mut O
     let mut dxf = |st: &Style| dxf_id(&mut out.dxfs, st);
     let f = |x: &str| format!("<formula>{}</formula>", esc(&text_to_file(x)));
     let simple = |ty: &str, st: &Style, extra: &str, body: String, dxf: &mut dyn FnMut(&Style) -> u32| {
-        format!("<cfRule type=\"{ty}\" dxfId=\"{}\" priority=\"{priority}\"{stop}{extra}>{body}</cfRule>", dxf(st))
+        // A rule with no format of its own ("No Format Set") only stops the rules after it.
+        let format = if *st == Style::default() { String::new() } else { format!(" dxfId=\"{}\"", dxf(st)) };
+        format!("<cfRule type=\"{ty}\"{format} priority=\"{priority}\"{stop}{extra}>{body}</cfRule>")
     };
     match &cf.rule {
         CfRule::CellIs { op, a, b, style } => {
@@ -1081,7 +1130,7 @@ fn cf_rule_xml(cf: &CondFormat, priority: u32, ext_id: Option<&str>, out: &mut O
                 None => solid_bar_ext(&solid_bar_id(priority)),
             }
         ),
-        CfRule::IconSet { set, thresholds, reverse, show_value } => {
+        CfRule::IconSet { set, thresholds, above, reverse, show_value } => {
             let mut b = format!("<iconSet iconSet=\"{}\"", esc_attr(set));
             if *reverse {
                 b.push_str(" reverse=\"1\"");
@@ -1098,8 +1147,14 @@ fn cf_rule_xml(cf: &CondFormat, priority: u32, ext_id: Option<&str>, out: &mut O
                 n if n + 1 == k => defaults.iter().take(1).chain(thresholds).collect(),
                 _ => defaults.iter().collect(),
             };
-            for t in cfvos {
-                b.push_str(&cfvo_xml(t));
+            for (i, t) in cfvos.into_iter().enumerate() {
+                let x = cfvo_xml(t);
+                match x.strip_suffix("/>").filter(|_| above.contains(&i)) {
+                    Some(open) => {
+                        let _ = write!(b, "{open} gte=\"0\"/>");
+                    }
+                    None => b.push_str(&x),
+                }
             }
             b.push_str("</iconSet>");
             format!("<cfRule type=\"iconSet\" priority=\"{priority}\"{stop}>{b}</cfRule>")
@@ -1131,6 +1186,9 @@ fn validation_xml(v: &Validation) -> String {
         ErrorStyle::Stop => {}
         ErrorStyle::Warning => s.push_str(" errorStyle=\"warning\""),
         ErrorStyle::Information => s.push_str(" errorStyle=\"information\""),
+    }
+    if let Some(ime) = &v.ime {
+        let _ = write!(s, " imeMode=\"{}\"", esc_attr(ime));
     }
     if v.op != CfOperator::Between && !matches!(v.kind, ValidationKind::List | ValidationKind::Custom | ValidationKind::Any) {
         let _ = write!(s, " operator=\"{}\"", cf_op_name(v.op));
@@ -1174,22 +1232,59 @@ fn filter_operator(op: &str) -> &'static str {
     }
 }
 
-fn autofilter_xml(range: RangeRef, criteria: &[(u32, FilterCriterion)], out: &mut Out) -> String {
+/// The `filters` element: the values shown, then the periods of dates.
+fn filters_xml(values: &[String], blanks: bool, periods: &[Vec<u32>]) -> String {
+    let mut s = format!("<filters{}>", if blanks { " blank=\"1\"" } else { "" });
+    for v in values {
+        let _ = write!(s, "<filter val=\"{}\"/>", esc_attr(v));
+    }
+    for period in periods {
+        let parts = || crate::sheet_read::DATE_PARTS.iter().zip(period);
+        let Some((grouping, _)) = parts().last() else { continue };
+        s.push_str("<dateGroupItem");
+        for (part, n) in parts() {
+            let _ = write!(s, " {part}=\"{n}\"");
+        }
+        let _ = write!(s, " dateTimeGrouping=\"{grouping}\"/>");
+    }
+    s.push_str("</filters>");
+    s
+}
+
+/// `sort` is the filter's own `sortState`, empty when it has none.
+fn autofilter_xml(range: RangeRef, criteria: &[(u32, FilterCriterion)], hidden: &[(u32, HiddenButton)], sort: &str, out: &mut Out) -> String {
     let mut s = format!("<autoFilter ref=\"{}\"", range.a1());
-    if criteria.is_empty() {
+    if criteria.is_empty() && hidden.is_empty() && sort.is_empty() {
         s.push_str("/>");
         return s;
     }
     s.push('>');
-    for (col, c) in criteria {
-        let _ = write!(s, "<filterColumn colId=\"{col}\">");
+    let button = |col: u32| match hidden.iter().find(|(c, _)| *c == col) {
+        Some((_, HiddenButton::Hidden)) => " hiddenButton=\"1\"",
+        Some((_, HiddenButton::NotShown)) => " showButton=\"0\"",
+        None => "",
+    };
+    let bare = hidden.iter().map(|(col, _)| *col).filter(|col| criteria.iter().all(|(c, _)| c != col));
+    let mut columns: Vec<(u32, Option<&FilterCriterion>)> = criteria.iter().map(|(col, c)| (*col, Some(c))).chain(bare.map(|c| (c, None))).collect();
+    columns.sort_by_key(|(col, _)| *col);
+    for (col, c) in columns {
+        let _ = write!(s, "<filterColumn colId=\"{col}\"{}", button(col));
+        let Some(c) = c else {
+            s.push_str("/>");
+            continue;
+        };
+        s.push('>');
         match c {
-            FilterCriterion::Values { values, blanks } => {
-                let _ = write!(s, "<filters{}>", if *blanks { " blank=\"1\"" } else { "" });
-                for v in values {
-                    let _ = write!(s, "<filter val=\"{}\"/>", esc_attr(v));
+            FilterCriterion::Values { values, blanks } => s.push_str(&filters_xml(values, *blanks, &[])),
+            FilterCriterion::Dates { values, blanks, periods } => s.push_str(&filters_xml(values, *blanks, periods)),
+            FilterCriterion::Period { kind, min, max } => {
+                let _ = write!(s, "<dynamicFilter type=\"{}\"", esc_attr(kind));
+                for (attr, v) in [("val", min), ("maxVal", max)] {
+                    if let Some(v) = v {
+                        let _ = write!(s, " {attr}=\"{}\"", num(*v));
+                    }
                 }
-                s.push_str("</filters>");
+                s.push_str("/>");
             }
             FilterCriterion::Custom { a, b, and } => {
                 let _ = write!(s, "<customFilters{}>", if *and { " and=\"1\"" } else { "" });
@@ -1224,7 +1319,31 @@ fn autofilter_xml(range: RangeRef, criteria: &[(u32, FilterCriterion)], out: &mu
         }
         s.push_str("</filterColumn>");
     }
+    s.push_str(sort);
     s.push_str("</autoFilter>");
+    s
+}
+
+/// The attributes naming the formats of a table or of one of its columns.
+fn table_formats_xml(f: &TableFormats, dxfs: &mut Vec<Style>) -> String {
+    let mut s = String::new();
+    for (attr, style) in [
+        ("headerRowDxfId", &f.header),
+        ("dataDxfId", &f.data),
+        ("totalsRowDxfId", &f.totals),
+        ("headerRowBorderDxfId", &f.header_border),
+        ("tableBorderDxfId", &f.table_border),
+        ("totalsRowBorderDxfId", &f.totals_border),
+    ] {
+        if let Some(style) = style {
+            let _ = write!(s, " {attr}=\"{}\"", dxf_id(dxfs, style));
+        }
+    }
+    for (attr, name) in [("headerRowCellStyle", &f.header_style), ("dataCellStyle", &f.data_style), ("totalsRowCellStyle", &f.totals_style)] {
+        if let Some(name) = name {
+            let _ = write!(s, " {attr}=\"{}\"", esc_attr(name));
+        }
+    }
     s
 }
 
@@ -1236,7 +1355,8 @@ fn table_xml(t: &Table, cols: &[String], name: &str, id: u32, out: &mut Out) -> 
     }
     if t.totals_row {
         s.push_str(" totalsRowCount=\"1\"");
-    } else {
+    } else if t.columns.iter().all(|c| c.totals == TotalsFn::None && c.totals_label.is_none()) {
+        // A table that had a totals row keeps what it held in its columns, for when it comes back.
         s.push_str(" totalsRowShown=\"0\"");
     }
     if let Some(ty) = &t.table_type {
@@ -1245,11 +1365,15 @@ fn table_xml(t: &Table, cols: &[String], name: &str, id: u32, out: &mut Out) -> 
     if let Some(c) = t.connection_id {
         let _ = write!(s, " connectionId=\"{c}\"");
     }
+    if let Some(c) = &t.description.comment {
+        let _ = write!(s, " comment=\"{}\"", esc_attr(&encode_xstring(c)));
+    }
+    s.push_str(&table_formats_xml(&t.formats, &mut out.dxfs));
     s.push('>');
     if t.header_row && t.filter_button {
         let end_row = if t.totals_row { t.range.end.row.saturating_sub(1).max(t.range.start.row) } else { t.range.end.row };
         let r = RangeRef::new(t.range.start, CellRef::new(end_row, t.range.end.col));
-        s.push_str(&autofilter_xml(r, &t.filter, out));
+        s.push_str(&autofilter_xml(r, &t.filter, &[], "", out));
     }
     let _ = write!(s, "<tableColumns count=\"{}\">", cols.len());
     for (i, name) in cols.iter().enumerate() {
@@ -1260,27 +1384,28 @@ fn table_xml(t: &Table, cols: &[String], name: &str, id: u32, out: &mut Out) -> 
         }
         let _ = write!(s, " name=\"{}\"", esc_attr(&encode_xstring(name)));
         let totals = col.map(|c| c.totals).unwrap_or_default();
-        if t.totals_row {
-            let f = match totals {
-                TotalsFn::None => None,
-                TotalsFn::Average => Some("average"),
-                TotalsFn::Count => Some("count"),
-                TotalsFn::CountNums => Some("countNums"),
-                TotalsFn::Max => Some("max"),
-                TotalsFn::Min => Some("min"),
-                TotalsFn::Sum => Some("sum"),
-                TotalsFn::StdDev => Some("stdDev"),
-                TotalsFn::Var => Some("var"),
-                TotalsFn::Custom => Some("custom"),
-            };
-            if let Some(f) = f {
-                let _ = write!(s, " totalsRowFunction=\"{f}\"");
-            } else if let Some(l) = col.and_then(|c| c.totals_label.as_ref()) {
-                let _ = write!(s, " totalsRowLabel=\"{}\"", esc_attr(l));
-            }
+        let f = match totals {
+            TotalsFn::None => None,
+            TotalsFn::Average => Some("average"),
+            TotalsFn::Count => Some("count"),
+            TotalsFn::CountNums => Some("countNums"),
+            TotalsFn::Max => Some("max"),
+            TotalsFn::Min => Some("min"),
+            TotalsFn::Sum => Some("sum"),
+            TotalsFn::StdDev => Some("stdDev"),
+            TotalsFn::Var => Some("var"),
+            TotalsFn::Custom => Some("custom"),
+        };
+        if let Some(f) = f {
+            let _ = write!(s, " totalsRowFunction=\"{f}\"");
+        } else if let Some(l) = col.and_then(|c| c.totals_label.as_ref()) {
+            let _ = write!(s, " totalsRowLabel=\"{}\"", esc_attr(l));
+        }
+        if let Some(c) = col {
+            s.push_str(&table_formats_xml(&c.formats, &mut out.dxfs));
         }
         let calc = col.and_then(|c| c.formula.as_ref()).filter(|f| !f.is_empty());
-        let custom = if t.totals_row && totals == TotalsFn::Custom { col.and_then(|c| c.totals_label.as_ref()) } else { None };
+        let custom = if totals == TotalsFn::Custom { col.and_then(|c| c.totals_label.as_ref()) } else { None };
         let xml = col.and_then(|c| c.xml.as_ref());
         if calc.is_none() && custom.is_none() && xml.is_none() {
             s.push_str("/>");
@@ -1303,16 +1428,24 @@ fn table_xml(t: &Table, cols: &[String], name: &str, id: u32, out: &mut Out) -> 
         s.push_str("</tableColumn>");
     }
     s.push_str("</tableColumns>");
-    let style = if t.style.is_empty() { "TableStyleMedium2" } else { &t.style };
+    // Without a name the table has no style.
+    let style = if t.style.is_empty() { String::new() } else { format!(" name=\"{}\"", esc_attr(&t.style)) };
     let _ = write!(
         s,
-        "<tableStyleInfo name=\"{}\" showFirstColumn=\"{}\" showLastColumn=\"{}\" showRowStripes=\"{}\" showColumnStripes=\"{}\"/></table>",
-        esc_attr(style),
-        t.first_col as u8,
-        t.last_col as u8,
-        t.banded_rows as u8,
-        t.banded_cols as u8
+        "<tableStyleInfo{} showFirstColumn=\"{}\" showLastColumn=\"{}\" showRowStripes=\"{}\" showColumnStripes=\"{}\"/>",
+        style, t.first_col as u8, t.last_col as u8, t.banded_rows as u8, t.banded_cols as u8
     );
+    let d = &t.description;
+    if d.alt_text.is_some() || d.alt_summary.is_some() {
+        let _ = write!(s, "<extLst><ext uri=\"{{504A1905-F514-4f6f-8877-14C23A59335A}}\" xmlns:x14=\"{X14_NS}\"><x14:table");
+        for (attr, text) in [("altText", &d.alt_text), ("altTextSummary", &d.alt_summary)] {
+            if let Some(text) = text {
+                let _ = write!(s, " {attr}=\"{}\"", esc_attr(&encode_xstring(text)));
+            }
+        }
+        s.push_str("/></ext></extLst>");
+    }
+    s.push_str("</table>");
     s
 }
 

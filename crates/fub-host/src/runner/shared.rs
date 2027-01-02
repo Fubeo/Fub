@@ -50,7 +50,7 @@ enum OpeningAdvance {
 
 /// Completes the opening job and wakes waiters even when an opening phase
 /// returns an error or unwinds.
-struct OpeningCompletion<'a> {
+pub(super) struct OpeningCompletion<'a> {
     shared: &'a Shared,
     id: JobId,
     end: Arc<(Mutex<bool>, Condvar)>,
@@ -58,7 +58,7 @@ struct OpeningCompletion<'a> {
 }
 
 impl<'a> OpeningCompletion<'a> {
-    fn new(shared: &'a Shared, in_progress: &InProgress) -> Self {
+    pub(super) fn new(shared: &'a Shared, in_progress: &InProgress) -> Self {
         Self {
             shared,
             id: in_progress.id,
@@ -79,6 +79,7 @@ impl<'a> OpeningCompletion<'a> {
             return Ok(());
         }
         self.armed = false;
+        let outcome = outcome.map_err(|error| self.shared.said(crate::settings::CORE_ID, error));
         let fallback_bus = self.shared.bus.clone();
         let fallback_outcome = outcome.clone();
         let mut queued = false;
@@ -106,9 +107,12 @@ impl<'a> OpeningCompletion<'a> {
 
         match completion {
             Ok(result) => result,
-            Err(payload) => Err(panic_error(
-                payload,
-                "la chiusura dell'apertura è andata in panico",
+            Err(payload) => Err(PluginError::Internal(
+                format!(
+                    "la chiusura dell'apertura è andata in panico: {}",
+                    panic_text(payload.as_ref())
+                )
+                .into(),
             )),
         }
     }
@@ -117,11 +121,7 @@ impl<'a> OpeningCompletion<'a> {
 impl Drop for OpeningCompletion<'_> {
     fn drop(&mut self) {
         if self.armed {
-            let _ = self.finish(Err(PluginError::Internal(
-                "l'indicizzazione del vault è terminata per un guasto del runner"
-                    .to_string()
-                    .into(),
-            )));
+            let _ = self.finish(Err(index_failed("guasto del runner")));
         }
     }
 }
@@ -135,16 +135,43 @@ fn signal_opening_end(end: &Arc<(Mutex<bool>, Condvar)>) {
     bell.notify_all();
 }
 
-fn panic_error(payload: Box<dyn Any + Send>, context: &str) -> PluginError {
-    let message = payload
+fn panic_text(payload: &(dyn Any + Send)) -> &str {
+    payload
         .downcast_ref::<&str>()
         .copied()
         .or_else(|| payload.downcast_ref::<String>().map(String::as_str))
-        .unwrap_or("payload di panico non testuale");
-    PluginError::Internal(format!("{context}: {message}").into())
+        .unwrap_or("payload di panico non testuale")
+}
+
+/// L'esito dell'apertura quando la lettura del vault si rompe: arriva al
+/// centro attività.
+fn index_failed(reason: &str) -> PluginError {
+    PluginError::Internal(Text::message(
+        "host.job.index_failed",
+        vec![Arg::text("reason", reason)],
+    ))
+}
+
+/// Il componente a cui il job è destinato non è montato.
+pub(super) fn not_mounted(plugin: &str) -> Text {
+    Text::message("host.job.not_mounted", vec![Arg::text("component", plugin)])
 }
 
 impl Shared {
+    /// L'errore di un job di `plugin` nella lingua di chi guarda
+    /// ([`job_phrases`](crate::job_phrases)). L'esito viaggia sul bus, e a
+    /// valle nessuno ha più il catalogo di chi l'ha scritto. Con il workspace
+    /// avvelenato la lingua non si legge più: si parla in quella di serie.
+    pub(super) fn said(&self, plugin: &str, mut error: PluginError) -> PluginError {
+        match self.workspace.read() {
+            Ok(ws) => crate::job_phrases::speak(&ws, plugin, &mut error),
+            Err(_) => {
+                crate::job_phrases::speak_core(&fub_abi::Locale::default(), &mut error);
+            }
+        }
+        error
+    }
+
     /// **Porta avanti l'apertura di una fetta**, e dice se c'era qualcosa da
     /// portare avanti (§15.7).
     ///
@@ -178,7 +205,10 @@ impl Shared {
                 Err(error)
             }
             Err(payload) => {
-                let error = panic_error(payload, "una fase dell'apertura è andata in panico");
+                let error = self.said(
+                    crate::settings::CORE_ID,
+                    index_failed(panic_text(payload.as_ref())),
+                );
                 let _ = completion.finish(Err(error.clone()));
                 Err(error)
             }
@@ -307,7 +337,13 @@ impl Shared {
             // la feature comandi; soltanto il batch `vault.archive` è opzionale.
             let mut recovery_host = JobHost::new(self.workspace.clone(), crate::settings::CORE_ID);
             let _resume_archive = match recovery_host.recover_explicit_renames() {
-                Ok(failures) => {
+                Ok(RenameRecovery {
+                    failures,
+                    stale_links,
+                }) => {
+                    for line in &stale_links {
+                        tracing::warn!(target: "fub.host", "{line}");
+                    }
                     for error in &failures {
                         tracing::warn!(
                             target: "fub.host",
@@ -375,10 +411,7 @@ impl Shared {
         // di ogni altro job annullato: chi guarda il centro attività distingue
         // «finito» da «fermato» senza sapere che quel job era un'apertura.
         let outcome = if opening.interrupted {
-            Err(PluginError::Cancelled(
-                "l'indicizzazione del vault è stata interrupted: la ricerca è parziale finché non si riapre"
-                    .into(),
-            ))
+            Err(refusal("host.job.index_stopped"))
         } else {
             Ok(serde_json::json!({ "discarded": opening.discarded.len() }))
         };
@@ -408,6 +441,12 @@ impl Shared {
         let issued = self.workspace.read()?.jobs_issued();
         self.flags.write()?.cancel(id, issued);
         Ok(())
+    }
+
+    #[cfg(feature = "craft")]
+    pub(super) fn is_open(&self, id: JobId) -> Result<bool, PluginError> {
+        let issued = self.workspace.read()?.jobs_issued();
+        Ok(self.flags.read()?.is_open(id, issued))
     }
 
     fn forget(&self, id: JobId) -> Result<(), PluginError> {
@@ -480,7 +519,9 @@ impl Shared {
     /// regola che la [0028](../../../docs/decisions/0183-composizione-host-kernel.md)
     /// ha già scritto per i job di chi si disattiva.
     pub(super) fn run(&self, job: PendingJob) -> Result<(), PluginError> {
-        let outcome = self.outcome(&job);
+        let outcome = self
+            .outcome(&job)
+            .map_err(|error| self.said(&job.plugin, error));
         // Le bandiere si puliscono dopo l'esito e **prima** della riconsegna,
         // ma il loro guasto non la scavalca: un `?` qui buttava via un esito
         // che c'era già — il job aveva girato, la risposta era in mano — per un
@@ -495,7 +536,9 @@ impl Shared {
     /// Esegue una richiesta sincrona usando la stessa ammissione, cancellazione,
     /// contenimento dei panic e contabilità del percorso in coda.
     pub(super) fn run_direct(&self, job: PendingJob) -> Result<serde_json::Value, PluginError> {
-        let outcome = self.outcome(&job);
+        let outcome = self
+            .outcome(&job)
+            .map_err(|error| self.said(&job.plugin, error));
         let flags = self.forget(job.id);
         let completion = with_event_drain(&self.workspace, |ws| {
             ws.complete_job(job.id, job.spec.job, outcome.clone());
@@ -523,35 +566,22 @@ impl Shared {
         // ordine inverso sveglierebbe chi spegne con una copia ancora in giro,
         // che è il difetto scritto al contrario.
         let Some(_inside) = self.enter(&job.plugin, job.id, &flag) else {
-            return Err(refusal(
-                job,
-                "non parte: il suo componente si sta spegnendo",
-            ));
+            return Err(refusal("host.job.component_closing"));
         };
         // Il corpo lo tiene il registry, e lo si prende **senza tenere il suo
         // lock** per la durata del job: chi chiude deve poterci passare.
         let plugin = self.bundles.read()?.body(&job.plugin);
 
         match plugin {
-            None => Err(PluginError::Internal(
-                format!(
-                    "`{}` non è un bundle montato: il job `{}` non ha un corpo",
-                    job.plugin, job.spec.job
-                )
-                .into(),
-            )),
-            Some(_) if flag.load(Ordering::Relaxed) => Err(PluginError::Cancelled(
-                format!(
-                    "il job `{}` è stato annullato prima di partire",
-                    job.spec.job
-                )
-                .into(),
-            )),
+            None => Err(PluginError::Internal(not_mounted(&job.plugin))),
+            Some(_) if flag.load(Ordering::Relaxed) => Err(refusal("host.job.cancelled_before")),
             Some(plugin) => {
                 // Le due cose che il job non sa di sé, e che sa il runner:
                 // quando deve smettere (la bandiera) e come si chiama (l'id,
                 // §10.3 — senza, non potrebbe raccontare a che punto è).
+                let locale = self.workspace.read()?.locale();
                 let mut host = JobHost::new(self.workspace.clone(), &job.plugin)
+                    .speaking(locale)
                     .for_job(job.id)
                     .cancelled_by(Arc::clone(&flag));
                 // Un job che pania costa il job. La rete è la stessa del
@@ -572,7 +602,7 @@ impl Shared {
     /// Riconsegna un job **senza eseguirlo**: è stato chiesto, e chi lo ha
     /// chiesto aspetta un `JobDone`.
     pub(super) fn refuse(&self, job: PendingJob, why: &str) -> Result<PluginError, PluginError> {
-        let refusal = refusal(&job, why);
+        let refusal = self.said(&job.plugin, refusal(why));
         // Come in `run`: le bandiere prima, ma il loro guasto **dopo** la
         // riconsegna. Chi rifiuta è già dentro un guaio, ed è il momento in cui
         // un esito perso non lo nota nessuno.
@@ -601,51 +631,85 @@ impl Shared {
         Ok(self.workspace.read()?.locale().timezone)
     }
 
-    fn persist_cursors(
-        workspace: &Custody<Workspace>,
-        cursors: Vec<(String, String, fub_abi::traits::CivilTime)>,
-    ) -> Result<(), PluginError> {
-        let prepared = {
-            let workspace = workspace.read()?;
-            cursors
+    /// Scrive i cursori nel vault. Un disco pieno o un vault in sola lettura
+    /// **non** fermano il pool: le sveglie restano giuste in memoria, e si
+    /// ritenta al giro dopo. Esce con un errore solo un workspace avvelenato.
+    fn persist_cursors(&self, alarms: &mut Alarms) -> Result<(), PluginError> {
+        let prepared: Vec<_> = {
+            let workspace = self.workspace.read()?;
+            alarms
+                .cursors()
                 .into_iter()
                 .map(|(owner, timer, cursor)| {
-                    workspace
-                        .prepare_timer_cursors(&owner)
-                        .map(|token| (token, timer, cursor))
+                    let token = workspace.prepare_timer_cursors(&owner);
+                    (owner, timer, cursor, token)
                 })
-                .collect::<Result<Vec<_>, PluginError>>()?
+                .collect()
         };
-        for (token, timer, cursor) in prepared {
-            token.write(&timer, cursor)?;
+        let mut faults = HashMap::new();
+        let mut owners = HashSet::new();
+        for (owner, timer, cursor, token) in prepared {
+            if let Err(error) = token.and_then(|token| token.write(&timer, cursor)) {
+                faults.insert(owner.clone(), error);
+            }
+            owners.insert(owner);
+        }
+        for owner in owners {
+            match faults.get(&owner) {
+                Some(error) => Self::warn_cursors(alarms, &owner, error),
+                None => {
+                    alarms.unsaved.remove(&owner);
+                }
+            }
         }
         Ok(())
     }
 
-    /// Carica i cursori dal dato autorevole del vault.
+    /// Un avviso solo per componente, finché il suo file non torna a posto.
+    fn warn_cursors(alarms: &mut Alarms, owner: &str, error: &PluginError) {
+        if alarms.unsaved.insert(owner.to_owned()) {
+            tracing::warn!(
+                target: "fub.host",
+                "sveglie di {owner}: il punto a cui sono arrivate non si legge o non si salva, \
+                 e alla prossima apertura una può ripetersi o mancare: {error}"
+            );
+        }
+    }
+
+    /// Carica i cursori dal dato autorevole del vault, e i componenti il cui
+    /// file non si è potuto leggere: per loro si parte senza cursori.
+    #[allow(clippy::type_complexity)]
     fn load_cursors(
         &self,
         declared: &[(String, fub_abi::traits::TimerSpec)],
-    ) -> Result<HashMap<(String, String), fub_abi::traits::CivilTime>, PluginError> {
-        let prepared = {
+    ) -> Result<
+        (
+            HashMap<(String, String), fub_abi::traits::CivilTime>,
+            Vec<(String, PluginError)>,
+        ),
+        PluginError,
+    > {
+        let prepared: Vec<_> = {
             let workspace = self.workspace.read()?;
             let owners: HashSet<&str> = declared.iter().map(|(owner, _)| owner.as_str()).collect();
             owners
                 .into_iter()
-                .map(|owner| {
-                    workspace
-                        .prepare_timer_cursors(owner)
-                        .map(|token| (owner.to_owned(), token))
-                })
-                .collect::<Result<Vec<_>, PluginError>>()?
+                .map(|owner| (owner.to_owned(), workspace.prepare_timer_cursors(owner)))
+                .collect()
         };
         let mut cursors = HashMap::new();
+        let mut unread = Vec::new();
         for (owner, token) in prepared {
-            for (timer, cursor) in token.read()? {
-                cursors.insert((owner.clone(), timer), cursor);
+            match token.and_then(|token| token.read()) {
+                Ok(stored) => {
+                    for (timer, cursor) in stored {
+                        cursors.insert((owner.clone(), timer), cursor);
+                    }
+                }
+                Err(error) => unread.push((owner, error)),
             }
         }
-        Ok(cursors)
+        Ok((cursors, unread))
     }
 
     /// Fra quanto suona la prima sveglia, riallineando prima i quadranti a ciò
@@ -658,16 +722,19 @@ impl Shared {
             alarms.recoveries.clear();
             return Ok(None);
         }
-        let cursors = self.load_cursors(&declared)?;
+        let (cursors, unread) = self.load_cursors(&declared)?;
         let zone = self.machine_zone()?;
         let now = Instant::now();
         // Snapshot e persistenza stanno sotto lo stesso lock delle sveglie:
         // un worker che ha preso una fotografia più vecchia non può scriverla
         // dopo che un altro worker ha già avanzato il quadrante.
         let mut alarms = self.alarms.write()?;
+        for (owner, error) in &unread {
+            Self::warn_cursors(&mut alarms, owner, error);
+        }
         alarms.reconcile_with_cursors(&declared, now, &zone, &cursors);
         let until = alarms.time_until(now);
-        Self::persist_cursors(&self.workspace, alarms.cursors())?;
+        self.persist_cursors(&mut alarms)?;
         Ok(until)
     }
 
@@ -678,11 +745,16 @@ impl Shared {
     /// prima dell'evento, così un riavvio durante il dispatch non ripete
     /// l'occorrenza e due worker non possono invertire le fotografie persistite.
     fn ring(&self) -> Result<(), PluginError> {
+        // Chi chiude mentre si aspettava non deve trovare avanzato il cursore
+        // di una sveglia che poi non suona.
+        if self.stopping.load(Ordering::Acquire) {
+            return Ok(());
+        }
         let zone = self.machine_zone()?;
         let expired = {
             let mut alarms = self.alarms.write()?;
             let expired = alarms.expired(Instant::now(), &zone);
-            Self::persist_cursors(&self.workspace, alarms.cursors())?;
+            self.persist_cursors(&mut alarms)?;
             expired
         };
         for (owner, timer) in expired {
@@ -801,8 +873,7 @@ impl Shared {
             // si è trovato in mano. Chi chiude aspetta chi ha *già*
             // cominciato, non chi non è ancora partito.
             let done = if self.stopping.load(Ordering::Acquire) {
-                self.refuse(job, "non parte: il vault si sta chiudendo")
-                    .map(|_| ())
+                self.refuse(job, "host.job.vault_closing").map(|_| ())
             } else {
                 self.run(job)
             };
@@ -827,7 +898,7 @@ impl Shared {
     /// dichiara — ma è l'ultima cosa che si prova, non la prima che si salta.
     fn abandon(&self, jobs: impl IntoIterator<Item = PendingJob>) {
         for job in jobs {
-            let _ = self.refuse(job, "non parte: il pool si è fermato");
+            let _ = self.refuse(job, "host.job.pool_stopped");
         }
     }
 }

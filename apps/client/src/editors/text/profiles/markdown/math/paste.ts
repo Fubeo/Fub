@@ -10,12 +10,13 @@
 // che Word e LibreOffice leggono come un'equazione.
 //
 // Le regole sono senza DOM; in fondo l'aggancio all'incolla della nota.
-import type { EditorState } from "@codemirror/state";
+import { EditorSelection, type EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { textLines } from "../../../line-breaks";
 import { carriedMarkdown } from "../comments/copy";
 import { formulaAt } from "../menu";
 import { isStrictlyInsideCode } from "../parser";
+import { writtenTex } from "./written-tex";
 
 /// Una formula tolta dai suoi delimitatori.
 export interface Unwrapped {
@@ -59,7 +60,7 @@ export function unwrapFormula(text: string): Unwrapped | null {
     const inner = fenced[2]!;
     const nested = unwrapFormula(inner);
     if (nested) return { tex: nested.tex, display: true };
-    const tex = inner.trim();
+    const tex = writtenTex(inner);
     return tex && !hasDollar(tex) ? { tex, display: true } : null;
   }
   let inner: string | null = null;
@@ -81,7 +82,7 @@ export function unwrapFormula(text: string): Unwrapped | null {
     if (hasDollar(inner) || /^\s|\s$/.test(inner)) return null;
   }
   if (inner === null || inner.endsWith("\\") && !inner.endsWith("\\\\")) return null;
-  const tex = inner.trim();
+  const tex = writtenTex(inner);
   return tex ? { tex, display } : null;
 }
 
@@ -123,6 +124,14 @@ export function pastedFormulas(text: string): string | null {
   return changed ? out.join("\n") : null;
 }
 
+/// Il TeX su una riga sola. Un commento `%` finisce con la sua riga: unito alla
+/// seguente la nasconderebbe, e se ne va.
+function onOneLine(tex: string): string {
+  return tex
+    .replace(/(\\[^])|%.*\n/g, (_all, kept: string | undefined) => kept ?? "\n")
+    .replace(/\s*\n\s*/g, " ");
+}
+
 /// `\( \)` e `\[ \]` in un pezzo di testo senza recinti, saltando il codice in
 /// riga.
 function convertProse(text: string): string {
@@ -154,7 +163,7 @@ function convertProse(text: string): string {
     }
     const close = delimiter(text, open === "(" ? ")" : "]", at + 2);
     const inner = close < 0 ? "" : text.slice(at + 2, close);
-    if (close < 0 || /\n[ \t]*\n/.test(inner) || !inner.trim()) {
+    if (close < 0 || /\n[ \t]*\n/.test(inner) || !writtenTex(inner)) {
       out += text.slice(at, at + 2);
       at += 2;
       continue;
@@ -162,11 +171,13 @@ function convertProse(text: string): string {
     if (open === "[") {
       out += `$$${inner}$$`;
     } else {
-      const tex = inner.trim().replace(/\s*\n\s*/g, " ");
-      // Un dollaro di chiusura seguito da una cifra non chiude (`$x$2`): lì
-      // la formula si scrive coi due dollari.
+      const tex = writtenTex(onOneLine(inner));
+      // Un dollaro di chiusura seguito da una cifra non chiude (`$x$2`), e uno
+      // dentro (`\text{se $x$}`) chiuderebbe prima: lì la formula si scrive
+      // coi due dollari.
       const after = text[close + 2];
-      out += after !== undefined && after >= "0" && after <= "9" ? `$$${tex}$$` : `$${tex}$`;
+      const two = (after !== undefined && after >= "0" && after <= "9") || hasDollar(tex);
+      out += two ? `$$${tex}$$` : `$${tex}$`;
     }
     at = close + 2;
   }
@@ -195,13 +206,14 @@ export function mathmlHtml(mathml: string): string {
 
 // ── L'incolla nella nota ─────────────────────────────────────────────────────
 
-/// Che cosa entra nella nota da un incolla di `plain` in `pos`: il TeX nudo
-/// dentro una formula, le formule di Fub fuori. `null`: l'incolla segue la
-/// sua strada (`../paste.ts`).
-export function notePaste(state: EditorState, pos: number, plain: string): string | null {
+/// Che cosa entra nella nota da un incolla di `plain` al posto di `[pos, to]`:
+/// il TeX nudo dentro una formula, le formule di Fub fuori. Una selezione che
+/// esce dalla formula ne toglie il `$` di chiusura: lì si è fuori. `null`:
+/// l'incolla segue la sua strada (`../paste.ts`).
+export function notePaste(state: EditorState, pos: number, plain: string, to = pos): string | null {
   if (isStrictlyInsideCode(state, pos)) return null;
   const formula = formulaAt(state, pos);
-  if (formula && pos >= formula.from + formula.dollars && pos <= formula.to - formula.dollars) {
+  if (formula && pos >= formula.from + formula.dollars && to <= formula.to - formula.dollars) {
     const unwrapped = unwrapFormula(plain);
     return unwrapped ? unwrapped.tex : null;
   }
@@ -218,10 +230,24 @@ export const formulaPaste = EditorView.domEventHandlers({
     if (carriedMarkdown(data) !== null) return false;
     const plain = data.getData("text/plain");
     if (!plain) return false;
-    const insert = notePaste(view.state, view.state.selection.main.from, plain.replace(/\r\n?/g, "\n"));
-    if (insert === null) return false;
+    const { state } = view;
+    const text = plain.replace(/\r\n?/g, "\n");
+    const { ranges } = state.selection;
+    // Con più cursori ognuno incolla secondo il posto in cui sta. Tante righe
+    // quanti cursori: una a testa, come fa CodeMirror, se nessuna formula ne
+    // prende più di una.
+    const lines = text.split("\n");
+    const whole = pastedFormulas(text) ?? text;
+    const each = ranges.length > 1 && lines.length === ranges.length && lines.map((line) => pastedFormulas(line) ?? line).join("\n") === whole;
+    const inserts = ranges.map(({ from, to }, k) => notePaste(state, from, each ? lines[k]! : text, to));
+    if (inserts.every((insert) => insert === null)) return false;
     event.preventDefault();
-    view.dispatch(view.state.replaceSelection(textLines(insert)), { userEvent: "input.paste" });
+    let k = 0;
+    view.dispatch(state.changeByRange((range) => {
+      const at = k++;
+      const insert = textLines(inserts[at] ?? (each ? lines[at]! : text));
+      return { changes: { from: range.from, to: range.to, insert }, range: EditorSelection.cursor(range.from + insert.length) };
+    }), { userEvent: "input.paste", scrollIntoView: true });
     return true;
   },
 });

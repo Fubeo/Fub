@@ -14,14 +14,14 @@ use std::collections::{HashMap, HashSet};
 
 use serde::Serialize;
 
-use crate::accessibility::Legibility;
+use crate::accessibility::{Legibility, PaperColors};
 use crate::classify::{board_box, Role, Stroke};
 use crate::diagnostics::{Code, Diagnostic};
 use crate::geometry::{parse_path, rect_path, Bounds, BoundsBuilder, Matrix};
 use crate::text::{Span, Utf16Map};
 use crate::values::{
-    href, href_id, is_javascript, keyword, length, non_negative_length, opacity, paint,
-    paint_reference, points, transform, trim, url_text, wrap_width, Href, Paint, Rgb,
+    blend_style, href, href_id, is_javascript, keyword, length, non_negative_length, opacity,
+    paint, paint_reference, points, transform, trim, url_text, wrap_width, Href, Paint, Rgb,
 };
 use crate::xml::{Document, Element, Kind, NodeId, NS_FUB, NS_NONE, NS_SVG, NS_XHTML, NS_XLINK};
 use crate::Status;
@@ -239,7 +239,10 @@ impl<'s> Context<'s> {
         if let Some(m) = value("transform").and_then(transform) {
             context.matrix = context.matrix.then(m);
         }
-        if value("display").is_some_and(|d| trim(d) == "none") {
+        let style = value("style")
+            .and_then(|style| blend_style(style, true))
+            .unwrap_or_default();
+        if is_hidden(element) {
             context.hidden = true;
         }
         if let Some(fill) = value("fill") {
@@ -251,7 +254,7 @@ impl<'s> Context<'s> {
         if let Some(rule) = value("fill-rule") {
             context.evenodd = trim(rule) == "evenodd";
         }
-        if let Some(alpha) = value("opacity").and_then(opacity) {
+        if let Some(alpha) = style.opacity.or_else(|| value("opacity").and_then(opacity)) {
             context.opacity *= alpha;
         }
         if let Some(size) = value("font-size") {
@@ -264,6 +267,10 @@ impl<'s> Context<'s> {
             .iter()
             .any(|&name| value(name).is_some_and(|used| trim(used) != "none"))
         {
+            context.effect = true;
+        }
+        // Fuso con ciò che ha sotto, il suo colore non è quello che si vede.
+        if style.blend.is_some_and(|mode| mode != "normal") {
             context.effect = true;
         }
         context
@@ -335,11 +342,13 @@ impl<'s> Context<'s> {
     /// non si sa, `Some(None)` se è `none`.
     pub fn fill_paint(&self) -> Option<Option<(Rgb, f64)>> {
         if self.effect {
-            return None;
+            return (self.opacity == 0.0).then_some(None);
         }
-        match (self.fill?, self.fill_opacity?) {
-            (Paint::Color(rgb), alpha) => Some(Some((rgb, alpha * self.opacity))),
-            (Paint::None, _) => Some(None),
+        match (self.fill, self.fill_opacity) {
+            (Some(Paint::None), _) => Some(None),
+            (Some(Paint::Color(rgb)), Some(alpha)) => Some(Some((rgb, alpha * self.opacity))),
+            // Un colore che non si sa, ma trasparente, non dipinge niente.
+            (_, alpha) => (self.opacity == 0.0 || alpha == Some(0.0)).then_some(None),
         }
     }
 }
@@ -381,6 +390,19 @@ pub(crate) fn board_name(doc: &Document<'_>, element: &Element<'_>) -> String {
     element.value(NS_NONE, "id").unwrap_or_default().to_owned()
 }
 
+/// Vero se `element`, un elemento modificabile, è nascosto: lo dice il suo
+/// `display`, che lo `style` di un contenitore sostituisce.
+pub(crate) fn is_hidden(element: &Element<'_>) -> bool {
+    element
+        .value(NS_NONE, "style")
+        .and_then(|style| blend_style(style, true)?.hidden)
+        .unwrap_or_else(|| {
+            element
+                .value(NS_NONE, "display")
+                .is_some_and(|d| trim(d) == "none")
+        })
+}
+
 /// L'id a cui rimanda un `use`: in SVG 2 `href` vince su `xlink:href`.
 pub(crate) fn use_target(element: &Element<'_>) -> Option<String> {
     element
@@ -420,8 +442,8 @@ pub(crate) struct Tally {
     counts: Counts,
     ink: InkTotals,
     bounds: BoundsBuilder,
-    /// Il colore della prima carta; dentro `None` se non si sa.
-    paper: Option<Option<Rgb>>,
+    /// Il colore di ogni carta e dove sta.
+    colors: PaperColors,
     /// I controlli su come il disegno si legge, da chiudere alla fine: la
     /// carta può venire dopo.
     legibility: Legibility,
@@ -515,14 +537,13 @@ impl Tally {
                 return;
             }
             Role::Paper => {
-                if self.paper.is_none() {
-                    self.paper = Some(paper_color(context));
-                }
                 let at = |name: &str| len(element, name).unwrap_or(0.0);
+                let rect = [at("x"), at("y"), at("width"), at("height")];
+                self.colors.add(rect, paper_color(context));
                 self.papers.push(Paper {
                     id: element.value(NS_NONE, "id").map(str::to_owned),
                     board: element.value(NS_FUB, "board").map(str::to_owned),
-                    rect: [at("x"), at("y"), at("width"), at("height")],
+                    rect,
                     span,
                 });
                 return;
@@ -674,9 +695,7 @@ impl Tally {
         } else {
             Tally::scope_boxes(self.scopes)
         };
-        // Senza carta il disegno sta sul bianco della superficie (§12).
-        self.legibility
-            .finish(self.paper.unwrap_or(Some(WHITE)), &boxes, diagnostics);
+        self.legibility.finish(&self.colors, &boxes, diagnostics);
         let mut bounds = self.bounds;
         for (symbol, m) in &self.instances {
             include_box(&mut bounds, boxes.get(symbol).copied().flatten(), m);
@@ -756,13 +775,10 @@ fn paper_color(context: &Context<'_>) -> Option<Rgb> {
     if context.hidden {
         return Some(WHITE);
     }
-    if context.effect {
-        return None;
-    }
-    match (context.fill?, context.fill_opacity?) {
-        (Paint::Color(rgb), alpha) => Some(over(rgb, alpha * context.opacity, WHITE)),
-        (Paint::None, _) => Some(WHITE),
-    }
+    Some(match context.fill_paint()? {
+        Some((rgb, alpha)) => over(rgb, alpha, WHITE),
+        None => WHITE,
+    })
 }
 
 /// `rgb` con opacità `alpha` composto su `under`, in sRGB come fanno i
@@ -1038,7 +1054,8 @@ pub(crate) fn is_script(element: &Element<'_>) -> bool {
 
 /// Vero se `attr` di `element` è contenuto attivo (S005): un gestore `on*`,
 /// un `href` su `javascript:`, o un'animazione che porta `href` su
-/// `javascript:`, che vale l'`href` stesso.
+/// `javascript:`, che vale l'`href` stesso, con qualunque prefisso: quello di
+/// XLink lo sceglie il documento.
 pub(crate) fn is_active_attr(element: &Element<'_>, attr: &crate::xml::Attr<'_>) -> bool {
     let handler = attr.ns == NS_NONE
         && attr.local.len() > 2
@@ -1051,7 +1068,7 @@ pub(crate) fn is_active_attr(element: &Element<'_>, attr: &crate::xml::Attr<'_>)
             && matches!(element.local, "set" | "animate")
             && element
                 .value(NS_NONE, "attributeName")
-                .is_some_and(|name| matches!(trim(name), "href" | "xlink:href"))
+                .is_some_and(|name| trim(name).rsplit(':').next() == Some("href"))
     };
     match (attr.ns, attr.local) {
         (NS_NONE | NS_XLINK, "href") => is_javascript(&attr.value),

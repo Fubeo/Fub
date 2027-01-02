@@ -2,7 +2,7 @@
 // riprenderle, seguirne la rinomina, i componenti spenti, i file senza editor).
 
 import { commitBuffer, commitLeaving, Leaving } from "./document-session-held";
-import { setComponentEditors } from "../editors/core/bootstrap";
+import { readsSyntaxForms, setComponentEditors } from "../editors/core/bootstrap";
 import { uisForFile } from "../editors/core/component-surfaces";
 import { refreshComponents, type Components } from "./components";
 import { type EditorSurface, type SurfaceReference } from "../editors/core/registry";
@@ -11,10 +11,11 @@ import { looksLikeWebShortcut, webShortcut } from "../rules/web-shortcut";
 import { pdfIdWithoutFragment } from "../editors/media/pdf-ids";
 import { formatBytes, mediaKindOfId } from "../editors/media/media-types";
 import { depositFiles, relativeUrl } from "../editors/media/attachment-target";
+import { plainProperty } from "../rules/property-value";
 import { applyNoteCssClasses } from "../theme/snippets";
 import { api } from "../host/ipc";
-import { resolvedReference } from "../host/query";
-import { theseDocuments } from "../host/contract";
+import { resolvedReference, syntaxForms } from "../host/query";
+import { theseDocuments, type SyntaxForm } from "../host/contract";
 import { linkPreference } from "./note-links";
 import { state } from "./store";
 import type { ComponentRefusal, ComponentRow } from "../host/contract";
@@ -54,17 +55,19 @@ import { openExport } from "./document-controller-export";
 import { synchronize, focusedVisiblyIn, mountsWithoutText } from "./document-controller-draw";
 import { openDocument, openWikilink, openFigure } from "./document-controller-open";
 import { theme, noteReference, selectedMode, markMode, reveal, followRenameInModes } from "./document-controller-modes";
-import { heldReadOnly } from "./document-controller-save";
+import { heldReadOnly, heldWhy } from "./document-controller-save";
 import { followWidthSteps, unfollowWidthSteps } from "../ui/width-steps";
 
 /// Gli allegati depositati entrano nel documento come rimandi: come si
-/// scrivono lo decide la superficie, nella sintassi del suo formato.
-export function insertAttachmentLinks(r: Pane, doc: string, links: readonly string[]): void {
-  if (r.shown?.k !== "doc" || r.shown.doc !== doc || !r.surface?.insertReferences || heldReadOnly(doc)) return;
+/// scrivono lo decide la superficie, nella sintassi del suo formato. Torna
+/// falso se la nota non è più qui o non si può modificare.
+export function insertAttachmentLinks(r: Pane, doc: string, links: readonly string[]): boolean {
+  if (r.shown?.k !== "doc" || r.shown.doc !== doc || !r.surface?.insertReferences || heldReadOnly(doc)) return false;
   const references = links.map((link): SurfaceReference => ({ kind: "attachment", link }));
   if (!r.surface.insertReferences(references)) {
     throw new Error(t("errors.document.no_editor"));
   }
+  return true;
 }
 
 /// Trascinare, rilasciare e incollare file o note: soltanto su una superficie
@@ -74,9 +77,8 @@ export function mountDocumentAttachments(r: Pane, doc: string): void {
   if (!surface?.insertReferences) return;
   const life = openLifetime();
   r.disposeAttachments = () => life.close();
-  const insert = (links: readonly string[]) => {
-    if (!life.closed) insertAttachmentLinks(r, doc, links);
-  };
+  const insert = (links: readonly string[]): boolean =>
+    (life.closed ? false : insertAttachmentLinks(r, doc, links));
   const fail = (error: unknown) => {
     if (!life.closed) notify(t("document.attachment_failed", { reason: errorText(error) }), "guasto");
   };
@@ -85,14 +87,38 @@ export function mountDocumentAttachments(r: Pane, doc: string): void {
   const linkFailed = (error: unknown) => {
     if (!life.closed) notify(t("document.link_drop_failed", { reason: errorText(error) }), "guasto");
   };
+  const takes = (): boolean => !life.closed && r.surface === surface && !heldReadOnly(doc);
   const accept = (files: readonly File[]) => {
-    if (life.closed || r.surface !== surface || heldReadOnly(doc)) {
-      fail(new Error("The document is read-only or no longer open"));
+    if (!takes()) {
+      fail(new Error(heldWhy(doc) ?? t("document.attachment_note_closed")));
       return;
     }
     void attachmentDeposit(doc).then((target) => {
-      if (!life.closed && r.surface === surface && !heldReadOnly(doc)) {
-        return depositFiles(files, target, insert);
+      if (takes()) {
+        return depositFiles(files, target, insert, takes).then((outcome) => {
+          // Gli avvisi del deposito valgono anche se la nota si è chiusa nel
+          // frattempo: i file entrati restano nel vault e chi trascina deve
+          // sapere quali sono falliti o rimasti senza collegamento.
+          if (outcome.refused.length === 1) {
+            const { name, error } = outcome.refused[0]!;
+            const reason = errorText(error);
+            const trimmed = name.trim();
+            const detail = trimmed && !reason.includes(trimmed)
+              ? (reason ? `${trimmed}: ${reason}` : trimmed)
+              : reason;
+            notify(t("document.attachment_failed", { reason: detail }), "guasto");
+          } else if (outcome.refused.length > 1) {
+            notify(t("document.attachments_refused", {
+              names: outcome.refused.map((each) => each.name).join(", "),
+            }), "guasto");
+          }
+          if (outcome.unlinked.length > 0) {
+            notify(t("document.attachments_unlinked", { names: outcome.unlinked.join(", ") }), "guasto");
+          }
+          if (outcome.skipped.length > 0) {
+            notify(t("document.attachments_skipped", { names: outcome.skipped.join(", ") }), "guasto");
+          }
+        });
       }
     }).catch(fail);
   };
@@ -147,7 +173,7 @@ export function mountDocumentAttachments(r: Pane, doc: string): void {
     // non si legge entra come gli altri file, allegato.
     const { clientX: x, clientY: y } = event;
     const at = Number.isFinite(x) && Number.isFinite(y) ? { x, y } : undefined;
-    void Promise.all(shortcuts.map(async (file) => ({ file, link: webShortcut(file.name, await file.text()) }))).then((read) => {
+    void Promise.all(shortcuts.map(async (file) => ({ file, link: webShortcut(file.name, await file.text().catch(() => "")) }))).then((read) => {
       if (life.closed || r.surface !== surface) return;
       const links = read.flatMap(({ link }): SurfaceReference[] => (link ? [{ kind: "web", ...link }] : []));
       if (links.length) surface.insertReferences?.(links, at);
@@ -173,8 +199,8 @@ export function refreshNoteClasses(r: Pane, doc: string): void {
     if (r.noteClassGeneration !== generation || r.shown?.k !== "doc" || r.shown.doc !== doc) return;
     if (result.kind !== "documents") throw new Error(`expected document properties, got ${result.kind}`);
     const properties = result.value.items[0]?.properties;
-    const classes = properties?.find((item) => item.key === "cssclasses")?.value
-      ?? properties?.find((item) => item.key === "cssclass")?.value;
+    const classes = plainProperty(properties?.find((item) => item.key === "cssclasses")?.value)
+      ?? plainProperty(properties?.find((item) => item.key === "cssclass")?.value);
     applyNoteCssClasses(r.root, classes);
   }).catch((error: unknown) => {
     if (r.noteClassGeneration === generation) notify(t("document.properties_unavailable", { reason: errorText(error) }), "guasto");
@@ -274,6 +300,30 @@ function editorDoc(r: Pane): string | null {
   return r.shown?.k === "doc" && r.surface && r.surface.family !== FILE_ONLY_FAMILY ? r.shown.doc : null;
 }
 
+/// Le forme sintattiche di una nota vengono dai componenti accesi: le
+/// superfici rimaste montate le rileggono, con lo stesso testo, cursore e
+/// annullo. Una lettura fallita lascia quelle di prima.
+async function rereadForms(): Promise<void> {
+  const vault = openVaultRoot();
+  const asked = new Map<string, Promise<SyntaxForm[] | null>>();
+  await Promise.all([...panes.values()].map(async (r) => {
+    const { shown, surface } = r;
+    if (shown?.k !== "doc" || !surface?.setSyntaxForms || !(shown.override || readsSyntaxForms(shown.doc))) return;
+    const doc = shown.doc;
+    let reading = asked.get(doc);
+    if (!reading) {
+      reading = syntaxForms(doc).catch((error: unknown) => {
+        console.error(error);
+        return null;
+      });
+      asked.set(doc, reading);
+    }
+    const forms = await reading;
+    if (!forms || r.surface !== surface || r.shown !== shown || shown.doc !== doc || openVaultRoot() !== vault) return;
+    surface.setSyntaxForms(forms);
+  }));
+}
+
 /// Ciò che è acceso è cambiato. Un riquadro «solo come file» il cui
 /// componente è tornato si rimonta nel suo editor; un editor il cui
 /// componente si è spento prima salva ciò che la sessione ha in sospeso, poi
@@ -323,6 +373,7 @@ export async function componentsChanged(next: Components): Promise<void> {
   }
   // Tenuti restano soltanto i pezzi degli editor che non hanno salvato.
   heldEditors.clear();
+  await rereadForms();
   for (const r of panes.values()) {
     const doc = editorDoc(r);
     if (doc !== null) for (const ui of offFor(doc, next)) heldEditors.add(ui);
@@ -545,7 +596,7 @@ function registrationOf(surface: EditorSurface): DocumentSurface {
     // Il testo che la superficie tiene ancora (una scheda prima della pausa):
     // la sessione lo mette in bozza e lo fa registrare prima di leggere il buffer.
     pendingText: buffer?.pendingText ? () => buffer.pendingText?.() ?? null : undefined,
-    commitPending: buffer?.commitPending ? () => commitBuffer(buffer) : undefined,
+    commitPending: buffer?.commitPending ? (keepOpen) => commitBuffer(buffer, keepOpen) : undefined,
     watchPending: buffer?.watchPending ? (listener) => buffer.watchPending!(listener) : undefined,
     inFlight: buffer?.inFlight,
   };

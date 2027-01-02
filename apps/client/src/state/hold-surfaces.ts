@@ -8,7 +8,7 @@ import { t } from "../i18n/strings";
 import { freezeDocumentSurfaces, showHeldDocuments } from "./document-controller";
 import { documentSessions } from "./document-session";
 import { Closing, HELD_WAIT_MS, type HeldRefusal } from "./document-session-held";
-import { commitFields, fieldsHold, focusedField } from "./open-fields";
+import { commitFields, fieldsHold, focusedField, type WrittenText } from "./open-fields";
 
 /// Quanto si aspetta in tutto che superfici e campi registrino. Con i 15 secondi
 /// delle finestre di documento che non rispondono sta sotto l'attesa dell'host
@@ -61,37 +61,45 @@ export function giveBackFocus(): void {
 /// ne vada, perché perdendolo alcuni chiudono il campo e ne buttano il testo.
 ///
 /// `closing` è il giro di chi chiama: tiene ciò che si lascia indietro, e va
-/// dato anche al salvataggio che segue.
-export async function recordEverything(closing: Closing): Promise<readonly HeldRefusal[]> {
+/// dato anche al salvataggio che segue. Con `alive` falso dopo un'attesa si
+/// ferma lì, senza toccare campi né fuoco: la finestra è di chi viene dopo.
+export async function recordEverything(closing: Closing, alive: () => boolean = () => true): Promise<readonly HeldRefusal[]> {
   const until = Date.now() + RECORD_WAIT_MS;
   const remaining = (): number => Math.max(0, Math.min(HELD_WAIT_MS, until - Date.now()));
-  const written = new Set<string>();
+  const written = new Set<WrittenText>();
   // Ogni chiusura parte dal fuoco di adesso, non da quello di una di prima.
   left = null;
-  do {
+  for (;;) {
     const refused = await documentSessions.recordHeld(undefined, remaining(), closing);
+    if (!alive()) return refused;
     if (refused.length === 0) refused.push(...await commitFields(remaining(), written, closing));
+    if (!alive()) return refused;
     if (refused.length > 0) {
       giveBackFocus();
       return refused;
     }
+    await leaveField();
+    if (!alive()) return [];
+    // Prima si guarda se resta qualcosa: finito proprio allo scadere del tempo,
+    // è finito, e non c'è nessuno che non ha risposto.
+    if (!documentSessions.holdsText(closing) && !documentSessions.writesInFlight(closing) && !fieldsHold(closing)) return [];
     if (Date.now() >= until) {
       giveBackFocus();
       return [{ doc: "Fub", reason: t("document.held_no_answer") }];
     }
-    await leaveField();
-  } while (documentSessions.holdsText(closing) || documentSessions.writesInFlight(closing) || fieldsHold(closing));
-  return [];
+  }
 }
 
 /// Registra tutto e poi ferma le superfici. Una lista non vuota: niente è stato
-/// fermato, e chi chiama non deve proseguire.
+/// fermato, e chi chiama non deve proseguire. Con `alive` falso dopo l'attesa
+/// non porta avanti documenti né ferma le superfici.
 ///
 /// Fra l'ultima registrazione e il fermo non passa nessun tasto: quando le
 /// registrazioni rispondono si ricontrolla, e il fermo sta nello stesso passo
 /// sincrono del controllo. Un tasto arriva solo fra un compito e l'altro.
-export async function holdDocumentSurfaces(closing: Closing): Promise<readonly HeldRefusal[]> {
-  const refused = await recordEverything(closing);
+export async function holdDocumentSurfaces(closing: Closing, alive?: () => boolean): Promise<readonly HeldRefusal[]> {
+  const refused = await recordEverything(closing, alive);
+  if (alive && !alive()) return refused;
   if (refused.length > 0) {
     // Un foglio da parte che tiene la formula rifiutata torna davanti: lì la si
     // corregge o la si lascia.

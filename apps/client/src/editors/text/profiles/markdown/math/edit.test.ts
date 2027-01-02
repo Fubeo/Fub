@@ -172,6 +172,13 @@ describe("i comandi scritti per nome", () => {
   });
 });
 
+describe("due graffe vuote", () => {
+  it("dopo un a capo di riga `\\\\` se ne vanno insieme, dopo una barra sola no", () => {
+    expect(dropPair(s("a \\\\{|}"))).toEqual(s("a \\\\|"));
+    expect(dropPair(s("a \\{|}"))).toBeNull();
+  });
+});
+
 describe("l'incolla", () => {
   it("toglie i delimitatori di una formula", () => {
     expect(result(s("|"), insertText(s("|"), "\\(x^2\\)"))).toBe("x^2|");
@@ -182,6 +189,11 @@ describe("l'incolla", () => {
     expect(insertText(s("|"), "\\frac{a").kind).toBe("none");
     expect(insertText(s("|"), "a $ b").kind).toBe("none");
     expect(insertText(s("|"), "`a`").kind).toBe("none");
+  });
+
+  it("dopo due barre un segno è scoperto, dopo tre no", () => {
+    for (const text of ["a \\\\$ b", "a \\\\% b", "a \\\\\\"]) expect(insertText(s("|"), text).kind, text).toBe("none");
+    for (const text of ["a \\$ b", "a \\\\\\$ b", "a \\\\\\% b", "a & b \\\\"]) expect(result(s("|"), insertText(s("|"), text)), text).toBe(`${text}|`);
   });
 });
 
@@ -245,6 +257,35 @@ describe("la scrittura veloce", () => {
       expect(write(typed).shown, typed).toBe(expected);
       expect(undone(typed), typed).toBe(`${typed}|`);
     }
+  });
+
+  it("la frazione prende il pezzo intero, mai il suo solo esponente", () => {
+    const over = (tex: string) => {
+      const out = quickWrite({ tex: `${tex}/`, caret: tex.length + 1 }, "/", FULL);
+      return out ? show(out.state) : null;
+    };
+    const table: readonly (readonly [string, string | null])[] = [
+      ["(a+b)^2", "\\frac{(a+b)^2}{|}"],
+      ["(a+b)^{2}", "\\frac{(a+b)^{2}}{|}"],
+      ["\\alpha^2", "\\frac{\\alpha^2}{|}"],
+      ["\\alpha_{i}", "\\frac{\\alpha_{i}}{|}"],
+      ["\\mathbf{x}_1", "\\frac{\\mathbf{x}_1}{|}"],
+      ["f(x)", "\\frac{f(x)}{|}"],
+      ["1+f(x)", "1+\\frac{f(x)}{|}"],
+      ["\\sin(x)", "\\frac{\\sin(x)}{|}"],
+      ["\\sin^2(x)", "\\frac{\\sin^2(x)}{|}"],
+      ["a\\cdot (b+c)", "a\\cdot \\frac{b+c}{|}"],
+      ["a\\cdot b", "a\\cdot \\frac{b}{|}"],
+      ["x^2y", "x^2\\frac{y}{|}"],
+      ["1\\\\a", "1\\\\\\frac{a}{|}"],
+      ["1\\\\\\alpha", "1\\\\\\frac{\\alpha}{|}"],
+      ["\\left(a+b\\right)", null],
+      ["\\left", null],
+      ["\\begin{matrix}a\\end{matrix}", null],
+      ["x^(a)", null],
+      ["x^\\alpha", null],
+    ];
+    for (const [tex, expected] of table) expect(over(tex), tex).toBe(expected);
   });
 
   it("Backspace annulla soltanto subito dopo, col cursore dov'era", () => {

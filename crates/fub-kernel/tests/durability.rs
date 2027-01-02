@@ -202,38 +202,33 @@ fn a_a_file_that_not_c_and_not_is_asks_nothing() {
     assert_eq!(std::fs::read(&notes).unwrap(), b"prima");
 }
 
-/// E nemmeno a un **collegamento** si chiede il conteggio: la risposta non
-/// cambierebbe la decisione, e su Windows costerebbe un'apertura che seguirebbe
-/// il collegamento invece di guardarlo.
+/// Di un **collegamento** si contano i nomi del file vero, mai i suoi: è il file
+/// vero che si sostituisce, e il collegamento resta.
 ///
 /// Sta sotto `#[cfg(unix)]` perché per fare un symlink serve un filesystem che
-/// li faccia, ma **il ramo che presidia non è di unix**: è la trappola misurata
-/// dalla verifica del rosso. Togliere questa riga *da sola* non rende rosso
-/// niente; toglierla **insieme** al corto-circuito di `how_to_write` — cioè la
-/// semplificazione «ovvia», un ramo solo che chiede sempre il conteggio — fa sì
-/// che su unix `nlink` di un symlink valga `1`, quindi `Uno`, quindi
-/// `Sostituendo`: **il collegamento verrebbe rimpiazzato**, che è precisamente
-/// ciò che la 0065 esiste per non fare. Chi tocca queste due righe insieme deve
-/// trovare un rosso, e questo è il rosso.
+/// li faccia, ma **il ramo che presidia non è di unix**. Contare i nomi del
+/// collegamento darebbe `1` su unix, quindi `One`, quindi `Replacing`: **il
+/// collegamento verrebbe rimpiazzato**, che è precisamente ciò che la 0065
+/// esiste per non fare.
 #[cfg(unix)]
 #[test]
-fn on_a_link_the_count_not_is_asks() {
+fn on_a_link_the_names_are_those_of_the_real_file() {
     let (_tmp, root) = bench();
     let real = root.join("altrove/Vera.md");
     FsStorage.write(&real, b"prima").unwrap();
     let linked = root.join("Collegata.md");
     std::os::unix::fs::symlink(&real, &linked).unwrap();
-    let asked = std::cell::Cell::new(false);
+    let asked = std::cell::RefCell::new(Vec::new());
 
     let (how, _) = FsStorage
-        .write_with(&linked, b"seconda", true, what_c_and, |_, _| {
-            asked.set(true);
+        .write_with(&linked, b"seconda", true, what_c_and, |path, _| {
+            asked.borrow_mut().push(path.to_owned());
             FileNames::One
         })
         .unwrap();
 
-    assert_eq!(how, WriteMode::InPlace);
-    assert!(!asked.get(), "a un collegamento non si contano i nomi");
+    assert_eq!(how, WriteMode::Replacing);
+    assert_eq!(*asked.borrow(), [real.canonicalize_utf8().unwrap()]);
     assert!(
         std::fs::symlink_metadata(&linked)
             .unwrap()
@@ -293,6 +288,59 @@ fn a_link_receives_the_byte_instead_of_be_replaced() {
         b"seconda",
         "e i byte sono arrivati al file vero"
     );
+}
+
+/// Dietro un collegamento il file vero si **sostituisce**, come ogni altro: un
+/// disco pieno o un crash a metà lasciano il contenuto di prima, non un file
+/// vuoto. Un collegamento a un file che non c'è ancora lo crea.
+#[cfg(unix)]
+#[test]
+fn behind_a_link_the_real_file_is_replaced_whole() {
+    use std::os::unix::fs::{symlink, MetadataExt};
+
+    let (_tmp, root) = bench();
+    let real = root.join("altrove/settings.json");
+    FsStorage.write(&real, b"prima").unwrap();
+    let inode = std::fs::metadata(&real).unwrap().ino();
+    let linked = root.join("settings.json");
+    symlink(&real, &linked).unwrap();
+
+    FsStorage.write(&linked, b"seconda").unwrap();
+    assert_ne!(std::fs::metadata(&real).unwrap().ino(), inode);
+    assert_eq!(std::fs::read(&linked).unwrap(), b"seconda");
+
+    let missing = root.join("altrove/nuovo.json");
+    let dangling = root.join("nuovo.json");
+    symlink(&missing, &dangling).unwrap();
+    FsStorage.write(&dangling, b"nato").unwrap();
+    assert_eq!(std::fs::read(&missing).unwrap(), b"nato");
+    assert!(std::fs::symlink_metadata(&dangling).unwrap().is_symlink());
+}
+
+/// La cartella del file vero può essere chiusa e il file no: lì si scrive sul
+/// posto, come prima.
+#[cfg(unix)]
+#[test]
+fn behind_a_link_a_closed_folder_still_takes_the_bytes() {
+    use std::os::unix::fs::{symlink, PermissionsExt};
+
+    let (_tmp, root) = bench();
+    let folder = root.join("altrove");
+    let real = folder.join("settings.json");
+    FsStorage.write(&real, b"prima, piu' lunga").unwrap();
+    let linked = root.join("settings.json");
+    symlink(&real, &linked).unwrap();
+    let mode = |mode| std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(mode));
+    mode(0o555).unwrap();
+    // Root scrive anche dove i permessi dicono di no: lì il caso non esiste.
+    let closed = std::fs::write(folder.join("prova"), b"").is_err();
+    let written =
+        FsStorage.write_with(&linked, b"seconda", true, what_c_and, |_, _| FileNames::One);
+    mode(0o755).unwrap();
+    if closed {
+        assert_eq!(written.unwrap().0, WriteMode::InPlace);
+        assert_eq!(std::fs::read(&real).unwrap(), b"seconda");
+    }
 }
 
 /// Un file con due nomi resta **un** file: una rename ne staccherebbe uno solo,

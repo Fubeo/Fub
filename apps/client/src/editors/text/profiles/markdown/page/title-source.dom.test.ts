@@ -10,13 +10,14 @@ import { EditorView } from "@codemirror/view";
 import { markdownGrammar } from "../grammar";
 import { livePreview } from "../livepreview";
 import { liveReveal } from "../../../live-reveal";
-import { propertiesDisplay } from "../../../properties-display";
+import { propertiesDisplay, type PropertiesDisplay } from "../../../properties-display";
 import { propertyBlock } from "../properties";
 import { blocksMode, type BlocksOptions } from "../blocks/index";
 import { pageData } from "../blocks/page";
 import { mountReadingHeader, pageData as pageDataOf, renderPageHeader, type PageHost } from "./header";
 import { openLifetime } from "../../../../../ui/lifetime";
-import { propertyTitle } from "./title-source";
+import { commitFields, fieldsHold } from "../../../../../state/open-fields";
+import { propertyTitle, sourceTitle } from "./title-source";
 import { markFreshTitle, takeFreshTitle } from "../../../../../state/fresh-title";
 import "../../../../../i18n/strings";
 import { parsedView } from "../test-support";
@@ -30,13 +31,14 @@ afterEach(() => {
   takeFreshTitle("Nota.md");
 });
 
-function mount(doc: string, options: BlocksOptions = {}): EditorView {
+function mount(doc: string, options: BlocksOptions = {}, display: PropertiesDisplay = "source"): EditorView {
   const view = new EditorView({
     parent: document.body,
     state: EditorState.create({
       doc,
       extensions: [
         history(),
+        propertiesDisplay.of(display),
         markdown({ base: markdownGrammar }),
         livePreview({ openWikilink() {}, searchTag() {} }),
         Prec.highest(liveReveal.of("mai")),
@@ -150,6 +152,110 @@ describe("il titolo da `title:` (UX-413)", () => {
     expect(writeTitle).toHaveBeenCalledWith("Mio", data.titleStamp);
     expect(field.value).toBe("Uno");
     expect(notify).toHaveBeenCalledWith(expect.stringContaining("cambiato"), "guasto");
+  });
+
+  it("un `title:` con commento non si riscrive dal titolo: il testo resta, il titolo torna e avvisa una volta", () => {
+    const doc = "---\ntitle: Uno # mio\n---\nTesto";
+    const notify = vi.fn();
+    const view = mount(doc, { notify });
+    const field = title(view);
+    expect(field.value).toBe("Uno");
+    field.focus();
+    field.value = "Mio";
+    key(field, "Enter");
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(notify).toHaveBeenCalledWith(
+      "Il titolo non si può riscrivere da qui: correggilo nella voce title delle proprietà.",
+      "guasto",
+    );
+    expect(title(view).value).toBe("Uno");
+  });
+
+  it("rifiutato da Invio, le proprietà restano aperte sulla voce da correggere", () => {
+    const view = mount("---\ntitle: Uno # mio\n---\nTesto", { notify: vi.fn() }, "visible");
+    const field = title(view);
+    field.focus();
+    field.value = "Mio";
+    key(field, "Enter");
+    expect(view.state.doc.lineAt(view.state.selection.main.head).text).toBe("title: Uno # mio");
+  });
+
+  it("rifiutato mentre si chiude, il testo battuto passa al campo ridisegnato", async () => {
+    const view = mount("---\ntitle: Uno # mio\n---\nTesto", { notify: vi.fn() }, "visible");
+    const field = title(view);
+    field.focus();
+    field.value = "Mio";
+    expect(await commitFields()).toHaveLength(1);
+    expect(title(view).value).toBe("Mio");
+    expect(fieldsHold()).toBe(true);
+  });
+
+  it("un rifiuto senza ridisegno della testata rimette il titolo di prima e avvisa una volta", () => {
+    const notify = vi.fn();
+    const writeTitle = vi.fn(() => "refused" as const);
+    const state = EditorState.create({ doc: "---\ntitle: Uno\n---\nTesto" });
+    const data = pageDataOf(state, { page: () => "Nota" }, "visible");
+    const life = openLifetime();
+    try {
+      const root = renderPageHeader(data, { ...readingHost(), writing: true, writeTitle, notify }, life);
+      document.body.append(root);
+      const field = root.querySelector<HTMLTextAreaElement>("textarea.cm-fub-page-title")!;
+      field.value = "Mio";
+      key(field, "Enter");
+      expect(writeTitle).toHaveBeenCalledWith("Mio", data.titleStamp);
+      expect(field.value).toBe("Uno");
+      expect(notify).toHaveBeenCalledTimes(1);
+      expect(notify).toHaveBeenCalledWith(
+        "Il titolo non si può riscrivere da qui: correggilo nella voce title delle proprietà.",
+        "guasto",
+      );
+    } finally {
+      life.close();
+    }
+  });
+
+  it("con `keep` il rifiuto torna la frase nuova senza avvisare; un conflitto a testata ridisegnata avvisa comunque", async () => {
+    const state = EditorState.create({ doc: "---\ntitle: Uno\n---\nTesto" });
+    const data = pageDataOf(state, { page: () => "Nota" }, "visible");
+    const notifyKeep = vi.fn();
+    const lifeKeep = openLifetime();
+    try {
+      const root = renderPageHeader(data, { ...readingHost(), writing: true, writeTitle: () => "refused", notify: notifyKeep }, lifeKeep);
+      document.body.append(root);
+      const field = root.querySelector<HTMLTextAreaElement>("textarea.cm-fub-page-title")!;
+      field.value = "Mio";
+      expect(await commitFields()).toEqual([{
+        doc: "Nota",
+        reason: expect.stringContaining("correggilo nella voce title delle proprietà"),
+      }]);
+      expect(notifyKeep).not.toHaveBeenCalled();
+      expect(field.value).toBe("Mio");
+    } finally {
+      lifeKeep.close();
+    }
+
+    const notifyConflict = vi.fn();
+    const lifeConflict = openLifetime();
+    try {
+      const root = renderPageHeader(data, {
+        ...readingHost(),
+        writing: true,
+        writeTitle: () => {
+          lifeConflict.close();
+          return "conflict";
+        },
+        notify: notifyConflict,
+      }, lifeConflict);
+      document.body.append(root);
+      const field = root.querySelector<HTMLTextAreaElement>("textarea.cm-fub-page-title")!;
+      field.value = "Mio";
+      key(field, "Enter");
+      expect(notifyConflict).toHaveBeenCalledTimes(1);
+      expect(notifyConflict).toHaveBeenCalledWith(expect.stringContaining("cambiato"), "guasto");
+    } finally {
+      lifeConflict.close();
+    }
   });
 
   it("senza `title:` (o vuoto, o un numero) il titolo è il nome del file, e cambiarlo rinomina", async () => {
@@ -270,5 +376,45 @@ describe("la nota appena nata si nomina dal titolo (UX-412)", () => {
     key(field, "Tab");
     expect(view.hasFocus, "dopo l'ultima voce della testata viene il testo").toBe(true);
     expect(rename).not.toHaveBeenCalled();
+  });
+});
+
+describe("un nome di file con spazi ai bordi", () => {
+  it("uscire senza scrivere o togliere solo gli spazi ai bordi non rinomina; un nome diverso sì", async () => {
+    const rename = vi.fn(async () => null);
+    const view = mount("Testo", { page: () => " Appunti ", rename });
+    const field = title(view);
+    expect(field.value).toBe(" Appunti ");
+    expect(fieldsHold()).toBe(false);
+    field.focus();
+    expect(document.activeElement).toBe(field);
+    field.blur();
+    await settle();
+    expect(rename).not.toHaveBeenCalled();
+    expect(field.value).toBe(" Appunti ");
+    field.focus();
+    field.value = "Appunti";
+    expect(fieldsHold()).toBe(false);
+    key(field, "Enter");
+    await settle();
+    expect(rename).not.toHaveBeenCalled();
+    expect(field.value).toBe(" Appunti ");
+    field.focus();
+    field.value = "Altro";
+    expect(fieldsHold()).toBe(true);
+    key(field, "Enter");
+    await settle();
+    expect(rename).toHaveBeenCalledTimes(1);
+    expect(rename).toHaveBeenCalledWith("Altro");
+  });
+});
+
+describe("il titolo di un testo senza editor", () => {
+  it("lo legge come la testata: BOM, spazi in coda, virgolette, e niente da un divisore", () => {
+    expect(sourceTitle("\ufeff---\ntitle: Uno\n---\n")).toBe("Uno");
+    expect(sourceTitle("---  \ntitle: \"D'\\\"a\\\"\"\n...\nCorpo")).toBe("D'\"a\"");
+    expect(sourceTitle("---\ntitle: 2026\n---\n")).toBeNull();
+    expect(sourceTitle("---\nsolo testo\n\n---\n")).toBeNull();
+    expect(sourceTitle("---\ntitle: Uno\n---\n", true)).toBeNull();
   });
 });

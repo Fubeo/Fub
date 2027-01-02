@@ -13,6 +13,67 @@ pub(super) fn eval(
         return Err(EvalError::Parse("annidamento eccessivo".to_string()));
     }
     budget.step()?;
+    let value = eval_node(ast, ctx, budget, depth)?;
+    // Un numero che non sta in un f64 (`1e309`, `1e308 * 10`, `number("inf")`)
+    // non si scrive in JSON: la cella dice l'errore, invece di far rifiutare a
+    // chi la mostra tutta la vista. Ogni valore di una formula passa di qui.
+    if matches!(value, BaseValue::Number(n) if !n.is_finite()) {
+        return Err(EvalError::Value("numero fuori misura".to_string()));
+    }
+    if matches!(
+        ast,
+        FormulaAst::Binary(..) | FormulaAst::Call(..) | FormulaAst::Field(..) | FormulaAst::List(_)
+    ) {
+        budget.built(&value)?;
+    }
+    Ok(value)
+}
+
+/// I valori raccolti finché la lista (o la chiamata) non è completa: hanno un
+/// tetto insieme, e si vede prima di raccoglierne altri.
+struct Gathered {
+    values: Vec<BaseValue>,
+    left: usize,
+    /// A che livello stanno i valori nel risultato.
+    depth: usize,
+}
+
+impl Gathered {
+    /// Gli elementi di una lista: insieme sono un valore solo.
+    fn list() -> Self {
+        Self {
+            values: Vec::new(),
+            left: MAX_VALUE_BYTES,
+            depth: 1,
+        }
+    }
+
+    /// Gli argomenti di una funzione che ne prende al massimo `max`: ognuno può
+    /// essere grande quanto un valore, e il risultato si misura da sé. Una
+    /// funzione senza un massimo vero ha il posto di tre.
+    fn arguments(max: usize) -> Self {
+        Self {
+            values: Vec::new(),
+            left: MAX_VALUE_BYTES * max.clamp(1, 3),
+            depth: 0,
+        }
+    }
+
+    fn push(&mut self, value: BaseValue) -> Result<(), EvalError> {
+        value
+            .weigh(&mut self.left, self.depth)
+            .ok_or(EvalError::Budget)?;
+        self.values.push(value);
+        Ok(())
+    }
+}
+
+fn eval_node(
+    ast: &FormulaAst,
+    ctx: &RowContext,
+    budget: &mut EvalBudget,
+    depth: usize,
+) -> Result<BaseValue, EvalError> {
     match ast {
         FormulaAst::Number(n) => Ok(BaseValue::Number(*n)),
         FormulaAst::Text(s) => Ok(BaseValue::Text(s.clone())),
@@ -28,18 +89,30 @@ pub(super) fn eval(
             match op {
                 BinaryOp::And => {
                     let l = eval(left, ctx, budget, depth + 1)?;
+                    if let BaseValue::Error(code) = l {
+                        return Ok(BaseValue::Error(code));
+                    }
                     if !truthy(&l) {
                         return Ok(BaseValue::Bool(false));
                     }
                     let r = eval(right, ctx, budget, depth + 1)?;
+                    if let BaseValue::Error(code) = r {
+                        return Ok(BaseValue::Error(code));
+                    }
                     Ok(BaseValue::Bool(truthy(&r)))
                 }
                 BinaryOp::Or => {
                     let l = eval(left, ctx, budget, depth + 1)?;
+                    if let BaseValue::Error(code) = l {
+                        return Ok(BaseValue::Error(code));
+                    }
                     if truthy(&l) {
                         return Ok(BaseValue::Bool(true));
                     }
                     let r = eval(right, ctx, budget, depth + 1)?;
+                    if let BaseValue::Error(code) = r {
+                        return Ok(BaseValue::Error(code));
+                    }
                     Ok(BaseValue::Bool(truthy(&r)))
                 }
                 _ => {
@@ -55,11 +128,11 @@ pub(super) fn eval(
             eval_field(&value, field)
         }
         FormulaAst::List(items) => {
-            let mut out = Vec::with_capacity(items.len());
+            let mut out = Gathered::list();
             for item in items {
-                out.push(eval(item, ctx, budget, depth + 1)?);
+                out.push(eval(item, ctx, budget, depth + 1)?)?;
             }
-            Ok(BaseValue::List(out))
+            Ok(BaseValue::List(out.values))
         }
     }
 }
@@ -88,6 +161,9 @@ pub(super) fn truthy(value: &BaseValue) -> bool {
 }
 
 fn eval_unary(op: UnaryOp, value: BaseValue) -> Result<BaseValue, EvalError> {
+    if let BaseValue::Error(code) = value {
+        return Ok(BaseValue::Error(code));
+    }
     match op {
         UnaryOp::Plus => match value {
             BaseValue::Number(n) => Ok(BaseValue::Number(n)),
@@ -131,12 +207,14 @@ fn add_values(left: BaseValue, right: BaseValue) -> Result<BaseValue, EvalError>
         (BaseValue::Text(a), b) => concat_text(&a, &b.display()),
         (a, BaseValue::Text(b)) => concat_text(&a.display(), &b),
         (BaseValue::Date(ms), BaseValue::Duration(d))
-        | (BaseValue::Duration(d), BaseValue::Date(ms)) => {
-            Ok(BaseValue::Date(ms.saturating_add(d)))
-        }
-        (BaseValue::Duration(a), BaseValue::Duration(b)) => {
-            Ok(BaseValue::Duration(a.saturating_add(b)))
-        }
+        | (BaseValue::Duration(d), BaseValue::Date(ms)) => ms
+            .checked_add(d)
+            .map(BaseValue::Date)
+            .ok_or_else(|| EvalError::Value("data fuori misura".to_string())),
+        (BaseValue::Duration(a), BaseValue::Duration(b)) => a
+            .checked_add(b)
+            .map(BaseValue::Duration)
+            .ok_or_else(|| EvalError::Value("durata fuori misura".to_string())),
         (BaseValue::List(mut a), BaseValue::List(b)) => {
             if a.len().saturating_add(b.len()) > MAX_TEXT_LIST_ITEMS {
                 return Err(EvalError::Value("lista oltre il limite".to_string()));
@@ -167,11 +245,18 @@ fn concat_text(left: &str, right: &str) -> Result<BaseValue, EvalError> {
 fn sub_values(left: BaseValue, right: BaseValue) -> Result<BaseValue, EvalError> {
     match (left, right) {
         (BaseValue::Number(a), BaseValue::Number(b)) => Ok(BaseValue::Number(a - b)),
-        (BaseValue::Date(a), BaseValue::Date(b)) => Ok(BaseValue::Duration(a.saturating_sub(b))),
-        (BaseValue::Date(ms), BaseValue::Duration(d)) => Ok(BaseValue::Date(ms.saturating_sub(d))),
-        (BaseValue::Duration(a), BaseValue::Duration(b)) => {
-            Ok(BaseValue::Duration(a.saturating_sub(b)))
-        }
+        (BaseValue::Date(a), BaseValue::Date(b)) => a
+            .checked_sub(b)
+            .map(BaseValue::Duration)
+            .ok_or_else(|| EvalError::Value("durata fuori misura".to_string())),
+        (BaseValue::Date(ms), BaseValue::Duration(d)) => ms
+            .checked_sub(d)
+            .map(BaseValue::Date)
+            .ok_or_else(|| EvalError::Value("data fuori misura".to_string())),
+        (BaseValue::Duration(a), BaseValue::Duration(b)) => a
+            .checked_sub(b)
+            .map(BaseValue::Duration)
+            .ok_or_else(|| EvalError::Value("durata fuori misura".to_string())),
         (a, b) => Err(EvalError::Value(format!(
             "- fra {} e {}",
             a.type_name(),
@@ -280,6 +365,7 @@ fn eval_field(value: &BaseValue, field: &str) -> Result<BaseValue, EvalError> {
         BaseValue::List(items) => eval_list_method(items, field, &[]),
         BaseValue::Date(ms) => eval_date_field(*ms, field),
         BaseValue::Duration(ms) => eval_duration_field(*ms, field),
+        BaseValue::Error(code) => Ok(BaseValue::Error(*code)),
         other => Err(EvalError::Value(format!(
             "campo .{field} su {}",
             other.type_name()
@@ -379,10 +465,11 @@ fn eval_call(
         return eval_if(args, (min, max), ctx, budget, depth);
     }
     // Valuta gli argomenti una volta sola, in ordine.
-    let mut values = Vec::with_capacity(args.len());
+    let mut values = Gathered::arguments(max);
     for arg in args {
-        values.push(eval(arg, ctx, budget, depth + 1)?);
+        values.push(eval(arg, ctx, budget, depth + 1)?)?;
     }
+    let values = values.values;
     if values.len() < min || values.len() > max {
         return Err(EvalError::Value(format!(
             "`{name}` vuole {min}..{max} argomenti"
@@ -475,7 +562,7 @@ fn eval_lambda(
         BaseValue::Empty
     };
     let mut local = ctx.clone();
-    let mut out = Vec::new();
+    let mut out = Gathered::list();
     for (index, item) in items.into_iter().enumerate() {
         budget.step()?;
         local.props.insert("value".into(), item.clone());
@@ -492,15 +579,15 @@ fn eval_lambda(
         match kind {
             Lambda::Filter => {
                 if truthy(&result) {
-                    out.push(item);
+                    out.push(item)?;
                 }
             }
-            Lambda::Map => out.push(result),
+            Lambda::Map => out.push(result)?,
             Lambda::Reduce => acc = result,
         }
     }
     Ok(match kind {
         Lambda::Reduce => acc,
-        _ => BaseValue::List(out),
+        _ => BaseValue::List(out.values),
     })
 }

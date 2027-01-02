@@ -12,7 +12,6 @@ import { FILLED, INKED, OUTLINED, paintText } from "../look";
 import type { UsedColor } from "../swatches";
 
 export const COLORI_USATI_DESIGN_MAX = 8;
-export const COLORI_USATI_PICKER_MAX = 12;
 
 export interface ColoriUsatiEntry extends UsedColor {
   readonly color: string;
@@ -187,9 +186,37 @@ export function coloriUsatiNelDisegno(
   return limit > 0 ? all.slice(0, limit) : all;
 }
 
+type Channel = "fill" | "stroke";
+const CHANNELS: readonly Channel[] = ["fill", "stroke"];
+
+/// Vero se `leaf` si vede col colore del canale `channel` che eredita: gli
+/// stessi elementi che [`coloriUsatiNelDisegno`] conta.
+function drawsWith(leaf: LeafNode, channel: Channel): boolean {
+  const role = leaf.details!.role;
+  return channel === "fill" ? role === "text" || FILLED.has(role) || INKED.has(role) : OUTLINED.has(role);
+}
+
+/// Gli elementi dentro `container` che si vedono col colore di `channel` che
+/// ereditano da lui, liberi e bloccati.
+function heirs(container: ContainerNode, channel: Channel, locked: boolean, free: ElementPart[], blocked: ElementPart[]): void {
+  for (const child of elementChildren(container)) {
+    const details = child.details;
+    if (!details || NOT_DRAWN.has(details.role)) continue;
+    if (plainAttributes(child).get(channel) !== undefined) continue;
+    const isLocked = locked || details.locked === true;
+    if (child.kind === "container") heirs(child, channel, isLocked, free, blocked);
+    else if (drawsWith(child, channel)) (isLocked ? blocked : free).push(child);
+  }
+}
+
 /// Produce in un solo `Plan` le operazioni `set` che sostituiscono ogni
 /// riempimento e contorno scritto con `fromColor` nel nuovo `toColor`,
-/// saltando gli oggetti (o livelli/gruppi) bloccati.
+/// saltando gli oggetti (o livelli/gruppi) bloccati. Un colore che gli oggetti
+/// ereditano si cambia dov'è scritto; se lì non si può scrivere (la radice) o
+/// lo eredita anche un oggetto bloccato, si scrive su chi è libero.
+///
+/// `changed` e `lockedSkipped` contano gli oggetti, come `uses`: uno con lo
+/// stesso colore per riempimento e contorno vale una volta.
 export function ricoloraColoreOps(
   model: DocumentModel,
   fromColor: string,
@@ -202,48 +229,66 @@ export function ricoloraColoreOps(
     return { ops: [], changed: 0, lockedSkipped: 0 };
   }
 
-  const plan = new Plan(model, ids);
-  let changed = 0;
-  let lockedSkipped = 0;
+  const patches = new Map<ElementPart, Partial<Record<Channel, string>>>();
+  const changed = new Set<ElementPart>();
+  const skipped = new Set<ElementPart>();
+  const write = (node: ElementPart, channel: Channel): void => {
+    patches.set(node, { ...patches.get(node), [channel]: toHex });
+  };
+
+  /// Il colore che i figli di `container` ereditano da `channel` cambia: lì
+  /// dov'è scritto se si può, se no sui figli.
+  const inherited = (container: ContainerNode, channel: Channel, locked: boolean, writable: boolean): void => {
+    const free: ElementPart[] = [];
+    const blocked: ElementPart[] = [];
+    heirs(container, channel, locked, free, blocked);
+    for (const each of free) changed.add(each);
+    for (const each of blocked) skipped.add(each);
+    if (free.length === 0) return;
+    if (writable && blocked.length === 0) {
+      write(container, channel);
+      return;
+    }
+    for (const child of elementChildren(container)) {
+      const details = child.details;
+      if (!details || NOT_DRAWN.has(details.role) || details.locked === true) continue;
+      if (plainAttributes(child).get(channel) !== undefined) continue;
+      if (child.kind === "container") inherited(child, channel, false, true);
+      else if (drawsWith(child, channel)) write(child, channel);
+    }
+  };
 
   const visit = (node: ElementPart, locked: boolean): void => {
     const details = node.details;
     if (!details || NOT_DRAWN.has(details.role)) return;
     const isLocked = locked || details.locked === true;
     const attrs = plainAttributes(node);
-    const patch: Record<string, string> = {};
-
-    for (const channel of ["fill", "stroke"] as const) {
-      const raw = attrs.get(channel);
-      if (raw === undefined) continue;
-      if (normalizzaColoreHex(raw) !== fromHex) continue;
-      if (isLocked) {
-        lockedSkipped += 1;
+    for (const channel of CHANNELS) {
+      if (normalizzaColoreHex(attrs.get(channel)) !== fromHex) continue;
+      if (node.kind === "container") {
+        inherited(node, channel, isLocked, true);
+      } else if (!drawsWith(node, channel)) {
+        // Un colore che non si vede, come il riempimento di una linea, non è fra gli usati.
+        continue;
+      } else if (isLocked) {
+        skipped.add(node);
       } else {
-        patch[channel] = toHex;
-        changed += 1;
+        write(node, channel);
+        changed.add(node);
       }
     }
-
-    if (Object.keys(patch).length > 0) {
-      const id = plan.idOf(node, details.role === "layer" ? "layer" : "object");
-      plan.ops.push({ op: "set", id, attrs: patch });
-    }
-
-    if (node.kind === "container") {
-      for (const child of elementChildren(node)) {
-        visit(child, isLocked);
-      }
-    }
+    if (node.kind === "container") for (const child of elementChildren(node)) visit(child, isLocked);
   };
 
-  for (const child of elementChildren(model.root)) {
-    visit(child, false);
+  const rootAttrs = plainAttributes(model.root);
+  for (const channel of CHANNELS) {
+    if (normalizzaColoreHex(rootAttrs.get(channel)) === fromHex) inherited(model.root, channel, false, false);
   }
+  for (const child of elementChildren(model.root)) visit(child, false);
 
-  return {
-    ops: plan.finish([]).ops,
-    changed,
-    lockedSkipped,
-  };
+  const plan = new Plan(model, ids);
+  for (const [node, attrs] of patches) {
+    plan.ops.push({ op: "set", id: plan.idOf(node, node.details?.role === "layer" ? "layer" : "object"), attrs });
+  }
+  return { ops: plan.finish([]).ops, changed: changed.size, lockedSkipped: skipped.size };
 }

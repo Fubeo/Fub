@@ -17,7 +17,8 @@ import { byteToNormalizedCharIndices } from "../../../../../rules/offsets";
 import { liveStrings } from "../strings";
 import type { Block } from "./model";
 import { type BlockRun, headingText, type MoveSpec, moveSiblings, pinnedFirst, siblingsOf } from "./move";
-import { fileText } from "../../../line-breaks";
+import { sourceText } from "../../../line-breaks";
+import { ID_AT_END } from "../../../../core/section-anchor";
 
 /// Un posto fuori dalla colonna dove il blocco in mano può cadere.
 export interface DropTarget {
@@ -43,11 +44,11 @@ export interface DropTarget {
 /// o, se la Struttura è rimasta indietro di una battuta, il titolo più vicino
 /// con quel nome. `-1` se non c'è.
 ///
-/// `source` è la sorgente coi suoi a capo: `state.sliceDoc()` rende quelli
-/// del file (`EditorState.lineSeparator`), e il ponte
+/// `source` è la sorgente coi suoi a capo: `sourceText` rende quelli del
+/// file, e il ponte
 /// `byteToNormalizedCharIndices` la porta sugli offset del documento, che ha
 /// soltanto `\n`, come fa `revealByteOffset` del motore.
-export function headingOfPlace(state: EditorState, blocks: readonly Block[], span: { readonly start: number }, title: string, source = fileText(state)): number {
+export function headingOfPlace(state: EditorState, blocks: readonly Block[], span: { readonly start: number }, title: string, source = sourceText(state)): number {
   return headingAt(state, blocks, byteToNormalizedCharIndices(source, [span.start])[0]!, title);
 }
 
@@ -80,7 +81,7 @@ function headingAt(state: EditorState, blocks: readonly Block[], at: number, tit
 /// per nome: la prova che conta resta la riga dello span.
 export function headingPlainText(state: EditorState, block: Block): string {
   return headingText(state, block)
-    .replace(/\s+\^[A-Za-z0-9][A-Za-z0-9_-]*\s*$/, "")
+    .replace(ID_AT_END, "")
     .replace(/!?\[\[[^\]|]*\|([^\]]*)\]\]/g, "$1")
     .replace(/!?\[\[([^\]]*)\]\]/g, "$1")
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
@@ -127,7 +128,7 @@ export function placeTargets(state: EditorState, blocks: readonly Block[], run: 
   const places = offers.filter((offer): offer is SurfacePlaceOffer => offer.kind === "place");
   if (places.length === 0) return out;
   // Un passaggio solo sulla sorgente per tutti gli span.
-  const starts = byteToNormalizedCharIndices(fileText(state), places.map((offer) => offer.span.start));
+  const starts = byteToNormalizedCharIndices(sourceText(state), places.map((offer) => offer.span.start));
   for (const [index, offer] of places.entries()) {
     const rect = offer.rect;
     if (!(rect.right > rect.left && rect.bottom > rect.top)) continue;

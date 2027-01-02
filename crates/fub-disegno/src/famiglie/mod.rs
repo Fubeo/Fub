@@ -24,7 +24,8 @@
 //!   (`Lavori::in_sottofondo`) e risponde subito; una seconda richiesta mentre
 //!   il lavoro gira si unisce a lui. Spegnere le famiglie
 //!   ([`Famiglie::spegni`]) le libera tutte e alza il numero di giro: l'esito
-//!   di un lavoro di un giro passato si butta.
+//!   di un lavoro di un giro passato si butta, se nessuno ha richiesto la
+//!   famiglia nel giro nuovo.
 
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock, PoisonError, Weak};
@@ -40,12 +41,16 @@ use vectorcraft_doc::{Document, NodeId, Selection};
 use vectorcraft_engine::EngineError;
 
 use crate::apertura::Copia;
+use crate::collegamenti;
 use crate::differenza;
 use crate::gesti::{esito_vuoto, selezione_di_fub, Banco};
+pub use livello_corrente::METTONO_NEL_LIVELLO;
 #[cfg(test)]
 use mappa::leggi;
 pub use mappa::{famiglia_di, riga, righe, Filtro, Fonte, Riga, StatoRiga};
 
+mod livelli_uniti;
+mod livello_corrente;
 mod mappa;
 mod scala;
 
@@ -89,7 +94,10 @@ pub(crate) trait StatoFamiglia: Send + Sync + 'static {
     /// quando non cambia il documento: cambia solo la sessione del motore e
     /// rende un valore (`paint.toggleActive` rende `{fillActive}`). Di serie
     /// no: un comando della cronologia che non cambia niente è `empty`.
-    fn legge(&self, _id: &str) -> bool {
+    fn legge(_id: &str) -> bool
+    where
+        Self: Sized,
+    {
         false
     }
 
@@ -130,18 +138,6 @@ pub(crate) trait StatoFamiglia: Send + Sync + 'static {
         Self: Sized,
     {
         None
-    }
-
-    /// Il livello dove il comando `id` mette ciò che crea o sposta: la
-    /// richiesta non ha un campo per il livello (lo strumento sì), e un
-    /// comando che lo vuole lo legge dal suo `valore` (Sposta sul livello
-    /// corrente). Di serie `None`: il motore lascia lo stato del documento
-    /// com'è.
-    fn livello(_id: &str, _copia: &Copia, _valore: &Value) -> Result<Option<NodeId>, DrawingRefusal>
-    where
-        Self: Sized,
-    {
-        Ok(None)
     }
 
     /// Perché il comando `id` non si fa con questi argomenti sulla copia e sulla selezione, pur acceso:
@@ -277,6 +273,13 @@ macro_rules! famiglie {
                 }
             }
 
+            /// Il comando `id`, che va nella cronologia del motore, è una lettura.
+            fn legge(self, id: &str) -> bool {
+                match self {
+                    $(Famiglia::$variante => <$modulo::Stato as StatoFamiglia>::legge(id),)*
+                }
+            }
+
             /// Perché il comando `id` della famiglia è spento.
             fn spento(
                 self,
@@ -349,20 +352,6 @@ macro_rules! famiglie {
                 }
             }
 
-            /// Il livello dove il comando `id` mette ciò che crea, se la famiglia lo sceglie.
-            fn livello(
-                self,
-                id: &str,
-                copia: &Copia,
-                valore: &Value,
-            ) -> Result<Option<NodeId>, DrawingRefusal> {
-                match self {
-                    $(Famiglia::$variante => {
-                        <$modulo::Stato as StatoFamiglia>::livello(id, copia, valore)
-                    })*
-                }
-            }
-
             /// Perché il risultato del comando `id` non si scrive.
             fn rifiuto_dopo(
                 self,
@@ -431,6 +420,9 @@ macro_rules! famiglie {
         }
     };
 }
+
+mod accesso;
+pub(crate) use accesso::{nodi_da_leggere, nodi_scelti, nodo_del_file, selezione_spenta};
 
 /// L'inchiostro di Fub e gli strumenti dei tracciati (T12): il ponte lo
 /// chiede a ogni `commit`.
@@ -605,11 +597,12 @@ impl Preparazione {
 /// I lavori di preparazione, sotto il lucchetto di [`Famiglie`].
 #[derive(Default)]
 struct Preparazioni {
-    /// Le famiglie che nascono in sottofondo adesso.
-    in_corso: [bool; 26],
-    /// L'errore dell'ultimo lavoro fallito, dato una volta sola alla
-    /// richiesta dopo.
-    fallite: [Option<String>; 26],
+    /// Le famiglie che nascono in sottofondo adesso, col giro che le aspetta:
+    /// quello dell'ultima richiesta.
+    in_corso: [Option<u64>; 26],
+    /// Il giro e l'errore dell'ultimo lavoro fallito, dato una volta sola alla
+    /// richiesta dopo; uno di un giro passato non si dà.
+    fallite: [Option<(u64, String)>; 26],
 }
 
 /// Gli stati delle 26 famiglie di un motore del disegno.
@@ -651,10 +644,23 @@ impl Famiglie {
     /// Lo stato della famiglia, che nasce adesso se non c'è. Durante una
     /// nascita avviata da altri (un lavoro di preparazione) aspetta quella.
     pub fn prendi(self: &Arc<Self>, famiglia: Famiglia) -> Result<Arc<Nata>, ErroreMotore> {
+        // Chi la prende adesso la vuole in questo giro: una nascita avviata
+        // prima di uno spegnimento non si butta.
+        self.raggiungi(famiglia, &mut self.preparazioni());
         let nata = self.casella(famiglia).prendi(&self.servizi)?;
         self.iscrivi(&nata);
         nata.usata();
         Ok(nata)
+    }
+
+    /// Vero se la famiglia nasce già in sottofondo: quel lavoro diventa del
+    /// giro di adesso, che ne vuole l'esito.
+    fn raggiungi(&self, famiglia: Famiglia, p: &mut Preparazioni) -> bool {
+        let Some(giro) = &mut p.in_corso[famiglia.indice()] else {
+            return false;
+        };
+        *giro = self.giro.load(Ordering::SeqCst);
+        true
     }
 
     /// Iscrive nel `Budget` uno stato appena nato, una volta sola.
@@ -671,13 +677,8 @@ impl Famiglie {
     /// Rimette da nascere la famiglia di `nata`, se è ancora lei a tenere la
     /// casella: una famiglia rinata intanto resta com'è.
     fn dimentica(&self, nata: &Nata) {
-        let casella = self.casella(nata.famiglia);
-        let sua = casella
-            .se_acceso()
-            .is_some_and(|attuale| std::ptr::eq(Arc::as_ptr(&attuale), nata));
-        if sua {
-            casella.libera();
-        }
+        self.casella(nata.famiglia)
+            .libera_se(|attuale| std::ptr::eq(attuale, nata));
     }
 
     /// Lo stato della famiglia se è nato, senza farlo nascere.
@@ -715,12 +716,14 @@ impl Famiglie {
         self: &Arc<Self>,
         famiglia: Famiglia,
     ) -> Result<Option<Arc<Nata>>, ErroreMotore> {
+        // Una preparazione in corso ha già guardato la memoria: ci si unisce,
+        // anche se la casella è già accesa. Senza, il lavoro di prima di uno
+        // spegnimento butterebbe la famiglia appena data.
+        let in_corso = self.raggiungi(famiglia, &mut self.preparazioni());
         if let Some(nata) = self.se_nata(famiglia) {
             nata.usata();
             return Ok(Some(nata));
         }
-        // Una preparazione in corso ha già guardato la memoria: ci si unisce.
-        let in_corso = self.preparazioni().in_corso[famiglia.indice()];
         if !in_corso && !self.c_e_memoria() {
             return Ok(None);
         }
@@ -734,14 +737,18 @@ impl Famiglie {
         famiglia: Famiglia,
         p: &mut Preparazioni,
     ) -> Option<Result<Preparazione, PluginError>> {
+        // Prima ci si unisce al lavoro in corso: la casella si accende prima
+        // che il lavoro guardi il giro, e chi la trova accesa la vuole tenere.
+        let nasce = self.raggiungi(famiglia, p);
         if self.casella(famiglia).acceso() {
             Some(Ok(Preparazione::Pronta))
-        } else if p.in_corso[famiglia.indice()] {
+        } else if nasce {
             Some(Ok(Preparazione::InCorso))
         } else {
             p.fallite[famiglia.indice()]
                 .take()
-                .map(|e| Err(PluginError::Internal(e.into())))
+                .filter(|(giro, _)| *giro == self.giro.load(Ordering::SeqCst))
+                .map(|(_, e)| Err(PluginError::Internal(e.into())))
         }
     }
 
@@ -765,41 +772,27 @@ impl Famiglie {
             if let Some(esito) = self.gia_decisa(famiglia, &mut preparazioni) {
                 return esito;
             }
-            preparazioni.in_corso[famiglia.indice()] = true;
+            preparazioni.in_corso[famiglia.indice()] = Some(self.giro.load(Ordering::SeqCst));
         }
         self.lavori.fetch_add(1, Ordering::SeqCst);
         // Il lavoro porta con sé la sua fine: anche se non parte, o va in
         // panico, la famiglia non resta «in corso».
-        let fine = FineDelLavoro {
+        let mut fine = FineDelLavoro {
             famiglie: Arc::clone(self),
             famiglia,
+            tolta: false,
         };
-        let giro = self.giro.load(Ordering::SeqCst);
         self.servizi.lavori().in_sottofondo(move || {
-            let famiglie = &fine.famiglie;
+            let famiglie = Arc::clone(&fine.famiglie);
             let presa = famiglie.casella(famiglia).prendi(&famiglie.servizi);
             // La casa prima di guardare il giro: uno `spegni` che arriva fra
             // lo sguardo e l'iscrizione libera lo stato e, con la casa,
             // rimette da nascere anche la casella. Senza, la casella restava
             // accesa dopo lo spegnimento.
             if let Ok(nata) = &presa {
-                let _ = nata.casa.set(Arc::downgrade(famiglie));
+                let _ = nata.casa.set(Arc::downgrade(&famiglie));
             }
-            match presa {
-                Ok(nata) if famiglie.giro.load(Ordering::SeqCst) == giro => {
-                    famiglie.iscrivi(&nata);
-                }
-                Ok(nata) => {
-                    // Spente mentre nasceva: l'esito si butta.
-                    famiglie.dimentica(&nata);
-                }
-                Err(errore) if famiglie.giro.load(Ordering::SeqCst) == giro => {
-                    // Il motivo arriva alla richiesta dopo, una volta.
-                    famiglie.preparazioni().fallite[famiglia.indice()] = Some(errore.to_string());
-                }
-                Err(_) => {}
-            }
-            drop(fine);
+            fine.con_esito(presa);
         });
         Ok(Preparazione::InCorso)
     }
@@ -810,7 +803,13 @@ impl Famiglie {
         Famiglia::TUTTE
             .into_iter()
             .filter_map(|f| self.se_nata(f))
-            .map(|nata| Cache::libera(nata.as_ref(), u64::MAX))
+            .map(|nata| {
+                let reso = Cache::libera(nata.as_ref(), u64::MAX);
+                // Una appena nata può non avere ancora la casa: la casella si
+                // vuota da qui.
+                self.dimentica(&nata);
+                reso
+            })
             .sum()
     }
 
@@ -840,9 +839,11 @@ impl Famiglie {
         let preparazioni = self.preparazioni();
         let (preparazioni, _) = self
             .finito
-            .wait_timeout_while(preparazioni, massimo, |p| p.in_corso.iter().any(|x| *x))
+            .wait_timeout_while(preparazioni, massimo, |p| {
+                p.in_corso.iter().any(Option::is_some)
+            })
             .unwrap_or_else(PoisonError::into_inner);
-        !preparazioni.in_corso.iter().any(|x| *x)
+        !preparazioni.in_corso.iter().any(Option::is_some)
     }
 }
 
@@ -850,11 +851,40 @@ impl Famiglie {
 struct FineDelLavoro {
     famiglie: Arc<Famiglie>,
     famiglia: Famiglia,
+    /// «In corso» è già tolto: può essere di un lavoro partito dopo.
+    tolta: bool,
+}
+
+impl FineDelLavoro {
+    /// Tiene, butta o segna come fallito l'esito del lavoro. «In corso» se ne
+    /// va sotto lo stesso lucchetto, in ogni caso: una richiesta dopo avvia un
+    /// lavoro suo, o riceve l'errore, invece di unirsi a uno già finito.
+    fn con_esito(&mut self, presa: Result<Arc<Nata>, ErroreMotore>) {
+        let famiglie = &self.famiglie;
+        let mut preparazioni = famiglie.preparazioni();
+        let giro = famiglie.giro.load(Ordering::SeqCst);
+        let atteso = preparazioni.in_corso[self.famiglia.indice()] == Some(giro);
+        match presa {
+            // Il `Budget` prende solo il suo lucchetto, e non richiama qui.
+            Ok(nata) if atteso => famiglie.iscrivi(&nata),
+            // Spente mentre nasceva, e nessuno l'ha più chiesta: si butta.
+            Ok(nata) => famiglie.dimentica(&nata),
+            // Il motivo arriva alla richiesta dopo, una volta.
+            Err(errore) if atteso => {
+                preparazioni.fallite[self.famiglia.indice()] = Some((giro, errore.to_string()));
+            }
+            Err(_) => {}
+        }
+        preparazioni.in_corso[self.famiglia.indice()] = None;
+        self.tolta = true;
+    }
 }
 
 impl Drop for FineDelLavoro {
     fn drop(&mut self) {
-        self.famiglie.preparazioni().in_corso[self.famiglia.indice()] = false;
+        if !self.tolta {
+            self.famiglie.preparazioni().in_corso[self.famiglia.indice()] = None;
+        }
         self.famiglie.finito.notify_all();
     }
 }
@@ -934,7 +964,11 @@ pub(crate) fn elenco(copia: &Copia, selezione: &[String]) -> Vec<fub_abi::Drawin
         .filter(|r| r.fonte == Fonte::Motore && r.stato == StatoRiga::Fatto && r.sotto.is_none())
         .filter_map(|r| {
             let famiglia = r.famiglia?;
-            let perche = famiglia.spento(&r.id, copia, selezione);
+            let perche = accesso::spento(
+                accesso::uso(&r.id, famiglia.legge(&r.id)),
+                copia,
+                famiglia.spento(&r.id, copia, selezione),
+            );
             Some(fub_abi::DrawingCommandInfo {
                 id: format!("{PREFISSO}{}", r.id),
                 enabled: perche.is_none(),
@@ -944,27 +978,8 @@ pub(crate) fn elenco(copia: &Copia, selezione: &[String]) -> Vec<fub_abi::Drawin
         .collect()
 }
 
-/// I comandi che un disegno in sola lettura fa lo stesso: copiare e leggere gli
-/// appunti, che non cambiano il file. Tagliare, incollare, importare e i
-/// conflitti di campioni restano rifiutati.
-fn si_legge_in_sola_lettura(id: &str) -> bool {
-    matches!(
-        id,
-        "edit.copy"
-            // I temi del colore stanno nelle preferenze, non nel disegno: si salvano e si tolgono
-            // anche in sola lettura (K6 T14, temi).
-            | "colorTheme.save"
-            | "colorTheme.delete"
-            // Le librerie di campioni: salvarne una e caricarne una dai dati non scrivono il disegno
-            // (K6 T14, librerie).
-            | "swatch.library.save"
-            | "swatch.library.load"
-            | "clipboard.flavours"
-            | "clipboard.exportSvg"
-            | "clipboard.exportPng"
-            | "clipboard.exportText"
-    )
-}
+/// I comandi che mettono gli oggetti scelti negli appunti del motore.
+const PRENDONO: &[&str] = &["edit.copy", "edit.cut", "artboard.copy", "artboard.cut"];
 
 /// Sposta con le frecce: prende anche le guide scelte (`guides`).
 const SPOSTA_CON_LE_FRECCE: &str = "object.nudge";
@@ -1001,15 +1016,22 @@ pub(crate) fn esegui(
         Ok(None) => return Ok(rifiuta(DrawingRefusal::NoMemory)),
         Err(errore) => return Err(PluginError::Internal(errore.to_string().into())),
     };
-    // In sola lettura il file non cambia: si copia e si leggono gli appunti (il
-    // Completo copia da qui), ma non si taglia, non si incolla e non si importa.
-    if !copia.modificabile && !si_legge_in_sola_lettura(&riga.id) {
+    // Che cosa il comando fa del disegno: chi cambia il file si rifiuta in sola lettura e con un
+    // oggetto bloccato scelto; chi legge o sceglie no (`accesso`).
+    let uso = accesso::uso(&riga.id, famiglia.legge(&riga.id));
+    if !copia.modificabile && uso.cambia_il_file() {
         return Ok(rifiuta(DrawingRefusal::Unsupported));
     }
     if let Some(motivo) = famiglia.rifiuto_prima_dei_nodi(&riga.id, copia, &richiesta.selection) {
         return Ok(rifiuta(motivo));
     }
     let scelti = match nodi_scelti(copia, &richiesta.selection) {
+        Err(DrawingRefusal::Locked) if uso != accesso::Uso::Cambia => {
+            nodi_da_leggere(copia, &richiesta.selection)
+        }
+        scelti => scelti,
+    };
+    let scelti = match scelti {
         Ok(scelti) => scelti,
         Err(r) => return Ok(rifiuta(r)),
     };
@@ -1021,18 +1043,19 @@ pub(crate) fn esegui(
     {
         return Ok(rifiuta(motivo));
     }
-    let livello = match famiglia.livello(&riga.id, copia, &richiesta.value) {
-        Ok(livello) => livello,
-        Err(motivo) => return Ok(rifiuta(motivo)),
-    };
+    // Il livello corrente, che il motore non conosce: tolto dal valore, dice dove il comando mette
+    // ciò che crea o sposta.
+    let mut valore = richiesta.value.clone();
+    let scelto = livello_corrente::togli(&riga.id, &mut valore)?;
+    let livello =
+        match livello_corrente::trova(&riga.id, copia, &richiesta.selection, scelto.as_deref()) {
+            Ok(livello) => livello,
+            Err(motivo) => return Ok(rifiuta(motivo)),
+        };
     // I punti scelti di un comando sui punti (T12): tolti dal valore, vanno
     // nella selezione del motore.
-    let mut valore = famiglia.argomenti_della_copia(
-        &riga.id,
-        copia,
-        &richiesta.selection,
-        richiesta.value.clone(),
-    )?;
+    let mut valore =
+        famiglia.argomenti_della_copia(&riga.id, copia, &richiesta.selection, valore)?;
     // Le misure che le finestre scrivono nella scena, nel documento del motore.
     scala::nel_motore(&riga.id, copia.radice, &mut valore);
     let punti = if famiglia == Famiglia::Tracciati
@@ -1072,6 +1095,19 @@ pub(crate) fn esegui(
             None => vec![scelti.clone()],
         };
     let argomenti = nata.stato().adatta(&riga.id, valore)?;
+    // Gli oggetti che gli argomenti nominano passano dalla stessa verifica di quelli scelti.
+    let nominati = accesso::nominati(&riga.id, copia, &argomenti);
+    if uso == accesso::Uso::Cambia {
+        if let Some(motivo) = nominati.rifiuto {
+            return Ok(rifiuta(motivo));
+        }
+        if !nominati.del_file.is_empty()
+            && famiglia.rifiuto(&riga.id, copia, &nominati.del_file)
+                == Some(DrawingRefusal::Unmapped)
+        {
+            return Ok(rifiuta(DrawingRefusal::Unmapped));
+        }
+    }
     let pennello_colore = if riga.id == tracciati::pennello::PENNELLO {
         tracciati::pennello::colore(&argomenti)
     } else {
@@ -1085,18 +1121,20 @@ pub(crate) fn esegui(
     // ricorda fra due richieste: il ricordo del banco va nello stato del documento.
     let ultimo = banco.ultimo_di_selezione.clone();
     let scelti_dello_strumento = banco.scelti_dello_strumento.clone();
+    // Il comando cambia anche lo stile delle forme nuove: quello della
+    // sessione resta com'era, anche se il motore si ferma a metà.
+    let stile = banco.sessione.paint.clone();
     let sessione = &mut banco.sessione;
     let fatto = vectorcraft_engine::guard::catch_panic(|| {
         // I punti scelti della Maglia tornano scelti per i comandi che li
         // leggono, prima che il comando sostituisca la selezione.
-        crate::gesti::strumento::scelti_per_il_comando(
+        let oggetti: Vec<NodeId> = giri.iter().flatten().copied().collect();
+        crate::gesti::scelti::scelti_per_il_comando(
             sessione,
             &riga.id,
             scelti_dello_strumento.as_ref(),
+            &oggetti,
         )?;
-        // Il comando cambia anche lo stile delle forme nuove: quello della
-        // sessione resta com'era.
-        let stile = sessione.paint.clone();
         // Il pennello tondo dipinge col colore che il client ha mandato: solo per questo comando, poi la
         // tavolozza della sessione torna com'era (qui sotto).
         if let Some(colore) = pennello_colore {
@@ -1125,7 +1163,14 @@ pub(crate) fn esegui(
                         stato.selection.anchors.insert(*n, set.clone());
                     }
                 })
-                .and_then(|()| sessione.execute(&riga.id, &argomenti));
+                .and_then(
+                    |()| match livelli_uniti::appiattisci(&riga.id, copia, &argomenti) {
+                        Some(passi) => passi.iter().try_fold(Value::Null, |_, (id, argomenti)| {
+                            sessione.execute(id, argomenti)
+                        }),
+                        None => sessione.execute(&riga.id, &argomenti),
+                    },
+                );
             if fatto.is_err() {
                 break;
             }
@@ -1137,9 +1182,17 @@ pub(crate) fn esegui(
                 giri.iter().flatten().for_each(|n| stato.selection.add(*n));
             }
         }
-        sessione.paint = stile;
         fatto
     });
+    banco.sessione.paint = stile;
+    // Anche se il comando si ferma dopo: gli appunti del motore sono già questi.
+    if PRENDONO.contains(&riga.id.as_str()) {
+        let presi = &banco.sessione.clipboard.nodes;
+        let di_prima = banco.appunti.as_ref();
+        if matches!(fatto, Ok(Ok(_))) || !di_prima.is_some_and(|a| a.sono_ancora(presi)) {
+            banco.appunti = Some(differenza::Appunti::presi(presi, copia));
+        }
+    }
     let risultato = match fatto {
         Ok(Ok(risultato)) => risultato,
         Ok(Err(EngineError::BadParams { msg, .. })) => {
@@ -1197,6 +1250,10 @@ pub(crate) fn esegui(
         banco.ripristina(copia);
         return Ok(rifiuta(motivo));
     }
+    if collegamenti::perso(&riga.id, &copia.documento, &dopo) {
+        banco.ripristina(copia);
+        return Ok(rifiuta(DrawingRefusal::LosesLink));
+    }
     // Ispeziona documento porta anche il riquadro della selezione del pannello Trasforma, che
     // il motore sa con le sue preferenze (`nucleo::riquadro_della_selezione`), e le proprietà
     // della forma scelta (`nucleo::forma_della_selezione`).
@@ -1223,8 +1280,13 @@ pub(crate) fn esegui(
     let fa_un_testo = testo::FANNO_UN_TESTO.contains(&riga.id.as_str());
     let scrittore: Option<differenza::Scrittore<'_>> =
         fa_un_testo.then_some(&crate::gesti::strumento::scrivi_testo);
+    let incolla = riga.id.starts_with("edit.paste") || riga.id == "edit.cut";
+    let incollati = banco
+        .appunti
+        .as_ref()
+        .filter(|a| incolla && a.sono_ancora(&banco.sessione.clipboard.nodes));
     let differenza = vectorcraft_engine::guard::catch_panic(|| {
-        differenza::differenza(copia, &dopo, scrittore, None, dei_punti)
+        differenza::differenza_incollando(copia, &dopo, scrittore, None, dei_punti, incollati)
     });
     banco.ripristina(copia);
     let differenza = match differenza {
@@ -1234,6 +1296,17 @@ pub(crate) fn esegui(
     };
     let mut esito = esito_vuoto(richiesta.revision);
     match differenza.testo() {
+        // Una lettura, o una scelta, che ha cambiato il disegno: dove il file non si tocca niente cambia.
+        Ok(Some(_)) if !uso.cambia_il_file() && !copia.modificabile => {
+            return Ok(rifiuta(DrawingRefusal::Unsupported));
+        }
+        Ok(Some(_))
+            if !uso.cambia_il_file()
+                && (nominati.rifiuto.is_some()
+                    || nodi_scelti(copia, &richiesta.selection).is_err()) =>
+        {
+            return Ok(rifiuta(DrawingRefusal::Locked));
+        }
         // L'anteprima di un comando con finestra: i contorni di ciò che
         // cambierebbe, senza operazioni, e la copia resta com'è.
         Ok(Some(_)) if richiesta.preview => {
@@ -1264,14 +1337,12 @@ pub(crate) fn esegui(
         }
         Ok(None) => {
             let legge = vectorcraft_engine::find_command(&riga.id).is_some_and(|c| !c.journal)
-                || nata.stato().legge(&riga.id);
+                || famiglia.legge(&riga.id);
             if !legge || risultato.is_null() {
                 return Ok(rifiuta(DrawingRefusal::Empty));
             }
             let mut lettura = nata.stato().lettura(&riga.id, copia, risultato);
-            if riga.id == "document.node" {
-                scala::tratto_nella_scena(copia.radice, &mut lettura);
-            }
+            scala::nella_scena(&riga.id, copia.radice, &mut lettura);
             let byte = serde_json::to_vec(&lettura).map_or(usize::MAX, |b| b.len());
             if byte > MAX_DRAWING_OPS_BYTES {
                 return Ok(rifiuta(DrawingRefusal::TooLarge));
@@ -1310,56 +1381,6 @@ pub(crate) fn rifiuto_dello_strumento(
         }
         _ => None,
     }
-}
-
-/// Perché la selezione spegne un comando che la usa, o `None` se va bene: un
-/// pezzo che il motore non ha è `unmapped`, uno bloccato è di sola lettura. È
-/// la stessa regola che `esegui` applica a ogni comando (le famiglie che
-/// chiedono la selezione la riusano, senza ripeterla).
-pub(crate) fn selezione_spenta(
-    copia: &Copia,
-    selezione: &[String],
-) -> Option<fub_abi::DrawingDisabledReason> {
-    match nodi_scelti(copia, selezione) {
-        Ok(_) => None,
-        Err(DrawingRefusal::Locked) => Some(fub_abi::DrawingDisabledReason::ReadOnly),
-        Err(_) => Some(fub_abi::DrawingDisabledReason::Unmapped),
-    }
-}
-
-/// Gli oggetti del motore della selezione di Fub: un id che la mappa non ha,
-/// o che il motore non sa modificare, è `unmapped`; uno bloccato (lui o un
-/// antenato) `locked`, e così la carta, che non si cambia (nel motore o
-/// fuori, vedi `apertura::CARTA_FUORI`).
-pub(crate) fn nodi_scelti(
-    copia: &Copia,
-    selezione: &[String],
-) -> Result<Vec<NodeId>, DrawingRefusal> {
-    let mappa = &copia.mappa;
-    selezione
-        .iter()
-        .map(|id| {
-            let i = mappa.dell_id(id).ok_or(DrawingRefusal::Unmapped)?;
-            if mappa
-                .elemento(i)
-                .is_some_and(|e| e.ruolo == fub_scene::Role::Paper)
-            {
-                return Err(DrawingRefusal::Locked);
-            }
-            let nodo = mappa
-                .elemento(i)
-                .and_then(|e| e.nodo)
-                .ok_or(DrawingRefusal::Unmapped)?;
-            let mut j = Some(i);
-            while let Some(e) = j.and_then(|j| mappa.elemento(j)) {
-                if e.bloccato {
-                    return Err(DrawingRefusal::Locked);
-                }
-                j = e.genitore;
-            }
-            Ok(nodo)
-        })
-        .collect()
 }
 
 /// `disegno.famiglia.prepara { famiglia }`: la lettura con lo stato della

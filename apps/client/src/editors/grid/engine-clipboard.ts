@@ -85,8 +85,20 @@ export const clipboardMethods = {
   /// che il provider rilegge prendono il loro posto; se dice di no, le celle
   /// tornano com'erano e l'avviso dice perché. Un taglio incollato ha le
   /// formiche attorno a ciò che si sposta finché il foglio non risponde.
+  ///
+  /// Falso soltanto se il catalogo non serve il comando. Dove non si può dare
+  /// adesso l'incolla si rifiuta, e ciò che si è copiato o tagliato resta: dal
+  /// testo le celle perderebbero il formato, e uno «001» diventerebbe 1.
   _pasteFrom(this: GridEngine, copied: Copied): boolean {
-    if (!this.commandable() || !this._serves(PASTE_FROM) || this._others.length) return false;
+    if (!this._serves(PASTE_FROM)) return false;
+    if (this._others.length) {
+      this._refuse(t("grid.multi.refused"));
+      return true;
+    }
+    if (!this.commandable()) {
+      this._refuse(t("grid.workbook.command_failed", { error: t("grid.workbook.reopened") }));
+      return true;
+    }
     const params = { source: rangeA1(copied.range), sourceSheet: copied.sheet, move: copied.move };
     const wait: Waiting | null = copied.move ? { kind: "move", sheet: copied.sheet, range: copied.range, source: null } : null;
     let previews: PastePreview[] = [];
@@ -94,7 +106,7 @@ export const clipboardMethods = {
       if (!applied) this._unshowPaste(previews);
       if (wait) this._settleWait(wait, applied);
     });
-    if (!given) return false;
+    if (!given) return true;
     // Incollare toglie il tratteggio di ciò che si è copiato; ciò che si è
     // copiato resta, e si incolla ancora.
     this._copyMark = null;
@@ -209,8 +221,9 @@ export const clipboardMethods = {
     this._writePasted([...writes.values()], { rowStart: targets[0].r0, columnStart: targets[0].c0, rowEnd: last.r1, columnEnd: last.c1 });
   },
 
-  /// L'incolla dopo un taglio: gli input vanno all'angolo della selezione e
-  /// le celle tagliate che restano fuori si svuotano, in un passo solo.
+  /// L'incolla dopo un taglio dove il catalogo non serve `fub.pasteFrom`: gli
+  /// input vanno all'angolo della selezione e le celle tagliate che restano
+  /// fuori si svuotano, in un passo solo.
   _pasteCut(this: GridEngine, mark: { readonly range: GridRange; readonly text: string }): void {
     const destination = cutDestination(tableRange(mark.range), tableRange(this._selectedRange()));
     const to: GridRange = {

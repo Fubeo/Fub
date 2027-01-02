@@ -377,6 +377,19 @@ describe("aprire il campo", () => {
     expect(renames).toEqual([{ from: "Progetto Gestione Scorte.md", to: "Progetto scorte Ferramenta Bosco.md" }]);
   });
 
+  it("un nome con gli spazi agli estremi, aperto e confermato senza scrivere, non trattiene niente e non rinomina", async () => {
+    const bar = pane("main", "Guida/ Appunti .md");
+    mountTitleRename(lifetime);
+    dblclick(crumbOf(bar));
+    const input = inputOf(bar)!;
+    expect(input.value).toBe(" Appunti ");
+    expect(fieldsHold()).toBe(false);
+    press(input, "Enter");
+    await settled();
+    expect(renames).toEqual([]);
+    expect(flushes).toBe(0);
+  });
+
   it("le scorciatoie e i tasti che non scrivono, col fuoco sul titolo, non aprono il campo", () => {
     const bar = pane("main", "Guida/Nota.md");
     mountTitleRename(lifetime);
@@ -828,6 +841,37 @@ describe("lo smontaggio", () => {
     expect(input.value).toBe("Piano nuovo");
     press(input, "Escape");
     expect(fieldsHold()).toBe(false);
+  });
+
+  it("chi chiude Fub aspetta la rinomina già mandata, anche a campo chiuso, e si ferma se è rifiutata", async () => {
+    const answers = [deferred<RenameOutcome>(), deferred<RenameOutcome>()];
+    const [done, denied] = answers;
+    world.rename = () => answers.shift()!.promise;
+    const bar = pane("p1", "Note/Piano.md");
+    mountTitleRename(lifetime);
+    await settled();
+    dblclick(crumbOf(bar));
+    type(inputOf(bar)!, "Piano nuovo");
+    press(inputOf(bar)!, "Enter");
+    await settled();
+    // La vista passa a un altro documento: il campo si chiude, la rinomina no.
+    world.docs.p1 = "Altra.md";
+    redraw(bar, "Altra.md");
+    await settled();
+    expect(inputOf(bar)).toBeNull();
+    expect(fieldsHold()).toBe(true);
+    const closing = commitFields();
+    done.resolve({ kind: "renamed", from: "Note/Piano.md", to: "Note/Piano nuovo.md" });
+    expect(await closing).toEqual([]);
+    expect(fieldsHold()).toBe(false);
+
+    dblclick(crumbOf(bar));
+    type(inputOf(bar)!, "Terza");
+    press(inputOf(bar)!, "Enter");
+    await settled();
+    const stopped = commitFields();
+    denied.reject(new Error("disco pieno"));
+    expect((await stopped).map(({ reason }) => reason).join()).toContain("disco pieno");
   });
 
   it("senza i fogli non monta niente", () => {

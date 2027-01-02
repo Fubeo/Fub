@@ -16,6 +16,19 @@ import { commitFields, fieldsHold } from "../../../state/open-fields";
 const notify = vi.hoisted(() => vi.fn());
 vi.mock("../../../ui/notify", () => ({ notify }));
 
+const heard = vi.hoisted(() => new Set<() => void>());
+vi.mock("../../../i18n/strings", async (real) => ({
+  ...(await real<typeof import("../../../i18n/strings")>()),
+  onLanguage: (listener: () => void) => {
+    heard.add(listener);
+    return () => heard.delete(listener);
+  },
+}));
+const speak = (language: string): void => {
+  vi.stubGlobal("navigator", { language });
+  for (const listener of [...heard]) listener();
+};
+
 const INITIAL: DxStateValue = {
   mode: "pagina",
   look: null,
@@ -62,23 +75,24 @@ function engineState(over: Partial<DocCommandState> = {}): DocCommandState {
 /** Una parte montata sopra un documento finto: i comandi dati, lo stato che il motore risponde. */
 function setup(initial: Partial<DxStateValue> = {}, ports: DocShellPorts = {}) {
   let now = engineState();
+  const look = { font: "Calibri Light", size: 16, bold: false, italic: false, caps: false, color: "2F5496", spaceBefore: 12, spaceAfter: 0, lineSpacing:1.08 as number | null };
   const sent: { command: string; params?: unknown; extra?: unknown }[] = [];
   const paneListeners = new Set<() => void>();
   const doc = {
     cmd: vi.fn(async (command: string, params?: unknown, extra?: unknown): Promise<DocCommandOutcome> => {
       // L'incolla decide al suo turno che cosa mettere, o niente.
-      const decide = /^(edit\.paste|insert\.(picture|editHeader|editFooter)|styles\.modify)$/.test(command) ? (extra as DxCommandExtra | undefined)?.decide : undefined;
+      const decide = /^(edit\.paste|layout\.\w+|insert\.(picture|pageNumber|editHeader|editFooter)|styles\.modify)$/.test(command) ? (extra as DxCommandExtra | undefined)?.decide : undefined;
       if (decide) {
-        const { onlyIf } = extra as DxCommandExtra;
+        const { onlyIf, stay } = extra as DxCommandExtra & { readonly stay?: boolean };
         if (onlyIf && !(await onlyIf)) throw new DocCommandSkipped(command);
-        const decided = await decide({} as never);
+        const decided = await decide({ state: async () => now } as never);
         if (decided === null) throw new DocCommandSkipped(command);
-        sent.push({ command, params: decided });
+        sent.push({ command, params: decided, ...(command === "insert.pageNumber" ? { extra: { stay } } : {}) });
       } else sent.push({ command, ...(params === undefined ? {} : { params }), ...(extra === undefined ? {} : { extra }) });
       const result = command === "styles.list"
         ? [
             { id: "Normal", name: "Normal", kind: "paragraph", quick: true, next: null, look: { font: "Calibri", size: 11, bold: false, italic: false, caps: false, color: null, spaceBefore: 0, spaceAfter: 8, lineSpacing: 1.08 } },
-            { id: "Heading1", name: "heading 1", kind: "paragraph", quick: true, next: "Normal", look: { font: "Calibri Light", size: 16, bold: false, italic: false, caps: false, color: "2F5496", spaceBefore: 12, spaceAfter: 0, lineSpacing: 1.08 } },
+            { id: "Heading1", name: "heading 1", kind: "paragraph", quick: true, next: "Normal", look },
             { id: "Strong", name: "Strong", kind: "character", quick: true, look: { font: "Calibri", size: 11, bold: true, italic: false, caps: false, color: null } },
           ]
         : command === "styles.create"
@@ -136,6 +150,7 @@ function setup(initial: Partial<DxStateValue> = {}, ports: DocShellPorts = {}) {
   return {
     doc,
     sent,
+    look,
     root,
     scroller,
     ime,
@@ -168,6 +183,7 @@ const press = (target: EventTarget, key: string, mods: { ctrl?: boolean; alt?: b
 
 afterEach(() => {
   document.body.replaceChildren();
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
@@ -235,6 +251,10 @@ describe("il vassoio del documento (T27)", () => {
     await vi.waitFor(() => expect(t.btn("b").getAttribute("aria-disabled")).toBe("true"));
     t.btn("b").click();
     expect(t.sent).toEqual([]);
+    // Annulla e Ripeti lo cambierebbero come le altre voci.
+    expect(t.btn("undo").getAttribute("aria-disabled")).toBe("true");
+    t.btn("undo").click();
+    expect(t.doc.undo).not.toHaveBeenCalled();
     t.ctx.state.set({ readonly: false, broken: true });
     const asked = t.doc.state.mock.calls.length;
     t.select();
@@ -303,11 +323,39 @@ describe("il vassoio del documento (T27)", () => {
     await vi.waitFor(() => expect(t.sent.map((s) => s.command)).toContain("styles.modify"));
     expect(t.sent.find((s) => s.command === "styles.modify")!.params).toEqual({
       style: "Heading1",
-      chr: { font: "Calibri Light", size: 18, bold: true, italic: false, caps: false, color: "auto" },
-      para: { spaceBefore: 12, spaceAfter: 0, lineSpacing: { rule: "multiple", value: 1.08 } },
-      next: "Normal",
+      chr: { size: 18, bold: true, color: "auto" },
     });
     expect(document.querySelector(".of-pop.dx-stf")).toBeNull();
+  });
+
+  it("un'interlinea in punti si vede, e resta se non la si cambia", async () => {
+    const t = setup();
+    t.look.lineSpacing = null;
+    t.setEngine({ format: { bold: false, italic: false, font: "Calibri", size: 11, style: "Heading1" } });
+    await loaded(t);
+    const open = async (): Promise<HTMLElement> => {
+      t.btn("style").click();
+      (await found(".dx-stl .dx-stl-x")).click();
+      return found(".of-pop.dx-stf");
+    };
+    const modified = () => t.sent.filter((s) => s.command === "styles.modify").map((s) => s.params);
+    // Salvato com'è, non manda niente.
+    let form = await open();
+    const line = form.querySelector<HTMLSelectElement>('[data-v="ls"]')!;
+    expect(line.selectedOptions[0]!.textContent).toBe(barText("stl.linePoints"));
+    form.querySelector<HTMLElement>('[data-x="ok"]')!.click();
+    expect(document.querySelector(".of-pop.dx-stf")).toBeNull();
+    expect(modified()).toEqual([]);
+    form = await open();
+    form.querySelector<HTMLElement>('[data-t="b"]')!.click();
+    form.querySelector<HTMLElement>('[data-x="ok"]')!.click();
+    await vi.waitFor(() => expect(modified()).toEqual([{ style: "Heading1", chr: { bold: true } }]));
+    form = await open();
+    const again = form.querySelector<HTMLSelectElement>('[data-v="ls"]')!;
+    again.value = "1.5";
+    again.dispatchEvent(new Event("change", { bubbles: true }));
+    form.querySelector<HTMLElement>('[data-x="ok"]')!.click();
+    await vi.waitFor(() => expect(modified()[1]).toEqual({ style: "Heading1", para: { lineSpacing: { rule: "multiple", value: 1.5 } } }));
   });
 
   it("«Nuovo stile» lo crea dal testo scelto in un passo solo, con un nome libero", async () => {
@@ -328,6 +376,37 @@ describe("il vassoio del documento (T27)", () => {
     const modify = t.doc.cmd.mock.calls.find((c) => c[0] === "styles.modify")!;
     expect(t.sent.find((s) => s.command === "styles.modify")!.params).toMatchObject({ style: "StileNuovo", chr: { font: "Georgia", size: 13, bold: true, color: "AA0000" }, next: "StileNuovo" });
     expect(modify[2]).toMatchObject({ join: true });
+  });
+
+  it("cambiando lingua il vassoio dice le parole nuove, sulla stessa sezione e con l'attrezzo in mano", async () => {
+    heard.clear();
+    vi.stubGlobal("navigator", { language: "it-IT" });
+    const t = setup({ tab: "draw", tool: "pen" });
+    await loaded(t);
+    t.ctx.state.set({ tool: "pen" });
+    const tabs: (string | null)[] = [];
+    t.ctx.state.subscribe((state) => tabs.push(state.tab));
+    const name = () => t.root.querySelector(".dx-bar")!.getAttribute("aria-label");
+    const undoName = () => t.root.querySelector('.dx-bar [data-c="undo"]')!.getAttribute("aria-label");
+    const italian = [name(), undoName()];
+    t.btn("undo").focus();
+
+    speak("en-US");
+    expect(t.root.querySelectorAll(".dx-bar")).toHaveLength(1);
+    expect(t.root.firstElementChild?.classList.contains("dx-bar")).toBe(true);
+    expect(name()).not.toBe(italian[0]);
+    expect(undoName()).not.toBe(italian[1]);
+    expect(t.ctx.state.get()).toMatchObject({ tab: "draw", tool: "pen" });
+    expect(tabs.every((tab) => tab === "draw")).toBe(true);
+    const undo = t.root.querySelector<HTMLElement>('.dx-bar [data-c="undo"]')!;
+    expect(document.activeElement).toBe(undo);
+    expect(undo.getAttribute("aria-disabled")).toBe("false");
+    press(undo, "z", { ctrl: true });
+    expect(t.doc.undo).toHaveBeenCalledTimes(1);
+
+    t.handle.close();
+    expect(heard.size).toBe(0);
+    expect(t.root.querySelector(".dx-bar")).toBeNull();
   });
 
   it("in Lettura il vassoio lo dice al posto dei comandi", async () => {
@@ -356,11 +435,24 @@ describe("il vassoio del documento (T27)", () => {
     expect(Object.values(choose("paper", barText("paper.a4")))).toEqual(["false", "true", "false"]);
     // La carta che c'è già non si ridà: non farebbe che un passo di Annulla vuoto.
     choose("paper", barText("paper.a5"));
+    await new Promise((done) => setTimeout(done));
     expect(t.sent).toEqual([
       { command: "layout.margins", params: { preset: "narrow" } },
       { command: "layout.orientation", params: { value: "landscape" } },
       { command: "layout.size", params: { name: "A4" } },
     ]);
+  });
+
+  it("una scelta del menu conta anche se la spunta è ancora quella di prima", async () => {
+    const t = setup({ tab: "layout" });
+    await loaded(t);
+    // «Orizzontale» è appena passata, e il vassoio non l'ha ancora riletta.
+    t.setEngine({ page: { ...PAGE, landscape: true } });
+    t.btn("orient").click();
+    const portrait = [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')][0]!;
+    expect(portrait.getAttribute("aria-checked")).toBe("true");
+    portrait.click();
+    await vi.waitFor(() => expect(t.sent).toEqual([{ command: "layout.orientation", params: { value: "portrait" } }]));
   });
 
   it("i passi vogliono una revisione nel documento, Accetta e Rifiuta il cursore sopra", async () => {
@@ -556,7 +648,8 @@ describe("il vassoio del documento (T27)", () => {
 
   it("il pulsante dello zoom dice il numero del riquadro e lo apre, anche in sola lettura", async () => {
     const t = setup({ readonly: true, zoomShown: 0.8 });
-    await loaded(t);
+    await vi.waitFor(() => expect(t.doc.state).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 40));
     const opened: HTMLElement[] = [];
     t.ctx.bus.on("zoom:open", ({ anchor }) => opened.push(anchor));
     expect(t.btn("zoom").textContent).toContain("80%");
@@ -841,6 +934,52 @@ describe("il vassoio del documento (T27)", () => {
     expect(t.sent).toHaveLength(2);
   });
 
+  it("Inserisci: in una cella l'immagine sta nella riga, e l'avviso non dice di trascinarla", async () => {
+    const t = setup({ tab: "insert" }, { images: { pick: async () => "Foto/barche.png", read: async () => new Blob([new Uint8Array([1])]) } });
+    await loaded(t);
+    const plain = t.doc.cmd.getMockImplementation() as (command: string, params?: unknown, extra?: unknown) => Promise<DocCommandOutcome>;
+    for (const [path, said] of [[[0], "trascinala per spostarla"], [[1, 0, 0, 0], "si sposta col testo"]] as const) {
+      const after = { story: "body", path: [...path], off: 3 };
+      // Come il motore: un comando senza più la sua selezione si salta.
+      t.doc.cmd.mockImplementation(async (command: string, params?: unknown, extra?: unknown) => {
+        const { onlyIf, selection } = (extra ?? {}) as { onlyIf?: Promise<boolean>; selection?: () => unknown };
+        await onlyIf;
+        if (command === "arrange.wrap" && selection?.() === null) throw new DocCommandSkipped(command);
+        return { ...(await plain(command, params, extra)), selection: { anchor: after, focus: after } } as DocCommandOutcome;
+      });
+      notify.mockClear();
+      t.btn("img").click();
+      await vi.waitFor(() => expect(notify).toHaveBeenCalledOnce());
+      expect(notify.mock.calls[0]![0]).toContain(said);
+    }
+  });
+
+  it("Oggetto: fuori dal corpo il testo intorno non si cambia, col motivo del menu del tasto destro", async () => {
+    const t = setup();
+    await loaded(t);
+    const pos = { story: { part: 7 }, path: [0], off: 0 } as unknown as DocPos;
+    const where = vi.spyOn(t.ctx.pane, "selection").mockReturnValue({ anchor: pos, focus: { ...pos, off: 3 } });
+    t.ctx.state.set({ selectedObject: "x", chosen: { kind: "image", wrap: "inline", drawing: false, count: 1 } });
+    await vi.waitFor(() => expect(t.bar.querySelector<HTMLElement>('.of-tab[data-sec="obj"]')?.hidden).toBe(false));
+    t.bar.querySelector<HTMLElement>('.of-tab[data-sec="obj"]')!.click();
+    await vi.waitFor(() => expect(t.btn("ow-square")).not.toBeNull());
+    notify.mockClear();
+    t.btn("ow-square").click();
+    expect(t.sent).toEqual([]);
+    expect(notify.mock.calls).toEqual([["Fuori dal testo della pagina un oggetto sta in linea col testo."]]);
+    // Anche se fuori dal corpo è uno solo degli scelti; tornare nella riga si può sempre.
+    where.mockReturnValue(SEL);
+    const also = vi.spyOn(t.ctx.pane, "also").mockReturnValue([pos]);
+    t.btn("ow-front").click();
+    expect(t.sent).toEqual([]);
+    also.mockReturnValue([]);
+    t.btn("ow-front").click();
+    where.mockReturnValue({ anchor: pos, focus: pos });
+    t.ctx.state.set({ chosen: { kind: "image", wrap: "square", drawing: false, count: 1 } });
+    t.btn("ow-inline").click();
+    expect(t.sent.map(({ params }) => params)).toEqual([{ wrap: "inFrontOfText" }, { wrap: "inline" }]);
+  });
+
   it("Inserisci: il disegno si prende dal vault o si fa nuovo sulla pagina", async () => {
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200"></svg>';
     const list = async () => Array.from({ length: 10 }, (_, i) => ({ id: `Disegni/d${i}.svg`, name: `d${i}` }));
@@ -1091,6 +1230,7 @@ describe("i nomi degli stili di Word", () => {
     expect(choose(barText("pnum.of"))).toEqual(["false", "true", "false", "false"]);
     choose(barText("pnum.center"));
     choose(barText("pnum.none"));
+    await new Promise((done) => setTimeout(done));
     expect(t.sent).toEqual([
       { command: "insert.pageNumber", params: { format: "x of y", words }, extra: { stay: true } },
       { command: "insert.pageNumber", params: { remove: true, words }, extra: { stay: true } },

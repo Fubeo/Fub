@@ -49,7 +49,7 @@ S=$FUB_STATO; mkdir -p "$S/approvate" "$S/dipende" "$S/slegate" "$S/coda" "$S/ri
 pidf=$S/custode.pid
 if [ $prova = 0 ]; then
   m=$(custode_fermato) && { echo "custode spento apposta: $m; fub custode lo riaccende"; exit 0; }
-  if [ -f "$pidf" ] && kill -0 "$(cat "$pidf")" 2>/dev/null; then echo "custode già in giro (pid $(cat "$pidf"))"; exit 0; fi
+  if [ -f "$pidf" ] && [ -n "$(processo_vivo custode)" ]; then echo "custode già in giro (pid $(cat "$pidf"))"; exit 0; fi
   echo $$ > "$pidf"; trap 'rm -f "$pidf"' EXIT
 fi
 io=$(gh_utente)
@@ -61,8 +61,10 @@ avviso() { # <chiave> <testo>: una volta sola per chiave
   grep -qxF "$k" "$S/avvisati" && return 0
   if [ $prova = 1 ]; then echo "avviserebbe: $*"; return 0; fi
   echo "$k" >> "$S/avvisati"; echo "$(ora) DA VEDERE ${*%%$'\n'*}" >> "$S/eventi.log"
-  if urgente "$k"; then avvisi+=("$*"); return 0; fi
-  # Il resto aspetta l'agente nella casella: un avviso, poi una riga «--».
+  # L'urgente sveglia; va anche nella casella, perché ciò che stampa un custode
+  # staccato non lo legge nessuno e il registro ne tiene solo la prima riga.
+  urgente "$k" && avvisi+=("$*")
+  # La casella aspetta l'agente: un avviso, poi una riga «--».
   { echo "$(ora) $*"; echo "--"; } >> "$S/casella"
 }
 # Sveglia l'agente solo ciò che non può aspettare la fine del suo passo.
@@ -156,18 +158,26 @@ catena() { # <pr> <attese aperte>
 # Le catene che nessuno ha segnato: fra due PR mie aperte, quella che porta
 # commit del ramo dell'altra (fuori da main) aspetta l'altra, la più vecchia
 # sotto. Un legame tolto con dipende.sh --via non torna.
+lega() { # <sopra> <sotto> <ramo sotto>
+  if [ $prova = 1 ]; then echo "legherebbe: #$1 aspetta #$2 (ne porta il ramo)"; return; fi
+  echo "$2" >> "$S/dipende/$1"; sort -un -o "$S/dipende/$1" "$S/dipende/$1"
+  fatto "catena vista: #$1 porta il ramo di #$2 ($3) e la aspetta (dipende.sh $1 --via per slegarla)"
+}
 lega_catene() {
   local -a nr; local i j a b ra rb
   mapfile -t nr < <(jq -r --arg io "$io" '[.[] | select(.author.login == $io)] | sort_by(.number) | .[] | "\(.number) \(.headRefName)"' <<<"$dati")
   for ((i = 0; i < ${#nr[@]}; i++)); do
     for ((j = i + 1; j < ${#nr[@]}; j++)); do
       read -r a ra <<<"${nr[i]}"; read -r b rb <<<"${nr[j]}"
-      grep -qxF "$a" "$S/dipende/$b" 2>/dev/null && continue
-      grep -qxF "$a" "$S/slegate/$b" 2>/dev/null && continue
+      cat "$S/dipende/$b" "$S/slegate/$b" 2>/dev/null | grep -qxF "$a" && continue
+      cat "$S/dipende/$a" "$S/slegate/$a" 2>/dev/null | grep -qxF "$b" && continue
       porta_ramo "$rb" "$ra" || continue
-      if [ $prova = 1 ]; then echo "legherebbe: #$b aspetta #$a (ne porta il ramo)"; continue; fi
-      echo "$a" >> "$S/dipende/$b"; sort -un -o "$S/dipende/$b" "$S/dipende/$b"
-      fatto "catena vista: #$b porta il ramo di #$a e la aspetta (dipende.sh $b --via per slegarla)"
+      # Il numero non dice chi sta sotto: se la testa di quella nata dopo è
+      # dentro quella nata prima, è la prima che aspetta.
+      if [ "$(git rev-parse "origin/$ra")" != "$(git rev-parse "origin/$rb")" ] &&
+         git merge-base --is-ancestor "origin/$rb" "origin/$ra" 2>/dev/null; then
+        lega "$a" "$b" "$rb"; else lega "$b" "$a" "$ra"
+      fi
     done
   done
 }
@@ -181,7 +191,8 @@ foto_stantie() { # $1 ramo, $2 testa della PR
   local base inizio
   base=$(git merge-base origin/main "$2" 2>/dev/null) || return 1
   git diff --quiet "$base" "$2" -- apps/client/bench/baseline 2>/dev/null && return 1
-  inizio=$(gh run list --workflow ci.yml --branch "$1" --commit "$2" --event pull_request --limit 1 --json createdAt -q '.[0].createdAt' 2>/dev/null)
+  # GitHub non risponde: non si sa, e nel dubbio si riallinea.
+  inizio=$(gh run list --workflow ci.yml --branch "$1" --commit "$2" --event pull_request --limit 1 --json createdAt -q '.[0].createdAt' 2>/dev/null) || return 0
   [ -n "$inizio" ] || return 1
   [ -n "$(git log origin/main --first-parent --since="$inizio" --format=%h -- apps/client/bench/baseline 2>/dev/null | head -n 1)" ]
 }
@@ -234,7 +245,7 @@ giro() {
         fi
         if [ $prova = 1 ]; then echo "farebbe: unisci.sh $n"; continue; fi
         tocca=$(git diff --name-only "$(git merge-base origin/main "$sha")" "$sha" -- .claude/strumenti 2>/dev/null | head -n 1)
-        out=$(FUB_CUSTODE=1 FOTO_VISTE=$foto "$FUB_DIR/unisci.sh" "$n" "$riga" 2>&1)
+        out=$(FUB_CUSTODE=1 SHA_LETTO=$sha FOTO_VISTE=$foto "$FUB_DIR/unisci.sh" "$n" "$riga" 2>&1)
         if grep -q '^unita' <<<"$out"; then fatto "unita #$n ($breve)$(grep -m1 spuntata <<<"$out" | sed 's/^/, /')"; rm -f "$S/approvate/$n" "$S/manutentore/$n"
           grep -q '^ATTENZIONE' <<<"$out" && avviso "unita-$n" "#$n ($breve) unita, ma: $(sed -n 's/^ATTENZIONE: //p' <<<"$out" | paste -sd';')"
           # Gli strumenti cambiati in main si reinstallano subito (installa.sh
@@ -315,7 +326,12 @@ giro() {
     if [ -n "$attese" ]; then catena "$n" "$attese"; continue; fi
     r=$(ramo_di "$n")
     [ -n "$r" ] || { [ $prova = 1 ] || rm -f "$f"; continue; }
-    c=""; for d in $(cat "$f"); do [ "$(gh pr view "$d" --json state -q .state)" = MERGED ] || c="$c #$d"; done
+    c=""; e=""
+    for d in $(cat "$f"); do
+      t=$(gh pr view "$d" --json state -q .state 2>/dev/null) && [ -n "$t" ] || { e=1; break; }
+      [ "$t" = MERGED ] || c="$c #$d"
+    done
+    [ -n "$e" ] && continue   # GitHub non risponde: si riguarda al giro dopo
     if [ -n "$c" ]; then avviso "dipende-$n" "#$n aspettava$c, chiusa senza unione: dipende.sh $n --via"; continue; fi
     # Una PR sopra che ha già preso l'ultima testa delle PR sotto non si
     # riallinea quando queste entrano: la sua CI ha già provato quei commit, e
@@ -353,7 +369,10 @@ giro() {
   for f in "$S"/prove/*; do
     [ -f "$f" ] || continue
     read -r c e ramo < "$f"
-    h=$(git ls-remote origin "refs/heads/$ramo" 2>/dev/null | cut -f1)
+    # Senza risposta l'esito resta per il giro dopo; un ramo tolto dà una
+    # risposta vuota, e il suo esito si butta.
+    h=$(git ls-remote origin "refs/heads/$ramo" 2>/dev/null) || continue
+    h=${h%%$'\t'*}
     if [ "$h" != "$c" ]; then :
     elif [ "$e" = verde ]; then fatto "prova sul cluster verde: $ramo (${c:0:9})"
     else avviso "prova-$ramo-$c" "prova sul cluster ROSSA su $ramo (${c:0:9}), prima della CI:"$'\n'"$(tail -n +2 "$f")"; fi
@@ -364,8 +383,10 @@ giro() {
   # aggiorna-pc.sh): un peggioramento di main nell'app vera. Letti e svuotati
   # ogni 20 minuti; un cluster spento non è un errore.
   if [ -n "${FUB_CLUSTER:-}" ] && [ $(( $(date +%s) - $(stat -c %Y "$S/allarmi-visti" 2>/dev/null || echo 0) )) -ge 1200 ]; then
+    # Il file si sposta prima di leggerlo: una riga scritta nel mezzo resta per
+    # la volta dopo. Uno già spostato e mai letto fino in fondo si rilegge.
     leggi='f=$HOME/.local/opt/fub/allarmi; [ -s "$f" ] && cat "$f"'
-    [ $prova = 1 ] || { touch "$S/allarmi-visti"; leggi="$leggi && : > \"\$f\""; }
+    [ $prova = 1 ] || { touch "$S/allarmi-visti"; leggi='f=$HOME/.local/opt/fub/allarmi; [ -s "$f.letti" ] || { [ -s "$f" ] && mv -f "$f" "$f.letti"; }; [ -s "$f.letti" ] && cat "$f.letti" && rm -f "$f.letti"'; }
     while IFS= read -r riga; do
       [ -n "$riga" ] && avviso "allarme-$(md5sum <<<"$riga" | cut -c1-12)" "PC delle prove: $riga"
     done < <(if cluster_qui; then bash -c "$leggi"; else timeout 30 ssh -o ConnectTimeout=5 -o BatchMode=yes "$FUB_CLUSTER" "$leggi"; fi 2>/dev/null)
@@ -379,8 +400,8 @@ giro() {
   if [ -n "$c" ] && [ "$c" != "$(cat "$S/main-visto" 2>/dev/null)" ]; then
     while IFS=$'\t' read -r n r <&5; do
       git fetch -q origin "+refs/heads/$r:refs/remotes/origin/$r" 2>/dev/null || continue
-      t=$(git merge-tree --write-tree origin/main "origin/$r" 2>/dev/null) || continue
-      [ "${t%%$'\n'*}" = "$(git rev-parse 'origin/main^{tree}')" ] || continue
+      t=$(unita_in_main "origin/$r") || continue
+      [ "$t" = "$(git rev-parse 'origin/main^{tree}')" ] || continue
       if [ $prova = 1 ]; then echo "farebbe: chiude #$n ($r), già tutta in main"; continue; fi
       # Senza --delete-branch, che toglierebbe anche il ramo locale alla cieca.
       h=$(git rev-parse "origin/$r")
@@ -424,12 +445,19 @@ giro() {
     else main_illeggibile "main-illeggibile-$(date +%F)" "le corse della CI di main non si leggono da GitHub: un rosso adesso non si vedrebbe"; fi
   fi
   esito=$e
-  if [[ "$esito" =~ ^(failure|cancelled|timed_out)$ ]] && ! grep -qxF "main-$c" "$S/avvisati" &&
+  # Una corsa rilanciata tiene il suo numero: ogni tentativo ha il suo avviso,
+  # o un rosso vero dopo il rilancio non lo direbbe nessuno.
+  k="main-$c"; a=""
+  if [[ "$esito" =~ ^(failure|cancelled|timed_out)$ ]]; then
+    a=$(gh api "repos/{owner}/{repo}/actions/runs/$c" -q .run_attempt 2>/dev/null)
+    [[ "$a" =~ ^[0-9]+$ ]] && [ "$a" -gt 1 ] && k="main-$c-$a"
+  fi
+  if [[ "$esito" =~ ^(failure|cancelled|timed_out)$ ]] && ! grep -qxF "$k" "$S/avvisati" &&
     { ! cad=$(job_caduti "$c") || [ -z "$cad" ]; }; then
     cad=""
-    main_illeggibile "main-$c" "main rosso (corsa $c), job non leggibili: guardala con fub rossi main"
+    main_illeggibile "$k" "main rosso (corsa $c), job non leggibili: guardala con fub rossi main"
   elif [ -n "$c" ]; then rm -f "$S/main-letture"; fi
-  if [ -n "$cad" ] && [[ "$esito" =~ ^(failure|cancelled|timed_out)$ ]] && ! grep -qxF "main-$c" "$S/avvisati"; then
+  if [ -n "$cad" ] && [[ "$esito" =~ ^(failure|cancelled|timed_out)$ ]] && ! grep -qxF "$k" "$S/avvisati"; then
     rossi=""; issues=""; tutti_inst=1
     while IFS=$'\t' read -r job nome come durato <&4; do
       # Un job annullato o scaduto non ha un errore suo: si dice quanto è durato.
@@ -438,8 +466,7 @@ giro() {
       if i=$(instabile "$e"); then issues="$issues #$i"; else tutti_inst=0; rossi+="== $nome"$'\n'"$e"$'\n'; fi
     done 4<<<"$cad"
     if [ $tutti_inst = 1 ]; then
-      segna "main-$c"; ricorre "$issues"
-      a=$(gh api "repos/{owner}/{repo}/actions/runs/$c" -q .run_attempt 2>/dev/null)
+      segna "$k"; ricorre "$issues"
       if corsa_main_dopo; then
         fatto "main rosso solo per test instabili noti ($issues), corsa $c: li rifà la corsa già partita o in attesa"
       elif [ "${a:-9}" -lt 2 ] && [ $prova = 0 ] && gh run rerun "$c" --failed > /dev/null 2>&1; then
@@ -450,7 +477,7 @@ giro() {
       [ -n "$verde" ] && unite=$(git log --first-parent --format=%s "$verde..$h" 2>/dev/null |
         sed -nE 's/^Merge pull request #([0-9]+) from [^/]+\/(.*)/#\1 (\2)/p; s/^(.*) \(#([0-9]+)\)$/#\2 (\1)/p' | paste -sd' ')
       unite=${unite:+", unite dopo l'ultima corsa verde: $unite"}
-      avviso "main-$c" "main rosso (corsa $c$([ "$esito" = failure ] || echo ", fermata a metà"))$unite:"$'\n'"${rossi%$'\n'}"
+      avviso "$k" "main rosso (corsa $c$([ "$esito" = failure ] || echo ", fermata a metà"))$unite:"$'\n'"${rossi%$'\n'}"
     fi
   fi
 

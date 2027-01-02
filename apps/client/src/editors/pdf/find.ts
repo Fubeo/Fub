@@ -366,6 +366,7 @@ export function wireFind(state: PdfViewState, life: Lifetime): PdfFindHandle {
 
   // Riapplica i segni quando una pagina entra in vista
   life.add(state.onEvent("page", paintAllMarks));
+  life.add(state.onEvent("words", updateUi));
 
   const handle: PdfFindHandle = {
     focus() {

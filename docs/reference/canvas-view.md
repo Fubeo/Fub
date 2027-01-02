@@ -10,7 +10,7 @@
 > (`_jumpCamera` in `engine-camera.ts`, `_paintGrid` in `engine-drag.ts`, `_refreshDetail` in `engine-cards.ts`, `_keydown` in `engine-keys.ts`), `jumps.ts`, `guides.ts`,
 > `chrome/navigator.ts`, `chrome/radial.ts`, `view-state.ts`, `lod.ts`, `find.ts`,
 > `chrome/find-bar.ts`, `chrome/workspace.ts` e `a11y.ts`, con le loro prove;
-> i conti della camera in `apps/client/src/editors/spatial/camera.ts`.
+> i conti della camera in `apps/client/src/spatial/camera.ts`.
 
 Questa pagina viene da [I tasti e i gesti della lavagna](canvas-input.md),
 che tiene i tasti, i comandi e i gesti sulle schede, e da
@@ -427,7 +427,7 @@ col perché. Il punto, e il nome che lo dice:
 
 | Dove si è | Il percorso | Il nome |
 |---|---|---|
-| una cella che si scrive (il contesto della scheda, T42) | `/Conti/voti.xlsx#B3` | «Apri a lato su B3» |
+| una cella che si scrive (il contesto della scheda, T42) | `/Conti/voti.xlsx#'Voti 2025'!B3` | «Apri a lato su B3» |
 | un PDF (la pagina che mostra, `CardView.page`) | `/Libri/manuale.pdf#page=3` | «Apri a lato alla pagina 3» |
 | una scheda di nota con una sezione (il suo `subpath`) | `/Note/Fisica.md#Scopo` | «Apri a lato su «Scopo»» |
 | altrove | il file col `subpath` della scheda | «Apri a lato per questo» |
@@ -435,10 +435,10 @@ col perché. Il punto, e il nome che lo dice:
 Il percorso va a `onOpenPathBeside`, come «Apri a lato» del menu della
 scheda (`openPathBeside` in `state/document-controller-open.ts`): la shell lo
 risolve come un link (`resolvedReference`); `#page=N` di un PDF arriva alla
-pagina, un punto che la risoluzione porta si rivela (`reveal`), e un altro
-frammento apre il file in cima con l'avviso «Questa vista di … non sa portare
-a quel punto.». È il caso della cella: la griglia non riceve un punto da un
-link. Se il riquadro vicino, quello che la divisione metterebbe
+pagina, `#'Foglio'!B3` alla cella (`landOnSheetCell`), un punto che la
+risoluzione porta si rivela (`reveal`), e un altro frammento, come una cella
+senza foglio, apre il file in cima con l'avviso «Questa vista di … non sa
+portare a quel punto.». Se il riquadro vicino, quello che la divisione metterebbe
 a destra, mostra già il file, si torna lì invece di dividere
 (`openDocumentBeside` con `reuse`; un `fub://open` divide sempre). Anche in
 una disposizione annidata: il vicino sta nel ramo dopo quello del riquadro
@@ -501,5 +501,7 @@ Lo stato sta nella chiave `canvas.view:<documentId>`:
 - Una scrittura che non riesce lascia una riga nel registro e la lavagna va
   avanti. Una lettura che non riesce fa partire la lavagna come prima, e
   quella lavagna non scrive (non si sa che cosa coprirebbe).
-- La shell non porta gli stati di vista con il nome: una lavagna rinominata
-  riparte dalla vista intera.
+- Gli stati di vista di un file lo seguono quando cambia nome o cartella, da
+  Fub o da fuori: la lavagna rinominata riparte da dove eri
+  (`ViewStates::follow_rename` in `viewstate.rs`, che li riconosce dalla chiave
+  `<che cosa>:<documento>` o `<che cosa>:<documento>:<parte>`).

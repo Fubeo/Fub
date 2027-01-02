@@ -65,7 +65,7 @@ impl Reader<'_> {
                         self.read_blocks(sc, c, rels, out, depth + 1);
                     }
                 }
-                "w:bookmarkStart" | "w:bookmarkEnd" | "w:commentRangeStart" | "w:commentRangeEnd" | "w:permStart" | "w:permEnd" => {
+                name if super::MARKERS.contains(&name) => {
                     if let Some(o) = self.marker(e) {
                         sc.pending.push(o);
                     }
@@ -161,6 +161,10 @@ impl Reader<'_> {
                 let name = e.attr("w:name").map(str::trim).unwrap_or("").to_string();
                 if name.is_empty() || name.len() > 256 {
                     return None;
+                }
+                let column = |a: &str| e.attr(a).and_then(|v| v.trim().parse::<u32>().ok());
+                if let (Some(first), Some(last)) = (column("w:colFirst"), column("w:colLast")) {
+                    self.doc.settings.bookmark_columns.insert(name.clone(), (first, last));
                 }
                 self.bookmarks.insert(id, name.clone());
                 Some(InlineObject::BookmarkStart { name })
@@ -342,6 +346,20 @@ impl Reader<'_> {
         })
     }
 
+    /// A marker between two rows or two cells: the end of a range closes it in the cell before
+    /// (`prev`), a start waits for the next paragraph read, as between two blocks.
+    fn marker_between(&mut self, sc: &mut StoryCtx, e: &El, prev: Option<&mut Cell>) {
+        let Some(o) = self.marker(e) else { return };
+        let empty_range = !sc.pending.is_empty();
+        sc.pending.push(o);
+        if let Some(cell) = prev
+            && !empty_range
+            && e.name.ends_with("End")
+        {
+            self.flush_pending(sc, &mut cell.blocks);
+        }
+    }
+
     fn read_table(&mut self, sc: &mut StoryCtx, t: &El, rels: &Rels, depth: usize) -> Option<Table> {
         let mut table = Table::default();
         if let Some(p) = t.child("w:tblPr") {
@@ -377,18 +395,26 @@ impl Reader<'_> {
                 .map(|c| crate::units::tw(c, "w:w").unwrap_or(0.0).clamp(0.0, crate::units::MAX_LEN_PT))
                 .collect();
         }
-        let mut rows = Vec::new();
-        collect(t, "w:tr", &mut rows, &mut Vec::new(), 0);
-        for (tr, row_controls) in rows.into_iter().take(MAX_ROWS) {
+        let (mut rows, mut row_marks) = (Vec::new(), Vec::new());
+        collect(t, "w:tr", &mut rows, &mut row_marks, &mut Vec::new(), 0);
+        let mut row_marks = row_marks.into_iter().peekable();
+        for (ri, (tr, row_controls)) in rows.into_iter().take(MAX_ROWS).enumerate() {
+            while let Some((_, m)) = row_marks.next_if(|(at, _)| *at <= ri) {
+                self.marker_between(sc, m, table.rows.last_mut().and_then(|r| r.cells.last_mut()));
+            }
             let mut row = Row { props: tr.child("w:trPr").map(trpr).unwrap_or_default(), cells: Vec::new(), controls: row_controls };
             row.props.exceptions = tr.child("w:tblPrEx").map(|e| Box::new(self.pc.tblpr(e)));
             if let Some(ch) = tr.child("w:trPr").and_then(|p| p.child("w:trPrChange")) {
                 let old = ch.child("w:trPr").map(trpr).unwrap_or_default();
                 row.props.fmt_change = PropChange::boxed(self.revision(RevisionKind::Format, ch), old);
             }
-            let mut tcs = Vec::new();
-            collect(tr, "w:tc", &mut tcs, &mut Vec::new(), 0);
-            for (tc, cell_controls) in tcs.into_iter().take(MAX_COLS) {
+            let (mut tcs, mut cell_marks) = (Vec::new(), Vec::new());
+            collect(tr, "w:tc", &mut tcs, &mut cell_marks, &mut Vec::new(), 0);
+            let mut cell_marks = cell_marks.into_iter().peekable();
+            for (ci, (tc, cell_controls)) in tcs.into_iter().take(MAX_COLS).enumerate() {
+                while let Some((_, m)) = cell_marks.next_if(|(at, _)| *at <= ci) {
+                    self.marker_between(sc, m, row.cells.last_mut());
+                }
                 let (mut props, hcont) = tc
                     .child("w:tcPr")
                     .map(|p| tcpr(&self.pc, p))
@@ -408,9 +434,23 @@ impl Reader<'_> {
                 sc.in_cell = outer;
                 row.cells.push(Cell { props, blocks, controls: cell_controls });
             }
+            for (_, m) in cell_marks {
+                self.marker_between(sc, m, row.cells.last_mut());
+            }
+            // Nothing in the row comes after these: they stay in it.
+            if let Some(cell) = row.cells.last_mut() {
+                self.flush_pending(sc, &mut cell.blocks);
+            }
             if !row.cells.is_empty() {
                 table.rows.push(row);
             }
+        }
+        for (_, m) in row_marks {
+            self.marker_between(sc, m, table.rows.last_mut().and_then(|r| r.cells.last_mut()));
+        }
+        // After the last row: they stay in the table.
+        if let Some(cell) = table.rows.last_mut().and_then(|r| r.cells.last_mut()) {
+            self.flush_pending(sc, &mut cell.blocks);
         }
         if table.rows.is_empty() {
             return None;

@@ -93,7 +93,9 @@ fn una_riga_non_cambia_il_vault_di_quelle_dopo() {
             .to_string(),
         )
         .unwrap();
+        // Dentro il JSON il percorso è una stringa JSON: su Windows ha dei `\`.
         let riga = riga
+            .replace(r#""ALTRO""#, &serde_json::json!(testo(&altro)).to_string())
             .replace("ALTRO", testo(&altro))
             .replace("CATTURA", testo(&banco.dove("cattura.json")));
         let output = banco.repl(format!("{riga}\nwrite a.md --text Y --force\n"));
@@ -380,4 +382,113 @@ fn il_formato_vale_anche_per_gli_errori_di_lettura() {
             assert_eq!(errore["kind"], "bad_args", "{args:?}");
         }
     }
+}
+
+/// `--offset` da solo salta le prime e dà tutte le altre: si ignorava.
+#[test]
+fn offset_senza_limit_salta_le_prime() {
+    let banco = Banco::nuovo();
+    for nome in ["b.md", "c.md"] {
+        std::fs::write(banco.dove("v").join(nome), "intatta").unwrap();
+    }
+    for comando in [&["files"][..], &["search", "intatta"], &["query"]] {
+        let elenco = |finestra: &[&str]| -> Vec<serde_json::Value> {
+            let mut args = vec!["--format", "json"];
+            args.extend_from_slice(finestra);
+            args.extend_from_slice(comando);
+            let output = banco.cli(&args);
+            assert!(output.status.success(), "{comando:?}: {output:?}");
+            let letto: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+            letto["data"]["items"].as_array().unwrap().clone()
+        };
+        let tutte = elenco(&[]);
+        assert_eq!(tutte.len(), 3, "{comando:?}");
+        assert_eq!(elenco(&["--offset", "1"]), tutte[1..], "{comando:?}");
+        assert!(elenco(&["--offset", "9"]).is_empty(), "{comando:?}");
+    }
+}
+
+/// Più modifiche in una riga si leggono tutte prima di scriverne una, e se una
+/// si rifiuta il messaggio dice quali sono già nel file.
+#[test]
+fn properties_dice_che_cosa_ha_gia_scritto() {
+    let banco = Banco::nuovo();
+    let output = banco.cli(&["properties", "a.md", "--set", "uno=1", "--set", "=2"]);
+    assert_eq!(output.status.code(), Some(2), "{output:?}");
+    assert_eq!(banco.letta("v/a.md"), "intatta", "la prima si è scritta");
+
+    // Una chiave scritta come `? due` si legge, ma non si riscrive.
+    std::fs::write(banco.dove("v/b.md"), "---\n? due\n: 1\n---\n").unwrap();
+    let output = banco.cli(&["properties", "b.md", "--set", "uno=1", "--set", "due=2"]);
+    assert!(!output.status.success(), "{output:?}");
+    assert!(banco.letta("v/b.md").contains("uno: 1"), "{output:?}");
+    let detto = errori(&output);
+    assert!(
+        detto.contains("Già scritto prima di questo: impostare `uno`"),
+        "{detto}"
+    );
+}
+
+/// Una prova di `login` e di `mfa` non parla con il server e non salva niente:
+/// apriva l'accesso, e creava l'account se non c'era.
+#[test]
+fn login_in_prova_non_parla_con_nessuno() {
+    let banco = Banco::nuovo();
+    let password = banco.dove("password");
+    std::fs::write(&password, "una password lunga abbastanza\n").unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&password, std::fs::Permissions::from_mode(0o600)).unwrap();
+    }
+    let ascolto = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    ascolto.set_nonblocking(true).unwrap();
+    let base = format!("http://{}", ascolto.local_addr().unwrap());
+    let prova = |args: &[&str]| {
+        banco
+            .comando(&["--format", "json", "--dry-run"])
+            .args(args)
+            .env("FUB_SERVICES_URL", &base)
+            .env("FUB_SERVICES_TOKEN", "un-token")
+            .env_remove("FUB_SERVICES_TOKEN_FILE")
+            .stdin(std::process::Stdio::null())
+            .output()
+            .unwrap()
+    };
+    let password = testo(&password);
+    for args in [
+        &["login", "io@esempio.it", "--password-file", password][..],
+        &[
+            "login",
+            "io@esempio.it",
+            "--password-file",
+            password,
+            "--enroll",
+        ],
+        &["mfa", "--enroll"],
+    ] {
+        let output = prova(args);
+        assert!(output.status.success(), "{args:?}: {output:?}");
+        let letto: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(letto["data"]["dry_run"], true, "{args:?}: {letto}");
+        assert!(ascolto.accept().is_err(), "{args:?} ha chiamato il server");
+        for nome in ["services-token", "mfa-secret"] {
+            assert!(!banco.dove("config").join(nome).exists(), "{args:?} {nome}");
+        }
+    }
+}
+
+/// `capture` in una sessione aperta con `--vault` scrive in quel vault, anche
+/// se la riga lo ripete.
+#[test]
+fn capture_scrive_nel_vault_della_sessione() {
+    let banco = Banco::nuovo();
+    let v = banco.dove("v");
+    let output = banco.repl(format!(
+        "capture --title X --text una --note b.md\n\
+         capture --title X --text due --note c.md --vault {}\n",
+        testo(&v)
+    ));
+    assert_eq!(banco.note("v"), ["a.md", "b.md", "c.md"], "{output:?}");
+    assert_eq!(banco.note("altro"), ["a.md"], "{output:?}");
 }

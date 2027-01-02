@@ -8,6 +8,7 @@ import { TAB_EXIT_MS, watchTabFocus } from "../../core/tab-exit";
 import type { Disposer, DxPartContext } from "../context";
 import { inputAction, keyAction, type InputAction } from "./keys";
 import { isCollapsed } from "./selection";
+import { isTab } from "../../../kit/sign-key";
 
 export interface ImeDeps {
   /** Esegue un'azione; `true` se l'ha presa. */
@@ -54,7 +55,7 @@ export function mountIme(ctx: DxPartContext, deps: ImeDeps): Disposer {
 
   const onKey = (e: KeyboardEvent): void => {
     if (composingKey(e)) return;
-    if (e.key === "Tab" && !e.ctrlKey && !e.metaKey && !e.altKey && (tabFocus || Date.now() <= tabLeaves)) return;
+    if (isTab(e) && !e.ctrlKey && !e.metaKey && !e.altKey && (tabFocus || Date.now() <= tabLeaves)) return;
     if (!TAB_EXIT_KEEPS.has(e.key)) tabLeaves = 0;
     const stop = (): void => {
       e.preventDefault();

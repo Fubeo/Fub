@@ -9,12 +9,13 @@
 // fotogramma: il puntatore si muove a ogni tocco, la selezione può avere 50 000
 // elementi, e una lettura vecchia non si mostra.
 
+import { vocePannello } from "./pannelli";
 import { CAMBIA_UNITA } from "./unita";
 import { plural, t } from "../../../strings";
 import type { Point } from "../../../scene/matrix";
 import type { EditorContext } from "../context";
 import { editSymbol, exitSymbol } from "../symbol-mode";
-import { livelloMuto, SUL_LIVELLO_CORRENTE } from "../../../motore/livello-gesto";
+import { livelloMuto, mutoPerComando, rifiutaMuto, SUL_LIVELLO_CORRENTE } from "../../../motore/livello-gesto";
 import { creaMenuZoom, isComandoVista, type ComandoVista } from "./zoom-menu";
 import { COMANDO_ZOOM_SCELTA, comandoVisualizza, isComandoVisualizza, statoVisualizza, voceVisualizza, type ComandoVisualizza } from "./visualizza";
 
@@ -102,6 +103,8 @@ export function voceClienteCompleto(ctx: EditorContext, id: string): string | nu
   if (immagini !== undefined) return immagini;
   const esporta = voceEsporta(ctx, id);
   if (esporta !== undefined) return esporta;
+  const pannello = vocePannello(ctx, id);
+  if (pannello !== undefined) return pannello;
   const visualizza = voceVisualizza(ctx, id);
   return visualizza !== undefined ? visualizza : voceClienteBanda(id);
 }
@@ -178,6 +181,10 @@ export function comandoDiFub(ctx: EditorContext, id: string): boolean {
     ctx.moveIntoLayer(muto);
     return true;
   }
+  // Un comando che mette un oggetto in un livello senza id nascosto o bloccato:
+  // lo si dice, e non parte.
+  const muto = mutoPerComando(ctx, id);
+  if (muto !== null && rifiutaMuto(ctx, muto)) return true;
   const comando = COMANDI_DI_FUB[id];
   if (comando === undefined) return false;
   comando(ctx);

@@ -25,11 +25,11 @@ use fub_abi::command::{
     CommandSpec, DocumentNameKeys, InvokeMode, ParamKind, ParamSpec,
 };
 use fub_abi::model::DocId;
-use fub_abi::text::{Arg, StringCatalog, Text};
-use fub_abi::traits::{CommandProvider, HostApi, ReadApi, VaultRead};
+use fub_abi::text::{Arg, StringCatalog, Strings, Text};
+use fub_abi::traits::{CommandProvider, HostApi, HostEnv, ReadApi, VaultRead};
 use fub_abi::transfer::{
     copy_names, ArtifactSink, ExportProvider, ExportReport, ExportRequest, ExportSelection,
-    ExportTarget, TransferNote,
+    ExportTarget, NoteLevel, TransferNote,
 };
 use fub_abi::PluginError;
 use gridcraft_calc::recalc::Key;
@@ -38,6 +38,11 @@ use gridcraft_model::{Visibility, Workbook};
 
 use crate::ricalcolo::{self, Motivo, Ricalcolo};
 use crate::{guarded, read, XlsxError, FORMAT_ID};
+
+mod phrases;
+
+pub use phrases::PHRASES;
+use phrases::{counted, note};
 
 /// La destinazione di questo provider.
 pub const TARGET_PDF: &str = "xlsx.copy.pdf";
@@ -121,10 +126,9 @@ impl ExportProvider for XlsxExport {
             if is_workbook(host, &doc) {
                 chosen.push(doc);
             } else {
-                report.log.push(
-                    TransferNote::info("non è una cartella .xlsx: resta fuori")
-                        .about(doc.to_string()),
-                );
+                report
+                    .log
+                    .push(note(NoteLevel::Info, "not_workbook", Vec::new()).about(doc.to_string()));
             }
         }
         if chosen.is_empty() {
@@ -139,17 +143,23 @@ impl ExportProvider for XlsxExport {
         }
         for (doc, name) in chosen.iter().zip(copy_names(&chosen, "pdf")) {
             let entry = doc.to_string();
-            let printed = host.read_document_bytes(doc).and_then(|bytes| {
-                print(&bytes, sheets, file_name(doc)).map_err(|error| {
-                    PluginError::BadArgs(format!("`{doc}` cannot be printed: {error}").into())
-                })
-            });
+            let printed = host
+                .read_document_bytes(doc)
+                .map_err(|error| error.message().to_string())
+                .and_then(|bytes| {
+                    print(&bytes, sheets, file_name(doc)).map_err(|error| error.to_string())
+                });
             let printed = match printed {
                 Ok(printed) => printed,
-                Err(error) => {
-                    report
-                        .log
-                        .push(TransferNote::warning(error.to_string()).about(entry));
+                Err(reason) => {
+                    report.log.push(
+                        note(
+                            NoteLevel::Warning,
+                            "failed",
+                            vec![Arg::text("reason", reason)],
+                        )
+                        .about(entry),
+                    );
                     continue;
                 }
             };
@@ -257,54 +267,6 @@ fn senza_valore(workbook: &Workbook, calcolo: &Ricalcolo) -> Vec<(Key, Option<Mo
         .collect()
 }
 
-/// Perché una formula senza valore si stampa vuota, nelle parole del
-/// rapporto: per una formula e per più.
-fn motivo_detto(motivo: Motivo) -> (&'static str, &'static str) {
-    match motivo {
-        Motivo::Funzione => (
-            "usa una funzione o un nome che Fub non conosce",
-            "usano una funzione o un nome che Fub non conosce",
-        ),
-        Motivo::Esterna => (
-            "legge un'altra cartella o un foglio che non c'è",
-            "leggono un'altra cartella o un foglio che non c'è",
-        ),
-        Motivo::Circolare => (
-            "è su un riferimento circolare",
-            "sono su un riferimento circolare",
-        ),
-        Motivo::Matrice => (
-            "è una formula matrice, o versa i suoi valori in altre celle",
-            "sono formule matrice, o versano i loro valori in altre celle",
-        ),
-        Motivo::Risultato => (
-            "dà un risultato che una cella non tiene",
-            "danno un risultato che una cella non tiene",
-        ),
-        Motivo::Illeggibile => ("Fub non sa leggerla", "Fub non sa leggerle"),
-        Motivo::Bloccata => (
-            "il suo valore lo tiene il file",
-            "il loro valore lo tiene il file",
-        ),
-        Motivo::Dipende => (
-            "legge una formula che Fub non sa calcolare",
-            "leggono una formula che Fub non sa calcolare",
-        ),
-        Motivo::Manuale => (
-            "la cartella ha il calcolo manuale",
-            "la cartella ha il calcolo manuale",
-        ),
-        Motivo::Troppe => (
-            "le formule da calcolare sono troppe",
-            "le formule da calcolare sono troppe",
-        ),
-        Motivo::Errore => (
-            "il calcolo di Fub non è riuscito",
-            "il calcolo di Fub non è riuscito",
-        ),
-    }
-}
-
 /// Gli avvisi su ciò che il PDF non porta, contati sul modello.
 fn losses(
     workbook: &Workbook,
@@ -319,18 +281,15 @@ fn losses(
         .iter()
         .filter(|sheet| sheet.visibility != Visibility::Visible)
         .count();
-    if sheets == Sheets::All && hidden > 0 {
-        notes.push(TransferNote::warning(format!(
-            "{} non si stampa{}",
-            counted(hidden, "foglio nascosto", "fogli nascosti"),
-            if hidden == 1 { "" } else { "no" }
-        )));
+    if sheets == Sheets::All {
+        notes.extend(counted(NoteLevel::Warning, "hidden", hidden));
     }
     if sheets == Sheets::Active && workbook.sheets.len() > 1 {
-        notes.push(TransferNote::info(format!(
-            "si stampa soltanto il foglio attivo del file, su {}",
-            counted(workbook.sheets.len(), "foglio", "fogli")
-        )));
+        notes.push(note(
+            NoteLevel::Info,
+            "active_only",
+            vec![TransferNote::count("n", workbook.sheets.len())],
+        ));
     }
     let empty = workbook
         .sheets
@@ -342,13 +301,7 @@ fn losses(
                 && !printed.contains(index)
         })
         .count();
-    if empty > 0 {
-        notes.push(TransferNote::info(format!(
-            "{} senza niente da stampare non {} pagine",
-            counted(empty, "foglio", "fogli"),
-            if empty == 1 { "ha" } else { "hanno" }
-        )));
-    }
+    notes.extend(counted(NoteLevel::Info, "empty", empty));
     let in_print = |index: usize| printed.contains(&index);
     let comments: usize = workbook
         .sheets
@@ -357,13 +310,7 @@ fn losses(
         .filter(|(index, _)| in_print(*index))
         .map(|(_, sheet)| sheet.comments.len())
         .sum();
-    if comments > 0 {
-        notes.push(TransferNote::warning(format!(
-            "{} non si stampa{}",
-            counted(comments, "nota o commento", "note e commenti"),
-            if comments == 1 { "" } else { "no" }
-        )));
-    }
+    notes.extend(counted(NoteLevel::Warning, "comments", comments));
     let mut computed = 0usize;
     let mut blank: BTreeMap<Motivo, usize> = BTreeMap::new();
     for &((sheet, _), motivo) in senza {
@@ -375,38 +322,19 @@ fn losses(
             Some(motivo) => *blank.entry(motivo).or_default() += 1,
         }
     }
-    if computed > 0 {
-        notes.push(TransferNote::info(format!(
-            "{} senza un valore salvato nel file si stampa{} con il valore calcolato da Fub",
-            counted(computed, "formula", "formule"),
-            if computed == 1 { "" } else { "no" },
-        )));
-    }
+    notes.extend(counted(NoteLevel::Info, "computed", computed));
     for (motivo, n) in blank {
-        let (one, many) = motivo_detto(motivo);
-        notes.push(TransferNote::warning(format!(
-            "{} senza un valore salvato nel file si stampa{} vuot{}: {}",
-            counted(n, "formula", "formule"),
-            if n == 1 { "" } else { "no" },
-            if n == 1 { "a" } else { "e" },
-            if n == 1 { one } else { many },
-        )));
+        notes.extend(counted(NoteLevel::Warning, phrases::blank(motivo), n));
     }
     if pages >= MAX_PAGES {
-        notes.push(TransferNote::warning(format!(
-            "il PDF si ferma a {MAX_PAGES} pagine: le altre non ci sono"
-        )));
+        notes.push(note(
+            NoteLevel::Warning,
+            "max_pages",
+            vec![TransferNote::count("limit", MAX_PAGES)],
+        ));
     }
-    notes.push(TransferNote::info(
-        "il PDF è una stampa dei valori delle celle: formule, convalide, filtri e \
-         collegamenti fra fogli restano nella cartella, e i caratteri diventano i quattordici \
-         del PDF",
-    ));
+    notes.push(note(NoteLevel::Info, "values_only", Vec::new()));
     notes
-}
-
-fn counted(n: usize, one: &str, many: &str) -> String {
-    format!("{n} {}", if n == 1 { one } else { many })
 }
 
 const T_TITLE: &str = "cmd.xlsx.export-pdf.title";
@@ -510,7 +438,7 @@ fn named_workbook(host: &dyn HostApi, args: &serde_json::Value) -> Result<DocId,
 /// che la stampa non porta. Il PDF si stampa in memoria e si conta come lo
 /// conta l'export; niente si accoda e niente si scrive. Il piano non tocca
 /// documenti: si approva il sommario.
-fn preview<H: VaultRead + ?Sized>(
+fn preview<H: VaultRead + HostEnv + ?Sized>(
     host: &H,
     doc: &DocId,
     sheets: Sheets,
@@ -520,11 +448,19 @@ fn preview<H: VaultRead + ?Sized>(
         PluginError::BadArgs(format!("`{doc}` cannot be printed: {error}").into())
     })?;
     // Un avviso per riga, come nell'attività: il sommario si mostra con i
-    // suoi a capo. La nota su ciò che un PDF non porta mai c'è sempre.
+    // suoi a capo. La nota su ciò che un PDF non porta mai c'è sempre. Il
+    // sommario le porta come argomento, che nessuno traduce: si compongono
+    // qui, nella lingua di chi guarda.
+    let phrases = phrases::catalog();
+    let locale = host.user_locale();
+    let strings = Strings::new(&phrases, "it", &locale);
     let losses = printed
         .losses
         .iter()
-        .map(|note| format!("– {}", note.message))
+        .map(|note| match &note.text {
+            Some(said) => format!("– {}", strings.render(&Text::Message(said.clone()))),
+            None => format!("– {}", note.message),
+        })
         .collect::<Vec<_>>()
         .join("\n");
     let summary = Text::message(

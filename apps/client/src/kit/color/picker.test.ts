@@ -346,4 +346,30 @@ describe("la barra della sfumatura (Piano 8 T16)", () => {
     const radial = picker({ tipo: tipo("radial") }).element;
     expect(radial.querySelector<HTMLElement>(".kit-color-gbar i")!.style.background).toContain("radial-gradient");
   });
+
+  it("l'opacità trascinata dice ogni passo, e una volta sola che il gesto è finito", () => {
+    const steps: number[] = [];
+    const done: number[] = [];
+    const { element } = picker({
+      piacere: { label: "Colore a piacere", expanded: true },
+      opacita: { label: "Opacità", value: 80, onChange: (p) => steps.push(p), onCommit: (p) => done.push(p) },
+    });
+    document.body.append(element);
+    const box = element.querySelector<HTMLElement>(".kit-color-opacity-box")!;
+    const at = (type: string, clientX: number) => box.dispatchEvent(new PointerEvent(type, { clientX, button: 0, bubbles: true }));
+    at("pointerdown", 100);
+    at("pointermove", 80);
+    at("pointermove", 60);
+    expect(steps).toEqual([70, 60]);
+    expect(done).toEqual([]);
+    at("pointerup", 60);
+    expect(done).toEqual([60]);
+    const field = box.querySelector("input")!;
+    field.focus();
+    field.value = "50";
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    field.dispatchEvent(new Event("blur"));
+    expect(done).toEqual([60, 50]);
+    element.remove();
+  });
 });

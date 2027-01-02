@@ -22,7 +22,8 @@ import { t } from "../../../i18n/strings";
 import { childName, pageName } from "../../../rules/mirrored";
 import { allCommands, readBinding, showSetting } from "../../../ui/commands";
 import { notify } from "../../../ui/notify";
-import { rememberCommand, startCommand } from "../../../ui/palette";
+import { rememberCommand } from "../../../state/command-memory";
+import { startCommand } from "../../../ui/palette";
 import type { OpenWay, Reading } from "./model";
 import type { ActionId, Row } from "./sources";
 import { runWorkspaceRow } from "./workspaces-mode";
@@ -59,7 +60,7 @@ export async function openNote(doc: string, way: OpenWay): Promise<boolean> {
     }
     way = "split";
   }
-  return way === "split" ? openDocumentAside(doc, { gesture: true }) : openDocument(doc);
+  return way === "split" ? openDocumentAside(doc, { gesture: true }) : openDocument(doc, { gesture: true });
 }
 
 const point = (at: number) => ({ span: { start: at, end: at } });

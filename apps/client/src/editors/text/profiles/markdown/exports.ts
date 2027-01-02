@@ -15,4 +15,10 @@ export const MARKDOWN_EXPORTS: readonly SurfaceExport[] = [
     label: () => t("markdown.export.html"),
     detail: () => t("markdown.export.html.desc"),
   },
+  {
+    target: "importers.html",
+    label: () => t("markdown.export.html_comments"),
+    detail: () => t("markdown.export.html_comments.desc"),
+    options: () => ({ comments: true }),
+  },
 ];

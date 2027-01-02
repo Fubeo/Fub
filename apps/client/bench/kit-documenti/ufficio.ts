@@ -295,7 +295,7 @@ function findSample(lifetime: Lifetime): HTMLElement {
   box.style.minHeight = "96px";
   const status = { current: 1, total: 2 };
   const row = createOfficeFindRow({
-    placeholder: "Trova nel documento",
+    placeholder: () => "Trova nel documento",
     canReplace: true,
     onSearch: () => status,
     onNext: () => status,

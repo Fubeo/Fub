@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { state } from "./store";
-import { closeDocumentWindowByLabel, drainDocumentWindows, openCurrentInNewWindow, pendingDocumentWindows } from "./document-windows";
+import { enterVaultVisit, state, vaultOpened, vaultOpens } from "./store";
+import { forwardNotice } from "./kernel";
+import { adoptDocumentWindows, closeDocumentWindowByLabel, drainDocumentWindows, openCurrentInNewWindow, pendingDocumentWindows, watchDocumentWindows } from "./document-windows";
 import { DocumentWindowSilent, DocumentWindowUnsupported } from "./document-bridge";
 import { mountCloseGuard } from "./close-guard";
 import { declareShell, DESKTOP_CAPABILITIES, MOBILE_CAPABILITIES, type ClientShell } from "../platform/capabilities";
@@ -14,6 +15,7 @@ const fixture = vi.hoisted(() => ({
     onDocumentWindowCloseRequested: vi.fn(),
     openDocumentWindow: vi.fn(),
     closeDocumentWindow: vi.fn(),
+    listDocumentWindows: vi.fn(),
   },
   sessions: {
     get: vi.fn(),
@@ -28,15 +30,20 @@ const fixture = vi.hoisted(() => ({
     protectNow: vi.fn((): string[] => []),
   },
   attach: vi.fn(),
+  arrive: vi.fn(),
+  confirm: vi.fn(),
   notify: vi.fn(),
+  said: vi.fn(),
   showsBytes: vi.fn(() => false),
   onClose: vi.fn(),
   flushBeforeClose: vi.fn(async (): Promise<string[]> => []),
 }));
 vi.mock("../host/ipc", () => ({ api: fixture.api, onClose: fixture.onClose }));
+vi.mock("../platform/confirm", () => ({ confirm: fixture.confirm }));
 vi.mock("./document-session", () => ({ documentSessions: fixture.sessions, flushBeforeClose: fixture.flushBeforeClose }));
 vi.mock("./document-bridge", () => ({
   attachRemoteSurface: fixture.attach,
+  awaitRemoteSurface: fixture.arrive,
   DocumentWindowUnsupported: class extends Error {},
   DocumentWindowSilent: class extends Error {},
   DocumentWindowRefused: class extends Error { constructor(readonly reason: string) { super(reason); } },
@@ -48,7 +55,12 @@ vi.mock("./document-controller", () => ({
 }));
 vi.mock("./layout", () => ({ activeDoc: () => null }));
 vi.mock("../ui/notify", () => ({ notify: fixture.notify }));
-vi.mock("../i18n/strings", () => ({ t: (key: string) => key }));
+vi.mock("../i18n/strings", () => ({
+  t: (key: string, params?: Record<string, unknown>) => {
+    fixture.said(key, params);
+    return key;
+  },
+}));
 
 const owner = { id: "nota.md", snapshot: () => ({ lifecycle: "open" }) };
 let serial = 0;
@@ -94,6 +106,7 @@ describe("native document-window close barrier", () => {
     fixture.api.onDocumentWindowCloseRequested.mockReset().mockImplementation(async () => () => {});
     fixture.api.openDocumentWindow.mockReset().mockImplementation(async () => ({ label }));
     fixture.api.closeDocumentWindow.mockReset().mockResolvedValue(undefined);
+    fixture.api.listDocumentWindows.mockReset().mockResolvedValue([]);
   });
   afterEach(() => {
     state.vaultRoot = "";
@@ -133,6 +146,13 @@ describe("native document-window close barrier", () => {
     events.destroyed?.({ label, surface: "document" });
     await expect(retried).resolves.toBe(true);
     expect(dispose).toHaveBeenCalledOnce();
+  });
+
+  it("il punto chiesto parte con la finestra", async () => {
+    // Basta la richiesta: rifiutata, non lascia una finestra aperta ai casi dopo.
+    fixture.attach.mockRejectedValueOnce(new DocumentWindowUnsupported("nota.md"));
+    await openCurrentInNewWindow("nota.md", 42);
+    expect(fixture.attach).toHaveBeenCalledWith("nota.md", expect.any(String), expect.any(Function), 42);
   });
 
   // I byte di un media non hanno un buffer da condividere; una tela o un foglio
@@ -241,6 +261,70 @@ describe("native document-window close barrier", () => {
     completeSave(false);
     await expect(draining).resolves.toBe(true);
     expect(dispose).toHaveBeenCalledOnce();
+  });
+
+  it("lo svuotamento aspetta la finestra che la sua X sta chiudendo", async () => {
+    await openCurrentInNewWindow();
+    let completeSave: (dirty: boolean) => void = () => {};
+    fixture.sessions.flush.mockImplementationOnce(() => new Promise<boolean>((resolve) => { completeSave = resolve; }));
+    const closing = closeDocumentWindowByLabel(label);
+    await nextTurn();
+    const drained = drainDocumentWindows();
+    await nextTurn();
+    completeSave(false);
+    await nextTurn();
+    events.destroyed?.({ label, surface: "document" });
+    await expect(closing).resolves.toBe(true);
+    await expect(drained).resolves.toBe(true);
+    expect(fixture.notify).not.toHaveBeenCalled();
+  });
+
+  it("con una finestra che si sta ancora aprendo lo svuotamento dice di aspettare", async () => {
+    let opened: (answer: { label: string }) => void = () => {};
+    fixture.api.openDocumentWindow.mockImplementationOnce(() => new Promise((resolve) => { opened = resolve; }));
+    const opening = openCurrentInNewWindow();
+    await nextTurn();
+    await expect(drainDocumentWindows()).resolves.toBe(false);
+    expect(fixture.notify.mock.calls).toEqual([["windows.drain_opening", "info"]]);
+    opened({ label });
+    await opening;
+    const drained = drainDocumentWindows();
+    await vi.waitFor(() => expect(fixture.api.closeDocumentWindow).toHaveBeenCalledOnce());
+    events.destroyed?.({ label, surface: "document" });
+    await expect(drained).resolves.toBe(true);
+  });
+
+  it("se la seconda finestra non si chiude, l'avviso nomina la sua nota", async () => {
+    const owners = new Map(["prima.md", "seconda.md"].map((id) => [id, { id, snapshot: () => ({ lifecycle: "open" }) }]));
+    fixture.sessions.get.mockImplementation((id: string) => owners.get(id));
+    const second = `${label}-b`;
+    await openCurrentInNewWindow("prima.md");
+    fixture.api.openDocumentWindow.mockImplementationOnce(async () => ({ label: second }));
+    await openCurrentInNewWindow("seconda.md");
+    fixture.api.closeDocumentWindow.mockImplementation(async ({ label: which }: { label: string }) => {
+      if (which === second) throw new Error("occupata");
+      events.destroyed?.({ label: which, surface: "document" });
+    });
+    fixture.said.mockClear();
+    await expect(drainDocumentWindows()).resolves.toBe(false);
+    expect(fixture.said).toHaveBeenCalledWith("windows.drain_failed", expect.objectContaining({ doc: "seconda.md" }));
+    expect(pendingDocumentWindows()).toEqual([second]);
+    fixture.api.closeDocumentWindow.mockImplementation(async ({ label: which }: { label: string }) => {
+      events.destroyed?.({ label: which, surface: "document" });
+    });
+    await expect(drainDocumentWindows()).resolves.toBe(true);
+  });
+
+  it("chiusa da Fub con un errore del sistema, non dice che si è chiusa da sola", async () => {
+    await openCurrentInNewWindow();
+    fixture.api.closeDocumentWindow.mockImplementationOnce(async () => {
+      events.destroyed?.({ label, surface: "document" });
+      throw new Error("canale chiuso");
+    });
+    await expect(closeDocumentWindowByLabel(label)).resolves.toBe(false);
+    await vi.waitFor(() => expect(pendingDocumentWindows()).not.toContain(label));
+    await vi.waitFor(() => expect(fixture.notify).toHaveBeenCalledWith("windows.closed_asked", "info"));
+    expect(fixture.notify.mock.calls.flat()).not.toContain("windows.closed_alone");
   });
 
   // Audit #513, scenario A: la nota della finestra è stata cancellata. Non
@@ -454,5 +538,479 @@ describe("native document-window close barrier", () => {
       destroyOnClose();
       await expect(drainDocumentWindows()).resolves.toBe(true);
     });
+  });
+});
+
+// Una ricarica della pagina principale, o un ripristino: le finestre di
+// documento restano, e la pagina nuova non le ha aperte lei.
+describe("le finestre rimaste da una pagina di prima", () => {
+  let label: string;
+  let answer: () => void;
+  let attachLeft: ReturnType<typeof vi.fn<() => Promise<unknown>>>;
+  let stop: ReturnType<typeof vi.fn>;
+  let requested: ((event: WindowEvent) => void) | undefined;
+  let closed: ((event: WindowEvent) => void) | undefined;
+  const left = (vault = "vault") => ({ surface: "document", channel: `left-${label}`, document: "nota.md",
+    vault, session: "s", surfaceId: `left-${label}`, profile: "markdown" });
+  /// L'host distrugge la finestra e lo dice, come quello vero.
+  const destroys = (): void => {
+    fixture.api.closeDocumentWindow.mockImplementation(async () => { closed?.({ label, surface: "document" }); });
+  };
+  beforeEach(() => {
+    label = `left-${++serial}`;
+    enterVaultVisit("vault");
+    fixture.notify.mockReset();
+    fixture.confirm.mockReset().mockResolvedValue(false);
+    fixture.sessions.get.mockReturnValue(owner);
+    fixture.sessions.flush.mockReset().mockResolvedValue(false);
+    fixture.sessions.isDirty.mockReturnValue(false);
+    fixture.sessions.saveState.mockReturnValue(null);
+    freeze = vi.fn(async () => {});
+    dispose = vi.fn(async () => {});
+    stop = vi.fn();
+    attachLeft = vi.fn<() => Promise<unknown>>(async () => ({ request: left(), handle: { surfaceId: `left-${label}`, channel: `left-${label}`,
+      freeze, thaw: vi.fn(), dispose, doc: () => "nota.md", ownerClosed: () => false, lateAnswer: () => null } }));
+    fixture.arrive.mockReset().mockImplementation(() => ({
+      answered: new Promise<void>((resolve) => { answer = resolve; }), attach: attachLeft, stop,
+    }));
+    fixture.api.listDocumentWindows.mockReset().mockResolvedValue([{ label, request: left() }]);
+    fixture.api.onDocumentWindowClosed.mockReset().mockImplementation(async (handler: typeof closed) => {
+      closed = handler;
+      return () => { closed = undefined; };
+    });
+    fixture.api.onDocumentWindowCloseRequested.mockReset().mockImplementation(async (handler: typeof requested) => {
+      requested = handler;
+      return () => { requested = undefined; };
+    });
+    fixture.api.closeDocumentWindow.mockReset();
+    destroys();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    expect(pendingDocumentWindows()).toEqual([]);
+    // Rilasciati gli ascoltatori: nessuna finestra resta dietro.
+    expect([closed, requested]).toEqual([undefined, undefined]);
+    state.vaultRoot = "";
+  });
+
+  it("chi risponde si riprende, e la sua X salva e chiude", async () => {
+    await adoptDocumentWindows();
+    expect(pendingDocumentWindows()).toEqual([label]);
+    answer();
+    await nextTurn();
+    expect(attachLeft).toHaveBeenCalledOnce();
+    requested?.({ label, surface: "document" });
+    await vi.waitFor(() => expect(dispose).toHaveBeenCalledOnce());
+    expect(freeze).toHaveBeenCalledOnce();
+    expect(fixture.sessions.flush).toHaveBeenCalledWith("nota.md");
+    expect(fixture.confirm).not.toHaveBeenCalled();
+  });
+
+  it("chiedere due volte non la riprende due volte", async () => {
+    await Promise.all([adoptDocumentWindows(), adoptDocumentWindows()]);
+    answer();
+    await nextTurn();
+    await adoptDocumentWindows();
+    expect(fixture.arrive).toHaveBeenCalledOnce();
+    expect(await drainDocumentWindows()).toBe(true);
+  });
+
+  it("chi svuota le finestre la trova anche se nessuno l'aveva ancora ripresa", async () => {
+    const draining = drainDocumentWindows();
+    await vi.waitFor(() => expect(fixture.arrive).toHaveBeenCalled());
+    answer();
+    expect(await draining).toBe(true);
+    expect(freeze).toHaveBeenCalledOnce();
+    expect(fixture.sessions.flush).toHaveBeenCalled();
+    expect(fixture.api.closeDocumentWindow).toHaveBeenCalledWith({ label });
+  });
+
+  it("muta, si chiude solo se la persona dice di sì", async () => {
+    vi.useFakeTimers();
+    await adoptDocumentWindows();
+    const kept = closeDocumentWindowByLabel(label);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(await kept).toBe(false);
+    expect(fixture.confirm).toHaveBeenCalledWith("windows.stray.silent", expect.objectContaining({ danger: true }));
+    expect(fixture.api.closeDocumentWindow).not.toHaveBeenCalled();
+
+    fixture.confirm.mockResolvedValue(true);
+    const gone = drainDocumentWindows();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(await gone).toBe(true);
+    expect(fixture.api.closeDocumentWindow).toHaveBeenCalledOnce();
+    expect(stop).toHaveBeenCalled();
+  });
+
+  it("se risponde mentre si decide, si salva invece di buttarla", async () => {
+    vi.useFakeTimers();
+    await adoptDocumentWindows();
+    let decide: (yes: boolean) => void = () => {};
+    fixture.confirm.mockImplementation(() => new Promise<boolean>((resolve) => { decide = resolve; }));
+    const closing = closeDocumentWindowByLabel(label);
+    await vi.advanceTimersByTimeAsync(5000);
+    answer();
+    await vi.advanceTimersByTimeAsync(0);
+    decide(true);
+    expect(await closing).toBe(true);
+    expect(freeze).toHaveBeenCalledOnce();
+    expect(fixture.sessions.flush).toHaveBeenCalled();
+  });
+
+  it("di un altro vault: il cambio di vault la lascia, l'uscita chiede, e aprire il suo la riprende", async () => {
+    fixture.api.listDocumentWindows.mockResolvedValue([{ label, request: left("altro") }]);
+    expect(await drainDocumentWindows()).toBe(true);
+    expect(fixture.arrive).not.toHaveBeenCalled();
+    expect(await drainDocumentWindows("app")).toBe(false);
+    expect(fixture.confirm).toHaveBeenCalledWith("windows.stray.elsewhere", expect.anything());
+    expect(fixture.api.closeDocumentWindow).not.toHaveBeenCalled();
+
+    state.vaultRoot = "altro";
+    await adoptDocumentWindows();
+    expect(fixture.arrive).toHaveBeenCalledOnce();
+    answer();
+    await nextTurn();
+    expect(await drainDocumentWindows("app")).toBe(true);
+  });
+
+  it("la nota che non si riprende lo dice, tiene la finestra, e la X chiede", async () => {
+    attachLeft.mockRejectedValue(new Error("non c'è"));
+    await adoptDocumentWindows();
+    answer();
+    await nextTurn();
+    expect(fixture.notify).toHaveBeenCalledWith("windows.adopt_failed", "guasto");
+    expect(stop).toHaveBeenCalled();
+    expect(pendingDocumentWindows()).toEqual([label]);
+    fixture.confirm.mockResolvedValue(true);
+    expect(await closeDocumentWindowByLabel(label)).toBe(true);
+    // Ha risposto: «non risponde» sarebbe falso.
+    expect(fixture.confirm).toHaveBeenCalledWith("windows.stray.unlinked", expect.anything());
+  });
+
+  it("chiusa da sola prima di rispondere, lo dice e non resta in elenco", async () => {
+    await adoptDocumentWindows();
+    closed?.({ label, surface: "document" });
+    expect(fixture.notify).toHaveBeenCalledWith("windows.closed_alone", "guasto");
+    expect(pendingDocumentWindows()).toEqual([]);
+  });
+
+  it("chiusa da sola mentre la si riprende, salva ciò che era arrivato", async () => {
+    let finish: () => void = () => {};
+    const made: unknown = await attachLeft();
+    attachLeft.mockImplementation(async () => { await new Promise<void>((resolve) => { finish = resolve; }); return made; });
+    await adoptDocumentWindows();
+    answer();
+    await nextTurn();
+    closed?.({ label, surface: "document" });
+    expect(stop).not.toHaveBeenCalled();
+    finish();
+    await vi.waitFor(() => expect(dispose).toHaveBeenCalledOnce());
+    expect(fixture.sessions.flush).toHaveBeenCalled();
+    await vi.waitFor(() => expect(fixture.notify).toHaveBeenCalledWith("windows.closed_alone", "guasto"));
+  });
+
+  it("un salvataggio che non riesce la tiene aperta", async () => {
+    await adoptDocumentWindows();
+    answer();
+    await nextTurn();
+    fixture.sessions.flush.mockResolvedValueOnce(true);
+    expect(await drainDocumentWindows()).toBe(false);
+    expect(fixture.api.closeDocumentWindow).not.toHaveBeenCalled();
+    expect(pendingDocumentWindows()).toEqual([label]);
+    expect(await drainDocumentWindows()).toBe(true);
+  });
+
+  it("più X sulla stessa finestra muta sono un'attesa e una domanda sole", async () => {
+    vi.useFakeTimers();
+    await adoptDocumentWindows();
+    let decide: (yes: boolean) => void = () => {};
+    fixture.confirm.mockImplementation(() => new Promise<boolean>((resolve) => { decide = resolve; }));
+    const first = closeDocumentWindowByLabel(label);
+    await vi.advanceTimersByTimeAsync(2000);
+    const second = closeDocumentWindowByLabel(label);
+    await vi.advanceTimersByTimeAsync(3000);
+    decide(false);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await Promise.all([first, second])).toEqual([false, false]);
+    expect(fixture.confirm).toHaveBeenCalledOnce();
+    fixture.confirm.mockResolvedValue(true);
+    const gone = drainDocumentWindows();
+    await vi.advanceTimersByTimeAsync(5000); // Nemmeno lo svuotamento aspetta due volte.
+    expect(await gone).toBe(true);
+  });
+
+  describe("mentre un vault si apre", () => {
+    const turn = {};
+    /// Ciò che si chiede alla persona, nell'ordine.
+    const asked = (): unknown[] => fixture.confirm.mock.calls.map(([sentence]) => sentence);
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vaultOpens(turn);
+    });
+    afterEach(() => {
+      vaultOpened(turn);
+      if (pendingDocumentWindows().includes(label)) closed?.({ label, surface: "document" });
+    });
+
+    it("si chiama subito, ma il confronto aspetta la fine, anche se l'elenco arriva nel mezzo", async () => {
+      let listed: () => void = () => {};
+      const request = left();
+      fixture.api.listDocumentWindows.mockImplementationOnce(async () => {
+        await new Promise<void>((resolve) => { listed = resolve; });
+        return [{ label, request }];
+      });
+      state.vaultRoot = "";
+      const early = adoptDocumentWindows(); // La domanda dell'avvio, ancora senza vault.
+      enterVaultVisit("vault");
+      listed();
+      await early;
+      expect(fixture.arrive).toHaveBeenCalledOnce();
+      answer();
+      await nextTurn();
+      expect(attachLeft).not.toHaveBeenCalled();
+      vaultOpened(turn);
+      await nextTurn();
+      expect(attachLeft).toHaveBeenCalledOnce();
+      expect(await drainDocumentWindows()).toBe(true);
+    });
+
+    it.each(["X", "uscita"])("%s con un'apertura lenta: chi ha risposto non è muta, e si salva senza chiedere", async (way) => {
+      const closing = way === "X" ? closeDocumentWindowByLabel(label) : drainDocumentWindows("app");
+      await vi.advanceTimersByTimeAsync(0);
+      expect(fixture.arrive).toHaveBeenCalledOnce();
+      answer();
+      await vi.advanceTimersByTimeAsync(9000);
+      expect(fixture.confirm).not.toHaveBeenCalled();
+      vaultOpened(turn);
+      expect(await closing).toBe(true);
+      expect(fixture.confirm).not.toHaveBeenCalled();
+      expect(fixture.sessions.flush).toHaveBeenCalled();
+    });
+
+    it("se non risponde alla chiamata è muta, e lo si dice", async () => {
+      const closing = closeDocumentWindowByLabel(label);
+      await vi.advanceTimersByTimeAsync(4900);
+      expect(fixture.arrive).toHaveBeenCalledOnce();
+      expect(fixture.confirm).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(100);
+      expect(await closing).toBe(false);
+      expect(asked()).toEqual(["windows.stray.silent"]);
+    });
+
+    it("un'apertura che non finisce lascia chiudere, dicendo com'è", async () => {
+      const closing = closeDocumentWindowByLabel(label);
+      await vi.advanceTimersByTimeAsync(0);
+      answer();
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(await closing).toBe(false);
+      expect(asked()).toEqual(["windows.stray.opening"]);
+      fixture.confirm.mockResolvedValue(true);
+      const gone = closeDocumentWindowByLabel(label);
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(await gone).toBe(true);
+      expect(fixture.api.closeDocumentWindow).toHaveBeenCalledOnce();
+    });
+
+    it("se l'apertura finisce mentre si decide, si salva invece di buttarla", async () => {
+      let decide: (yes: boolean) => void = () => {};
+      fixture.confirm.mockImplementation(() => new Promise<boolean>((resolve) => { decide = resolve; }));
+      const closing = closeDocumentWindowByLabel(label);
+      await vi.advanceTimersByTimeAsync(0);
+      answer();
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(asked()).toEqual(["windows.stray.opening"]);
+      let attached: () => void = () => {};
+      const made = await attachLeft();
+      attachLeft.mockImplementation(async () => { await new Promise<void>((resolve) => { attached = resolve; }); return made; });
+      vaultOpened(turn);
+      await nextTurn();
+      decide(true);
+      await nextTurn();
+      attached();
+      expect(await closing).toBe(true);
+      expect(freeze).toHaveBeenCalledOnce();
+      expect(fixture.sessions.flush).toHaveBeenCalled();
+    });
+
+    it("la X all'avvio non dice «di un altro vault» finché non si sa quale si apre", async () => {
+      state.vaultRoot = "";
+      const closing = closeDocumentWindowByLabel(label);
+      await vi.advanceTimersByTimeAsync(6000);
+      expect(fixture.confirm).not.toHaveBeenCalled();
+      enterVaultVisit("vault");
+      vaultOpened(turn);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(fixture.arrive).toHaveBeenCalledOnce();
+      answer();
+      expect(await closing).toBe(true);
+      expect(fixture.confirm).not.toHaveBeenCalled();
+      expect(fixture.sessions.flush).toHaveBeenCalled();
+    });
+
+    it("la X all'avvio di una finestra davvero di un altro vault lo dice ad apertura finita", async () => {
+      state.vaultRoot = "";
+      const closing = closeDocumentWindowByLabel(label);
+      await vi.advanceTimersByTimeAsync(0);
+      enterVaultVisit("altro");
+      vaultOpened(turn);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(await closing).toBe(false);
+      expect(asked()).toEqual(["windows.stray.elsewhere"]);
+      expect(fixture.arrive).not.toHaveBeenCalled();
+    });
+
+    it("chiamata per un vault che poi non è quello, torna ad aspettare il suo", async () => {
+      await adoptDocumentWindows();
+      answer();
+      enterVaultVisit("altro");
+      vaultOpened(turn);
+      await nextTurn();
+      expect(attachLeft).not.toHaveBeenCalled();
+      expect(stop).toHaveBeenCalledOnce();
+      expect(fixture.notify).not.toHaveBeenCalled();
+      enterVaultVisit("vault");
+      await adoptDocumentWindows();
+      answer();
+      expect(await drainDocumentWindows()).toBe(true);
+    });
+  });
+
+  it("un sì detto per un altro vault non vale se intanto il suo si è aperto e lei tace", async () => {
+    vi.useFakeTimers();
+    state.vaultRoot = "";
+    let decide: (yes: boolean) => void = () => {};
+    fixture.confirm.mockImplementation(() => new Promise<boolean>((resolve) => { decide = resolve; }));
+    const closing = closeDocumentWindowByLabel(label);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fixture.confirm).toHaveBeenLastCalledWith("windows.stray.elsewhere", expect.anything());
+    enterVaultVisit("vault");
+    decide(true);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(fixture.api.closeDocumentWindow).not.toHaveBeenCalled();
+    expect(fixture.confirm).toHaveBeenLastCalledWith("windows.stray.silent", expect.anything());
+    decide(true);
+    expect(await closing).toBe(true);
+  });
+
+  it.each(["document_renamed", "entry_renamed"] as const)("%s: una nota rinominata mentre la finestra taceva si riprende col nome nuovo", async (type) => {
+    const unwatch = watchDocumentWindows();
+    await vi.waitFor(() => expect(fixture.arrive).toHaveBeenCalled());
+    const moved = (from: string, to: string): void =>
+      forwardNotice({ event: { type, from, to }, origin: { actor: "user" } } as unknown as Parameters<typeof forwardNotice>[0]);
+    moved("cartella/nota.md", "altra/nota.md");
+    moved("diversa.md", "ancora.md");
+    moved("altra/nota.md", "altra/nuova.md");
+    answer();
+    await vi.waitFor(() => expect(attachLeft).toHaveBeenCalledOnce());
+    const named = (attachLeft.mock.calls[0] as unknown[])[1] as (doc: string) => string;
+    expect(named("cartella/nota.md")).toBe("altra/nuova.md");
+    expect(named("terza.md")).toBe("terza.md");
+    expect(await drainDocumentWindows()).toBe(true);
+    unwatch();
+  });
+
+  it("la X di un'altra finestra data mentre se ne apre una si serve appena l'apertura finisce", async () => {
+    fixture.api.listDocumentWindows.mockResolvedValue([]);
+    let born: (error: Error) => void = () => {};
+    fixture.attach.mockResolvedValue({ request: left(), handle: { surfaceId: "nuova", channel: "nuova", freeze, thaw: vi.fn(), dispose,
+      doc: () => "nota.md", ownerClosed: () => false, lateAnswer: () => null } });
+    fixture.api.openDocumentWindow.mockImplementationOnce(() => new Promise((_, reject) => { born = reject; }));
+    const opening = openCurrentInNewWindow("nota.md");
+    await vi.waitFor(() => expect(fixture.api.openDocumentWindow).toHaveBeenCalled());
+    requested?.({ label, surface: "document" });
+    await nextTurn();
+    expect(fixture.arrive).not.toHaveBeenCalled();
+    fixture.api.listDocumentWindows.mockResolvedValue([{ label, request: left() }]);
+    born(new Error("no"));
+    await opening;
+    await vi.waitFor(() => expect(fixture.arrive).toHaveBeenCalled());
+    dispose.mockClear();
+    answer();
+    await vi.waitFor(() => expect(dispose).toHaveBeenCalledOnce());
+    expect(fixture.api.closeDocumentWindow).toHaveBeenCalledWith({ label });
+  });
+
+  it("se risponde mentre la si distrugge, ciò che aveva si salva e la chiusura riesce", async () => {
+    vi.useFakeTimers();
+    await adoptDocumentWindows();
+    fixture.confirm.mockResolvedValue(true);
+    fixture.api.closeDocumentWindow.mockImplementation(async () => {
+      answer();
+      await nextTurn();
+      closed?.({ label, surface: "document" });
+    });
+    const gone = drainDocumentWindows();
+    await vi.advanceTimersByTimeAsync(5000);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(pendingDocumentWindows()).toEqual([]);
+    expect(await gone).toBe(true);
+    expect(fixture.notify).toHaveBeenCalledWith("windows.hung_closed", "guasto");
+    expect(fixture.notify).not.toHaveBeenCalledWith("windows.closed_alone", "guasto");
+    expect(fixture.sessions.flush).toHaveBeenCalled();
+    expect(dispose).toHaveBeenCalledOnce();
+    expect(fixture.api.closeDocumentWindow).toHaveBeenCalledOnce();
+  });
+
+  it("se la si riprende mentre la si distrugge, la chiusura non finisce prima del salvataggio", async () => {
+    vi.useFakeTimers();
+    const attached = await attachLeft();
+    let read!: () => void;
+    attachLeft.mockImplementation(() => new Promise((resolve) => { read = () => resolve(attached); }));
+    await adoptDocumentWindows();
+    fixture.confirm.mockResolvedValue(true);
+    fixture.api.closeDocumentWindow.mockImplementation(async () => {
+      answer();
+      await nextTurn();
+      closed?.({ label, surface: "document" });
+    });
+    let done = false;
+    const closing = closeDocumentWindowByLabel(label).finally(() => { done = true; });
+    await vi.advanceTimersByTimeAsync(5000);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fixture.api.closeDocumentWindow).toHaveBeenCalledOnce();
+    expect(done).toBe(false); // La nota si sta ancora leggendo.
+    read();
+    expect(await closing).toBe(true);
+    await vi.waitFor(() => expect(dispose).toHaveBeenCalledOnce());
+    expect(fixture.sessions.flush).toHaveBeenCalled();
+  });
+
+  it("se risponde e la distruzione fallisce, si chiude come tutte le altre", async () => {
+    vi.useFakeTimers();
+    await adoptDocumentWindows();
+    fixture.confirm.mockResolvedValue(true);
+    fixture.api.closeDocumentWindow.mockImplementationOnce(async () => {
+      answer();
+      await nextTurn();
+      throw new Error("no");
+    });
+    const closing = closeDocumentWindowByLabel(label);
+    await vi.advanceTimersByTimeAsync(5000);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await closing).toBe(true);
+    expect(freeze).toHaveBeenCalledOnce();
+    expect(fixture.sessions.flush).toHaveBeenCalled();
+  });
+
+  it("la X di una finestra nata mentre la pagina si ricaricava trova chi la ascolta", async () => {
+    fixture.api.listDocumentWindows.mockResolvedValue([]);
+    const stop = watchDocumentWindows();
+    await vi.waitFor(() => expect(requested).toBeDefined());
+    await nextTurn();
+    fixture.api.listDocumentWindows.mockResolvedValue([{ label, request: left() }]);
+    requested?.({ label, surface: "document" });
+    await vi.waitFor(() => expect(fixture.arrive).toHaveBeenCalled());
+    answer();
+    await vi.waitFor(() => expect(dispose).toHaveBeenCalledOnce());
+    await nextTurn();
+    expect(requested).toBeDefined(); // Resta in ascolto finché c'è la pagina.
+    stop();
+    expect([closed, requested]).toEqual([undefined, undefined]);
+  });
+
+  it("un elenco che l'host non dà si dice, e non ferma chi chiude", async () => {
+    fixture.api.listDocumentWindows.mockRejectedValue(new Error("no"));
+    expect(await drainDocumentWindows()).toBe(true);
+    expect(fixture.notify).toHaveBeenCalledWith("windows.list_failed", "guasto");
   });
 });

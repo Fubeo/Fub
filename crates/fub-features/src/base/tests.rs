@@ -322,6 +322,51 @@ fn kept(filter: &str) -> Vec<String> {
         .collect()
 }
 
+/// «contiene 3» su un testo e un elenco di testi: il `.base` scrive il numero
+/// senza virgolette, il valore della nota resta un testo.
+#[test]
+fn un_numero_nel_filtro_si_cerca_anche_nei_testi() {
+    let kept = |filter: &str| -> Vec<String> {
+        let source = format!(
+            "views:\n  - name: T\n    type: table\n    filters:\n      condition: {filter}\n"
+        );
+        let text = |value: &str| json!({"kind":"text","value":value});
+        let derived = respond(json!({"version":1,"op":"derive","source":source,"view":"T","now_ms":0,"rows":[
+            {"doc":"A.md","props":{"cap":text("Capitolo 3"),"n":{"kind":"list","value":[text("3")]}}},
+            {"doc":"B.md","props":{"cap":text("3"),"n":{"kind":"list","value":[{"kind":"number","value":3.0}]}}},
+            {"doc":"C.md","props":{"cap":{"kind":"number","value":3.0},"n":{"kind":"list","value":[text("33")]}}},
+            {"doc":"D.md","props":{"cap":text("007"),"n":{"kind":"list","value":[]}}}
+        ]}))
+        .unwrap();
+        let rows = derived["rows"].as_array().unwrap();
+        rows.iter()
+            .map(|row| row["doc"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    assert_eq!(
+        kept("{property: cap, op: contains, value: 3}"),
+        ["A.md", "B.md", "C.md"]
+    );
+    assert_eq!(
+        kept("{property: cap, op: not_contains, value: 3}"),
+        ["D.md"]
+    );
+    assert_eq!(kept("{property: cap, op: is, value: 3}"), ["B.md", "C.md"]);
+    assert_eq!(
+        kept("{property: cap, op: is_not, value: 3}"),
+        ["A.md", "D.md"]
+    );
+    assert_eq!(kept("{property: cap, op: is, value: '007'}"), ["D.md"]);
+    assert_eq!(
+        kept("{property: n, op: contains, value: 3}"),
+        ["A.md", "B.md"]
+    );
+    assert_eq!(
+        kept("{property: n, op: contains, value: '3'}"),
+        ["A.md", "B.md"]
+    );
+}
+
 #[test]
 fn una_data_e_un_numero_scritti_come_testo_si_confrontano_per_quello_che_sono() {
     assert_eq!(
@@ -370,7 +415,7 @@ fn una_data_senza_orario_nel_filtro_confronta_il_giorno() {
                 // Il 18 all'una e mezza a +02:00: in UTC è ancora il 17.
                 {"doc":"presto.md","props":{"consegna":at(18, 1, json!(120))}},
                 {"doc":"sera.md","props":{"consegna":at(18, 21, json!(0))}},
-                // Un orario senza fuso: l'istante non si sa, il giorno sì.
+                // Un orario senza fuso si legge com'è scritto.
                 {"doc":"locale.md","props":{"consegna":at(18, 9, Value::Null)}},
                 {"doc":"dopo.md","props":{"consegna":at(19, 0, json!(0))}},
                 {"doc":"prima.md","props":{"consegna":at(17, 23, json!(0))}}
@@ -396,12 +441,29 @@ fn una_data_senza_orario_nel_filtro_confronta_il_giorno() {
         kept("{property: consegna, op: less_than, value: '2026-03-18'}"),
         ["prima.md"]
     );
-    // Con l'orario nel filtro si confronta l'istante: l'orario senza fuso
-    // non ne ha uno, e non passa.
+    // Con l'orario nel filtro si confronta l'istante; un orario senza fuso
+    // vale com'è scritto, come in `date()` delle formule.
     assert_eq!(
         kept("{property: consegna, op: greater_than, value: '2026-03-18T12:00:00Z'}"),
         ["dopo.md", "sera.md"]
     );
+    assert_eq!(
+        kept("{property: consegna, op: less_than, value: '2026-03-18T12:00:00Z'}"),
+        ["locale.md", "presto.md", "prima.md"]
+    );
+}
+
+/// `2026-08-10T10:30` è una data in ogni cella, non un errore: è la forma
+/// delle date con l'ora di Obsidian, che non scrive il fuso.
+#[test]
+fn un_orario_senza_fuso_e_una_data_nella_cella() {
+    let derived = respond(json!({"version":1,"op":"derive","source":"views:\n  - name: T\n    type: table\n    order: [quando]\n","view":"T","now_ms":0,"rows":[
+        {"doc":"a.md","props":{"quando":{"kind":"date","value":{"year":2026,"month":8,"day":10,"time":{"hour":10,"minute":30,"second":0,"offset_minutes":null}}}}}
+    ]}))
+    .unwrap();
+    let values = derived["rows"][0]["values"].as_object().unwrap();
+    let cell = values.values().next().unwrap();
+    assert_eq!(cell, &json!({"kind":"date","value":1_786_357_800_000_i64}));
 }
 
 #[test]
@@ -710,7 +772,22 @@ fn una_colonna_prop_scrive_la_proprieta_senza_il_prefisso() {
         edit("valore").unwrap()["mutations"][0]["args"]["key"],
         "valore"
     );
-    assert!(edit("prop.altro").is_err());
+    // La colonna può sparire mentre si scrive la cella: il rifiuto arriva a chi
+    // scrive, quindi è una frase dei cataloghi.
+    for (key, said) in [
+        ("prop.altro", refusals::COLUMN),
+        ("file.name", refusals::COLUMN),
+    ] {
+        assert_eq!(
+            edit(key).unwrap_err().to_string(),
+            refused(said).to_string()
+        );
+    }
+    let gone = respond(json!({"version":1,"op":"plan","source":source,"view":"Tolta"}));
+    assert_eq!(
+        gone.unwrap_err().to_string(),
+        refused(refusals::NO_VIEW).to_string()
+    );
 }
 
 /// Le viste che non sono di tempo non portano il campo `time`.
@@ -1055,4 +1132,78 @@ fn linked_from_column_matches_the_editor_row() {
         cell_of(&derived, "Libri/Fondazione.md", "linked_from.libri"),
         source_links(&[("Persone/Asimov", "Asimov"), ("Scaffale", "Scaffale")])
     );
+}
+
+/// Il conto è di tutta la derivazione: le righe si sommano.
+#[test]
+fn i_risultati_delle_formule_hanno_un_tetto_insieme() {
+    let value = BaseValue::Text("x".repeat(100));
+    let weight = value.weight().unwrap();
+    let mut held = Held(3 * weight);
+    held.keep([&value, &value]).unwrap();
+    held.keep([&value]).unwrap();
+    let error = held.keep([&value]).unwrap_err();
+    assert!(format!("{error:?}").contains("base.read.e_too_heavy"));
+}
+
+/// Il conto si fa formula per formula, prima che la riga le tenga tutte, e una
+/// riga che il filtro scarta non lascia il suo peso alle altre.
+#[test]
+fn i_risultati_di_una_riga_si_contano_mentre_nascono() {
+    let numbers = json!({"kind":"list","value":vec![json!({"kind":"number","value":1}); 40]});
+    let derive = |copies: usize, rows: usize| {
+        let mut source = String::from(
+            "formulas:\n  - {name: f0, expression: \"prop.k.map(repeat('x', 200000))\"}\n",
+        );
+        for at in 1..=copies {
+            source.push_str(&format!("  - {{name: f{at}, expression: formula.f0}}\n"));
+        }
+        source.push_str("views:\n  - name: T\n    type: table\n    filters:\n      condition: {property: vedi, op: is, value: '1'}\n");
+        let rows: Vec<Value> = (0..rows)
+            .map(|at| json!({"doc":format!("{at}.md"),"props":{"k":numbers}}))
+            .collect();
+        respond(
+            json!({"version":1,"op":"derive","source":source,"view":"T","now_ms":0,"rows":rows}),
+        )
+    };
+    let error = derive(40, 1).expect_err("quaranta copie passano il tetto");
+    assert!(
+        format!("{error:?}").contains("base.read.e_too_heavy"),
+        "{error:?}"
+    );
+    derive(3, 12).expect("le righe scartate non si sommano");
+}
+
+/// Chi apre una Base che non si legge vede quale parte sistemare, nella sua
+/// lingua, e mai le parole del lettore YAML.
+#[test]
+fn an_unreadable_base_names_the_part_to_fix() {
+    let key = |source: &str| match respond(json!({"version":1,"op":"parse","source":source})) {
+        Err(PluginError::BadArgs(Text::Message(message))) => (message.key, message.args.len()),
+        other => panic!("{source}: {other:?}"),
+    };
+    for (source, wanted) in [
+        ("views: [", ("base.read.e_yaml", 0)),
+        ("version: 7\n", ("base.read.e_version", 1)),
+        (
+            "filters:\n  and:\n    - file.inFolder(\"A\")\n",
+            ("base.read.e_part", 1),
+        ),
+        ("formulas:\n  somma: a + b\n", ("base.read.e_part", 1)),
+        (
+            "views:\n  - name: A\n    type: table\n  - name: B\n    type: ignota\n",
+            ("base.read.e_view", 1),
+        ),
+        (
+            "views:\n  - name: A\n    type: table\n  - name: A\n    type: list\n",
+            ("base.read.e_view", 1),
+        ),
+        ("solo testo", ("base.read.e_form", 0)),
+    ] {
+        let (found, args) = key(source);
+        assert_eq!((found.as_str(), args), wanted, "{source}");
+        for catalog in catalog() {
+            assert!(catalog.entries.contains_key(&found), "{found}");
+        }
+    }
 }

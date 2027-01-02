@@ -11,6 +11,22 @@ macro_rules! overlay_fields {
     };
 }
 
+/// A colour and the theme colour it comes from go together: one set replaces both, a theme colour
+/// of `None` included, or the text would go on following the theme.
+macro_rules! overlay_themed {
+    ($dst:ident, $src:ident; $($c:ident $t:ident),*) => {
+        $( if $src.$c.is_some() { ($dst.$c, $dst.$t) = ($src.$c, $src.$t); } )*
+    };
+}
+
+/// Drops a colour the base has too, but only with the same theme colour: the same shade fixed
+/// over a themed one is a difference.
+macro_rules! drop_same_themed {
+    ($dst:ident, $base:ident; $($c:ident $t:ident),*) => {
+        $( if ($dst.$c, $dst.$t) == ($base.$c, $base.$t) { ($dst.$c, $dst.$t) = (None, None); } )*
+    };
+}
+
 macro_rules! drop_same_fields {
     ($dst:ident, $base:ident; $($f:ident),*) => {
         $( if $dst.$f == $base.$f { $dst.$f = None; } )*
@@ -23,22 +39,94 @@ mod para_props;
 mod table_props;
 
 pub use char_props::{
-    CharProps, CombineBrackets, DEFAULT_FONT_SIZE, EastAsianLayout, EmphasisMark, Highlight, Ligatures, NumChange, PropChange, ThemeFont, Underline,
-    VertAlign,
+    CharProps, CombineBrackets, DEFAULT_FONT_SIZE, EastAsianLayout, EmphasisMark, FontHint, Highlight, Ligatures, LinkFrame, LinkHistory, NumChange,
+    PropChange, ThemeFont, Underline, VertAlign,
 };
-pub use color::{Rgb, TextColor};
+pub use color::{Rgb, TextColor, ThemeColor, ThemeColorChange, ThemeColorName};
 pub use para_props::{
-    Align, Border, BorderStyle, Borders, LineSpacing, NumRef, ParaProps, ParagraphTextDirection, TAB_POS_EPS, TabAlign, TabLeader, TabStop,
-    TextAlignment, TextFrame,
+    Align, Border, BorderStyle, Borders, BordersTheme, LineSpacing, NumRef, ParaProps, ParagraphTextDirection, TAB_POS_EPS, TabAlign, TabLeader,
+    TabStop, TextAlignment, TextFrame,
 };
 pub use table_props::{
-    CellMergeChange, CellPicture, CellProps, HeightRule, MergeMark, PictureRepeat, RowProps, TableFloat, TableLook, TableProps, TextDirection,
+    CellMergeChange, CellPicture, CellProps, Cnf, HeightRule, MergeMark, PictureRepeat, RowProps, TableFloat, TableLook, TableProps, TextDirection,
     TextVert, VAlign, VMerge, anchor_ooxml, valign_from_anchor,
 };
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A run's theme slot equal to its base's stays while the run's named font differs: overlaid
+    /// alone, that font would clear the base's slot, so the round trip would lose the slot.
+    #[test]
+    fn minus_keeps_a_theme_slot_whose_font_stays() {
+        let s = |v: &str| Some(v.to_string());
+        let base = CharProps {
+            font: s("Aptos"),
+            font_ascii_theme: Some(ThemeFont::MinorHAnsi),
+            font_hansi_theme: Some(ThemeFont::MinorHAnsi),
+            font_ea: s("SimSun"),
+            font_ea_theme: Some(ThemeFont::MinorEastAsia),
+            font_cs: s("Arial"),
+            font_cs_theme: Some(ThemeFont::MinorBidi),
+            ..Default::default()
+        };
+        let run = CharProps { font: s("Georgia"), font_ea: s("MS Mincho"), font_cs: s("Times New Roman"), ..base.clone() };
+        let patch = run.clone().minus(&base);
+        assert_eq!((patch.font_ea_theme, patch.font_cs_theme), (Some(ThemeFont::MinorEastAsia), Some(ThemeFont::MinorBidi)));
+        assert_eq!(patch.font_ascii_theme, Some(ThemeFont::MinorHAnsi));
+        let mut back = base.clone();
+        back.overlay(&patch);
+        assert_eq!(back, run, "base plus the patch is the run again");
+        // A font equal to the base's goes, and its slot with it.
+        let same = base.clone().minus(&base);
+        assert_eq!((same.font_ea_theme, same.font_cs_theme, same.font_ascii_theme), (None, None, None));
+    }
+
+    /// A run that names its base's font but none of its slots (a font chosen in place of the
+    /// theme's) keeps that font in the patch, so overlaying it clears the slots again.
+    #[test]
+    fn minus_keeps_a_same_font_that_clears_its_slots() {
+        let s = |v: &str| Some(v.to_string());
+        let base = CharProps {
+            font: s("Aptos"),
+            font_ascii_theme: Some(ThemeFont::MinorHAnsi),
+            font_hansi_theme: Some(ThemeFont::MinorHAnsi),
+            font_ea: s("SimSun"),
+            font_ea_theme: Some(ThemeFont::MinorEastAsia),
+            font_cs: s("Arial"),
+            font_cs_theme: Some(ThemeFont::MinorBidi),
+            ..Default::default()
+        };
+        let run = CharProps { font_ascii_theme: None, font_hansi_theme: None, font_ea_theme: None, font_cs_theme: None, ..base.clone() };
+        let mut back = base.clone();
+        back.overlay(&run.clone().minus(&base));
+        assert_eq!(back, run);
+    }
+
+    /// A named font with only one of its Latin slots replaces the other slot too: the base's
+    /// would name another font.
+    #[test]
+    fn a_font_with_one_latin_slot_replaces_both() {
+        let mut base = CharProps {
+            font: Some("Verdana".into()),
+            font_ascii_theme: Some(ThemeFont::MinorHAnsi),
+            font_hansi_theme: Some(ThemeFont::MinorHAnsi),
+            ..Default::default()
+        };
+        base.overlay(&CharProps { font: Some("Georgia".into()), font_ascii_theme: Some(ThemeFont::MajorAscii), ..Default::default() });
+        assert_eq!((base.font_ascii_theme, base.font_hansi_theme), (Some(ThemeFont::MajorAscii), None));
+    }
+
+    /// Another target keeps the ScreenTip and history, as in Word; no target takes them away.
+    #[test]
+    fn a_link_removed_takes_its_tooltip_away() {
+        let mut c = CharProps { link: Some("a".into()), link_tooltip: Some("Go".into()), link_history: Some(LinkHistory::Off), ..Default::default() };
+        c.set_link(Some("b".into()));
+        assert_eq!((c.link.as_deref(), c.link_tooltip.as_deref(), c.link_history), (Some("b"), Some("Go"), Some(LinkHistory::Off)));
+        c.set_link(None);
+        assert_eq!(c, CharProps::default());
+    }
 
     #[test]
     fn rgb_hex() {

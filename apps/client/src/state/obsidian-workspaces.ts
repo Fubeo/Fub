@@ -13,7 +13,8 @@
 import type { Layout, LayoutNode, PaneState, Tab } from "./layout";
 import { parseLayout } from "./layout";
 import { asRecord } from "./guard";
-import { loadWorkspaces, saveWorkspace, workspaceLoadSnapshot } from "./workspaces";
+import { openVaultRoot } from "./store";
+import { loadWorkspaces, saveWorkspaces } from "./workspaces";
 
 /// Uno spazio tradotto, o le ragioni per cui non lo è.
 export interface WorkspaceTranslation {
@@ -87,17 +88,19 @@ export function translateObsidianWorkspaces(named: unknown): WorkspaceTranslatio
   });
 }
 
-/// Traduce e scrive fra i workspace del vault aperto.
-export async function importObsidianWorkspaces(named: unknown): Promise<WorkspaceImport> {
+/// Traduce e scrive fra i workspace di `vault`. `null` se, letti quelli che ha, il
+/// vault aperto è già un altro: non si scrive.
+export async function importObsidianWorkspaces(named: unknown, vault = openVaultRoot()): Promise<WorkspaceImport | null> {
   const spaces = translateObsidianWorkspaces(named);
   const out: WorkspaceImport = { added: 0, same: 0, lost: [], refused: false };
   if (spaces.length === 0) return out;
   const load = await loadWorkspaces();
-  if (load.kind === "future" || load.kind === "corrupt") {
+  if (vault !== openVaultRoot()) return null;
+  if (load.kind === "future" || load.kind === "corrupt" || load.kind === "failed") {
     return { ...out, lost: spaces.map((s) => s.name), refused: true };
   }
-  const snapshot = workspaceLoadSnapshot();
-  const names = new Set(snapshot.kind === "ok" ? snapshot.store.workspaces.map((w) => w.name) : []);
+  const names = new Set(load.kind === "ok" ? load.store.workspaces.map((w) => w.name) : []);
+  const wanted: Parameters<typeof saveWorkspaces>[0][number][] = [];
   for (const space of spaces) {
     for (const kind of space.lost) out.lost.push(`${space.name}: ${kind}`);
     if (names.has(space.name.trim())) {
@@ -108,12 +111,15 @@ export async function importObsidianWorkspaces(named: unknown): Promise<Workspac
       out.lost.push(space.name);
       continue;
     }
-    if (!saveWorkspace(space.name, space.layout, [], null)) {
-      out.refused = true;
-      continue;
-    }
+    wanted.push({ name: space.name, layout: space.layout, expanded: [], activeSpace: null });
     names.add(space.name.trim());
-    out.added++;
+  }
+  if (wanted.length === 0) return out;
+  const saved = await saveWorkspaces(wanted);
+  if (saved) out.added = saved.length;
+  else {
+    out.refused = true;
+    out.lost.push(...wanted.map((w) => w.name));
   }
   return out;
 }

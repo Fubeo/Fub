@@ -13,14 +13,7 @@ use vectorcraft_geom::Affine;
 
 use super::{nodi_scelti, StatoFamiglia};
 use crate::apertura::Copia;
-
-/// Sposta sul livello corrente (K6 T11): il livello corrente sta nel client,
-/// nella sessione del documento, e arriva nel valore del comando.
-pub(crate) const SUL_LIVELLO_CORRENTE: &str = "object.arrange.sendToCurrentLayer";
-
-/// Il campo del valore di Sposta sul livello corrente con l'id di Fub del
-/// livello corrente. Il ponte lo toglie prima del motore.
-const CAMPO_LIVELLO: &str = "layer";
+use crate::ricetta::{self, Costrutto};
 
 /// Lo stato della famiglia: non tiene niente.
 pub(crate) struct Stato;
@@ -49,7 +42,9 @@ impl StatoFamiglia for Stato {
         let cambia = cambia_il_file(id);
         match id {
             "select.all" | "select.inverse" => return None,
-            _ if selezione.is_empty() && vuole_selezione(id) => return Some(DrawingDisabledReason::NoSelection),
+            _ if selezione.is_empty() && vuole_selezione(id) => {
+                return Some(DrawingDisabledReason::NoSelection)
+            }
             "select.none" => return None,
             _ if cambia && !copia.modificabile => return Some(DrawingDisabledReason::ReadOnly),
             _ => {}
@@ -62,7 +57,11 @@ impl StatoFamiglia for Stato {
         }
         if id == "object.ungroup" {
             let gruppo = |nome: &String| {
-                copia.mappa.dell_id(nome).and_then(|i| copia.mappa.elemento(i)).is_some_and(|e| e.ruolo == Role::Group)
+                copia
+                    .mappa
+                    .dell_id(nome)
+                    .and_then(|i| copia.mappa.elemento(i))
+                    .is_some_and(|e| e.ruolo == Role::Group)
             };
             if !selezione.iter().any(gruppo) {
                 return Some(DrawingDisabledReason::NeedsGroup);
@@ -73,23 +72,32 @@ impl StatoFamiglia for Stato {
 
     /// `object.setProps` non scrive il tratto a penna di Fub (`fub:ink`): il
     /// motore lo tiene come elemento grezzo, e lo riscriverebbe come un altro
-    /// oggetto. Lo si dice come `unmapped`.
+    /// oggetto. Lo si dice come `unmapped`. Lo stesso per Copia e Taglia di un
+    /// oggetto col ritaglio o la maschera scritti su di lui: il motore li tiene
+    /// in un gruppo attorno, e negli appunti andrebbe l'oggetto nudo. Duplica,
+    /// per lo stesso motivo, è rifiutata dalla differenza. E per un oggetto con
+    /// dentro un filtro che il motore non legge: incollato in un altro
+    /// disegno, lo perderebbe; Duplica lo tiene.
     fn rifiuto(id: &str, copia: &Copia, selezione: &[String]) -> Option<DrawingRefusal> {
-        let tratto = |nome: &String| copia.mappa.dell_id(nome).and_then(|i| copia.mappa.elemento(i)).is_some_and(|e| e.ruolo == Role::Stroke);
-        (id == "object.setProps" && selezione.iter().any(tratto)).then_some(DrawingRefusal::Unmapped)
+        let tratto = |nome: &String| {
+            copia
+                .mappa
+                .dell_id(nome)
+                .and_then(|i| copia.mappa.elemento(i))
+                .is_some_and(|e| e.ruolo == Role::Stroke)
+        };
+        let nudo = |nome: &String| senza_il_suo_involucro(copia, nome);
+        let perde = |nome: &String| {
+            crate::oggetti_scritti::perde_un_filtro(&copia.mappa, &copia.documento, nome)
+        };
+        let rifiutato = match id {
+            "object.setProps" => selezione.iter().any(tratto),
+            "edit.copy" | "edit.cut" => selezione.iter().any(|n| nudo(n) || perde(n)),
+            _ => false,
+        };
+        rifiutato.then_some(DrawingRefusal::Unmapped)
     }
 
-    /// Il livello corrente di Sposta sul livello corrente (`livello_corrente`).
-    fn livello(id: &str, copia: &Copia, valore: &Value) -> Result<Option<NodeId>, DrawingRefusal> {
-        if id != SUL_LIVELLO_CORRENTE {
-            return Ok(None);
-        }
-        let scelto = valore.get(CAMPO_LIVELLO).and_then(Value::as_str);
-        livello_corrente(copia, scelto).map(Some)
-    }
-
-    /// Sposta sul livello corrente: l'id del livello corrente esce dal valore
-    /// (il motore non lo conosce); un id che non è una stringa è `BadArgs`.
     /// Ispeziona oggetto con `summary`: alle opzioni del contorno (`strokeOptions`) si aggiungono
     /// ciò che il pannello Contorno di VectorCraft legge dal tratto e il riassunto del motore non
     /// porta: la scala delle frecce (`arrowScale`, inizio e fine in %) e se l'allineamento dentro o
@@ -98,18 +106,35 @@ impl StatoFamiglia for Stato {
         if id != "document.node" {
             return risultato;
         }
-        let Some(nodo) = risultato.get("id").and_then(Value::as_u64).and_then(|n| copia.documento.node(NodeId(n))) else {
+        let Some(nodo) = risultato
+            .get("id")
+            .and_then(Value::as_u64)
+            .and_then(|n| copia.documento.node(NodeId(n)))
+        else {
             return risultato;
         };
         let tratto = vectorcraft_engine::inspect::node_stroke(nodo);
-        if let (Some(opzioni), Some(tratto)) = (risultato.get_mut("strokeOptions").and_then(Value::as_object_mut), tratto) {
-            opzioni.insert("arrowScale".into(), serde_json::json!([tratto.arrow_scale.0, tratto.arrow_scale.1]));
+        if let (Some(opzioni), Some(tratto)) = (
+            risultato
+                .get_mut("strokeOptions")
+                .and_then(Value::as_object_mut),
+            tratto,
+        ) {
+            opzioni.insert(
+                "arrowScale".into(),
+                serde_json::json!([tratto.arrow_scale.0, tratto.arrow_scale.1]),
+            );
             opzioni.insert("canAlign".into(), Value::Bool(si_allinea(nodo)));
         }
         risultato
     }
 
-    fn argomenti_della_copia(id: &str, copia: &Copia, _selezione: &[String], mut valore: Value) -> Result<Value, PluginError> {
+    fn argomenti_della_copia(
+        id: &str,
+        copia: &Copia,
+        _selezione: &[String],
+        mut valore: Value,
+    ) -> Result<Value, PluginError> {
         // Ispeziona oggetto prende anche l'id del file (le sezioni dell'ispettore
         // leggono così, per esempio, le opzioni di un gruppo di oggetti sul
         // tracciato): diventa il nodo del motore, anche bloccato o nascosto.
@@ -120,19 +145,12 @@ impl StatoFamiglia for Stato {
                     .dell_id(&file)
                     .and_then(|i| copia.mappa.elemento(i))
                     .and_then(|e| e.nodo)
-                    .ok_or_else(|| PluginError::BadArgs(format!("«{file}» non è nel disegno.").into()))?;
+                    .ok_or_else(|| {
+                        PluginError::BadArgs(format!("«{file}» non è nel disegno.").into())
+                    })?;
                 valore["id"] = Value::from(nodo.0);
             }
             return Ok(valore);
-        }
-        if id != SUL_LIVELLO_CORRENTE {
-            return Ok(valore);
-        }
-        if let Some(campi) = valore.as_object_mut() {
-            match campi.remove(CAMPO_LIVELLO) {
-                None | Some(Value::String(_)) => {}
-                Some(_) => return Err(PluginError::BadArgs("il livello corrente è l'id di un livello, scritto come testo".into())),
-            }
         }
         Ok(valore)
     }
@@ -149,7 +167,11 @@ pub(super) const ISPEZIONA_DOCUMENTO: &str = "document.inspect";
 /// riga per riga dall'angolo in alto a sinistra del riquadro (lo 0 di `reference`). `None` senza
 /// selezione o senza un riquadro. La radice di un file è solo una scala e uno spostamento (il
 /// `viewBox`): le misure tornano alla scena con la sua scala.
-pub(super) fn riquadro_della_selezione(sessione: &Session, scelti: &[NodeId], radice: Affine) -> Option<Value> {
+pub(super) fn riquadro_della_selezione(
+    sessione: &Session,
+    scelti: &[NodeId],
+    radice: Affine,
+) -> Option<Value> {
     if scelti.is_empty() {
         return None;
     }
@@ -182,17 +204,24 @@ pub(super) fn riquadro_della_selezione(sessione: &Session, scelti: &[NodeId], ra
 /// raggi sono frazioni); per il poligono `sides`, `angle` (antiorario), `radius`, `sideLength` e
 /// `sidesEqual`; per l'ellisse `pie` (inizio e fine in gradi). Le lunghezze tornano alla scena con
 /// la scala della radice, come il riquadro. `None` senza un tracciato scelto.
-pub(super) fn forma_della_selezione(sessione: &Session, scelti: &[NodeId], radice: Affine) -> Option<Value> {
+pub(super) fn forma_della_selezione(
+    sessione: &Session,
+    scelti: &[NodeId],
+    radice: Affine,
+) -> Option<Value> {
     use vectorcraft_doc::{LiveCorners, LiveShape};
     let primo = *scelti.first()?;
     let nodo = sessione.doc().ok()?.doc.node(primo)?;
-    let NodeKind::Path { live, .. } = &nodo.kind else { return None };
+    let NodeKind::Path { live, .. } = &nodo.kind else {
+        return None;
+    };
     let scala = radice.determinant().abs().sqrt();
     if !(scala.is_finite() && scala > 0.0) {
         return None;
     }
     let numero = |x: f64| serde_json::Number::from_f64(x).map_or(Value::Null, Value::Number);
-    let tipo = |k: vectorcraft_geom::shapes::CornerKind| serde_json::to_value(k).unwrap_or(Value::Null);
+    let tipo =
+        |k: vectorcraft_geom::shapes::CornerKind| serde_json::to_value(k).unwrap_or(Value::Null);
     let mut forma = serde_json::Map::new();
     let nome = match live.as_deref() {
         None => Value::Null,
@@ -223,15 +252,28 @@ pub(super) fn forma_della_selezione(sessione: &Session, scelti: &[NodeId], radic
     match live.as_deref() {
         Some(l @ LiveShape::Polygon { sides, .. }) => {
             let raggio = l.polygon_radius();
-            let lato = raggio.map(|r| 2.0 * r * (std::f64::consts::PI / f64::from((*sides).max(3))).sin());
+            let lato =
+                raggio.map(|r| 2.0 * r * (std::f64::consts::PI / f64::from((*sides).max(3))).sin());
             forma.insert("sides".into(), Value::from(*sides));
-            forma.insert("angle".into(), l.polygon_angle().map_or(Value::Null, numero));
-            forma.insert("radius".into(), raggio.map_or(Value::Null, |r| numero(r / scala)));
-            forma.insert("sideLength".into(), lato.map_or(Value::Null, |r| numero(r / scala)));
+            forma.insert(
+                "angle".into(),
+                l.polygon_angle().map_or(Value::Null, numero),
+            );
+            forma.insert(
+                "radius".into(),
+                raggio.map_or(Value::Null, |r| numero(r / scala)),
+            );
+            forma.insert(
+                "sideLength".into(),
+                lato.map_or(Value::Null, |r| numero(r / scala)),
+            );
             forma.insert("sidesEqual".into(), Value::Bool(l.polygon_sides_equal()));
         }
         Some(LiveShape::Ellipse { pie, .. }) => {
-            forma.insert("pie".into(), Value::Array(vec![numero(pie.0), numero(pie.1)]));
+            forma.insert(
+                "pie".into(),
+                Value::Array(vec![numero(pie.0), numero(pie.1)]),
+            );
         }
         _ => {}
     }
@@ -256,7 +298,10 @@ fn si_allinea(n: &vectorcraft_doc::Node) -> bool {
             _ => !cima && n.is_container(),
         };
         if apri {
-            n.children().into_iter().flatten().all(|c| dipinte(c, false))
+            n.children()
+                .into_iter()
+                .flatten()
+                .all(|c| dipinte(c, false))
         } else {
             matches!(n.kind, NodeKind::Text(_)) || chiusa(n)
         }
@@ -264,37 +309,34 @@ fn si_allinea(n: &vectorcraft_doc::Node) -> bool {
     dipinte(n, true)
 }
 
-/// Il livello corrente nel documento del motore, dato l'id di Fub che il client
-/// ha scelto (`scelto`): quel livello, se c'è; se non c'è più, o il client non
-/// ne ha uno, il più alto né nascosto né bloccato, come le forme nuove. Il
-/// livello corrente nascosto è `hidden`, bloccato `locked`, e nessun livello
-/// dove andare `locked`. Senza livelli di Fub è la radice, il livello che
-/// l'import crea: gli oggetti vanno in cima al disegno.
-fn livello_corrente(copia: &Copia, scelto: Option<&str>) -> Result<NodeId, DrawingRefusal> {
-    let mut livelli: Vec<_> = copia.mappa.elementi().iter().filter(|e| e.ruolo == Role::Layer).collect();
-    if livelli.is_empty() {
-        return copia
-            .documento
-            .layers
-            .iter()
-            .map(|l| l.id)
-            .find(|id| copia.mappa.e_radice(*id))
-            .ok_or(DrawingRefusal::Unmapped);
-    }
-    livelli.sort_by(|a, b| a.percorso.cmp(&b.percorso));
-    let e = match scelto.and_then(|id| livelli.iter().find(|e| e.id.as_deref() == Some(id))) {
-        Some(e) if e.nascosto => return Err(DrawingRefusal::Hidden),
-        Some(e) if e.bloccato => return Err(DrawingRefusal::Locked),
-        Some(e) => *e,
-        None => *livelli.iter().rev().find(|e| !e.nascosto && !e.bloccato).ok_or(DrawingRefusal::Locked)?,
+/// Vero se l'oggetto `nome` sta in un gruppo che nel file non c'è, fatto
+/// all'apertura per il ritaglio, la maschera o un altro costrutto scritti
+/// sull'oggetto: chi prende il suo nodo solo li lascia indietro.
+fn senza_il_suo_involucro(copia: &Copia, nome: &str) -> bool {
+    let mappa = &copia.mappa;
+    let nodo = mappa
+        .dell_id(nome)
+        .and_then(|i| mappa.elemento(i))
+        .and_then(|e| e.nodo);
+    let Some(antenati) = nodo.and_then(|n| copia.documento.ancestry(n)) else {
+        return false;
     };
-    e.nodo.ok_or(DrawingRefusal::Unmapped)
+    antenati
+        .iter()
+        .rev()
+        .skip(1)
+        .take_while(|a| mappa.del_nodo(**a).is_none() && !mappa.e_radice(**a))
+        .filter_map(|a| copia.documento.node(*a))
+        .flat_map(ricetta::costrutti)
+        .any(|c| c != Costrutto::Gruppo)
 }
 
 /// I comandi che cambiano il file: gli oggetti, le incolle, pulisci e duplica,
 /// taglia. In sola lettura non si fanno (la copia e le letture sì).
 fn cambia_il_file(id: &str) -> bool {
-    id.starts_with("object.") || id.starts_with("edit.paste") || matches!(id, "edit.clear" | "edit.duplicate" | "edit.cut")
+    id.starts_with("object.")
+        || id.starts_with("edit.paste")
+        || matches!(id, "edit.clear" | "edit.duplicate" | "edit.cut")
 }
 
 /// I comandi che lavorano sulla selezione. Le incolle vanno dove sta il punto

@@ -45,6 +45,16 @@ describe("i simili", () => {
     expect(similar("fill", "op")).toBeNull();
   });
 
+  it("cento oggetti di un livello non lo scorrono cento volte", () => {
+    const { engine, index } = open(doc(`${LAYER}${Array.from({ length: 100 }, (_, i) => RECT(`o${i}`, "#d55e00")).join("")}</g>`));
+    const layer = nodesOf(engine.model!, [index.get("o0")!])[0]!.parent as ContainerNode;
+    const parts = layer.parts;
+    let reads = 0;
+    Object.defineProperty(layer, "parts", { get: () => { reads++; return parts; } });
+    expect(similarTo(engine.model!, index, [index.get("o0")!], SAME)).toHaveLength(100);
+    expect(reads).toBeLessThan(10);
+  });
+
   it("stesso contorno e stesso spessore, come li legge il pannello", () => {
     expect(similar("stroke", "op")).toEqual(["oa", "ob", "op", "oq"]);
     expect(similar("width", "oa")).toEqual(["oa"]);
@@ -123,7 +133,7 @@ describe("bloccare e nascondere", () => {
   it("scrive lo stato sull'oggetto, anche dentro un gruppo e senza id, e l'oggetto non si sceglie più", () => {
     const opened = open(doc(`${LAYER}${RECT("oa", "#000000")}<g id="og"><rect width="5" height="5"/>${RECT("ob", "#000000")}</g></g>`));
     const model = opened.engine.model!;
-    const locked = flagOps(model, nodesOf(model, [opened.index.get("oa")!, opened.index.get("@0.1.0")!]), "locked", true, ids(opened));
+    const locked = flagOps(nodesOf(model, [opened.index.get("oa")!, opened.index.get("@0.1.0")!]), "locked", true, ids(opened));
     expect(locked.keys[0]).toBe("oa");
     expect(locked.keys[1]).toMatch(/^o[a-z0-9]{8}$/);
     expect(locked.ops).toEqual([
@@ -135,7 +145,7 @@ describe("bloccare e nascondere", () => {
     expect(index.get("oa")).toBeNull();
     expect(index.get(locked.keys[1]!)).toBeNull();
     expect(index.children(index.get("og")!).map((unit) => unit.key)).toEqual(["ob"]);
-    const hidden = flagOps(opened.engine.model!, nodesOf(opened.engine.model!, [index.get("ob")!]), "hidden", true, ids(opened));
+    const hidden = flagOps(nodesOf(opened.engine.model!, [index.get("ob")!]), "hidden", true, ids(opened));
     expect(hidden.ops).toEqual([{ op: "set", id: "ob", attrs: { display: "none" } }]);
     index = applied(opened, hidden.ops);
     expect(index.get("ob")).toBeNull();
@@ -146,8 +156,8 @@ describe("bloccare e nascondere", () => {
     const opened = open(doc(`${LAYER}${RECT("oa", "#000000", ' fub:locked="true"')}</g>`));
     const model = opened.engine.model!;
     const node = nodeOf(model, { path: [0, 0] });
-    expect(flagOps(model, [node], "locked", true, ids(opened))).toEqual({ ops: [], keys: [] });
-    expect(flagOps(model, [node], "locked", false, ids(opened)).ops).toEqual([{ op: "set", id: "oa", attrs: { "fub:locked": null } }]);
+    expect(flagOps([node], "locked", true, ids(opened))).toEqual({ ops: [], keys: [] });
+    expect(flagOps([node], "locked", false, ids(opened)).ops).toEqual([{ op: "set", id: "oa", attrs: { "fub:locked": null } }]);
   });
 
   it("«Sblocca tutto» e «Mostra tutto»: ciò che si vede e si cambia, il gruppo prima di ciò che contiene", () => {
@@ -163,12 +173,24 @@ describe("bloccare e nascondere", () => {
     const idsOf = (nodes: readonly { readonly facts: { readonly id: string | null } }[]): (string | null)[] => nodes.map((node) => node.facts.id);
     expect(idsOf(flagged(model, null, "locked"))).toEqual(["oa", "og", "ob", "oj"]);
     expect(idsOf(flagged(model, null, "hidden"))).toEqual(["oh", "oe", "oj"]);
-    const unlocked = flagOps(model, flagged(model, null, "locked"), "locked", false, ids(opened));
+    const unlocked = flagOps(flagged(model, null, "locked"), "locked", false, ids(opened));
     const index = applied(opened, unlocked.ops);
     expect(unlocked.keys).toEqual(["oa", "og", "ob", "oj"]);
     expect(["oa", "og", "ob"].map((key) => index.get(key)?.key ?? null)).toEqual(["oa", "og", "ob"]);
+    // Un oggetto bloccato senza id in un gruppo bloccato: l'id lo riceve dopo lo sblocco del gruppo.
+    const nameless = open(doc(`${LAYER}<g id="og" fub:locked="true">${RECT("ob", "#000000", ' fub:locked="true"').replace(' id="ob"', "")}</g></g>`));
+    const both = flagOps(flagged(nameless.engine.model!, null, "locked"), "locked", false, ids(nameless));
+    applied(nameless, both.ops);
+    expect(nameless.engine.text).not.toContain("fub:locked");
     // Dentro il gruppo isolato, solo lì.
     const group = nodeOf(opened.engine.model!, index.get("og")!) as ContainerNode;
     expect(idsOf(flagged(opened.engine.model!, group, "hidden"))).toEqual(["oc"]);
+  });
+
+  it("«Sblocca tutto» sblocca anche un oggetto senza id dentro un gruppo bloccato", () => {
+    const opened = open(doc(`${LAYER}<g id="og" fub:locked="true"><rect width="5" height="5" fub:locked="true"/></g></g>`));
+    const model = opened.engine.model!;
+    applied(opened, flagOps(flagged(model, null, "locked"), "locked", false, ids(opened)).ops);
+    expect(opened.engine.text).not.toContain("fub:locked");
   });
 });

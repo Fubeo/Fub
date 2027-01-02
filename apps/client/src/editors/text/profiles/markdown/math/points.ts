@@ -8,6 +8,8 @@
 // («numeratore», «esponente di x») e i pezzi (atomi) con i loro tratti interni,
 // che servono a Backspace, a Tab e allo spazio.
 
+import { findClusterBreak } from "@codemirror/state";
+
 /// Che cosa è il tratto in cui sta un punto.
 export type Role =
   | "formula"
@@ -202,6 +204,11 @@ function readFormula(tex: string): FormulaMap {
       i += rule[0].length;
     }
   };
+  /// Un segno solo, intero: un'emoji, una lettera fuori dal piano di base o col
+  /// suo accento a parte tengono più unità, e a metà non si sta.
+  const sign = () => {
+    i = v.charCodeAt(i + 1) < 0x80 ? i + 1 : findClusterBreak(v, i);
+  };
   /// Un delimitatore dopo `\left`, `\big`: un comando o un segno.
   const delimiter = () => {
     skipSpaces();
@@ -222,12 +229,12 @@ function readFormula(tex: string): FormulaMap {
     if (kind === "r") {
       if (v[i] === "{") rawGroup();
       else if (v[i] === "\\") name();
-      else if (i < v.length) i++;
+      else if (i < v.length) sign();
       return;
     }
     if (v[i] === "{") group(context, inner);
     else if (v[i] === "\\") name();
-    else if (i < v.length) i++;
+    else if (i < v.length) sign();
   };
 
   const roleOf = (command: string, index: number, kinds: string): Place => {
@@ -257,7 +264,7 @@ function readFormula(tex: string): FormulaMap {
       const place: Place = { role: ch === "^" ? "exponent" : "subscript", ...(base ? { base } : {}) };
       if (v[i] === "{") group({ place }, inner);
       else if (v[i] === "\\") name();
-      else if (i < v.length) i++;
+      else if (i < v.length) sign();
       atoms.push({ from, to: i, kind: "script", inner, script: ch });
       return;
     }
@@ -267,13 +274,13 @@ function readFormula(tex: string): FormulaMap {
       return;
     }
     if (ch !== "\\") {
-      i++;
+      sign();
       if (ch === "&" && context.cell) context.cell.column++;
       atoms.push({ from, to: i, kind: "char", inner: [] });
       return;
     }
     let command = name();
-    if (v[i] === "*" && ARGS[`${command}*`] !== undefined) {
+    if (v[i] === "*" && (command === "verb" || ARGS[`${command}*`] !== undefined)) {
       i++;
       command += "*";
     }

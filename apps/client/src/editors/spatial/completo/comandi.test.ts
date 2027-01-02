@@ -10,6 +10,7 @@ import type { MotoreDelDisegno } from "../motore/gesti";
 import type { SessioneMotore } from "../motore/sessione";
 import { menuComando, menuNonCaricato, nomeVoce, percorsoPosto, statoComandi, statoVoce, testoPerche, vociRicerca, vociTuttoPer, type StatoComandi } from "./comandi";
 import { indiceDi, type VoceIndice } from "./indice";
+import indiceGenerato from "./indice.generated.json";
 import { risolviTasti } from "./tasti";
 import { t } from "../strings";
 
@@ -161,6 +162,20 @@ describe("statoVoce e testoPerche", () => {
   });
 });
 
+describe("le voci del client che nessuno fa", () => {
+  it("non stanno né nella ricerca né nel menu; quelle fatte e quelle spente col perché sì", () => {
+    const client = (id: string, posto: string) => voce(id, posto, { fonte: "interfaccia", chiamata: { client: id } });
+    const indice = indiceDi({ voci: [client("effect.dialog", "menu/effetto"), client("effect.last", "menu/effetto"), client("effect.applyLast", "menu/effetto")] });
+    const stato: StatoComandi = {
+      per: null,
+      assente: null,
+      clientVoce: (id) => (id === "effect.last" ? null : id === "effect.applyLast" ? "Nessun effetto." : undefined),
+    };
+    expect(vociRicerca(indice, stato, vi.fn()).map((v) => [v.key, v.disabled])).toEqual([["effect.last", false], ["effect.applyLast", true]]);
+    expect((menuComando(indice, stato, vi.fn())[0]!.items as readonly MenuItem[]).map((r) => r.disabled)).toEqual([false, true]);
+  });
+});
+
 describe("le voci del client con la spunta (K6 T11, giro E)", () => {
   it("in ≡ › Visualizza una voce del client con la spunta mostra lo stato della superficie", () => {
     const grid = voce("view.grid", "menu/visualizza", { fonte: "interfaccia", chiamata: { client: "view.grid" } });
@@ -241,6 +256,40 @@ describe("le voci del client con la spunta (K6 T11, giro E)", () => {
     const composto = sottovoci(righe[4]);
     expect(composto.map((r) => r.label)).toEqual([nome("object.compoundPath.make"), nome("object.compoundPath.release")]);
     expect(composto.every((r) => r.disabled === true)).toBe(true);
+  });
+
+  it("Pittura dinamica e Oggetti sul tracciato hanno il loro sottomenu, col nome scritto", () => {
+    for (const [pezzo, ids] of [["pittura-dinamica", ["livePaint.make", "livePaint.release"]], ["sul-tracciato", ["object.objectsOnPath.attach"]]] as const) {
+      const voci = ids.map((id) => voce(id, `menu/oggetto/${pezzo}`));
+      const sotto = sottovoci(menuComando(indiceDi({ voci }), { per: null, assente: null }, vi.fn())[0])[0]!;
+      expect(sotto.label).toBe(t(`draw.completo.sotto.${pezzo}`));
+      expect(sotto.label).not.toContain("draw.completo");
+      expect(sottovoci(sotto).map((r) => r.label)).toEqual(voci.map(nomeVoce));
+    }
+  });
+
+  it("nell'indice vero nessun menu ha due righe con lo stesso nome", () => {
+    const doppie: string[] = [];
+    const guarda = (righe: readonly MenuItem[], dove: string): void => {
+      const nomi = righe.map((r) => r.label);
+      nomi.forEach((nome, i) => { if (nomi.indexOf(nome) !== i) doppie.push(`${dove} › ${nome}`); });
+      for (const riga of righe) guarda(sottovoci(riga), `${dove} › ${riga.label}`);
+    };
+    const indice = indiceDi(indiceGenerato as unknown as Parameters<typeof indiceDi>[0]);
+    const menu = menuComando(indice, { per: null, assente: null }, vi.fn());
+    expect(menu.length).toBeGreaterThan(5);
+    guarda(menu, "≡");
+    expect(doppie).toEqual([]);
+  });
+
+  it("una voce che vuole i valori del suo strumento non sta né nei menu né nella ricerca", () => {
+    const voci = [voce("path.join", "menu/oggetto/tracciato"), voce("path.split", "menu/oggetto/tracciato", { valori: true })];
+    const senza: StatoComandi = valgono(...voci.map((una) => ({ id: `disegno.${una.id}`, enabled: false, disabled_reason: "no_selection" }) as DrawingCommandInfo));
+    const buona = nomeVoce(voci[0]!);
+    const indice = indiceDi({ voci });
+    expect(sottovoci(sottovoci(menuComando(indice, senza, NESSUNO)[0])[0]).map((r) => r.label)).toEqual([buona]);
+    expect(vociRicerca(indice, senza, NESSUNO)).toHaveLength(1);
+    expect(vociTuttoPer(indice, senza, senza, NESSUNO)).toHaveLength(1);
   });
 
   it("≡ › Oggetto › Maschera di ritaglio ha il suo nome, e le voci nell'ordine di Illustrator: Crea, Rilascia, Modifica contenuto", () => {
@@ -446,5 +495,19 @@ describe("vociTuttoPer", () => {
     const [riga] = vociTuttoPer(indice, valgono({ id: "disegno.dup", enabled: true, disabled_reason: null }), vuoto, esegui);
     riga?.run();
     expect(esegui).toHaveBeenCalledWith(expect.objectContaining({ id: "dup" }));
+  });
+});
+
+describe("la lingua dei nomi", () => {
+  it("un sistema in inglese porta il paese nel codice, e i nomi restano inglesi", () => {
+    const lingua = vi.spyOn(navigator, "language", "get");
+    try {
+      for (const [codice, atteso] of [["en-US", "Item a"], ["en", "Item a"], ["it-IT", "Voce a"]] as const) {
+        lingua.mockReturnValue(codice);
+        expect(nomeVoce(voce("a", "menu/oggetto")), codice).toBe(atteso);
+      }
+    } finally {
+      lingua.mockRestore();
+    }
   });
 });

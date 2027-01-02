@@ -1,6 +1,546 @@
 {
   "_": "File generato da crates/fub-importers/tests/ts_transfer_notes.rs, non modificare a mano; rigenera con UPDATE_MIRROR=1 cargo test -p fub-importers --test ts_transfer_notes",
   "testi": {
+    "draw.export.annotated.beyond.many": {
+      "it": "le annotazioni delle pagine {pages} non sono state esportate: il PDF ha {count} pagine",
+      "en": "the annotations of pages {pages} were not exported: the PDF has {count} pages"
+    },
+    "draw.export.annotated.beyond.many_of_one": {
+      "it": "le annotazioni delle pagine {pages} non sono state esportate: il PDF ha {count} pagina",
+      "en": "the annotations of pages {pages} were not exported: the PDF has {count} page"
+    },
+    "draw.export.annotated.beyond.one": {
+      "it": "le annotazioni della pagina {pages} non sono state esportate: il PDF ha {count} pagine",
+      "en": "the annotations of page {pages} were not exported: the PDF has {count} pages"
+    },
+    "draw.export.annotated.beyond.one_of_one": {
+      "it": "le annotazioni della pagina {pages} non sono state esportate: il PDF ha {count} pagina",
+      "en": "the annotations of page {pages} were not exported: the PDF has {count} page"
+    },
+    "draw.export.annotated.buried.many": {
+      "it": "{n} note sono sotto le coperture e non sono state esportate",
+      "en": "{n} notes are under covers and were not exported"
+    },
+    "draw.export.annotated.buried.one": {
+      "it": "{n} nota è sotto una copertura e non è stata esportata",
+      "en": "{n} note is under a cover and was not exported"
+    },
+    "draw.export.annotated.changed": {
+      "it": "queste annotazioni sono di un'altra versione di {pdf}: potrebbero non combaciare con le sue pagine",
+      "en": "these annotations were made on another version of {pdf}: they may not line up with its pages"
+    },
+    "draw.export.annotated.covered.many": {
+      "it": "Le pagine {pages} hanno coperture: nel PDF annotato il contenuto sotto c'è ancora, e solo il PDF redatto lo toglie",
+      "en": "Pages {pages} have covers: in the annotated PDF the content under them is still there, and only the redacted PDF removes it"
+    },
+    "draw.export.annotated.covered.one": {
+      "it": "La pagina {pages} ha coperture: nel PDF annotato il contenuto sotto c'è ancora, e solo il PDF redatto lo toglie",
+      "en": "Page {pages} has covers: in the annotated PDF the content under them is still there, and only the redacted PDF removes it"
+    },
+    "draw.export.annotated.embedded.many": {
+      "it": "le immagini incorporate che non sono PNG, JPEG, GIF o WebP leggibili non sono state esportate (pagine {pages})",
+      "en": "embedded images that are not readable PNG, JPEG, GIF or WebP images were not exported (pages {pages})"
+    },
+    "draw.export.annotated.embedded.one": {
+      "it": "le immagini incorporate che non sono PNG, JPEG, GIF o WebP leggibili non sono state esportate (pagina {pages})",
+      "en": "embedded images that are not readable PNG, JPEG, GIF or WebP images were not exported (page {pages})"
+    },
+    "draw.export.annotated.failed": {
+      "it": "non esportato: {reason}",
+      "en": "{reason}"
+    },
+    "draw.export.annotated.flattened.many": {
+      "it": "{n} annotazioni del PDF (commenti, timbri, campi di moduli) sono state disegnate nelle loro pagine",
+      "en": "{n} annotations of the PDF (comments, stamps, form fields) were drawn into their pages"
+    },
+    "draw.export.annotated.flattened.one": {
+      "it": "{n} annotazione del PDF (un commento, un timbro o un campo di un modulo) è stata disegnata nella sua pagina",
+      "en": "{n} annotation of the PDF (a comment, a stamp or a form field) was drawn into its page"
+    },
+    "draw.export.annotated.hidden.many": {
+      "it": "{n} note non si vedono sulle loro pagine e non sono state esportate",
+      "en": "{n} notes are not visible on their pages and were not exported"
+    },
+    "draw.export.annotated.hidden.one": {
+      "it": "{n} nota non si vede sulla sua pagina e non è stata esportata",
+      "en": "{n} note is not visible on its page and was not exported"
+    },
+    "draw.export.annotated.incomplete.many": {
+      "it": "nelle pagine {pages} non si sono potuti disegnare alcuni testi o immagini del PDF",
+      "en": "on pages {pages} some text or images of the PDF could not be drawn"
+    },
+    "draw.export.annotated.incomplete.one": {
+      "it": "nella pagina {pages} non si sono potuti disegnare alcuni testi o immagini del PDF",
+      "en": "on page {pages} some text or images of the PDF could not be drawn"
+    },
+    "draw.export.annotated.links.many": {
+      "it": "{n} collegamenti che avviano script, aprono file o non portano a niente sono stati tolti",
+      "en": "{n} links that run scripts, open files or lead nowhere were removed"
+    },
+    "draw.export.annotated.links.one": {
+      "it": "{n} collegamento che avvia uno script, apre un file o non porta a niente è stato tolto",
+      "en": "{n} link that runs a script, opens a file or leads nowhere was removed"
+    },
+    "draw.export.annotated.lowered.many": {
+      "it": "Le pagine {pages} sono troppo grandi per {dpi} dpi e sono diventate immagini a una risoluzione più bassa",
+      "en": "Pages {pages} are too large for {dpi} dpi and became images at a lower resolution"
+    },
+    "draw.export.annotated.lowered.one": {
+      "it": "La pagina {pages} è troppo grande per {dpi} dpi ed è diventata un'immagine a una risoluzione più bassa",
+      "en": "Page {pages} is too large for {dpi} dpi and became an image at a lower resolution"
+    },
+    "draw.export.annotated.no_cover": {
+      "it": "nessuna pagina ha una copertura, quindi non è stato tolto alcun contenuto: le pagine sono copiate con le loro annotazioni",
+      "en": "no page has a cover, so no content was removed: the pages were copied with their annotations"
+    },
+    "draw.export.annotated.none": {
+      "it": "nessuna pagina ha annotazioni",
+      "en": "no page has annotations"
+    },
+    "draw.export.annotated.outside.many": {
+      "it": "{n} elementi fuori dalle pagine non sono stati esportati",
+      "en": "{n} elements outside the pages were not exported"
+    },
+    "draw.export.annotated.outside.one": {
+      "it": "{n} elemento fuori dalle pagine non è stato esportato",
+      "en": "{n} element outside the pages was not exported"
+    },
+    "draw.export.annotated.pages_only": {
+      "it": "sono rimaste solo le pagine: segnalibri, allegati, script, dati dei moduli, struttura di accessibilità e metadati del PDF restano fuori",
+      "en": "only the pages were kept: bookmarks, attachments, scripts, form data, the accessibility structure and the metadata of the PDF were left out"
+    },
+    "draw.export.annotated.redacted.many": {
+      "it": "Le pagine {pages} sono diventate immagini a {dpi} dpi: il contenuto sotto le coperture non c'è più, e il testo lì non si può più selezionare né cercare",
+      "en": "Pages {pages} became images at {dpi} dpi: the content under the covers is gone, and the text there can no longer be selected or searched"
+    },
+    "draw.export.annotated.redacted.one": {
+      "it": "La pagina {pages} è diventata un'immagine a {dpi} dpi: il contenuto sotto le coperture non c'è più, e il testo lì non si può più selezionare né cercare",
+      "en": "Page {pages} became an image at {dpi} dpi: the content under the covers is gone, and the text there can no longer be selected or searched"
+    },
+    "draw.export.annotated.resized.many": {
+      "it": "le annotazioni delle pagine {pages} sono state fatte su pagine di un'altra misura: potrebbero non combaciare",
+      "en": "the annotations of pages {pages} were made on a page of another size: they may not line up with it"
+    },
+    "draw.export.annotated.resized.one": {
+      "it": "le annotazioni della pagina {pages} sono state fatte su una pagina di un'altra misura: potrebbero non combaciare",
+      "en": "the annotations of page {pages} were made on a page of another size: they may not line up with it"
+    },
+    "draw.export.annotated.rewritten": {
+      "it": "la tabella dei riferimenti del PDF è rovinata, quindi il file è stato riscritto per intero invece che aggiornato",
+      "en": "the PDF's cross-reference table is damaged, so the file was rewritten whole instead of updated"
+    },
+    "draw.export.annotated.skipped.many": {
+      "it": "{n} documenti scelti non sono fatti di annotazioni di un PDF e restano fuori",
+      "en": "{n} selected documents are not a PDF's annotations and were skipped"
+    },
+    "draw.export.annotated.skipped.one": {
+      "it": "{n} documento scelto non è fatto di annotazioni di un PDF e resta fuori",
+      "en": "{n} selected document is not a PDF's annotations and was skipped"
+    },
+    "draw.export.annotated.uncovered.many": {
+      "it": "Le pagine {pages} hanno segni opachi che non sono coperture: nascondono ciò che c'è sotto solo alla vista, e quel contenuto è ancora nel PDF",
+      "en": "Pages {pages} have opaque marks that are not covers: they hide what is under them only on screen, and that content is still in the PDF"
+    },
+    "draw.export.annotated.uncovered.one": {
+      "it": "La pagina {pages} ha segni opachi che non sono coperture: nascondono ciò che c'è sotto solo alla vista, e quel contenuto è ancora nel PDF",
+      "en": "Page {pages} has opaque marks that are not covers: they hide what is under them only on screen, and that content is still in the PDF"
+    },
+    "draw.export.annotated.unread.many": {
+      "it": "Le pagine {pages} sono diventate immagini, senza i loro collegamenti e il testo selezionabile, perché ciò che usano non si legge con certezza ({reason})",
+      "en": "Pages {pages} became images without their links and selectable text, because what they use could not be read with certainty ({reason})"
+    },
+    "draw.export.annotated.unread.one": {
+      "it": "La pagina {pages} è diventata un'immagine, senza i suoi collegamenti e il testo selezionabile, perché ciò che usa non si legge con certezza ({reason})",
+      "en": "Page {pages} became an image without its links and selectable text, because what it uses could not be read with certainty ({reason})"
+    },
+    "draw.export.annotated.unshown.many": {
+      "it": "{n} annotazioni del PDF non hanno un aspetto loro e mancano",
+      "en": "{n} annotations of the PDF have no appearance of their own and are missing"
+    },
+    "draw.export.annotated.unshown.one": {
+      "it": "{n} annotazione del PDF non ha un aspetto suo e manca",
+      "en": "{n} annotation of the PDF has no appearance of its own and is missing"
+    },
+    "draw.export.embedded.many": {
+      "it": "{n} immagini incorporate non sono PNG, JPEG, GIF o WebP leggibili e non sono state esportate",
+      "en": "{n} embedded images are not readable PNG, JPEG, GIF or WebP images and were not exported"
+    },
+    "draw.export.embedded.one": {
+      "it": "{n} immagine incorporata non è un PNG, JPEG, GIF o WebP leggibile e non è stata esportata",
+      "en": "{n} embedded image is not a readable PNG, JPEG, GIF or WebP image and was not exported"
+    },
+    "draw.export.external_annotations.many": {
+      "it": "{n} immagini stanno fuori dalle annotazioni e non sono state esportate: {names}",
+      "en": "{n} image references point outside the annotations and were not exported: {names}"
+    },
+    "draw.export.external_annotations.more": {
+      "it": "{n} immagini stanno fuori dalle annotazioni e non sono state esportate: {names} e altri {rest}",
+      "en": "{n} image references point outside the annotations and were not exported: {names} and {rest} more"
+    },
+    "draw.export.external_annotations.one": {
+      "it": "{n} immagine sta fuori dalle annotazioni e non è stata esportata: {names}",
+      "en": "{n} image reference points outside the annotations and was not exported: {names}"
+    },
+    "draw.export.external_vault.many": {
+      "it": "{n} immagini stanno fuori dal vault e non sono state esportate: {names}",
+      "en": "{n} image references point outside the vault and were not exported: {names}"
+    },
+    "draw.export.external_vault.more": {
+      "it": "{n} immagini stanno fuori dal vault e non sono state esportate: {names} e altri {rest}",
+      "en": "{n} image references point outside the vault and were not exported: {names} and {rest} more"
+    },
+    "draw.export.external_vault.one": {
+      "it": "{n} immagine sta fuori dal vault e non è stata esportata: {names}",
+      "en": "{n} image reference points outside the vault and was not exported: {names}"
+    },
+    "draw.export.failed.file": {
+      "it": "{about}il file di {target} sarebbe più grande di quanto l'export può tenere",
+      "en": "{about}the {target} file would be larger than the export can hold"
+    },
+    "draw.export.failed.malformed": {
+      "it": "{about}non è un disegno SVG leggibile: XML malformato al byte {offset} ({kind})",
+      "en": "{about}not a readable SVG drawing: malformed XML at byte {offset} ({kind})"
+    },
+    "draw.export.failed.not_svg": {
+      "it": "{about}non è un disegno SVG leggibile: la radice al byte {offset} non è un elemento svg di SVG",
+      "en": "{about}not a readable SVG drawing: the root at byte {offset} is not an SVG svg element"
+    },
+    "draw.export.failed.not_utf8": {
+      "it": "{about}non è un disegno SVG leggibile: il testo non è UTF-8",
+      "en": "{about}not a readable SVG drawing: the text is not UTF-8"
+    },
+    "draw.export.failed.other": {
+      "it": "{about}non esportato: {reason}",
+      "en": "{about}{reason}"
+    },
+    "draw.export.failed.pdf": {
+      "it": "{about}il disegno non si è potuto convertire in PDF: {reason}",
+      "en": "{about}the drawing could not be converted to PDF: {reason}"
+    },
+    "draw.export.failed.raster": {
+      "it": "{about}il disegno è troppo grande per diventare un'immagine ({width} × {height} pixel)",
+      "en": "{about}the drawing is too large to rasterize ({width} × {height} pixels)"
+    },
+    "draw.export.failed.selection": {
+      "it": "{about}la selezione non ha oggetti o non ha area",
+      "en": "{about}the selection has no objects or no area"
+    },
+    "draw.export.failed.shapes": {
+      "it": "{about}il disegno è troppo grande per diventare forme di {target}",
+      "en": "{about}the drawing is too large to become {target} shapes"
+    },
+    "draw.export.failed.svg": {
+      "it": "{about}non è un disegno SVG leggibile: {reason}",
+      "en": "{about}not a readable SVG drawing: {reason}"
+    },
+    "draw.export.failed.too_many_nodes": {
+      "it": "{about}il disegno è troppo grande da esportare: più di {limit} nodi XML (il primo di troppo è al byte {offset})",
+      "en": "{about}the drawing is too large to export: more than {limit} XML nodes (the first one over is at byte {offset})"
+    },
+    "draw.export.font_missing.many": {
+      "it": "{n} famiglie di caratteri non sono in Fub e sono state sostituite: {names}",
+      "en": "{n} font families are not in Fub and were replaced: {names}"
+    },
+    "draw.export.font_missing.more": {
+      "it": "{n} famiglie di caratteri non sono in Fub e sono state sostituite: {names} e altri {rest}",
+      "en": "{n} font families are not in Fub and were replaced: {names} and {rest} more"
+    },
+    "draw.export.font_missing.one": {
+      "it": "{n} famiglia di caratteri non è in Fub ed è stata sostituita: {names}",
+      "en": "{n} font family is not in Fub and was replaced: {names}"
+    },
+    "draw.export.font_missing_vault.many": {
+      "it": "{n} famiglie di caratteri non sono né in Fub né nel vault e sono state sostituite: {names}",
+      "en": "{n} font families are not in Fub or in the vault and were replaced: {names}"
+    },
+    "draw.export.font_missing_vault.more": {
+      "it": "{n} famiglie di caratteri non sono né in Fub né nel vault e sono state sostituite: {names} e altri {rest}",
+      "en": "{n} font families are not in Fub or in the vault and were replaced: {names} and {rest} more"
+    },
+    "draw.export.font_missing_vault.one": {
+      "it": "{n} famiglia di caratteri non è né in Fub né nel vault ed è stata sostituita: {names}",
+      "en": "{n} font family is not in Fub or in the vault and was replaced: {names}"
+    },
+    "draw.export.font_outlined.many": {
+      "it": "{n} caratteri non si possono incorporare: nelle pagine del PDF che li usano il testo è disegnato a tracciati: {names}",
+      "en": "{n} fonts do not allow embedding, so the PDF pages that use them have their text drawn as outlines: {names}"
+    },
+    "draw.export.font_outlined.more": {
+      "it": "{n} caratteri non si possono incorporare: nelle pagine del PDF che li usano il testo è disegnato a tracciati: {names} e altri {rest}",
+      "en": "{n} fonts do not allow embedding, so the PDF pages that use them have their text drawn as outlines: {names} and {rest} more"
+    },
+    "draw.export.font_outlined.one": {
+      "it": "{n} carattere non si può incorporare: nelle pagine del PDF che lo usano il testo è disegnato a tracciati: {names}",
+      "en": "{n} font does not allow embedding, so the PDF pages that use it have their text drawn as outlines: {names}"
+    },
+    "draw.export.font_over.many": {
+      "it": "{n} caratteri non stanno nei {limit} MiB di caratteri di un disegno e sono stati sostituiti: {names}",
+      "en": "{n} fonts did not fit in the {limit} MiB of fonts of a drawing and were replaced: {names}"
+    },
+    "draw.export.font_over.more": {
+      "it": "{n} caratteri non stanno nei {limit} MiB di caratteri di un disegno e sono stati sostituiti: {names} e altri {rest}",
+      "en": "{n} fonts did not fit in the {limit} MiB of fonts of a drawing and were replaced: {names} and {rest} more"
+    },
+    "draw.export.font_over.one": {
+      "it": "{n} carattere non sta nei {limit} MiB di caratteri di un disegno ed è stato sostituito: {names}",
+      "en": "{n} font did not fit in the {limit} MiB of fonts of a drawing and was replaced: {names}"
+    },
+    "draw.export.font_unreadable.many": {
+      "it": "{n} file di caratteri del vault non si leggono: {names}",
+      "en": "{n} vault font files could not be read: {names}"
+    },
+    "draw.export.font_unreadable.more": {
+      "it": "{n} file di caratteri del vault non si leggono: {names} e altri {rest}",
+      "en": "{n} vault font files could not be read: {names} and {rest} more"
+    },
+    "draw.export.font_unreadable.one": {
+      "it": "{n} file di caratteri del vault non si legge: {names}",
+      "en": "{n} vault font file could not be read: {names}"
+    },
+    "draw.export.glyphs": {
+      "it": "i caratteri che i font del disegno non hanno sono disegnati come un riquadro: {chars}",
+      "en": "characters outside the drawing's fonts are drawn as a placeholder box: {chars}"
+    },
+    "draw.export.image_missing.many": {
+      "it": "{n} immagini non sono nel vault e non sono state esportate: {names}",
+      "en": "{n} images are not in the vault and were not exported: {names}"
+    },
+    "draw.export.image_missing.more": {
+      "it": "{n} immagini non sono nel vault e non sono state esportate: {names} e altri {rest}",
+      "en": "{n} images are not in the vault and were not exported: {names} and {rest} more"
+    },
+    "draw.export.image_missing.one": {
+      "it": "{n} immagine non è nel vault e non è stata esportata: {names}",
+      "en": "{n} image is not in the vault and was not exported: {names}"
+    },
+    "draw.export.image_not_raster.many": {
+      "it": "{n} immagini del vault non sono PNG, JPEG, GIF o WebP leggibili e non sono state esportate: {names}",
+      "en": "{n} vault images are not readable PNG, JPEG, GIF or WebP images and were not exported: {names}"
+    },
+    "draw.export.image_not_raster.more": {
+      "it": "{n} immagini del vault non sono PNG, JPEG, GIF o WebP leggibili e non sono state esportate: {names} e altri {rest}",
+      "en": "{n} vault images are not readable PNG, JPEG, GIF or WebP images and were not exported: {names} and {rest} more"
+    },
+    "draw.export.image_not_raster.one": {
+      "it": "{n} immagine del vault non è un PNG, JPEG, GIF o WebP leggibile e non è stata esportata: {names}",
+      "en": "{n} vault image is not a readable PNG, JPEG, GIF or WebP image and was not exported: {names}"
+    },
+    "draw.export.image_over_budget.many": {
+      "it": "{n} immagini del vault non stanno nei {limit} MiB di immagini di un disegno e non sono state esportate: {names}",
+      "en": "{n} vault images did not fit in the {limit} MiB of images of a drawing and were not exported: {names}"
+    },
+    "draw.export.image_over_budget.more": {
+      "it": "{n} immagini del vault non stanno nei {limit} MiB di immagini di un disegno e non sono state esportate: {names} e altri {rest}",
+      "en": "{n} vault images did not fit in the {limit} MiB of images of a drawing and were not exported: {names} and {rest} more"
+    },
+    "draw.export.image_over_budget.one": {
+      "it": "{n} immagine del vault non sta nei {limit} MiB di immagini di un disegno e non è stata esportata: {names}",
+      "en": "{n} vault image did not fit in the {limit} MiB of images of a drawing and was not exported: {names}"
+    },
+    "draw.export.image_over_export.many": {
+      "it": "{n} immagini del vault porterebbero l'export oltre {limit} MiB e tengono il loro percorso: {names}",
+      "en": "{n} vault images would take the export past {limit} MiB and keep their path: {names}"
+    },
+    "draw.export.image_over_export.more": {
+      "it": "{n} immagini del vault porterebbero l'export oltre {limit} MiB e tengono il loro percorso: {names} e altri {rest}",
+      "en": "{n} vault images would take the export past {limit} MiB and keep their path: {names} and {rest} more"
+    },
+    "draw.export.image_over_export.one": {
+      "it": "{n} immagine del vault porterebbe l'export oltre {limit} MiB e tiene il suo percorso: {names}",
+      "en": "{n} vault image would take the export past {limit} MiB and keeps its path: {names}"
+    },
+    "draw.export.image_unreadable.many": {
+      "it": "{n} immagini del vault non si leggono e non sono state esportate: {names}",
+      "en": "{n} vault images could not be read and were not exported: {names}"
+    },
+    "draw.export.image_unreadable.more": {
+      "it": "{n} immagini del vault non si leggono e non sono state esportate: {names} e altri {rest}",
+      "en": "{n} vault images could not be read and were not exported: {names} and {rest} more"
+    },
+    "draw.export.image_unreadable.one": {
+      "it": "{n} immagine del vault non si legge e non è stata esportata: {names}",
+      "en": "{n} vault image could not be read and was not exported: {names}"
+    },
+    "draw.export.loss.boards.many": {
+      "it": "{about}le {n} tavole stanno in una pagina sola: esporta le tavole per avere una pagina per ciascuna",
+      "en": "{about}the {n} boards are on one page: export the boards to get one page each"
+    },
+    "draw.export.loss.boards.one": {
+      "it": "{about}la tavola non è una pagina a sé: esporta le tavole per avere una pagina per ciascuna",
+      "en": "{about}the board is not a page of its own: export the boards to get one page each"
+    },
+    "draw.export.loss.dashes.many": {
+      "it": "{about}{n} tratteggi sono diventati la linea tratteggiata o punteggiata di Excalidraw",
+      "en": "{about}{n} dash patterns became Excalidraw's dashed or dotted line"
+    },
+    "draw.export.loss.dashes.one": {
+      "it": "{about}{n} tratteggio è diventato la linea tratteggiata o punteggiata di Excalidraw",
+      "en": "{about}{n} dash pattern became Excalidraw's dashed or dotted line"
+    },
+    "draw.export.loss.empty.many": {
+      "it": "{about}{n} oggetti non disegnano niente e restano fuori",
+      "en": "{about}{n} objects draw nothing and were left out"
+    },
+    "draw.export.loss.empty.one": {
+      "it": "{about}{n} oggetto non disegna niente e resta fuori",
+      "en": "{about}{n} object draws nothing and was left out"
+    },
+    "draw.export.loss.fonts.many": {
+      "it": "{about}{n} testi usano Helvetica o Cascadia di Excalidraw invece dei loro caratteri",
+      "en": "{about}{n} texts use Excalidraw's Helvetica or Cascadia instead of their own fonts"
+    },
+    "draw.export.loss.fonts.one": {
+      "it": "{about}{n} testo usa Helvetica o Cascadia di Excalidraw invece del suo carattere",
+      "en": "{about}{n} text uses Excalidraw's Helvetica or Cascadia instead of its own font"
+    },
+    "draw.export.loss.foreign.many": {
+      "it": "{about}{n} parti dell'SVG che Fub non modifica restano fuori",
+      "en": "{about}{n} pieces of SVG that Fub does not edit were left out"
+    },
+    "draw.export.loss.foreign.one": {
+      "it": "{about}{n} parte dell'SVG che Fub non modifica resta fuori",
+      "en": "{about}{n} piece of SVG that Fub does not edit was left out"
+    },
+    "draw.export.loss.groups.many": {
+      "it": "{about}{n} gruppi sono stati sciolti: i loro oggetti escono uno per uno",
+      "en": "{about}{n} groups were dissolved: their objects are exported one by one"
+    },
+    "draw.export.loss.groups.one": {
+      "it": "{about}{n} gruppo è stato sciolto: i suoi oggetti escono uno per uno",
+      "en": "{about}{n} group was dissolved: its objects are exported one by one"
+    },
+    "draw.export.loss.hidden.many": {
+      "it": "{about}{n} oggetti o livelli nascosti restano fuori",
+      "en": "{about}{n} hidden objects or layers were left out"
+    },
+    "draw.export.loss.hidden.one": {
+      "it": "{about}{n} oggetto o livello nascosto resta fuori",
+      "en": "{about}{n} hidden object or layer was left out"
+    },
+    "draw.export.loss.layers.many": {
+      "it": "{about}i {n} livelli sono stati uniti in uno, perché Excalidraw non ha livelli",
+      "en": "{about}the {n} layers were merged into one, as Excalidraw has no layers"
+    },
+    "draw.export.loss.no_id.many": {
+      "it": "{about}{n} oggetti senza id restano fuori",
+      "en": "{about}{n} objects without an id were left out"
+    },
+    "draw.export.loss.no_id.one": {
+      "it": "{about}{n} oggetto senza id resta fuori",
+      "en": "{about}{n} object without an id was left out"
+    },
+    "draw.export.loss.pictures.many": {
+      "it": "{about}{n} oggetti (tratti a mano, tracciati curvi, effetti o simboli) sono diventati immagini: si vedono uguali, ma non sono più forme modificabili",
+      "en": "{about}{n} objects (freehand strokes, curved paths, effects or symbols) became pictures: they look the same, but are no longer editable shapes"
+    },
+    "draw.export.loss.pictures.one": {
+      "it": "{about}{n} oggetto (un tratto a mano, un tracciato curvo, un effetto o un simbolo) è diventato un'immagine: si vede uguale, ma non è più una forma modificabile",
+      "en": "{about}{n} object (a freehand stroke, a curved path, an effect or a symbol) became a picture: it looks the same, but is no longer an editable shape"
+    },
+    "draw.export.loss.text_styles.many": {
+      "it": "{about}{n} testi con misure, colori o pesi diversi hanno preso lo stile della loro prima parte, perché {target} ha uno stile solo per testo",
+      "en": "{about}{n} texts with mixed sizes, colours or weights took the style of their first part, as {target} has one style per text"
+    },
+    "draw.export.loss.text_styles.one": {
+      "it": "{about}{n} testo con misure, colori o pesi diversi ha preso lo stile della sua prima parte, perché {target} ha uno stile solo per testo",
+      "en": "{about}{n} text with mixed sizes, colours or weights took the style of its first part, as {target} has one style per text"
+    },
+    "draw.export.loss.tips.many": {
+      "it": "{about}{n} punte di linea sono diventate le più vicine che {target} ha",
+      "en": "{about}{n} line tips became the nearest one {target} has"
+    },
+    "draw.export.loss.tips.one": {
+      "it": "{about}{n} punta di linea è diventata la più vicina che {target} ha",
+      "en": "{about}{n} line tip became the nearest one {target} has"
+    },
+    "draw.export.reduced_scale": {
+      "it": "{about}esportata in scala {got} invece di {asked}: alla scala chiesta l'immagine supererebbe {side} pixel per lato o {area} milioni di pixel",
+      "en": "{about}exported at scale {got} instead of {asked}: at the requested scale the image would exceed {side} pixels per side or {area} million pixels"
+    },
+    "draw.export.reduced_width": {
+      "it": "{about}esportata larga {got} pixel invece di {asked}: alla larghezza chiesta l'immagine supererebbe {side} pixel per lato o {area} milioni di pixel",
+      "en": "{about}exported {got} pixels wide instead of {asked}: at the requested width the image would exceed {side} pixels per side or {area} million pixels"
+    },
+    "draw.export.skipped.many": {
+      "it": "{n} documenti scelti non sono disegni e restano fuori",
+      "en": "{n} selected documents are not drawings and were skipped"
+    },
+    "draw.export.skipped.one": {
+      "it": "{n} documento scelto non è un disegno e resta fuori",
+      "en": "{n} selected document is not a drawing and was skipped"
+    },
+    "draw.export.unbled": {
+      "it": "il disegno non ha né un viewBox né larghezza e altezza, quindi il suo PDF non ha l'abbondanza",
+      "en": "the drawing has neither a viewBox nor a width and height, so its PDF has no bleed"
+    },
+    "e_annotated_changed": {
+      "it": "Le annotazioni «{doc}» sono di un'altra versione di «{pdf}», e una copertura potrebbe non stare più su ciò che nasconde. Apri le annotazioni e conferma questa versione prima di esportare il PDF redatto.",
+      "en": "The annotations «{doc}» belong to another version of «{pdf}», and a cover may no longer sit on what it hides. Open the annotations and confirm this version before exporting the redacted PDF."
+    },
+    "e_annotated_dpi": {
+      "it": "La risoluzione delle pagine redatte dev'essere fra 72 e 600 punti per pollice, non «{dpi}».",
+      "en": "The resolution of redacted pages must be between 72 and 600 dots per inch, not «{dpi}»."
+    },
+    "e_annotated_failed": {
+      "it": "Non ho esportato nessun PDF: «{doc}» non è riuscito ({reason}).",
+      "en": "No PDF was exported: «{doc}» failed ({reason})."
+    },
+    "e_annotated_no_pdf": {
+      "it": "Le annotazioni «{doc}» non dicono quale PDF del vault annotano.",
+      "en": "The annotations «{doc}» do not say which PDF of the vault they annotate."
+    },
+    "e_annotated_none_selected": {
+      "it": "Nella selezione non ci sono annotazioni di un PDF.",
+      "en": "The selection contains no PDF annotations."
+    },
+    "e_annotated_page_unsafe": {
+      "it": "Non ho esportato il PDF: la pagina {page} di «{pdf}» doveva diventare un'immagine, ma è troppo complessa o il file è rovinato, e Fub non riesce a disegnarla per intero. Prova a salvare di nuovo il PDF con un altro programma e ad annotare quella copia.",
+      "en": "The PDF was not exported: page {page} of «{pdf}» had to become an image, but it is too complex or the file is damaged, and Fub cannot draw all of it. Try saving the PDF again with another program and annotating that copy."
+    },
+    "e_annotated_pdf_damaged": {
+      "it": "Il PDF «{pdf}» non si legge ({reason}).",
+      "en": "The PDF «{pdf}» cannot be read ({reason})."
+    },
+    "e_annotated_pdf_locked": {
+      "it": "Il PDF «{pdf}» è protetto da una password, e Fub non sa aprirlo.",
+      "en": "The PDF «{pdf}» is protected by a password, and Fub cannot open it."
+    },
+    "e_annotated_pdf_missing": {
+      "it": "Il PDF «{pdf}», annotato da «{doc}», non è nel vault.",
+      "en": "The PDF «{pdf}», annotated by «{doc}», is not in the vault."
+    },
+    "e_annotated_suffix": {
+      "it": "La parola fra parentesi nel nome del file dev'essere un testo di al massimo 40 caratteri, senza / \\ : * ? \" < > | né caratteri di controllo, non «{suffix}».",
+      "en": "The word in parentheses in the file name must be a text of at most 40 characters, without / \\ : * ? \" < > | or control characters, not «{suffix}»."
+    },
+    "e_annotated_too_large": {
+      "it": "Le annotazioni «{doc}» superano 20 MiB, e l'export non le legge.",
+      "en": "The annotations «{doc}» are larger than 20 MiB, and the export cannot read them."
+    },
+    "e_annotated_unreadable": {
+      "it": "Le annotazioni «{doc}» non si leggono ({reason}).",
+      "en": "The annotations «{doc}» cannot be read ({reason})."
+    },
+    "markdown.export.attachment_left_out": {
+      "it": "l'allegato {attachment} resta fuori, come richiesto",
+      "en": "attachment {attachment} left out on request"
+    },
+    "markdown.export.attachment_not_in_single": {
+      "it": "l'allegato {attachment} non entra nel documento unico",
+      "en": "attachment {attachment} is not part of the single document"
+    },
+    "markdown.export.attachment_unreadable": {
+      "it": "l'allegato {attachment} non si legge, quindi resta fuori: {reason}",
+      "en": "attachment {attachment} could not be read and was left out: {reason}"
+    },
+    "markdown.export.not_markdown": {
+      "it": "non è Markdown: resta fuori dal documento unico",
+      "en": "not Markdown: left out of the single document"
+    },
+    "markdown.export.unreadable": {
+      "it": "non si legge, quindi resta fuori: {reason}",
+      "en": "could not be read and was left out: {reason}"
+    },
     "markdown.import.name_taken": {
       "it": "«{wanted}» c'era già: entra come «{free}»",
       "en": "`{wanted}` exists already: imported as `{free}`"
@@ -8,6 +548,162 @@
     "markdown.import.summary": {
       "it": "{links} collegamenti, {tags} tag, {headings} titoli",
       "en": "{links} link, {tags} tag, {headings} heading"
+    },
+    "rich.export.at_the_end.comments.many": {
+      "it": "{n} commenti in fondo alla copia, come testo",
+      "en": "{n} comments at the end of the copy, as text"
+    },
+    "rich.export.at_the_end.comments.one": {
+      "it": "{n} commento in fondo alla copia, come testo",
+      "en": "{n} comment at the end of the copy, as text"
+    },
+    "rich.export.at_the_end.endnotes.many": {
+      "it": "{n} note di chiusura in fondo alla copia, come testo",
+      "en": "{n} endnotes at the end of the copy, as text"
+    },
+    "rich.export.at_the_end.endnotes.one": {
+      "it": "{n} nota di chiusura in fondo alla copia, come testo",
+      "en": "{n} endnote at the end of the copy, as text"
+    },
+    "rich.export.at_the_end.footnotes.many": {
+      "it": "{n} note a piè di pagina in fondo alla copia, come testo",
+      "en": "{n} footnotes at the end of the copy, as text"
+    },
+    "rich.export.at_the_end.footnotes.one": {
+      "it": "{n} nota a piè di pagina in fondo alla copia, come testo",
+      "en": "{n} footnote at the end of the copy, as text"
+    },
+    "rich.export.imported": {
+      "it": "di questo formato Fub legge solo una parte: ciò che non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
+      "en": "Fub reads only part of this format: what it does not read (notes, comments, text boxes, shapes, most styles) does not reach the copy"
+    },
+    "rich.export.looks": {
+      "it": "impaginazione, caratteri, colori e stili dei paragrafi restano come il formato {format} sa dirli: il confronto non li misura",
+      "en": "page layout, fonts, colours and paragraph styles stay as the {format} format can express them: the comparison does not measure them"
+    },
+    "rich.export.missing.bold": {
+      "it": "caratteri che nella copia {format} perdono il grassetto: {n} su {total}",
+      "en": "characters that lose bold in the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.bookmarks": {
+      "it": "segnalibri che mancano nella copia {format}: {n} su {total}",
+      "en": "bookmarks missing from the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.caps": {
+      "it": "caratteri che nella copia {format} perdono il maiuscolo: {n} su {total}",
+      "en": "characters that lose all caps in the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.comments": {
+      "it": "commenti che mancano nella copia {format}: {n} su {total}",
+      "en": "comments missing from the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.endnotes": {
+      "it": "note di chiusura che mancano nella copia {format}: {n} su {total}",
+      "en": "endnotes missing from the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.equations": {
+      "it": "equazioni che mancano nella copia {format}: {n} su {total}",
+      "en": "equations missing from the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.fields": {
+      "it": "campi che mancano nella copia {format}: {n} su {total}",
+      "en": "fields missing from the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.footnotes": {
+      "it": "note a piè di pagina che mancano nella copia {format}: {n} su {total}",
+      "en": "footnotes missing from the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.graphics": {
+      "it": "grafici e SmartArt che mancano nella copia {format}: {n} su {total}",
+      "en": "charts and SmartArt missing from the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.headers_footers": {
+      "it": "intestazioni e piè di pagina che mancano nella copia {format}: {n} su {total}",
+      "en": "headers and footers missing from the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.headings": {
+      "it": "titoli che nella copia {format} non sono più titoli: {n} su {total}",
+      "en": "headings that are no longer headings in the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.highlight": {
+      "it": "caratteri che nella copia {format} perdono l'evidenziazione: {n} su {total}",
+      "en": "characters that lose highlighting in the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.images": {
+      "it": "immagini che mancano nella copia {format}: {n} su {total}",
+      "en": "images missing from the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.italic": {
+      "it": "caratteri che nella copia {format} perdono il corsivo: {n} su {total}",
+      "en": "characters that lose italics in the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.links": {
+      "it": "link che nella copia {format} non sono più link: {n} su {total}",
+      "en": "links that are no longer links in the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.list_items": {
+      "it": "voci d'elenco che nella copia {format} non sono più in un elenco: {n} su {total}",
+      "en": "list items that are no longer in a list in the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.opaque": {
+      "it": "oggetti non interpretati che mancano nella copia {format}: {n} su {total}",
+      "en": "objects Fub does not interpret missing from the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.revisions": {
+      "it": "revisioni tracciate che mancano nella copia {format}: {n} su {total}",
+      "en": "tracked changes missing from the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.shapes": {
+      "it": "forme e caselle di testo che mancano nella copia {format}: {n} su {total}",
+      "en": "shapes and text boxes missing from the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.small_caps": {
+      "it": "caratteri che nella copia {format} perdono il maiuscoletto: {n} su {total}",
+      "en": "characters that lose small caps in the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.strike": {
+      "it": "caratteri che nella copia {format} perdono la barratura: {n} su {total}",
+      "en": "characters that lose strikethrough in the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.subscript": {
+      "it": "caratteri che nella copia {format} perdono il pedice: {n} su {total}",
+      "en": "characters that lose subscript in the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.superscript": {
+      "it": "caratteri che nella copia {format} perdono l'apice: {n} su {total}",
+      "en": "characters that lose superscript in the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.tables": {
+      "it": "tabelle che nella copia {format} non sono più tabelle: {n} su {total}",
+      "en": "tables that are no longer tables in the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.underline": {
+      "it": "caratteri che nella copia {format} perdono la sottolineatura: {n} su {total}",
+      "en": "characters that lose underlining in the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.words": {
+      "it": "parole che mancano nella copia {format}: {n} su {total}",
+      "en": "words missing from the {format} copy: {n} of {total}"
+    },
+    "rich.export.not_document": {
+      "it": "non è un documento di videoscrittura: resta fuori",
+      "en": "not a word-processing document: left out"
+    },
+    "rich.export.same_format": {
+      "it": "è già un documento {format}: la copia non si fa",
+      "en": "already in the {format} format: no copy is made"
+    },
+    "rich.export.unmeasured": {
+      "it": "la copia {format} non si rilegge ({reason}): non si sa dire cosa porta",
+      "en": "the {format} copy cannot be read back ({reason}): what it carries is unknown"
+    },
+    "rich.export.unread": {
+      "it": "non si è potuto leggere: {reason}",
+      "en": "could not be read: {reason}"
+    },
+    "rich.export.unwritten": {
+      "it": "la copia {format} non si scrive: {reason}",
+      "en": "the {format} copy cannot be written: {reason}"
     },
     "transfer.archive.database_rows_left_out": {
       "it": "L'importazione si è fermata a {limit} note: {rows} righe di questo database restano soltanto nel suo CSV",
@@ -17,6 +713,10 @@
       "it": "«{entry}» uscirebbe dalla cartella dell'archivio: non è entrato",
       "en": "entry `{entry}` escapes the archive root: skipped"
     },
+    "transfer.archive.keep_html_twins": {
+      "it": "Google Takeout scrive ogni nota di Keep due volte e aggiunge un indice: le note entrano dal loro JSON, le pagine HTML lasciate fuori sono {count}",
+      "en": "Google Takeout writes every Keep note twice and adds an index: the notes come from their JSON, HTML pages left out: {count}"
+    },
     "transfer.asset_kept": {
       "it": "File entrato identico, byte per byte (sha256:{sha})",
       "en": "binary asset preserved byte-for-byte (sha256:{sha})"
@@ -25,9 +725,17 @@
       "it": "Formule e rollup restano come valori calcolati; le relazioni restano come link [[nome]]",
       "en": "formulas/rollups kept as computed values; relations kept as [[name]] links"
     },
+    "transfer.connector.airtable_no_schema": {
+      "it": "Non si è letto com'è fatta la base: il titolo di ogni nota viene dal campo «Name» o «Title», se c'è. Con il permesso schema.bases:read sul token viene dal campo principale",
+      "en": "the base structure could not be read: each note takes its title from the `Name` or `Title` field, if there is one. With the schema.bases:read permission on the token it comes from the primary field"
+    },
+    "transfer.connector.airtable_records_elsewhere": {
+      "it": "{count} collegamenti portano a record che non sono in questo import: resta il loro id",
+      "en": "{count} links point to records that are not in this import: their id stays"
+    },
     "transfer.connector.airtable_table_failed": {
-      "it": "La tabella «{table}» non è stata letta: {reason}",
-      "en": "table `{table}`: {reason}"
+      "it": "La tabella «{table}» non è stata letta",
+      "en": "table `{table}` could not be read"
     },
     "transfer.connector.attachment_not_placed": {
       "it": "L'allegato «{name}» non è stato messo nel vault ({reason}): la nota tiene il suo URL",
@@ -69,6 +777,14 @@
       "it": "{owner}: troppe richieste (429), nuovo tentativo {attempt}/{retries} tra {wait} s",
       "en": "{owner}: rate limited (429), retry {attempt}/{retries} after {wait}s"
     },
+    "transfer.connector.relation_cut": {
+      "it": "Riga «{title}»: della relazione «{property}» sono entrate solo le prime voci",
+      "en": "row `{title}`: only the first entries of the relation `{property}` came in"
+    },
+    "transfer.connector.row_content_failed": {
+      "it": "Riga «{title}»: il contenuto della pagina non è stato letto; la nota ha solo le proprietà",
+      "en": "row `{title}`: the page content could not be read; the note only has the properties"
+    },
     "transfer.connector.row_formula_kept": {
       "it": "Riga «{title}»: la formula «{property}» resta come valore (non tradotta)",
       "en": "row `{title}`: formula `{property}` kept as value (not translated)"
@@ -77,49 +793,37 @@
       "it": "Riga «{title}»: il rollup «{property}» resta come valore (non tradotto)",
       "en": "row `{title}`: rollup `{property}` kept as value (not translated)"
     },
+    "transfer.connector.rows_without_content": {
+      "it": "Il database supera {limit} blocchi: {count} righe entrano con le sole proprietà, senza il contenuto della pagina",
+      "en": "the database exceeds {limit} blocks: {count} rows come in with their properties only, without the page content"
+    },
     "transfer.csv.formula_cell": {
       "it": "Cella con una formula di foglio di calcolo, preceduta da un apostrofo: il Markdown esatto resta recuperabile da source_json, quando la colonna è attiva",
       "en": "spreadsheet-formula cell prefixed with apostrophe; exact Markdown remains recoverable from source_json when enabled"
     },
     "transfer.csv.key_dropped_kept": {
       "it": "La proprietà «{property}» non entra in una cella CSV semplice in {count} note: resta nella colonna source_json",
-      "en": "key `{property}` cannot be represented as a scalar CSV cell in {count} note(s); preserved in source_json column"
+      "en": "property `{property}` does not fit in a plain CSV cell in {count} note(s): it stays in the source_json column"
     },
     "transfer.csv.key_dropped_omitted": {
       "it": "La proprietà «{property}» non entra in una cella CSV semplice in {count} note: è omessa",
-      "en": "key `{property}` cannot be represented as a scalar CSV cell in {count} note(s); omitted"
+      "en": "property `{property}` does not fit in a plain CSV cell in {count} note(s): left out"
     },
-    "transfer.csv.summary_forced_char_convertible": {
-      "it": "Righe: {rows}, separatore «{delimiter}» (forzato), convertibile in Base: sì",
-      "en": "{rows} rows, delimiter `{delimiter}` (forced), convertible_to_base: true"
+    "transfer.csv.summary_forced_char": {
+      "it": "Righe: {rows}, separatore: «{delimiter}» (scelto)",
+      "en": "{rows} rows, separator: `{delimiter}` (chosen)"
     },
-    "transfer.csv.summary_forced_char_not_convertible": {
-      "it": "Righe: {rows}, separatore «{delimiter}» (forzato), convertibile in Base: no",
-      "en": "{rows} rows, delimiter `{delimiter}` (forced), convertible_to_base: false"
+    "transfer.csv.summary_forced_tab": {
+      "it": "Righe: {rows}, separatore: tabulazione (scelto)",
+      "en": "{rows} rows, separator: tab (chosen)"
     },
-    "transfer.csv.summary_forced_tab_convertible": {
-      "it": "Righe: {rows}, separatore tabulazione (forzato), convertibile in Base: sì",
-      "en": "{rows} rows, delimiter `tab` (forced), convertible_to_base: true"
+    "transfer.csv.summary_sniffed_char": {
+      "it": "Righe: {rows}, separatore: «{delimiter}» (rilevato)",
+      "en": "{rows} rows, separator: `{delimiter}` (detected)"
     },
-    "transfer.csv.summary_forced_tab_not_convertible": {
-      "it": "Righe: {rows}, separatore tabulazione (forzato), convertibile in Base: no",
-      "en": "{rows} rows, delimiter `tab` (forced), convertible_to_base: false"
-    },
-    "transfer.csv.summary_sniffed_char_convertible": {
-      "it": "Righe: {rows}, separatore «{delimiter}» (rilevato), convertibile in Base: sì",
-      "en": "{rows} rows, delimiter `{delimiter}` (sniffed), convertible_to_base: true"
-    },
-    "transfer.csv.summary_sniffed_char_not_convertible": {
-      "it": "Righe: {rows}, separatore «{delimiter}» (rilevato), convertibile in Base: no",
-      "en": "{rows} rows, delimiter `{delimiter}` (sniffed), convertible_to_base: false"
-    },
-    "transfer.csv.summary_sniffed_tab_convertible": {
-      "it": "Righe: {rows}, separatore tabulazione (rilevato), convertibile in Base: sì",
-      "en": "{rows} rows, delimiter `tab` (sniffed), convertible_to_base: true"
-    },
-    "transfer.csv.summary_sniffed_tab_not_convertible": {
-      "it": "Righe: {rows}, separatore tabulazione (rilevato), convertibile in Base: no",
-      "en": "{rows} rows, delimiter `tab` (sniffed), convertible_to_base: false"
+    "transfer.csv.summary_sniffed_tab": {
+      "it": "Righe: {rows}, separatore: tabulazione (rilevato)",
+      "en": "{rows} rows, separator: tab (detected)"
     },
     "transfer.csv.with_meta_off": {
       "it": "«with_meta=false» omette la colonna reversibile «source_json»: si esportano solo il corpo e le proprietà scalari",
@@ -137,6 +841,10 @@
       "it": "Il contenuto a inchiostro non ha equivalente nel vault: è citato, non convertito",
       "en": "ink content has no vault equivalent: referenced, not converted"
     },
+    "transfer.enex.media_missing": {
+      "it": "Il testo cita allegati che il file non contiene: al loro posto non c'è niente",
+      "en": "the text shows attachments the file does not carry: their place is empty"
+    },
     "transfer.enex.resource_encoding": {
       "it": "La risorsa «{name}» usa la codifica «{encoding}»: resta solo come riferimento",
       "en": "resource `{name}` uses encoding `{encoding}`: kept as reference only"
@@ -153,6 +861,274 @@
       "it": "La risorsa «{name}» non è decodificabile ({reason}): resta solo come riferimento",
       "en": "resource `{name}` undecodable ({reason}): kept as reference only"
     },
+    "transfer.error.airtable_no_base": {
+      "it": "Scrivi l'id della base di Airtable da importare: comincia con «app» e sta nell'indirizzo della base",
+      "en": "write the id of the Airtable base to import: it starts with `app` and is in the address of the base"
+    },
+    "transfer.error.airtable_no_tables": {
+      "it": "Nessuna tabella di Airtable da importare: scegline almeno una, o controlla che il token possa leggere la base",
+      "en": "no Airtable table to import: choose at least one, or check that the token can read the base"
+    },
+    "transfer.error.api_denied": {
+      "it": "{service} ha rifiutato il token (HTTP {status}) per «{entry}»: controlla che sia valido e che abbia accesso a ciò che vuoi importare",
+      "en": "{service} refused the token (HTTP {status}) for `{entry}`: check that it is valid and that it can reach what you want to import"
+    },
+    "transfer.error.api_empty_variable": {
+      "it": "La variabile d'ambiente «{name}», scelta per il token di {service}, è vuota: scrivici il token, poi riavvia Fub",
+      "en": "the environment variable `{name}`, chosen for the {service} token, is empty: write the token there, then restart Fub"
+    },
+    "transfer.error.api_network": {
+      "it": "Fub non riesce a raggiungere {service} per «{entry}»: controlla la connessione, poi riprova ({detail})",
+      "en": "Fub cannot reach {service} for `{entry}`: check the connection, then retry ({detail})"
+    },
+    "transfer.error.api_no_token": {
+      "it": "Manca il token di {service}: salvalo nella finestra di importazione, poi riprova",
+      "en": "the {service} token is missing: save it in the import window, then retry"
+    },
+    "transfer.error.api_not_found": {
+      "it": "{service} non trova «{entry}» (HTTP {status}): controlla l'indirizzo e che il token possa leggerlo",
+      "en": "{service} cannot find `{entry}` (HTTP {status}): check the address and that the token can read it"
+    },
+    "transfer.error.api_refused": {
+      "it": "{service} ha risposto con un errore (HTTP {status}) per «{entry}»: riprova fra qualche minuto",
+      "en": "{service} answered with an error (HTTP {status}) for `{entry}`: retry in a few minutes"
+    },
+    "transfer.error.api_refused_with": {
+      "it": "{service} ha risposto con un errore (HTTP {status}) per «{entry}»: {detail}",
+      "en": "{service} answered with an error (HTTP {status}) for `{entry}`: {detail}"
+    },
+    "transfer.error.api_unreadable": {
+      "it": "{service} ha risposto per «{entry}» con dati che Fub non legge: riprova fra qualche minuto",
+      "en": "{service} answered for `{entry}` with data Fub cannot read: retry in a few minutes"
+    },
+    "transfer.error.apple_notes": {
+      "it": "Fub non legge l'archivio di Note di Apple («{name}»): dall'app Note esporta le note in Markdown o in PDF, poi aggiungi quei file al vault",
+      "en": "Fub cannot read the Apple Notes store (`{name}`): export the notes from the Notes app as Markdown or PDF, then add those files to the vault"
+    },
+    "transfer.error.archive_damaged": {
+      "it": "«{name}» è rovinato o incompleto: scaricalo o esportalo di nuovo, poi riprova",
+      "en": "`{name}` is damaged or incomplete: download or export it again, then retry"
+    },
+    "transfer.error.archive_suspicious": {
+      "it": "«{name}» è compresso in modo sospetto: aperto diventerebbe enorme. Per sicurezza l'importazione si è fermata",
+      "en": "`{name}` is compressed in a suspicious way: once opened it would be huge. The import stopped to stay safe"
+    },
+    "transfer.error.archive_too_big": {
+      "it": "«{name}», una volta aperto, occupa più di {limit} MiB: dividilo in più archivi",
+      "en": "`{name}` takes more than {limit} MiB once opened: split it into several archives"
+    },
+    "transfer.error.archive_too_many": {
+      "it": "«{name}» contiene troppi file: il limite è {limit}. Dividilo in più archivi",
+      "en": "`{name}` holds too many files (max {limit}): split it into several archives"
+    },
+    "transfer.error.backup_lost": {
+      "it": "La copia di «{doc}» com'era prima dell'importazione manca o è rovinata: Fub non la può riportare indietro da solo",
+      "en": "the copy of `{doc}` as it was before the import is missing or damaged: Fub cannot bring it back by itself"
+    },
+    "transfer.error.backup_too_big": {
+      "it": "Le copie delle note da sostituire passano {limit} MiB: importa meno file alla volta. Nessuna nota è stata toccata",
+      "en": "the copies of the notes to replace exceed {limit} MiB: import fewer files at a time. No note was touched"
+    },
+    "transfer.error.bear_backup": {
+      "it": "«{name}» è una copia di riserva di Bear (SQLite) che Fub non legge: in Bear esporta le note in Markdown, poi importa quelle",
+      "en": "`{name}` is a Bear backup (SQLite) that Fub cannot read: export the notes from Bear as Markdown, then import those"
+    },
+    "transfer.error.bundle_missing": {
+      "it": "In «{name}» non c'è una nota TextBundle (una cartella con info.json e il testo): esportalo di nuovo, poi riprova",
+      "en": "`{name}` holds no TextBundle note (a folder with info.json and the text): export it again, then retry"
+    },
+    "transfer.error.bundle_version": {
+      "it": "«{name}» è un TextBundle di versione {version}, e Fub legge la 2: esportalo di nuovo nella versione 2",
+      "en": "`{name}` is a TextBundle of version {version}, and Fub reads version 2: export it again as version 2"
+    },
+    "transfer.error.csv_header": {
+      "it": "La prima riga di «{name}» è vuota: scrivici i nomi delle colonne, poi riprova",
+      "en": "the first row of `{name}` is empty: write the column names there, then retry"
+    },
+    "transfer.error.csv_quote": {
+      "it": "In «{name}» un testo fra virgolette non si chiude più: correggi le virgolette, poi riprova",
+      "en": "in `{name}` a quoted text never closes: fix the quotes, then retry"
+    },
+    "transfer.error.csv_too_long": {
+      "it": "«{name}» ha più di {limit} righe: dividilo in più file",
+      "en": "`{name}` has more than {limit} rows: split it into several files"
+    },
+    "transfer.error.csv_width": {
+      "it": "In «{name}» la riga {line} ha {cells} celle, ma l'intestazione ne ha {width}: correggi la riga o aggiungi i nomi che mancano, così niente va perso",
+      "en": "in `{name}` the row at line {line} has {cells} cells but header has {width}: fix the row or add the missing names, so that nothing gets lost"
+    },
+    "transfer.error.doc_twice": {
+      "it": "L'importazione scriverebbe due volte «{doc}»: rinomina uno dei due file, poi riprova",
+      "en": "the import would write `{doc}` twice: rename one of the two files, then retry"
+    },
+    "transfer.error.doc_unstable": {
+      "it": "«{doc}» continua a cambiare: chiudi chi la sta scrivendo, poi riprova",
+      "en": "`{doc}` keeps changing: close whatever is writing it, then retry"
+    },
+    "transfer.error.entry_damaged": {
+      "it": "«{name}» è rovinato dentro l'archivio: crea o scarica di nuovo l'archivio, poi riprova",
+      "en": "`{name}` is damaged inside the archive: create or download the archive again, then retry"
+    },
+    "transfer.error.entry_encrypted": {
+      "it": "«{name}» è protetto da password: crea di nuovo l'archivio senza password",
+      "en": "`{name}` is protected by a password: create the archive again without one"
+    },
+    "transfer.error.entry_method": {
+      "it": "«{name}» è compresso in un modo che Fub non legge: crea di nuovo l'archivio come ZIP normale",
+      "en": "`{name}` is compressed in a way Fub cannot read: create the archive again as a plain ZIP"
+    },
+    "transfer.error.entry_too_big": {
+      "it": "«{name}» è troppo grande: dentro un archivio il limite per un file è {limit} MiB",
+      "en": "`{name}` is too large: inside an archive a file can take at most {limit} MiB"
+    },
+    "transfer.error.export_doc_changed": {
+      "it": "«{doc}» è cambiata durante l'esportazione: riprova",
+      "en": "`{doc}` changed during the export: retry"
+    },
+    "transfer.error.export_doc_too_big": {
+      "it": "«{doc}» supera {limit} MiB e non sta in una riga del CSV: toglila dalla scelta, poi riprova",
+      "en": "`{doc}` is larger than {limit} MiB and does not fit a CSV row: leave it out, then retry"
+    },
+    "transfer.error.export_nothing_chosen": {
+      "it": "Non hai scelto nessuna nota da esportare",
+      "en": "you chose no note to export"
+    },
+    "transfer.error.export_nothing_read": {
+      "it": "Nessuna delle note scelte si legge: il file non è stato creato",
+      "en": "none of the chosen notes can be read: the file was not created"
+    },
+    "transfer.error.export_nothing_rendered": {
+      "it": "Nessuna delle note scelte si può convertire in HTML",
+      "en": "none of the chosen notes can be converted to HTML"
+    },
+    "transfer.error.export_nothing_rendered_why": {
+      "it": "Nessuna delle note scelte si può convertire in HTML: {detail}",
+      "en": "none of the chosen notes can be converted to HTML: {detail}"
+    },
+    "transfer.error.export_pdf_missing": {
+      "it": "Questa versione di Fub non sa esportare in PDF",
+      "en": "this version of Fub cannot export to PDF"
+    },
+    "transfer.error.export_pdf_one": {
+      "it": "Il PDF si esporta una nota alla volta, e qui ne hai scelte {count}: per più note usa «Esporta in PDF…» su una cartella, o in uno script chiama `{command}` una nota per volta",
+      "en": "the PDF takes one note at a time, and you chose {count}: for more notes use “Export to PDF…” on a folder, or in a script call `{command}` once per note"
+    },
+    "transfer.error.export_too_many": {
+      "it": "Hai scelto più di {limit} note: esportane meno alla volta",
+      "en": "you chose more than {limit} notes: export fewer at a time"
+    },
+    "transfer.error.file_too_big": {
+      "it": "«{name}» è troppo grande da importare: il limite è {limit} MiB. Dividilo in file più piccoli",
+      "en": "`{name}` is too large to import (max {limit} MiB): split it into smaller files"
+    },
+    "transfer.error.journal_consent": {
+      "it": "«{name}» è un diario personale: Fub lo importa solo col tuo consenso esplicito (opzione «journal_grant»). Il file non è stato toccato",
+      "en": "`{name}` is a personal journal: Fub imports it only with your explicit consent (the `journal_grant` option). The file was not touched"
+    },
+    "transfer.error.journal_damaged": {
+      "it": "Il registro di questa importazione è rovinato o di un'altra versione di Fub: Fub non può continuarla né annullarla, e non tocca altre note",
+      "en": "the record of this import is damaged or from another version of Fub: Fub can neither continue nor undo it, and touches no other note"
+    },
+    "transfer.error.journal_html": {
+      "it": "Il consenso per «{name}» c'è: ora rinomina il file con l'estensione .html e importalo di nuovo",
+      "en": "the consent for `{name}` is given: now rename the file with the .html extension and import it again"
+    },
+    "transfer.error.journal_too_big": {
+      "it": "L'importazione tocca troppi file per poterla annullare: importane meno alla volta",
+      "en": "the import touches too many files to be undone later: import fewer at a time"
+    },
+    "transfer.error.json_malformed": {
+      "it": "«{name}» non è un JSON valido (riga {line}): esportalo di nuovo, poi riprova",
+      "en": "`{name}` is not valid JSON (line {line}): export it again, then retry"
+    },
+    "transfer.error.json_mixed": {
+      "it": "«{name}» mescola note di Bear e di Google Keep: mettile in due file, così nessuna perde qualcosa",
+      "en": "`{name}` mixes Bear and Google Keep notes: put them in two files, so that none loses anything"
+    },
+    "transfer.error.name_unusable": {
+      "it": "Da «{name}» non si ricava un nome valido per una nota: rinomina il file, poi riprova",
+      "en": "`{name}` gives no valid name for a note: rename the file, then retry"
+    },
+    "transfer.error.names_alike": {
+      "it": "Troppi file dell'archivio hanno lo stesso nome di «{name}»: rinominane alcuni, poi riprova",
+      "en": "too many files in the archive have the same name as `{name}`: rename some of them, then retry"
+    },
+    "transfer.error.no_importer": {
+      "it": "Fub non sa importare «{name}»: controlla il tipo di file",
+      "en": "Fub cannot import `{name}`: check the kind of file"
+    },
+    "transfer.error.not_an_archive": {
+      "it": "«{name}» non è un archivio ZIP: controlla di avere scelto il file giusto",
+      "en": "`{name}` is not a ZIP archive: check that you picked the right file"
+    },
+    "transfer.error.not_text": {
+      "it": "«{name}» non è un file di testo leggibile: salvalo come testo UTF-8, poi riprova",
+      "en": "`{name}` is not a readable text file: save it as UTF-8 text, then retry"
+    },
+    "transfer.error.nothing_to_import": {
+      "it": "In «{name}» non c'è niente da importare",
+      "en": "there is nothing to import in `{name}`"
+    },
+    "transfer.error.notion_no_page": {
+      "it": "Scrivi l'indirizzo della pagina o del database di Notion da importare",
+      "en": "write the address of the Notion page or database to import"
+    },
+    "transfer.error.notion_too_many_blocks": {
+      "it": "Una pagina di Notion ha più di {limit} blocchi: dividila in Notion, poi riprova",
+      "en": "a Notion page has more than {limit} blocks: split it in Notion, then retry"
+    },
+    "transfer.error.notion_too_many_pages": {
+      "it": "Dalla pagina di Notion scelta ne scendono più di {limit}: importa una parte alla volta, partendo da una sottopagina",
+      "en": "more than {limit} pages hang from the chosen Notion page: import one part at a time, starting from a subpage"
+    },
+    "transfer.error.onenote": {
+      "it": "Fub non apre «{name}» di OneNote: in OneNote esporta le pagine in Word o in PDF, poi aggiungi quei file al vault",
+      "en": "Fub cannot open `{name}` from OneNote: export the pages from OneNote as Word or PDF, then add those files to the vault"
+    },
+    "transfer.error.page_address": {
+      "it": "Il titolo o l'indirizzo della pagina è troppo lungo per essere salvato nella nota",
+      "en": "the title or the address of the page is too long to be saved in the note"
+    },
+    "transfer.error.page_too_big": {
+      "it": "La pagina è troppo grande da ritagliare: il limite è {limit} MiB. Seleziona solo la parte che ti serve",
+      "en": "the page is too large to clip (max {limit} MiB): select only the part you need"
+    },
+    "transfer.error.preview_damaged": {
+      "it": "L'anteprima di questa importazione è rovinata o di un'altra versione di Fub: scartala e prepara di nuovo l'importazione",
+      "en": "the preview of this import is damaged or from another version of Fub: discard it and prepare the import again"
+    },
+    "transfer.error.preview_too_big": {
+      "it": "Le opzioni di questa importazione sono troppo lunghe da conservare: riducile, poi riprova",
+      "en": "the options of this import are too long to keep: shorten them, then retry"
+    },
+    "transfer.error.source_moved": {
+      "it": "«{name}» è cambiato mentre Fub lo leggeva: aspetta che sia fermo, poi riprova",
+      "en": "`{name}` changed while Fub was reading it: wait until it is still, then retry"
+    },
+    "transfer.error.tar_unsupported": {
+      "it": "«{name}» contiene collegamenti o nomi di file che Fub non legge: estrailo, poi importa uno ZIP dei suoi file",
+      "en": "`{name}` holds links or file names that Fub cannot read: extract it, then import a ZIP of its files"
+    },
+    "transfer.error.xml_entity": {
+      "it": "«{name}» usa alla riga {line} un'abbreviazione (entità XML) definita da sé, che Fub per sicurezza non apre: esportalo senza, poi riprova",
+      "en": "`{name}` uses at line {line} a shorthand of its own (an XML entity), which Fub does not expand to stay safe: export it without, then retry"
+    },
+    "transfer.error.xml_malformed": {
+      "it": "«{name}» è rovinato o scritto male alla riga {line}: esportalo di nuovo, poi riprova",
+      "en": "`{name}` is damaged or badly written at line {line}: export it again, then retry"
+    },
+    "transfer.error.xml_too_big": {
+      "it": "«{name}» contiene troppo testo, più di {limit} MiB: dividilo in più file",
+      "en": "`{name}` holds too much text, more than {limit} MiB: split it into several files"
+    },
+    "transfer.error.xml_too_deep": {
+      "it": "«{name}» ha più di {limit} elementi uno dentro l'altro: Fub non lo importa",
+      "en": "`{name}` nests more than {limit} elements one inside the other: Fub does not import it"
+    },
+    "transfer.export_html.embed_comments": {
+      "it": "«{name}» è incorporata in parte: gli eventuali commenti di quel brano non entrano nel file",
+      "en": "`{name}` is embedded in part: any comments of that passage are not in the file"
+    },
     "transfer.export_html.embed_cycle": {
       "it": "«{name}» si incorpora in un giro: la seconda volta resta il suo nome",
       "en": "`{name}` embeds itself in a loop: the second time its name stays"
@@ -160,6 +1136,10 @@
     "transfer.export_html.embed_too_deep": {
       "it": "«{name}» è incorporata oltre il quarto livello: resta il suo nome",
       "en": "`{name}` is embedded beyond the fourth level: its name stays"
+    },
+    "transfer.export_html.formulas": {
+      "it": "Formule che restano scritte in LaTeX, perché le disegna soltanto Fub: {count}",
+      "en": "formulas that stay written in LaTeX, because only Fub draws them: {count}"
     },
     "transfer.export_html.image_too_big": {
       "it": "«{name}» è oltre il tetto delle immagini del file",
@@ -237,21 +1217,13 @@
       "it": "Nessuna corrispondenza precisa: la struttura resta come testo della fonte",
       "en": "no specific mapping: structure preserved as source text"
     },
+    "transfer.json.keep_attachments": {
+      "it": "La nota ha allegati che non sono in ciò che hai importato: {names}. Per averli importa lo zip intero di Google Takeout",
+      "en": "the note has attachments that are not in what you imported: {names}. To get them import the whole Google Takeout zip"
+    },
     "transfer.json.keep_reminders": {
-      "it": "Promemoria e assegnatari non ricostruibili: dichiarati",
-      "en": "reminders/assignees not reconstructible: declared"
-    },
-    "transfer.json.key_as_text": {
-      "it": "«{key}» resta come testo (non traducibile)",
-      "en": "`{key}` preserved as text (not translatable)"
-    },
-    "transfer.json.logseq_refs": {
-      "it": "I riferimenti a blocchi restano come sono scritti",
-      "en": "block references kept verbatim"
-    },
-    "transfer.json.roam_refs": {
-      "it": "I riferimenti a blocchi ((uid)) restano come sono scritti: nel vault non hanno equivalente",
-      "en": "block references ((uid)) kept verbatim (no vault equivalent)"
+      "it": "Promemoria e assegnatari non entrano: Fub non sa ricostruirli",
+      "en": "reminders and assignees do not come in: Fub cannot rebuild them"
     },
     "transfer.limit.entries_skipped": {
       "it": "L'importazione si è fermata a {limit} note: le altre voci non sono entrate",
@@ -302,8 +1274,8 @@
       "en": "Notion database `{name}`: columns read as numbers: {columns}"
     },
     "transfer.notion.database_failed": {
-      "it": "Il database di Notion «{name}» resta un file e le sue righe non diventano note: {reason}",
-      "en": "Notion database `{name}` kept as a file, its rows did not become notes: {reason}"
+      "it": "Il database di Notion «{name}» resta un file e le sue righe non diventano note",
+      "en": "Notion database `{name}` kept as a file, its rows did not become notes"
     },
     "transfer.notion.database_not_text": {
       "it": "Il database di Notion «{name}» resta un file e le sue righe non diventano note: non è testo UTF-8",
@@ -345,25 +1317,213 @@
       "it": "Nessun elemento «outline» in OPML: il file è stato appiattito in modo generico",
       "en": "no OPML outlines: flattened generically"
     },
+    "transfer.opml.head": {
+      "it": "Dati dell'intestazione OPML rimasti fuori dalla nota: {names}",
+      "en": "OPML head data left out of the note: {names}"
+    },
     "transfer.opml.truncated": {
       "it": "OPML troncato a 10 000 elementi «outline»",
       "en": "OPML truncated at 10 000 outlines"
     },
-    "transfer.textpack.asset_listed": {
-      "it": "Allegato conservato: {asset}",
-      "en": "asset preserved: {asset}"
+    "transfer.outline.assets": {
+      "it": "Questo file non contiene gli allegati: copia la cartella «assets» accanto alle note perché immagini e documenti si vedano",
+      "en": "this file does not hold the attachments: copy the `assets` folder beside the notes for pictures and documents to show"
+    },
+    "transfer.outline.logbook": {
+      "it": "I tempi registrati sui compiti non entrano nel testo: restano nelle proprietà della nota",
+      "en": "the time tracked on tasks does not enter the text: it stays in the note's properties"
+    },
+    "transfer.outline.macros": {
+      "it": "Queste funzioni non hanno un equivalente e restano scritte come codice: {names}",
+      "en": "these functions have no equivalent and stay written as code: {names}"
+    },
+    "transfer.outline.org": {
+      "it": "Una parte del testo è in formato Org: resta come è scritta",
+      "en": "part of the text is in Org format: it stays as written"
+    },
+    "transfer.outline.refs": {
+      "it": "I riferimenti ((…)) a blocchi che non sono in questo file restano come sono scritti",
+      "en": "references ((…)) to blocks that are not in this file stay as written"
+    },
+    "transfer.tags_renamed": {
+      "it": "Un tag non ha spazi né segni, quindi alcune etichette sono cambiate: {names}",
+      "en": "a tag has no spaces or signs, so some labels changed: {names}"
+    },
+    "transfer.text.decoded": {
+      "it": "Il testo era in {encoding}: è stato convertito in UTF-8",
+      "en": "The text was in {encoding}: it was converted to UTF-8"
+    },
+    "transfer.text.guessed": {
+      "it": "Il file non è in UTF-8 e non dice in che codifica è: letto come {encoding}. Controlla le lettere accentate",
+      "en": "The file is not UTF-8 and does not say its encoding: read as {encoding}. Check the accented letters"
     },
     "transfer.textpack.asset_preserved": {
       "it": "Allegato «{name}» entrato identico, byte per byte (sha256:{sha})",
       "en": "asset `{name}` preserved byte-for-byte (sha256:{sha})"
     },
+    "transfer.textpack.bear_elsewhere": {
+      "it": "La nota ha link a note di Bear che non sono in questo file: aprono ancora Bear",
+      "en": "the note links to Bear notes that are not in this file: they still open Bear"
+    },
     "transfer.textpack.info_key_unmapped": {
-      "it": "La chiave «{key}» di info.json non ha un corrispondente: è riportata nel rapporto delle perdite",
-      "en": "info.json key `{key}` has no mapping: kept in the loss report"
+      "it": "La chiave «{key}» di info.json non ha un corrispondente: resta nella proprietà source_payload_json",
+      "en": "info.json key `{key}` has no mapping: kept in the source_payload_json property"
+    },
+    "transfer.textpack.left_out": {
+      "it": "«{name}» non fa parte di una nota ed è rimasto fuori",
+      "en": "`{name}` is not part of a note and was left out"
     },
     "transfer.textpack.version_1": {
-      "it": "Textbundle versione 1: importato in modo transitorio",
+      "it": "TextBundle versione 1: importato in modo transitorio",
       "en": "textbundle version 1: imported transitionally"
+    },
+    "transfer.tomboy.styles": {
+      "it": "Stili di Tomboy tenuti come solo testo: {names}",
+      "en": "Tomboy styling kept as plain text: {names}"
+    },
+    "transfer.xml.truncated": {
+      "it": "XML troncato a 32 MiB di testi e percorsi: il resto non è entrato",
+      "en": "XML truncated at 32 MiB of texts and paths: the rest was left out"
+    },
+    "xlsx.export.active_only": {
+      "it": "si stampa soltanto il foglio attivo del file, su {n} fogli",
+      "en": "only the file's active sheet is printed, out of {n} sheets"
+    },
+    "xlsx.export.blank.array.many": {
+      "it": "{n} formule senza un valore salvato nel file si stampano vuote: sono formule matrice, o versano i loro valori in altre celle",
+      "en": "{n} formulas without a value saved in the file are printed empty: they are array formulas, or spill their values into other cells"
+    },
+    "xlsx.export.blank.array.one": {
+      "it": "{n} formula senza un valore salvato nel file si stampa vuota: è una formula matrice, o versa i suoi valori in altre celle",
+      "en": "{n} formula without a value saved in the file is printed empty: it is an array formula, or spills its values into other cells"
+    },
+    "xlsx.export.blank.circular.many": {
+      "it": "{n} formule senza un valore salvato nel file si stampano vuote: sono su un riferimento circolare",
+      "en": "{n} formulas without a value saved in the file are printed empty: they are on a circular reference"
+    },
+    "xlsx.export.blank.circular.one": {
+      "it": "{n} formula senza un valore salvato nel file si stampa vuota: è su un riferimento circolare",
+      "en": "{n} formula without a value saved in the file is printed empty: it is on a circular reference"
+    },
+    "xlsx.export.blank.depends.many": {
+      "it": "{n} formule senza un valore salvato nel file si stampano vuote: leggono una formula che Fub non sa calcolare",
+      "en": "{n} formulas without a value saved in the file are printed empty: they read a formula Fub cannot calculate"
+    },
+    "xlsx.export.blank.depends.one": {
+      "it": "{n} formula senza un valore salvato nel file si stampa vuota: legge una formula che Fub non sa calcolare",
+      "en": "{n} formula without a value saved in the file is printed empty: it reads a formula Fub cannot calculate"
+    },
+    "xlsx.export.blank.external.many": {
+      "it": "{n} formule senza un valore salvato nel file si stampano vuote: leggono un'altra cartella o un foglio che non c'è",
+      "en": "{n} formulas without a value saved in the file are printed empty: they read another workbook or a sheet that is not there"
+    },
+    "xlsx.export.blank.external.one": {
+      "it": "{n} formula senza un valore salvato nel file si stampa vuota: legge un'altra cartella o un foglio che non c'è",
+      "en": "{n} formula without a value saved in the file is printed empty: it reads another workbook or a sheet that is not there"
+    },
+    "xlsx.export.blank.failed.many": {
+      "it": "{n} formule senza un valore salvato nel file si stampano vuote: il calcolo di Fub non è riuscito",
+      "en": "{n} formulas without a value saved in the file are printed empty: Fub's calculation failed"
+    },
+    "xlsx.export.blank.failed.one": {
+      "it": "{n} formula senza un valore salvato nel file si stampa vuota: il calcolo di Fub non è riuscito",
+      "en": "{n} formula without a value saved in the file is printed empty: Fub's calculation failed"
+    },
+    "xlsx.export.blank.function.many": {
+      "it": "{n} formule senza un valore salvato nel file si stampano vuote: usano una funzione o un nome che Fub non conosce",
+      "en": "{n} formulas without a value saved in the file are printed empty: they use a function or a name Fub does not know"
+    },
+    "xlsx.export.blank.function.one": {
+      "it": "{n} formula senza un valore salvato nel file si stampa vuota: usa una funzione o un nome che Fub non conosce",
+      "en": "{n} formula without a value saved in the file is printed empty: it uses a function or a name Fub does not know"
+    },
+    "xlsx.export.blank.locked.many": {
+      "it": "{n} formule senza un valore salvato nel file si stampano vuote: il loro valore lo tiene il file",
+      "en": "{n} formulas without a value saved in the file are printed empty: their values are kept by the file"
+    },
+    "xlsx.export.blank.locked.one": {
+      "it": "{n} formula senza un valore salvato nel file si stampa vuota: il suo valore lo tiene il file",
+      "en": "{n} formula without a value saved in the file is printed empty: its value is kept by the file"
+    },
+    "xlsx.export.blank.manual.many": {
+      "it": "{n} formule senza un valore salvato nel file si stampano vuote: la cartella ha il calcolo manuale",
+      "en": "{n} formulas without a value saved in the file are printed empty: the workbook has manual calculation"
+    },
+    "xlsx.export.blank.manual.one": {
+      "it": "{n} formula senza un valore salvato nel file si stampa vuota: la cartella ha il calcolo manuale",
+      "en": "{n} formula without a value saved in the file is printed empty: the workbook has manual calculation"
+    },
+    "xlsx.export.blank.result.many": {
+      "it": "{n} formule senza un valore salvato nel file si stampano vuote: danno un risultato che una cella non tiene",
+      "en": "{n} formulas without a value saved in the file are printed empty: their results do not fit in a cell"
+    },
+    "xlsx.export.blank.result.one": {
+      "it": "{n} formula senza un valore salvato nel file si stampa vuota: dà un risultato che una cella non tiene",
+      "en": "{n} formula without a value saved in the file is printed empty: its result does not fit in a cell"
+    },
+    "xlsx.export.blank.too_many.many": {
+      "it": "{n} formule senza un valore salvato nel file si stampano vuote: le formule da calcolare sono troppe",
+      "en": "{n} formulas without a value saved in the file are printed empty: there are too many formulas to calculate"
+    },
+    "xlsx.export.blank.too_many.one": {
+      "it": "{n} formula senza un valore salvato nel file si stampa vuota: le formule da calcolare sono troppe",
+      "en": "{n} formula without a value saved in the file is printed empty: there are too many formulas to calculate"
+    },
+    "xlsx.export.blank.unreadable.many": {
+      "it": "{n} formule senza un valore salvato nel file si stampano vuote: Fub non sa leggerle",
+      "en": "{n} formulas without a value saved in the file are printed empty: Fub cannot read them"
+    },
+    "xlsx.export.blank.unreadable.one": {
+      "it": "{n} formula senza un valore salvato nel file si stampa vuota: Fub non sa leggerla",
+      "en": "{n} formula without a value saved in the file is printed empty: Fub cannot read it"
+    },
+    "xlsx.export.comments.many": {
+      "it": "{n} note e commenti non si stampano",
+      "en": "{n} notes and comments are not printed"
+    },
+    "xlsx.export.comments.one": {
+      "it": "{n} nota o commento non si stampa",
+      "en": "{n} note or comment is not printed"
+    },
+    "xlsx.export.computed.many": {
+      "it": "{n} formule senza un valore salvato nel file si stampano con il valore calcolato da Fub",
+      "en": "{n} formulas without a value saved in the file are printed with the values Fub calculated"
+    },
+    "xlsx.export.computed.one": {
+      "it": "{n} formula senza un valore salvato nel file si stampa con il valore calcolato da Fub",
+      "en": "{n} formula without a value saved in the file is printed with the value Fub calculated"
+    },
+    "xlsx.export.empty.many": {
+      "it": "{n} fogli senza niente da stampare non hanno pagine",
+      "en": "{n} sheets with nothing to print have no pages"
+    },
+    "xlsx.export.empty.one": {
+      "it": "{n} foglio senza niente da stampare non ha pagine",
+      "en": "{n} sheet with nothing to print has no pages"
+    },
+    "xlsx.export.failed": {
+      "it": "non si è potuta stampare: {reason}",
+      "en": "could not be printed: {reason}"
+    },
+    "xlsx.export.hidden.many": {
+      "it": "{n} fogli nascosti non si stampano",
+      "en": "{n} hidden sheets are not printed"
+    },
+    "xlsx.export.hidden.one": {
+      "it": "{n} foglio nascosto non si stampa",
+      "en": "{n} hidden sheet is not printed"
+    },
+    "xlsx.export.max_pages": {
+      "it": "il PDF si ferma a {limit} pagine: le altre non ci sono",
+      "en": "the PDF stops at {limit} pages: the others are missing"
+    },
+    "xlsx.export.not_workbook": {
+      "it": "non è una cartella .xlsx: resta fuori",
+      "en": "not an .xlsx workbook: left out"
+    },
+    "xlsx.export.values_only": {
+      "it": "il PDF è una stampa dei valori delle celle: formule, convalide, filtri e collegamenti fra fogli restano nella cartella, e i caratteri diventano i quattordici del PDF",
+      "en": "the PDF is a print of the cell values: formulas, validations, filters and links between sheets stay in the workbook, and the fonts become the fourteen of PDF"
     }
   }
 }

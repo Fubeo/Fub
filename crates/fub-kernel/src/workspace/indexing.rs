@@ -16,6 +16,9 @@ pub struct PreparedVaultScan {
     pub(super) documents: Vec<VaultEntry>,
     pub(super) known_entries: Vec<Option<StoredEntry>>,
     pub(super) assets: Vec<VaultEntry>,
+    /// Ciò che l'anagrafe conosceva e la scansione non ha trovato, e i file
+    /// comparsi.
+    pub(super) doubts: rejoin::Doubts,
     pub(super) providers: Vec<(String, SharedIndexProvider)>,
 }
 
@@ -28,6 +31,7 @@ pub struct CompletedVaultScan {
     pub(super) documents: Vec<VaultEntry>,
     pub(super) known_entries: Vec<Option<StoredEntry>>,
     pub(super) assets: Vec<VaultEntry>,
+    pub(super) doubts: rejoin::Doubts,
     pub(super) up_to_date: BTreeSet<DocId>,
 }
 
@@ -42,6 +46,7 @@ impl PreparedVaultScan {
             documents,
             known_entries,
             assets,
+            doubts,
             providers,
         } = self;
         let mut up_to_date = up_to_date_index_handles(&providers, &documents);
@@ -56,6 +61,7 @@ impl PreparedVaultScan {
             documents,
             known_entries,
             assets,
+            doubts,
             up_to_date,
         }
     }
@@ -311,6 +317,7 @@ impl Workspace {
         // La specie si **ricalcola** e non si rilegge dalla tabella: dipende da
         // chi è registrato adesso, e un `.canvas` diventa un documento il giorno
         // che qualcuno rivendica quell'estensione, senza essere cambiato.
+        let mut already_known = 0usize;
         let mut entries: Vec<(VaultEntry, Option<StoredEntry>, Option<FileWitness>)> = scanned
             .files
             .into_iter()
@@ -330,13 +337,12 @@ impl Workspace {
                 // domanda su misura, data e impronta si fa sulla riga dov'è, e
                 // una riga che non passa non si copia. Nella closure niente
                 // I/O: il testimone si chiede dopo, fuori dal lucchetto.
-                let candidate = self
-                    .entry_store
-                    .ask_known(&file.id, |known| {
-                        (known.describes(file.size, file.mtime) && known.fingerprint.is_some())
-                            .then(|| known.clone())
-                    })
-                    .flatten();
+                let answer = self.entry_store.ask_known(&file.id, |known| {
+                    (known.describes(file.size, file.mtime) && known.fingerprint.is_some())
+                        .then(|| known.clone())
+                });
+                already_known += usize::from(answer.is_some());
+                let candidate = answer.flatten();
                 // Timbro **e identità**, con la regola unica e una domanda
                 // sola al supporto: un file messo al posto di un altro da una
                 // rinomina, dove il timbro è la data (FAT) o la rinomina non
@@ -361,6 +367,8 @@ impl Workspace {
                 (entry, known, read_on)
             })
             .collect();
+
+        let doubts = self.what_vanished(entries.iter().map(|(entry, _, _)| entry), already_known);
 
         // La coppia viaggia in parallelo: il `VaultEntry` per gli indici
         // (che lo chiedono per valore), l'anagrafe per la riapertura. La riga
@@ -392,6 +400,7 @@ impl Workspace {
             documents,
             known_entries,
             assets,
+            doubts,
             providers: self.indexes.feed_handles(),
         })
     }
@@ -407,8 +416,15 @@ impl Workspace {
             documents,
             known_entries,
             assets,
+            doubts,
             up_to_date,
         } = completed;
+        // Finché l'indicizzazione non arriva in fondo, di ciò che è sparito non
+        // si sa se è stato cancellato o rinominato: se si ferma prima, resta
+        // così ([`Workspace::store_entries`]).
+        self.suspended_from_rejoin = doubts.vanished;
+        self.newcomers = doubts.newcomers;
+        self.unsettled = doubts.changed;
 
         // **Gli indici si svuotano qui**, cioè in chiusura della prima fase e
         // non a giro di lettura finito. Finché il parse era fatale, svuotare

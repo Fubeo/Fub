@@ -160,19 +160,6 @@ export function parseColor(text: string): Rgba | null {
   return { ...parsed, a };
 }
 
-/// Il contrasto WCAG fra due colori pieni.
-export function contrastRatio(one: Rgba, two: Rgba): number {
-  const luminance = (color: Rgba): number => {
-    const linear = (value: number): number => {
-      const v = value / 255;
-      return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-    };
-    return 0.2126 * linear(color.r) + 0.7152 * linear(color.g) + 0.0722 * linear(color.b);
-  };
-  const [light, dark] = [luminance(one), luminance(two)].sort((a, b) => b - a) as [number, number];
-  return (light + 0.05) / (dark + 0.05);
-}
-
 /// Se `text` è un OKLCH che lo schermo (sRGB) non sa mostrare: `parseColor`
 /// lo porta dentro abbassando il croma, e chi lo scrive va avvisato. Il
 /// confine tiene un margine di un passo di quantizzazione.

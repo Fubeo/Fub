@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { MenuItem } from "../ui/menu";
 import { defaultProfile, type ProfileShelf } from "./profile";
-import { createToolbar, profileMenuItems } from "./toolbar";
+import { createToolbar, profileMenuItems, shownProfileName } from "./toolbar";
 
 function actions() {
   return { back: vi.fn(), zoom: vi.fn(), view: vi.fn(), profile: vi.fn(), print: vi.fn(), exportPdf: vi.fn() };
@@ -84,6 +84,17 @@ describe("il menu del profilo", () => {
     expect(items[items.length - 1]).toMatchObject({ icon: "history", disabled: true });
   });
 
+  it("il profilo senza file si dice nella lingua della persona, uno salvato col suo nome", () => {
+    const system = vi.spyOn(navigator, "language", "get").mockReturnValue("en-US");
+    try {
+      const items = profileMenuItems({ shelf: shelf(), currentId: "", base: defaultProfile(), modified: false }, menuActions());
+      expect(items[0]?.label).toBe("Built-in");
+      expect(shownProfileName("mio", "Di serie")).toBe("Di serie");
+    } finally {
+      system.mockRestore();
+    }
+  });
+
   it("le regolazioni uscite dal profilo tolgono la spunta e accendono salva e torna", () => {
     const acts = menuActions();
     const items = profileMenuItems({ shelf: shelf({ vaultDefault: "relazione" }), currentId: "relazione", base: relazione, modified: true }, acts);
@@ -97,6 +108,16 @@ describe("il menu del profilo", () => {
     expect(acts.revert).toHaveBeenCalled();
     items.find((item) => item.label === "Copia il profilo…")?.run?.();
     expect(acts.copy).toHaveBeenCalled();
+  });
+
+  it("un predefinito che non si legge lo dice, e da «Di serie» si può togliere", () => {
+    const acts = menuActions();
+    const items = profileMenuItems({ shelf: shelf({ noteType: { doc: "Tipi/Libro.md", name: "Libro" }, unreadableDefaults: ["type", "vault"] }), currentId: "", base: defaultProfile(), modified: false }, acts);
+    const vault = items.find((item) => item.label === "Predefinito per il vault");
+    expect(vault).toMatchObject({ checked: false, disabled: false, description: "il suo file non si legge" });
+    vault?.run?.();
+    expect(acts.toggleDefault).toHaveBeenCalledWith("vault");
+    expect(items.find((item) => item.label === "Predefinito per le note «Libro»")?.description).toBe("il suo file non si legge");
   });
 
   it("un profilo futuro si usa ma non si salva né si rinomina", () => {

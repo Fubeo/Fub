@@ -19,7 +19,7 @@ vi.mock("../../../state/note-cards", () => ({ isNoteDoc: (doc: string) => doc.en
 vi.mock("../../../state/document-controller", () => ({
   copyNoteLinks: async (docs: string[]) => world.log.push(`copy links ${docs.join(",")}`),
   focusEditor: () => world.log.push("focus editor"),
-  openDocument: async (doc: string) => (world.log.push(`open ${doc}`), true),
+  openDocument: async (doc: string, options?: { gesture?: boolean }) => (world.log.push(`open ${doc}${options?.gesture ? "" : " senza gesto"}`), true),
   openDocumentAside: async (doc: string) => world.log.push(`aside ${doc}`),
   peekDocument: async (doc: string) => world.log.push(`peek ${doc}`),
   reveal: async () => {},
@@ -47,8 +47,10 @@ vi.mock("../../../ui/commands", () => ({
 vi.mock("../../../ui/notify", () => ({
   notify: (text: string, tone: string) => world.log.push(`notify ${tone} ${text}`),
 }));
-vi.mock("../../../ui/palette", () => ({
+vi.mock("../../../state/command-memory", () => ({
   rememberCommand: (id: string) => world.log.push(`remember command ${id}`),
+}));
+vi.mock("../../../ui/palette", () => ({
   startCommand: (entry: { id: string }, _host: unknown, prefill?: { doc?: string }) =>
     world.log.push(`start ${entry.id}${prefill?.doc ? ` ${prefill.doc}` : ""}`),
 }));

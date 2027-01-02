@@ -14,6 +14,7 @@ const fake = vi.hoisted(() => {
   return {
     entries: [] as SettingEntry[],
     writes: [] as Array<[string, unknown]>,
+    writeImpl: null as ((key: string, value: unknown) => Promise<void>) | null,
     menu: [] as Array<{ label?: string; run?: () => void }>,
     onClose: undefined as (() => void) | undefined,
   };
@@ -23,6 +24,7 @@ vi.mock("../host/ipc", () => ({
   api: {
     setSetting: async (key: string, value: unknown) => {
       fake.writes.push([key, value]);
+      if (fake.writeImpl) return fake.writeImpl(key, value);
     },
   },
 }));
@@ -51,6 +53,7 @@ describe("le icone nascoste della rail", () => {
     document.body.innerHTML = PAGE;
     localStorage.clear();
     fake.writes.length = 0;
+    fake.writeImpl = null;
     fake.menu = [];
   });
 
@@ -139,6 +142,7 @@ describe("riordinare la rail trascinando (UX-047)", () => {
     document.body.innerHTML = PAGE;
     localStorage.clear();
     fake.writes.length = 0;
+    fake.writeImpl = null;
     fake.entries = [entry("chrome.schema", 1)];
   });
 
@@ -206,5 +210,241 @@ describe("riordinare la rail trascinando (UX-047)", () => {
     expect(panels()).toEqual(["files", "search"]);
     await Promise.resolve();
     expect(fake.writes).toEqual([]);
+  });
+});
+
+describe("dopo un gesto la rail torna a seguire le impostazioni della macchina", () => {
+  let unmount: (() => void) | undefined;
+  const PAGE = document.body.innerHTML;
+
+  beforeEach(() => {
+    vi.resetModules();
+    document.body.innerHTML = PAGE;
+    localStorage.clear();
+    fake.writes.length = 0;
+    fake.writeImpl = null;
+    fake.menu = [];
+    fake.entries = [entry("chrome.schema", 1)];
+  });
+
+  afterEach(() => unmount?.());
+
+  const panels = (): string[] =>
+    [...document.querySelectorAll<HTMLButtonElement>("#views-ribbon .rail-btn[data-panel]")].map((each) => each.dataset.panel!);
+  const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+  it("nascosta un'icona e finita la scrittura, chrome.rail.hidden vuoto la rimostra", async () => {
+    const rail = await import("./rail");
+    unmount = rail.mountRail();
+    await flush();
+    document.querySelector<HTMLButtonElement>(".rail-btn-manage")!.click();
+    fake.menu[0]!.run!();
+    expect(button("files").hidden).toBe(true);
+    await vi.waitFor(() => expect(fake.writes).toEqual([["chrome.rail.hidden", ["files"]]]));
+    await flush();
+    rail.applyRailMachineSettings([entry("chrome.schema", 1), entry("chrome.rail.hidden", [])]);
+    expect(button("files").hidden).toBe(false);
+  });
+
+  it("cambiato l'ordine e finita la scrittura, chrome.rail.order torna a comandare", async () => {
+    const rail = await import("./rail");
+    unmount = rail.mountRail();
+    await flush();
+    button("files").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", altKey: true, bubbles: true }));
+    expect(panels()).toEqual(["search", "files"]);
+    await vi.waitFor(() => expect(fake.writes).toEqual([["chrome.rail.order", ["search", "files"]]]));
+    await flush();
+    rail.applyRailMachineSettings([entry("chrome.schema", 1), entry("chrome.rail.order", ["files", "search"])]);
+    expect(panels()).toEqual(["files", "search"]);
+  });
+
+  it("finché la scrittura è in corso la rail tiene la scelta della persona", async () => {
+    let finishHidden: (() => void) | null = null;
+    let finishOrder: (() => void) | null = null;
+    fake.writeImpl = (key) => new Promise<void>((resolve) => {
+      if (key === "chrome.rail.hidden") finishHidden = resolve;
+      if (key === "chrome.rail.order") finishOrder = resolve;
+    });
+    const rail = await import("./rail");
+    unmount = rail.mountRail();
+    await flush();
+    document.querySelector<HTMLButtonElement>(".rail-btn-manage")!.click();
+    fake.menu[0]!.run!();
+    button("files").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", altKey: true, bubbles: true }));
+    expect(button("files").hidden).toBe(true);
+    expect(panels()).toEqual(["search", "files"]);
+    rail.applyRailMachineSettings([
+      entry("chrome.schema", 1),
+      entry("chrome.rail.hidden", []),
+      entry("chrome.rail.order", ["files", "search"]),
+    ]);
+    expect(button("files").hidden).toBe(true);
+    expect(panels()).toEqual(["search", "files"]);
+    finishHidden!();
+    finishOrder!();
+    await flush();
+    rail.applyRailMachineSettings([
+      entry("chrome.schema", 1),
+      entry("chrome.rail.hidden", []),
+      entry("chrome.rail.order", ["files", "search"]),
+    ]);
+    expect(button("files").hidden).toBe(false);
+    expect(panels()).toEqual(["files", "search"]);
+  });
+
+  /// Le scritture restano aperte finché il test non le chiude, in ordine.
+  function held(): Array<{ key: string; done(): void; fail(): void }> {
+    const writes: Array<{ key: string; done(): void; fail(): void }> = [];
+    fake.writeImpl = (key) => new Promise<void>((resolve, reject) => {
+      writes.push({ key, done: resolve, fail: () => reject(new Error("scrittura negata")) });
+    });
+    return writes;
+  }
+  const manage = (label: string): void => {
+    document.querySelector<HTMLButtonElement>(".rail-btn-manage")!.click();
+    fake.menu.find((item) => item.label === label)!.run!();
+  };
+  const hide = (panel: string): void => manage(`Nascondi ${button(panel).getAttribute("aria-label")}`);
+
+  it("due icone nascoste di seguito: il rifiuto della prima non riporta indietro la seconda", async () => {
+    const writes = held();
+    const rail = await import("./rail");
+    unmount = rail.mountRail();
+    await flush();
+    hide("files");
+    hide("search");
+    writes[0]!.fail();
+    await flush();
+    expect([button("files").hidden, button("search").hidden]).toEqual([true, true]);
+    writes[1]!.done();
+    await flush();
+    // Finite le scritture, le impostazioni della macchina tornano a comandare.
+    rail.applyRailMachineSettings([entry("chrome.schema", 1), entry("chrome.rail.hidden", ["search"])]);
+    expect([button("files").hidden, button("search").hidden]).toEqual([false, true]);
+  });
+
+  it("se è la seconda a fallire resta la prima, e la macchina torna a comandare", async () => {
+    const writes = held();
+    const rail = await import("./rail");
+    unmount = rail.mountRail();
+    await flush();
+    hide("files");
+    hide("search");
+    writes[0]!.done();
+    writes[1]!.fail();
+    await flush();
+    expect([button("files").hidden, button("search").hidden]).toEqual([true, false]);
+    rail.applyRailMachineSettings([entry("chrome.schema", 1), entry("chrome.rail.hidden", [])]);
+    expect(button("files").hidden).toBe(false);
+  });
+
+  it("un ordine rifiutato dopo uno più nuovo non lo tocca, e la macchina torna a comandare", async () => {
+    const writes = held();
+    const rail = await import("./rail");
+    unmount = rail.mountRail();
+    await flush();
+    const down = (id: string) => button(id).dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", altKey: true, bubbles: true }));
+    down("files");
+    down("search");
+    down("files");
+    writes[0]!.fail();
+    writes[1]!.fail();
+    await flush();
+    expect(panels()).toEqual(["search", "files"]);
+    writes[2]!.done();
+    await flush();
+    rail.applyRailMachineSettings([entry("chrome.schema", 1), entry("chrome.rail.order", ["files", "search"])]);
+    expect(panels()).toEqual(["files", "search"]);
+  });
+
+  it("un workspace applicato durante una scrittura rifiutata resta com'è", async () => {
+    const writes = held();
+    const rail = await import("./rail");
+    unmount = rail.mountRail();
+    await flush();
+    hide("files");
+    rail.configureRail({ hiddenPanels: ["search"] });
+    writes[0]!.fail();
+    await flush();
+    expect([button("files").hidden, button("search").hidden]).toEqual([false, true]);
+  });
+
+  it("un'icona nascosta mentre «ripristina» scrive non la cancella", async () => {
+    fake.entries = [entry("chrome.schema", 1), entry("chrome.rail.order", ["search", "files"])];
+    const writes = held();
+    unmount = (await import("./rail")).mountRail();
+    await vi.waitFor(() => expect(panels()).toEqual(["search", "files"]));
+    manage("Ripristina ordine e icone predefiniti");
+    hide("search");
+    for (const write of writes) write.done();
+    await flush();
+    expect(writes.map((write) => write.key)).toEqual(["chrome.rail.order", "chrome.rail.hidden"]);
+    expect(fake.writes[fake.writes.length - 1]).toEqual(["chrome.rail.hidden", ["search"]]);
+    expect(button("search").hidden).toBe(true);
+  });
+
+  it("dopo «ripristina» riuscito la rail torna a seguire ordine e icone della macchina", async () => {
+    fake.entries = [
+      entry("chrome.schema", 1),
+      entry("chrome.rail.order", ["search", "files"]),
+      entry("chrome.rail.hidden", ["files"]),
+    ];
+    const rail = await import("./rail");
+    unmount = rail.mountRail();
+    await vi.waitFor(() => expect(button("files").hidden).toBe(true));
+    document.querySelector<HTMLButtonElement>(".rail-btn-manage")!.click();
+    fake.menu.find((item) => item.label === "Ripristina ordine e icone predefiniti")!.run!();
+    await vi.waitFor(() => expect(fake.writes).toEqual([["chrome.rail.order", []], ["chrome.rail.hidden", []]]));
+    await flush();
+    rail.applyRailMachineSettings([
+      entry("chrome.schema", 1),
+      entry("chrome.rail.order", ["search", "files"]),
+      entry("chrome.rail.hidden", ["search"]),
+    ]);
+    expect(panels()).toEqual(["search", "files"]);
+    expect(button("search").hidden).toBe(true);
+  });
+
+  it("«ripristina» fallito a metà lascia a schermo ciò che c'è sulla macchina", async () => {
+    fake.entries = [
+      entry("chrome.schema", 1),
+      entry("chrome.rail.order", ["search", "files"]),
+      entry("chrome.rail.hidden", ["files"]),
+    ];
+    fake.writeImpl = async (key) => {
+      if (key === "chrome.rail.hidden") throw new Error("scrittura negata");
+    };
+    unmount = (await import("./rail")).mountRail();
+    await vi.waitFor(() => expect(button("files").hidden).toBe(true));
+    document.querySelector<HTMLButtonElement>(".rail-btn-manage")!.click();
+    fake.menu.find((item) => item.label === "Ripristina ordine e icone predefiniti")!.run!();
+    await vi.waitFor(() => expect(button("files").hidden).toBe(true));
+    // L'ordine l'ha già dimenticato: quello di prima non torna.
+    expect(panels()).toEqual(["files", "search"]);
+  });
+
+  it("una scrittura fallita rimette ciò che c'era, compreso il precedente stato di geometria", async () => {
+    fake.writeImpl = async () => {
+      throw new Error("scrittura negata");
+    };
+    const rail = await import("./rail");
+    unmount = rail.mountRail();
+    await flush();
+    // Senza workspace: dopo il fallimento le impostazioni della macchina continuano a valere.
+    document.querySelector<HTMLButtonElement>(".rail-btn-manage")!.click();
+    fake.menu[0]!.run!();
+    expect(button("files").hidden).toBe(true);
+    await vi.waitFor(() => expect(button("files").hidden).toBe(false));
+    rail.applyRailMachineSettings([entry("chrome.schema", 1), entry("chrome.rail.hidden", ["search"])]);
+    expect(button("search").hidden).toBe(true);
+
+    // Con workspace applicato: dopo il fallimento la sua geometria resta protetta.
+    rail.configureRail({ railOrder: ["search", "files"] });
+    expect(panels()).toEqual(["search", "files"]);
+    button("search").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", altKey: true, bubbles: true }));
+    expect(panels()).toEqual(["files", "search"]);
+    await vi.waitFor(() => expect(panels()).toEqual(["search", "files"]));
+    rail.applyRailMachineSettings([entry("chrome.schema", 1), entry("chrome.rail.order", ["files", "search"])]);
+    expect(panels()).toEqual(["search", "files"]);
   });
 });

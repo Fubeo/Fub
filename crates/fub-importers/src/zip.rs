@@ -20,9 +20,9 @@
 //! ([`MAX_TOTAL_UNCOMPRESSED`]) with a ratio check for bombs.
 
 use crate::common::{
-    bad_args, io_error, BOMB_MIN_BYTES, BOMB_RATIO, MAX_ENTRIES, MAX_ENTRY_BYTES,
-    MAX_TOTAL_UNCOMPRESSED,
+    BOMB_MIN_BYTES, BOMB_RATIO, MAX_ENTRIES, MAX_ENTRY_BYTES, MAX_TOTAL_UNCOMPRESSED,
 };
+use crate::source_errors::{self as errors, bad, bad_file, file, limit, limit_mib};
 use fub_abi::PluginError;
 
 /// One entry of the central directory.
@@ -42,93 +42,127 @@ pub struct ZipEntry {
 /// Parsed archive: entry table plus the raw bytes (borrowed).
 pub struct ZipArchive<'a> {
     data: &'a [u8],
+    /// Il nome del file, per gli errori che parlano di tutto l'archivio.
+    name: &'a str,
     pub entries: Vec<ZipEntry>,
 }
 
-impl<'a> ZipArchive<'a> {
-    pub fn data(&self) -> &'a [u8] {
-        self.data
-    }
+/// Due byte, se ci sono: chi li chiede sa di quale file parlano.
+fn u16le(b: &[u8], o: usize) -> Option<u16> {
+    b.get(o..o + 2).map(|w| u16::from_le_bytes([w[0], w[1]]))
 }
 
-fn u16le(b: &[u8], o: usize) -> Result<u16, PluginError> {
-    b.get(o..o + 2)
-        .ok_or_else(|| bad_args("truncated ZIP header"))
-        .map(|w| u16::from_le_bytes([w[0], w[1]]))
-}
-
-fn u32le(b: &[u8], o: usize) -> Result<u32, PluginError> {
+fn u32le(b: &[u8], o: usize) -> Option<u32> {
     b.get(o..o + 4)
-        .ok_or_else(|| bad_args("truncated ZIP header"))
         .map(|w| u32::from_le_bytes([w[0], w[1], w[2], w[3]]))
 }
 
-/// Parse the central directory. `BadArgs` on anything structurally wrong;
+/// The upper half of code page 850, the one Windows' «compressed folders» and
+/// DOS tools write in Western Europe. Code page 437 differs only where 850 has
+/// letters and 437 has Greek or box drawing, which file names do not use.
+const CP850: &str = "ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜø£Ø×ƒáíóúñÑªº¿®¬½¼¡«»\
+░▒▓│┤ÁÂÀ©╣║╗╝¢¥┐└┴┬├─┼ãÃ╚╔╩╦╠═╬¤ðÐÊËÈıÍÎÏ┘┌█▄¦Ì▀\
+ÓßÔÒõÕµþÞÚÛÙýÝ¯´\u{ad}±‗¾¶§÷¸°¨·¹³²■\u{a0}";
+
+/// The name of an entry. In order: the Unicode Path field (`0x7075`) when its
+/// CRC says it belongs to this name, UTF-8 when the name is (bit 11, or many
+/// writers that do not set it), else code page 850. Whatever comes out is
+/// sanitized on write, so a weird name cannot escape the vault.
+fn entry_name(raw: &[u8], flags: u16, extra: &[u8]) -> String {
+    let mut fields = extra;
+    while let [a, b, c, d, rest @ ..] = fields {
+        let len = usize::from(u16::from_le_bytes([*c, *d])).min(rest.len());
+        let (body, next) = rest.split_at(len);
+        if u16::from_le_bytes([*a, *b]) == 0x7075 && body.len() > 5 && body[0] == 1 {
+            let of = u32::from_le_bytes([body[1], body[2], body[3], body[4]]);
+            if let Some(name) = std::str::from_utf8(&body[5..])
+                .ok()
+                .filter(|_| of == crc32(raw))
+            {
+                return name.to_string();
+            }
+        }
+        fields = next;
+    }
+    match std::str::from_utf8(raw) {
+        Ok(name) => name.to_string(),
+        Err(_) if flags & 0x0800 != 0 => String::from_utf8_lossy(raw).into_owned(),
+        Err(_) => raw
+            .iter()
+            .map(|&byte| match byte {
+                0..=0x7f => char::from(byte),
+                _ => CP850
+                    .chars()
+                    .nth(usize::from(byte - 0x80))
+                    .unwrap_or('\u{fffd}'),
+            })
+            .collect(),
+    }
+}
+
+/// Parse the central directory. `BadArgs` on anything structurally wrong,
+/// naming the archive as `archive`;
 /// an empty-but-valid archive parses to zero entries.
-pub fn parse(data: &[u8]) -> Result<ZipArchive<'_>, PluginError> {
+pub fn parse<'a>(data: &'a [u8], archive: &'a str) -> Result<ZipArchive<'a>, PluginError> {
+    let damaged = || bad_file(errors::ARCHIVE_DAMAGED, archive);
     if data.len() < 22 {
-        return Err(bad_args("not a ZIP archive (too short for EOCD)"));
+        return Err(bad_file(errors::NOT_AN_ARCHIVE, archive));
     }
     // EOCD: scan the last 64 KiB + 22 for `PK\x05\x06` (comment may follow).
     let scan_from = data.len().saturating_sub(65557 + 22);
-    let mut eocd = None;
-    for o in (scan_from..=data.len().saturating_sub(22)).rev() {
-        if &data[o..o + 4] == b"PK\x05\x06" {
-            eocd = Some(o);
-            break;
-        }
-    }
-    let eocd = eocd.ok_or_else(|| bad_args("not a ZIP archive (EOCD missing)"))?;
-    let dir_count = u16le(data, eocd + 10)? as u64;
-    let dir_size = u32le(data, eocd + 12)? as u64;
-    let dir_off = u32le(data, eocd + 16)? as u64;
+    // The comment may hold the signature too: the real record is the one whose
+    // comment ends with the file. With none, junk follows the archive.
+    let mut records = (scan_from..=data.len() - 22)
+        .rev()
+        .filter(|&o| data[o..].starts_with(b"PK\x05\x06"));
+    let last = records.clone().next();
+    let ends_with_file = |&o: &usize| {
+        u16le(data, o + 20).is_some_and(|comment| o + 22 + usize::from(comment) == data.len())
+    };
+    let eocd = records.find(ends_with_file).or(last);
+    let eocd = eocd.ok_or_else(|| bad_file(errors::NOT_AN_ARCHIVE, archive))?;
+    let dir_count = u16le(data, eocd + 10).ok_or_else(damaged)? as u64;
+    let dir_size = u32le(data, eocd + 12).ok_or_else(damaged)? as u64;
+    let dir_off = u32le(data, eocd + 16).ok_or_else(damaged)? as u64;
     if dir_count as usize > MAX_ENTRIES {
-        return Err(bad_args(format!(
-            "ZIP directory lists {} entries (max {MAX_ENTRIES})",
-            dir_count
-        )));
+        return Err(bad(
+            errors::ARCHIVE_TOO_MANY,
+            vec![file(archive), limit(MAX_ENTRIES)],
+        ));
     }
-    let dir_end = dir_off
-        .checked_add(dir_size)
-        .ok_or_else(|| bad_args("ZIP directory range overflows"))?;
+    let dir_end = dir_off.checked_add(dir_size).ok_or_else(damaged)?;
     if dir_end > data.len() as u64 {
-        return Err(bad_args("ZIP directory extends past end of file"));
+        return Err(damaged());
     }
     let mut entries = Vec::with_capacity(dir_count.min(4096) as usize);
     let mut o = dir_off as usize;
     for _ in 0..dir_count {
         if data.get(o..o + 4) != Some(b"PK\x01\x02".as_slice()) {
-            return Err(bad_args("ZIP central directory entry has a bad signature"));
+            return Err(damaged());
         }
-        let flags = u16le(data, o + 8)?;
-        let method = u16le(data, o + 10)?;
-        let crc = u32le(data, o + 16)?;
-        let comp = u32le(data, o + 20)? as u64;
-        let uncomp = u32le(data, o + 24)? as u64;
-        let name_len = u16le(data, o + 28)? as usize;
-        let extra_len = u16le(data, o + 30)? as usize;
-        let comment_len = u16le(data, o + 32)? as usize;
-        let header_off = u32le(data, o + 42)? as u64;
-        let name_start = o
-            .checked_add(46)
-            .ok_or_else(|| bad_args("ZIP entry overflows"))?;
-        let name_end = name_start
-            .checked_add(name_len)
-            .ok_or_else(|| bad_args("ZIP entry name overflows"))?;
+        let flags = u16le(data, o + 8).ok_or_else(damaged)?;
+        let method = u16le(data, o + 10).ok_or_else(damaged)?;
+        let crc = u32le(data, o + 16).ok_or_else(damaged)?;
+        let comp = u32le(data, o + 20).ok_or_else(damaged)? as u64;
+        let uncomp = u32le(data, o + 24).ok_or_else(damaged)? as u64;
+        let name_len = u16le(data, o + 28).ok_or_else(damaged)? as usize;
+        let extra_len = u16le(data, o + 30).ok_or_else(damaged)? as usize;
+        let comment_len = u16le(data, o + 32).ok_or_else(damaged)? as usize;
+        let header_off = u32le(data, o + 42).ok_or_else(damaged)? as u64;
+        let name_start = o.checked_add(46).ok_or_else(damaged)?;
+        let name_end = name_start.checked_add(name_len).ok_or_else(damaged)?;
         if name_end > data.len() {
-            return Err(bad_args("ZIP entry name extends past end of file"));
+            return Err(damaged());
         }
         let raw_name = &data[name_start..name_end];
-        // Names are UTF-8 in practice (bit 11) or legacy encodings; lossy
-        // here is only for the table — entry bytes are keyed by index and
-        // sanitized on write, so a weird name cannot escape the vault.
-        let name = String::from_utf8_lossy(raw_name).into_owned();
+        let extra = data.get(name_end..name_end + extra_len).unwrap_or(&[]);
+        let name = entry_name(raw_name, flags, extra);
         o = name_end
             .checked_add(extra_len)
             .and_then(|v| v.checked_add(comment_len))
-            .ok_or_else(|| bad_args("ZIP entry overflows its record"))?;
+            .ok_or_else(damaged)?;
         if o > data.len() {
-            return Err(bad_args("ZIP entry extends past end of file"));
+            return Err(damaged());
         }
         let is_dir = name.ends_with('/');
         entries.push(ZipEntry {
@@ -142,7 +176,11 @@ pub fn parse(data: &[u8]) -> Result<ZipArchive<'_>, PluginError> {
             encrypted: flags & 0x01 != 0,
         });
     }
-    Ok(ZipArchive { data, entries })
+    Ok(ZipArchive {
+        data,
+        name: archive,
+        entries,
+    })
 }
 
 /// Locate the raw (possibly compressed) body of `entry`.
@@ -152,50 +190,34 @@ pub fn parse(data: &[u8]) -> Result<ZipArchive<'_>, PluginError> {
 /// descriptor (bit 3), and it avoids guessing the end from signatures that
 /// may also occur inside compressed data.
 fn entry_body<'a>(data: &'a [u8], entry: &ZipEntry) -> Result<(u64, &'a [u8]), PluginError> {
+    let damaged = || bad_file(errors::ENTRY_DAMAGED, &entry.name);
     let o = entry.header_offset as usize;
     if data.get(o..o + 4) != Some(b"PK\x03\x04".as_slice()) {
-        return Err(bad_args(format!(
-            "ZIP local header missing for `{}`",
-            entry.name
-        )));
+        return Err(damaged());
     }
-    let name_len = u16le(data, o + 26)? as usize;
-    let extra_len = u16le(data, o + 28)? as usize;
+    let name_len = u16le(data, o + 26).ok_or_else(damaged)? as usize;
+    let extra_len = u16le(data, o + 28).ok_or_else(damaged)? as usize;
     let body_off = o
         .checked_add(30)
         .and_then(|v| v.checked_add(name_len))
         .and_then(|v| v.checked_add(extra_len))
-        .ok_or_else(|| bad_args("ZIP local header overflows"))?;
+        .ok_or_else(damaged)?;
     if body_off > data.len() {
-        return Err(bad_args("ZIP entry body starts past end of file"));
+        return Err(damaged());
     }
     let end = (body_off as u64)
         .checked_add(entry.compressed_size)
-        .ok_or_else(|| bad_args("ZIP entry body overflows"))?;
+        .ok_or_else(damaged)?;
     if end > data.len() as u64 {
-        return Err(bad_args(format!(
-            "ZIP entry `{}` extends past end of file",
-            entry.name
-        )));
+        return Err(damaged());
     }
     Ok((entry.uncompressed_size, &data[body_off..end as usize]))
 }
 
-/// CRC-32 (IEEE) without a table: ~1 MiB/s per core is plenty for import
-/// sizes, and saves a dependency.
 fn crc32(data: &[u8]) -> u32 {
-    let mut crc: u32 = 0xffff_ffff;
-    for &b in data {
-        crc ^= u32::from(b);
-        for _ in 0..8 {
-            crc = if crc & 1 != 0 {
-                (crc >> 1) ^ 0xedb8_8320
-            } else {
-                crc >> 1
-            };
-        }
-    }
-    !crc
+    let mut crc = flate2::Crc::new();
+    crc.update(data);
+    crc.sum()
 }
 
 /// Why one entry could not be extracted, decided where it happens: the
@@ -222,40 +244,62 @@ impl EntryFailure {
 /// Extract and validate one entry body, for an importer that treats any
 /// failure alike. See [`extract_entry`].
 pub fn extract(
-    data: &[u8],
+    archive: &ZipArchive<'_>,
     entry: &ZipEntry,
     total_so_far: &mut u64,
 ) -> Result<Vec<u8>, PluginError> {
-    extract_entry(data, entry, total_so_far).map_err(EntryFailure::into_error)
+    extract_entry(archive, entry, total_so_far).map_err(EntryFailure::into_error)
 }
 
 /// Extract and validate one entry body.
 ///
-/// `total_so_far` is the running archive total; exceeding
+/// `total_so_far` is the running archive total: it counts what each entry
+/// inflated, also when the entry then fails. Exceeding
 /// [`MAX_TOTAL_UNCOMPRESSED`] (or the ratio check on large entries) is
 /// [`EntryFailure::Archive`]; everything else is [`EntryFailure::Entry`].
 pub fn extract_entry(
-    data: &[u8],
+    archive: &ZipArchive<'_>,
     entry: &ZipEntry,
     total_so_far: &mut u64,
 ) -> Result<Vec<u8>, EntryFailure> {
+    let mut inflated = 0;
+    let result = extract_body(archive.data, entry, &mut inflated);
+    *total_so_far = total_so_far.saturating_add(inflated);
+    if *total_so_far > MAX_TOTAL_UNCOMPRESSED {
+        return Err(EntryFailure::Archive(bad(
+            errors::ARCHIVE_TOO_BIG,
+            vec![file(archive.name), limit_mib(MAX_TOTAL_UNCOMPRESSED)],
+        )));
+    }
+    result
+}
+
+/// The entry body, checked; `inflated` gets the bytes it produced, whatever
+/// the outcome.
+fn extract_body(
+    data: &[u8],
+    entry: &ZipEntry,
+    inflated: &mut u64,
+) -> Result<Vec<u8>, EntryFailure> {
+    let damaged = || EntryFailure::Entry(bad_file(errors::ENTRY_DAMAGED, &entry.name));
     if entry.encrypted {
-        return Err(EntryFailure::Entry(bad_args(format!(
-            "ZIP entry `{}` is encrypted: re-export it without a password",
-            entry.name
-        ))));
+        return Err(EntryFailure::Entry(bad_file(
+            errors::ENTRY_ENCRYPTED,
+            &entry.name,
+        )));
     }
     if entry.uncompressed_size > MAX_ENTRY_BYTES {
-        return Err(EntryFailure::Entry(bad_args(format!(
-            "ZIP entry `{}` declares {} bytes (max {MAX_ENTRY_BYTES})",
-            entry.name, entry.uncompressed_size
-        ))));
+        return Err(EntryFailure::Entry(bad(
+            errors::ENTRY_TOO_BIG,
+            vec![file(&entry.name), limit_mib(MAX_ENTRY_BYTES)],
+        )));
     }
     let (declared, body) = entry_body(data, entry).map_err(EntryFailure::Entry)?;
     let out = match entry.method {
         0 => {
             // Tolerant on the stored length: the size and CRC checks below
             // decide.
+            *inflated = body.len() as u64;
             body.to_vec()
         }
         8 => {
@@ -271,10 +315,7 @@ pub fn extract_entry(
             let mut buf = vec![0u8; 256 * 1024];
             loop {
                 if out.len() as u64 > cap {
-                    return Err(EntryFailure::Entry(bad_args(format!(
-                        "ZIP entry `{}` exceeds {} bytes after inflation",
-                        entry.name, cap
-                    ))));
+                    return Err(damaged());
                 }
                 // Once the input is all handed over, ask zlib to finish: it
                 // may still owe more output than one buffer holds, so the
@@ -286,15 +327,16 @@ pub fn extract_entry(
                 };
                 let before_in = de.total_in();
                 let before_out = de.total_out();
-                let status = de.decompress(input, &mut buf, flush).map_err(|e| {
-                    EntryFailure::Entry(io_error(format!(
-                        "ZIP inflate failed for `{}`: {e}",
-                        entry.name
+                let status = de.decompress(input, &mut buf, flush).map_err(|_| {
+                    EntryFailure::Entry(PluginError::Io(errors::said(
+                        errors::ENTRY_DAMAGED,
+                        vec![file(&entry.name)],
                     )))
                 })?;
                 let used_in = (de.total_in() - before_in) as usize;
                 let made = (de.total_out() - before_out) as usize;
                 out.extend_from_slice(&buf[..made]);
+                *inflated = out.len() as u64;
                 input = &input[used_in.min(input.len())..];
                 if matches!(status, Status::StreamEnd) {
                     break;
@@ -303,21 +345,10 @@ pub fn extract_entry(
                 // writes will never do so: the stream is cut short (no input
                 // left) or stuck. Either way the entry fails, it never spins.
                 if used_in == 0 && made == 0 {
-                    let why = if input.is_empty() {
-                        "ends mid-stream"
-                    } else {
-                        "stops inflating before its end"
-                    };
-                    return Err(EntryFailure::Entry(bad_args(format!(
-                        "ZIP entry `{}` {why}",
-                        entry.name
-                    ))));
+                    return Err(damaged());
                 }
                 if out.len() as u64 > cap {
-                    return Err(EntryFailure::Entry(bad_args(format!(
-                        "ZIP entry `{}` exceeds {} bytes after inflation",
-                        entry.name, cap
-                    ))));
+                    return Err(damaged());
                 }
             }
             // Ratio check on large outputs: legitimate text rarely exceeds
@@ -327,45 +358,27 @@ pub fn extract_entry(
                 && out.len() as u64 >= BOMB_MIN_BYTES
                 && out.len() as u64 / (body.len().max(1) as u64) > BOMB_RATIO
             {
-                return Err(EntryFailure::Archive(bad_args(format!(
-                    "ZIP entry `{}` looks like a compression bomb ({}x)",
-                    entry.name,
-                    out.len() / body.len().max(1)
-                ))));
+                return Err(EntryFailure::Archive(bad_file(
+                    errors::ARCHIVE_SUSPICIOUS,
+                    &entry.name,
+                )));
             }
             out
         }
-        m => {
-            return Err(EntryFailure::Entry(bad_args(format!(
-                "ZIP entry `{}` uses unsupported method {m}",
-                entry.name
-            ))));
+        _ => {
+            return Err(EntryFailure::Entry(bad_file(
+                errors::ENTRY_METHOD,
+                &entry.name,
+            )));
         }
     };
     // Always checked: with a data descriptor the central directory still
     // carries the real size and CRC.
     if out.len() as u64 != entry.uncompressed_size {
-        return Err(EntryFailure::Entry(bad_args(format!(
-            "ZIP entry `{}` inflated to {} bytes, declared {}",
-            entry.name,
-            out.len(),
-            entry.uncompressed_size
-        ))));
+        return Err(damaged());
     }
     if crc32(&out) != entry.crc32 {
-        return Err(EntryFailure::Entry(bad_args(format!(
-            "ZIP entry `{}` fails its CRC check",
-            entry.name
-        ))));
-    }
-
-    *total_so_far = total_so_far.checked_add(out.len() as u64).ok_or_else(|| {
-        EntryFailure::Archive(bad_args("ZIP archive exceeds the 256 MiB total budget"))
-    })?;
-    if *total_so_far > MAX_TOTAL_UNCOMPRESSED {
-        return Err(EntryFailure::Archive(bad_args(
-            "ZIP archive exceeds the 256 MiB total budget",
-        )));
+        return Err(damaged());
     }
     Ok(out)
 }
@@ -479,9 +492,9 @@ mod tests {
     }
 
     fn extract_first(zip: &[u8]) -> Result<Vec<u8>, PluginError> {
-        let archive = parse(zip)?;
+        let archive = parse(zip, "a.zip")?;
         let mut total = 0;
-        extract(zip, &archive.entries[0], &mut total)
+        extract(&archive, &archive.entries[0], &mut total)
     }
 
     #[test]
@@ -539,7 +552,7 @@ mod tests {
             set_central(&mut zip, CENTRAL_CRC, 0);
             let error = extract_first(&zip).expect_err("the CRC does not match");
             assert!(
-                error.to_string().contains("CRC"),
+                error.to_string().contains(errors::ENTRY_DAMAGED),
                 "deflate={deflate}: {error}"
             );
         }
@@ -589,6 +602,29 @@ mod tests {
                     assert!(out == *body, "{} bytes come back intact", body.len());
                 }
             }
+        }
+    }
+
+    /// What an entry inflated counts towards the archive total even when the
+    /// entry then fails; one damaged entry alone still leaves the archive good.
+    #[test]
+    fn a_damaged_entry_counts_what_it_inflated() {
+        let body = vec![b'a'; 1024 * 1024];
+        let deflated = deflate_raw(&body, Compression::fast());
+        let mut bad_crc = build_entry("a.txt", &body, &deflated, 8, false);
+        set_central(&mut bad_crc, CENTRAL_CRC, 0);
+        let mut cut = deflated.clone();
+        cut.truncate(deflated.len() - 8);
+        let cut = build_entry("a.txt", &body, &cut, 8, false);
+        for zip in [&bad_crc, &cut] {
+            let archive = parse(zip, "a.zip").unwrap();
+            let mut total = 0;
+            let failure = extract_entry(&archive, &archive.entries[0], &mut total).unwrap_err();
+            assert!(matches!(failure, EntryFailure::Entry(_)), "{failure:?}");
+            assert!(total > 900_000, "{total}");
+            let mut total = MAX_TOTAL_UNCOMPRESSED - 1000;
+            let failure = extract_entry(&archive, &archive.entries[0], &mut total).unwrap_err();
+            assert!(matches!(failure, EntryFailure::Archive(_)), "{failure:?}");
         }
     }
 

@@ -6,6 +6,7 @@
 // registra.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { openLifetime, type Lifetime } from "../../../../../ui/lifetime";
+import { createSezioniList } from "../../../tools/resources-panel";
 import { creaSezioni, type TavoleDocumento } from "../../sezioni";
 import famiglia from "./index";
 import { comandoDi, regoleTavole, SEZIONE_TAVOLE, sezioneTavole, tavolaScelta } from "./sezione";
@@ -174,5 +175,95 @@ describe("la sezione Tavole", () => {
     vite.push(vita);
     famiglia.registra({ motore: null, life: vita, sezioni, registraFila: () => undefined, esegui: () => Promise.resolve() });
     expect(sezioni.di("design").map((s) => s.id)).toEqual([SEZIONE_TAVOLE]);
+  });
+});
+
+describe("un testo a metà, quando il disegno cambia da fuori", () => {
+  const giro = () => new Promise<void>((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+
+  async function scheda(prima: TavoleDocumento) {
+    let adesso = prima;
+    const esegui = vi.fn((_id: string, _valori?: Readonly<Record<string, unknown>>) => Promise.resolve());
+    const vera = sezioneTavole(TESTI, esegui);
+    const vita = openLifetime();
+    vite.push(vita);
+    const host = document.createElement("div");
+    document.body.append(host);
+    const lista = createSezioniList(host, vita, {
+      elenco: () => [vera],
+      selezione: () => ({ numero: 0, punti: [] }),
+      motore: () => null,
+      tavole: () => adesso,
+    });
+    await giro();
+    return {
+      esegui,
+      nome: () => host.querySelector<HTMLInputElement>(".draw-artboards-name-input")!,
+      campo: (chiave: string) => host.querySelector<HTMLInputElement>(`[data-field="${chiave}"] input`)!,
+      async daFuori(dopo: TavoleDocumento) {
+        adesso = dopo;
+        lista.aggiorna();
+        await giro();
+      },
+    };
+  }
+
+  const scrivi = (input: HTMLInputElement, testo: string): void => {
+    input.focus();
+    input.value = testo;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+
+  /// `b1` è l'attuale; da fuori una tavola nuova le passa davanti.
+  const spostata = (): TavoleDocumento => {
+    const t = tavole(3);
+    return { ...t, elenco: [{ id: "nuova", nome: "Nuova", rect: [0, 400, 10, 10] }, ...t.elenco] };
+  };
+
+  it("il nome resta scritto e va alla stessa tavola, al suo posto di adesso", async () => {
+    const s = await scheda(tavole(3));
+    const vecchio = s.nome();
+    scrivi(vecchio, "Coper");
+    await s.daFuori(spostata());
+    expect(s.nome()).not.toBe(vecchio);
+    expect(s.nome().value).toBe("Coper");
+    expect(document.activeElement).toBe(s.nome());
+    expect(s.esegui).not.toHaveBeenCalled();
+    s.nome().blur();
+    expect(s.esegui).toHaveBeenCalledTimes(1);
+    expect(s.esegui.mock.calls[0]![1]).toEqual({ index: 2, name: "Coper" });
+  });
+
+  it("una misura resta nel suo campo, anche dopo due giri, e si conferma con Invio una volta sola", async () => {
+    const s = await scheda(tavole(3));
+    scrivi(s.campo("tavole.altezza"), "45");
+    await s.daFuori(spostata());
+    await s.daFuori(tavole(3));
+    expect(document.activeElement).toBe(s.campo("tavole.altezza"));
+    expect(s.campo("tavole.altezza").value).toBe("45");
+    expect(s.campo("tavole.larghezza").value).toBe("300");
+    s.campo("tavole.altezza").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    s.campo("tavole.altezza").blur();
+    expect(s.esegui).toHaveBeenCalledTimes(1);
+    expect(s.esegui.mock.calls[0]![1]).toEqual({ index: 1, height: 45 });
+  });
+
+  it("se la tavola non c'è più il testo non passa a un'altra", async () => {
+    const s = await scheda(tavole(3));
+    scrivi(s.nome(), "Coper");
+    const t = tavole(3, "b2");
+    await s.daFuori({ ...t, elenco: t.elenco.filter((una) => una.id !== "b1") });
+    expect(s.nome().value).toBe("Tavola 3");
+    s.nome().blur();
+    expect(s.esegui).not.toHaveBeenCalled();
+  });
+
+  it("un campo confermato riprende il valore del disegno", async () => {
+    const s = await scheda(tavole(3));
+    scrivi(s.campo("tavole.larghezza"), "120");
+    s.campo("tavole.larghezza").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    expect(s.esegui).toHaveBeenCalledTimes(1);
+    await s.daFuori(tavole(3));
+    expect(s.campo("tavole.larghezza").value).toBe("300");
   });
 });

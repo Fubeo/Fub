@@ -14,14 +14,15 @@ import { iconEl } from "../../../../../../ui/icons";
 import { openLifetime, type Lifetime } from "../../../../../../ui/lifetime";
 import { plainText, withCode } from "../../../../../../ui/notify";
 import type { PropertyEntry, PropertyWrite } from "../../properties";
-import { parseDateInput, saidDay } from "../../dates";
+import { isoDay, parseDateInput, saidDay } from "../../dates";
+import { addDays, dayCalendar } from "../../day-calendar";
 
 // La regola del campo sta con quella di `@`, e la usa anche il promemoria
 // (T36): qui la si riesporta per chi la cercava accanto all'editor.
 export { parseDateInput };
 import { firstWeekday } from "../../../../../../state/dates";
 import { liveStrings } from "../../strings";
-import { freeColor, KIND_ICONS, linkName, linkTo, OPTION_GROUPS, optionsOf, parseNumber, targetOf, validDate, type OptionGroup, type PropertyOption, type RelationTarget, type RowKind } from "./kind";
+import { freeColor, KIND_ICONS, linkName, linkTo, OPTION_GROUPS, numberDigits, optionsOf, targetOf, validDate, type OptionGroup, type PropertyOption, type RelationTarget, type RowKind } from "./kind";
 import { entryStamp, longDate, optionElement, personElement, relationItems, type PropertyRowHost, type RelationNote, type WriteOutcome } from "./values";
 import { errorText } from "../../../../../../host/errors";
 import { pageName } from "../../../../../../rules/mirrored";
@@ -42,10 +43,12 @@ function session(entry: PropertyEntry, host: PropertyRowHost): Session {
 
 /// Scrive e aggiorna l'impronta: dopo una scrittura riuscita il valore nuovo
 /// è il nostro; dopo un conflitto chi conferma di nuovo scrive su quello che
-/// ha visto.
+/// ha visto. Una scrittura rifiutata (la nota è passata in sola lettura, il
+/// frontmatter non si legge più) si dice sempre.
 function commit(session: Session, value: PropertyWrite | null): WriteOutcome {
   const outcome = session.host.write(session.key, value, session.expected);
-  if (outcome !== "refused") session.expected = entryStamp(session.host.current(session.key));
+  if (outcome === "refused") session.host.notify?.(refusedText(session), "guasto");
+  else session.expected = entryStamp(session.host.current(session.key));
   return outcome;
 }
 
@@ -66,6 +69,10 @@ function createRow(element: HTMLElement, text: string, where: string): void {
   element.replaceChildren(...(figure ? [figure] : []), label);
 }
 
+function refusedText(session: Session): string {
+  return liveStrings.t("page.properties.refused", { key: session.key });
+}
+
 function conflictText(session: Session): string {
   return liveStrings.t("page.properties.conflict", { key: session.key, value: session.host.current(session.key)?.value ?? "" });
 }
@@ -84,6 +91,22 @@ function say(note: HTMLElement, text: string | null): void {
   note.textContent = text ?? "";
 }
 
+/// Una frase di passaggio (una nota che non si crea), o `null` per toglierla:
+/// un conflitto ancora da risolvere resta detto, col suo pulsante, o la scelta
+/// segnata sembrerebbe scritta.
+function sayBeside(note: HTMLElement, text: string | null): void {
+  if (!note.querySelector(".cm-fub-prop-note-action")) {
+    say(note, text);
+    return;
+  }
+  note.querySelector("[data-passing]")?.remove();
+  if (text === null) return;
+  const passing = document.createElement("span");
+  passing.dataset.passing = "";
+  passing.textContent = `${text} `;
+  note.prepend(passing);
+}
+
 /// Il conflitto in un riquadro (elenco, persone): la frase, e il pulsante che
 /// scrive ciò che si era scelto sul valore di adesso. Il gesto non si perde.
 function sayConflict(note: HTMLElement, text: string, own: Lifetime, confirm: () => void): void {
@@ -91,6 +114,42 @@ function sayConflict(note: HTMLElement, text: string, own: Lifetime, confirm: ()
   const again = button("cm-fub-prop-note-action", liveStrings.t("page.properties.conflict.confirm"));
   own.listen(again, "click", confirm);
   note.append(" ", again);
+}
+
+/// Invio e la ricerca in volo (persone, Relazione). Mentre si scrive le proposte
+/// che si vedono sono del testo di prima: un Invio dato allora legherebbe un'altra
+/// nota. Aspetta la risposta, e `answered` dice a chi cerca che c'era. Una voce
+/// raggiunta con le frecce, o già scelta (`sure`), si sceglie subito.
+/// Va chiamata **prima** di `createList`, che ascolta Invio sullo stesso campo.
+function lateEnter(own: Lifetime, input: HTMLInputElement, sure: () => boolean): { asking(): void; answered(): boolean } {
+  let waiting = false;
+  let pressed = false;
+  let moved = false;
+  own.listen(input, "keydown", (event) => {
+    if (composingKey(event)) return;
+    if (event.key !== "Enter") {
+      pressed = false;
+      if (/^(Arrow(Up|Down)|Page(Up|Down))$/.test(event.key)) moved = true;
+      return;
+    }
+    if (!waiting || moved || sure()) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    pressed = input.value.trim() !== "";
+  });
+  return {
+    asking: () => {
+      waiting = true;
+      pressed = false;
+      moved = false;
+    },
+    answered: () => {
+      const was = pressed;
+      waiting = false;
+      pressed = false;
+      return was;
+    },
+  };
 }
 
 /// Apre l'editor del tipo della riga sul valore `value`. `caret`: la lettera su
@@ -134,6 +193,12 @@ export function toggleCheckbox(entry: PropertyEntry, host: PropertyRowHost): voi
 /// o l'uscita scrivono, Esc torna al valore di prima. Un numero che non è un
 /// numero non si scrive: il valore resta, e la testata lo dice.
 export function openInlineEditor(entry: PropertyEntry, kind: "text" | "number" | "url", value: HTMLButtonElement, host: PropertyRowHost, life: Lifetime, caret: number | null = null): void {
+  // Un testo con gli a capo (`"una\ndue"`) non sta in un campo di una riga, che
+  // li butterebbe: si apre lo YAML sulla sua riga, come per un blocco `|`.
+  if (/[\r\n]/.test(entry.value)) {
+    host.open(entry.from);
+    return;
+  }
   const state = session(entry, host);
   const box = document.createElement("div");
   box.className = "cm-fub-page-prop-value";
@@ -166,8 +231,10 @@ export function openInlineEditor(entry: PropertyEntry, kind: "text" | "number" |
     closed = true;
     own.close();
   });
-  /// `true`: l'editor si chiude; `false`: resta aperto (un conflitto).
   const initial = input.value;
+  let refused = false;
+  /// `true`: l'editor si chiude; `false`: resta aperto col testo scritto (un
+  /// conflitto, un rifiuto).
   const confirm = (): boolean => {
     // Un'uscita senza modifiche non scrive niente: il valore resta scritto
     // com'era (`007`, `1.10`, `'testo'`, gli spazi fra virgolette).
@@ -175,14 +242,16 @@ export function openInlineEditor(entry: PropertyEntry, kind: "text" | "number" |
     const text = input.value;
     let next: PropertyWrite = text;
     if (kind === "number" && text.trim() !== "") {
-      const number = parseNumber(text);
+      const number = numberDigits(text, resolvedLanguage());
       if (number === null) {
         host.notify?.(liveStrings.t("page.properties.not_number"), "info");
         return true;
       }
-      next = number;
+      next = { number };
     }
     const outcome = commit(state, next);
+    refused = outcome === "refused";
+    if (refused) return false;
     if (outcome === "conflict") {
       input.setAttribute("aria-invalid", "true");
       box.dataset.conflict = "";
@@ -219,10 +288,10 @@ export function openInlineEditor(entry: PropertyEntry, kind: "text" | "number" |
     at: () => input,
     commit: () => {
       if (box.hasAttribute("data-conflict")) throw new Error(conflictText(state));
-      if (kind === "number" && input.value.trim() !== "" && parseNumber(input.value) === null) {
+      if (kind === "number" && input.value.trim() !== "" && numberDigits(input.value, resolvedLanguage()) === null) {
         throw new Error(plainText(liveStrings.t("page.properties.not_number")));
       }
-      if (!confirm()) throw new Error(conflictText(state));
+      if (!confirm()) throw new Error(refused ? refusedText(state) : conflictText(state));
       close(false);
     },
   }));
@@ -261,32 +330,6 @@ function button(className: string, text: string, label?: string): HTMLButtonElem
 
 // ——— le date ———
 
-/// `aaaa-mm-gg` di una data locale.
-export function isoOf(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
-
-function dateOf(iso: string): Date {
-  const [year, month, day] = iso.split("-").map(Number) as [number, number, number];
-  return new Date(year, month - 1, day);
-}
-
-function addDays(iso: string, days: number): string {
-  const date = dateOf(iso);
-  date.setDate(date.getDate() + days);
-  return isoOf(date);
-}
-
-/// Lo stesso giorno `months` mesi dopo, o l'ultimo del mese se non c'è.
-function addMonths(iso: string, months: number): string {
-  const date = dateOf(iso);
-  const day = date.getDate();
-  const first = new Date(date.getFullYear(), date.getMonth() + months, 1);
-  const last = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
-  return isoOf(new Date(first.getFullYear(), first.getMonth(), Math.min(day, last)));
-}
-
 /// Data, e Data e ora: il campo per scriverla, i giorni vicini, il mese da
 /// sfogliare. Nella griglia ← → cambiano giorno, ↑ ↓ settimana, Pagina su e
 /// giù mese, Inizio e Fine vanno ai capi della settimana; Invio sceglie. Il
@@ -301,10 +344,9 @@ export function openDateEditor(entry: PropertyEntry, kind: "date" | "date_time",
   const language = resolvedLanguage();
   const raw = entry.value.trim();
   const now = new Date();
-  const today = isoOf(now);
+  const today = isoDay(now);
   const firstDay = firstWeekday();
   const original = validDate(raw.slice(0, 10)) ? raw.slice(0, 10) : null;
-  let selected = original;
   let withTime = kind === "date_time";
   // Una Data dichiarata passa a Data e ora solo se il registro si può
   // scrivere; altrimenti l'ora non si offre.
@@ -315,7 +357,6 @@ export function openDateEditor(entry: PropertyEntry, kind: "date" | "date_time",
   const separator = stamp?.[1] ?? "T";
   let time = stamp?.[2] ?? "";
   const written = time;
-  let cursor = selected ?? today;
 
   const body = document.createElement("div");
   body.className = "cm-fub-prop-date";
@@ -342,21 +383,11 @@ export function openDateEditor(entry: PropertyEntry, kind: "date" | "date_time",
     const choice = button("cm-fub-prop-date-choice", liveStrings.t(label));
     choice.dataset.quick = day;
     choice.title = longDate(day);
-    own.listen(choice, "click", () => choose(day));
+    own.listen(choice, "click", () => write(day));
     quick.append(choice);
   }
 
-  const head = document.createElement("div");
-  head.className = "cm-fub-prop-date-head";
-  const previous = button("cm-fub-prop-date-nav", "‹", liveStrings.t("page.properties.date.previous"));
-  const next = button("cm-fub-prop-date-nav", "›", liveStrings.t("page.properties.date.next"));
-  const title = document.createElement("span");
-  title.setAttribute("aria-live", "polite");
-  head.append(previous, title, next);
-
-  const grid = document.createElement("div");
-  grid.className = "cm-fub-prop-date-grid";
-  grid.setAttribute("role", "group");
+  const calendar = dayCalendar(own, language, today, original, (day) => write(day));
 
   const timeRow = document.createElement("label");
   timeRow.className = "cm-fub-prop-date-time";
@@ -373,44 +404,7 @@ export function openDateEditor(entry: PropertyEntry, kind: "date" | "date_time",
   const clear = button("cm-fub-prop-date-action", liveStrings.t("page.properties.date.clear"));
   const timeToggle = button("cm-fub-prop-date-action", "");
   foot.append(clear, timeToggle);
-  body.append(field, quick, head, grid, timeRow, note, foot);
-
-  const weekdays = (() => {
-    const format = new Intl.DateTimeFormat(language, { weekday: "narrow" });
-    // Il 5 gennaio 2026 è un lunedì: la settimana comincia da lì.
-    return Array.from({ length: 7 }, (_, i) => format.format(new Date(2026, 0, 5 + i)));
-  })();
-
-  const drawGrid = (focus: boolean) => {
-    const first = dateOf(`${cursor.slice(0, 7)}-01`);
-    const month = new Intl.DateTimeFormat(language, { month: "long", year: "numeric" }).format(first);
-    title.textContent = month;
-    grid.setAttribute("aria-label", month);
-    const lead = (first.getDay() + 6) % 7;
-    const days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
-    const cells: HTMLElement[] = weekdays.map((name) => {
-      const cell = document.createElement("span");
-      cell.setAttribute("aria-hidden", "true");
-      cell.textContent = name;
-      return cell;
-    });
-    for (let i = -lead; i < days; i++) {
-      const day = isoOf(new Date(first.getFullYear(), first.getMonth(), i + 1));
-      const cell = button("cm-fub-prop-date-day", String(dateOf(day).getDate()), longDate(day));
-      cell.dataset.day = day;
-      if (i < 0) cell.dataset.outside = "";
-      if (day === today) {
-        cell.dataset.today = "";
-        cell.setAttribute("aria-current", "date");
-      }
-      cell.setAttribute("aria-pressed", String(day === selected));
-      if (day === selected) cell.dataset.selected = "";
-      cell.tabIndex = day === cursor ? 0 : -1;
-      cells.push(cell);
-    }
-    grid.replaceChildren(...cells);
-    if (focus) grid.querySelector<HTMLButtonElement>(`[data-day="${cursor}"]:not([data-outside])`)?.focus();
-  };
+  body.append(field, quick, calendar.head, calendar.grid, timeRow, note, foot);
 
   const drawTime = () => {
     timeRow.hidden = !withTime;
@@ -433,10 +427,12 @@ export function openDateEditor(entry: PropertyEntry, kind: "date" | "date_time",
     conflict = outcome === "conflict";
     if (conflict) {
       say(note, conflictText(state));
-      selected = date || null;
-      drawGrid(false);
+      calendar.show(date || null);
       return;
     }
+    // Rifiutata (`commit` lo dice): ciò che si è scritto resta nel riquadro, e
+    // il tipo della proprietà non cambia.
+    if (outcome === "refused") return;
     popover.close();
     // Com'è finita nel file, come l'avviso del prototipo (`datePicker`).
     if (outcome === "written") {
@@ -457,38 +453,6 @@ export function openDateEditor(entry: PropertyEntry, kind: "date" | "date_time",
     else host.notify?.(liveStrings.t("page.properties.type.failed", { key: entry.key, reason: problem }), "guasto");
   };
   const understood = () => parseDateInput(input.value, new Date(), firstDay, language);
-  const choose = (day: string) => write(day);
-
-  own.listen(grid, "click", (event) => {
-    const cell = (event.target as Element).closest<HTMLElement>("[data-day]");
-    if (cell?.dataset.day) choose(cell.dataset.day);
-  });
-  own.listen(grid, "keydown", (event) => {
-    const moves: Record<string, () => string> = {
-      ArrowLeft: () => addDays(cursor, -1),
-      ArrowRight: () => addDays(cursor, 1),
-      ArrowUp: () => addDays(cursor, -7),
-      ArrowDown: () => addDays(cursor, 7),
-      PageUp: () => addMonths(cursor, -1),
-      PageDown: () => addMonths(cursor, 1),
-      Home: () => addDays(cursor, -((dateOf(cursor).getDay() + 6) % 7)),
-      End: () => addDays(cursor, 6 - ((dateOf(cursor).getDay() + 6) % 7)),
-    };
-    const move = moves[event.key];
-    if (!move) return;
-    event.preventDefault();
-    event.stopPropagation();
-    cursor = move();
-    drawGrid(true);
-  });
-  own.listen(previous, "click", () => {
-    cursor = addMonths(cursor, -1);
-    drawGrid(false);
-  });
-  own.listen(next, "click", () => {
-    cursor = addMonths(cursor, 1);
-    drawGrid(false);
-  });
   // Mentre si scrive, il giorno capito si vede scelto nel suo mese; il
   // campo vuoto torna al valore di prima. La frase sotto parlava del testo
   // di prima: si toglie.
@@ -498,11 +462,7 @@ export function openDateEditor(entry: PropertyEntry, kind: "date" | "date_time",
     input.toggleAttribute("aria-invalid", !empty && !parsed);
     say(note, null);
     conflict = false;
-    if (parsed || empty) {
-      selected = parsed?.date ?? original;
-      cursor = selected ?? today;
-      drawGrid(false);
-    }
+    if (parsed || empty) calendar.show(parsed?.date ?? original);
   });
   own.listen(input, "keydown", (event) => {
     if (event.key !== "Enter" || composingKey(event)) return;
@@ -512,9 +472,7 @@ export function openDateEditor(entry: PropertyEntry, kind: "date" | "date_time",
     if (!parsed) {
       // Il mese torna sul valore di prima, che è quello che resta: mentre
       // si scriveva poteva mostrare il giorno di un testo capito a metà.
-      selected = original;
-      cursor = selected ?? today;
-      drawGrid(false);
+      calendar.show(original);
       say(note, liveStrings.t("page.properties.date.invalid", { text: input.value.trim() }));
       return;
     }
@@ -533,17 +491,19 @@ export function openDateEditor(entry: PropertyEntry, kind: "date" | "date_time",
   own.listen(timeInput, "keydown", (event) => {
     if (event.key !== "Enter") return;
     event.preventDefault();
-    if (selected ?? cursor) write(selected ?? cursor);
+    write(calendar.selected() ?? calendar.cursor());
   });
   own.listen(clear, "click", () => write(""));
   own.listen(timeToggle, "click", () => {
     withTime = !withTime;
     drawTime();
     if (withTime) timeInput.focus();
-    else if (selected) write(selected);
+    else {
+      const day = calendar.selected();
+      if (day) write(day);
+    }
   });
 
-  drawGrid(false);
   drawTime();
   const popover = popoverFor(anchor, body, liveStrings.t("page.properties.date.label", { key: entry.key }), host, life, own);
   // Un clic fuori lascia il valore di prima: chi porta via la pagina si ferma sul
@@ -562,10 +522,11 @@ export function openDateEditor(entry: PropertyEntry, kind: "date" | "date_time",
 
 // ——— elenchi ed etichette ———
 
-/// Le voci scritte nel campo: divise alle virgole, senza `#` davanti a
-/// un'etichetta.
+/// Le voci scritte nel campo: divise alle virgole, ognuna una volta sola,
+/// senza `#` davanti a un'etichetta.
 function typedItems(text: string, tags: boolean): string[] {
-  return text.split(",").map((part) => part.trim()).map((part) => tags ? part.replace(/^#+/, "").trim() : part).filter(Boolean);
+  const items = text.split(",").map((part) => part.trim()).map((part) => tags ? part.replace(/^#+/, "").trim() : part);
+  return [...new Set(items)].filter(Boolean);
 }
 
 /// Elenco ed Etichette: le voci come pastiglie, ognuna col suo «×», e un
@@ -577,6 +538,9 @@ export function openListEditor(entry: PropertyEntry, kind: "list" | "tags", anch
   const own = openLifetime();
   const read = (current: PropertyEntry | undefined): string[] => current?.items ? [...current.items] : current?.value.trim() ? [current.value.trim()] : [];
   let items = read(host.current(entry.key) ?? entry);
+  /// Un'etichetta scritta nel file col suo `#` è la stessa senza: si mostra e
+  /// si confronta così, e nel file resta com'è.
+  const bare = (item: string) => kind === "tags" ? item.replace(/^#+/, "").trim() : item;
   const body = document.createElement("div");
   body.className = "cm-fub-prop-list";
   const chips = document.createElement("div");
@@ -597,10 +561,10 @@ export function openListEditor(entry: PropertyEntry, kind: "list" | "tags", anch
       chip.className = kind === "tags" ? "cm-fub-prop-chip cm-fub-prop-tag" : "cm-fub-prop-chip";
       chip.setAttribute("role", "listitem");
       const text = document.createElement("span");
-      text.textContent = kind === "tags" ? `#${item}` : item;
-      const remove = button("cm-fub-prop-chip-remove", "×", liveStrings.t("page.properties.list.remove", { item }));
+      text.textContent = kind === "tags" ? `#${bare(item)}` : item;
+      const remove = button("cm-fub-prop-chip-remove", "×", liveStrings.t("page.properties.list.remove", { item: bare(item) }));
       own.listen(remove, "click", () => {
-        apply(items.filter((_, i) => i !== index));
+        apply(items.filter((_, i) => i !== index), { without: index });
         input.focus();
       });
       chip.append(text, remove);
@@ -611,9 +575,10 @@ export function openListEditor(entry: PropertyEntry, kind: "list" | "tags", anch
   /// Ciò che si era scelto quando il valore è cambiato sotto: resta
   /// mostrato, e Invio (o «Scrivi la mia») lo scrive.
   let pending: string[] | null = null;
-  /// `true` se è scritto.
-  const apply = (next: string[]): boolean => {
-    const outcome = commit(state, next);
+  /// Scrive le voci scelte. `write` dice la stessa scelta sul valore che c'è: con
+  /// una scelta da confermare le voci mostrate non sono quelle, e vale `next`.
+  const apply = (next: string[], write: PropertyWrite = next): WriteOutcome => {
+    const outcome = commit(state, pending ? next : write);
     if (outcome === "conflict") {
       pending = next;
       items = next;
@@ -622,21 +587,22 @@ export function openListEditor(entry: PropertyEntry, kind: "list" | "tags", anch
         input.focus();
       });
       draw();
-      return false;
+      return outcome;
     }
+    if (outcome === "refused") return outcome;
     pending = null;
     if (outcome === "written") {
       items = next;
       say(note, null);
     }
     draw();
-    return outcome === "written";
+    return outcome;
   };
   own.listen(input, "keydown", (event) => {
     if (composingKey(event)) return;
     if (event.key === "Enter") {
       event.preventDefault();
-      const added = typedItems(input.value, kind === "tags").filter((item) => !items.includes(item));
+      const added = typedItems(input.value, kind === "tags").filter((item) => !items.some((there) => bare(there) === item));
       if (input.value.trim() === "") {
         // Un conflitto aperto: Invio conferma ciò che si era scelto.
         if (pending) apply(pending);
@@ -644,13 +610,14 @@ export function openListEditor(entry: PropertyEntry, kind: "list" | "tags", anch
         return;
       }
       // Scritta o no (un conflitto la tiene fra le voci, da confermare), la
-      // voce lascia il campo.
-      if (added.length > 0) apply([...items, ...added]);
-      else if (pending) apply(pending);
+      // voce lascia il campo; rifiutata, ci resta.
+      if (added.length > 0) {
+        if (apply([...items, ...added]) === "refused") return;
+      } else if (pending) apply(pending);
       input.value = "";
     } else if (event.key === "Backspace" && input.value === "" && items.length > 0) {
       event.preventDefault();
-      apply(items.slice(0, -1));
+      apply(items.slice(0, -1), { without: items.length - 1 });
     }
   });
   draw();
@@ -699,6 +666,8 @@ export function openPeopleEditor(entry: PropertyEntry, anchor: HTMLButtonElement
   let chosen = read(host.current(entry.key) ?? entry);
   let found: string[] = [];
   let query = "";
+  /// I nomi che più persone della lista hanno: la riga dice anche la cartella.
+  let shared = new Set<string>();
   let asked = 0;
   let creating = false;
   // Con la cartella delle persone, un nome nuovo nasce come nota lì.
@@ -736,20 +705,27 @@ export function openPeopleEditor(entry: PropertyEntry, anchor: HTMLButtonElement
   body.append(search, list, empty, note, foot);
 
   const options = (): PersonOption[] => {
-    const names = new Set(chosen.map((link) => linkName(link).toLocaleLowerCase()));
     const wanted = query.trim().toLocaleLowerCase();
     const mine = chosen.filter((link) => wanted === "" || linkName(link).toLocaleLowerCase().includes(wanted))
       .map((link): PersonOption => ({ id: `c:${link}`, name: linkName(link), link, chosen: true, add: false }));
     const people = found.map(foundPerson);
-    const others = people.filter((person) => !names.has(person.name.toLocaleLowerCase()))
+    const others = people.filter((person) => !chosen.some((link) => samePage(link, person.link)))
       .map((person): PersonOption => ({ id: `f:${person.link}`, name: person.name, link: person.link, chosen: false, add: false }));
-    const exact = query.trim() !== "" && (names.has(wanted) || people.some((person) => person.name.toLocaleLowerCase() === wanted));
+    const exact = query.trim() !== "" && [...chosen.map(linkName), ...people.map((person) => person.name)].some((name) => name.toLocaleLowerCase() === wanted);
     const add: PersonOption[] = query.trim() !== "" && !exact && !/[[\]|#]/.test(query)
       ? [{ id: `a:${query.trim()}`, name: query.trim(), link: linkTo(query.trim()), chosen: false, add: true }]
       : [];
+    shared = new Set();
+    const seen = new Set<string>();
+    for (const { name } of [...mine, ...others]) (seen.has(name) ? shared : seen).add(name);
     return [...mine, ...others, ...add];
   };
 
+  const pick = (option: PersonOption): void => {
+    if (option.add && folder) void create(option.name);
+    else write(option.chosen ? chosen.filter((link) => link !== option.link) : [...chosen, option.link]);
+  };
+  const late = lateEnter(own, input, () => handle.active()?.chosen === true);
   const handle = createList<PersonOption>({
     container: list,
     role: "listbox",
@@ -768,13 +744,21 @@ export function openPeopleEditor(entry: PropertyEntry, anchor: HTMLButtonElement
       check.className = "cm-fub-page-check";
       check.setAttribute("aria-hidden", "true");
       check.textContent = option.chosen ? "✓" : "";
-      row.replaceChildren(check, personElement(option.link));
+      const where = shared.has(option.name) ? folderOf(linkPath(option.link)) : "";
+      if (where === "") {
+        row.replaceChildren(check, personElement(option.link));
+        return;
+      }
+      const label = document.createElement("span");
+      label.className = "cm-fub-prop-menu-label";
+      const hint = document.createElement("small");
+      hint.className = "cm-fub-prop-menu-hint";
+      hint.textContent = where;
+      label.append(personElement(option.link), hint);
+      row.replaceChildren(check, label);
     },
     selected: (option) => option.chosen,
-    onActivate: (option) => {
-      if (option.add && folder) void create(option.name);
-      else write(option.chosen ? chosen.filter((link) => link !== option.link) : [...chosen, option.link]);
-    },
+    onActivate: pick,
     owner: input,
     focus: "activedescendant",
     lifetime: own,
@@ -807,7 +791,7 @@ export function openPeopleEditor(entry: PropertyEntry, anchor: HTMLButtonElement
     creating = false;
     if (own.closed) return;
     if (typeof made === "string") {
-      say(note, liveStrings.t("page.properties.relation.create.failed", { name, reason: made }));
+      sayBeside(note, liveStrings.t("page.properties.relation.create.failed", { name, reason: made }));
       input.focus();
       return;
     }
@@ -827,11 +811,18 @@ export function openPeopleEditor(entry: PropertyEntry, anchor: HTMLButtonElement
     const question = ++asked;
     refresh(true);
     if (!host.searchPeople) return;
-    void host.searchPeople(text).then((names) => {
+    late.asking();
+    const show = (names: string[]): void => {
       if (question !== asked || own.closed) return;
       found = names;
       refresh(true);
-    }, () => {});
+      // Un nome che non si è trovato non si aggiunge alla cieca: la voce nuova
+      // si vede adesso, e la sceglie un altro Invio.
+      const first = late.answered() ? handle.active() : null;
+      if (first && !first.add && !first.chosen) pick(first);
+    };
+    // Una ricerca che non riesce non lascia le persone del testo di prima.
+    void host.searchPeople(text).then(show, () => show([]));
   };
   own.listen(input, "input", () => look(input.value));
   look("");
@@ -842,18 +833,18 @@ export function openPeopleEditor(entry: PropertyEntry, anchor: HTMLButtonElement
 
 // ——— Relazione ———
 
-/// La pagina di un link `[[Libri/Dune|Il libro]]`, com'è scritta (`Libri/Dune`),
-/// in minuscolo: due link alla stessa pagina sono la stessa nota.
-function linkPage(link: string): string {
-  return link.trim().replace(/^\[\[/, "").replace(/\]\]$/, "").split("|")[0]!.split("#")[0]!.trim().toLocaleLowerCase();
+/// La pagina di un link `[[Libri/Dune|Il libro]]`, com'è scritta (`Libri/Dune`).
+function linkPath(link: string): string {
+  return link.trim().replace(/^\[\[/, "").replace(/\]\]$/, "").split("|")[0]!.split("#")[0]!.trim();
 }
 
-/// Il link scelto e la nota trovata sono la stessa? La stessa pagina, o un
-/// link scritto col nome solo (`[[Dune]]`) e una nota che si chiama così: è
-/// il nome con cui il vault lo risolve. Senza risolvere non si sa di più.
-function sameNote(chosen: string, found: RelationNote): boolean {
-  const page = linkPage(chosen);
-  const other = linkPage(found.link);
+/// Il link scelto e quello della nota trovata portano alla stessa nota? La
+/// stessa pagina, in ogni maiuscola, o un link scritto col nome solo
+/// (`[[Dune]]`) e una nota che si chiama così: è il nome con cui il vault lo
+/// risolve. Senza risolvere non si sa di più.
+function samePage(chosen: string, found: string): boolean {
+  const page = linkPath(chosen).toLocaleLowerCase();
+  const other = linkPath(found).toLocaleLowerCase();
   if (page === other) return true;
   return !page.includes("/") && other.slice(other.lastIndexOf("/") + 1) === page;
 }
@@ -934,7 +925,7 @@ export function openRelationEditor(entry: PropertyEntry, anchor: HTMLButtonEleme
       .filter((item) => wanted === "" || linkName(item).toLocaleLowerCase().includes(wanted) || item.toLocaleLowerCase().includes(wanted))
       .map((item): RelationRow => ({ kind: "chosen", id: `c:${item}`, item }));
     const others = found
-      .filter((each) => !chosen.some((item) => sameNote(item, each)))
+      .filter((each) => !chosen.some((item) => samePage(item, each.link)))
       .map((each): RelationRow => ({ kind: "found", id: `f:${each.doc}`, note: each }));
     const name = query.trim();
     const exact = name !== "" && (chosen.some((item) => linkName(item).toLocaleLowerCase() === wanted)
@@ -946,6 +937,12 @@ export function openRelationEditor(entry: PropertyEntry, anchor: HTMLButtonEleme
     return [...(notes.length > 0 ? [{ kind: "group", id: "g" } as RelationRow] : []), ...notes, ...create];
   };
 
+  const pick = (row: RelationRow): void => {
+    if (row.kind === "chosen") write(chosen.filter((item) => item !== row.item));
+    else if (row.kind === "found") write([...chosen, row.note.link]);
+    else if (row.kind === "create") void create(row.name);
+  };
+  const late = lateEnter(own, input, () => handle.active()?.kind === "chosen");
   const handle = createList<RelationRow>({
     container: list,
     role: "listbox",
@@ -989,11 +986,7 @@ export function openRelationEditor(entry: PropertyEntry, anchor: HTMLButtonEleme
     },
     disabled: (row) => row.kind === "group",
     selected: (row) => row.kind === "chosen",
-    onActivate: (row) => {
-      if (row.kind === "chosen") write(chosen.filter((item) => item !== row.item));
-      else if (row.kind === "found") write([...chosen, row.note.link]);
-      else if (row.kind === "create") void create(row.name);
-    },
+    onActivate: pick,
     owner: input,
     focus: "activedescendant",
     lifetime: own,
@@ -1028,7 +1021,7 @@ export function openRelationEditor(entry: PropertyEntry, anchor: HTMLButtonEleme
     creating = false;
     if (own.closed) return;
     if (typeof made === "string") {
-      say(note, liveStrings.t("page.properties.relation.create.failed", { name, reason: made }));
+      sayBeside(note, liveStrings.t("page.properties.relation.create.failed", { name, reason: made }));
       input.focus();
       return;
     }
@@ -1053,14 +1046,19 @@ export function openRelationEditor(entry: PropertyEntry, anchor: HTMLButtonEleme
   const look = (text: string) => {
     query = text;
     const question = ++asked;
-    say(note, null);
+    sayBeside(note, null);
     refresh(true);
     if (!port) return;
-    void port.search(text, target).then((notes) => {
+    late.asking();
+    const show = (notes: RelationNote[]): void => {
       if (question !== asked || own.closed) return;
       found = notes;
       refresh(true);
-    }, () => {});
+      // Come per le persone: una nota che non c'è non si crea alla cieca.
+      const first = late.answered() ? handle.active() : null;
+      if (first?.kind === "found") pick(first);
+    };
+    void port.search(text, target).then(show, () => show([]));
   };
   own.listen(input, "input", () => look(input.value));
   look("");
@@ -1209,7 +1207,7 @@ export function openOptionsEditor(entry: PropertyEntry, kind: "select" | "status
     creating = false;
     if (own.closed) return;
     if (problem !== null) {
-      say(note, liveStrings.t("page.properties.options.failed", { name, reason: problem }));
+      sayBeside(note, liveStrings.t("page.properties.options.failed", { name, reason: problem }));
       input.focus();
       return;
     }
@@ -1221,7 +1219,7 @@ export function openOptionsEditor(entry: PropertyEntry, kind: "select" | "status
 
   own.listen(input, "input", () => {
     query = input.value;
-    say(note, null);
+    sayBeside(note, null);
     refresh(true);
   });
   refresh(true);

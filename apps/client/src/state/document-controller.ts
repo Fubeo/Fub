@@ -48,7 +48,7 @@ import { createPerson, isPersonTarget, peopleFolder, searchPeople } from "./peop
 import { dailyDate, dailyPath, firstWeekday } from "./dates";
 import { linkCardView, requestLinkCard } from "./link-cards";
 import { holdNoteCard, mountNoteCards, noteCardView, watchNoteCards } from "./note-cards";
-import { linkTargetDoc, linkTargetMissing, mountLinkTargets, watchLinkTargets } from "./link-targets";
+import { linkPathDoc, linkTargetDoc, linkTargetMissing, mountLinkTargets, watchLinkTargets } from "./link-targets";
 import { themeSeries } from "../theme/theme";
 import { api } from "../host/ipc";
 import { WITHOUT_PAGE, existingDocuments, notesByName, renderPrint, resolvedReference, settings, vaultEntries, vaultTags } from "../host/query";
@@ -56,12 +56,13 @@ import { existingRecentNotes } from "./recent";
 import { onEvent } from "./kernel";
 import { documentPorts } from "./document-shell-ports";
 import { drawingFonts } from "./drawing-fonts";
-import { emit, on, readState, state, writeState } from "./store";
+import { emit, on, readState, state, vaultArg, vaultVisit, writeState } from "./store";
 import { depositCanvasFiles, resolveCanvasPaths } from "./canvas-intake";
 import { LAVAGNA_BUNDLE, preferencesOf } from "../rules/canvas-settings";
 import { revealSetting } from "../panels/settings";
+import { leftDraftOf, offerRecreateDocument } from "./recreate-document";
 import { offerRecreate } from "./recreate-note";
-import { clearSheetNotices, moveSheetNotices, setRemovedNotice } from "./sheet-notices";
+import { clearSheetNotices, moveSheetNotices, removedNoticeOf, setRemovedNotice } from "./sheet-notices";
 import { noteProperties } from "../host/query";
 import { namesNoteType } from "./note-types";
 import type { Origin } from "../host/contract";
@@ -79,15 +80,17 @@ import {
   rename,
   removeEverywhere,
 } from "./layout";
+import { leavesFor } from "./leave-pane";
 import { createNote, handToSystem, loadCommandSpecs, openVaultRoot } from "./vault";
 import { lendHeld, renameLend } from "./lend";
 import { EXPORT_COMMAND } from "../ui/shell-ids.generated";
-import { trashWithConfirm } from "../panels/trash";
+import { trashOrThrow } from "../panels/trash";
 import { nameJob } from "../panels/activity";
 import { notify } from "../ui/notify";
 import { applyIntent } from "../ui/intents";
 import { slashContextDoc } from "./slash";
-import { favoriteCommands, openSlashPalette, recentCommands, rememberCommand, toggleFavorite } from "../ui/palette";
+import { openSlashPalette } from "../ui/palette";
+import { favoriteCommands, recentCommands, rememberCommand, toggleFavorite } from "./command-memory";
 import { slashCatalog, slashMenuEntries, type SlashUse } from "../panels/slash/entries";
 import { hideSlashEntry, slashPrefs } from "../panels/slash/prefs";
 import type * as SlashPanelModule from "../panels/slash/panel";
@@ -96,6 +99,7 @@ import { unmountViewFromPane } from "../ui/views";
 import { unmountShellTabFromPane } from "./shell-tabs";
 import { errorText } from "../host/errors";
 import { writeChrome } from "./machine-chrome";
+import { ensurePaneRecency } from "./pane-recency";
 import { onLanguage, t } from "../i18n/strings";
 import { type Lifetime } from "../ui/lifetime";
 
@@ -148,7 +152,7 @@ import {
   noteBlocks,
   vaultHeadings,
 } from "./document-controller-ports";
-import { headlessExportPart, exportMountOf, printKeepsLineBreaks, printPdfPages, printVaultFonts, runExport } from "./document-controller-export";
+import { closeExportSpaces, headlessExportPart, exportMountOf, printKeepsLineBreaks, printPdfPages, printVaultFonts, runExport, saveForPrint } from "./document-controller-export";
 import { endRecentRound, registerCommands, loadLiveCommands, scrollLinks } from "./document-controller-commands";
 import { allowDrawing, synchronize, enqueueDraw, render } from "./document-controller-draw";
 import {
@@ -169,6 +173,7 @@ import {
   openDocument,
   boardOffers,
   openDocumentBeside,
+  openPath,
   openPathBeside,
   isOpen,
   mountDocumentLends,
@@ -190,6 +195,7 @@ import {
   endCloseDraining,
   keepDiscardedText,
   withdrawUnsavedQuestion,
+  withdrawAllUnsavedQuestions,
   keepOrDiscardUnsaved,
   paintedSessions,
   deniedSaves,
@@ -201,6 +207,7 @@ import {
   setReadOnlyForDocument,
   heldReadOnly,
   heldWhy,
+  watchHeld,
   written,
   applyExternalChange,
   reloadDocument,
@@ -211,12 +218,12 @@ export {
   peekSurfaceIn,
   peekLink,
   peekDocument,
-  notePeekState,
   sheetCellOf,
 } from "./document-controller-ports";
 export {
   presentExport,
   presentBookExport,
+  closeExportSpaces,
   offeredExports,
   exportWindow,
   chooseExport,
@@ -257,6 +264,7 @@ export {
   openFromView,
   type BesideOptions,
   openDocumentBeside,
+  openPath,
   openPathBeside,
   closeDocument,
   isOpen,
@@ -281,7 +289,6 @@ export {
   toggleRecorder,
   presentSlides,
   presentPrint,
-  hasUnknownPersistedMode,
   runSlashCommand,
   publishContext,
   offeredSourceView,
@@ -309,6 +316,9 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
   bindController(d, paneView);
   allowDrawing(true);
   slashPanelReady();
+  // Da subito: «Apri accanto» sceglie il riquadro usato per ultimo, anche la
+  // prima volta.
+  ensurePaneRecency();
   // Una finestra documento a parte non apre niente da sé: i link e i tag che
   // vi si cliccano tornano qui, dove ci sono i riquadri e la ricerca.
   setDocumentWindowNavigation({ navigate: followRemote });
@@ -353,6 +363,7 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
   // core che sa impaginare, e impagina fuori dallo schermo le note che un
   // agente chiede col comando `pdf.export_note`.
   let headlessGone = false;
+  lifetime.add(on("vault", closeExportSpaces));
   let stopHeadless: (() => void) | null = null;
   lifetime.add(() => {
     headlessGone = true;
@@ -363,19 +374,21 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
     stopHeadless = startHeadlessExport({
       render: renderPrint,
       mount: exportMountOf,
-      save: async (doc) => {
-        await documentSessions.flush(doc);
-      },
+      save: (doc) => saveForPrint([doc]),
       properties: (doc) => noteProperties(doc),
       namesNoteType,
       keepLineBreaks: printKeepsLineBreaks,
       title: pageName,
-      invoke: (command, args, mode) => api.invokeCommand(command, args, mode),
+      invoke: (command, args, mode, vault) => api.invokeCommand(command, args, mode, ...vaultArg(vault)),
+      stay: () => {
+        const visit = vaultVisit();
+        return { vault: openVaultRoot(), holds: () => vaultVisit() === visit };
+      },
       listen: (handler) => onEvent("custom", (event) => handler(event.topic, event.payload)),
       notify: (message, kind) => {
         notify(message, kind);
       },
-      queued: (id, request) => nameJob(id, () => t("pdf_export.headless.job", { doc: pageName(request.note) })),
+      queued: (id, request, tell) => nameJob(id, () => t("pdf_export.headless.job", { doc: pageName(request.note) }), tell),
       fontFaces: () => [themeSeries().fonts],
       // Gli stessi caratteri del vault e gli stessi PDF incorporati dello
       // spazio: il PDF chiesto da fuori è quello che lo spazio esporterebbe.
@@ -408,7 +421,11 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
     // Il nome si risolve dalla nota che contiene il link (una sbirciata, una
     // scheda della lavagna), non dal riquadro col fuoco.
     onOpenWikilink: (page, heading, block, from) =>
-      openWikilink(page, heading ?? undefined, block ?? undefined, from, { gesture: true }),
+      openWikilink(page, heading ?? undefined, block ?? undefined, from, { gesture: true })
+        // Menu, tabelle, schede: nessuno di loro guarda l'esito, lo si dice qui.
+        .catch((error: unknown) => {
+          notify(t("preview.open_failed", { page, reason: errorText(error) }), "guasto");
+        }),
     onPeekLink: (link, from) =>
       peekLink({ link, from }).catch((error: unknown) => {
         notify(errorText(error), "guasto");
@@ -432,12 +449,7 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
     },
     onOpenDocument: async (doc) => void await openDocument(doc),
     onOpenFigure: openFigure,
-    onOpenPath: async (path, from) => {
-      const target = await resolvedReference({ kind: "path", value: path }, from ?? activeDoc() ?? undefined);
-      if (!target) throw new Error(t("preview.target_missing"));
-      if (!await openDocument(target.doc, { gesture: true })) return;
-      if (target.at) await reveal(target.doc, { span: target.at.span });
-    },
+    onOpenPath: openPath,
     // Il menu di una scheda della lavagna (T17) e «Apri a lato per questo»
     // (T45): accanto, allo stesso punto.
     onOpenPathBeside: openPathBeside,
@@ -459,7 +471,7 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
     // è detto di no, o un gesto già in corso.
     onTrashPath: async (path) => {
       try {
-        await trashWithConfirm(path);
+        await trashOrThrow(path);
       } catch (error) {
         throw new Error(errorText(error));
       }
@@ -514,6 +526,7 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
       isPerson: (page) => isPersonTarget(page),
       missing: linkTargetMissing,
       target: linkTargetDoc,
+      targetPath: linkPathDoc,
       watch: (changed) => {
         const icons = on("page-icons", changed);
         const people = on("people", changed);
@@ -546,6 +559,7 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
       sessions: documentSessions,
       held: heldReadOnly,
       heldWhy,
+      watchHeld,
       shownInPane: isOpen,
       conflict: (box, path) => view.drawCardConflict(box, path),
       unsaved: (path) => keepOrDiscardUnsaved(path, layout.focus),
@@ -571,7 +585,7 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
         panel: (events, has, scope) => {
           const use = (): SlashUse => ({ recent: recentCommands(), favorites: favoriteCommands(), chord: () => null, today: new Date(), ...slashPrefs(), commands: scope?.commands ?? true });
           return slashPanelModule!.createSlashPanel(events, {
-            entries: (query, place) => slashMenuEntries(state.commandSpecs, query, has, place, use()),
+            entries: (query, place, fits) => slashMenuEntries(state.commandSpecs, query, has, place, use(), fits),
             favorite: (id) => favoriteCommands().includes(id),
             toggleFavorite,
             hide: (entry) => {
@@ -631,7 +645,7 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
     documentBase: sessionBase,
     documentDiskRevision: (doc) => api.readDocument(doc, documentSessions.vaultFor(doc)).then((source) => source.revision),
     documentWriting: (doc) => documentSessions.writing(doc),
-    documentWrites: { flush: flushPendingSave, expect: (doc) => documentSessions.expectWrite(doc) },
+    documentWrites: { flush: flushPendingSave },
     media: {
       transport: mediaTransport,
       assetUrl: api.assetUrl,
@@ -656,6 +670,7 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
         },
         run: async (pdf) => {
           try {
+            if (!await leavesFor(null)) return;
             const outcome = await api.invokeCommand("pdf.annotate", { pdf }, "apply");
             if (outcome.notify) notify(outcome.notify, outcome.partial ? "guasto" : "info");
             await applyIntent(outcome.effect);
@@ -688,6 +703,7 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
   paintedSessions.clear();
   deniedSaves.clear();
   withdrawAllStateNotices();
+  withdrawAllUnsavedQuestions();
   const stopSessionEvents = documentSessions.subscribe(handleSessionEvent);
   setSessionEventsStop(stopSessionEvents);
   syncBlindDraftNotice();
@@ -698,6 +714,7 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
     paintedSessions.clear();
     deniedSaves.clear();
     withdrawAllStateNotices();
+    withdrawAllUnsavedQuestions();
     if (sessionEventsStop === stopSessionEvents) setSessionEventsStop(undefined);
     for (const r of panes.values()) {
       if (r.shown?.k === "view") unmountViewFromPane(r.shown.view, r.id);
@@ -758,12 +775,13 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
   const removed = (id: string, origin: Origin): void => {
     withdrawUnsavedQuestion(id, { kind: "removed" });
     const vault = openVaultRoot();
+    const visit = vaultVisit();
     const outcome = documentSessions.handleExternalRemoval(id);
     // Un foglio che sta ancora scrivendo si aspetta per poco: fino ad allora la
     // scheda resta, e ciò che arriva è nell'avviso e nella bozza.
     if (outcome instanceof Promise) {
       void outcome.then((late) => {
-        if (openVaultRoot() === vault) removedWith(late, id, origin, vault);
+        if (vaultVisit() === visit) removedWith(late, id, origin, vault);
       });
     } else removedWith(outcome, id, origin, vault);
   };
@@ -785,6 +803,28 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
     // sul riquadro che la mostrava.
     for (const paneId of shownIn) {
       if (outside) setRemovedNotice(paneId, recreate ? { doc: id, recreate } : { doc: id });
+      const r = panes.get(paneId);
+      if (r) view.drawConflict(r, activeDoc(paneId));
+    }
+    if (outcome.package) void offerFromDraft(id, outside, vault, shownIn);
+  };
+  // Il lavoro di un documento è tutto nella sua bozza, che si rilegge dal disco:
+  // la scheda si è già chiusa, e l'avviso dei riquadri riceve il gesto appena c'è.
+  const offerFromDraft = async (id: string, outside: boolean, vault: string | undefined, shownIn: readonly string[]): Promise<void> => {
+    const visit = vaultVisit();
+    const draft = await leftDraftOf(id, vault).catch((error: unknown) => {
+      // Resta sul disco, e si offre alla prossima apertura del vault.
+      console.error(error);
+      return null;
+    });
+    // Lasciato intanto quel vault, anche per riaprirlo, i riquadri non sono più quelli:
+    // la bozza la offre la prossima apertura.
+    if (draft === null || visit === null || vaultVisit() !== visit) return;
+    const recreate = offerRecreateDocument({ doc: id, vault, draft }, outside ? "document.recreate_document.deleted" : "document.recreate_document.removed_here");
+    for (const paneId of shownIn) {
+      const notice = removedNoticeOf(paneId);
+      if (notice?.doc !== id || notice.recreate) continue;
+      setRemovedNotice(paneId, { doc: id, recreate, label: "document.recreate_document" });
       const r = panes.get(paneId);
       if (r) view.drawConflict(r, activeDoc(paneId));
     }

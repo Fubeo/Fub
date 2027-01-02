@@ -27,19 +27,38 @@
 // nota lo farà senza passare da un pannello.
 import { api } from "../host/ipc";
 import { organizationQuery } from "../host/query";
-import { emit, emptyMeta, state } from "./store";
+import { emit, emptyMeta, openVaultRoot, state, vaultArg } from "./store";
 import { errorText } from "../host/errors";
 import { notify } from "../ui/notify";
 import { t } from "../i18n/strings";
+
+let readIn: string | undefined;
+let unread = false;
+
+/// Se `state.meta` è del vault aperto. Mentre lo si legge è ancora quella del
+/// vault di prima, e dopo una lettura fallita è vuota: che uno spazio lì manchi
+/// non dice che sia stato tolto.
+export function organizationKnown(): boolean {
+  return !unread;
+}
 
 /// Rilegge l'organizzazione del vault appena aperto. Non lancia: un sidecar
 /// rotto è una condizione prevista, non un avvio fallito — il kernel risponde
 /// con l'organizzazione vuota e rifiuta le scritture una per una, che è ciò che
 /// tiene al sicuro quella che non è riuscito a leggere.
 export async function loadOrganization(): Promise<void> {
+  const vault = openVaultRoot();
+  if (vault !== readIn) unread = true;
   try {
-    state.meta = await organizationQuery();
+    const meta = await organizationQuery();
+    // La risposta di un vault che non è più quello aperto non è la sua.
+    if (vault !== openVaultRoot()) return;
+    state.meta = meta;
+    readIn = vault;
+    unread = false;
   } catch (e) {
+    if (vault !== openVaultRoot()) return;
+    unread = true;
     // Un'organizzazione congelata è una sessione di lavoro buttata: il kernel
     // rifiuta ogni scrittura una per una — ed è giusto, perché ciò che non ha
     // letto non lo sovrascrive — ma finché non lo si dice a chi sta lavorando,
@@ -57,7 +76,7 @@ export async function loadOrganization(): Promise<void> {
 
 /// L'emoji accanto a una nota o a una cartella (`null` la toglie).
 export async function setIcon(path: string, icon: string | null): Promise<void> {
-  await write(() => api.setIcon(path, icon), (org) => {
+  await write((of) => api.setIcon(path, icon, ...of), (org) => {
     if (icon) org.icons[path] = icon;
     else delete org.icons[path];
   });
@@ -65,7 +84,7 @@ export async function setIcon(path: string, icon: string | null): Promise<void> 
 
 /// Appunta o spunta una nota.
 export async function setPinned(id: string, pinned: boolean): Promise<void> {
-  await write(() => api.setPinned(id, pinned), (org) => {
+  await write((of) => api.setPinned(id, pinned, ...of), (org) => {
     const i = org.pinned.indexOf(id);
     if (pinned && i === -1) org.pinned.push(id);
     if (!pinned && i !== -1) org.pinned.splice(i, 1);
@@ -74,7 +93,7 @@ export async function setPinned(id: string, pinned: boolean): Promise<void> {
 
 /// Registra o toglie una cartella dagli spazi.
 export async function setSpace(path: string, space: boolean): Promise<void> {
-  await write(() => api.setSpace(path, space), (org) => {
+  await write((of) => api.setSpace(path, space, ...of), (org) => {
     const i = org.spaces.indexOf(path);
     if (space && i === -1) org.spaces.push(path);
     if (!space && i !== -1) org.spaces.splice(i, 1);
@@ -83,7 +102,7 @@ export async function setSpace(path: string, space: boolean): Promise<void> {
 
 /// L'ordine scelto a mano dei figli di una cartella (vuoto = alfabetico).
 export async function setOrder(folder: string, names: string[]): Promise<void> {
-  await write(() => api.setOrder(folder, names), (org) => {
+  await write((of) => api.setOrder(folder, names, ...of), (org) => {
     if (names.length > 0) org.order[folder] = names;
     else delete org.order[folder];
   });
@@ -100,15 +119,18 @@ export async function setOrder(folder: string, names: string[]): Promise<void> {
 /// pulita e costa un giro di IPC per click: `applica` fa localmente la stessa
 /// cosa che il kernel ha appena fatto, e sono quattro righe per quattro chiavi.
 async function write(
-  writing: () => Promise<void>,
+  writing: (vault: [string] | []) => Promise<void>,
   apply: (org: typeof state.meta) => void,
 ): Promise<void> {
+  const vault = openVaultRoot();
   try {
-    await writing();
+    await writing(vaultArg(vault));
   } catch (e) {
     notify(t("organization.not_saved", { reason: errorText(e) }), "guasto");
     return;
   }
+  // Lo specchio, intanto, può essere diventato quello di un altro vault.
+  if (vault !== openVaultRoot()) return;
   apply(state.meta);
   emit("organization");
 }

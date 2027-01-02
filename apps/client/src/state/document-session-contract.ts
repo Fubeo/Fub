@@ -24,6 +24,9 @@ export interface DocumentSurface {
   /// La sessione si è chiusa per sempre e la superficie è già staccata: per
   /// chi vive oltre un riquadro, come una sessione live.
   closed?(): void;
+  /// Il file ha cambiato nome, e la sessione con lui: per chi lo ridice a
+  /// un'altra pagina. Un riquadro lo sa già da chi ha rinominato.
+  renamed?(id: string): void;
   /// Il testo intero con dentro ciò che la superficie tiene ancora per sé (una
   /// scheda della lavagna prima della sua pausa); `null` se non tiene niente.
   /// Lo legge soltanto la bozza.
@@ -34,8 +37,9 @@ export interface DocumentSurface {
   /// superficie ne dà la promessa, e la sessione la aspetta prima di
   /// salvare, leggere il disco o chiudersi (`settled`). Rifiuta se il testo non
   /// entra; `"nothing"` se alla fine non c'era niente da scrivere, o se la
-  /// sessione ha già tutto.
-  commitPending?(): CommitOutcome | Promise<CommitOutcome>;
+  /// sessione ha già tutto. `keepOpen`: chi salva o rilegge il disco mentre si
+  /// scrive; il campo aperto resta aperto, se la superficie sa farlo.
+  commitPending?(keepOpen?: boolean): CommitOutcome | Promise<CommitOutcome>;
   /// Avvisa a ogni cambio del testo tenuto per sé, con `true` se ne resta, e
   /// subito se all'iscrizione ce n'è già: una superficie messa da parte torna
   /// con ciò che non è entrato.
@@ -171,8 +175,8 @@ export type ExternalChangeResult =
   | { kind: "untracked" }
   | { kind: "echo" }
   | { kind: "warning"; cause: "altra_app" | "riscrittura" }
-  /// `quiet`: la scrittura era quella che un comando aveva annunciato
-  /// (`expectWrite`), e la ricarica non si dice.
+  /// `quiet`: il cambio l'ha chiesto la persona in Fub (attore `user`), e la
+  /// ricarica non si dice.
   | { kind: "reloaded"; text: string; changed: boolean; quiet?: true }
   | { kind: "stale" }
   | { kind: "unavailable" };
@@ -233,16 +237,19 @@ export type CloseResult =
 /// `text` c'è quando il buffer era sporco: il lavoro non salvato, messo in
 /// bozza e restituito a chi può offrire di ricreare la nota.
 /// `lost`: una superficie aveva ancora del testo che non è arrivato in tempo.
-export type ExternalRemovalResult = { kind: "removed"; dirty: boolean; text?: string; lost?: boolean };
+/// `package`: il lavoro di un documento di testo, tutto nella sua bozza.
+export type ExternalRemovalResult = { kind: "removed"; dirty: boolean; text?: string; lost?: boolean; package?: true };
 
 export type ConflictChoice = "mine" | "theirs";
 export type DocumentSessionEvent =
   | { kind: "changed"; id: string }
   | { kind: "saved"; id: string }
-  | { kind: "save-failed"; id: string; error: unknown; outcome: "conflitto" | "fallito" }
+  /// `left`: era l'ultimo testo di una sessione già chiusa, che non è né nel
+  /// file né in una bozza. Non riguarda la sessione che ha adesso il documento.
+  | { kind: "save-failed"; id: string; error: unknown; outcome: "conflitto" | "fallito"; left?: true }
   | { kind: "draft-blind"; id: string }
-  /// Dopo un `draft-blind`, la prima bozza che torna a scriversi: la rete
-  /// sotto il testo non salvato c'è di nuovo (`id` è la nota di quella bozza).
+  /// Dopo un `draft-blind`, ogni documento non salvato ha di nuovo la sua bozza
+  /// (`id` è l'ultimo tornato). Chi si salva o si chiude esce senza dirlo.
   | { kind: "draft-restored"; id: string }
   | { kind: "deletion-changed"; id: string; pending: boolean };
 
@@ -252,6 +259,7 @@ export type DocumentSessionEvent =
 /// del salvataggio, chiusura, eco, conflitto e rimozione da un posto solo, e
 /// gli eventi arrivano agli stessi ascoltatori. `null` dove `id` non è suo.
 export interface PackageCompanion {
+  /** `draft-blind` e `draft-restored` arrivano a ogni bozza: a dirli una volta sola è la collezione. */
   connect(emit: (event: DocumentSessionEvent) => void): void;
   has(id: string): boolean;
   isDirty(id: string): boolean;
@@ -272,6 +280,11 @@ export interface PackageCompanion {
   protectNow(): string[];
   handleExternalChange(id: string, source: Origin): Promise<ExternalChangeResult> | null;
   resolveConflict(id: string, choice: ConflictChoice): Promise<ConflictResolutionResult> | null;
+  /** Rilegge `id` se è pulito. */
+  reloadIfClean(id: string): Promise<ReloadResult> | null;
+  /** Il nome `id` è di un documento aperto, che una rinomina non può coprire. */
+  occupies(id: string): boolean;
+  /** Sposta la sessione; che `to` sia libero lo ha guardato chi chiama (`occupies`). */
   rename(from: string, to: string): void;
   /** Il file è sparito. Una promessa se il motore deve ancora qualcosa: si aspetta poco, e `lost` dice se non è arrivato. */
   removed(id: string): ExternalRemovalResult | Promise<ExternalRemovalResult> | null;

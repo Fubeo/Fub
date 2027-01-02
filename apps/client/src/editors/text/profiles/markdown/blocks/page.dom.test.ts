@@ -2,18 +2,18 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { markdown } from "@codemirror/lang-markdown";
 import { history, undo } from "@codemirror/commands";
-import { EditorState, Prec } from "@codemirror/state";
+import { EditorState, Prec, StateEffect } from "@codemirror/state";
 import { EditorView, runScopeHandlers } from "@codemirror/view";
 import { markdownGrammar } from "../grammar";
 import { livePreview } from "../livepreview";
 import { liveReveal } from "../../../live-reveal";
-import { propertyList, setProperty } from "../properties";
+import { propertyList, removeProperties, setProperty } from "../properties";
 import { blocksMode, type BlocksOptions } from "./index";
 import "../../../../../i18n/strings";
 import { pageClassesWith, pageData, subpageLink } from "./page";
 import { commitFields, fieldsHold } from "../../../../../state/open-fields";
 import { renamedNotice } from "../page/header";
-import { parsedView } from "../test-support";
+import { parsed, parsedView } from "../test-support";
 
 // La testata della pagina in Blocchi (H12) e il suo menu «…» (H13).
 
@@ -55,6 +55,25 @@ describe("le proprietà che la testata scrive", () => {
     const change = setProperty(before, key, value);
     return change ? before.update({ changes: change }).state.doc.toString() : null;
   };
+
+  it("togliere più voci insieme toglie il frontmatter che resterebbe vuoto, e solo quello", () => {
+    const without = (doc: string, ...keys: string[]) => {
+      const before = state(doc);
+      return before.update({ changes: removeProperties(before, keys) }).state.doc.toString();
+    };
+    expect(without("---\ncover: x.png\ncover-y: 30\n---\nX", "cover", "cover-y")).toBe("X");
+    expect(without("---\ncover-y: 30\n\ncover: x.png\n---\nX", "cover", "cover-y")).toBe("X");
+    expect(without("---\ncover: x.png\ntags: a\ncover-y: 30\n---\nX", "cover", "cover-y")).toBe("---\ntags: a\n---\nX");
+    expect(without("---\ncover: x.png\n# nota\ncover-y: 30\n---\nX", "cover", "cover-y")).toBe("---\n# nota\n---\nX");
+    expect(without("---\ncover: x.png\n---\nX", "cover", "cover-y")).toBe("X");
+    expect(without("X", "cover", "cover-y")).toBe("X");
+  });
+
+  it("una copertina nuova al posto della sola posizione rimasta tiene il frontmatter", () => {
+    const before = state("---\ncover-y: 30\n---\nX");
+    const changes = [setProperty(before, "cover", "x.png")!, ...removeProperties(before, ["cover-y"], true)];
+    expect(before.update({ changes }).state.doc.toString()).toBe("---\ncover: x.png\n---\nX");
+  });
 
   it("crea il frontmatter in cima quando non c'è", () => {
     expect(apply("Testo", "icon", "🌱")).toBe("---\nicon: 🌱\n---\nTesto");
@@ -255,6 +274,13 @@ describe("la testata della pagina", () => {
     expect(document.activeElement).toBe(view.dom.querySelector(".cm-fub-page-icon"));
   });
 
+  it("«Togli» leva anche un'icona che la testata non sa mostrare", () => {
+    const view = mount("---\nicon: cartella/foto.png\ntags: a\n---\nTesto");
+    [...view.dom.querySelectorAll<HTMLButtonElement>(".cm-fub-page-tool")].find((button) => button.textContent === "Aggiungi un'icona")!.click();
+    document.querySelector<HTMLButtonElement>(".cm-fub-icon-popover .cm-fub-icon-remove")!.click();
+    expect(view.state.doc.toString()).toBe("---\ntags: a\n---\nTesto");
+  });
+
   it("una figura scelta dice che segue il tema; «Togli» toglie `icon:` dal frontmatter", () => {
     const notify = vi.fn();
     const view = mount("---\nicon: 🌱\ntags: a\n---\nTesto", { notify });
@@ -287,6 +313,20 @@ describe("la testata della pagina", () => {
     const field = title(view);
     field.value = "Diario";
     key(field, "Enter");
+    await settle();
+    expect(notify).toHaveBeenCalledWith("Rinominata in «Diario.md».", "info");
+  });
+
+  it("l'estensione scritta nel titolo non si dice doppia, e il nome di prima non è una rinomina", async () => {
+    const notify = vi.fn();
+    const view = mount("Testo", { rename: vi.fn(async () => null), renamedPage: (name) => name.replace(/\.md$/, ""), notify });
+    title(view).value = "Nota.md";
+    key(title(view), "Enter");
+    await settle();
+    expect(title(view).value).toBe("Nota");
+    expect(notify).not.toHaveBeenCalled();
+    title(view).value = "Diario.md";
+    key(title(view), "Enter");
     await settle();
     expect(notify).toHaveBeenCalledWith("Rinominata in «Diario.md».", "info");
   });
@@ -350,6 +390,16 @@ describe("la testata della pagina", () => {
     expect(view.state.doc.toString()).toBe("---\ncover: img/mare.png\n---\nTesto");
   });
 
+  it("togliere la copertina spostata non lascia due `---` vuote, e un Annulla la rimette", () => {
+    const doc = "---\ncover: img/mare.png\ncover-y: 30\n---\nTesto";
+    const view = mount(doc, { mountImage: () => () => {} });
+    [...view.dom.querySelectorAll<HTMLButtonElement>(".cm-fub-page-cover-tool")].find((button) => button.textContent === "Cambia copertina")!.click();
+    [...document.querySelectorAll<HTMLButtonElement>(".cm-fub-page-popover button")].find((button) => button.textContent === "Togli la copertina")!.click();
+    expect(view.state.doc.toString()).toBe("Testo");
+    undo(view);
+    expect(view.state.doc.toString()).toBe(doc);
+  });
+
   it("in sola lettura non offre strumenti", () => {
     const view = mount("---\nicon: 🌱\n---\nTesto", { rename: async () => null }, true);
     expect(view.dom.querySelector(".cm-fub-page-tools")).toBeNull();
@@ -389,6 +439,19 @@ describe("la testata della pagina", () => {
     expect(notify).toHaveBeenCalledWith("C'è già", "guasto");
   });
 
+  it("se la nota diventa di sola lettura mentre la sottopagina nasce, dice che manca il link", async () => {
+    const notify = vi.fn();
+    const readOnly = StateEffect.appendConfig.of(Prec.highest(EditorState.readOnly.of(true)));
+    const view: EditorView = mount("Testo", { subpage: async () => { view.dispatch({ effects: readOnly }); return null; }, notify, folderPage: () => true });
+    [...view.dom.querySelectorAll<HTMLButtonElement>(".cm-fub-page-tool")].find((button) => button.textContent === "Nuova sottopagina")!.click();
+    const field = document.querySelector<HTMLInputElement>(".cm-fub-page-popover input")!;
+    field.value = "Tappe";
+    key(field, "Enter");
+    await settle();
+    expect(view.state.doc.toString()).toBe("Testo");
+    expect(notify).toHaveBeenCalledWith(expect.stringContaining("La sottopagina «Tappe» c'è"), "guasto");
+  });
+
   it("una sottopagina che l'host rifiuta con un errore tipizzato dice che cosa e la specie, mai «[object Object]»", async () => {
     const notify = vi.fn();
     const refused = { kind: "already_exists", message: "Tappe.md esiste già nel vault" };
@@ -405,14 +468,27 @@ describe("la testata della pagina", () => {
 
 describe("dove va il link della sottopagina", () => {
   const at = (doc: string, head: number) => {
-    const state = EditorState.create({ doc, selection: { anchor: head } });
+    const state = parsed(EditorState.create({ doc, selection: { anchor: head }, extensions: [markdown({ base: markdownGrammar })] }));
     const place = subpageLink(state, "Tappe");
     return state.update({ changes: { from: place.from, insert: place.insert } }).state.doc.toString();
   };
 
   it("in una riga vuota, o in un paragrafo dopo il blocco del cursore", () => {
-    expect(at("Uno\n\nDue", 4)).toBe("Uno\n[[Tappe]]\nDue");
+    expect(at("Uno\n\nDue", 4)).toBe("Uno\n\n[[Tappe]]\n\nDue");
     expect(at("Uno\nancora\n\nDue", 1)).toBe("Uno\nancora\n\n[[Tappe]]\n\nDue");
+  });
+
+  it("mai dentro un blocco che ha righe vuote, né in mezzo a un elenco", () => {
+    expect(at("```\nuno\n\ndue\n```\n\nDopo", 8)).toBe("```\nuno\n\ndue\n```\n\n[[Tappe]]\n\nDopo");
+    expect(at("```\nuno\n\ndue\n```", 5)).toBe("```\nuno\n\ndue\n```\n\n[[Tappe]]");
+    expect(at("```\nuno\n\ndue", 5)).toBe("```\nuno\n\ndue\n```\n\n[[Tappe]]");
+    expect(at("- a\n- b\n\nDopo", 1)).toBe("- a\n- b\n\n[[Tappe]]\n\nDopo");
+    expect(at("# Uno\nTesto", 3)).toBe("# Uno\n\n[[Tappe]]\n\nTesto");
+  });
+
+  it("in una riga già staccata non aggiunge altro vuoto", () => {
+    expect(at("Uno\n\n\n\nDue", 5)).toBe("Uno\n\n[[Tappe]]\n\nDue");
+    expect(at("", 0)).toBe("[[Tappe]]");
   });
 
   it("mai dentro il frontmatter", () => {
@@ -462,5 +538,15 @@ describe("la copertina fra un disegno della testata e l'altro", () => {
     views.splice(views.indexOf(view), 1);
     await settle();
     expect(mounted[1]!.dispose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Mod-a e la testata", () => {
+  it.each([["# Nota\n\nUno\n\nDue"], ["---\nstato: aperto\n---\n# Nota\n\nUno\n\nDue"]])("%j: tutti i blocchi sono quelli del corpo, senza il titolo ripiegato", (doc) => {
+    const view = mount(doc);
+    view.dispatch({ selection: { anchor: doc.length } });
+    for (let i = 0; i < 2; i++) runScopeHandlers(view, new KeyboardEvent("keydown", { key: "a", ctrlKey: true, keyCode: 65 }), "editor");
+    const { from, to } = view.state.selection.main;
+    expect(view.state.sliceDoc(from, to)).toBe("Uno\n\nDue");
   });
 });

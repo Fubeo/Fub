@@ -2,6 +2,7 @@
 // leggere: ciò che si scrive intanto è per lui, e nel documento prenderebbe il posto del testo scelto.
 import { composingKey } from "../../../kit/ime";
 import { openLifetime } from "../../../ui/lifetime";
+import { isTab } from "../../../kit/sign-key";
 
 export interface HeldTyping {
   /** Un Esc o un clic, intanto: il modulo non si apre più. */
@@ -38,7 +39,7 @@ export function holdTyping(ime: HTMLTextAreaElement): HeldTyping {
     if (composingKey(event)) return event.stopImmediatePropagation();
     const letter = event.key.length === 1 && (event.getModifierState("AltGraph") || !(event.ctrlKey || event.metaKey || event.altKey));
     // Una lettera (o un tasto morto) arriva con `beforeinput`: qui passa, ma non è di nessun altro.
-    if (letter || event.key === "Dead" || event.key === "Unidentified") return event.stopImmediatePropagation();
+    if (letter || event.key === "Dead" || (event.key === "Unidentified" && !isTab(event))) return event.stopImmediatePropagation();
     if (event.key === "Backspace") text = [...text].slice(0, -1).join("");
     if (event.key === "Escape") cancelled = true;
     swallow(event);

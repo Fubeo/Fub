@@ -94,8 +94,18 @@ function git(args, options = {}) {
   return execFileSync("git", args, { maxBuffer: 1 << 30, stdio: ["pipe", "pipe", "pipe"], ...options });
 }
 
+/// Le cartelle temporanee, che `done` cancella all'uscita: un comando che
+/// fallisce a metà non lascia in `/tmp` l'albero intero di un motore.
+const temporary = [];
+
 function tempdir(label) {
-  return fs.mkdtempSync(path.join(os.tmpdir(), `fub-vendor-${label}-`));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), `fub-vendor-${label}-`));
+  temporary.push(dir);
+  return dir;
+}
+
+function done() {
+  for (const dir of temporary) fs.rmSync(dir, { recursive: true, force: true });
 }
 
 /// I file sotto i percorsi gestiti di `dir`, relativi e in ordine.
@@ -208,56 +218,72 @@ function applyStack(dir, patches, reverse = false) {
   fs.rmSync(path.join(dir, ".git"), { recursive: true, force: true });
 }
 
-/// Il contenuto di `rel` in `dir`, o `null` se il file non c'è.
+/// Il file `rel` di `dir`, contenuto e permesso di esecuzione, o `null` se non
+/// c'è.
 function readOr(dir, rel) {
   const full = path.join(dir, rel);
-  return fs.existsSync(full) ? fs.readFileSync(full) : null;
+  if (!fs.existsSync(full)) return null;
+  return { data: fs.readFileSync(full), exec: (fs.statSync(full).mode & 0o100) !== 0 };
 }
 
 function same(a, b) {
-  return a === null || b === null ? a === b : a.equals(b);
+  return a === null || b === null ? a === b : a.exec === b.exec && a.data.equals(b.data);
 }
 
-function writeOr(dir, rel, data) {
+function writeOr(dir, rel, file) {
   const full = path.join(dir, rel);
-  if (data === null) {
+  if (file === null) {
     fs.rmSync(full, { force: true });
     return;
   }
   fs.mkdirSync(path.dirname(full), { recursive: true });
-  fs.writeFileSync(full, data);
+  fs.writeFileSync(full, file.data);
+  fs.chmodSync(full, file.exec ? 0o755 : 0o644);
 }
 
 /// La fusione a tre vie di un file con `git merge-file`: `ours` è il file
 /// della revisione nuova, `base` quello su cui la patch era scritta, `theirs`
-/// lo stesso con la patch. Senza conflitti torna il testo fuso.
+/// lo stesso con la patch. Senza conflitti torna il file fuso. Il permesso di
+/// esecuzione è quello della patch se la patch lo cambia, se no quello nuovo.
 function merge3(ours, base, theirs) {
+  const exec = theirs.exec === base.exec ? ours.exec : theirs.exec;
+  // Cambiato da una parte sola, o uguale da tutte e due: non c'è niente da
+  // fondere, neanche in un binario, che `git merge-file` rifiuta.
+  if (theirs.data.equals(base.data) || ours.data.equals(theirs.data)) return { ok: true, file: { data: ours.data, exec } };
+  if (ours.data.equals(base.data)) return { ok: true, file: { data: theirs.data, exec } };
   const dir = tempdir("fusione");
   const names = ["nuovo", "base", "patch"];
-  [ours, base, theirs].forEach((data, i) => fs.writeFileSync(path.join(dir, names[i]), data));
+  [ours, base, theirs].forEach((file, i) => fs.writeFileSync(path.join(dir, names[i]), file.data));
   const run = spawnSync("git", ["merge-file", "-p", "-L", "upstream nuovo", "-L", "upstream di prima", "-L", "patch", ...names], {
     cwd: dir,
     maxBuffer: 1 << 30,
   });
   fs.rmSync(dir, { recursive: true, force: true });
-  return run.status === 0 ? { ok: true, text: run.stdout } : { ok: false };
+  return run.status === 0 ? { ok: true, file: { data: run.stdout, exec } } : { ok: false };
 }
 
-/// Il diff di `files` da `before` (contenuti, `null` per un file che non c'è)
-/// ai file di `dir`, nella forma delle patch di `patches/`: intestazioni
-/// `diff --git` e niente righe `index`.
+/// Il diff di `files` da `before` (i file di `readOr`) ai file di `dir`, in
+/// byte e nella forma delle patch di `patches/`: intestazioni `diff --git` e
+/// niente righe `index`, salvo nei binari, dove `git apply` le pretende.
 function diffPatch(before, dir, files) {
   const repo = tempdir("diff");
-  const run = (args) => git(["-c", "user.name=fub", "-c", "user.email=fub@invalid", "-c", "core.autocrlf=false", ...args], { cwd: repo });
+  const run = (args) => git(["-c", "user.name=fub", "-c", "user.email=fub@invalid", "-c", "core.autocrlf=false", "-c", "core.fileMode=true", ...args], { cwd: repo });
   run(["init", "-q"]);
   for (const rel of files) if (before.get(rel) !== null) writeOr(repo, rel, before.get(rel));
   run(["add", "-A"]);
   run(["commit", "-q", "--allow-empty", "-m", "prima"]);
   for (const rel of files) writeOr(repo, rel, readOr(dir, rel));
   run(["add", "-A"]);
-  const diff = run(["diff", "--cached", "--no-color", "--no-ext-diff", "--no-renames", "--src-prefix=a/", "--dst-prefix=b/"]).toString();
+  const diff = run(["diff", "--cached", "--binary", "--no-color", "--no-ext-diff", "--no-renames", "--src-prefix=a/", "--dst-prefix=b/"]).toString("latin1");
   fs.rmSync(repo, { recursive: true, force: true });
-  return diff.replace(/^index [0-9a-f]+\.\.[0-9a-f]+( \d+)?\n/gm, "");
+  return Buffer.from(diff.replace(/^index [0-9a-f]+\.\.[0-9a-f]+( \d+)?\n(?!GIT binary patch)/gm, ""), "latin1");
+}
+
+/// La spiegazione in testa a una patch, prima del primo `diff --git`.
+function introduction(patch) {
+  const text = fs.readFileSync(path.resolve(VENDOR, patch), "latin1");
+  const at = text.search(/^diff --git /m);
+  return Buffer.from(at < 0 ? "" : text.slice(0, at), "latin1");
 }
 
 /// Porta la pila da `oldUpstream` (dove le patch sono state scritte) a
@@ -310,16 +336,17 @@ function rebase(oldUpstream, newUpstream, patches) {
           conflicts.push(rel);
         } else {
           const merged = merge3(ours, base, theirs);
-          if (merged.ok) writes.set(rel, merged.text);
+          if (merged.ok) writes.set(rel, merged.file);
           else conflicts.push(rel);
         }
       }
       if (conflicts.length > 0) {
         rows.push({ patch, state: "conflitto", conflicts });
       } else {
-        for (const [rel, data] of writes) writeOr(after, rel, data);
-        const text = diffPatch(snapshot, after, files);
-        rows.push(text === "" ? { patch, state: "assorbita", dropped } : { patch, state: "tre-vie", text, dropped });
+        for (const [rel, file] of writes) writeOr(after, rel, file);
+        const diff = diffPatch(snapshot, after, files);
+        if (diff.length === 0) rows.push({ patch, state: "assorbita", dropped });
+        else rows.push({ patch, state: "tre-vie", text: Buffer.concat([introduction(patch), diff]), dropped });
       }
     }
     fs.rmSync(before, { recursive: true, force: true });
@@ -333,21 +360,13 @@ function rebase(oldUpstream, newUpstream, patches) {
 
 /// Un repository git da cui leggere `rev`: un clone locale, o un clone
 /// parziale di un URL in una cartella temporanea.
-/// I cloni temporanei, che `done` cancella all'uscita.
-const clones = [];
-
 function repository(source, rev) {
   if (fs.existsSync(source)) return source;
   const dir = tempdir("clone");
-  clones.push(dir);
   git(["clone", "--quiet", "--filter=blob:none", "--no-checkout", source, dir]);
   const has = spawnSync("git", ["cat-file", "-e", `${rev}^{commit}`], { cwd: dir });
   if (has.status !== 0) git(["fetch", "--quiet", "origin", rev], { cwd: dir });
   return dir;
-}
-
-function done() {
-  for (const dir of clones) fs.rmSync(dir, { recursive: true, force: true });
 }
 
 /// I percorsi gestiti di `rev`, estratti con `git archive` in una cartella
@@ -469,14 +488,21 @@ function checkManifests(dir) {
 /// nome suo (`wordcraft-proof = { package = "craft-proof", … }`). Soltanto
 /// `[workspace.package]` deve esserci: le righe del `Cargo.toml` di Fub
 /// arrivano quando Fub usa il motore, e fino ad allora sono zero.
+/// Anche i `Cargo.toml` degli altri motori possono prendere crate da questo
+/// (`path = "../craft-libs/crates/proof"`), con la sua versione.
 /// `[file, espressione, obbligatoria]`.
 function versionRules(id = ID) {
   const name = `[a-z0-9_-]+ = \\{(?: package = "[a-z0-9_-]+",)?`;
-  // Fra il percorso e la versione, le chiavi booleane (`default-features = false`).
-  const flags = "(?: [a-z-]+ = (?:true|false),)*";
+  // Prima e dopo la versione, le altre chiavi (`default-features = false`,
+  // `features = ["png"]`).
+  const key = `[a-z-]+ = (?:true|false|\\[[^\\]\\n]*\\])`;
+  const from = (crates) => new RegExp(`^(${name} path = "${crates}\\/[a-z0-9-]+",(?: ${key},)* version = ")([^"]+)("(?:, ${key})* \\})$`, "gm");
   return [
-    ["Cargo.toml", new RegExp(`^(${name} path = "vendor\\/${id}\\/crates\\/[a-z0-9-]+",${flags} version = ")([^"]+)(" \\})$`, "gm"), false],
-    [`vendor/${id}/Cargo.toml`, new RegExp(`^(${name} path = "crates\\/[a-z0-9-]+",${flags} version = ")([^"]+)(" \\})$`, "gm"), false],
+    ["Cargo.toml", from(`vendor\\/${id}\\/crates`), false],
+    [`vendor/${id}/Cargo.toml`, from("crates"), false],
+    ...Object.keys(MOTORI)
+      .filter((other) => other !== id)
+      .map((other) => [`vendor/${other}/Cargo.toml`, from(`\\.\\.\\/${id}\\/crates`), false]),
     // Una copia di soli dati (craft-i18n) non ha crate né Cargo.toml.
     [`vendor/${id}/Cargo.toml`, /^(\[workspace\.package\][^[]*?\nversion = ")([^"]+)(")$/gm, !MOTORI[id] || MOTORI[id].gestiti.some((g) => g.startsWith("crates/"))],
   ];
@@ -648,7 +674,7 @@ function update(rev, source, tag) {
     tag: tag ?? "",
     date,
     version,
-    patch: patchFiles().map((p) => ({ path: p, sha256: sha256(Buffer.from(patchText(p))) })),
+    patch: patchFiles().map((p) => ({ path: p, sha256: sha256(patchText(p)) })),
     file: [...new Set([...upstream.keys(), ...patched.keys()])].sort().map((rel) => {
       const up = upstream.get(rel) ?? ABSENT;
       const out = patched.get(rel) ?? ABSENT;
@@ -701,19 +727,24 @@ function dependencyChanges(beforeDir, afterDir) {
     const crate = rel.split("/")[1];
     for (const dep of after) if (!old.has(dep)) changes.push(`${ID}-${crate}: + ${dep}`);
     for (const dep of old) if (!after.has(dep)) changes.push(`${ID}-${crate}: - ${dep}`);
+    before.delete(rel);
   }
+  // I crate che la revisione nuova non ha più portano via le loro.
+  for (const [rel, old] of before) for (const dep of old) changes.push(`${ID}-${rel.split("/")[1]}: - ${dep}`);
   return changes;
 }
 
-/// I file che una patch tocca, dalle sue intestazioni `diff --git`.
+/// I file che una patch tocca. Li dice `git apply`, che legge anche i nomi con
+/// uno spazio, un accento o fra virgolette; di un file rinominato nomina solo
+/// l'arrivo, e la partenza è l'arrivo della patch al contrario.
 function touchedBy(patch) {
-  const text = fs.readFileSync(path.resolve(VENDOR, patch), "utf8");
-  const out = new Set();
-  for (const m of text.matchAll(/^diff --git a\/(\S+) b\/(\S+)$/gm)) {
-    out.add(m[1]);
-    out.add(m[2]);
-  }
-  return [...out].sort();
+  const file = path.resolve(VENDOR, patch);
+  // Dalla radice di un repository: in una sua sottocartella `git apply` salta
+  // i percorsi che non le stanno sotto.
+  const listed = (extra) =>
+    git(["apply", "--numstat", "-z", ...extra, file], { cwd: ROOT }).toString().split("\0").filter(Boolean)
+      .map((line) => line.split("\t").slice(2).join("\t"));
+  return [...new Set([...listed([]), ...listed(["-R"])])].sort();
 }
 
 /// `git apply --check` di `patch` in `dir`, al contrario con `reverse`.
@@ -779,10 +810,10 @@ function report(rev, source) {
   if (was.rust !== now.rust) console.log(`rust-version dell'upstream: ${was.rust} → ${now.rust}.`);
   if (newer(now.rust, fub)) console.log(`l'upstream chiede Rust ${now.rust}, Fub è su ${fub}: si alza Fub, non si aggiunge una patch di compatibilità.`);
 
-  // Ciò che Fub non copia ma rispecchia a mano (la barra dei fogli in TS, per
+  // Ciò che Fub rispecchia a mano, che lo copi o no (la barra dei fogli in TS, per
   // esempio): un cambiamento è un avviso, non un blocco.
   const observed = observedChanges(repo, lock.rev, rev);
-  if (observed.length > 0) console.log("osservati, cambiati nell'upstream (da rileggere, la copia non li contiene):");
+  if (observed.length > 0) console.log("osservati, cambiati nell'upstream (Fub li rispecchia a mano, da rileggere):");
   for (const line of observed) console.log(`  ${line}`);
 
   for (const d of [previous.dir, next.dir, moved.dir]) fs.rmSync(d, { recursive: true, force: true });
@@ -887,14 +918,15 @@ function verifyUpstream(source) {
 
 /// Le tre vie su un upstream finto di due revisioni: una patch per stato.
 function selfTest() {
-  const problems = [...provenance(), ...versionCases(), ...dependencyCases()];
+  const problems = [...provenance(), ...versionCases(), ...dependencyCases(), ...optionCases()];
   MANAGED = ["src"];
   const lines = (n, edits = {}) => Array.from({ length: n }, (_, i) => edits[i + 1] ?? `riga ${i + 1}`).join("\n") + "\n";
   const tree = (files) => {
     const dir = tempdir("finto");
-    for (const [rel, text] of Object.entries(files)) writeOr(dir, `src/${rel}`, text === null ? null : Buffer.from(text));
+    for (const [rel, text] of Object.entries(files)) writeOr(dir, `src/${rel}`, text === null ? null : plain(text));
     return dir;
   };
+  const plain = (text) => ({ data: Buffer.from(text), exec: false });
   const base = { "a.txt": lines(12), "b.txt": lines(12), "c.txt": lines(12), "d.txt": lines(12), "e.txt": lines(12), "f.txt": lines(12) };
   const v1 = tree(base);
   const v2 = tree({
@@ -931,7 +963,7 @@ function selfTest() {
   expect(2, "conflitto", (r) => r.conflicts.join() === "src/c.txt");
   expect(3, "assorbita");
   expect(4, "tre-vie", (r) => r.dropped.join() === "src/e.txt");
-  const read = (rel) => readOr(dir, `src/${rel}`)?.toString();
+  const read = (rel) => readOr(dir, `src/${rel}`)?.data.toString();
   if (read("b.txt") !== lines(12, { 2: "due", 4: "vicina" })) problems.push("b.txt: la fusione non tiene le due modifiche");
   if (read("c.txt") !== lines(12, { 5: "dell'upstream" })) problems.push("c.txt: un conflitto ha toccato il file");
   if (read("e.txt") !== undefined) problems.push("e.txt: il file tolto dall'upstream è tornato");
@@ -941,12 +973,107 @@ function selfTest() {
   fs.writeFileSync(path.join(patches, "riscritta"), rows[1].text ?? "");
   if (!applies(fresh, path.join(patches, "riscritta")).ok) problems.push("2-tre-vie: la patch riscritta non si applica sui file nuovi");
   for (const d of [v1, v2, patches, dir, fresh]) fs.rmSync(d, { recursive: true, force: true });
-  problems.push(...removedPathCase());
+  problems.push(...unusualFilesCase(), ...sameChangeCase(), ...removedCrateCase(), ...removedPathCase());
   for (const [rel, wanted] of [["crates/doc/a.rs", true], ["crates/doc", true], ["crates/docx/a.rs", false], ["crates/proof/a.rs", false]]) {
     if (underManaged(rel, ["crates/doc"]) !== wanted) problems.push(`percorso tolto da gestiti: ${rel} ${wanted ? "è" : "non è"} gestito`);
   }
   if (problems.length > 0) fail(`autoprova di vendor.mjs fallita:\n- ${problems.join("\n- ")}`);
-  console.log("autoprova di vendor.mjs riuscita: mirror, versioni, dipendenze, applica, tre vie, conflitto, assorbita, file tolto, percorso gestito tolto.");
+  console.log("autoprova di vendor.mjs riuscita: mirror, versioni, dipendenze, applica, tre vie, conflitto, assorbita, file tolto, file insoliti, crate e percorso gestito tolti, opzioni.");
+}
+
+/// Una patch rifatta a tre vie tiene la spiegazione in testa, un nome con uno
+/// spazio, un binario e il permesso di esecuzione, e si applica sui file nuovi.
+function unusualFilesCase() {
+  const problems = [];
+  const lines = (edits) => Array.from({ length: 12 }, (_, i) => edits[i + 1] ?? `riga ${i + 1}`).join("\n") + "\n";
+  const tree = (files) => {
+    const dir = tempdir("finto");
+    for (const [rel, [data, exec = false]] of Object.entries(files)) writeOr(dir, `src/${rel}`, { data: Buffer.from(data), exec });
+    return dir;
+  };
+  const files = ["con spazio.txt", "dati.bin", "prova.sh"];
+  const v1 = tree({ "con spazio.txt": [lines({})], "dati.bin": [[0, 1, 2]], "prova.sh": [lines({})] });
+  const patched = tree({ "con spazio.txt": [lines({ 2: "due" })], "dati.bin": [[0, 9, 255]], "prova.sh": [lines({}), true] });
+  const v2 = tree({ "con spazio.txt": [lines({ 4: "vicina" })], "dati.bin": [[0, 1, 2]], "prova.sh": [lines({ 4: "vicina" })] });
+  const patches = tempdir("patch");
+  const patch = path.join(patches, "1-insolita");
+  const paths = files.map((rel) => `src/${rel}`);
+  const intro = "Fub: perché c'è.\nSeconda riga.\n";
+  fs.writeFileSync(patch, Buffer.concat([Buffer.from(intro), diffPatch(new Map(paths.map((rel) => [rel, readOr(v1, rel)])), patched, paths)]));
+
+  if (touchedBy(patch).join() !== paths.join()) problems.push(`file insoliti: la patch tocca ${touchedBy(patch).join(", ")}`);
+  const { dir, rows } = rebase(v1, v2, [patch]);
+  if (rows[0].state !== "tre-vie") return [...problems, `file insoliti: ${describe(rows[0]).trim()}`];
+  if (!rows[0].text.toString().startsWith(`${intro}diff --git `)) problems.push("file insoliti: la patch riscritta perde la spiegazione in testa");
+  // Il risultato, e quello della patch riscritta sui file nuovi.
+  fs.writeFileSync(path.join(patches, "riscritta"), rows[0].text);
+  git(["init", "-q"], { cwd: v2 });
+  git(["apply", "--whitespace=nowarn", path.join(patches, "riscritta")], { cwd: v2 });
+  for (const [label, where] of [["fusione", dir], ["patch riscritta", v2]]) {
+    const [text, binary, script] = paths.map((rel) => readOr(where, rel));
+    if (text.data.toString() !== lines({ 2: "due", 4: "vicina" })) problems.push(`file insoliti, ${label}: il nome con lo spazio non ha le due modifiche`);
+    if (!binary.data.equals(Buffer.from([0, 9, 255]))) problems.push(`file insoliti, ${label}: il binario non è quello della patch`);
+    if (!script.exec || script.data.toString() !== lines({ 4: "vicina" })) problems.push(`file insoliti, ${label}: lo script perde il permesso o la modifica dell'upstream`);
+  }
+  return problems;
+}
+
+/// Un file rinominato si conta anche alla partenza, col suo nome vero se git lo
+/// scrive fra virgolette; la stessa modifica nella patch e nell'upstream si
+/// tiene, anche in un binario; un comando col nome di una proprietà di
+/// `Object` non è un comando.
+function sameChangeCase() {
+  const problems = [];
+  const patches = tempdir("patch");
+  const patch = path.join(patches, "1-rinomina");
+  fs.writeFileSync(patch, 'diff --git "a/src/citt\\303\\240.txt" b/src/paese.txt\nsimilarity index 100%\nrename from "src/citt\\303\\240.txt"\nrename to src/paese.txt\n');
+  const touched = touchedBy(patch).join(", ");
+  if (touched !== "src/città.txt, src/paese.txt") problems.push(`file rinominato: la patch tocca ${touched}`);
+  fs.rmSync(patches, { recursive: true, force: true });
+  const file = (...bytes) => ({ data: Buffer.from(bytes), exec: false });
+  const fused = merge3(file(0, 9, 255), file(0, 1, 2), file(0, 9, 255));
+  if (!fused.ok || !fused.file.data.equals(Buffer.from([0, 9, 255]))) problems.push("stessa modifica a un binario: non si fonde");
+  const run = spawnSync(process.execPath, [fileURLToPath(import.meta.url), Object.keys(MOTORI)[0], "constructor"]);
+  if (run.status !== 1 || !run.stderr.toString().startsWith("uso: ")) problems.push("comando «constructor»: accettato");
+  return problems;
+}
+
+/// Le dipendenze di un crate che l'upstream ha tolto del tutto si dicono.
+function removedCrateCase() {
+  const managed = MANAGED;
+  MANAGED = ["crates"];
+  const manifest = (dep) => ({ data: Buffer.from(`[dependencies]\n${dep} = "1"\n`), exec: false });
+  const before = tempdir("finto");
+  writeOr(before, "crates/resta/Cargo.toml", manifest("a"));
+  writeOr(before, "crates/via/Cargo.toml", manifest("b"));
+  const after = tempdir("finto");
+  writeOr(after, "crates/resta/Cargo.toml", manifest("a"));
+  const changes = dependencyChanges(before, after);
+  MANAGED = managed;
+  return changes.length === 1 && changes[0].endsWith("-via: - dependencies: b") ? [] : [`crate tolto: dipendenze ${changes.join(", ") || "nessuna"}`];
+}
+
+/// Un'opzione che il comando non ha, o senza valore, ferma il comando.
+function optionCases() {
+  const problems = [];
+  const cases = [
+    [["--rev", "abc", "--source", "/x"], true],
+    [["--rev", "abc", "--soruce", "/x"], false],
+    [["--rev", "abc", "/x"], false],
+    [["--rev", "--source", "/x"], false],
+    [["--rev"], false],
+  ];
+  for (const [args, good] of cases) {
+    let ok = true;
+    try {
+      options(args, OPZIONI.report);
+    } catch (error) {
+      if (!(error instanceof Failure)) throw error;
+      ok = false;
+    }
+    if (ok !== good) problems.push(`opzioni «${args.join(" ")}»: ${ok ? "accettate" : "rifiutate"}`);
+  }
+  return problems;
 }
 
 /// Un percorso gestito che l'upstream ha tolto (WordCraft ha spostato
@@ -955,8 +1082,8 @@ function selfTest() {
 function removedPathCase() {
   const problems = [];
   const repo = tempdir("tolto");
-  writeOr(repo, "src/a.txt", Buffer.from("a\n"));
-  writeOr(repo, "Cargo.toml", Buffer.from('[workspace]\n\n[workspace.package]\nversion = "1.0.0"\n'));
+  writeOr(repo, "src/a.txt", { data: Buffer.from("a\n"), exec: false });
+  writeOr(repo, "Cargo.toml", { data: Buffer.from('[workspace]\n\n[workspace.package]\nversion = "1.0.0"\n'), exec: false });
   const quiet = { cwd: repo };
   git(["init", "-q"], quiet);
   git(["add", "."], quiet);
@@ -967,7 +1094,7 @@ function removedPathCase() {
   try {
     const { dir, missing } = extract(repo, rev);
     if (missing.join() !== "tolto") problems.push(`percorso tolto: missing è «${missing.join()}», atteso «tolto»`);
-    if (readOr(dir, "src/a.txt")?.toString() !== "a\n") problems.push("percorso tolto: gli altri percorsi gestiti non sono stati estratti");
+    if (readOr(dir, "src/a.txt")?.data.toString() !== "a\n") problems.push("percorso tolto: gli altri percorsi gestiti non sono stati estratti");
     fs.rmSync(dir, { recursive: true, force: true });
   } catch (error) {
     problems.push(`percorso tolto: extract si ferma (${error.message.split("\n")[0]})`);
@@ -1028,6 +1155,12 @@ function versionCases() {
   const renamed = (v) => `wordcraft-proof = { package = "craft-proof", path = "vendor/craft-libs/crates/proof", version = "${v}" }\n`;
   expect("crate con un altro nome", versionProblems("craft-libs", files(renamed("0.1.0"), pkg("0.1.0") + other("0.1.0")), "0.1.0"), 0);
   expect("crate con un altro nome, versione vecchia", versionProblems("craft-libs", files(renamed("0.0.9"), pkg("0.1.0") + other("0.0.9")), "0.1.0"), 2);
+  // 5. Le chiavi dopo la versione, e il Cargo.toml di un altro motore.
+  const after = (v) => `motore-layout = { path = "crates/layout", version = "${v}", default-features = false, features = ["png", "bmp"] }\n`;
+  expect("chiavi dopo la versione, versione vecchia", versionProblems("motore", files("", pkg("2.0.0") + after("1.0.0")), "2.0.0"), 1);
+  const crossed = (v) => (rel) => (rel === "vendor/wordcraft/Cargo.toml" ? `craft-tiff = { path = "../craft-libs/crates/tiff", version = "${v}" }\n` : rel === "vendor/craft-libs/Cargo.toml" ? pkg("0.1.0") : "");
+  expect("crate preso da un altro motore", versionProblems("craft-libs", crossed("0.1.0"), "0.1.0"), 0);
+  expect("crate preso da un altro motore, versione vecchia", versionProblems("craft-libs", crossed("0.0.9"), "0.1.0"), 1);
   return problems;
 }
 
@@ -1053,15 +1186,31 @@ function provenance() {
   return problems;
 }
 
-function option(args, name) {
-  const at = args.indexOf(name);
-  if (at < 0) return undefined;
-  if (!args[at + 1]) fail(`${name} vuole un valore`);
-  return args[at + 1];
+/// Le opzioni di un comando, `--nome valore`. Una che il comando non ha ferma
+/// tutto: un `--source` scritto male scaricherebbe dalla rete in silenzio.
+function options(args, allowed) {
+  const out = {};
+  for (let i = 0; i < args.length; i += 2) {
+    const name = args[i];
+    if (!allowed.includes(name)) fail(`opzione sconosciuta: ${name}\n${USO}`);
+    if (name in out) fail(`${name} è scritta due volte`);
+    if (!args[i + 1] || args[i + 1].startsWith("--")) fail(`${name} vuole un valore`);
+    out[name] = args[i + 1];
+  }
+  return out;
 }
 
 const USO =
   "uso: vendor.mjs <motore> update --rev <sha> [--tag <tag>] [--source <percorso o URL>] | [<motore>] check | <motore> verify-upstream [--source <percorso o URL>] | <motore> report --rev <sha> [--source <percorso o URL>] | <motore> gate | self-test";
+
+/// I comandi su un motore, con le opzioni di ciascuno.
+const OPZIONI = {
+  check: [],
+  update: ["--rev", "--source", "--tag"],
+  "verify-upstream": ["--source"],
+  report: ["--rev", "--source"],
+  gate: [],
+};
 
 try {
   const argv = process.argv.slice(2);
@@ -1082,20 +1231,17 @@ try {
   const [id, command, ...args] = argv;
   if (!id) fail(USO);
   scegli(id);
+  const given = options(args, Object.hasOwn(OPZIONI, command) ? OPZIONI[command] : fail(USO));
   if (command === "check") {
     fs.rmSync(check().upstream, { recursive: true, force: true });
   } else if (command === "update") {
-    const rev = option(args, "--rev") ?? fail("update vuole --rev <sha>");
-    update(rev, option(args, "--source"), option(args, "--tag"));
+    update(given["--rev"] ?? fail("update vuole --rev <sha>"), given["--source"], given["--tag"]);
   } else if (command === "verify-upstream") {
-    verifyUpstream(option(args, "--source"));
+    verifyUpstream(given["--source"]);
   } else if (command === "report") {
-    const rev = option(args, "--rev") ?? fail("report vuole --rev <sha>");
-    if (!report(rev, option(args, "--source"))) process.exitCode = 1;
+    if (!report(given["--rev"] ?? fail("report vuole --rev <sha>"), given["--source"])) process.exitCode = 1;
   } else if (command === "gate") {
     if (!gate()) process.exitCode = 1;
-  } else {
-    fail(USO);
   }
 } catch (error) {
   done();

@@ -20,6 +20,9 @@ pub(super) struct Reader<'a> {
     /// Le parti in corso di visita, contro i cicli.
     visiting: HashSet<String>,
     pub(super) colors: Colors,
+    /// I formati differenziali della cartella, che le tabelle nominano per
+    /// numero.
+    dxfs: Vec<String>,
 }
 
 impl<'a> Reader<'a> {
@@ -74,7 +77,7 @@ impl<'a> Reader<'a> {
         node: &Node,
         rels: &[Rel],
         used: &mut HashSet<String>,
-        _kind: &str,
+        kind: &str,
     ) -> Result<String, InventoryError> {
         // Le destinazioni prima, perché la forma canonica non può fallire.
         let mut targets: HashMap<String, String> = HashMap::new();
@@ -91,9 +94,20 @@ impl<'a> Reader<'a> {
             used.insert(id.clone());
             targets.insert(id, target);
         }
+        let dxfs = &self.dxfs;
         Ok(canonical(node, &mut |_, name, value| {
-            name.starts_with("r:")
-                .then(|| targets.get(value).cloned().unwrap_or_default())
+            if name.starts_with("r:") {
+                return Some(targets.get(value).cloned().unwrap_or_default());
+            }
+            // Un codec rinumera i formati: di una tabella conta quale formato
+            // nomina, non il numero.
+            (kind == "table" && (name == "dxfId" || name.ends_with("DxfId"))).then(|| {
+                value
+                    .parse::<usize>()
+                    .ok()
+                    .and_then(|index| dxfs.get(index).cloned())
+                    .unwrap_or_default()
+            })
         }))
     }
 }
@@ -110,9 +124,9 @@ fn collect_rel_ids(node: &Node, out: &mut Vec<String>) {
 }
 
 fn looks_like_xml(bytes: &[u8]) -> bool {
+    // Tolto il segno d'ordine UTF-8, posizione e taglio lavorano sugli stessi byte.
+    let bytes = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
     let start = bytes
-        .strip_prefix(&[0xEF, 0xBB, 0xBF])
-        .unwrap_or(bytes)
         .iter()
         .position(|b| !b.is_ascii_whitespace())
         .map(|at| &bytes[at..]);
@@ -142,6 +156,7 @@ pub(crate) fn inventory(bytes: &[u8]) -> Result<Inventory, InventoryError> {
         },
         visiting: HashSet::new(),
         colors: Colors::default(),
+        dxfs: Vec::new(),
     };
     let mut out = Inventory::default();
     let workbook = reader.package.workbook_part()?;
@@ -188,6 +203,10 @@ pub(crate) fn inventory(bytes: &[u8]) -> Result<Inventory, InventoryError> {
         reader.colors.fix(styles, false);
     }
     let styles = styles.as_ref().map(read_styles).unwrap_or_default();
+    reader.dxfs.clone_from(&styles.dxfs);
+    for style in &styles.tables {
+        out.add(Owner::Workbook, "tableStyle", None, style.clone());
+    }
     let mut strings: Vec<String> = Vec::new();
     if let Some(part) = find("sharedStrings") {
         if let Some(bytes) = reader.read(&part)? {
@@ -280,6 +299,13 @@ pub(crate) fn inventory(bytes: &[u8]) -> Result<Inventory, InventoryError> {
             }
             "definedNames" => {
                 for name in kid.children("definedName") {
+                    // Il rettangolo dell'ultimo filtro: Excel lo riscrive da sé
+                    // dal filtro del foglio, contato lì, e lo lascia indietro
+                    // quando il filtro si toglie.
+                    let last_filter = name.attr("name") == Some("_xlnm._FilterDatabase");
+                    if last_filter || spent_print_name(name) {
+                        continue;
+                    }
                     let mut name = name.clone();
                     for (key, value) in &mut name.attrs {
                         if key == "localSheetId" {
@@ -346,6 +372,9 @@ pub(crate) fn inventory(bytes: &[u8]) -> Result<Inventory, InventoryError> {
             "fileVersion" => {
                 // Chi ha salvato, non che cosa.
             }
+            "{http://schemas.microsoft.com/office/spreadsheetml/2014/revision}revisionPtr" => {
+                // L'ultima revisione salvata nel cloud, non che cosa.
+            }
             "mc:AlternateContent" if only_save_path(kid) => {
                 // Dove il file è stato salvato l'ultima volta, non che cosa.
             }
@@ -365,6 +394,19 @@ pub(crate) fn inventory(bytes: &[u8]) -> Result<Inventory, InventoryError> {
         out.add(Owner::Workbook, &format!("rel:{}", rel.kind), None, value);
     }
     Ok(out)
+}
+
+/// Un'area di stampa o dei titoli da ripetere di cui è rimasto solo `#REF!`,
+/// perché le celle sono state eliminate: Excel la ignora, e non c'è niente da
+/// perdere.
+fn spent_print_name(name: &Node) -> bool {
+    matches!(
+        name.attr("name"),
+        Some("_xlnm.Print_Area" | "_xlnm.Print_Titles")
+    ) && name
+        .text
+        .split(',')
+        .all(|part| part.trim().ends_with("#REF!"))
 }
 
 /// Il blocco di compatibilità che porta soltanto `x15ac:absPath`, la cartella
@@ -421,4 +463,20 @@ pub(super) fn rich_text(node: &Node) -> String {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn un_xml_con_il_segno_d_ordine_resta_xml() {
+        assert!(looks_like_xml(b"<a/>"));
+        assert!(looks_like_xml(b"\xEF\xBB\xBF<a/>"));
+        assert!(looks_like_xml(b"\xEF\xBB\xBF\n<a/>"));
+        assert!(!looks_like_xml(b"\x89PNG\r\n\x1A\n"));
+        assert!(!looks_like_xml(b"   \t\r\n"));
+        assert!(!looks_like_xml(b""));
+        assert!(!looks_like_xml(b"\xEF\xBB\xBF"));
+    }
 }

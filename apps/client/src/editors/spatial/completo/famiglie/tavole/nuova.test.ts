@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { openLifetime, type Lifetime } from "../../../../../ui/lifetime";
 import type { TavoleDocumento } from "../../sezioni";
-import { chiediNuovaTavola, nuovaTavolaDiSerie, valoriNuovaTavola } from "./nuova";
+import { chiediNuovaTavola, nuovaTavolaDiSerie, postoDellaNuova, valoriNuovaTavola } from "./nuova";
 import { sezioneTavole } from "./sezione";
 import { TESTI } from "./testi";
 
@@ -36,9 +36,12 @@ describe("ui.newArtboard: i campi di serie", () => {
     expect(nuovaTavolaDiSerie(tavole(["Tavola 1", "Tavola 2", "Tavola 4"]))).toEqual({ name: "Tavola 5", x: 960, y: 10, width: 300, height: 200 });
   });
 
-  it("senza tavole: 612 × 792 nell'origine", () => {
-    expect(nuovaTavolaDiSerie(tavole([]))).toEqual({ name: "Tavola 1", x: 0, y: 0, width: 612, height: 792 });
-    expect(nuovaTavolaDiSerie(undefined)).toEqual({ name: "Tavola 1", x: 0, y: 0, width: 612, height: 792 });
+  it("senza tavole la prima è la pagina: la nuova è la seconda, alla sua destra", () => {
+    const conPagina: TavoleDocumento = { ...tavole([]), pagina: [10, 5, 400, 300] };
+    expect(nuovaTavolaDiSerie(conPagina)).toEqual({ name: "Tavola 2", x: 430, y: 5, width: 400, height: 300 });
+    expect(postoDellaNuova(conPagina)).toBe(1);
+    expect(postoDellaNuova(tavole(["Tavola 1", "Retro"]))).toBe(2);
+    expect(nuovaTavolaDiSerie(undefined)).toEqual({ name: "Tavola 2", x: 632, y: 0, width: 612, height: 792 });
   });
 
   it("il nome va al motore solo se non è quello di serie", () => {
@@ -61,6 +64,43 @@ describe("ui.newArtboard: il dialogo", () => {
     const annullata = chiediNuovaTavola(serie, parola);
     pulsanteDelDialogo("cancel").click();
     expect(await annullata).toBeNull();
+  });
+
+  it("con una misura che non si legge OK non chiude, e porta al campo", async () => {
+    const serie = { name: "Tavola 2", x: 320, y: 0, width: 300, height: 200 };
+    const scelta = chiediNuovaTavola(serie, parola);
+    const larghezza = document.querySelector<HTMLInputElement>('[data-field="tavole.larghezza"] input')!;
+    const scrivi = (testo: string) => {
+      larghezza.focus();
+      larghezza.value = testo;
+      larghezza.dispatchEvent(new Event("input", { bubbles: true }));
+      larghezza.blur();
+    };
+    scrivi("abc");
+    pulsanteDelDialogo("apply").click();
+    expect(document.querySelector(".draw-artboards-new-dialog")).not.toBeNull();
+    expect(document.activeElement).toBe(larghezza);
+
+    scrivi("450");
+    pulsanteDelDialogo("apply").click();
+    expect(await scelta).toEqual({ ...serie, width: 450 });
+  });
+
+  it("OK legge anche il numero che si sta scrivendo, col fuoco ancora nel campo", async () => {
+    const serie = { name: "Tavola 2", x: 320, y: 0, width: 300, height: 200 };
+    const scelta = chiediNuovaTavola(serie, parola);
+    const larghezza = document.querySelector<HTMLInputElement>('[data-field="tavole.larghezza"] input')!;
+    const scrivi = (testo: string) => {
+      larghezza.focus();
+      larghezza.value = testo;
+      larghezza.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    scrivi("abc");
+    pulsanteDelDialogo("apply").click();
+    expect(document.querySelector(".draw-artboards-new-dialog")).not.toBeNull();
+    scrivi("450");
+    pulsanteDelDialogo("apply").click();
+    expect(await scelta).toEqual({ ...serie, width: 450 });
   });
 });
 

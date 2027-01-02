@@ -65,4 +65,56 @@ describe("la barretta del Semplice nell'editor (Piano 8 T13)", () => {
     expect(bar.style.top).toMatch(/px$/);
     expect(bar.style.transform).not.toMatch(/translate\(\d/);
   });
+
+  it("«Scrivi» apre le parole del testo scelto, senza cambiare strumento", () => {
+    const words = SOURCE.replace("</g></svg>", `<text id="t1" x="20" y="180" font-size="16"><tspan x="20" dy="0">ciao</tspan></text></g></svg>`);
+    const editor = createDrawEditor(host, SceneEngine.open(words), owner, { workspace: "simple" });
+    editor.setTool("select");
+    editor.select(["t1"]);
+    host.querySelector<HTMLElement>('[data-barretta="text"]')!.click();
+    expect((document.activeElement as HTMLTextAreaElement).value).toBe("ciao");
+    expect(editor.selection).toEqual(["t1"]);
+    expect(editor.tool).toBe("select");
+  });
+
+  it("un oggetto bloccato non si sceglie: «Blocca» toglie la scelta, e con lei la barretta", () => {
+    const editor = createDrawEditor(host, SceneEngine.open(SOURCE), owner, { workspace: "simple" });
+    editor.setTool("select");
+    editor.select(["r1"]);
+    host.querySelector<HTMLElement>('[data-barretta="lock"]')!.click();
+    expect(editor.engine.text).toContain('fub:locked="true"');
+    editor.select(["r1"]);
+    expect(editor.selection).toEqual([]);
+    expect(host.querySelector<HTMLElement>(".draw-barretta")!.hidden).toBe(true);
+  });
+
+  it("ciò che si blocca o si nasconde nel Semplice si riprende lì, con lo stesso tasto", () => {
+    const editor = createDrawEditor(host, SceneEngine.open(SOURCE), owner, { workspace: "simple" });
+    editor.setTool("select");
+    editor.select(["r1"]);
+    host.querySelector<HTMLElement>('[data-barretta="lock"]')!.click();
+    const sheet = host.querySelector<HTMLElement>(".draw-surface")!;
+    const press = (key: string): void => {
+      sheet.focus();
+      sheet.dispatchEvent(new KeyboardEvent("keydown", { key, ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true }));
+    };
+    press("L");
+    expect(editor.engine.text).not.toContain("fub:locked");
+    expect(editor.selection).toEqual(["r1"]);
+    press("H");
+    expect(editor.selection).toEqual([]);
+    expect(editor.engine.text).not.toBe(SOURCE);
+    press("H");
+    expect(editor.selection).toEqual(["r1"]);
+  });
+
+  it("«Altro» nel Semplice non offre d'isolare, che lì non si fa", () => {
+    const editor = createDrawEditor(host, SceneEngine.open(SOURCE), owner, { workspace: "simple" });
+    editor.setTool("select");
+    editor.select(["r1"]);
+    host.querySelector<HTMLElement>('[data-barretta="more"]')!.click();
+    const words = [...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent ?? "");
+    expect(words.some((word) => word.includes("Blocca"))).toBe(true);
+    expect(words.some((word) => word.includes("Isola"))).toBe(false);
+  });
 });

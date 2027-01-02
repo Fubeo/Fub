@@ -10,8 +10,10 @@
 //! Il comando rifiuta invece di indovinare:
 //! - un titolo con formattazione (`## **Forte**`): il testo letto dal modello
 //!   non è quello scritto, e riscriverlo perderebbe i segni;
-//! - un nome che un titolo precedente già porta, perché i link andrebbero a
-//!   quello;
+//! - un nome che un altro titolo già porta, anche come id esplicito, perché i
+//!   link andrebbero al titolo sbagliato;
+//! - un nome che, scritto, si legge in un altro modo (`Fine <b>`): lo si vede
+//!   solo rileggendo la nota, che torna com'era;
 //! - una rinomina che cambierebbe lo slug di un omonimo (`titolo-1`), perché
 //!   i link a quell'omonimo cambierebbero bersaglio senza essere riscritti.
 //!
@@ -21,6 +23,13 @@
 //! destinazione in percent-encoding. Un link che non si ritrova byte per byte
 //! nel sorgente (una destinazione con escape, un link per riferimento) resta
 //! com'era.
+//!
+//! Un link in una proprietà (`progetto: "[[Nota#Titolo]]"`) segue il titolo
+//! come uno nel testo: nel modello non ha uno span, e lo ritrova
+//! [`crate::frontmatter_links`].
+//!
+//! In una lavagna i link stanno dentro il JSON, e la scheda di un file nomina
+//! il titolo nel suo `subpath`: li riscrive [`super::rename_canvas`].
 //!
 //! Come `tag.rename`, le revisioni si fissano prima di scrivere, l'anteprima
 //! mostra il piano e un documento cambiato nel frattempo fallisce il suo CAS.
@@ -35,9 +44,17 @@ use fub_abi::model::{
     canonical_anchor, heading_matches, parse_wikilink_inner, DocId, Heading, HeadingSlugs, Link,
     LinkTarget, Span,
 };
+use fub_abi::query::{PropertyLinkPredicate, QueryExpr};
 use fub_abi::rules::path::{percent_decode, split_fragment};
 use fub_abi::text::{Arg, Text};
-use fub_abi::traits::{CommandProvider, HostApi, IndexQuery, IndexResult};
+use fub_abi::traits::{
+    CommandProvider, Excerpts, HostApi, IndexQuery, IndexResult, PropertySelect,
+};
+
+#[cfg(feature = "lavagna")]
+use super::rename_canvas;
+use crate::carried::boards;
+use crate::frontmatter_links::lone_links;
 
 /// Rinomina un titolo di una nota e aggiorna i link che lo nominano.
 pub const HEADING_RENAME: &str = "heading.rename";
@@ -206,7 +223,18 @@ fn link_edits(
             continue;
         };
         let inner = &raw[open + 2..close];
-        let link_part = inner.split('|').next().unwrap_or(inner);
+        // In una tabella il `|` del link è scritto `\|`: quel `\` non è del titolo.
+        let (link_part, escaped_pipe) = match inner.split_once('|') {
+            Some((before, _)) => {
+                let slashes = before.bytes().rev().take_while(|&b| b == b'\\').count();
+                if slashes.is_multiple_of(2) {
+                    (before, false)
+                } else {
+                    (&before[..before.len() - 1], true)
+                }
+            }
+            None => (inner, false),
+        };
         let Some(hash) = link_part.find('#') else {
             continue;
         };
@@ -215,6 +243,9 @@ fn link_edits(
         let at = link.span.start + open + 2 + hash + 1 + lead;
         let span = Span::new(at, at + field.trim().len());
         let mut next = inner.to_string();
+        if escaped_pipe {
+            next.remove(link_part.len());
+        }
         let local = span.start - (link.span.start + open + 2);
         next.replace_range(local..local + field.trim().len(), &renamed.text);
         let keeps = matches!(
@@ -222,11 +253,119 @@ fn link_edits(
             LinkTarget::Wiki { page: ref p, heading: Some(ref h), block: None }
                 if p.trim() == page.trim() && *h == renamed.text
         );
-        if !keeps {
+        // Un titolo che finisce con `\` attaccato a `\|` produce `\\|`:
+        // i due `\` si annullano, il `|` spezza la cella e il link si rompe.
+        let unescapes_pipe = escaped_pipe
+            && local + field.trim().len() == link_part.len()
+            && renamed.text.ends_with('\\');
+        if !keeps || unescapes_pipe {
             continue; // la grammatica lo leggerebbe in un altro modo: non si tocca
         }
         edits.push(TextEdit::replace(span, renamed.text.clone()));
     }
+    Ok(edits)
+}
+
+/// Gli edit di [`link_edits`] per i link scritti nelle proprietà di `source`.
+fn property_edits(
+    source: &str,
+    outline: &[Heading],
+    index: usize,
+    renamed: &Heading,
+    mut points_here: impl FnMut(&LinkTarget) -> Result<bool, PluginError>,
+) -> Result<Vec<TextEdit>, PluginError> {
+    let mut edits = Vec::new();
+    for link in lone_links(source) {
+        let inner = link.inner();
+        let target = parse_wikilink_inner(inner).target;
+        let LinkTarget::Wiki {
+            page,
+            heading: Some(written),
+            block: None,
+        } = &target
+        else {
+            continue;
+        };
+        if first_match(outline, written) != Some(index)
+            || heading_matches(written, renamed)
+            || !points_here(&target)?
+        {
+            continue;
+        }
+        let end = inner.find('|').unwrap_or(inner.len());
+        let Some(hash) = inner[..end].find('#') else {
+            continue;
+        };
+        let field = &inner[hash + 1..end];
+        let first = hash + 1 + field.len() - field.trim_start().len();
+        let range = first..first + field.trim().len();
+        let mut next = inner.to_string();
+        next.replace_range(range.clone(), &renamed.text);
+        let keeps = matches!(
+            parse_wikilink_inner(&next).target,
+            LinkTarget::Wiki { page: ref p, heading: Some(ref h), block: None }
+                if p == page && *h == renamed.text
+        );
+        if keeps {
+            edits.push(link.replace(range, &renamed.text));
+        }
+    }
+    Ok(edits)
+}
+
+/// Le note che nominano `doc` in una proprietà: l'indice dei collegamenti in
+/// entrata conta solo i link del testo.
+fn property_sources(host: &dyn HostApi, doc: &DocId) -> Result<Vec<DocId>, PluginError> {
+    let leaf = PropertyLinkPredicate {
+        targets: vec![doc.clone()],
+        key: None,
+    };
+    let answer = match host.query_index(IndexQuery::Documents {
+        matching: QueryExpr::of(leaf.into_predicate()),
+        sort: None,
+        select: PropertySelect::None,
+        page: None,
+        excerpts: Excerpts::Omit,
+    }) {
+        // Un host senza quell'indice non ha link di proprietà da seguire.
+        Err(PluginError::Unserved(_)) => return Ok(Vec::new()),
+        answer => answer?,
+    };
+    let rows = answer.documents()?.items;
+    Ok(rows.into_iter().map(|row| row.doc).collect())
+}
+
+/// Gli edit di [`link_edits`] in `from`, qualunque forma abbia il suo sorgente.
+#[allow(clippy::too_many_arguments)]
+fn source_edits(
+    host: &dyn HostApi,
+    from: &DocId,
+    doc: &DocId,
+    source: &str,
+    links: &[Link],
+    outline: &[Heading],
+    index: usize,
+    renamed: &Heading,
+) -> Result<Vec<TextEdit>, PluginError> {
+    let here = |target: &LinkTarget| resolves_to(host, target, from, doc);
+    if !boards::is_canvas(host, from) {
+        let mut edits = property_edits(source, outline, index, renamed, here)?;
+        edits.extend(link_edits(source, links, outline, index, renamed, here)?);
+        return Ok(edits);
+    }
+    #[cfg_attr(not(feature = "lavagna"), allow(unused_mut))]
+    let mut edits = boards::edits_in_json(source, links, |text, link| {
+        let link = std::slice::from_ref(link);
+        link_edits(text, link, outline, index, renamed, here)
+    })?;
+    #[cfg(feature = "lavagna")]
+    edits.extend(rename_canvas::subpath_edits(
+        source,
+        links,
+        |written| rename_canvas::next_part(written, outline, index, renamed),
+        here,
+    )?);
+    edits.sort_by_key(|edit| edit.span.start);
     Ok(edits)
 }
 
@@ -255,12 +394,14 @@ fn markdown_edit(
     let Some(text) = source.get(link.span.start..link.span.end) else {
         return Ok(None);
     };
-    // La destinazione com'è scritta, dopo `](`: se non la si ritrova tale e
-    // quale (escape, link per riferimento) non si indovina dove sia.
-    let Some(open) = text.find("](") else {
-        return Ok(None);
-    };
-    let Some(at) = text[open..].find(raw).map(|found| open + found) else {
+    // La destinazione com'è scritta, dopo l'ultimo `](` che la porta: anche il
+    // testo del link può contenerne uno (un'immagine, del codice). Se non la si
+    // ritrova tale e quale (escape, link per riferimento) non si indovina dove sia.
+    let Some(at) = text.rmatch_indices("](").find_map(|(open, sign)| {
+        let after = text[open + sign.len()..].trim_start();
+        let written = after.strip_prefix('<').unwrap_or(after);
+        written.starts_with(raw).then(|| text.len() - written.len())
+    }) else {
         return Ok(None);
     };
     let next = if written == outline[index].slug {
@@ -377,7 +518,12 @@ fn rename_heading(
     }
     let mut next_outline = outline.clone();
     next_outline[index] = renamed.clone();
-    if first_match(&next_outline, &wanted) != Some(index) {
+    // Un titolo di dopo che oggi si raggiunge col nome nuovo (di solito per il
+    // suo id esplicito) perderebbe i suoi link, che andrebbero a questo.
+    let taken = outline.iter().enumerate().any(|(i, h)| {
+        i != index && (heading_matches(&wanted, h) || heading_matches(&h.slug, &renamed))
+    });
+    if taken || first_match(&next_outline, &wanted) != Some(index) {
         return Err(PluginError::Conflict(Text::message(
             E_TAKEN,
             vec![Arg::text(NEW_HEADING, &wanted)],
@@ -385,14 +531,21 @@ fn rename_heading(
     }
 
     // Il documento del titolo: il titolo e i suoi link interni in un edit solo.
-    let mut own = vec![TextEdit::replace(text_span, wanted.clone())];
-    own.extend(link_edits(
+    let title = if boards::is_canvas(host, &doc) {
+        boards::escaped(&wanted)
+    } else {
+        wanted.clone()
+    };
+    let mut own = vec![TextEdit::replace(text_span, title)];
+    own.extend(source_edits(
+        host,
+        &doc,
+        &doc,
         &source,
         &model.links,
         outline,
         index,
         &renamed,
-        |target| resolves_to(host, target, &doc, &doc),
     )?);
     own.sort_by_key(|edit| edit.span.start);
     let mut plans = vec![PlannedEdit::new(
@@ -406,12 +559,14 @@ fn rename_heading(
             page: None,
         })?
         .backlinks()?
-        .items;
+        .items
+        .into_iter()
+        .map(|backlink| backlink.source)
+        .chain(property_sources(host, &doc)?);
     let mut seen = std::collections::BTreeSet::new();
     let mut attempted = 1;
     let mut failures = Vec::new();
-    for backlink in sources {
-        let from = backlink.source;
+    for from in sources {
         if from == doc || !seen.insert(from.clone()) {
             continue;
         }
@@ -421,9 +576,16 @@ fn rename_heading(
             let revision = host.document_revision(&from)?;
             let text = host.read_document(&from)?;
             let model = host.read_model(&from)?;
-            let edits = link_edits(&text, &model.links, outline, index, &renamed, |target| {
-                resolves_to(host, target, &from, &doc)
-            })?;
+            let edits = source_edits(
+                host,
+                &from,
+                &doc,
+                &text,
+                &model.links,
+                outline,
+                index,
+                &renamed,
+            )?;
             Ok((!edits.is_empty())
                 .then(|| PlannedEdit::new(from.clone(), EditRequest::new(revision, edits))))
         })();
@@ -455,7 +617,27 @@ fn rename_heading(
     let mut inverses = Vec::new();
     for (position, planned) in plans.into_iter().enumerate() {
         match host.apply_edit(&planned.doc, planned.edit) {
-            Ok(report) => inverses.push(PlannedEdit::new(planned.doc, report.inverse())),
+            Ok(report) => {
+                // Un nome con segni del formato (`Fine <b>`) si legge in un altro
+                // modo, e quale lo sa solo il formato: se il titolo riletto non
+                // è quel nome, o non si rilegge, torna quello di prima e gli
+                // altri link non si toccano. Che risponda al nome non basta:
+                // `*Fine*` risponde, ma il titolo diventa «Fine» e i link
+                // scritti `*Fine*` nominano un titolo che non c'è.
+                if position == 0 {
+                    let read = host.read_model(&planned.doc).and_then(|model| {
+                        let same = model.outline.get(index).is_some_and(|h| h.text == wanted)
+                            && first_match(&model.outline, &wanted) == Some(index);
+                        same.then_some(())
+                            .ok_or_else(|| PluginError::BadArgs(Text::key(E_INVALID)))
+                    });
+                    if let Err(error) = read {
+                        host.apply_edit(&planned.doc, report.inverse())?;
+                        return Err(error);
+                    }
+                }
+                inverses.push(PlannedEdit::new(planned.doc, report.inverse()));
+            }
             // Senza il titolo i link nuovi punterebbero a niente: ci si ferma.
             Err(error) if position == 0 => return Err(error),
             Err(error) => failures.push(Failure::of(planned.doc, error)),

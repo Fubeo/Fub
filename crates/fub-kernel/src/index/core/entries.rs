@@ -8,20 +8,12 @@ use super::*;
 ///
 /// Funzione libera e non metodo perché il suo cliente non è solo l'indice: la
 /// usa il controllo di salute, che riceve l'anagrafe e non chi la tiene.
-pub(crate) fn resolve_entry_in(
-    entries: &BTreeMap<DocId, VaultEntry>,
-    names: &EntryNames,
-    source: &DocId,
-    target: &LinkTarget,
-) -> Option<DocId> {
-    resolve_entry_in_folder(entries, names, source, target, None)
-}
-
-/// Come [`resolve_entry_in`], ma con la cartella degli allegati dichiarata dal
-/// vault. Un wikilink nudo a un allegato preferisce quella cartella; il ripiego
-/// per nome resta per i vault che non hanno la chiave o che non contengono la
-/// cartella nominata.
-pub(super) fn resolve_entry_in_folder(
+///
+/// `attachment_folder` è la cartella degli allegati dichiarata dal vault. Un
+/// wikilink nudo a un allegato preferisce quella cartella; il ripiego per nome
+/// resta per i vault che non hanno la chiave o che non contengono la cartella
+/// nominata.
+pub(crate) fn resolve_entry_in_folder(
     entries: &BTreeMap<DocId, VaultEntry>,
     names: &EntryNames,
     source: &DocId,
@@ -117,7 +109,7 @@ pub(super) fn resolve_entry_in_folder(
 #[derive(Debug, Default)]
 pub(crate) struct EntryNames {
     /// La chiave del **path intero**, per ogni voce di qualunque specie: è ciò
-    /// che serve al ripiego di [`resolve_entry_in`], che riconcilia NFD e NFC
+    /// che serve al ripiego di [`resolve_entry_in_folder`], che riconcilia NFD e NFC
     /// dopo che il confronto esatto ha già detto di no. I documenti ci sono
     /// perché quel ripiego li considera.
     by_path: BTreeMap<String, BTreeSet<DocId>>,
@@ -210,6 +202,10 @@ impl EntryNames {
     /// regola del grafo, perché due regole di risoluzione in un'app sola sono
     /// due risposte alla stessa domanda.
     ///
+    /// Un path scritto che non è intero vale come **coda** a confine di
+    /// cartella (`atti/Bando.pdf` per `lavoro/atti/Bando.pdf`), anche questo
+    /// come nel grafo; il path intero, se c'è, precede.
+    ///
     /// Gli omonimi di una chiave sono pochi — è la ragione per cui questa forma
     /// guadagna: il `min_by_key` è rimasto, ma gira su loro e non sul vault.
     pub(crate) fn named(&self, name: &str) -> Option<DocId> {
@@ -217,17 +213,19 @@ impl EntryNames {
         if wanted.is_empty() {
             return None;
         }
-        self.by_name
-            .get(&wanted)?
-            .iter()
-            // Il più vicino alla radice, e a parità il primo in ordine di path:
-            // il gruppo è ordinato, quindi `min_by_key` è stabile.
-            .min_by_key(|id| id.as_str().matches('/').count())
-            .cloned()
+        nearest(self.by_name.get(&wanted).into_iter().flatten()).or_else(|| {
+            let homonyms = self.by_name.get(folder_tail(&wanted)?)?;
+            let tail = format!("/{wanted}");
+            nearest(
+                homonyms.iter().filter(|id| {
+                    fub_abi::rules::path::resolution_key(id.as_str()).ends_with(&tail)
+                }),
+            )
+        })
     }
 
     /// L'allegato che un **nome senza estensione** nomina: `Capitolo 3` per
-    /// `Capitolo 3.pdf`, o `Tesi/Capitolo 3` per il path intero.
+    /// `Capitolo 3.pdf`, o `Tesi/Capitolo 3` per il path, intero o in coda.
     ///
     /// Viene dopo il grafo (una nota con quel nome vince sempre) e dopo
     /// [`named`](Self::named) (un file che si chiama proprio così vince su
@@ -250,18 +248,38 @@ impl EntryNames {
                 return Some(found.clone());
             }
         }
-        self.by_stem
-            .get(&wanted)?
-            .iter()
-            .min_by_key(|id| id.as_str().matches('/').count())
-            .cloned()
+        nearest(self.by_stem.get(&wanted).into_iter().flatten()).or_else(|| {
+            let homonyms = self.by_stem.get(folder_tail(&wanted)?)?;
+            let tail = format!("/{wanted}");
+            nearest(homonyms.iter().filter(|id| {
+                let stem = fub_abi::rules::path::strip_ext(id.as_str());
+                fub_abi::rules::path::resolution_key(&stem).ends_with(&tail)
+            }))
+        })
     }
 
     /// La voce il cui **path intero** ha questa chiave: la prima in ordine di
     /// path, che è ciò che rispondeva la scansione.
     pub(crate) fn by_path_key(&self, key: &str) -> Option<DocId> {
-        self.by_path.get(key)?.iter().next().cloned()
+        self.with_path_key(key).next().cloned()
     }
+
+    /// Tutte le voci il cui path intero ha questa chiave, in ordine di path.
+    pub(crate) fn with_path_key(&self, key: &str) -> impl Iterator<Item = &DocId> {
+        self.by_path.get(key).into_iter().flatten()
+    }
+}
+
+/// Fra omonimi, il più vicino alla radice, e a parità il primo in ordine di
+/// path: il gruppo arriva ordinato e `min_by_key` è stabile.
+fn nearest<'a>(ids: impl Iterator<Item = &'a DocId>) -> Option<DocId> {
+    ids.min_by_key(|id| id.as_str().matches('/').count())
+        .cloned()
+}
+
+/// Il nome del file in fondo a una chiave che porta anche delle cartelle.
+fn folder_tail(key: &str) -> Option<&str> {
+    key.rsplit_once('/').map(|(_, name)| name)
 }
 
 fn remember(map: &mut BTreeMap<String, BTreeSet<DocId>>, key: &str, id: &DocId) {

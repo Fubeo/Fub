@@ -276,10 +276,17 @@ fn trapped_index_declaration_rolls_back_without_a_route_or_plugin() {
     let error = host
         .mount_bundle(None, Arc::new(bundle))
         .expect_err("route declaration traps");
-    assert!(
-        error.to_string().contains("indice non dichiarato"),
-        "{error}"
-    );
+    for (locale, phrase) in [
+        ("it", "Il componente è caduto"),
+        ("en", "The component crashed"),
+    ] {
+        host.publish_locale(fub_abi::Locale {
+            language: locale.into(),
+            ..host.speaking_locale(None)
+        });
+        let said = host.localized_error(None, error.clone()).to_string();
+        assert!(said.contains(phrase), "{locale}: {said}");
+    }
     assert!(!host
         .plugin_ids(None)
         .expect("inventory")

@@ -26,6 +26,8 @@ import { identifier } from "../../../ui/a11y";
 import type { Lifetime } from "../../../ui/lifetime";
 import { t, type DrawKey } from "../strings";
 import { drawPickerText } from "../tools/color-text";
+import { cleanName } from "../tools/naming";
+import { swatchNameProblem } from "../tools/swatches";
 import type { LatoAttivo } from "./colore-sezione";
 import { registraSezione, type CampioneDocumento, type ContestoSezione, type Sezione, type Sezioni, type VoceDelCompleto } from "./sezioni";
 
@@ -35,21 +37,57 @@ export type EseguiCampioni = (id: string, valori: Readonly<Record<string, unknow
 /// Il colore di serie di un campione nuovo, se non ce n'è uno scelto.
 const NERO = "#000000";
 
+/// I nomi che il motore tiene per sé: un campione del file che ne porta uno, il motore non lo conosce.
+const RISERVATI: ReadonlySet<string> = new Set(["[None]", "[Registration]"]);
+
+/// Perché il motore non conosce `campione`, o `null` se lo conosce. I suoi comandi vanno per nome, e
+/// di più campioni con lo stesso nome conosce il primo (`del_motore` in `fub-disegno`): un comando
+/// chiesto su un altro cambierebbe quello.
+function sconosciuto(elenco: readonly CampioneDocumento[], campione: CampioneDocumento): string | null {
+  if (RISERVATI.has(campione.name)) return t("draw.resources.swatches.riservato", { nome: campione.name });
+  const primo = elenco.find((uno) => uno.name === campione.name);
+  return primo === undefined || primo.id === campione.id ? null : t("draw.resources.swatches.omonimo", { nome: campione.name });
+}
+
 /// Ciò che le finestre del campione rendono: il nome e il colore, o `null` con Annulla.
 interface Risposta {
   readonly nome: string;
   readonly colore: string;
 }
 
+/// I nomi che «Togli i non usati» può eliminare. Il comando elimina per nome: un
+/// nome che porta anche un campione usato resta, o si staccherebbe quello dagli
+/// oggetti che lo usano.
+function nomiDaTogliere(elenco: readonly CampioneDocumento[], nonUsati: readonly string[]): string[] {
+  const liberi = new Set(nonUsati);
+  const usati = new Set(elenco.filter((campione) => !liberi.has(campione.id)).map((campione) => campione.name));
+  return [...new Set(elenco.map((campione) => campione.name))].filter((nome) => !usati.has(nome) && !RISERVATI.has(nome));
+}
+
+/// Il nome da dare al campione: quello di prima se non si è toccato, com'è nel file; se no pulito.
+const nomeScritto = (scritto: string, prima: string): string => (prima !== "" && scritto === prima ? prima : cleanName(scritto));
+
+/// Perché il nome scritto non va, o `null`. Quello che il campione ha già resta buono: si può
+/// cambiarne il colore anche se oggi non si potrebbe più scegliere.
+function problemaDelNome(scritto: string, prima: string, altri: readonly CampioneDocumento[]): string | null {
+  const nome = nomeScritto(scritto, prima);
+  if (prima !== "" && nome === prima) return null;
+  if (RISERVATI.has(nome)) return t("draw.resources.swatches.nome.riservato");
+  const problema = swatchNameProblem(altri, nome);
+  if (problema === null) return null;
+  return t(problema === "empty" ? "draw.resources.swatches.nome.vuoto" : problema === "color" ? "draw.resources.swatches.nome.colore" : "draw.resources.swatches.nome.doppio");
+}
+
 /// La finestra «Nuovo campione» o «Opzioni del campione»: il nome e il colore, col selettore del kit.
-/// Un nome vuoto, o già di un altro campione, tiene aperta la finestra e dice che cosa fare.
+/// Un nome che non va (vuoto, un colore, riservato o di un altro campione, come nel resto di Fub)
+/// tiene aperta la finestra e dice che cosa fare.
 export function finestraCampione(opzioni: {
   readonly titolo: string;
   readonly conferma: string;
   readonly nome: string;
   readonly colore: string;
-  /// I nomi che il campione non può prendere: quelli degli altri.
-  readonly altri: ReadonlySet<string>;
+  /// Gli altri campioni: il loro nome è preso.
+  readonly altri: readonly CampioneDocumento[];
   readonly vita: Lifetime;
 }): Promise<Risposta | null> {
   let colore = opzioni.colore;
@@ -83,20 +121,14 @@ export function finestraCampione(opzioni: {
     className: "draw-resources-swatches-dialog",
     confirm: (ok) => {
       if (!ok) return true;
-      if (!nome.valid()) {
-        nome.setError(t("draw.resources.swatches.nome.vuoto"));
-        nome.focus();
-        return false;
-      }
-      if (opzioni.altri.has(nome.value().trim())) {
-        nome.setError(t("draw.resources.swatches.nome.doppio"));
-        nome.focus();
-        return false;
-      }
-      return true;
+      const problema = problemaDelNome(nome.value(), opzioni.nome, opzioni.altri);
+      if (problema === null) return true;
+      nome.setError(problema);
+      nome.focus();
+      return false;
     },
   });
-  return finestra.result.then((ok) => (ok ? { nome: nome.value().trim(), colore } : null));
+  return finestra.result.then((ok) => (ok ? { nome: nomeScritto(nome.value(), opzioni.nome), colore } : null));
 }
 
 /// Le parti della sezione che restano da un giro all'altro.
@@ -127,6 +159,7 @@ export function sezioneCampioni(
   vita: Lifetime,
   lato: LatoAttivo = { lato: "fill" },
   vociMenu?: Map<string, VoceDelCompleto>,
+  annuncia: (testo: string) => void = () => undefined,
 ): Sezione {
   let parti: Parti | null = null;
   /// L'id del campione scelto; resta finché il campione c'è.
@@ -142,6 +175,12 @@ export function sezioneCampioni(
   const campioneScelto = (): CampioneDocumento | undefined => elenco.find((campione) => campione.id === scelto);
   const voci = (p: Parti): HTMLButtonElement[] => [...p.fila.querySelectorAll<HTMLButtonElement>(".kit-color-swatch")];
 
+  /// Perché le azioni sul campione scelto sono ferme: non ce n'è uno, o il motore non lo conosce.
+  const fermo = (): string | null => {
+    const campione = campioneScelto();
+    return campione === undefined ? t("draw.resources.swatches.sceglino") : sconosciuto(elenco, campione);
+  };
+
   /// Segna il campione scelto, e la sola fermata del Tab della griglia.
   const segna = (p: Parti): void => {
     const tutte = voci(p);
@@ -152,15 +191,16 @@ export function sezioneCampioni(
       voce.setAttribute("aria-pressed", String(si));
       voce.tabIndex = voce === fermata ? 0 : -1;
     }
-    const manca = campioneScelto() === undefined;
+    const perche = fermo();
+    const manca = perche !== null;
     p.opzioni.disabled = manca;
     p.elimina.disabled = manca;
     p.duplica.disabled = manca;
     // Ordinare vuole almeno due campioni.
     p.ordina.disabled = elenco.length < 2;
-    p.duplica.title = manca ? t("draw.resources.swatches.sceglino") : t("draw.resources.swatches.duplica.nota");
+    p.duplica.title = perche ?? t("draw.resources.swatches.duplica.nota");
     for (const bottone of [p.opzioni, p.elimina]) {
-      const nota = manca ? t("draw.resources.swatches.sceglino") : t(bottone === p.opzioni ? "draw.resources.swatches.opzioni.nota" : "draw.resources.swatches.elimina.nota");
+      const nota = perche ?? t(bottone === p.opzioni ? "draw.resources.swatches.opzioni.nota" : "draw.resources.swatches.elimina.nota");
       bottone.title = nota;
     }
   };
@@ -170,13 +210,24 @@ export function sezioneCampioni(
     if (parti !== null) segna(parti);
     const campione = campioneScelto();
     if (campione === undefined || ultimo === null || ultimo.sel.numero === 0) return;
+    const perche = sconosciuto(elenco, campione);
+    if (perche !== null) {
+      annuncia(perche);
+      return;
+    }
     esegui(lato.lato === "fill" ? "paint.setFill" : "paint.setStroke", { swatch: campione.name });
   };
 
-  const nomiTranne = (tranne: string | null): Set<string> => new Set(elenco.filter((campione) => campione.id !== tranne).map((campione) => campione.name));
+  const altriDa = (tranne: string | null): CampioneDocumento[] => elenco.filter((campione) => campione.id !== tranne);
+
+  /// Rilegge l'elenco dal disegno: con la scheda chiusa l'ultimo giro può essere vecchio.
+  const rinfresca = (): void => {
+    elenco = ultimo?.campioni?.adesso?.() ?? elenco;
+  };
 
   const nuovo = async (): Promise<void> => {
     if (aperta) return;
+    rinfresca();
     aperta = true;
     try {
       const risposta = await finestraCampione({
@@ -184,7 +235,7 @@ export function sezioneCampioni(
         conferma: t("draw.resources.swatches.crea"),
         nome: "",
         colore: campioneScelto()?.color ?? NERO,
-        altri: nomiTranne(null),
+        altri: altriDa(null),
         vita,
       });
       if (risposta !== null) esegui("swatch.new", { name: risposta.nome, color: risposta.colore });
@@ -194,8 +245,9 @@ export function sezioneCampioni(
   };
 
   const opzioni = async (): Promise<void> => {
+    rinfresca();
     const campione = campioneScelto();
-    if (campione === undefined || aperta) return;
+    if (campione === undefined || aperta || fermo() !== null) return;
     aperta = true;
     try {
       const risposta = await finestraCampione({
@@ -203,7 +255,7 @@ export function sezioneCampioni(
         conferma: t("draw.resources.swatches.ok"),
         nome: campione.name,
         colore: campione.color,
-        altri: nomiTranne(campione.id),
+        altri: altriDa(campione.id),
         vita,
       });
       if (risposta === null) return;
@@ -308,8 +360,7 @@ export function sezioneCampioni(
         esegui("swatch.addUsedColors", ultimo !== null && ultimo.sel.numero > 0 ? { selection: true } : {});
       }),
       togli: bottone("draw.resources.swatches.togli", "draw.resources.swatches.togli.nota", () => {
-        const ids = new Set(ultimo?.campioni?.nonUsati() ?? []);
-        const nomi = elenco.filter((campione) => ids.has(campione.id)).map((campione) => campione.name);
+        const nomi = nomiDaTogliere(elenco, ultimo?.campioni?.nonUsati() ?? []);
         if (nomi.length > 0) esegui("swatch.delete", { names: nomi });
       }),
     };
@@ -338,7 +389,7 @@ export function sezioneCampioni(
     if (campioneScelto() === undefined) scelto = null;
     p.nota.textContent = elenco.length === 0 ? t("draw.resources.swatches.none") : t("draw.resources.count", { count: elenco.length });
     // «Togli i non usati» si spegne se ogni campione è usato: lo dice il suggerimento.
-    const nonUsati = elenco.length === 0 ? 0 : (contesto.campioni?.nonUsati().length ?? 0);
+    const nonUsati = elenco.length === 0 ? 0 : nomiDaTogliere(elenco, contesto.campioni?.nonUsati() ?? []).length;
     p.togli.disabled = nonUsati === 0;
     p.togli.title = nonUsati === 0 && elenco.length > 0 ? t("draw.resources.swatches.togli.nessuno") : t("draw.resources.swatches.togli.nota");
     segna(p);
@@ -349,10 +400,13 @@ export function sezioneCampioni(
     };
   };
 
-  // Il menu apre le stesse finestre, anche con la scheda chiusa: i nomi sono quelli dell'ultimo giro.
+  // Il menu apre le stesse finestre, anche con la scheda chiusa: i nomi si rileggono dal disegno.
   vociMenu?.set(VOCE_NUOVO, { stato: () => null, esegui: () => void nuovo() });
   vociMenu?.set(VOCE_OPZIONI, {
-    stato: () => (campioneScelto() === undefined ? t("draw.resources.swatches.sceglino") : null),
+    stato: () => {
+      rinfresca();
+      return fermo();
+    },
     esegui: () => void opzioni(),
   });
 
@@ -366,6 +420,6 @@ export function sezioneCampioni(
 }
 
 /// Registra la sezione nel registro del Completo aperto. `false` se c'è già.
-export function registraCampioni(sezioni: Sezioni, esegui: EseguiCampioni, vita: Lifetime, lato?: LatoAttivo, voci?: Map<string, VoceDelCompleto>): boolean {
-  return registraSezione({ sezioni }, sezioneCampioni(esegui, vita, lato, voci));
+export function registraCampioni(sezioni: Sezioni, esegui: EseguiCampioni, vita: Lifetime, lato?: LatoAttivo, voci?: Map<string, VoceDelCompleto>, annuncia?: (testo: string) => void): boolean {
+  return registraSezione({ sezioni }, sezioneCampioni(esegui, vita, lato, voci, annuncia));
 }

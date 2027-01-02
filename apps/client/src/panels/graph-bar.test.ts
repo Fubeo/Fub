@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GraphPayload } from "../grafo/payload";
 import * as dialogsMod from "../ui/dialogs";
 import { Lifetime } from "../ui/lifetime";
+import { KEPT_HISTORY, pressFieldHistory } from "../ui/field-history-test-support";
 import * as menuMod from "../ui/menu";
 import type { MenuItem } from "../ui/menu";
 import { createGraphBar, type GraphBarHost } from "./graph-bar";
@@ -129,6 +130,7 @@ describe("panels/graph-bar (Piano 5 T18)", () => {
     const input = bar.element.querySelector<HTMLInputElement>("#g-filter")!;
     expect(input.getAttribute("aria-invalid")).toBe("true");
 
+    expect(pressFieldHistory(input)).toEqual(KEPT_HISTORY);
     input.value = "mostra";
     input.dispatchEvent(new Event("input", { bubbles: true }));
     expect(fake.calls.onFilterInput).toHaveBeenCalledWith("mostra");
@@ -142,6 +144,21 @@ describe("panels/graph-bar (Piano 5 T18)", () => {
     expect(fake.calls.onAction).toHaveBeenLastCalledWith("query", { query: "" });
     expect(fake.calls.focusStage).toHaveBeenCalledTimes(1);
 
+    bar.dispose();
+  });
+
+  it("Invio ed Esc di una composizione non cercano e non svuotano il filtro", () => {
+    const fake = makeHost();
+    const bar = createGraphBar(fake.host, new Lifetime());
+    document.body.append(bar.element);
+    const input = bar.element.querySelector<HTMLInputElement>("#g-filter")!;
+    input.value = "にほ";
+    for (const key of ["Enter", "Escape"]) {
+      input.dispatchEvent(new KeyboardEvent("keydown", { key, isComposing: true, bubbles: true, cancelable: true }));
+    }
+    expect(input.value).toBe("にほ");
+    expect(fake.calls.onAction).not.toHaveBeenCalled();
+    expect(fake.calls.focusStage).not.toHaveBeenCalled();
     bar.dispose();
   });
 

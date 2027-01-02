@@ -18,7 +18,7 @@ preferenze, e un'Impostazioni aperta senza aprirlo non la carica.
   «Prestazioni»…), ognuna in un riquadro suo, con i titoletti dentro. Le
   parole sono quelle del disegno, in italiano e in inglese.
 - **Ogni preferenza** ha il suo campo: una casella, un numero con la sua unità
-  e i suoi limiti (le lunghezze in punti, `pt`), una scelta, un colore (il
+  e i suoi limiti (le lunghezze in pixel, `px`), una scelta, un colore (il
   pozzo del colore, col codice `#rrggbb` accanto, che apre il selettore) o un
   testo; il nome sta a sinistra, il controllo a destra. Un campo si salva
   quando lo si cambia, un testo quando si esce dal campo. Un valore che il

@@ -6,8 +6,9 @@
 
 import { t } from "../../i18n/strings";
 import type { ExvEditSide } from "./exv-edit";
-import { exvName, fitsStyle } from "./exv-edit";
-import { absPts, byId, fitText, innerOf, measure, r2, rebind, setPts, type ById } from "./exv-geom";
+import { fitsStyle } from "./exv-style-fields";
+import { absPts, byId, fitFree, fitText, freeArrows, innerOf, r2, rebind, setPts, type ById } from "./exv-geom";
+import { exvName } from "./exv-names";
 import { exvBounds, num, type Pt } from "./exv-render";
 import type { ExvElement, ExvFile } from "./exv-scene";
 
@@ -70,6 +71,9 @@ function hex(c: unknown, def: string): string {
 }
 
 const deg = (q: ExvElement): number => Math.round(((num(q["angle"]) * 180) / Math.PI) % 360);
+
+/** Una sola forma girata: senza maniglie, e senza larghezza e altezza da scrivere. */
+const turned = (S: readonly ExvElement[]): boolean => S.length === 1 && num(S[0]["angle"]) !== 0;
 
 /** Ciò che il Design mostra della scelta. */
 export interface ExvDesign {
@@ -139,6 +143,12 @@ export class ExvSideOps {
     const shown: ExvFieldKey[] = ["x", "y", "w", "h", "a", ...(sw.length ? (["sw"] as const) : []), "op", ...(fs.length ? (["fs"] as const) : [])];
     const off = new Set<ExvFieldKey>();
     if (locked) for (const k of shown) off.add(k);
+    // Una forma girata non si stira, come con le maniglie, che non ci sono: il
+    // riquadro che la contiene non ha le sue misure.
+    if (turned(S)) {
+      off.add("w");
+      off.add("h");
+    }
     if ((values.w ?? 0) < 1e-6) off.add("w");
     if ((values.h ?? 0) < 1e-6) off.add("h");
     return {
@@ -169,7 +179,7 @@ export class ExvSideOps {
         if (c) {
           fitText(c, e);
           ch.push(c);
-        } else [e.width, e.height] = measure(String(e["originalText"] ?? e["text"] ?? ""), value, e["fontFamily"]);
+        } else fitFree(e);
       }
       ch.push(e);
     }
@@ -218,8 +228,9 @@ export class ExvSideOps {
         q.x = r2(num(q.x) + dx);
         q.y = r2(num(q.y) + dy);
       }
-      return done("exv.act.move", members());
+      return done("exv.act.move", [...members(), ...freeArrows(m, all)]);
     }
+    if (turned(S)) return false;
     // Larghezza e altezza: si stira dall'angolo in alto a sinistra; i testi
     // restano in proporzione, come con le maniglie.
     const W = B[2] - B[0];
@@ -262,11 +273,17 @@ export class ExvSideOps {
     const m = this.by();
     const q = this.sel(m)[0];
     if (!q) return null;
-    const tx = q.type === "text" ? q : innerOf(m, q)[0];
     if (k === "a") return deg(q);
-    if (k === "sw") return num(q["strokeWidth"], 1);
+    if (k === "sw") {
+      // Il primo che ha un tratto: un testo in cima alla scelta non ne ha uno.
+      const line = this.sel(m).find((e) => fitsStyle(e.type, "strokeWidth"));
+      return line ? num(line["strokeWidth"], 1) : null;
+    }
     if (k === "op") return num(q["opacity"], 100);
-    if (k === "fs") return tx ? num(tx["fontSize"], 20) : null;
+    if (k === "fs") {
+      const text = this.sel(m).flatMap((e) => [e, ...innerOf(m, e)]).find((e) => e.type === "text");
+      return text ? num(text["fontSize"], 20) : null;
+    }
     return null;
   }
 

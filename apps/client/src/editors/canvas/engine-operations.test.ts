@@ -168,6 +168,30 @@ describe("menu, barra, campi e tasti scrivono con le operazioni (T23)", () => {
     engine.destroy();
   });
 
+  it("un commit che il nucleo rifiuta si dice, come una compilazione rifiutata", () => {
+    const source = linked();
+    const refusing: CanvasCorePort = {
+      ready: canvasCoreReady,
+      openNow: (text) => {
+        const core = openCoreNow(text);
+        return core && new Proxy(core, {
+          get(target, key) {
+            if (key === "commit") return () => { throw new CanvasCoreError("limit", "troppo"); };
+            const value = Reflect.get(target, key) as unknown;
+            return typeof value === "function" ? value.bind(target) as unknown : value;
+          },
+        });
+      },
+    };
+    const { engine, host, changes } = mounted(source, { core: refusing });
+    pick(host, "a");
+    command(engine, "canvas.color.2").run();
+    expect(engine.getDoc()).toBe(source);
+    expect(changes).toHaveLength(0);
+    expect(host.querySelector(".canvas-intake-error")?.textContent).toBe(t("canvas.change_refused"));
+    engine.destroy();
+  });
+
   it("l'operazione d'un comando è quella che scrive: il colore «Altro…», le frecce, il gruppo", () => {
     const { engine, host } = mounted(linked());
     pick(host, "a");
@@ -350,6 +374,28 @@ describe("le correzioni di T23: la GUI scrive come prima", () => {
     expect(changes).toHaveLength(0);
     expect(engine.getDoc()).toBe(SOURCE);
     engine.destroy();
+  });
+
+  it("Taglia con la lavagna cambiata mentre si copiava: non toglie niente, e lo dice", async () => {
+    let written = (): void => {};
+    const before = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+    const pending = (): Promise<void> => new Promise((resolve) => { written = resolve; });
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: pending, write: pending } });
+    try {
+      const { engine, host } = mounted(SOURCE, { seed: () => 1n });
+      pick(host, "f");
+      cut(host);
+      pick(host, "b");
+      engine.contextMenu(null)!.clipboard!.run("cut");
+      expect(engine.undo()).toBe(true);
+      written();
+      await vi.waitFor(() => expect(host.querySelector(".canvas-intake-error")?.textContent).toBe(t("canvas.clipboard.cut_kept")));
+      expect(engine.getDoc()).toBe(SOURCE);
+      engine.destroy();
+    } finally {
+      if (before) Object.defineProperty(navigator, "clipboard", before);
+      else Reflect.deleteProperty(navigator, "clipboard");
+    }
   });
 
   // I gesti di T24 che T23 ha fatto passare dalle operazioni: i testi attesi

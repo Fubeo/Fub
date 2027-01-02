@@ -27,7 +27,7 @@
 // L'ultima lettura resta qui: una lavagna nuova parte da lì, e la lettura che
 // fa la conferma o la corregge.
 
-import { api } from "../../host/ipc";
+import { viewStateHere } from "../../state/here";
 import { settings } from "../../host/query";
 import { isPenId } from "../../ink/pens";
 import { onEvent } from "../../state/kernel";
@@ -142,11 +142,12 @@ export function inkMouseOf(value: unknown): boolean {
 /// ricordato. Legge dopo le scritture in corso; uno stato che non si legge
 /// lascia l'ultimo, o spento.
 export async function readInkMouse(): Promise<boolean> {
+  const here = viewStateHere();
   const { inkMouseRemember } = await readPreferences();
   await inkSaving;
   const ticket = inkSaves;
   try {
-    const read = inkMouseOf(await api.viewState<unknown>(INK_MOUSE_KEY));
+    const read = inkMouseOf(await here.read<unknown>(INK_MOUSE_KEY));
     // Una scelta fatta mentre si leggeva è più recente di ciò che si è letto.
     if (ticket === inkSaves) lastInkMouse = read;
   } catch {
@@ -163,7 +164,8 @@ export async function readInkMouse(): Promise<boolean> {
 export function saveInkMouse(on: boolean): void {
   lastInkMouse = on;
   inkSaves += 1;
-  inkSaving = inkSaving.then(() => api.setViewState(INK_MOUSE_KEY, { on })).catch(() => undefined);
+  const here = viewStateHere();
+  inkSaving = inkSaving.then(() => here.write(INK_MOUSE_KEY, { on })).catch(() => undefined);
 }
 
 /// La chiave dello stato di vista che ricorda la penna scelta.
@@ -234,10 +236,11 @@ export function penChoiceOf(value: unknown): InkPenChoice {
 /// questo computer, o quella di serie. Legge dopo le scritture in corso; uno
 /// stato che non si legge lascia l'ultimo.
 export async function readPen(): Promise<InkPenChoice> {
+  const here = viewStateHere();
   await penSaving;
   const ticket = penSaves;
   try {
-    const read = penChoiceOf(await api.viewState<unknown>(PEN_KEY));
+    const read = penChoiceOf(await here.read<unknown>(PEN_KEY));
     // Una scelta fatta mentre si leggeva è più recente di ciò che si è letto.
     if (ticket === penSaves) lastPen = read;
   } catch {
@@ -252,6 +255,7 @@ export async function readPen(): Promise<InkPenChoice> {
 export function savePen(choice: InkPenChoice): void {
   lastPen = choice;
   penSaves += 1;
+  const here = viewStateHere();
   const state = penStateOf(choice);
-  penSaving = penSaving.then(() => api.setViewState(PEN_KEY, state)).catch(() => undefined);
+  penSaving = penSaving.then(() => here.write(PEN_KEY, state)).catch(() => undefined);
 }

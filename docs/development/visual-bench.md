@@ -23,14 +23,13 @@ quelle nuove, in una sola, sempre la stessa; una finestra stretta per area; il
 telefono in nessuna, finché la sua interfaccia non si rifà. Il contrasto e la
 tastiera le aprono comunque tutte, nelle due luci.
 
-`--aree=foglio,nota` (anche `tutte` e `nessuna`) limita alle scene di quelle
-aree `bench:verify`, `bench:a11y`, `bench:conformita`, `bench:animazioni` e
-`bench:motion`. Su una PR lo sceglie `cosa cambia` dai file cambiati, con le due
-tabelle di [`bench/aree.mjs`](../../apps/client/bench/aree.mjs) (di quale area è
-una scena, quali aree tocca un file): un file condiviso, o senza una riga, le fa
-guardare tutte, come `main`. Una scena nuova vuole lì la sua riga, se il nome non la
-porta già (`aree.test.ts` lo controlla); i file di un'area nuova pure, o ogni
-sua PR rifà tutto. `node bench/aree.mjs <elenco di file>` dice le aree.
+`--aree=foglio,nota` (anche `tutte` e `nessuna`) limita alle scene di quelle aree `bench:verify`,
+`bench:a11y`, `bench:conformita`, `bench:animazioni` e `bench:motion` (gli ultimi tre su una PR girano solo
+se ne cambia il banco, `aspetto` di `ci.yml`). Su una PR lo sceglie `cosa cambia` dai file cambiati, con le
+due tabelle di [`bench/aree.mjs`](../../apps/client/bench/aree.mjs) (di quale area è una scena, quali aree
+tocca un file): un file condiviso, o senza una riga, le fa guardare tutte, come `main`. Una scena nuova
+vuole lì la sua riga, se il nome non la porta già (`aree.test.ts` lo controlla); i file di un'area nuova
+pure, o ogni sua PR rifà tutto. `node bench/aree.mjs <elenco di file>` dice le aree.
 
 Le scene del foglio nella cornice (`foglio-*`, in `bench/scene/foglio/`, una
 per area della sua mappa) seguono quelle della griglia: `foglio-stretto` a
@@ -62,9 +61,9 @@ punti cambiata sta tutta qui) non fa cadere il banco, ma si dice: una riga nel
 riepilogo, una nella pagina della corsa, la foto con la sua differenza nel
 foglio di contatto, e `.output/sottosoglia.json`; la CI carica l'artefatto anche
 col job verde. Chi approva la PR la guarda (`foto.sh <pr> ultima`). La
-differenza sta in `.output/sottosoglia/`, fuori da `differenze/`: se il banco
-cade per un'altra scena, il robot di `baseline.yml` non committa queste foto,
-che sono uguali e porterebbero nelle baseline il rumore del runner.
+differenza sta in `.output/sottosoglia/`, fuori da `differenze/`. Se il banco
+cade per un'altra scena della stessa luce, il robot di `baseline.yml` rifà anche
+queste foto, così nessuna baseline resta indietro; quelle entro il rumore no.
 
 Nel foglio di contatto ogni esito ha il suo colore: verde «uguale» e
 «scritta», rosso «cambiata», «senza baseline» e «instabile», giallo

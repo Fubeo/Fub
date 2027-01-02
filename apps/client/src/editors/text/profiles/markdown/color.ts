@@ -8,15 +8,19 @@
 // cursore, dopo i segni del blocco; in una riga vuota apre la coppia vuota
 // del colore, che aspetta la prima lettera e, come quella del grassetto
 // (`empty-pair.ts`), se ne va se il cursore esce o si preme Esc senza
-// scrivere. Se quel testo è già avvolto da un tag di colore, cambia la sua classe invece di avvolgerlo di nuovo; «Predefinito»
-// toglie la classe, e con l'ultima il tag.
+// scrivere. Se quel testo è già avvolto da un tag di colore, cambia la sua
+// classe invece di avvolgerlo di nuovo; «Predefinito» toglie la classe, e con
+// l'ultima il tag.
 import { EditorSelection, type ChangeSpec, type EditorState, type StateCommand, type StateEffect } from "@codemirror/state";
+import { syntaxTree } from "@codemirror/language";
 import { CONTENT_COLORS } from "../../../../ui/sanitize";
 import { blockGesture } from "./block-gesture";
 import { textEnd } from "./block-id";
 import { openedPair } from "./empty-pair";
-import { textParts } from "./format-toggle";
+import { closedAt, textParts } from "./format-toggle";
+import { isStrictlyInsideCode } from "./parser";
 import { liveStrings } from "./strings";
+import { calloutMark, fixedLine } from "./text-parts";
 import { colorClasses } from "./render-inline";
 
 export type ContentColor = (typeof CONTENT_COLORS)[number];
@@ -30,7 +34,7 @@ const ELEMENT = { text: "span", fill: "mark" } as const;
 
 /// I segni di blocco all'inizio di una riga: rientro, citazione, titolo, voce
 /// di lista, casella del compito. Il colore del blocco comincia dopo.
-const BLOCK_MARKS = /^(?:\s*>\s?)*\s*(?:#{1,6}\s+|(?:[-*+]|\d{1,9}[.)])\s+(?:\[[ xX]\]\s+)?)?/;
+const BLOCK_MARKS = /^(?:\s*>\s?)*\s*(?:#{1,6}\s+|(?:[-*+]|\d{1,9}[.)])\s+(?:\[[^\]\r\n]\]\s+)?)?/u;
 
 /// Il tratto su cui lavora «Colore»: la selezione principale, o il testo della
 /// riga del cursore dopo i segni del blocco.
@@ -39,18 +43,36 @@ export function colorRange(state: EditorState): { from: number; to: number } | n
   if (!main.empty) {
     // Di una scelta con più blocchi parla il primo (`per-block.ts`).
     const [first] = main.to <= state.doc.lineAt(main.from).to ? [main] : textParts(state, main.from, main.to, true);
-    return first ? inside(state, first.from, first.to) : { from: main.from, to: main.to };
+    return (first && colorPieces(state, first.from, first.to)[0]) ?? null;
   }
   return lineText(state, main.head, main.head);
 }
 
-/// Il testo delle righe da `from` a `to`, dopo i segni del blocco della prima.
+/// Un'immagine o un incorporamento da soli nella riga: dentro un tag non
+/// sarebbero più un blocco, e non c'è testo da colorare.
+const LONE_MEDIA = /^!(?:\[\[[^\]\n]*\]\]|\[[^\]\n]*\]\([^)\n]*\))$/;
+
+/// Il testo delle righe da `from` a `to`, dopo i segni del blocco della prima e
+/// quello del richiamo (`[!note]`). Di una tabella è la cella di `from`; dove
+/// un tag guasterebbe la riga (proprietà, codice, formule, HTML) è niente.
 export function lineText(state: EditorState, from: number, to: number): { from: number; to: number } | null {
   const line = state.doc.lineAt(from);
-  const start = line.from + (BLOCK_MARKS.exec(line.text)?.[0].length ?? 0);
+  if (literalAt(state, from)) return null;
+  const fixed = fixedLine(state.doc, line, syntaxTree(state));
+  if (fixed) {
+    const cell = fixed.cells.find((each) => each.from <= from && from <= each.to);
+    return cell ? inside(state, cell.from, cell.to) : null;
+  }
+  const start = line.from + Math.max(BLOCK_MARKS.exec(line.text)?.[0].length ?? 0, calloutMark(line));
   const end = textEnd(state.doc.lineAt(Math.max(from, to)));
-  if (start >= end) return null;
+  if (start >= end || LONE_MEDIA.test(state.doc.sliceString(start, end).trim())) return null;
   return inside(state, start, end);
+}
+
+/// In `pos` non si scrive testo ma proprietà, codice o un segno del blocco: un
+/// tag lì si leggerebbe.
+function literalAt(state: EditorState, pos: number): boolean {
+  return closedAt(state, pos) || isStrictlyInsideCode(state, pos);
 }
 
 /// Il tratto su cui lavorare in `start`–`end`.
@@ -63,7 +85,61 @@ function inside(state: EditorState, start: number, end: number): { from: number;
   if (whole && colorClasses(whole[3] ?? whole[4] ?? "") && !whole[5]!.toLowerCase().includes(`</${whole[2]!.toLowerCase()}>`)) {
     return { from: start + whole[1]!.length, to: end - `</${whole[2]}>`.length };
   }
+  // Una scelta da dentro un tratto colorato a dentro un altro prende i loro
+  // tag, o il colore nuovo comincerebbe in uno e finirebbe nell'altro.
+  const open = OPEN_BEFORE.exec(state.doc.sliceString(Math.max(0, start - 120), start));
+  const close = /^<\/(span|mark)>/i.exec(state.doc.sliceString(end, end + 7));
+  if (open && close && !paired(state.doc.sliceString(start, end), open[1]!)) return { from: start - open[0].length, to: end + close[0].length };
   return { from: start, to: end };
+}
+
+/// I tratti di `start`–`end` che un colore può avvolgere. Una scelta che
+/// comincia o finisce dentro un tratto già colorato ne prende un tag solo:
+/// lì si divide, o i tag si incrocerebbero (`<a>…<b>…</a>…</b>`). Nessuno, se
+/// fra i tag ci sono soltanto spazi. In una riga sola una scelta prende
+/// interi i collegamenti che taglia, e di una tabella le celle (`textParts`);
+/// di più righe i tratti sono già quelli.
+export function colorPieces(state: EditorState, start: number, end: number): { from: number; to: number }[] {
+  if (end > state.doc.lineAt(start).to) return piecesOf(state, start, end);
+  const parts = [...textParts(state, start, end, true)];
+  const blank = (from: number, to: number) => from >= to || !state.doc.sliceString(from, to).trim();
+  // Gli spazi ai bordi della scelta si colorano con lei.
+  if (parts.length === 1 && blank(start, parts[0]!.from) && blank(parts[0]!.to, end)) {
+    return piecesOf(state, Math.min(start, parts[0]!.from), Math.max(end, parts[0]!.to));
+  }
+  return parts.flatMap((part) => piecesOf(state, part.from, part.to));
+}
+
+function piecesOf(state: EditorState, start: number, end: number): { from: number; to: number }[] {
+  const whole = inside(state, start, end);
+  const text = state.doc.sliceString(start, end);
+  if (whole.from !== start || whole.to !== end || !/<\/?(?:span|mark)\b/i.test(text)) return [whole];
+  const open: { name: string; from: number; to: number }[] = [];
+  const alone: { from: number; to: number }[] = [];
+  for (const tag of text.matchAll(/<(\/?)(span|mark)\b[^>]*>/gi)) {
+    const at = { name: tag[2]!.toLowerCase(), from: start + tag.index, to: start + tag.index + tag[0].length };
+    if (isStrictlyInsideCode(state, at.from)) continue;
+    const pair = tag[1] ? open.map((each) => each.name).lastIndexOf(at.name) : -1;
+    if (!tag[1]) open.push(at);
+    else if (pair < 0) alone.push(at);
+    // Quelli aperti dopo e rimasti senza chiusura sono soli anche loro.
+    else alone.push(...open.splice(pair).slice(1));
+  }
+  const cuts = [...alone, ...open].sort((a, b) => a.from - b.from);
+  return [...cuts, { from: end, to: end }].flatMap((cut, i) => {
+    const from = i === 0 ? start : cuts[i - 1]!.to;
+    return state.doc.sliceString(from, cut.from).trim() ? [inside(state, from, cut.from)] : [];
+  });
+}
+
+/// In `text` ogni tag `name` che si chiude vi si era aperto, e viceversa.
+function paired(text: string, name: string): boolean {
+  let depth = 0;
+  for (const [tag] of text.matchAll(new RegExp(`</?${name}\\b[^>]*>`, "gi"))) {
+    depth += tag[1] === "/" ? -1 : 1;
+    if (depth < 0) return false;
+  }
+  return depth === 0;
 }
 
 const WHOLE = /^(<(span|mark)\s+class\s*=\s*(?:"([^"]*)"|'([^']*)')\s*>)([\s\S]*)<\/\2>$/i;
@@ -84,6 +160,8 @@ function wrapperOf(state: EditorState, from: number, to: number): Wrapper | null
   const name = open[1]!.toLowerCase();
   const closing = `</${name}>`;
   if (state.doc.sliceString(to, to + closing.length).toLowerCase() !== closing) return null;
+  // L'apertura di un tratto e la chiusura di un altro non sono un tag solo.
+  if (!paired(state.doc.sliceString(from, to), name)) return null;
   return {
     open: { from: from - open[0].length, to: from },
     close: { from: to, to: to + closing.length },
@@ -103,6 +181,13 @@ export function colorsAt(state: EditorState): { text: ContentColor | null; fill:
   return { text: pick("text"), fill: pick("fill") };
 }
 
+/// Una riga che aspetta il suo testo: vuota, o coi soli segni del blocco.
+function waitsForText(state: EditorState, pos: number): boolean {
+  const line = state.doc.lineAt(pos);
+  return !literalAt(state, pos) && fixedLine(state.doc, line, syntaxTree(state)) === null
+    && pos >= line.from + calloutMark(line) && !LONE_MEDIA.test(line.text.replace(BLOCK_MARKS, "").trim());
+}
+
 /// Ciò che «Colore» farebbe sul tratto: niente (`null`), la coppia vuota in
 /// una riga vuota, o il tag da cambiare, togliere o aggiungere con le sue
 /// classi. È la decisione senza la transazione: la barra chiede per ogni
@@ -116,8 +201,9 @@ type ColorPlan =
 function colorPlan(state: EditorState, kind: ColorKind, color: ContentColor | null, at?: { from: number; to: number }): ColorPlan | null {
   if (state.readOnly) return null;
   const range = at ?? colorRange(state);
-  // Una riga ancora vuota: c'è da fare solo se c'è un colore da dare.
-  if (!range) return color ? { k: "empty" } : null;
+  // Una riga ancora vuota: c'è da fare solo se c'è un colore da dare. In una
+  // scelta senza testo, niente.
+  if (!range) return color && state.selection.main.empty && waitsForText(state, state.selection.main.head) ? { k: "empty" } : null;
   const wrapper = wrapperOf(state, range.from, range.to);
   const kept = (wrapper?.classes.split(" ") ?? []).filter((each) => !each.startsWith(PREFIX[kind]));
   const classes = colorClasses([...kept, ...(color ? [`${PREFIX[kind]}${color}`] : [])].join(" "));
@@ -128,7 +214,12 @@ function colorPlan(state: EditorState, kind: ColorKind, color: ContentColor | nu
 /// Se `setContentColor` agirebbe qui, senza costruire la transazione.
 export function colorApplies(kind: ColorKind, color: ContentColor | null): (state: EditorState) => boolean {
   // Di più blocchi basta che uno abbia un colore da togliere: lo dice il comando.
-  return (state) => (color === null && state.selection.main.to > state.doc.lineAt(state.selection.main.from).to) || colorPlan(state, kind, color) !== null;
+  return (state) => {
+    const { from, to, empty } = state.selection.main;
+    if (color === null && to > state.doc.lineAt(from).to) return true;
+    if (empty || to > state.doc.lineAt(from).to) return colorPlan(state, kind, color) !== null;
+    return colorPieces(state, from, to).some((piece) => colorPlan(state, kind, color, piece) !== null);
+  };
 }
 
 /// Dà al tratto il colore `color` del testo o del fondo; `null` lo toglie.
@@ -181,12 +272,15 @@ export function setContentColor(kind: ColorKind, color: ContentColor | null, at?
       shift = open.length;
     }
     const main = state.selection.main;
+    // Il cursore resta sulla sua lettera; prima del testo ci entra, dopo le
+    // chiusure resta dopo di loro.
+    const set = state.changes(changes);
     const selection = at ? undefined : main.empty
-      ? EditorSelection.cursor(Math.max(range.from + shift, main.head + shift))
+      ? EditorSelection.cursor(main.head <= range.from ? range.from + shift : set.mapPos(main.head, -1))
       : EditorSelection.range(range.from + shift, range.to + shift);
     const lead = { from: state.doc.lineAt(range.from).from, to: range.to };
     const annotations = blockGesture.of({ kind: "color", lead, ...(color ? {} : { say: liveStrings.t("blocks.colored.none") }) });
-    dispatch(state.update({ changes, selection, effects, userEvent: "input.format", scrollIntoView: true, annotations }));
+    dispatch(state.update({ changes: set, selection, effects, userEvent: "input.format", scrollIntoView: true, annotations }));
     return true;
   };
 }

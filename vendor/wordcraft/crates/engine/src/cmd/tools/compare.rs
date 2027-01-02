@@ -1370,12 +1370,17 @@ fn strip_table_props(t: &wordcraft_doc::props::TableProps) -> wordcraft_doc::pro
 
 /// Strip revision bookkeeping from row properties (and any nested row table-property exceptions).
 fn strip_row_props(r: &wordcraft_doc::props::RowProps) -> wordcraft_doc::props::RowProps {
-    wordcraft_doc::props::RowProps { fmt_change: None, exceptions: r.exceptions.as_deref().map(|e| Box::new(strip_table_props(e))), ..r.clone() }
+    wordcraft_doc::props::RowProps {
+        fmt_change: None,
+        cnf: None,
+        exceptions: r.exceptions.as_deref().map(|e| Box::new(strip_table_props(e))),
+        ..r.clone()
+    }
 }
 
 /// Strip revision bookkeeping and structural merge fields from cell properties.
 fn strip_cell_props(c: &wordcraft_doc::props::CellProps) -> wordcraft_doc::props::CellProps {
-    wordcraft_doc::props::CellProps { fmt_change: None, span: 0, vmerge: wordcraft_doc::props::VMerge::None, ..c.clone() }
+    wordcraft_doc::props::CellProps { fmt_change: None, cnf: None, span: 0, vmerge: wordcraft_doc::props::VMerge::None, ..c.clone() }
 }
 
 /// Build a formatting [`wordcraft_doc::props::PropChange`] when formatting tracking is active and

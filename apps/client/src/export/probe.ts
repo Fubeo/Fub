@@ -176,6 +176,7 @@ class Probe {
   private readonly range = document.createRange();
   private readonly colors = new ColorReader();
   private readonly baselines = new BaselineReader();
+  private scale = 1;
 
   constructor(private readonly root: HTMLElement, private readonly options: ProbeOptions, faces?: FaceTable) {
     this.faces = faces ?? new FaceTable(options.fontFaces ?? []);
@@ -203,7 +204,7 @@ class Probe {
     const rect = el.getBoundingClientRect();
     const box = this.box(rect);
     if (el instanceof SVGSVGElement && !el.parentElement?.closest("svg")) {
-      this.vector(el, box);
+      this.vector(el, box, clip);
       // Le scritte del disegno arrivano come testo, sopra il vettore.
       this.svgText(el, intersect(clip, box), decor);
       return;
@@ -212,17 +213,24 @@ class Probe {
       this.image(el, box, clip);
       return;
     }
-    if (el instanceof HTMLElement && el !== this.root) this.paint(style, box, clip);
-    const lines = style.textDecorationLine;
-    const inner: Decor = {
-      under: decor.under || lines.includes("underline"),
-      strike: decor.strike || lines.includes("line-through"),
-    };
-    const clips = style.overflowX !== "visible" || style.overflowY !== "visible";
-    const innerClip = clips ? intersect(clip, box) : clip;
-    for (const child of el.childNodes) {
-      if (child.nodeType === Node.TEXT_NODE) this.text(child as Text, style, innerClip, inner);
-      else if (child.nodeType === Node.ELEMENT_NODE) this.element(child as Element, innerClip, inner);
+    const prevScale = this.scale;
+    // Anche fondo e bordi dell'elemento sono già sotto la sua trasformazione.
+    this.scale *= scaleOf(style.transform);
+    try {
+      if (el instanceof HTMLElement && el !== this.root) this.paint(style, box, clip);
+      const lines = style.textDecorationLine;
+      const inner: Decor = {
+        under: decor.under || lines.includes("underline"),
+        strike: decor.strike || lines.includes("line-through"),
+      };
+      const clips = style.overflowX !== "visible" || style.overflowY !== "visible";
+      const innerClip = clips ? intersect(clip, box) : clip;
+      for (const child of el.childNodes) {
+        if (child.nodeType === Node.TEXT_NODE) this.text(child as Text, style, innerClip, inner);
+        else if (child.nodeType === Node.ELEMENT_NODE) this.element(child as Element, innerClip, inner);
+      }
+    } finally {
+      this.scale = prevScale;
     }
   }
 
@@ -256,7 +264,7 @@ class Probe {
     const fill = this.colors.read(style.backgroundColor);
     if (fill[3] > 0) this.rect(intersect(box, clip), fill);
     const side = (width: string, kind: string, color: string, shape: (w: number) => Box) => {
-      const w = parseFloat(width);
+      const w = parseFloat(width) * this.scale;
       if (!(w > 0) || kind === "none" || kind === "hidden") return;
       const c = this.colors.read(color);
       if (c[3] > 0) this.rect(intersect(shape(w), clip), c);
@@ -277,11 +285,14 @@ class Probe {
   /// Un SVG come vettore: una copia senza scritte, con gli stili calcolati
   /// scritti sugli elementi, perché il CSS della pagina che lo veste non
   /// arriva al core.
-  private vector(svg: SVGSVGElement, box: Box): void {
+  private vector(svg: SVGSVGElement, box: Box, clip: Box): void {
     const w = box.right - box.left;
     const h = box.bottom - box.top;
     if (!(w > 0 && h > 0)) return;
+    if (box.right <= clip.left || box.left >= clip.right || box.bottom <= clip.top || box.top >= clip.bottom) return;
     const copy = svg.cloneNode(true) as SVGSVGElement;
+    // Lo stile proprio della radice (misure, margini) va via; la pittura scritta sotto resta.
+    copy.removeAttribute("style");
     const originals = [svg, ...svg.querySelectorAll("*")];
     const copies = [copy, ...copy.querySelectorAll("*")];
     originals.forEach((original, i) => {
@@ -296,8 +307,7 @@ class Probe {
     for (const node of copy.querySelectorAll("text, foreignObject, style")) node.remove();
     copy.setAttribute("width", String(w));
     copy.setAttribute("height", String(h));
-    if (!copy.getAttribute("viewBox")) copy.setAttribute("viewBox", `0 0 ${w} ${h}`);
-    copy.removeAttribute("style");
+    if (!copy.getAttribute("viewBox")) copy.setAttribute("viewBox", `0 0 ${w / this.scale} ${h / this.scale}`);
     copy.setAttribute("xmlns", "http://www.w3.org/2000/svg");
     const markup = new XMLSerializer().serializeToString(copy);
     this.items.push({ item: { tipo: "vettore", x: box.left, y: box.top, w, h, svg: markup }, top: box.top, bottom: box.bottom, whole: true });
@@ -326,10 +336,10 @@ class Probe {
     const data = node.data;
     if (!data.trim()) return;
     let face = -1;
-    const size = parseFloat(style.fontSize);
+    const size = parseFloat(style.fontSize) * this.scale;
     const color = this.colors.read(style.webkitTextFillColor || style.color);
     if (!(size > 0) || color[3] === 0) return;
-    const ascent = this.baselines.ascent(style);
+    const ascent = this.baselines.ascent(style) * this.scale;
     const upper = style.textTransform === "uppercase";
     const lower = style.textTransform === "lowercase";
     let run: { top: number; bottom: number; x: number; right: number; text: string; at: number[] } | null = null;
@@ -383,17 +393,27 @@ class Probe {
         continue;
       }
       const shown = upper ? char.toUpperCase() : lower ? char.toLowerCase() : char;
-      if ([...shown].length !== 1) {
+      const letters = spreadLetters(shown, b.left, b.right);
+      if (letters.length === 0) {
         flush();
         continue;
       }
       if (run && Math.abs(b.top - run.top) < 0.5 && b.left >= run.right - 0.5 - size) {
-        run.text += shown;
-        run.at.push(round(b.left - run.x));
+        for (const entry of letters) {
+          run.text += entry.char;
+          run.at.push(round(entry.at - run.x));
+        }
         run.right = Math.max(run.right, b.right);
       } else {
         flush();
-        run = { top: b.top, bottom: b.bottom, x: b.left, right: b.right, text: shown, at: [0] };
+        run = {
+          top: b.top,
+          bottom: b.bottom,
+          x: b.left,
+          right: b.right,
+          text: letters.map((entry) => entry.char).join(""),
+          at: letters.map((entry) => round(entry.at - b.left)),
+        };
       }
     }
     flush();
@@ -536,12 +556,20 @@ function collectRules(sheet: CSSStyleSheet, into: Map<string, FontRule[]>): void
     if (typeof CSSImportRule !== "undefined" && rule instanceof CSSImportRule && rule.styleSheet) collectRules(rule.styleSheet, into);
     if (!(rule instanceof CSSFontFaceRule)) continue;
     const family = unquote(rule.style.getPropertyValue("font-family")).toLowerCase();
-    const url = /url\(\s*["']?([^"')]+)["']?\s*\)/u.exec(rule.style.getPropertyValue("src"))?.[1];
+    const urlMatch = /url\(\s*(?:"([^"]+)"|'([^']+)'|([^"')\s]+))\s*\)/u.exec(rule.style.getPropertyValue("src"));
+    const url = urlMatch?.[1] ?? urlMatch?.[2] ?? urlMatch?.[3];
     if (!family || !url) continue;
     const base = sheet.href ?? location.href;
     // Il percorso com'è nel vault: l'URL scrive uno spazio come `%20`.
     const file = safeDecode(new URL(url, base).pathname);
-    const weights = rule.style.getPropertyValue("font-weight").split(/\s+/u).map(Number).filter((n) => n > 0);
+    const weights = rule.style
+      .getPropertyValue("font-weight")
+      .split(/\s+/u)
+      .map((w) => {
+        const key = w.toLowerCase();
+        return key === "normal" ? 400 : key === "bold" ? 700 : Number(w);
+      })
+      .filter((n) => n > 0);
     const weight: [number, number] = weights.length === 0 ? [400, 400] : [weights[0], weights[weights.length - 1]];
     const italic = /italic|oblique/u.test(rule.style.getPropertyValue("font-style"));
     const list = into.get(family) ?? [];
@@ -593,11 +621,12 @@ export class ColorReader {
       color = [Number(plain[1]), Number(plain[2]), Number(plain[3]), alpha];
     } else if (this.context) {
       this.context.clearRect(0, 0, 1, 1);
+      // Un valore che la tela non riconosce lascia quello di prima.
+      this.context.fillStyle = "rgba(0, 0, 0, 0)";
       this.context.fillStyle = value;
       this.context.fillRect(0, 0, 1, 1);
       const [r, g, b, a] = this.context.getImageData(0, 0, 1, 1).data;
-      color = a === 0 ? [0, 0, 0, 0] : [Math.round((r * 255) / a), Math.round((g * 255) / a), Math.round((b * 255) / a), round(a / 255)];
-      color = [Math.min(255, color[0]), Math.min(255, color[1]), Math.min(255, color[2]), color[3]];
+      color = a === 0 ? [0, 0, 0, 0] : [r, g, b, round(a / 255)];
     }
     this.cache.set(value, color);
     return color;
@@ -655,4 +684,25 @@ class BaselineReader {
   dispose(): void {
     this.host.remove();
   }
+}
+
+/// Distribuisce i punti di codice di una lettera trasformata (`ß` -> `SS`)
+/// lungo la sua scatola, così il core riceve una posizione per ciascuno.
+export function spreadLetters(shown: string, left: number, right: number): { readonly char: string; readonly at: number }[] {
+  const chars = [...shown];
+  const n = chars.length;
+  return chars.map((char, i) => ({ char, at: left + (i * (right - left)) / n }));
+}
+
+/// Il fattore di scala di un `transform` calcolato (`matrix(a, b, c, d, e, f)`):
+/// serve a scalare corpo, linea di base e bordi quanto le posizioni misurate.
+export function scaleOf(transform: string): number {
+  const match = /^matrix\(\s*([^,]+),\s*([^,]+),\s*([^,]+),\s*([^,]+),\s*([^,]+),\s*([^,)]+)\s*\)$/u.exec(transform.trim());
+  if (!match) return 1;
+  const parts = match.slice(1).map((part) => part.trim());
+  if (parts.some((part) => part === "")) return 1;
+  const nums = parts.map(Number);
+  if (nums.some((n) => !Number.isFinite(n))) return 1;
+  const scale = Math.hypot(nums[0]!, nums[1]!);
+  return Number.isFinite(scale) && scale > 0 ? scale : 1;
 }

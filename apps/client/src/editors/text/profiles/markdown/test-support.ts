@@ -47,12 +47,12 @@ function sameStart(before: EditorState, after: EditorState): void {
 }
 
 /// Esegue `create` con il parser a corto di tempo, come su un PC molto
-/// carico: ogni lettura dell'orologio salta avanti di un secondo, così ogni
+/// carico: ogni lettura dell'orologio salta avanti di `step` ms, così ogni
 /// lavoro a tempo del parser si ferma dopo un solo passo. Serve a provare
 /// che un test non dipende da quanto il parser riesce a fare da solo.
-export function withStarvedParser<T>(create: () => T): T {
+export function withStarvedParser<T>(create: () => T, step = 1000): T {
   let now = Date.now();
-  const clock = vi.spyOn(Date, "now").mockImplementation(() => (now += 1000));
+  const clock = vi.spyOn(Date, "now").mockImplementation(() => (now += step));
   try {
     return create();
   } finally {

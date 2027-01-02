@@ -55,7 +55,11 @@ export class NameBox {
 
     // Entrando si sceglie tutto il nome: si scrive sopra, come in Excel.
     this.input.addEventListener("focus", () => this.input.select(), { signal });
-    this.input.addEventListener("input", () => this._clearError(), { signal });
+    this.input.addEventListener("input", () => {
+      // Si scrive già altro: la risposta di prima non prende il fuoco.
+      this._ticket += 1;
+      this._clearError();
+    }, { signal });
     this.input.addEventListener("blur", () => {
       this._ticket += 1;
       this._clearError();

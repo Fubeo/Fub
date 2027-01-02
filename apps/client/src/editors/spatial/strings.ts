@@ -17,7 +17,8 @@ import { LAYERS_EN, LAYERS_IT } from "./strings/layers";
 import { SELECTION_EN, SELECTION_IT } from "./strings/selection";
 import { CHROME_EN, CHROME_IT } from "./strings/chrome";
 // Il Disegno completo: le finestre (K6 T6) e la scheda Risorse (K6 T10).
-import { COLONNA_EN, COLONNA_IT, COMPLETO_EN, COMPLETO_IT, RISORSE_EN, RISORSE_IT, TEMI_EN, TEMI_IT } from "./strings/completo";
+import { COLONNA_EN, COLONNA_IT, COMPLETO_EN, COMPLETO_IT, TEMI_EN, TEMI_IT } from "./strings/completo";
+import { RISORSE_EN, RISORSE_IT } from "./strings/risorse";
 import { OPZIONI_CORNICE_EN, OPZIONI_CORNICE_IT } from "./strings/cornice/opzioni";
 import { SPOSTA_EN, SPOSTA_IT } from "./strings/cornice/sposta";
 import { VASSOIO_EN, VASSOIO_IT } from "./strings/cornice/vassoio";

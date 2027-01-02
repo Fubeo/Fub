@@ -14,7 +14,10 @@ import { waiter } from "./test-wait";
 
 vi.setConfig({ testTimeout: 20_000 });
 
-const box = vi.hoisted(() => ({ host: null as FakeHost | null }));
+const box = vi.hoisted(() => ({
+  host: null as FakeHost | null,
+  pick: (): Promise<string | null> => Promise.resolve("/vault"),
+}));
 
 let activeStop: (() => void) | null = null;
 
@@ -46,7 +49,7 @@ vi.mock("./host/ipc", () => {
 
 vi.mock("./host/dialog", () => ({
   confirm: () => Promise.resolve(true),
-  pickFolder: () => Promise.resolve("/vault"),
+  pickFolder: () => box.pick(),
   pickFile: () => Promise.resolve(null),
 }));
 
@@ -127,6 +130,7 @@ beforeEach(() => {
   activeStop = null;
   document.body.innerHTML = "";
   localStorage.clear();
+  box.pick = () => Promise.resolve("/vault");
 });
 
 describe("il profilo di un vault nuovo", () => {
@@ -245,5 +249,88 @@ describe("il profilo di un vault nuovo", () => {
     await waitFor("il vault si mostra", vaultShown);
     expect(document.body.textContent).toContain("Il profilo non si è applicato");
     expect(document.body.textContent).toContain("arriva più avanti");
+  });
+});
+
+describe("il benvenuto quando qualcosa va storto", () => {
+  const errorBox = () => document.getElementById("onboarding-error")!;
+  const retry = () => document.getElementById("onboarding-retry") as HTMLButtonElement;
+
+  it("«Riprova» dopo una creazione fallita chiede ancora il profilo", async () => {
+    const fake = await start(host());
+    const repair = fake.fault("openVault", "cartella illeggibile");
+    await create();
+    await waitFor("l'errore si vede", () => !errorBox().hidden);
+    expect(errorBox().textContent).toContain("cartella illeggibile");
+    repair();
+    retry().click();
+    await waitFor("la schermata del profilo", () => screen() !== null);
+  });
+
+  it("un selettore di cartelle che non si apre si dice, e «Riprova» lo riapre", async () => {
+    const fake = await start(host());
+    box.pick = () => Promise.reject(new Error("nessun selettore di file"));
+    await create();
+    await waitFor("l'errore si vede", () => !errorBox().hidden);
+    expect(errorBox().textContent).toContain("nessun selettore di file");
+    expect(fake.atGate("openVault")).toHaveLength(0);
+    box.pick = () => Promise.resolve("/vault");
+    retry().click();
+    // Era «Crea»: il secondo giro chiede il profilo come il primo.
+    await waitFor("la schermata del profilo", () => screen() !== null);
+  });
+
+  it("un elenco dei recenti letto prima di «togli» non rimette il vault tolto", async () => {
+    const fake = createFakeHost({
+      file: {},
+      initialVault: null,
+      knownVaults: ["Uno", "Due", "Tre"].map((name) => ({ root: `/${name.toLowerCase()}`, name, icon: null, favorite: false, last_opened: 0, keys_seen: {}, keys_seen_profiles: {} })),
+    });
+    await start(fake);
+    const names = () => [...document.querySelectorAll("#onboarding-recent .link-button")].map((b) => b.textContent);
+    const forget = (at: number) => document.querySelectorAll<HTMLButtonElement>("#onboarding-recent .onboarding-forget")[at]!.click();
+    await waitFor("i recenti si vedono", () => names().length === 3);
+    // La rilettura del primo «togli» arriva dopo quella del secondo.
+    const api = fake.module.api;
+    const read = api.knownVaults;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let reads = 0;
+    api.knownVaults = async () => {
+      const first = ++reads === 1;
+      const vaults = await read();
+      if (first) await gate;
+      return vaults;
+    };
+    forget(0);
+    await waitFor("la prima rilettura è partita", () => reads === 1);
+    await settle();
+    forget(1);
+    await waitFor("resta solo Tre", () => names().join() === "Tre");
+    // Si è già andati altrove: la rilettura superata non riporta indietro il fuoco.
+    document.getElementById("onboarding-create")!.focus();
+    release();
+    await settle();
+    expect(names()).toEqual(["Tre"]);
+    expect(document.activeElement?.id).toBe("onboarding-create");
+  });
+
+  it("chiusa la finestra, un «togli» in viaggio non ridisegna i recenti", async () => {
+    const fake = createFakeHost({
+      file: {},
+      initialVault: null,
+      knownVaults: ["Uno", "Due"].map((name) => ({ root: `/${name.toLowerCase()}`, name, icon: null, favorite: false, last_opened: 0, keys_seen: {}, keys_seen_profiles: {} })),
+    });
+    await start(fake);
+    await waitFor("i recenti si vedono", () => document.querySelectorAll("#onboarding-recent .link-button").length === 2);
+    const unlock = fake.throttle("forgetVault");
+    document.querySelector<HTMLButtonElement>("#onboarding-recent .onboarding-forget")!.click();
+    await waitFor("la richiesta è partita", () => fake.atGate("forgetVault").length === 1);
+    activeStop!();
+    activeStop = null;
+    const reads = fake.atGate("knownVaults").length;
+    unlock();
+    await settle();
+    expect(fake.atGate("knownVaults")).toHaveLength(reads);
   });
 });

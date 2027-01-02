@@ -498,6 +498,7 @@ impl WatcherFactory for ArcScanFailure {
 }
 
 struct WaitingWriter {
+    failure: Option<String>,
     watching: Arc<AtomicBool>,
     worker: Option<std::thread::JoinHandle<()>>,
 }
@@ -505,6 +506,10 @@ struct WaitingWriter {
 impl VaultWatcher for WaitingWriter {
     fn is_watching(&self) -> bool {
         self.watching.load(Ordering::Relaxed)
+    }
+
+    fn start_failure(&self) -> Option<String> {
+        self.failure.clone()
     }
 }
 
@@ -573,6 +578,7 @@ impl WatcherFactory for FailsAfterStart {
         assert!(poisoned.is_err(), "the fixture poisoned the workspace");
 
         Ok(Box::new(WaitingWriter {
+            failure: None,
             watching,
             worker: Some(worker),
         }))
@@ -610,6 +616,52 @@ fn a_post_start_error_releases_the_opening_turn_before_joining_a_waiting_writer(
     open_with_timeout(Arc::clone(&host), root).expect("the same host retries with a fresh vault");
     assert_eq!(calls.load(Ordering::SeqCst), 2);
     assert!(close_with_timeout(host).is_empty());
+}
+
+/// La radice non si guarda, ma un thread del rilevatore aspetta già il turno.
+struct FailsWithADelivery {
+    delivered: Arc<AtomicBool>,
+}
+
+impl WatcherFactory for FailsWithADelivery {
+    fn start(
+        &self,
+        _root: &Utf8Path,
+        workspace: Custody<Workspace>,
+        watching: Arc<AtomicBool>,
+    ) -> Result<Box<dyn VaultWatcher>, String> {
+        let delivered = Arc::clone(&self.delivered);
+        let (waiting_tx, waiting_rx) = std::sync::mpsc::sync_channel(1);
+        let worker = std::thread::spawn(move || {
+            assert!(
+                workspace.try_write().is_none(),
+                "the opening holds the turn"
+            );
+            waiting_tx.send(()).expect("worker announces its wait");
+            drop(workspace.write());
+            delivered.store(true, Ordering::SeqCst);
+        });
+        waiting_rx.recv_timeout(TIMEOUT).expect("the worker waits");
+        Ok(Box::new(WaitingWriter {
+            failure: Some("la radice non si guarda".into()),
+            watching,
+            worker: Some(worker),
+        }))
+    }
+}
+
+#[test]
+fn a_failed_start_fails_the_opening_without_waiting_for_its_own_turn() {
+    let (_dir, root) = root();
+    let delivered = Arc::new(AtomicBool::new(false));
+    let host = Arc::new(Host::new().with_watcher(Box::new(FailsWithADelivery {
+        delivered: Arc::clone(&delivered),
+    })));
+    let error = open_with_timeout(Arc::clone(&host), root).expect_err("the root is not watched");
+    assert!(matches!(error, PluginError::Io(_)), "{error:?}");
+    assert!(error.to_string().contains("la radice non si guarda"));
+    assert!(delivered.load(Ordering::SeqCst), "the worker was joined");
+    assert!(host.debug_workspace(None).is_err(), "no partial session");
 }
 
 struct PanicsOnDrop;

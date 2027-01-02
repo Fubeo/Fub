@@ -4,7 +4,7 @@
 // Regole copiate da `media/pdf-annotations.ts` (senza importarlo, perché lo toglie T13):
 // ogni pagina diventa un documento SVG autonomo mostrato in un `<img>` da `blob:`,
 // dove `<script>` e risorse esterne (`<image href="https://…">`) non partono mai.
-import { A4, pdfOf, verdict, type PdfFacts, type RootFacts } from "../spatial/pdf/pages";
+import { A4, pdfOf, type RootFacts } from "../spatial/pdf/pages";
 import { digest as digestOf, pageSize, positive } from "../spatial/scene/annotations";
 import { openSource, ReadError } from "../spatial/scene/read";
 import { href } from "../spatial/scene/values";
@@ -36,9 +36,7 @@ const RESOURCES: ReadonlySet<string> = new Set([
 
 export type BackdropNotice =
   | "media.pdf.annotations_foreign"
-  | "media.pdf.annotations_unreadable"
-  | "pdf.changed"
-  | "pdf.changed.pages";
+  | "media.pdf.annotations_unreadable";
 
 export interface PageBackdrop {
   readonly root: RootFacts;
@@ -48,7 +46,7 @@ export interface PageBackdrop {
 }
 
 export type BackdropRead =
-  | { readonly kind: "ok"; readonly backdrop: PageBackdrop; readonly notice: BackdropNotice | null }
+  | { readonly kind: "ok"; readonly backdrop: PageBackdrop; readonly notice: null }
   | { readonly kind: "foreign"; readonly notice: "media.pdf.annotations_foreign" }
   | { readonly kind: "unreadable"; readonly notice: "media.pdf.annotations_unreadable" }
   | { readonly kind: "elsewhere"; readonly notice: null };
@@ -102,7 +100,6 @@ export function readBackdrop(
   fubannId: string,
   pdfId: string,
   liveIds: ReadonlySet<string> = new Set(),
-  pdfFacts?: PdfFacts,
 ): BackdropRead {
   let opened: ReturnType<typeof openSource>;
   try {
@@ -177,14 +174,6 @@ export function readBackdrop(
   const firstSize =
     [...pages.values()].flat().find((group) => group.size !== null)?.size ?? null;
 
-  let notice: BackdropNotice | null = null;
-  if (pdfFacts && (facts.digest !== null || facts.pages !== null)) {
-    const v = verdict(facts, pdfFacts);
-    if (v.state === "changed") {
-      notice = facts.digest === null ? "pdf.changed.pages" : "pdf.changed";
-    }
-  }
-
   const cache = new Map<string, string>();
   const backdrop: PageBackdrop = {
     root: facts,
@@ -203,7 +192,7 @@ export function readBackdrop(
       return out;
     },
   };
-  return { kind: "ok", backdrop, notice };
+  return { kind: "ok", backdrop, notice: null };
 }
 
 /// Monta un SVG di sfondo in un `<img>` da `blob:` (confine di sicurezza: niente script né rete).

@@ -77,19 +77,17 @@ impl ViewProvider for TemplateView {
         let Some(template) = action.payload.get(TEMPLATE).and_then(|v| v.as_str()) else {
             return Ok(ViewUpdate::None);
         };
-        match host.run_command(
+        // Un rifiuto è un errore dell'azione: la shell lo dice, e l'elenco
+        // resta dov'è.
+        let outcome = host.run_command(
             NOTES_FROM_TEMPLATE,
             serde_json::json!({ TEMPLATE: template }),
-        ) {
-            Ok(outcome) => match outcome.effect {
-                CommandEffect::Navigate { doc } => Ok(ViewUpdate::Navigate {
-                    doc_id: doc.as_str().to_string(),
-                }),
-                _ => Ok(ViewUpdate::Replace { root: tree(host)? }),
-            },
-            Err(and) => Ok(ViewUpdate::Replace {
-                root: UiNode::failed(Text::from(and.to_string()), None),
+        )?;
+        match outcome.effect {
+            CommandEffect::Navigate { doc } => Ok(ViewUpdate::Navigate {
+                doc_id: doc.as_str().to_string(),
             }),
+            _ => Ok(ViewUpdate::Replace { root: tree(host)? }),
         }
     }
 }
@@ -269,8 +267,8 @@ pub(super) fn calendar_action(
     host: &mut dyn HostApi,
 ) -> Result<ViewUpdate, PluginError> {
     let step = match action.action.0.as_str() {
-        CALENDAR_PREV => Some(-1),
-        CALENDAR_NEXT => Some(1),
+        CALENDAR_PREV => Some(-crate::calendar_grid::month_step(&action.payload)),
+        CALENDAR_NEXT => Some(crate::calendar_grid::month_step(&action.payload)),
         CALENDAR_TODAY => {
             host.set_view_state(SHOWN, None)?;
             None
@@ -279,17 +277,15 @@ pub(super) fn calendar_action(
             let Some(date) = action.payload.get(DATE).and_then(|v| v.as_str()) else {
                 return Ok(ViewUpdate::None);
             };
-            return match host.run_command(NOTES_DAILY, serde_json::json!({ DATE: date })) {
-                Ok(outcome) => match outcome.effect {
-                    CommandEffect::Navigate { doc } => Ok(ViewUpdate::Navigate {
-                        doc_id: doc.as_str().to_string(),
-                    }),
-                    _ => Ok(ViewUpdate::Replace {
-                        root: calendar(host)?,
-                    }),
-                },
-                Err(and) => Ok(ViewUpdate::Replace {
-                    root: UiNode::failed(Text::from(and.to_string()), None),
+            // Un rifiuto è un errore dell'azione: la shell lo dice, e il mese
+            // resta dov'è.
+            let outcome = host.run_command(NOTES_DAILY, serde_json::json!({ DATE: date }))?;
+            return match outcome.effect {
+                CommandEffect::Navigate { doc } => Ok(ViewUpdate::Navigate {
+                    doc_id: doc.as_str().to_string(),
+                }),
+                _ => Ok(ViewUpdate::Replace {
+                    root: calendar(host)?,
                 }),
             };
         }

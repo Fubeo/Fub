@@ -2,20 +2,15 @@
 
 ## In coda
 
-- Avvisi e licenze dei materiali di terzi: caratteri Foxit, caratteri dell'interfaccia, dizionari, due icone di Lucide, motori Craft; un file con tutte le licenze dentro i pacchetti dell'app
-
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 
-- Alcune baseline dei documenti sono di prima che il vassoio avesse Trova: le foto nuove ne differiscono sotto la soglia (Trova c'è, una voce passa in «Altri comandi») e il bot rifà solo quelle oltre la soglia; nella manutenzione degli strumenti, un modo di rinfrescare le baseline sotto la soglia
 - Scrivere gli `.odt`: si aprono in sola lettura e se ne salva una copia `.docx`; serve un codec che riporti il pacchetto sul file senza perdere niente
-- [#920](https://github.com/Fubeo/Fub/issues/920) Aprire e chiudere tanti file di ogni tipo lascia ancora circa 1,5 MB a giro nella WebView, senza i documenti Word: causa da cercare
-- lieve · La barra dei documenti perde la scelta di una voce di menu, per esempio «Verticale», se il suo stato non è ancora aggiornato: la voce risulta ancora scelta e non parte niente (`editors/documenti/bar/spec.ts`); visto solo col motore rallentato di 700 ms
+- [#920](https://github.com/Fubeo/Fub/issues/920) Aprire e chiudere tanti file di ogni tipo lascia ancora circa 0,4 MB a giro nella WebView, che rallentano col passare dei giri (il processo dell'app non cresce più, e nessun tipo di file da solo cresce): causa da cercare nei tipi insieme
 - Foto di fine area dei documenti e dei fogli (ramo `foto/documenti`), dopo T33
 
 ## PDF ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-pdf/PLAN.md))
 
 In pausa ([scelte temporanee](project/scelte-temporanee.md)), il cambio del motore:
-
 - T27 · La cartella comune `vendor/craft-libs`
 - T28 · Un solo `hayro` nell'esportazione dei PDF
 - T33 · La copia di PdfCraft, con le parti spente
@@ -40,7 +35,6 @@ In pausa ([scelte temporanee](project/scelte-temporanee.md)), il cambio del moto
 ## Barra fluttuante ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-barra-fluttuante/PLAN.md))
 
 In pausa ([scelte temporanee](project/scelte-temporanee.md)).
-
 - T5 · Banco di conformità precoce, animazioni e fixture di prova per `cornice-barra`
 - T13 · Assemblatore `mountFloatingBar`, API di banco `window.__fub.barre` e conformità motore + Libreria bianca (`mount.t
 - T15 · Adattatore `docx`/`odt` (Documenti Word) sopra `editors/documenti/` + `kit/office-bar/`
@@ -59,69 +53,23 @@ In pausa ([scelte temporanee](project/scelte-temporanee.md)).
 
 ## Segnalazioni aperte
 
-- [#577](https://github.com/Fubeo/Fub/issues/577) Banco WebView R1: la pendenza della memoria per giro oscilla attorno alla soglia
-- Notte: il referto dice macchina e scheda video, e il confronto è solo fra notti dello stesso PC (una notte su un altro PC dà falsi allarmi sulla memoria)
-- [#576](https://github.com/Fubeo/Fub/issues/576) Disegni grandi: la pressione con Selezione è più lenta dopo #558 (regole `:has` del tema)
 - [#555](https://github.com/Fubeo/Fub/issues/555) Editor Markdown sul telefono: conformità al prototipo della cornice
 - [#525](https://github.com/Fubeo/Fub/issues/525) PDF: sfogliare una pagina blocca il thread principale per circa 22 ms
-- [#509](https://github.com/Fubeo/Fub/issues/509) Script di guardia e banchi: punti a rischio basso dell'audit del 20/11
 - [#440](https://github.com/Fubeo/Fub/issues/440), [#254](https://github.com/Fubeo/Fub/issues/254), [#253](https://github.com/Fubeo/Fub/issues/253) Valutare gli aggiornamenti di VectorCraft, WordCraft e GridCraft segnalati ogni settimana
-- [#314](https://github.com/Fubeo/Fub/issues/314) Skin facili da creare: una pelle che eredita da quella di serie
+- [#314](https://github.com/Fubeo/Fub/issues/314) Congelare gli hook dei temi: togliere o rinominare un hook fa fallire un test (quando l'interfaccia è assestata)
 - [#283](https://github.com/Fubeo/Fub/issues/283) S7 nella WebView vera: nessun fotogramma oltre 33 ms, misura su una macchina con la GPU
-- [#865](https://github.com/Fubeo/Fub/issues/865) macOS: 6 test rossi nella corsa settimanale (temi collegati, pennello a macchia)
 
 ## Difetti del collaudo del 10 novembre
 
 Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
-- lieve · I comandi che creano un file e poi lo aprono (disegno nuovo, nota da modello, nota del giorno) non chiedono prima alla scheda che tiene del testo: il testo resta, ma il file nasce e non si apre. L'avviso dice «La scheda resta aperta» anche a chi voleva dividere
-- lieve · Foglio: con la cella aperta (non la barra della formula) la barra di scorrimento la conferma
-- lieve · Disegno «Completo»: ciò che è scritto a metà in un campo delle sezioni (nome, misura di una tavola) sparisce se arriva un testo da fuori, perché le sezioni si rifanno (`createSezioniList` in `spatial/tools/resources-panel.ts`): prima le tavole vanno riconosciute per id e non per posto
-- lieve · Disegno: il motore conosce i livelli solo per id. In un livello corrente senza id i suoi strumenti chiedono prima di prepararlo, e il Pennello tondo non dice mai il livello corrente (`DrawingGesture.layer` in `fub-abi/src/drawing.rs`, e il comando del pennello)
-- lieve · Disegno «Completo»: ciò che si incolla, un simbolo inserito e una forma o un grafico fatti con un clic vanno nel livello più alto visibile e libero, non in quello corrente, con o senza id: quei comandi non dicono il livello (`famiglie/mod.rs` del motore; letto, da provare)
-- lieve · Disegno: il motore vettoriale spento da un'altra finestra, dalla riga di comando o da un agente perde ancora il tracciato aperto, e lo dice
-- lieve · Chiudendo o ricaricando Fub restano scoperti: una cartella nuova o un titolo già mandati e senza risposta; ricaricando si perde la cronologia del disegno, che sta solo in memoria (letto, da provare)
-- lieve · Tutto Fub, app Linux: nella casella di testo e nella linguetta di un foglio, nella scheda del margine e nel testo Excalidraw Ctrl+Z non annulla (WebKitGTK lo lascia a `ui/keyboard.ts`, e quei campi fermano il tasto)
-- lieve · Banco: i casi della forma ferma (numero di una Base, casella e linguetta del foglio, gruppi e titoli della lavagna, Excalidraw, nome nella testata, Word) diventano fissi in `bench/cursore-fermo.mjs`, accanto alle note
-- lieve · Documenti Word, Scrittura: nei documenti molto lunghi le lettere si dipingono sfocate (a 4.000 paragrafi con circa metà dei punti dello schermo, a 15.000 con un quarto), perché il tetto di `paint/tiles.ts` conta la pagina intera e non ciò che si vede
-- lieve · Documenti Word: la copia per i lettori di schermo non si rifà dopo un comando della barra o una modifica fatta in un altro riquadro
-- lieve · Documenti Word molto lunghi: il primo spostamento del cursore dopo una lettera impagina di nuovo tutto (`session/layout.rs`), e a 15.000 paragrafi l'impaginazione costa ancora circa 28 ms per lettera
-- lieve · Banco dei disegni grandi (`bench/large.mjs`): la scelta a 49.900 elementi segna a caso sul runner un compito lungo appena sopra i 50 ms, anche su commit di soli documenti ([#588](https://github.com/Fubeo/Fub/issues/588)); serve una misura più stabile di tre giri
-- lieve · Lavagna: dopo un a capo semplice le righe di una nota aperta si spostano ancora, e così il rientro di elenchi e citazioni
-- **grave, può perdere dati** · Rinominando o cestinando una nota mentre la cartella dei dati dei componenti non si riesce a leggere, i dati della nota restano al vecchio posto senza avviso e la raccolta successiva li cancella (`fub-kernel/src/documents.rs`, `plugin_data_roots`); trovato leggendo, manca la prova che lo riproduce
-- medio · Una nota col percorso molto lungo (oltre 255 byte una volta codificato) non si rinomina più appena un componente tiene dei dati nel vault, anche se quella nota non ne ha (`fub-kernel/src/docdata.rs`); trovato leggendo, manca la prova
-- medio · Riga di comando: `pair pair`, `pair unpair` e `login` ignorano `--dry-run` e scrivono; `properties --set` si può fermare a metà senza dire che cosa ha già scritto
-- medio · Riga di comando: `publish watch` si ferma dopo una pubblicazione fatta altrove e non dice come ripartire; nella modalità interattiva un comando che chiede conferma blocca il programma, e `capture` è rifiutato se è partita con `--vault`
-- lieve · Riga di comando: `--offset` senza `--limit` è ignorato, `chiave?` non trova niente, la guida elenca forme che poi rifiuta
-- grave · Link: `[[cartella/Bando.pdf]]` con accanto la nota `cartella/Bando.md` apre la nota, e rinominandola il link al PDF viene riscritto verso di lei; lo stesso con maiuscole diverse e una cartella nel nome (`graph/link_graph.rs` 404-429, 484-515; `workspace/rename.rs` 1211-1227)
-- grave · Impostazioni della macchina: se il file è un collegamento, `write` lo svuota e poi lo riscrive; a disco pieno resta vuoto (`storage/fs_atomic.rs` 138-145)
-- grave · Dati dei componenti: nota rinominata ad app chiusa, indicizzazione annullata alla riapertura, terza apertura: la rinomina non si riconosce più, i dati dei componenti si cancellano, icona e bozza restano sotto il nome vecchio (`fub-host/src/runner/shared.rs` 361, `workspace/index_batch.rs` 900-912). Prima una prova che fallisce; insieme `plugin_data_roots` e `Migration::undo`
-- grave · Spostando una nota restano rotti i suoi link per percorso alle immagini, e spostando una cartella con immagine e nota un link giusto si riscrive sbagliato; annullare non lo ripara (`workspace/rename.rs` 1308-1340 e 560-612, `commands/folders.rs` 171). Prima le prove che falliscono, compreso l'annulla; la prova `svg_vault.rs` 759-795 fissa il caso contrario; insieme «link a un PDF riscritto verso la nota»
-- medio · Bozze: una nota col percorso codificato oltre 255 byte non ha la bozza di riserva (`drafts.rs` 295)
-- medio · Promemoria: con un fuso scelto diverso da quello del sistema l'avviso suona all'ora di Greenwich (`locale.rs` 290-299)
-- medio · Allegati non usati: il controllo non guarda la cartella degli allegati e con due omonimi elenca quello usato (`health.rs` 61-63)
-- medio · Dati dei componenti: se rinominare una nota si annulla a metà e di una mossa interrotta prima è rimasto `<nuovo nome>.in-progress`, i dati della nota non tornano indietro e la raccolta dopo li cancella (`crates/fub-kernel/src/docdata.rs`, `Migration::undo`): prima una prova che fallisce, insieme all'elenco delle cartelle dei componenti che tace gli errori (`documents.rs`, `plugin_data_roots`).
-- medio · Ripristino di un'istantanea: cartelle vuote e date di modifica si perdono per sempre, anche nella copia di sicurezza (`snapshot/apply.rs`, `snapshot/recovery.rs`)
-- medio · Istantanea: un nome come «Perché?.md» la fa fallire per tutto il vault, e con lei il ripristino (`snapshot.rs` 531; può essere voluto)
-- medio · Rinomina interrotta con un file cambiato nel frattempo: lo stesso avviso a ogni apertura, non si scarta, e i link dopo il primo in conflitto restano col nome vecchio (`fub-host/src/jobs.rs` 527-622)
-- medio · Stampa, export e anteprime: la nota è resa a pezzi, indice incompleto e ripiegabile rotto da un diagramma o una formula (`renderer.rs` 296-391)
-- medio · Dati dei componenti: si perdono anche quando un programma di sincronizzazione rinomina una nota ricreando il file; `vault-and-files.md` 61-63 promette il contrario (`workspace/housekeeping.rs` 884, 911-916); il dubbio fra più rinomine si dimentica alla riapertura (`index_batch.rs` 906)
-- medio · Una nota col nome fra circa 240 e 255 byte si apre ma non si salva, sposta o cestina (`storage/fs_storage.rs` 87, `temp_name`)
-- medio · Con un `.gitignore` non UTF-8 il vault non si apre (`vault.rs` 53-80)
-- medio · `![[Nota#^id]]` verso una voce d'elenco o un paragrafo in citazione non trova niente (`workspace.rs` 1170)
-- medio · Un vault alla radice di un'unità, o con la cartella madre non scrivibile, non si apre: il lucchetto di scrittura sta nella madre (`fub-host/src/automation.rs` 42-55, `session/opening.rs` 211)
-- medio · Rinominare una nota citata con un link a riferimento (`[testo][r]`) è rifiutato (`fub-format-markdown/src/rewrite.rs` 154-224)
-- medio · Rinominare una nota citata da una nota illeggibile fallisce tutta, senza dire quale (`workspace/rename_plans.rs` 610-629)
-- lieve · Nucleo: registro: «conserva N giorni» si ferma a una riga rotta e si svuota se l'ultima operazione passa 10.000 righe (`journal.rs` 641-683); nome di recupero di una bozza con un punto nella cartella (`drafts.rs` 676)
-- lieve · Nucleo: un file sparito durante l'elenco ferma la scansione (`fs_trait.rs` 256-319); un ripristino interrotto di `a-b` blocca `a` (`snapshot/recovery.rs` 98-146); registro tecnico muto dopo un errore di rotazione (`log.rs` 538-546); testo «drafts» (`maintenance.rs` 285); ora del cestino (`os_trash.rs` 112)
-- lieve · Nucleo: «Svuota il cestino» lascia le voci senza scheda di Fub e le conta (`vault.rs` 1954-2091); un file sparito fa fallire l'elenco del cestino (`vault.rs` 1737); `timers.json` rovinato ferma i lavori in background (`housekeeping.rs` 156, `runner/shared.rs` 710); regole di `.gitignore` ferme all'apertura (`vault.rs` 870); rinomina di sole maiuscole insieme a un salvataggio su macOS/Windows (`storage/rooted.rs` 736-749)
-- lieve · Nucleo: file illeggibile cancellato da fuori resta nell'albero (`removal.rs` 432); avviso ai componenti col workspace in esclusiva quando la scansione fallisce (`sync.rs` 1068); rinomina rifiutata se è cambiata la sola data (`rename.rs` 173); nome da normalizzare prima del controllo (`writes.rs` 615); allegato ripristinato annunciato come nota (`restore.rs` 424); estensione con `Inbox\nota.md` rifiutata (`automation.rs` 1441)
-- lieve · Banco: la prova che la resa di un diagramma resta ferma misura prima che il disegno sia pronto, e può dare un rosso falso ([#987](https://github.com/Fubeo/Fub/issues/987), `bench/cursore-fermo-casi.mjs`)
-- lieve · Lavagna: un SVG modificato mentre la scheda è viva lascia in memoria una copia a ogni salvataggio, finché la scheda non si chiude (`cards/kinds/image.ts`, `showVector`)
-- lieve · Lavagna: se la lettura di un disegno in una scheda fallisce, Invio apre una scrittura che aspetta senza fine (`cards/kinds/drawing.ts`, `edit`)
-- lieve · Proprietà: rinominandone una con un nome già usato, l'errore è fisso in inglese (`properties/commands.rs`)
+- lieve · Documenti Word molto lunghi: nel testo continuo, dove niente riassorbe la riga in più (un salto di pagina, una sezione, lo spazio in fondo a una pagina), un Invio sposta tutte le pagine dopo e le rifà fino alla fine, come fa una pagina in più o in meno dove il numero di pagina decide la posa (una sezione dopo che riparte da un suo numero, una figura mobile coi margini a specchio); col totale delle pagine in testa o al piede una pagina in più o in meno rifà testa e piede di tutte; e si impagina per intero a ogni modifica nei documenti con una figura messa più in alto della sua riga e il testo intorno, note numerate per pagina, caselle collegate, il totale delle pagine nel testo o un rimando a una pagina in testata o al piede (`crates/layout/src/resume.rs` di WordCraft)
+- lieve · Due vault: le scelte della barra fluttuante si scrivono senza nominare il vault, e cambiandolo in quel momento finiscono nell'altro (`kit/floating-bar/store.ts`; aspetta il lavoro sulla barra)
+- medio · Pubblicazione: immagini e fogli di stile di un vault vero non si pubblicano mai («publish asset missing from vault», `publish/site.rs` 964, 1044-1051); da chiudere insieme al togliere luogo e apparecchio dalle foto
+- lieve · PDF: i nomi in `floating-bar-pdf.ts` sono scritti in italiano nel codice
 
 ## Più avanti
 
+- Telemetria: ogni dato porta le condizioni in cui è nato (agenti attivi davvero, chi lo ha prodotto, tipo e grandezza del lavoro, carico delle macchine) e i confronti si fanno solo fra dati simili, altrimenti «non confrontabile».
 - Snellire il codice dove ha senso, a comportamento identico: strade doppie, codice che nessuno usa, passaggi inutili, riuso (cifratura fra app e servizio, opzioni della riga di comando, schede della lavagna, piccole funzioni comuni). Ogni file letto uno per uno; ciò che lascia lo stesso risultato si applica, ciò che si vede lo decide il manutentore
 - Il piano sospeso dell'editor delle note completo ([piano](https://github.com/Fubeo/Fub/blob/piano/editor-completo/PLAN.md))
 - Il piano sospeso della cronologia ad albero ([piano](https://github.com/Fubeo/Fub/blob/piano/cronologia-albero/PLAN.md))
@@ -133,7 +81,7 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - Le foto e la libreria delle foto (K7, K8) su PhotoCraft e LightCraft, misurati in [K0](misure/2026-10-31-motori-linux-ryzen.md): fatto quando ogni comando del motore si raggiunge da Fub
 - [#785](https://github.com/Fubeo/Fub/issues/785) La wiki del vault scritta da un modello, con citazioni verificate: tre scelte del manutentore aperte
 - [#692](https://github.com/Fubeo/Fub/issues/692) Portable Markdown: riguardarlo quando la specifica si stabilizza
-- [#9](https://github.com/Fubeo/Fub/issues/9) Endurance e riconciliazione della sincronizzazione
+- Rifare quasi da capo la sincronizzazione fra computer, scelta del manutentore del 23 dicembre: fino ad allora il codice che c'è non si rilegge e non si snellisce. Da coprire con prove prima di scriverla: cancellazioni e rinomine fatte su due computer insieme, coda rovinata, file grandi; comprende [#9](https://github.com/Fubeo/Fub/issues/9), tenuta nel tempo e riconciliazione
 - [#90](https://github.com/Fubeo/Fub/issues/90) Portare il prodotto su mobile
 - [#93](https://github.com/Fubeo/Fub/issues/93) Pubblicazione e siti condivisi
 - Le vecchie foto di confronto pesano 2,3 GB dei 2,5 della storia del progetto (misurato il 23 dicembre). Prima le foto nuove vanno tenute fuori dalla storia del codice; poi le vecchie si tolgono una volta sola, a rami chiusi e con una copia di sicurezza: riscrive `main`, quindi l'ultimo passo lo fa il manutentore

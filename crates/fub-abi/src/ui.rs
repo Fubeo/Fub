@@ -1009,6 +1009,11 @@ pub const DATE_TIME_NS: &str = "fub.date_time";
 /// chiudere restano l'azione che il provider ha messo sulla voce.
 pub const DISCLOSURE_NS: &str = "fub.disclosure";
 
+/// Il `ns` di un intento `Custom` che porta nella shell ciò che un'importazione
+/// da Obsidian ha letto e che l'host non scrive da sé: segnalibri, frammenti CSS
+/// e aree di lavoro. È privilegiato: i frammenti valgono per tutta l'app.
+pub const OBSIDIAN_IMPORTED_NS: &str = "fub.settings.imported";
+
 /// Un intento `Custom` che la shell esegue con un privilegio del processo —
 /// scrivere negli appunti, ricaricare la finestra o modificare il testo aperto —
 /// e che quindi soltanto un provider col grado
@@ -1020,6 +1025,7 @@ pub fn privileged_intent(ns: &str) -> bool {
         || ns == VAULT_RESTORED_NS
         || ns == EDITOR_ACTION_NS
         || ns == WEB_OPEN_NS
+        || ns == OBSIDIAN_IMPORTED_NS
 }
 
 /// Aggiornamento restituito da un `ViewProvider` dopo un'azione.

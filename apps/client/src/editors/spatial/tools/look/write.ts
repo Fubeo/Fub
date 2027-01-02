@@ -7,7 +7,7 @@ import type { Role } from "../../scene/analysis";
 import type { SwatchFacts } from "../../scene/classify";
 import type { Bounds } from "../../scene/geometry";
 import type { Matrix } from "../../scene/matrix";
-import { DEFS_ID } from "../../scene/ids";
+import { isDefsId } from "../../scene/ids";
 import { pathOf, type DocumentModel, type ElementPart, type LeafNode } from "../../scene/model";
 import { ROOT, type Op } from "../../scene/ops";
 import type { Elem } from "../../scene/serialize";
@@ -295,6 +295,9 @@ export class Changes {
     const text = blendText(next);
     const own = part.own.get("style");
     const attrs = this.of(part);
+    // L'opacità e il `display` che lo `style` diceva passano ai loro
+    // attributi, che Fub scrive lì.
+    for (const name of ["opacity", "display"] as const) if (now[name] !== undefined && attrs[name] === undefined) attrs[name] = now[name];
     if (text === (own ?? null)) delete attrs.style;
     else attrs.style = text;
   }
@@ -566,12 +569,13 @@ export function lookOps(model: DocumentModel, units: readonly Unit[], change: Lo
 
 /// Le operazioni che danno a `units` riempimento e contorno insieme, in un piano
 /// solo: un elemento senza id ne riceve uno, una volta (il contagocce con una
-/// scelta, `svzDrop`). Come [`lookOps`] con `{ fill }` e poi `{ stroke }`.
-export function paintBothOps(model: DocumentModel, units: readonly Unit[], fill: string, stroke: string, measure: Measure, ids: NewIds): Restyled {
+/// scelta, `svzDrop`). Come [`lookOps`] con `{ fill }` e poi `{ stroke }`; `box` è il
+/// riquadro di chi li usava, per una sfumatura nelle sue coordinate.
+export function paintBothOps(model: DocumentModel, units: readonly Unit[], { fill, stroke, box }: { readonly fill: string; readonly stroke: string; readonly box: Bounds | null }, measure: Measure, ids: NewIds): Restyled {
   const changes = new Changes(new Plan(model, ids), model, measure);
   const parts = partsOf(model, units);
-  for (const part of parts.fills) changes.paint(part, "fill", fill, null);
-  for (const part of parts.strokes) changes.paint(part, INKED.has(part.role) ? "fill" : "stroke", stroke, null);
+  for (const part of parts.fills) changes.paint(part, "fill", fill, box);
+  for (const part of parts.strokes) changes.paint(part, INKED.has(part.role) ? "fill" : "stroke", stroke, box);
   return changes.finish(units);
 }
 
@@ -601,32 +605,6 @@ export function paintParts(model: DocumentModel, units: readonly Unit[], channel
   });
 }
 
-/// Le operazioni che danno a ogni parte di `values`, fra quelle di `units`
-/// che mostrano `channel`, il suo colore, a un testo intero, dopo `before`:
-/// le risorse che i colori usano, già pronte. Un colore si scrive com'è,
-/// ripiego compreso. La selezione resta la stessa.
-export function paintEachOps(
-  model: DocumentModel,
-  units: readonly Unit[],
-  channel: "fill" | "stroke",
-  values: ReadonlyMap<ElementPart, string>,
-  before: readonly Op[],
-  measure: Measure,
-  ids: NewIds,
-): Restyled {
-  const plan = new Plan(model, ids);
-  plan.ops.push(...before);
-  const changes = new Changes(plan, model, measure);
-  const parts = partsOf(model, units);
-  for (const part of channel === "fill" ? parts.fills : parts.strokes) {
-    const value = values.get(part.node);
-    if (value === undefined) continue;
-    const name = channel === "stroke" && INKED.has(part.role) ? "fill" : channel;
-    if (part.role !== "text" || name !== "fill" || !changes.text(part, (rich) => restyleWhole(rich, name, value))) changes.write(part, name, value, sameText);
-  }
-  return changes.finish(units);
-}
-
 /// Il testo `node` con le sue righe e i suoi pezzi, e ciò che eredita da chi
 /// lo contiene; `null` se un'operazione non saprebbe riscriverlo intero.
 export function textRich(node: ElementPart): Rich | null {
@@ -634,4 +612,4 @@ export function textRich(node: ElementPart): Rich | null {
 }
 
 /// Vero se `op` crea la `defs` della radice, quella di FubDraw, in testa.
-export const isDefsAdd = (op: Op): boolean => op.op === "add" && "elem" in op && op.parent === ROOT && op.elem.tag === "defs" && op.elem.attrs.id === DEFS_ID;
+export const isDefsAdd = (op: Op): boolean => op.op === "add" && "elem" in op && op.parent === ROOT && op.elem.tag === "defs" && isDefsId(String(op.elem.attrs.id));

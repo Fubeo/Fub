@@ -25,6 +25,17 @@ function drawn(tex: string, display = false): string {
 const after = (state: MathState, outcome: Outcome): MathState => outcome.kind === "edit" ? outcome.state
   : outcome.kind === "move" ? { tex: state.tex, caret: outcome.caret } : state;
 
+describe("il comando in sospeso", () => {
+  it("si disegna a ogni segno, anche con quelli che TeX legge per sé", () => {
+    for (const command of ["\\begin{cases", "\\left\\lfl", "\\left\\", "\\begin{align*", "\\sqrt[a_1^2 %$#&~"]) {
+      for (let to = 1; to <= command.length; to++) {
+        const tex = `x+${command.slice(0, to)}`;
+        expect(() => drawn(instrument(tex, { from: 2, to: tex.length })), tex).not.toThrow();
+      }
+    }
+  });
+});
+
 describe("il corpus", () => {
   it("ogni formula del corpus si legge con le regole della lettura", () => {
     for (const { tex, display } of CORPUS) expect(reads(tex, display), tex).toBe(true);
@@ -44,6 +55,16 @@ describe("i punti buoni", () => {
         expect(/\\[a-zA-Z]*$/.test(tex.slice(0, at)) && /^[a-zA-Z]/.test(tex.slice(at)), `${tex} @${at}`).toBe(false);
       }
     }
+  });
+
+  it("non spezzano un'emoji, una lettera larga o un accento a parte, e Backspace li toglie interi", () => {
+    const at = (tex: string) => stopsOf(mapFormula(tex));
+    expect(at("\\text{a😀b}")).toEqual([0, 6, 7, 9, 10, 11]);
+    expect(at("\\text{👩‍🚀}")).toEqual([0, 6, 11, 12]);
+    expect(at("𝑥^𝑛+e\u0301")).toEqual([0, 5, 6, 8]);
+    expect(at("\\vec𝑥+1")).toEqual([0, 6, 7, 8]);
+    expect(backspace({ tex: "a😀", caret: 3 })).toEqual({ kind: "edit", state: { tex: "a", caret: 1 } });
+    expect(deleteForward({ tex: "\\text{😀b}", caret: 6 })).toEqual({ kind: "edit", state: { tex: "\\text{b}", caret: 6 } });
   });
 
   it("non entrano nel colore, nelle misure, nelle colonne di un array", () => {
@@ -158,5 +179,12 @@ describe("dove si è", () => {
   it("gli spazi vuoti sono fra due graffe", () => {
     expect(holesOf(mapFormula("\\frac{}{}"))).toEqual([6, 8]);
     expect(holesOf(mapFormula("\\frac{a}{b}"))).toEqual([]);
+  });
+});
+
+describe("`\\verb*`", () => {
+  it("si ferma al suo secondo segno: il resto della formula ha i suoi punti", () => {
+    const tex = "\\verb*|a{b| + x";
+    expect(stopsOf(mapFormula(tex))).toEqual([0, tex.indexOf("+"), tex.indexOf("x"), tex.length]);
   });
 });

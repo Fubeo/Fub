@@ -6,6 +6,7 @@ import { FUB_CELLS_TYPE, rememberCellsCopy } from "../text/profiles/markdown/cel
 import { openLifetime } from "../../ui/lifetime";
 import { openHintSource } from "./hints";
 import { icon } from "../../ui/icons";
+import { notify, type NoticeHandle } from "../../ui/notify";
 import { advance, allCommands, keyboardPlatform } from "../../ui/commands";
 import type { GridTray } from "../grid/comandi/engine";
 import type { GridDialogs } from "../grid/dialogs/host";
@@ -112,9 +113,35 @@ export function mountGrid(
     const asked = dialog.id === "find" ? JSON.parse(dialog.params || "{}") as { replace?: unknown; window?: unknown } : null;
     if (asked && asked.window !== true && tray?.find) tray.find(asked.replace === true);
     else if (dialogs) dialogs.open(dialog);
-    else waiting = dialog;
+    else {
+      waiting = dialog;
+      retryMissing();
+    }
   };
   let destroyed = false;
+  // Le parti che non si sono caricate, col modo di richiederle: un avviso solo
+  // le dice tutte, e chi chiede una finestra le richiede da sé.
+  const missing = new Map<string, () => void>();
+  let told: NoticeHandle | null = null;
+  const retryMissing = (): void => {
+    told?.withdraw();
+    told = null;
+    const again = [...missing.values()];
+    missing.clear();
+    for (const load of again) load();
+  };
+  const loadPart = <M>(name: string, part: () => Promise<M>, ready: (module: M) => void): void => {
+    void part().then(
+      (module) => {
+        if (!destroyed) ready(module);
+      },
+      () => {
+        if (destroyed) return;
+        missing.set(name, () => loadPart(name, part, ready));
+        told ??= notify(t("grid.parts.failed"), "guasto", { label: t("app.retry"), run: retryMissing });
+      },
+    );
+  };
   // I riquadri della barra destra (Cella, Commenti, Proprietà del file)
   // arrivano anche loro con un `import()`; fino ad allora non ce n'è nessuno.
   let side: GridSidePanels | null = null;
@@ -184,7 +211,10 @@ export function mountGrid(
     onColumnFilter: compact ? undefined : (request) => {
       void import("../grid/vassoio/pop-filtro").then(
         ({ openColumnFilter }) => openColumnFilter(engine, request, compactLife),
-        () => engine.columnFilterClosed(request.column),
+        () => {
+          engine.columnFilterClosed(request.column);
+          if (!destroyed) notify(t("grid.filter.failed"), "guasto");
+        },
       );
     },
     onFilter: () => {
@@ -220,18 +250,24 @@ export function mountGrid(
   // La cella attiva: dati per chi ospita la scheda, e il modo di portare il
   // foglio aperto su una cella (T53: il clic su un valore nel testo).
   activeCell = compactKit.activeCellSource(engine, context.parent, compactLife);
-  if (!compact) void import("../grid/palette/commands").then(
-    ({ mountGridPalette }) => {
-      if (!destroyed) palette = mountGridPalette(engine);
-    },
-    () => {},
-  );
+  if (!compact) loadPart("palette", () => import("../grid/palette/commands"), ({ mountGridPalette }) => {
+    palette = mountGridPalette(engine);
+  });
+  // «Annulla» del vassoio si accende col testo battuto, e si rispegne: basta
+  // rileggerlo quando cambia l'uno o l'altro, non a ogni tasto.
+  let typed = false;
+  const unwatchTyped = engine.watchPending((pending) => {
+    if (pending === typed) return;
+    typed = pending;
+    tray?.schedule();
+  });
   // Sopra la barra della formula il vassoio della cornice (`grid/vassoio/`),
   // con le finestre del foglio. Tace da sé, con la riga `.of-say` della sua
   // barra: la riga del gufo qui sotto non serve.
-  if (!compact) void Promise.all([import("../grid/vassoio/vassoio"), import("../grid/dialogs/host")]).then(
+  if (!compact) loadPart(
+    "tray",
+    () => Promise.all([import("../grid/vassoio/vassoio"), import("../grid/dialogs/host")]),
     ([{ mountTray }, { mountGridDialogs }]) => {
-      if (destroyed) return;
       tray = mountTray(engine);
       say.remove();
       dialogs = mountGridDialogs(engine);
@@ -239,16 +275,11 @@ export function mountGrid(
       waiting = null;
       if (first) openDialog(first);
     },
-    () => {},
   );
-  if (!compact) void import("../grid/riquadri/pannelli").then(
-    ({ createGridSidePanels }) => {
-      if (destroyed) return;
-      side = createGridSidePanels(engine, () => doc);
-      for (const listener of sideListeners) listener();
-    },
-    () => {},
-  );
+  if (!compact) loadPart("side", () => import("../grid/riquadri/pannelli"), ({ createGridSidePanels }) => {
+    side = createGridSidePanels(engine, () => doc);
+    for (const listener of sideListeners) listener();
+  });
   const menuHost: GridMenuHost = {
     engine,
     tray: () => tray,
@@ -268,6 +299,8 @@ export function mountGrid(
   let modeKept: ((mode: string) => void) | null = null;
   const applyReadOnly = (): void => {
     engine.setReadOnly(shellReadOnly || viewLocked, viewLocked && !shellReadOnly ? t("grid.view.refused") : null);
+    // I riquadri mostrano o tolgono i comandi che scrivono.
+    sideChanged();
   };
   // In Visualizzazione la barra tace: al posto delle sezioni e dei comandi,
   // il gufo e che cosa si può fare, come il vassoio «quieto» del simulatore
@@ -316,11 +349,11 @@ export function mountGrid(
     if (engine.refusal().count === before.count && !engine.inFlight()) return;
     throw new Error(t("grid.close.refused", { reason: engine.refusal().reason.replace(/[.\s]+$/u, "") }));
   };
-  const commitPending = (): CommitOutcome | Promise<CommitOutcome> => {
+  const commitPending = (keepOpen?: boolean): CommitOutcome | Promise<CommitOutcome> => {
     const before = engine.refusal();
     // Il testo della cella aperta, che un rifiuto porta via: l'avviso lo ridice.
     const typed = engine.openText() || null;
-    const written = engine.commitPending();
+    const written = engine.commitPending(keepOpen);
     if (!written) return commitOutcome(before, typed);
     const outcome = written.then(() => commitOutcome(before, typed));
     // Chi non la aspetta non lascia un rifiuto di nessuno.
@@ -448,6 +481,7 @@ export function mountGrid(
       statusListeners.clear();
       looks.disconnect();
       reading.disconnect();
+      unwatchTyped();
       tray?.destroy();
       tray = null;
       palette?.destroy();
@@ -455,6 +489,9 @@ export function mountGrid(
       dialogs?.destroy();
       dialogs = null;
       waiting = null;
+      missing.clear();
+      told?.withdraw();
+      told = null;
       side?.destroy();
       side = null;
       for (const listener of sideListeners) listener();

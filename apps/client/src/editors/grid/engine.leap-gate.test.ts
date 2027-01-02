@@ -15,6 +15,7 @@ const GATED: Readonly<Record<string, (engine: Engine) => unknown>> = {
   undo: (engine) => engine.undo(),
   redo: (engine) => engine.redo(),
   command: (engine) => engine.command("home.bold"),
+  openCell: (engine) => engine.openCell("Conti", "C3", JSON.stringify({ range: "C3", active: "C3" })),
   run: (engine) => engine.run("home.bold"),
   openDialog: (engine) => engine.openDialog("formatCells"),
   writeFormula: (engine) => engine.writeFormula("SUM("),
@@ -40,13 +41,15 @@ const CANCELS: Readonly<Record<string, (engine: Engine) => unknown>> = {
 /// Non toccano la cella attiva, o dicono soltanto ciò che si vede adesso.
 const INDIFFERENT = [
   // Chi salva: aspettano o tengono il testo premuto, non lo scrivono altrove.
-  "commitPending", "refusal", "inFlight", "writesLanded", "writesMark", "holding", "watchPending", "pendingText", "getDoc", "syncDoc",
+  "commitPending", "refusal", "inFlight", "writesLanded", "writesMark", "holding", "watchPending", "hasPending", "pendingText", "getDoc", "syncDoc",
   // Chi porta via il foglio: leggono il testo rimasto fuori e ascoltano i
   // rifiuti. Ciò che un salto tiene lo dà `commitPending`, che lo aspetta.
   "openText", "watchRefused",
   // Ciò che si vede adesso: chi agisce poi passa da un metodo qui sopra.
   "selection", "selectionRefs", "selectedText", "selectedObject", "cutRange", "rangeCount", "activeStyle", "activeComment",
-  "activeCellBox", "activeSheetId", "editMode", "editingDraft", "sheetView", "lineSize", "viewportSize", "renderedCellCount",
+  "activeCellBox", "activeSheetId", "editMode", "editingDraft", "sheetView", "lineSize", "viewportSize", "renderedCellCount", "cellRead",
+  // Se la mano sta ancora trascinando: lo chiede il pannello prima di seguire.
+  "dragging",
   // Letture del provider sulla selezione di adesso: non cambiano niente.
   "query",
   // La cartella, il catalogo e lo stato.

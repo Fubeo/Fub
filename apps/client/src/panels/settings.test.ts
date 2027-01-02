@@ -10,14 +10,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SettingEntry, SettingSource, SettingScope } from "../host/contract";
 
-const fake = vi.hoisted(() => ({ entries: [] as unknown[] }));
+const fake = vi.hoisted(() => ({ entries: [] as unknown[], vaults: [] as unknown[] }));
 
 vi.mock("../host/ipc", () => ({
   api: {
     setSetting: vi.fn(),
     resetSetting: vi.fn(),
     settingsProfiles: async () => ({ active: "default", names: ["default"] }),
-    knownVaults: async () => [],
+    knownVaults: async () => fake.vaults,
     frameCapabilities: async () => ({ system: true, custom: true }),
     settingRequiresReopen: async () => false,
   },
@@ -42,7 +42,7 @@ vi.mock("../ui/motion", () => ({
 }));
 vi.mock("../ui/notify", () => ({ notify: vi.fn() }));
 
-import { mountSettings, revealSetting, sourceLabel, groupEntries } from "./settings";
+import { mountSettings, revealSetting, sourceLabel, groupEntries, type Hooks } from "./settings";
 
 function entry(
   key: string,
@@ -113,7 +113,7 @@ describe("revealSetting", () => {
     };
   }
 
-  function mount(): void {
+  function mount(openVault: Hooks["openVault"] = async () => "opened"): void {
     fake.entries = [text("editor.font", "Scrittura"), text(FOLDER, "File")];
     document.body.innerHTML = `
       <button id="open-settings"></button>
@@ -125,7 +125,7 @@ describe("revealSetting", () => {
         <span id="settings-count" role="status"></span>
         <div id="settings-scroll"><div id="settings-body"></div></div>
       </section>`;
-    teardown = mountSettings({ openVault: async () => {}, reloadProvider: async () => {} });
+    teardown = mountSettings({ openVault, reloadProvider: async () => {} });
   }
 
   const panel = () => document.querySelector<HTMLElement>("#settings-panel")!;
@@ -151,6 +151,31 @@ describe("revealSetting", () => {
     expect(row(FOLDER)!.hidden).toBe(false);
     expect(row(FOLDER)!.dataset.flash).toBe("true");
     expect(row(FOLDER)!.contains(document.activeElement)).toBe(true);
+  });
+
+  it("scelto un vault da qui, si chiudono solo se si è aperto davvero", async () => {
+    fake.vaults = [{ root: "/altro", name: "", favorite: false }];
+    for (const outcome of ["overtaken", "stayed", "opened"] as const) {
+      const asked: string[] = [];
+      mount((root) => {
+        asked.push(root);
+        return Promise.resolve(outcome);
+      });
+      document.querySelector<HTMLButtonElement>("#open-settings")!.click();
+      await vi.waitFor(() => expect(panel().hidden).toBe(false));
+      document.querySelector<HTMLButtonElement>('#settings-tabs [data-settings-page="vault"]')!.click();
+      const open = await vi.waitFor(() => {
+        const button = document.querySelector<HTMLButtonElement>(".settings-vault .settings-btn");
+        expect(button).not.toBeNull();
+        return button!;
+      });
+      open.click();
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(asked).toEqual(["/altro"]);
+      expect(panel().hidden, outcome).toBe(outcome === "opened");
+      teardown();
+    }
+    fake.vaults = [];
   });
 
   it("a Impostazioni chiuse le apre già sulla voce e cerca su tutte le pagine", async () => {

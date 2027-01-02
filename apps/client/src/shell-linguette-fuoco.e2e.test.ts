@@ -312,11 +312,15 @@ describe("chiudere linguette e superfici", () => {
       () => withoutTypeReads(host.atGate("invokeCommand")).some((c) => c.args[0] === "note.trash"),
     );
 
+    // Le ultime parole sono già nel file che va nel cestino.
+    expect(host.files()["Benvenuto.md"]).toContain("testo della nota cancellata");
+    const written = host.atGate("writeDocument").length;
+
     // Keep the delete command in flight past the save debounce. If the delete
     // left a timer armed, its write would recreate the now-missing path here.
     await new Promise((resolve) => setTimeout(resolve, 450));
     await settle();
-    expect(host.atGate("writeDocument")).toHaveLength(0);
+    expect(host.atGate("writeDocument")).toHaveLength(written);
     expect(Object.keys(host.files())).toContain("Benvenuto.md");
 
     unlock();
@@ -341,24 +345,48 @@ describe("chiudere linguette e superfici", () => {
     const unlock = host.throttle("invokeCommand");
 
     const deleting = trashWithConfirm("Benvenuto.md");
-    await microtasks();
-    expect(withoutTypeReads(host.atGate("invokeCommand")).some((c) => c.args[0] === "note.trash")).toBe(true);
+    await waitFor("la cancellazione arriva al kernel", () => withoutTypeReads(host.atGate("invokeCommand")).some((c) => c.args[0] === "note.trash"));
     expect(view.state.readOnly).toBe(true);
+    // Il testo si salva prima della cancellazione, e da lì in poi mai più.
+    expect(host.files()["Benvenuto.md"]).toBe(before);
+    const written = host.atGate("writeDocument").length;
 
     view.focus();
     view.contentDOM.dispatchEvent(
       new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
     );
     expect(view.state.doc.toString()).toBe(before);
-    expect(host.atGate("writeDocument")).toHaveLength(0);
+    expect(host.atGate("writeDocument")).toHaveLength(written);
 
     unlock();
     await deleting;
     await microtasks();
-    expect(host.atGate("writeDocument")).toHaveLength(0);
+    expect(host.atGate("writeDocument")).toHaveLength(written);
     expect(host.atGate("saveDraft")).toHaveLength(0);
     expect(Object.keys(host.files())).not.toContain("Benvenuto.md");
     expect(documentSessions.get("Benvenuto.md")).toBeUndefined();
+  });
+
+  it("cancellare una nota in una scheda dietro non ferma quella in vista", async () => {
+    const host = await start(VAULT);
+    const { openDocument } = await import("./state/document-controller");
+    const { trashWithConfirm } = await import("./panels/trash");
+    await openDocument("note/Riunione.md");
+    await settle();
+    const view = editorViews()[0]!;
+    expect(view.state.doc.toString()).toBe(VAULT["note/Riunione.md"]);
+    const { layout, panesWithDoc } = await import("./state/layout");
+    expect(panesWithDoc("Benvenuto.md"), "la nota da cancellare sta in una scheda dietro").toEqual([layout.focus]);
+    const unlock = host.throttle("invokeCommand");
+
+    const deleting = trashWithConfirm("Benvenuto.md");
+    await waitFor("la cancellazione arriva al kernel", () => withoutTypeReads(host.atGate("invokeCommand")).some((c) => c.args[0] === "note.trash"));
+    expect(view.state.readOnly).toBe(false);
+
+    unlock();
+    await deleting;
+    await settle();
+    expect(view.state.readOnly).toBe(false);
   });
 
   it("scongela lo stesso owner dopo un rifiuto e salva il primo input successivo", async () => {
@@ -366,7 +394,7 @@ describe("chiudere linguette e superfici", () => {
     // Dynamic imports are required because `start` resets the shell module graph
     // for every isolated fake host.
     const { documentSessions } = await import("./state/document-session");
-    const { trashWithConfirm } = await import("./panels/trash");
+    const { trashOrThrow } = await import("./panels/trash");
     const view = editorViews()[0];
     if (!view) throw new Error("l'editor non è montato");
     view.dispatch({
@@ -380,10 +408,10 @@ describe("chiudere linguette e superfici", () => {
     const unlock = host.throttle("invokeCommand");
     const repair = host.fault("invokeCommand", "cancellazione rifiutata");
 
-    const deleting = trashWithConfirm("Benvenuto.md");
-    await microtasks();
-    expect(view.state.readOnly).toBe(true);
-    expect(host.files()["Benvenuto.md"]).toBe(VAULT["Benvenuto.md"]);
+    const deleting = trashOrThrow("Benvenuto.md");
+    await waitFor("la nota si ferma mentre si cancella", () => view.state.readOnly);
+    // Le ultime parole sono già sul disco, anche se la cancellazione non passa.
+    expect(host.files()["Benvenuto.md"]).toBe(before);
     expect(host.trash()).toHaveLength(0);
     view.focus();
     view.contentDOM.dispatchEvent(
@@ -398,7 +426,7 @@ describe("chiudere linguette e superfici", () => {
     expect(view.state.readOnly).toBe(false);
     expect(view.state.doc.toString()).toBe(before);
     expect(documentSessions.inspect("Benvenuto.md")).toMatchObject({
-      dirty: true,
+      dirty: false,
       pendingDeletion: false,
       text: before,
     });
@@ -412,9 +440,8 @@ describe("chiudere linguette e superfici", () => {
     expect(after).not.toBe(before);
     await waitFor(
       "il primo input dopo il rifiuto viene salvato",
-      () => host.atGate("writeDocument").length > 0,
+      () => host.files()["Benvenuto.md"] === after,
     );
-    expect(host.files()["Benvenuto.md"]).toBe(after);
     expect(documentSessions.inspect("Benvenuto.md")?.dirty).toBe(false);
   });
 });

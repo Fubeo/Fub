@@ -569,7 +569,7 @@ fn a_full_queue_goes_to_tantivy_before_the_commit() {
     {
         let pending = idx.pending.lock().unwrap();
         assert!(pending.ops.is_empty(), "over the threshold the queue left");
-        assert!(pending.added.is_empty());
+        assert!(pending.touched.is_empty());
         assert_eq!(pending.bytes, 0);
     }
     assert!(idx.dirty.load(Ordering::Acquire), "not committed yet");
@@ -665,4 +665,89 @@ fn a_bumped_schema_throws_the_fingerprints_away() {
 
     let idx = open(&path, &mut host);
     assert_eq!(idx.len(), 0);
+}
+
+/// Un tag scritto solo nelle proprietà si trova scrivendolo come viene:
+/// maiuscole, cancelletto, accanto ad altre parole.
+#[test]
+fn free_text_finds_a_tag_that_is_not_in_the_body() {
+    let (_g, path) = tmp();
+    let (mut idx, _host) = fresh(&path);
+    let _ = idx.on_documents_indexed(&[
+        tagged("a.md", "guida per iniziare", &["Rust", "area/lavoro"]),
+        tagged("b.md", "guida al pane", &["cucina"]),
+    ]);
+    for q in [
+        "Rust",
+        "#rust",
+        "rust guida",
+        "guida RUST",
+        "Area/Lavoro",
+        "area/lavoro guida",
+    ] {
+        let hits = search(&idx, q);
+        assert_eq!(hits.len(), 1, "{q}");
+        assert_eq!(hits[0].doc.as_str(), "a.md", "{q}");
+    }
+    assert!(search(&idx, "rust pane").is_empty());
+    assert!(
+        search(&idx, "lavoro").is_empty(),
+        "un tag è una chiave intera"
+    );
+    let only_tags = TextQuery {
+        fields: vec![TextField::Tags],
+        ..TextQuery::terms("Rust area/lavoro")
+    };
+    let found = page_of(
+        &idx,
+        clause(vec![lit(QueryPredicate::Text(only_tags))]),
+        None,
+    );
+    assert_eq!(found.items.len(), 1);
+}
+
+/// L'ultima parola di una frase, mentre si scrive, guarda più dei cinquanta
+/// completamenti che tantivy guarda di serie.
+#[test]
+fn a_phrase_being_typed_reaches_every_ending() {
+    let (_g, path) = tmp();
+    let (mut idx, _host) = fresh(&path);
+    let docs: Vec<DocumentModel> = (0..120)
+        .map(|n| doc(&format!("n{n}.md"), &format!("il gatto p{n:03}")))
+        .collect();
+    let _ = idx.on_documents_indexed(&docs);
+    let query = TextQuery {
+        mode: TextMode::Phrase,
+        ..TextQuery::terms("gatto p").while_typing()
+    };
+    let found = page_of(&idx, clause(vec![lit(QueryPredicate::Text(query))]), None);
+    assert_eq!(found.total, 120);
+}
+
+/// Una parola esclusa sceglie i documenti ma non li ordina: chi resta non la
+/// contiene, quindi non ha un punteggio né un estratto che la riguardi.
+#[test]
+fn an_excluded_word_gives_no_score() {
+    let (_g, path) = tmp();
+    let (mut idx, _host) = fresh(&path);
+    let _ = idx.on_documents_indexed(&[
+        doc("a.md", "il gatto dorme sul tappeto"),
+        doc("b.md", "il cane abbaia forte"),
+    ]);
+    let escluso = || QueryLiteral {
+        negated: true,
+        ..lit(QueryPredicate::Text(TextQuery::terms("gatto")))
+    };
+
+    let solo_escluso = page_of(&idx, clause(vec![escluso()]), Some(Page::first(10))).items;
+    assert_eq!(solo_escluso.len(), 1);
+    assert_eq!(solo_escluso[0].doc, DocId::new("b.md"));
+    assert_eq!(solo_escluso[0].score, None);
+
+    // Con una parola cercata il punteggio c'è, ed è il suo.
+    let cane = lit(QueryPredicate::Text(TextQuery::terms("cane")));
+    let insieme = page_of(&idx, clause(vec![cane, escluso()]), Some(Page::first(10))).items;
+    assert_eq!(insieme.len(), 1);
+    assert_eq!(insieme[0].score, search(&idx, "cane")[0].score);
+    assert!(insieme[0].score.is_some());
 }

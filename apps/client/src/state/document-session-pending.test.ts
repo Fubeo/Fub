@@ -8,6 +8,7 @@ import { DRAFT_MS, DocumentSessionCollection, type DocumentSessionApi } from "./
 import { toRecover } from "./drafts";
 import type { DocumentSource, DraftInfo } from "../host/contract";
 import type { EditorSurface } from "../editors/core/registry";
+import { operationFromText } from "../editors/core/text-operation";
 import { CARD_PAUSE_MS } from "../editors/canvas/engine";
 import { mountCanvasSurface } from "../editors/canvas/surface";
 import { canvasCoreReady, openCoreNow } from "../editors/canvas/wasm/core";
@@ -332,5 +333,96 @@ describe("il testo di una scheda nelle bozze di recupero", () => {
     await vi.advanceTimersByTimeAsync(DRAFT_MS);
     expect(host.writes.map((write) => cardOf(write.text))).toEqual(["Quasi"]);
     expect(sessions.isDirty(BOARD)).toBe(false);
+  });
+});
+
+describe("il testo scritto nell'ispettore della lavagna", () => {
+  /** «Scheda» con tutte le schede scelte; il campo x. */
+  function numberX(pane: Pane): HTMLInputElement {
+    pane.parent.querySelector<HTMLElement>(".canvas-viewport")!
+      .dispatchEvent(new KeyboardEvent("keydown", { key: "a", ctrlKey: true, bubbles: true, cancelable: true }));
+    const host = document.createElement("div");
+    document.body.append(host);
+    pane.surface.panels!.list().find((each) => each.id === "canvas.card")!.mount(host);
+    return host.querySelector<HTMLInputElement>(".canvas-inspector-numbers input")!;
+  }
+  const write = (field: HTMLInputElement, value: string): void => {
+    field.focus();
+    field.value = value;
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+
+  it("vale come testo in sospeso: la bozza lo ha, e chi ferma la nota lo fa registrare", async () => {
+    const host = fakeHost({ [BOARD]: boardSource() });
+    const sessions = new DocumentSessionCollection(host.api);
+    const a = await openPane(sessions, "a");
+    const x = numberX(a);
+    write(x, "4321");
+    expect(sessions.get(BOARD)!.hasPending()).toBe(true);
+    await vi.advanceTimersByTimeAsync(DRAFT_MS);
+    expect(host.drafts.get(BOARD)?.text).toContain("4321");
+    expect(host.writes).toHaveLength(0);
+    expect(await sessions.recordHeld(BOARD)).toEqual([]);
+    expect(sessions.text(BOARD)).toContain("4321");
+    expect(sessions.get(BOARD)!.hasPending()).toBe(false);
+    write(x, "8765");
+    expect(sessions.beginDeletion(BOARD)).toBe(true);
+    expect(sessions.text(BOARD)).toContain("8765");
+    a.surface.destroy();
+  });
+
+  it("un valore che non si legge ferma il prestito, come un testo rifiutato; Esc lo lascia", async () => {
+    const host = fakeHost({ [BOARD]: boardSource() });
+    const sessions = new DocumentSessionCollection(host.api);
+    const a = await openPane(sessions, "a");
+    const x = numberX(a);
+    write(x, "tanto");
+    const refused = sessions.recordHeld(BOARD, 1_000);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(await refused).toHaveLength(1);
+    expect(x.value).toBe("tanto");
+    x.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    x.dispatchEvent(new KeyboardEvent("keyup", { key: "Escape", bubbles: true }));
+    expect(sessions.get(BOARD)!.hasPending()).toBe(false);
+    expect(await sessions.recordHeld(BOARD)).toEqual([]);
+    a.surface.destroy();
+  });
+
+  it("tre riquadri: ciò che si lascia per un cambio di un altro si scrive a consegna finita", async () => {
+    const host = fakeHost({ [BOARD]: boardSource() });
+    const sessions = new DocumentSessionCollection(host.api);
+    const [a, b, c] = [await openPane(sessions, "a"), await openPane(sessions, "b"), await openPane(sessions, "c")];
+    write(numberX(b), "4321");
+    const before = await sessions.read(BOARD);
+    const board = JSON.parse(before) as { nodes: unknown[] };
+    board.nodes.pop();
+    const text = JSON.stringify(board);
+    sessions.acceptSurfaceChange(BOARD, "a", { text, operation: operationFromText(before, text) });
+    await Promise.resolve();
+    const now = sessions.text(BOARD)!;
+    expect(now).toContain("4321");
+    for (const pane of [b, c]) expect(pane.surface.buffer!.getDoc()).toBe(now);
+    const mine = now.replace('"width":240', '"width":555');
+    expect(mine).not.toBe(now);
+    expect(sessions.acceptSurfaceChange(BOARD, "c", { text: mine, operation: operationFromText(now, mine) }).kind).toBe("accepted");
+    for (const pane of [a, b, c]) pane.surface.destroy();
+  });
+
+  it("la superficie distrutta o fermata subito dopo la consegna non perde ciò che aspettava", async () => {
+    for (const stop of [(pane: Pane) => pane.surface.destroy(), (pane: Pane) => pane.surface.setReadOnly!(true)]) {
+      const host = fakeHost({ [BOARD]: boardSource() });
+      const sessions = new DocumentSessionCollection(host.api);
+      const [a, b] = [await openPane(sessions, "a"), await openPane(sessions, "b")];
+      write(numberX(b), "4321");
+      const before = await sessions.read(BOARD);
+      const board = JSON.parse(before) as { nodes: unknown[] };
+      board.nodes.pop();
+      const text = JSON.stringify(board);
+      sessions.acceptSurfaceChange(BOARD, "a", { text, operation: operationFromText(before, text) });
+      stop(b);
+      await Promise.resolve();
+      expect(sessions.text(BOARD)).toContain("4321");
+      a.surface.destroy();
+    }
   });
 });

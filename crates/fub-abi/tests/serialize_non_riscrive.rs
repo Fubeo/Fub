@@ -123,9 +123,9 @@ fn prose_normalized(source: &str) -> String {
 
 /// **Perché quel punto di codice può nominare `serialize`.**
 ///
-/// Sono tre, e nessuna delle tre è «sto modificando un documento». Se la ragione
+/// Nessuna di queste è «sto modificando un documento». Se la ragione
 /// che ti serve non è qui dentro, la risposta quasi sempre non è aggiungerne una
-/// quarta: è che quella modifica va fatta con
+/// in più: è che quella modifica va fatta con
 /// [`HostApi::apply_edit`](fub_abi::traits::HostApi::apply_edit).
 #[derive(Debug)]
 enum Reason {
@@ -159,6 +159,10 @@ enum Reason {
     /// stringhe in memoria. Nessun file, nessun `HostApi`: il testo non va da
     /// nessuna parte.
     TheTestKit,
+    /// **Due letture a confronto.** Il testo si scrive in memoria soltanto per
+    /// vedere se due modelli dicono la stessa cosa, e si butta: non torna al
+    /// chiamante, che ne riceve un sì o un no, e non finisce in nessun file.
+    TwoReadingsCompared,
 }
 
 // ---------------------------------------------------------------------------
@@ -204,6 +208,21 @@ const ALLOWLIST: &[(&str, &str, usize, Reason)] = &[
         Reason::TheFormatThatImplementsIt,
     ),
     (
+        // `verified`: la nota senza i commenti, tolti dal modello e tolti dal
+        // testo, dev'essere la stessa, o il sito non la pubblica.
+        "crates/fub-format-markdown/src/hidden.rs",
+        "serialize::serialize",
+        1,
+        Reason::TwoReadingsCompared,
+    ),
+    (
+        // La stessa chiamata: `crate::serialize::serialize` conta due volte.
+        "crates/fub-format-markdown/src/hidden.rs",
+        "crate::serialize",
+        1,
+        Reason::TwoReadingsCompared,
+    ),
+    (
         // Come il markdown: il corpo del metodo delega al modulo `serialize`
         // del proprio crate; un provider non ha `HostApi` fra le mani e da lì
         // nessun file esistente si riscrive comunque.
@@ -213,10 +232,17 @@ const ALLOWLIST: &[(&str, &str, usize, Reason)] = &[
         Reason::TheFormatThatImplementsIt,
     ),
     (
-        // La riga del journal dell'anagrafe, non un documento: `serialize`
+        // Le righe del journal dell'anagrafe, non un documento: `serialize`
         // compone i record `Record { v, mutation }` del formato di storage
-        // del kernel, uno per riga, e la scrittura è l'append della coda o
-        // lo snapshot della compattazione — serde, come gli altri tre.
+        // del kernel, uno per riga, e qui la scrittura è l'append della coda
+        // delle rinomine — serde, come gli altri tre.
+        "crates/fub-kernel/src/entries/tail.rs",
+        "serialize",
+        1,
+        Reason::AnotherSerialize,
+    ),
+    (
+        // La stessa funzione, chiamata dal salvataggio a differenze.
         "crates/fub-kernel/src/entries.rs",
         "serialize",
         1,

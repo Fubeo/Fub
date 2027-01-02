@@ -1,7 +1,6 @@
 #![cfg(feature = "completo")]
-//! «Rendi perfetto al pixel» su un testo (K6 T13), da solo. Il caso sta fuori dalla prova delle famiglie:
-//! la misura del testo dipende dai caratteri già caricati nel processo, e lì il caso cambiava con gli
-//! altri (una scala diversa). Da solo il testo ha solo una traslazione, come il motore la scrive.
+//! «Rendi perfetto al pixel» su un testo (K6 T13) lo sposta soltanto, che il motore ne abbia
+//! caricato i caratteri o no: la misura del testo cambia, la forma delle lettere no.
 
 use crate::casi;
 

@@ -9,6 +9,7 @@ import type { SettingEntry } from "../../host/contract";
 import type { FakeHost } from "../../host/fake";
 import { DEFAULT_CURVE } from "../../ink/input/pressure";
 import { DEFAULT_GRID } from "./tools/grid";
+import { scriviVoce } from "./tools/saved-workspaces";
 
 const box = vi.hoisted(() => ({ host: null as FakeHost | null }));
 
@@ -688,6 +689,46 @@ describe("lo spazio di lavoro del disegno", () => {
     expect(applied[applied.length - 1], "dopo stop").toMatchObject({ space: "full", workspace: "full", toolbar: ["select", "pen"] });
   });
 
+  it("la colonna scelta tiene gli strumenti che questa versione non conosce", async () => {
+    const host = createFakeHost({ settings: [drawEntry("draw.toolbar", ["pen", "domani", "select"])] });
+    const { currentWorkspace, saveToolbar, watchWorkspace } = await boot(host);
+    const stop = watchWorkspace(() => {});
+    await settle();
+    expect(currentWorkspace().toolbar).toEqual(["pen", "select"]);
+    saveToolbar(["select"]);
+    await settle();
+    expect(host.atGate("setSetting").map((call) => call.args)).toEqual([["draw.toolbar", ["select", "domani"]]]);
+    expect(currentWorkspace().toolbar).toEqual(["select"]);
+    stop();
+  });
+
+  it("dentro uno spazio salvato la colonna scelta va nel suo salvataggio, e quella degli altri resta", async () => {
+    const mio = scriviVoce({ id: "mio", nome: "Mio", colonna: ["select", "domani"], scheda: "layers", sezione: null, righelli: true });
+    const host = createFakeHost({
+      settings: [drawEntry("draw.workspace", "mio"), drawEntry("draw.toolbar", ["select", "rect"]), drawEntry("draw.workspaces", ["rotta", mio])],
+    });
+    const { currentWorkspace, saveToolbar, watchWorkspace } = await boot(host);
+    const seen = vi.fn();
+    const stop = watchWorkspace(seen);
+    await settle();
+    saveToolbar(["select", "pen"]);
+    await settle();
+    expect(host.atGate("setSetting").map((call) => call.args)).toEqual([
+      ["draw.workspaces", ["rotta", scriviVoce({ id: "mio", nome: "Mio", colonna: ["select", "pen", "domani"], scheda: "layers", sezione: null, righelli: true })]],
+    ]);
+    expect(currentWorkspace().toolbar).toEqual(["select", "rect"]);
+    expect(currentWorkspace().saved[0]!.colonna).toEqual(["select", "pen", "domani"]);
+
+    // Il disco rifiuta: i disegni aperti tornano alla colonna del salvataggio.
+    seen.mockClear();
+    host.module.api.setSetting = () => Promise.reject(new Error("disco pieno"));
+    saveToolbar(["select"]);
+    await settle();
+    expect(seen).toHaveBeenCalledTimes(1);
+    expect(currentWorkspace().saved[0]!.colonna).toEqual(["select", "pen", "domani"]);
+    stop();
+  });
+
   it("una scrittura che non riesce lo dice", async () => {
     const host = createFakeHost({ settings: [drawEntry("draw.workspace", "full", false)] });
     const bare = await boot(host);
@@ -756,5 +797,104 @@ describe("barra fluttuante o colonna: la scelta sta nello stato di vista della m
     expect(await saveBarra("colonna")).toBe(false);
     annulla();
     expect(currentBarra()).toBe("fluttuante");
+  });
+});
+
+describe("una scelta che non si salva, o fatta prima di leggere, non cancella ciò che c'era", () => {
+  const VIEWS = { shapes: "draw.shapes", widths: "draw.widths", radial: "draw.radial", sheet: "draw.colorSheet", exports: "draw.export" } as const;
+
+  it("lo spazio e la colonna non scritti tornano quelli di prima", async () => {
+    const host = createFakeHost({ settings: [drawEntry("draw.workspace", "full"), drawEntry("draw.toolbar", ["pen"])] });
+    const { currentWorkspace, saveToolbar, saveWorkspace, watchWorkspace } = await boot(host);
+    // Il finto scrive e poi risponde col guasto: nessuno rilegge ciò che ha scritto.
+    const stop = watchWorkspace(() => undefined);
+    await settle();
+    stop();
+    host.fault("setSetting", "disco pieno");
+    saveWorkspace("simple");
+    saveToolbar(["select"]);
+    expect(currentWorkspace()).toMatchObject({ space: "simple", toolbar: ["select"] });
+    await settle();
+    expect(currentWorkspace()).toMatchObject({ space: "full", workspace: "full", toolbar: ["pen"] });
+  });
+
+  it("lo spazio e la colonna non scritti tornano anche nei disegni aperti", async () => {
+    const host = createFakeHost({ settings: [drawEntry("draw.workspace", "full"), drawEntry("draw.toolbar", ["pen"])] });
+    const { saveToolbar, saveWorkspace, watchWorkspace } = await boot(host);
+    const seen = vi.fn();
+    const stop = watchWorkspace(seen);
+    const gone = vi.fn();
+    watchWorkspace(gone)();
+    await settle();
+    seen.mockClear();
+    host.module.api.setSetting = () => Promise.reject(new Error("disco pieno"));
+    saveWorkspace("simple");
+    await settle();
+    expect(seen).toHaveBeenLastCalledWith(expect.objectContaining({ space: "full", workspace: "full" }));
+    seen.mockClear();
+    saveToolbar(["select"]);
+    await settle();
+    expect(seen).toHaveBeenLastCalledWith(expect.objectContaining({ toolbar: ["pen"] }));
+    expect(gone).not.toHaveBeenCalled();
+    stop();
+  });
+
+  it("gli spazi salvati dicono se la scrittura è riuscita", async () => {
+    const host = createFakeHost({ settings: [drawEntry("draw.workspaces", [], false)] });
+    const { currentWorkspace, saveSavedWorkspaces } = await boot(host);
+    const repair = host.fault("setSetting", "disco pieno");
+    expect(await saveSavedWorkspaces(["uno"])).toBe(false);
+    expect(currentWorkspace().savedRaw).toEqual([]);
+    repair();
+    expect(await saveSavedWorkspaces(["uno"])).toBe(true);
+    expect(currentWorkspace().savedRaw).toEqual(["uno"]);
+  });
+
+  it("un cambio fatto prima della lettura si unisce a ciò che è salvato", async () => {
+    const host = createFakeHost();
+    const mine = [1, 2, 3, 4, 5, 6];
+    await host.module.api.setViewState(VIEWS.shapes, { radius: 7, sides: 9, points: 8 });
+    await host.module.api.setViewState(VIEWS.widths, { unit: { simple: "mm", full: "px" }, mine });
+    await host.module.api.setViewState(VIEWS.sheet, { open: false, format: "oklch" });
+    const p = await boot(host);
+    expect(p.saveShapes({ sides: 5 }).sides, "subito").toBe(5);
+    p.saveColorSheet({ open: true });
+    const now = p.currentWidths().unit.full;
+    const other = now === "pt" ? "mm" : "pt";
+    p.saveWidths({ unit: { ...p.currentWidths().unit, full: other } });
+    await settle();
+    await settle();
+    expect(await host.module.api.viewState(VIEWS.shapes)).toEqual({ radius: 7, sides: 5, points: 8 });
+    expect(await host.module.api.viewState(VIEWS.sheet)).toEqual({ open: true, format: "oklch" });
+    expect(await host.module.api.viewState(VIEWS.widths)).toEqual({ unit: { simple: "mm", full: other }, mine });
+    expect(p.currentShapes()).toEqual({ radius: 7, sides: 5, points: 8 });
+    expect(await p.readShapes()).toEqual({ radius: 7, sides: 5, points: 8 });
+  });
+
+  it("lo stato del radiale fatto prima della lettura cede a quello salvato", async () => {
+    const host = createFakeHost();
+    const { saveRadial, readRadial, currentRadial } = await boot(host);
+    const pinned = { ...currentRadial(), pins: { ...currentRadial().pins, full: { c0: true } } };
+    await host.module.api.setViewState(VIEWS.radial, pinned);
+    saveRadial(currentRadial());
+    expect((await readRadial()).pins.full).toMatchObject({ c0: true });
+    expect(await host.module.api.viewState(VIEWS.radial)).toMatchObject({ pins: { full: { c0: true } } });
+  });
+
+  it("se ciò che è salvato non si legge non si scrive niente, e dopo si unisce", async () => {
+    const host = createFakeHost();
+    await host.module.api.setViewState(VIEWS.shapes, { radius: 7, sides: 9, points: 8 });
+    await host.module.api.setViewState(VIEWS.exports, "di prima");
+    const { readShapes, saveExportMemory, saveShapes } = await boot(host);
+    const writes = host.atGate("setViewState").length;
+    const repair = host.fault("viewState", "non risponde");
+    saveShapes({ sides: 5 });
+    await saveExportMemory("a.svg", { what: "drawing", off: [], format: "png", size: { scale: 1 }, background: "paper", print: { paper: "fit", custom: [210, 297], orientation: "auto", margin: 10, fit: "shrink", bleed: 0, crop: false, registration: false } });
+    await settle();
+    expect(host.atGate("setViewState")).toHaveLength(writes);
+    repair();
+    expect(await readShapes()).toEqual({ radius: 7, sides: 5, points: 8 });
+    // La scelta rimasta indietro va anche nel file.
+    expect(await host.module.api.viewState(VIEWS.shapes)).toEqual({ radius: 7, sides: 5, points: 8 });
   });
 });

@@ -16,12 +16,13 @@
 // qui si sceglie soltanto quale scrivere.
 import type { PropertyType } from "../../host/enums.generated";
 import { t } from "../../i18n/strings";
-import type { MenuItem } from "../../ui/menu";
+import { closeContextMenu, showContextMenu, type MenuItem } from "../../ui/menu";
 import { MENU_RULE, type SurfaceMenuEntry, type SurfaceMenuItem } from "../core/editor-menu";
 import type { BaseAggregate, BaseCellValue, BasePlan, BaseRow, BaseSummaryDef, BaseViewKey } from "./data";
 import { summariesValue } from "./data";
-import type { FilterDef } from "./filter";
+import { isOpaque, type FilterDef } from "./filter";
 import type { ValueShape } from "./icons";
+import { LINKED_FROM, linkedFromKey } from "./linked-from";
 import { readOnlyColumn, sameKey, sortBy, sortValue, sortedBy, toggleColumn } from "./sort";
 import { declaredType, type PropertyTypes } from "../text/profiles/markdown/page/properties/kind";
 import type { BaseLock } from "./toolbar";
@@ -137,9 +138,10 @@ export function relationColumn(types: PropertyTypes, column: string): RelationCo
   return { numbers: of(["number"]), dates: of(["date", "date_time"]) };
 }
 
-/// Una chiave che una formula legge come `prop.<chiave>`: lettere e cifre
-/// ASCII e `_` (`parse_ident` del valutatore).
-const FORMULA_KEY = /^[A-Za-z0-9_]+$/;
+/// Una chiave che una formula legge come `prop.<chiave>`: lettere e cifre di
+/// ogni lingua, `_` e gli accenti combinanti (`is_ident_char` del valutatore).
+const IDENT = String.raw`[\p{Alphabetic}\p{N}_\u0300-\u036f]+`;
+const FORMULA_KEY = new RegExp(`^${IDENT}$`, "u");
 
 /// L'espressione per riga di un riepilogo di Relazione:
 /// `rollup(prop.libri, "sum", "pagine")`. `null` se la chiave della Relazione
@@ -151,7 +153,7 @@ export function rollupExpression(relation: string, choice: RollupChoice): string
   return `rollup(prop.${relation}, "${choice.aggregate}", "${choice.property}")`;
 }
 
-const ROLLUP_SOURCE = /^\s*rollup\(\s*(?:prop\.)?([A-Za-z0-9_]+)\s*,\s*"(count|sum|average|min|max)"\s*(?:,\s*"([^"\\]+)"\s*)?\)\s*$/;
+const ROLLUP_SOURCE = new RegExp(String.raw`^\s*rollup\(\s*(?:prop\.)?(${IDENT})\s*,\s*"(count|sum|average|min|max)"\s*(?:,\s*"([^"\\]+)"\s*)?\)\s*$`, "u");
 
 /// Il riepilogo di Relazione che l'espressione `source` dice, se è uno di
 /// quelli che il menu scrive su `relation`.
@@ -444,14 +446,40 @@ export function columnSurfaceItems(entries: readonly ColumnEntry[]): SurfaceMenu
 }
 
 /// `key` con la proprietà `from` chiamata `to`, scritta come prima (`prop.x`
-/// resta `prop.x`); le altre chiavi restano com'erano.
+/// resta `prop.x`), anche dentro la sua colonna «Collegata da»; le altre
+/// chiavi restano com'erano.
 function renamedKey(key: string, from: string, to: string): string {
+  if (linkedFromKey(key) === from) return `${LINKED_FROM}${to}`;
   if (!sameKey(key, from)) return key;
   return key.startsWith("prop.") ? `prop.${to}` : to;
 }
 
+/// La colonna `key` dipende dalla proprietà `property`: è lei, o è la colonna
+/// «Collegata da» che la legge al contrario.
+const namesProperty = (key: string, property: string): boolean => sameKey(key, property) || linkedFromKey(key) === property;
+
+/// Un filtro che la Base non sa ridire (un valore lista nel YAML), com'è nel
+/// piano, con la proprietà portata su `to`: il resto non si guarda e non si
+/// tocca. `null` se nessuna condizione la nomina.
+function renamedRaw(node: unknown, from: string, to: string): unknown {
+  if (node === null || typeof node !== "object") return null;
+  const [[kind, inner] = ["", null]] = Object.entries(node);
+  if (kind === "not") {
+    const moved = renamedRaw(inner, from, to);
+    return moved === null ? null : { not: moved };
+  }
+  if ((kind === "and" || kind === "or") && Array.isArray(inner)) {
+    const moved = inner.map((part: unknown) => renamedRaw(part, from, to));
+    return moved.every((part) => part === null) ? null : { [kind]: inner.map((part: unknown, i) => moved[i] ?? part) };
+  }
+  if (kind !== "condition" || inner === null || typeof inner !== "object") return null;
+  const property = (inner as { property?: unknown }).property;
+  if (typeof property !== "string" || !sameKey(property, from)) return null;
+  return { condition: { ...inner, property: renamedKey(property, from, to) } };
+}
+
 /// Il filtro con le condizioni sulla proprietà `from` portate su `to`; `null`
-/// se nessuna la nomina. Un filtro che la Base non sa ridire non si tocca.
+/// se nessuna la nomina.
 function renamedFilter(filter: FilterDef, from: string, to: string): FilterDef | null {
   if (filter === "all" || "opaque" in filter) return null;
   if ("condition" in filter) {
@@ -477,13 +505,13 @@ function renamedFilter(filter: FilterDef, from: string, to: string): FilterDef |
 /// Le formule non si riscrivono.
 export function renamedInView(plan: BasePlan, from: string, to: string): [BaseViewKey, unknown][] {
   const out: [BaseViewKey, unknown][] = [];
-  const filters = renamedFilter(plan.filters, from, to);
+  const filters = isOpaque(plan.filters) ? renamedRaw(plan.filters.opaque, from, to) : renamedFilter(plan.filters, from, to);
   if (filters !== null) out.push(["filters", filters]);
-  if (plan.sort.some((entry) => sameKey(entry.key, from))) {
+  if (plan.sort.some((entry) => namesProperty(entry.key, from))) {
     out.push(["sort", sortValue(plan.sort.map((entry) => ({ key: renamedKey(entry.key, from, to), descending: entry.descending })))]);
   }
-  if (plan.order.some((key) => sameKey(key, from))) out.push(["order", plan.order.map((key) => renamedKey(key, from, to))]);
-  if (plan.group !== null && sameKey(plan.group, from)) out.push(["group", { key: renamedKey(plan.group, from, to) }]);
+  if (plan.order.some((key) => namesProperty(key, from))) out.push(["order", plan.order.map((key) => renamedKey(key, from, to))]);
+  if (plan.group !== null && namesProperty(plan.group, from)) out.push(["group", { key: renamedKey(plan.group, from, to) }]);
   if (plan.map !== null && (sameKey(plan.map.lat_key, from) || sameKey(plan.map.lon_key, from) || (plan.map.label_key !== null && sameKey(plan.map.label_key, from)) || (plan.map.color_key !== null && sameKey(plan.map.color_key, from)))) {
     const map = plan.map;
     const moved = (key: string | null) => key === null ? null : renamedKey(key, from, to);
@@ -497,8 +525,37 @@ export function renamedInView(plan: BasePlan, from: string, to: string): [BaseVi
   for (const [key, value] of [["date", plan.dateKey], ["start", plan.startKey], ["end", plan.endKey]] as const) {
     if (value !== null && sameKey(value, from)) out.push([key, renamedKey(value, from, to)]);
   }
-  if (plan.summaries.some((summary) => summary.expression === null && sameKey(summary.key, from))) {
+  if (plan.summaries.some((summary) => summary.expression === null && namesProperty(summary.key, from))) {
     out.push(["summaries", summariesValue(plan.summaries.map((summary) => summary.expression === null ? { ...summary, key: renamedKey(summary.key, from, to) } : summary))]);
   }
   return out;
+}
+
+/// Il menu aperto dall'intestazione di una colonna, uno alla volta.
+export function createHeadMenu(): {
+  toggle(anchor: HTMLElement, items: readonly MenuItem[], name: string): void;
+  close(): void;
+} {
+  let open = false;
+  return {
+    toggle: (anchor, items, name) => {
+      // Il secondo clic sull'intestazione chiude il suo menu; quello di un'altra
+      // si chiude prima di aprire questo, o il suo `onClose` lo direbbe chiuso.
+      const again = open && anchor.getAttribute("aria-expanded") === "true";
+      closeContextMenu();
+      if (again) return;
+      anchor.setAttribute("aria-expanded", "true");
+      open = true;
+      showContextMenu(anchor, items, {
+        label: t("base.column.menu", { name }),
+        header: { icon: "base-table", kind: t("base.column.kind"), name },
+        onClose: () => { open = false; anchor.setAttribute("aria-expanded", "false"); },
+      });
+    },
+    close: () => {
+      if (!open) return;
+      open = false;
+      closeContextMenu();
+    },
+  };
 }

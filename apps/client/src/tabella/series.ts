@@ -5,7 +5,7 @@
 // «febbraio»…, anche in inglese), il resto ripetuto in ciclo. Qui sta anche
 // la data di oggi che Ctrl+; scrive in una cella.
 
-import { readNumbers, writeNumber } from "./sum";
+import { readNumbers, unitsAt, writeUnits } from "./sum";
 
 /// Una serie che gira: i giorni della settimana o i mesi, interi o corti.
 interface Cycle {
@@ -50,26 +50,28 @@ const PLAIN_CYCLES = CYCLES.map((cycle) => ({ ...cycle, plain: cycle.names.map(p
 export function fillSeries(source: readonly string[], count: number, backward = false, language = "it"): string[] {
   if (count <= 0 || source.length === 0) return [];
   const seed = backward ? [...source].reverse() : [...source];
-  const group = readNumbers(seed, language);
+  // Un codice con gli zeri davanti («007») non è un numero da riscrivere: lo
+  // continua la regola del testo, che tiene gli zeri.
+  const group = seed.some((text) => /^\s*0\d+\s*$/.test(text)) ? null : readNumbers(seed, language);
   if (group) {
-    const numbers = group.numbers.map((reading) => reading.value);
-    const step = seed.length > 1 ? numbers[numbers.length - 1]! - numbers[numbers.length - 2]! : 1;
-    const signed = backward && seed.length === 1 ? -step : step;
     const places = Math.max(...group.numbers.map((reading) => reading.places));
+    const numbers = group.numbers.map((reading) => unitsAt(reading, places));
+    const step = seed.length > 1 ? numbers[numbers.length - 1]! - numbers[numbers.length - 2]! : 10n ** BigInt(places);
+    const signed = backward && seed.length === 1 ? -step : step;
     const grouped = group.numbers.some((reading) => reading.grouped);
     const last = numbers[numbers.length - 1]!;
-    return Array.from({ length: count }, (_, i) => writeNumber(last + signed * (i + 1), places, group.decimal, grouped));
+    return Array.from({ length: count }, (_, i) => writeUnits(last + signed * BigInt(i + 1), places, group.decimal, grouped));
   }
   const tail = seed.map((text) => /^(.*?)(\d+)$/u.exec(text));
   if (tail.every((match) => match !== null) && tail.every((match) => match![1] === tail[0]![1])) {
-    const values = tail.map((match) => Number(match![2]));
-    const step = values.length > 1 ? values[values.length - 1]! - values[values.length - 2]! : backward ? -1 : 1;
+    const values = tail.map((match) => BigInt(match![2]!));
+    const step = values.length > 1 ? values[values.length - 1]! - values[values.length - 2]! : backward ? -1n : 1n;
     const width = tail[tail.length - 1]![2]!.length;
     const prefix = tail[0]![1]!;
     const last = values[values.length - 1]!;
     return Array.from({ length: count }, (_, i) => {
-      const value = last + step * (i + 1);
-      if (value < 0) return seed[i % seed.length]!;
+      const value = last + step * BigInt(i + 1);
+      if (value < 0n) return seed[i % seed.length]!;
       return `${prefix}${String(value).padStart(width, "0")}`;
     });
   }
@@ -96,7 +98,7 @@ function cycleSeries(seed: readonly string[], count: number, backward: boolean, 
     if (step > length / 2) step -= length;
     if (step === 0 && indexes.length > 1) return null;
     const last = indexes[indexes.length - 1]!;
-    const shape = caseOf(seed[seed.length - 1]!.trim());
+    const shape = caseOf(seed[0]!.trim());
     return Array.from({ length: count }, (_, i) => {
       const name = cycle.names[(((last + step * (i + 1)) % length) + length) % length]!;
       return shape === "upper" ? name.toLocaleUpperCase(cycle.language) : shape === "title" ? name[0]!.toLocaleUpperCase(cycle.language) + name.slice(1) : name;

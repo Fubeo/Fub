@@ -24,7 +24,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use fub_abi::traits::{EntryKind, VaultEntry};
 
 use crate::graph::LinkGraph;
-use crate::index::core::{resolve_entry_in, EntryNames};
+use crate::index::core::{resolve_entry_in_folder, EntryNames};
 
 /// Il vault **come lo vede un controllo di salute**: il grafo dei link e
 /// l'anagrafe, insieme.
@@ -47,6 +47,9 @@ pub(crate) struct VaultView<'a> {
     /// banco che si costruisce un'anagrafe a mano le fa con
     /// [`EntryNames::of`], che costa una passata sola.
     pub(crate) names: &'a EntryNames,
+    /// La cartella degli allegati dichiarata dal vault: fra due omonimi decide
+    /// quale un nome nudo mostra, qui come nell'anteprima.
+    pub(crate) attachment_folder: Option<String>,
 }
 
 impl LinkResolver for VaultView<'_> {
@@ -59,7 +62,13 @@ impl LinkResolver for VaultView<'_> {
     }
 
     fn resolve_entry(&self, source: &DocId, target: &LinkTarget) -> Option<DocId> {
-        resolve_entry_in(self.entries, self.names, source, target)
+        resolve_entry_in_folder(
+            self.entries,
+            self.names,
+            source,
+            target,
+            self.attachment_folder.as_deref(),
+        )
     }
 }
 
@@ -135,6 +144,9 @@ fn dead_ends<'a>(
 /// configurazione) non è un allegato dimenticato. L'ordine è quello
 /// dell'anagrafe, come per le collisioni.
 ///
+/// Il grafo risponde per primo, come per chi apre il link: `[[Bando]]` che è la
+/// nota `Bando.md` non usa `Bando.pdf`.
+///
 /// Un allegato nominato in una proprietà (`fonte: "[[manuale.pdf]]"`) è usato
 /// come quello nominato nel corpo.
 fn unused<'a>(
@@ -148,6 +160,14 @@ fn unused<'a>(
             .map(|link| link.target.clone())
             .chain(property_links(frontmatter));
         for target in targets {
+            let is_document = match &target {
+                LinkTarget::Wiki { page, .. } => view.resolve_wiki(page).is_some(),
+                LinkTarget::Path(raw) => view.resolve_path(id, raw).is_some(),
+                LinkTarget::Url(_) => true,
+            };
+            if is_document {
+                continue;
+            }
             if let Some(target) = view.resolve_entry(id, &target) {
                 used.insert(target);
             }
@@ -405,6 +425,17 @@ mod tests {
         entries: &BTreeMap<DocId, VaultEntry>,
         formats: &DateFormats,
     ) -> Vec<HealthIssue> {
+        issues_in(check, docs, graph, entries, formats, None)
+    }
+
+    fn issues_in(
+        check: HealthCheck,
+        docs: &[DocumentModel],
+        graph: &LinkGraph,
+        entries: &BTreeMap<DocId, VaultEntry>,
+        formats: &DateFormats,
+        folder: Option<&str>,
+    ) -> Vec<HealthIssue> {
         run(
             check,
             docs.iter()
@@ -413,6 +444,7 @@ mod tests {
                 graph,
                 entries,
                 names: &EntryNames::of(entries),
+                attachment_folder: folder.map(str::to_owned),
             },
             &md(),
             formats,
@@ -667,6 +699,41 @@ mod tests {
             "a link and an embed both use an attachment; a note and an unknown \
              file are not attachments"
         );
+    }
+
+    /// Fra due omonimi è usato quello che la nota mostra: la cartella degli
+    /// allegati, se il vault la dichiara, prima del più vicino alla radice.
+    #[test]
+    fn of_two_homonyms_the_one_the_note_shows_is_used() {
+        let docs = vec![doc("note/a.md", vec![wiki("foto.png")])];
+        let graph = LinkGraph::build(docs.iter());
+        let entries = entries_of(&["allegati/foto.png", "foto.png"]);
+        let unused = |folder| -> Vec<String> {
+            issues_in(
+                HealthCheck::UnusedAttachments,
+                &docs,
+                &graph,
+                &entries,
+                &DateFormats::ISO,
+                folder,
+            )
+            .iter()
+            .map(|issue| issue.doc.as_str().to_string())
+            .collect()
+        };
+        assert_eq!(unused(Some("allegati")), ["foto.png"]);
+        assert_eq!(unused(None), ["allegati/foto.png"]);
+    }
+
+    /// `[[Bando]]` che è una nota non usa l'allegato con lo stesso nome.
+    #[test]
+    fn a_link_to_a_note_does_not_use_the_attachment_beside_it() {
+        let docs = vec![doc("a.md", vec![wiki("Bando")]), doc("Bando.md", vec![])];
+        let graph = LinkGraph::build(docs.iter());
+        let entries = entries_of(&["Bando.pdf"]);
+        let found = issues_with(HealthCheck::UnusedAttachments, &docs, &graph, &entries);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].doc, DocId::new("Bando.pdf"));
     }
 
     #[test]

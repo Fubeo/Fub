@@ -80,6 +80,10 @@ describe("il tipo e i file", () => {
     expect(jpegOrientation(exifJpeg(6, "II"))).toBe(6);
     expect(jpegOrientation(exifJpeg(8, "MM"))).toBe(8);
     expect(jpegOrientation(exifJpeg(1, "II"))).toBe(1);
+    // Byte 0xFF di riempimento prima di un marcatore: ammessi, anche più d'uno.
+    const plain = exifJpeg(6, "MM");
+    expect(jpegOrientation(bytes([0xff, 0xd8, 0xff, 0xff], Array.from(plain.subarray(2))))).toBe(6);
+    expect(jpegOrientation(bytes([0xff, 0xd8, 0xff, 0xe0, 0, 4, 1, 2, 0xff, 0xff, 0xff], Array.from(plain.subarray(3))))).toBe(6);
     // Un valore fuori scala, un file tagliato, un JPEG senza EXIF: diritto.
     expect(jpegOrientation(exifJpeg(9, "II"))).toBe(1);
     expect(jpegOrientation(exifJpeg(6, "MM").subarray(0, 20))).toBe(1);

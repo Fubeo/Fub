@@ -1,0 +1,76 @@
+Fub patch 0013-spruzzo-e-blocchi (UPSTREAM-BUGFIX).
+
+symbol.spray with alt, the command behind the Symbol Sprayer's Alt gesture,
+removed every instance of the symbol under the brush, hidden and locked ones
+and those on a hidden or locked layer or group included. It now asks
+Document::editable, as symbol.adjust in the same file does.
+
+The gesture previews and commits this command inside the engine's session,
+where Fub has no say, so the check belongs here and not in Fub's command
+layer. sprayer_alt_keeps_hidden_and_locked_instances covers it.
+
+It falls when upstream's sprayer leaves such instances alone.
+
+diff --git a/crates/engine/src/cmd/brushsym/symbols.rs b/crates/engine/src/cmd/brushsym/symbols.rs
+--- a/crates/engine/src/cmd/brushsym/symbols.rs
++++ b/crates/engine/src/cmd/brushsym/symbols.rs
+@@ -658,7 +658,8 @@ pub(super) fn symbol_spray(s: &mut Session, p: &Value) -> Result<Value> {
+     // Only a new Symbol Set needs a layer that takes new art.
+     let parent = if alt || set.is_some() { st.insertion_parent() } else { st.target_parent()? };
+     if alt {
+-        // Remove instances of this symbol under the brush (within the set, or anywhere).
++        // Remove instances of this symbol under the brush (within the set, or anywhere), but
++        // hidden or locked ones, as `symbol.adjust`.
+         let d = &st.doc;
+         let scope: Vec<NodeId> = match set {
+             Some(g) => d.node(g).and_then(|n| n.children()).map(|c| c.iter().map(|c| c.id).collect()).unwrap_or_default(),
+@@ -666,6 +667,10 @@ pub(super) fn symbol_spray(s: &mut Session, p: &Value) -> Result<Value> {
+         };
+         let doomed: Vec<NodeId> = scope
+             .into_iter()
++            .filter({
++                let editable = d.editable();
++                move |id| editable(*id)
++            })
+             .filter(|id| {
+                 d.node(*id).is_some_and(|n| {
+                     matches!(&n.kind, NodeKind::SymbolInstance { symbol, .. } if *symbol == name)
+diff --git a/crates/engine/src/tests/brushsym.rs b/crates/engine/src/tests/brushsym.rs
+--- a/crates/engine/src/tests/brushsym.rs
++++ b/crates/engine/src/tests/brushsym.rs
+@@ -1222,6 +1222,35 @@ fn sprayer_command_creates_a_symbol_set_and_alt_removes() {
+     assert_eq!(node(&s, set).children().unwrap().len(), n + 1 - r["count"].as_u64().unwrap() as usize);
+ }
+ 
++#[test]
++fn sprayer_alt_keeps_hidden_and_locked_instances() {
++    for flag in [json!({"locked": true}), json!({"visible": false})] {
++        let mut s = session();
++        make_symbol(&mut s);
++        s.select(|_, sel| sel.clear()).unwrap();
++        let r = s.execute("symbol.spray", &json!({"points": [[200, 250]]})).unwrap();
++        let set = NodeId(r["id"].as_u64().unwrap());
++        s.execute("symbol.spray", &json!({"points": [[200, 250]]})).unwrap();
++        let kids: Vec<NodeId> = node(&s, set).children().unwrap().iter().map(|c| c.id).collect();
++        assert_eq!(kids.len(), 2);
++        let mut p = flag.clone();
++        p["ids"] = json!([kids[0].0]);
++        s.execute("object.setProps", &p).unwrap();
++        let erase = json!({"points": [[200, 250]], "radius": 60, "alt": true});
++        s.execute("symbol.spray", &erase).unwrap();
++        let left: Vec<NodeId> = node(&s, set).children().unwrap().iter().map(|c| c.id).collect();
++        assert_eq!(left, [kids[0]], "{flag}");
++        // A lock on the set holds for what it has.
++        let mut p = flag.clone();
++        p["ids"] = json!([set.0]);
++        s.execute("object.setProps", &json!({"ids": [kids[0].0], "locked": false, "visible": true})).unwrap();
++        s.execute("object.setProps", &p).unwrap();
++        s.select(|_, sel| sel.clear()).unwrap();
++        s.execute("symbol.spray", &erase).unwrap();
++        assert_eq!(node(&s, set).children().unwrap().len(), 1, "{flag}");
++    }
++}
++
+ #[test]
+ fn symbolism_adjustments() {
+     let mut s = session();

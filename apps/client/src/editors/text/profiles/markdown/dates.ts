@@ -183,6 +183,16 @@ export function saidDay(text: string, today: Date, firstDay: number, locale = "i
   return found ? isoDay(found) : null;
 }
 
+/// Come `saidDay`, ma soltanto per un giorno detto a parole intere: niente
+/// sole cifre («3/4») né nomi accorciati («dom»), che mentre si cerca altro
+/// sono l'inizio di una parola qualunque.
+export function spokenDay(text: string, today: Date, firstDay: number, locale = "it"): string | null {
+  const q = plain(text);
+  if (!/[a-z]/.test(q)) return null;
+  if (!q.includes(" ") && ![...WEEKDAYS.flat(), ...RELATIVE.map(([word]) => word)].includes(q)) return null;
+  return saidDay(q, today, firstDay, locale);
+}
+
 function saidDate(q: string, today: Date, firstDay: number, locale: string): Date | null {
   if (q === "") return null;
   const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(q);
@@ -312,7 +322,7 @@ export function mentionDates(query: string, today: Date, firstDay: number, langu
 
 /// La riga è un compito (`- [ ] …`): `@` offre anche la scadenza 📅.
 export function isTaskLine(text: string): boolean {
-  return /^[ \t]*(?:>[ \t]?)*(?:[-*+]|\d+[.)])[ \t]+\[[ xX]\][ \t]/.test(text);
+  return /^[ \t]*(?:>[ \t]?)*(?:[-*+]|\d+[.)])[ \t]+\[[^\]\r\n]\][ \t]/u.test(text);
 }
 
 // ── Il promemoria detto a parole (T36) ──────────────────────────────────────

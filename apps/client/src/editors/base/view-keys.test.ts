@@ -2,7 +2,7 @@
 // Calendario che il file non dice ancora (IMP-3809, IMP-3810).
 import { describe, expect, it } from "vitest";
 import type { BaseRow } from "./data";
-import { byDatedRows, defaultDateKey, defaultLaneKey } from "./view-keys";
+import { byDatedRows, defaultDateKey, defaultLaneKey, isDay } from "./view-keys";
 
 const day = (d: number) => ({ kind: "date", value: { year: 2026, month: 11, day: d, time: null } });
 const row = (doc: string, properties: Record<string, unknown>): BaseRow => ({ doc, values: {}, properties });
@@ -70,6 +70,13 @@ describe("la data proposta", () => {
   it("la proprietà data che più note della vista hanno, non la prima", () => {
     expect(defaultDateKey(["chiusa il", "scadenza"], rows)).toBe("scadenza");
     expect(byDatedRows(["chiusa il", "inizio", "scadenza"], rows)).toEqual(["scadenza", "chiusa il", "inizio"]);
+  });
+
+  it("un elenco di date non sta in un giorno: non conta", () => {
+    const dates = { kind: "list", value: [day(1), day(2)] };
+    const listed = [row("a.md", { tappe: dates, inizio: day(3) }), row("b.md", { tappe: dates })];
+    expect(byDatedRows(["tappe", "inizio"], listed)).toEqual(["inizio", "tappe"]);
+    expect([isDay(dates), isDay(day(1)), isDay(undefined)]).toEqual([false, true, false]);
   });
 
   it("a pari numero vale l'ordine; senza proprietà data non c'è proposta", () => {

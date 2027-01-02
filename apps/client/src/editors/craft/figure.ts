@@ -124,8 +124,9 @@ export function craftPlaceholder(html: string): CraftPlaceholder | null {
 }
 
 /// I dati principali di un XMP: voto, etichetta, scelta; solo quelli che dice.
+/// Un XMP rotto o troppo grande (`null`) dice che non si legge.
 function xmpParts(xmp: CraftXmpInfo | null): string[] {
-  if (!xmp) return [];
+  if (!xmp) return [t("craft.photo.unreadable")];
   const parts: string[] = [];
   if (xmp.rating !== null) parts.push(ratingText(xmp.rating));
   if (xmp.label !== null) {
@@ -142,7 +143,7 @@ function xmpParts(xmp: CraftXmpInfo | null): string[] {
 /// risposto) e, a domanda finita, che l'anteprima non c'è.
 function boxText(placeholder: CraftPlaceholder, label: string | null, preview: CraftPreview | null, settled: boolean): string {
   const parts = label === null ? [] : [label];
-  if (preview) parts.push(craftInfoText(preview.info), ...xmpParts(preview.info.xmp));
+  if (preview) parts.push(craftInfoText(preview.info), ...(placeholder.app === "xmp" ? xmpParts(preview.info.xmp) : []));
   else if (isApp(placeholder.app)) parts.push(t(KIND_KEYS[placeholder.app], { app: EDITORS[placeholder.app] }));
   else parts.push(EDITORS[placeholder.app]);
   if (settled && placeholder.app !== "xmp") parts.push(t("craft.figure.no_preview"));

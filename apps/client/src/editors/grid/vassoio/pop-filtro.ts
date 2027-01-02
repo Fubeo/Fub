@@ -4,6 +4,7 @@
 // scrivere testo del file dentro `innerHTML` o `data-v`. Lo apre
 // `core/grid-mount.ts` quando la griglia lo chiede.
 
+import { composingKey } from "../../../kit/ime";
 import { ensureOfficeIcons, officeIcon, officePop, officePopOff } from "../../../kit/office-bar";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 import type { GridEngine } from "../engine";
@@ -320,9 +321,12 @@ export function fillFilterForm(root: HTMLElement, opts: FilterFormOptions): Filt
       return;
     }
     if (target === allBtn) {
-      if (readOnly) return;
+      const visible = visibleEntries();
+      // Niente da accendere o spegnere: riscrivere il filtro toglierebbe un
+      // criterio che non è un elenco di valori.
+      if (readOnly || visible.length === 0) return;
       const turnOn = allBtn.getAttribute("aria-checked") !== "true";
-      for (const e of visibleEntries()) e.checked = turnOn;
+      for (const e of visible) e.checked = turnOn;
       syncControls();
       scheduleApply();
       return;
@@ -341,6 +345,7 @@ export function fillFilterForm(root: HTMLElement, opts: FilterFormOptions): Filt
   });
 
   life.listen(root, "keydown", (ev) => {
+    if (composingKey(ev)) return;
     if (ev.key === "Enter" && ev.target === searchInput) {
       ev.preventDefault();
       opts.close();

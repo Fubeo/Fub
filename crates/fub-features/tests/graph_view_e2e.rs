@@ -316,6 +316,38 @@ fn toggle(ws: &mut Workspace, key: &str) -> serde_json::Value {
     payload(&root)
 }
 
+/// Attorno a una nota gli archi sono quelli del vault: quello di chi la nomina
+/// parte da chi la nomina, e due vicine legate fra loro lo mostrano.
+#[test]
+fn around_a_note_edges_keep_their_direction_and_join_the_neighbors() {
+    let vault = Vault::new();
+    vault.put("A.md", "vedi [[B]]\n");
+    vault.put("B.md", "foglia\n");
+    vault.put("C.md", "torna a [[A]] e vai a [[B]] e [[D]]\n");
+    vault.put("D.md", "lontana\n");
+    let mut ws = vault.open();
+    let update = ws
+        .view_action(
+            &ViewInstance::only(GRAPH_VIEW),
+            UiAction::new("seed").with_payload(serde_json::json!({ "doc": "A.md" })),
+        )
+        .unwrap();
+    let ViewUpdate::Replace { root } = update else {
+        panic!("graph redraw")
+    };
+    let p = payload(&root);
+    assert_eq!(nodes(&p), ["A.md", "B.md", "C.md"]);
+    let edge = |from: &str, to: &str| (from.to_string(), to.to_string());
+    assert_eq!(
+        edges(&p),
+        [
+            edge("A.md", "B.md"),
+            edge("C.md", "A.md"),
+            edge("C.md", "B.md"),
+        ]
+    );
+}
+
 /// Senza orfane il filtro conta anche i link nelle proprietà, nei due versi e
 /// con la regola della salute: chi nomina un'altra nota in una proprietà e
 /// chi ne è nominato restano; la nota che nomina soltanto sé stessa e quella
@@ -385,6 +417,23 @@ fn missing_notes_become_nodes_only_when_asked() {
     // Un allegato mancante segue il filtro degli allegati.
     let with_attachments = toggle(&mut ws, "show_attachments");
     assert!(nodes(&with_attachments).contains(&"manca.png".to_string()));
+}
+
+/// Un punto nel nome non fa un allegato: `Versione 1.2` è una nota che manca, e
+/// un link Markdown a un titolo nomina la sua nota, non un file a parte.
+#[test]
+fn a_missing_note_with_a_dot_in_its_name_is_not_an_attachment() {
+    let vault = Vault::new();
+    vault.put(
+        "A.md",
+        "[[Versione 1.2]] ![[manca.png]] [x](persa.md#Uno) [y](persa.md#Due)\n",
+    );
+    let mut ws = vault.open();
+    let on = toggle(&mut ws, "show_missing");
+    assert_eq!(
+        on["missing"],
+        serde_json::json!(["Versione 1.2", "persa.md"])
+    );
 }
 
 /// Un'azione della view, e il payload del grafo ridisegnato.

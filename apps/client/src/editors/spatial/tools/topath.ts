@@ -20,32 +20,41 @@
 
 import { pathOf, scopeOf, type ElementPart } from "../scene/model";
 import { elemToOut, type Elem } from "../scene/serialize";
-import { Plan, type Arranged } from "./arrange";
+import { Plan } from "./arrange";
+import type { NewIds } from "./edit";
 
-/// «Oggetto in tracciato» pronto: le operazioni, quanti oggetti diventano
-/// tracciati, e quanti non possono.
-export interface Traced extends Arranged {
-  readonly changed: number;
-  readonly refused: number;
+/// Vero se un'operazione sa scrivere `elem` al posto di `node`. Un'operazione
+/// non dichiara namespace: un attributo di un altro programma col prefisso
+/// dichiarato sull'elemento stesso non si riscrive, e l'elemento resta com'è.
+export function replaceable(node: ElementPart, elem: Elem): boolean {
+  try {
+    elemToOut(elem, scopeOf(node.parent!));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/// `elem` con un id nuovo dove ne ha uno, a ogni profondità. Nessuno rimanda
+/// a questi id: un attributo che lo facesse non è del formato.
+export function withNewIds(elem: Elem, ids: NewIds): Elem {
+  const attrs = elem.attrs.id === undefined ? elem.attrs : { ...elem.attrs, id: ids.next("object") };
+  return elem.children === undefined ? { ...elem, attrs } : { ...elem, attrs, children: elem.children.map((child) => withNewIds(child, ids)) };
 }
 
 /// Mette `elem`, senza id, al posto di `node`: prende il suo id e il suo
 /// posto fra i fratelli. `at` è il percorso di `node` quando le operazioni
-/// arrivano, se quelle prima lo cambiano. Falso, senza operazioni, se `elem`
-/// ha nomi che un'operazione non sa scrivere.
+/// arrivano, se quelle prima lo cambiano. L'elemento nuovo si scrive prima di
+/// togliere il vecchio: gli id delle sue parti sono ancora presi, e ne
+/// ricevono di nuovi. Falso, senza operazioni, se `elem` ha nomi che
+/// un'operazione non sa scrivere.
 export function replaceElem(plan: Plan, node: ElementPart, elem: Elem, at: readonly number[] = pathOf(node)): boolean {
+  if (!replaceable(node, elem)) return false;
   // Un id che nessuno ha ancora, finché il vecchio elemento c'è; poi
   // l'elemento nuovo prende il suo, al suo posto.
   const id = plan.idOf(node);
-  const stand: Elem = { ...elem, attrs: { ...elem.attrs, id: plan.ids.next("object") } };
-  // Un'operazione non dichiara namespace: un attributo di un altro
-  // programma col prefisso dichiarato sull'elemento stesso non si
-  // riscrive, e l'elemento resta com'è.
-  try {
-    elemToOut(stand, scopeOf(node.parent!));
-  } catch {
-    return false;
-  }
+  const inner = elem.children === undefined ? {} : { children: elem.children.map((child) => withNewIds(child, plan.ids)) };
+  const stand: Elem = { ...elem, ...inner, attrs: { ...elem.attrs, id: plan.ids.next("object") } };
   plan.ops.push(
     { op: "add", parent: plan.parentOf(node), pos: { after: id }, elem: stand },
     { op: "remove", target: id },

@@ -14,11 +14,13 @@ use crate::section::SectionProps;
 use crate::{DocError, Result};
 
 mod float;
+mod frame;
 mod inline_kinds;
 mod inline_object;
 mod run;
 
 pub use float::{AltText, Anchor, Float, FloatAlign, MAX_ALT_TEXT, MAX_SHARE_LEN, RelSize, SizeFrom, Wrap, WrapText, cap_alt};
+pub use frame::{KeptFrame, MAX_FRAME_NAME};
 pub use inline_kinds::{NoteKind, PTabAlign, PTabBase, RubyAlign, ShapeKind, ruby_offset, ruby_raise};
 pub use inline_object::{CanvasStyle, GroupChild, InlineObject, MAX_GROUP_CHILDREN};
 pub use run::{COLUMN_BREAK, LINE_BREAK, NB_HYPHEN, NBSP, OBJ, PAGE_BREAK, Run, SOFT_HYPHEN, next_rev};

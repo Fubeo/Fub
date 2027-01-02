@@ -76,6 +76,10 @@ const OTHER_NAMESPACES: &[(&str, &str)] = &[
     // Fub: the extension Fub keeps on shapes it drew (`ShapeExtra::extensions`): named here so
     // its markup reads with a prefix and is kept. Added in Fub's vendored copy.
     ("fub", "https://fubeo.github.io/ns/ink/1"),
+    // Fub: Word's marks on every picture (a creation id, the pixels' own resolution), kept in a
+    // `KeptFrame`. Added in Fub's vendored copy.
+    ("a14", "http://schemas.microsoft.com/office/drawing/2010/main"),
+    ("a16", "http://schemas.microsoft.com/office/drawing/2014/main"),
 ];
 
 /// Fub: `e` as markup that stands on its own, declaring the namespaces of the prefixes it uses;

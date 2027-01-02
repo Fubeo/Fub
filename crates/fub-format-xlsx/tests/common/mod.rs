@@ -301,3 +301,32 @@ pub fn part(bytes: &[u8], name: &str) -> String {
         .unwrap();
     text
 }
+
+/// Uno stile di tabella della cartella, che nomina un suo formato, e una
+/// tavolozza sua.
+pub const OWN_TABLE_STYLES: &str = r#"<fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles><dxfs count="1"><dxf><font><b/><color indexed="1"/></font></dxf></dxfs><tableStyles count="1" defaultTableStyle="Mio" defaultPivotStyle="PivotStyleLight16"><tableStyle name="Mio" pivot="0" count="1"><tableStyleElement type="headerRow" dxfId="0"/></tableStyle></tableStyles><colors><indexedColors><rgbColor rgb="FF010203"/><rgbColor rgb="FF040506"/></indexedColors></colors>"#;
+
+/// Una tabella coi formati suoi e delle sue colonne, e il testo alternativo.
+pub fn formatted_table() -> Vec<u8> {
+    let one = sheet(
+        "Foglio1",
+        r#"<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>a</t></is></c><c r="B1" t="inlineStr"><is><t>b</t></is></c></row><row r="2"><c r="A2"><v>1</v></c><c r="B2"><v>2</v></c></row></sheetData><tableParts count="1"><tablePart r:id="rT"/></tableParts>"#,
+    );
+    Package {
+        sheets: vec![one],
+        styles: OWN_TABLE_STYLES,
+        parts: vec![(
+            "xl/tables/table1.xml",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml",
+            TABLE_WITH_FORMATS.as_bytes().to_vec(),
+        )],
+        sheet_rels: vec![(
+            0,
+            format!(r#"<Relationship Id="rT" Type="{R}/table" Target="../tables/table1.xml"/>"#),
+        )],
+        ..Package::default()
+    }
+    .bytes()
+}
+
+pub const TABLE_WITH_FORMATS: &str = r#"<table xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" id="1" name="T" displayName="T" ref="A1:B2" totalsRowShown="0" headerRowDxfId="0" dataDxfId="0"><autoFilter ref="A1:B2"/><tableColumns count="2"><tableColumn id="1" name="a" dataDxfId="0"/><tableColumn id="2" name="b"/></tableColumns><tableStyleInfo name="TableStyleMedium2" showFirstColumn="0" showLastColumn="0" showRowStripes="1" showColumnStripes="0"/><extLst><ext uri="{504A1905-F514-4f6f-8877-14C23A59335A}" xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main"><x14:table altText="Vendite" altTextSummary="Le vendite del mese"/></ext></extLst></table>"#;

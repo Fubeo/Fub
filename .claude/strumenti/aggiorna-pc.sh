@@ -213,7 +213,7 @@ avvisa "Fub aggiornato" "C'è la versione $corto: si usa dalla prossima apertura
 # (cambio di nota) e S6 (avvio) del banco WebView, sotto Xvfb, ancora col
 # lucchetto. I numeri si confrontano con la mediana delle ultime cinque
 # versioni di main: oltre una volta e un quarto (e oltre un margine in ms) si
-# rimisura una volta, e se peggiora ancora va una riga in $OPT/allarmi, che il
+# rimisura una volta a PC scarico, e se peggiora ancora va una riga in $OPT/allarmi, che il
 # custode dell'agente legge. Anche una tappa del giro che non arriva più o un
 # errore nuovo della pagina. L'app e le misure vanno nella cache di
 # `app-vera.sh` (~/fub-cluster/app-vera/<commit>), che le riusa come punto di
@@ -234,6 +234,14 @@ M=(flock -x /tmp/fub-strumenti-misura.lock)
 scenari() { "${M[@]}" timeout 2400 "${X[@]}" node bench/webview/run.mjs --app="$G/fub" --only=S1,S2,S6 --out="$1" --native-driver=/usr/bin/WebKitWebDriver > "$1.log" 2>&1; }
 [ -f "$G/giro/giro.json" ] || "${M[@]}" timeout 1200 "${X[@]}" node bench/webview/giro.mjs --app="$G/fub" --out="$G/giro" --commit="$nuovo" --native-driver=/usr/bin/WebKitWebDriver > "$G/giro.log" 2>&1
 [ -f "$G/scenari/referto.json" ] || scenari "$G/scenari"
+# I gesti dell'app vera (`bench/webview/gesti.mjs`): scrivere, rinominare,
+# cestinare, riaprire, con l'esito letto sul disco. Quelli rossi si rifanno una
+# volta: un gesto perso sotto carico non è un difetto, due volte di fila sì.
+gesti() { "${M[@]}" timeout 900 "${X[@]}" node bench/webview/gesti.mjs --app="$G/fub" --out="$1" --commit="$nuovo" --native-driver=/usr/bin/WebKitWebDriver > "$1.log" 2>&1; }
+rossi_gesti=
+if [ -f bench/webview/gesti.mjs ] && [ ! -f "$G/gesti/gesti.json" ] && ! gesti "$G/gesti" && ! gesti "$G/gesti-2"; then
+  rossi_gesti=$(grep -E '^(✗|errore della pagina)' "$G/gesti-2.log" || echo "✗ i gesti non sono arrivati in fondo ($G/gesti-2.log)")
+fi
 prima=$(grep -v "^$nuovo$" "$CACHE/main.txt" 2>/dev/null | tail -n 5)
 echo "$nuovo" >> "$CACHE/main.txt"
 confronta() { # <referti di adesso>: le righe dei numeri, «PEGGIORA» davanti
@@ -259,6 +267,13 @@ NODE
 }
 righe=$(confronta "$G/scenari/referto.json")
 if grep -q '^PEGGIORA' <<<"$righe"; then
+  # Un programma pesante accanto rallenta anche la rimisura: si aspetta che il
+  # PC si calmi (carico sotto un quarto dei core), al più dieci minuti.
+  for _ in $(seq 1 60); do
+    awk -v c="$(nproc)" '{ exit !($1 < c / 4) }' /proc/loadavg && break
+    sleep 10
+  done
+  carico=$(cut -d' ' -f1 /proc/loadavg)
   rm -rf "$G/scenari-2"; scenari "$G/scenari-2"
   righe=$(confronta "$G/scenari/referto.json" "$G/scenari-2/referto.json")
 fi
@@ -270,7 +285,8 @@ if [ -n "$precedente" ] && [ -f "$CACHE/$precedente/giro/giro.json" ]; then
 fi
 log "guardia $corto: $(tr '\n' ';' <<<"$righe")"
 titolo=$(git -C "$FUB_CLONE" log -1 --format=%s | cut -c1-60)
-{ grep '^PEGGIORA' <<<"$righe" | while IFS= read -r r; do echo "main $corto ($titolo) è più lento nell'app vera: ${r#PEGGIORA }"; done
+{ grep '^PEGGIORA' <<<"$righe" | while IFS= read -r r; do echo "main $corto ($titolo) è più lento nell'app vera: ${r#PEGGIORA } (carico del PC alla rimisura: ${carico:-?} su $(nproc) core)"; done
+  [ -n "$rossi_gesti" ] && while IFS= read -r r; do echo "main $corto, gesto nell'app vera: $(cut -c1-300 <<<"$r")"; done <<<"$rossi_gesti"
   [ -n "${giro:-}" ] && while IFS= read -r r; do echo "main $corto, giro dell'app vera: $r"; done <<<"$giro"
 } >> "$OPT/allarmi"
 ls -dt "$CACHE"/[0-9a-f]*/ 2>/dev/null | tail -n +21 | xargs -r rm -rf

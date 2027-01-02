@@ -182,6 +182,8 @@ type Gesto =
       readonly index: number;
       /// Le guide che il gesto sposta: le scelte, fra cui quella presa.
       readonly gruppo: readonly number[];
+      /// Com'erano quelle guide quando il gesto è nato.
+      readonly prese: string;
       /// Maiusc sopra una guida già scelta: lasciata senza trascinarla, esce dalla scelta.
       readonly togliSeClic: boolean;
       readonly asse: "x" | "y";
@@ -209,8 +211,18 @@ export function installGuideLines(ctx: EditorContext): void {
   ctx.guidesLocked = false;
   let svg: SVGSVGElement | null = null;
   let gesto: Gesto | null = null;
-  let sotto: number | null = null;
   let disegnato = "";
+  /// Il puntatore di un gesto annullato a metà (Esc, o il disegno cambiato sotto): finché non
+  /// si rilascia resta della guida, e gli strumenti non lo vedono.
+  let lasciato: number | null = null;
+  /// Annulla il gesto in corso: la guida torna dov'era, e il rilascio non fa niente.
+  const abbandona = (): void => {
+    if (gesto === null) return;
+    lasciato = gesto.pointerId;
+    gesto = null;
+    disegnato = "";
+  };
+  let sotto: number | null = null;
   /// Le guide scelte (indici di `fub:guides`), come la selezione delle guide di VectorCraft:
   /// della vista, non del file. Gli oggetti scelti le tolgono, e loro tolgono gli oggetti.
   let scelte: number[] = [];
@@ -301,6 +313,9 @@ export function installGuideLines(ctx: EditorContext): void {
   const disegna = (): void => {
     if (ctx.disposed) return;
     const guide = ctx.scene.root.guides ?? [];
+    // Annulla, o un altro riquadro, ha cambiato le guide mentre se ne trascina una: gli indici
+    // del gesto non valgono più, e il rilascio sposterebbe o toglierebbe un'altra guida.
+    if (gesto?.kind === "sposta" && JSON.stringify(gesto.gruppo.map((i) => guide[i])) !== gesto.prese) abbandona();
     // Gli indici scelti valgono finché le guide restano quelle: un'altra guida aggiunta o
     // tolta, gli oggetti scelti, Nascondi o Blocca guide svuotano la scelta.
     if (guide.length === quanteAllaScelta) quanteInAttesa = null;
@@ -378,6 +393,8 @@ export function installGuideLines(ctx: EditorContext): void {
   };
 
   const giu = (event: PointerEvent): void => {
+    // Un gesto annullato è finito con un nuovo tocco dello stesso puntatore.
+    if (event.pointerId === lasciato) lasciato = null;
     if (gesto !== null || event.button !== 0 || completo() === null || !ctx.editable()) return;
     // Un campo, un pulsante o un testo scritto sul posto sopra il foglio tengono il loro clic.
     if (event.target instanceof Element && event.target.closest("input, textarea, select, button, [contenteditable]") !== null) return;
@@ -409,6 +426,7 @@ export function installGuideLines(ctx: EditorContext): void {
         pointerId: event.pointerId,
         index: presa.index,
         gruppo: [...scelte],
+        prese: JSON.stringify(scelte.map((i) => (ctx.scene.root.guides ?? [])[i])),
         togliSeClic: giaScelta && event.shiftKey,
         asse: presa.guida.axis,
         da: presa.guida.at,
@@ -434,6 +452,13 @@ export function installGuideLines(ctx: EditorContext): void {
   };
 
   const muovi = (event: PointerEvent): void => {
+    if (event.pointerId === lasciato) {
+      if (event.buttons !== 0) {
+        event.stopImmediatePropagation();
+        return;
+      }
+      lasciato = null;
+    }
     if (gesto === null) {
       // Il puntatore che passa accende la guida che si prenderebbe.
       if (event.buttons !== 0 || completo() === null || !selezione()) return cambiaSotto(null);
@@ -470,6 +495,11 @@ export function installGuideLines(ctx: EditorContext): void {
   };
 
   const su = (event: PointerEvent): void => {
+    if (event.pointerId === lasciato) {
+      lasciato = null;
+      event.stopImmediatePropagation();
+      return;
+    }
     if (gesto === null || event.pointerId !== gesto.pointerId) return;
     event.stopImmediatePropagation();
     segui(event);
@@ -516,6 +546,7 @@ export function installGuideLines(ctx: EditorContext): void {
   };
 
   const annulla = (event: PointerEvent): void => {
+    if (event.pointerId === lasciato) lasciato = null;
     if (gesto === null || event.pointerId !== gesto.pointerId) return;
     gesto = null;
     disegnato = "";
@@ -543,8 +574,17 @@ export function installGuideLines(ctx: EditorContext): void {
 
   /// I tasti delle guide scelte, come in VectorCraft: Canc le toglie, le frecce le spostano
   /// del passo della tastiera (`object.nudge` del motore; Maiusc dieci passi, Alt una copia).
+  /// Mentre se ne trascina una, Esc annulla il gesto e gli altri aspettano il rilascio.
   /// Vero se il tasto è loro.
   ctx.guideKey = (event) => {
+    if (gesto !== null) {
+      if (event.key === "Escape") {
+        abbandona();
+        disegna();
+        return true;
+      }
+      return event.key === "Delete" || event.key === "Backspace" || event.key.startsWith("Arrow");
+    }
     const c = completo();
     if (scelte.length === 0 || c === null || !ctx.editable() || ctx.selection.length > 0 || event.ctrlKey || event.metaKey) return false;
     const freccia = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as const)[event.key as "ArrowLeft"];
@@ -554,7 +594,7 @@ export function installGuideLines(ctx: EditorContext): void {
     } else if (freccia !== undefined) {
       const prima = (ctx.scene.root.guides ?? []).length;
       const gruppo = scelte;
-      c.eseguiComando?.("object.nudge", { dx: freccia[0], dy: freccia[1], big: event.shiftKey, copy: event.altKey, guides: gruppo });
+      c.eseguiComando?.("object.nudge", { dx: freccia[0], dy: freccia[1], big: event.shiftKey, copy: event.altKey, guides: gruppo }, event.repeat);
       if (event.altKey) sceglie(gruppo.map((_, k) => prima + k), prima + gruppo.length);
     } else return false;
     disegnato = "";

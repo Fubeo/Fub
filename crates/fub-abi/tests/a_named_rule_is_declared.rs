@@ -177,7 +177,7 @@ fn sources_of_production() -> BTreeMap<String, String> {
 }
 
 /// I file dei moduli che `path` dichiara solo per le prove.
-fn test_files(path: &str, src: &str) -> Vec<String> {
+pub(crate) fn test_files(path: &str, src: &str) -> Vec<String> {
     let dir = match path.rsplit_once('/') {
         Some((dir, "mod.rs" | "lib.rs" | "main.rs")) => dir.to_string(),
         _ => path.trim_end_matches(".rs").to_string(),

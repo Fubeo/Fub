@@ -2,11 +2,17 @@
 //! su un'importazione già preparata la fanno scegliere per nome (UX-510).
 
 use fub_abi::command::{CommandEffect, CommandOutcome, CommandSpec, InvokeMode, ParamKind};
+use fub_abi::format::{FormatProvider, ParseContext};
 use fub_abi::locale::Locale;
 use fub_abi::model::DocId;
 use fub_abi::text::{Strings, Text};
-use fub_abi::traits::{CommandProvider, DataWrite, Plugin, VaultStructure};
-use fub_abi::transfer::{ImportRequest, ImportSource};
+use fub_abi::traits::{CommandProvider, DataRead, DataWrite, HostApi, Plugin, VaultStructure};
+use fub_abi::transfer::{
+    ImportMode, ImportProvider, ImportReport, ImportRequest, ImportSource, TransferNote,
+};
+use fub_abi::PluginError;
+use fub_format_markdown::MarkdownProvider;
+use fub_importers::pipeline::StagingManifest;
 use fub_importers::transfer_commands::job_choices;
 use fub_importers::{ImportCommands, ImportPlugin, JsonImport};
 use fub_sdk::testing::MemoryHost;
@@ -172,8 +178,17 @@ fn plan_summary(outcome: &CommandOutcome) -> &Text {
 
 #[test]
 fn sistemare_le_note_importate_si_legge_in_italiano() {
-    let mut host = MemoryHost::new();
-    host.create_document(&DocId::new("Windows.md"), "riga  \r\naltra\r\n")
+    let windows = "riga  \r\naltra\r\n";
+    let bear = "vedi bear://x-callback-url/open-note?id=1\n";
+    let model = |text: &str| {
+        MarkdownProvider::new()
+            .parse(&text.into(), &ParseContext::obsidian("a.md"))
+            .unwrap()
+    };
+    let mut host = MemoryHost::new()
+        .with_model("Windows.md", model(windows))
+        .with_model("Bear.md", model(bear));
+    host.create_document(&DocId::new("Windows.md"), windows)
         .unwrap();
     host.create_document(&DocId::new("Pulita.md"), "già a posto\n")
         .unwrap();
@@ -217,11 +232,17 @@ fn sistemare_le_note_importate_si_legge_in_italiano() {
         .unwrap();
     in_italiano(dedupe.notify.as_ref().unwrap(), "esito di dedupe");
 
-    host.create_document(
-        &DocId::new("Bear.md"),
-        "vedi bear://x-callback-url/open-note?id=1\n",
-    )
-    .unwrap();
+    // Una nota che non si legge non è un doppione escluso in silenzio.
+    let missing = serde_json::json!({"docs": ["Pulita.md", "Manca.md"]});
+    for mode in [InvokeMode::DryRun, InvokeMode::Apply] {
+        let outcome = ImportCommands
+            .invoke("import.dedupe", missing.clone(), mode, &mut host)
+            .unwrap();
+        let partial = outcome.partial.expect("dice quale nota non ha letto");
+        assert!(format!("{partial:?}").contains("Manca.md"), "{partial:?}");
+    }
+
+    host.create_document(&DocId::new("Bear.md"), bear).unwrap();
     let convert = ImportCommands
         .invoke(
             "import.convert_legacy",
@@ -373,4 +394,124 @@ fn gli_errori_di_un_importazione_completata_si_leggono_in_italiano() {
         )
         .unwrap_err();
     in_italiano(again.message(), "anteprima già presente");
+}
+
+/// Un importatore che lascia un avviso solo.
+struct UnAvviso;
+
+impl ImportProvider for UnAvviso {
+    fn can_handle(&self, _: &ImportSource) -> bool {
+        true
+    }
+
+    fn import(
+        &mut self,
+        _: &ImportSource,
+        request: &ImportRequest,
+        _: &mut dyn HostApi,
+    ) -> Result<ImportReport, PluginError> {
+        let mut report = ImportReport::new(request.mode);
+        report.log.push(TransferNote::info("read"));
+        report.log.push(TransferNote::warning("a table stays text"));
+        Ok(report)
+    }
+}
+
+#[test]
+fn lo_stato_conta_ogni_avviso_una_volta() {
+    let mut host = MemoryHost::new();
+    StagingManifest::prepare(
+        "shell-1111",
+        &ImportSource::text_source("Diario.txt", "x"),
+        &ImportRequest::apply(),
+        &mut UnAvviso,
+        &mut host,
+        42,
+    )
+    .unwrap();
+    let status = ImportCommands
+        .invoke(
+            "import.status",
+            serde_json::json!({"job": "shell-1111"}),
+            InvokeMode::Apply,
+            &mut host,
+        )
+        .unwrap();
+    let said = in_italiano(status.notify.as_ref().unwrap(), "import.status");
+    assert!(said.contains("Problemi: 1"), "{said}");
+
+    // Una perdita che il giornale non dice si aggiunge a quelle che dice.
+    let mut report = ImportReport::new(ImportMode::Preview);
+    report.log.push(TransferNote::warning("a table stays text"));
+    StagingManifest::stage(
+        "shell-2222",
+        &ImportSource::text_source("Altro.txt", "x"),
+        report,
+        vec![
+            "Altro.txt: a table stays text".into(),
+            "Altro.txt: a photo is missing".into(),
+        ],
+        &mut host,
+        42,
+    )
+    .unwrap();
+    let status = ImportCommands
+        .invoke(
+            "import.status",
+            serde_json::json!({"job": "shell-2222"}),
+            InvokeMode::Apply,
+            &mut host,
+        )
+        .unwrap();
+    let said = in_italiano(status.notify.as_ref().unwrap(), "import.status");
+    assert!(said.contains("Problemi: 2"), "{said}");
+}
+
+/// Due anteprime chieste con lo stesso nome: la seconda si rifiuta finché la
+/// prima è in coda o in anteprima, e i byte della prima restano i suoi.
+#[test]
+fn un_nome_in_uso_non_prende_i_byte_di_un_altra_importazione() {
+    let mut host = MemoryHost::new().with_import_provider(Box::new(JsonImport));
+    let prepare = |name: &str, body: &str| {
+        serde_json::json!({
+            "job": "stesso",
+            "source_json": serde_json::to_string(&ImportSource::text_source(name, body)).unwrap(),
+        })
+    };
+    let ask = |args, host: &mut MemoryHost| {
+        ImportCommands.invoke("import.prepare", args, InvokeMode::Apply, host)
+    };
+    ask(prepare("bear.json", BEAR), &mut host).unwrap();
+    let refused = ask(prepare("keep.json", KEEP), &mut host).unwrap_err();
+    assert!(matches!(refused, PluginError::Conflict(_)), "{refused:?}");
+    in_italiano(refused.message(), "nome già in uso");
+    let waiting = "staging/stesso/incoming";
+    assert_eq!(
+        host.data_read(waiting).unwrap().as_deref(),
+        Some(BEAR.as_bytes())
+    );
+
+    // Un'anteprima mai partita (Fub chiuso con la coda piena) si offre solo a
+    // chi la scarta, e il nome torna libero.
+    assert_eq!(
+        offered("import.cancel", &host),
+        vec![("stesso".to_string(), "stesso — senza anteprima".to_string())]
+    );
+    for command in [
+        "import.commit",
+        "import.rollback",
+        "import.abandon",
+        "import.status",
+    ] {
+        assert!(offered(command, &host).is_empty(), "{command}");
+    }
+    ImportPlugin
+        .run_job(
+            "import.transfer",
+            serde_json::json!({"op": "cancel", "job": "stesso"}),
+            &mut host,
+        )
+        .unwrap();
+    assert!(host.data_read(waiting).unwrap().is_none());
+    ask(prepare("keep.json", KEEP), &mut host).unwrap();
 }

@@ -99,6 +99,8 @@ pub enum Why {
     Unavailable,
     /// Fub l'ha rifiutata scrivendola.
     Refused,
+    /// Il file non si legge, o non è come lo scrive Obsidian.
+    Unreadable,
 }
 
 impl Why {
@@ -108,6 +110,7 @@ impl Why {
             Why::Value => "value",
             Why::Unavailable => "unavailable",
             Why::Refused => "refused",
+            Why::Unreadable => "unreadable",
         }
     }
 }
@@ -382,6 +385,38 @@ fn chord_of(binding: &Value) -> Option<String> {
     Some(out.join("-"))
 }
 
+/// I valori di una scelta che Obsidian scrive in più chiavi. Una chiave che
+/// manca vale il predefinito di Obsidian; una col valore di un altro tipo si
+/// nomina, e allora la scelta non si scrive: non si sa quale sia.
+struct Pair<'a> {
+    app: &'a Map<String, Value>,
+    whole: bool,
+}
+
+impl<'a> Pair<'a> {
+    fn of(app: &'a Map<String, Value>) -> Self {
+        Pair { app, whole: true }
+    }
+
+    fn read<T>(
+        &mut self,
+        name: &str,
+        default: T,
+        read: impl Fn(&'a Value) -> Option<T>,
+        out: &mut Translation,
+    ) -> T {
+        match self.app.get(name).map(read) {
+            None => default,
+            Some(Some(value)) => value,
+            Some(None) => {
+                out.lose(APP, name, Why::Value);
+                self.whole = false;
+                default
+            }
+        }
+    }
+}
+
 fn translate_app(app: &Map<String, Value>, out: &mut Translation) {
     // Due coppie di chiavi dicono una scelta sola: la posizione delle note
     // nuove (`newFileLocation` con `newFileFolderPath`), la modalità
@@ -407,12 +442,11 @@ fn translate_app(app: &Map<String, Value>, out: &mut Translation) {
     }
     if app.contains_key("defaultViewMode") || app.contains_key("livePreview") {
         handled.extend(["defaultViewMode", "livePreview"]);
-        let view = app.get("defaultViewMode").and_then(Value::as_str);
-        let live = app
-            .get("livePreview")
-            .and_then(Value::as_bool)
-            .unwrap_or(true);
-        match view.unwrap_or("source") {
+        let mut pair = Pair::of(app);
+        let view = pair.read("defaultViewMode", "source", Value::as_str, out);
+        let live = pair.read("livePreview", true, Value::as_bool, out);
+        match view {
+            _ if !pair.whole => {}
             "preview" => out.write(
                 APP,
                 "defaultViewMode",
@@ -421,7 +455,7 @@ fn translate_app(app: &Map<String, Value>, out: &mut Translation) {
             ),
             "source" => out.write(
                 APP,
-                if view.is_some() {
+                if app.contains_key("defaultViewMode") {
                     "defaultViewMode"
                 } else {
                     "livePreview"
@@ -435,14 +469,16 @@ fn translate_app(app: &Map<String, Value>, out: &mut Translation) {
     if app.contains_key("useTab") || app.contains_key("tabSize") {
         handled.extend(["useTab", "tabSize"]);
         // In Obsidian il tabulatore è acceso di serie, e la misura è 4.
-        let tab = app.get("useTab").and_then(Value::as_bool).unwrap_or(true);
-        let size = app.get("tabSize").and_then(Value::as_u64).unwrap_or(4);
+        let mut pair = Pair::of(app);
+        let tab = pair.read("useTab", true, Value::as_bool, out);
+        let size = pair.read("tabSize", 4, Value::as_u64, out);
         let from = if app.contains_key("useTab") {
             "useTab"
         } else {
             "tabSize"
         };
         match (tab, size) {
+            _ if !pair.whole => {}
             (true, _) => out.write(APP, from, keys::EDITOR_INDENT, text("tab")),
             (false, 2) => out.write(APP, from, keys::EDITOR_INDENT, text("2")),
             (false, 4) => out.write(APP, from, keys::EDITOR_INDENT, text("4")),
@@ -452,25 +488,22 @@ fn translate_app(app: &Map<String, Value>, out: &mut Translation) {
     if app.contains_key("foldHeading") || app.contains_key("foldIndent") {
         handled.extend(["foldHeading", "foldIndent"]);
         // Fub ha un margine solo per le due piegature: resta se ne resta una.
-        let heading = app
-            .get("foldHeading")
-            .and_then(Value::as_bool)
-            .unwrap_or(true);
-        let indent = app
-            .get("foldIndent")
-            .and_then(Value::as_bool)
-            .unwrap_or(true);
+        let mut pair = Pair::of(app);
+        let heading = pair.read("foldHeading", true, Value::as_bool, out);
+        let indent = pair.read("foldIndent", true, Value::as_bool, out);
         let from = if app.contains_key("foldHeading") {
             "foldHeading"
         } else {
             "foldIndent"
         };
-        out.write(
-            APP,
-            from,
-            keys::EDITOR_FOLD_GUTTER,
-            SettingValue::Toggle(heading || indent),
-        );
+        if pair.whole {
+            out.write(
+                APP,
+                from,
+                keys::EDITOR_FOLD_GUTTER,
+                SettingValue::Toggle(heading || indent),
+            );
+        }
     }
     for (name, value) in app {
         if handled.contains(&name.as_str()) {
@@ -536,37 +569,10 @@ fn translate_app(app: &Map<String, Value>, out: &mut Translation) {
                 }
                 _ => out.lose(APP, name, Why::Value),
             },
-            // I filtri di Obsidian sono cartelle o espressioni regolari fra
-            // due `/`: le cartelle diventano esclusioni, le espressioni no.
-            "userIgnoreFilters" => match value.as_array() {
-                Some(filters) => {
-                    let mut folders = Vec::new();
-                    let mut regex = false;
-                    for filter in filters.iter().filter_map(Value::as_str) {
-                        let filter = filter.trim();
-                        if filter.len() > 1 && filter.starts_with('/') && filter.ends_with('/') {
-                            regex = true;
-                            continue;
-                        }
-                        let folder = fub_abi::rules::folders::normalized(filter);
-                        if !folder.is_empty() {
-                            folders.push(folder.to_owned());
-                        }
-                    }
-                    if !folders.is_empty() {
-                        out.write(
-                            APP,
-                            name,
-                            fub_kernel::ignore::EXCLUDED_FOLDERS,
-                            SettingValue::List(folders),
-                        );
-                    }
-                    if regex {
-                        out.lose(APP, name, Why::Value);
-                    }
-                }
-                None => out.lose(APP, name, Why::Value),
-            },
+            // I «File esclusi» di Obsidian (`userIgnoreFilters`) restano nel
+            // vault: li mette solo in fondo a ricerca e suggerimenti. Le
+            // cartelle escluse di Fub ne escono, con le loro note: non è la
+            // stessa scelta, e nessuna nota sparisce per un'importazione.
             _ => out.lose(APP, name, Why::NoEquivalent),
         }
     }
@@ -688,6 +694,37 @@ fn read_snippets(root: &Utf8Path) -> Result<Snippets, PluginError> {
     })
 }
 
+/// I file di `.obsidian/` che non si sono letti, con il primo motivo.
+#[derive(Default)]
+struct Unread {
+    lost: Vec<Lost>,
+    first: Option<PluginError>,
+}
+
+impl Unread {
+    /// Ciò che si è letto; un errore si tiene, col nome del file.
+    fn or_named<T>(&mut self, file: &str, read: Result<Option<T>, PluginError>) -> Option<T> {
+        read.unwrap_or_else(|why| {
+            tracing::warn!(target: "fub.host", "{OBSIDIAN_IMPORT}: {DIR}/{file}: {why}");
+            self.lost.push(Lost {
+                from: format!("{DIR}/{file}"),
+                why: Why::Unreadable,
+            });
+            self.first.get_or_insert(why);
+            None
+        })
+    }
+
+    /// Una chiave che c'è ma non ha la forma che le dà Obsidian.
+    fn odd<T>(&mut self, file: &str, name: &str) -> Option<T> {
+        self.lost.push(Lost {
+            from: format!("{file}:{name}"),
+            why: Why::Value,
+        });
+        None
+    }
+}
+
 /// Legge, traduce e — fuori dalla prova — scrive.
 pub(crate) fn invoke(
     host: &Host,
@@ -697,20 +734,27 @@ pub(crate) fn invoke(
     mode: InvokeMode,
 ) -> Result<CommandOutcome, PluginError> {
     spec().validate_args(&args)?;
-    let app = read_config(root, APP)?;
-    let appearance = read_config(root, APPEARANCE)?;
-    let daily = read_config(root, DAILY)?;
-    let templates = read_config(root, TEMPLATES)?;
-    let hotkeys = read_config(root, HOTKEYS)?;
-    let workspaces =
-        match read_config(root, WORKSPACES)?.and_then(|mut file| file.remove("workspaces")) {
-            Some(Value::Object(named)) => Some(named),
-            _ => None,
-        };
+    // Un file che non si legge non ferma gli altri: si nomina.
+    let mut unread = Unread::default();
+    let app = unread.or_named(APP, read_config(root, APP));
+    let appearance = unread.or_named(APPEARANCE, read_config(root, APPEARANCE));
+    let daily = unread.or_named(DAILY, read_config(root, DAILY));
+    let templates = unread.or_named(TEMPLATES, read_config(root, TEMPLATES));
+    let hotkeys = unread.or_named(HOTKEYS, read_config(root, HOTKEYS));
+    let workspaces = match unread
+        .or_named(WORKSPACES, read_config(root, WORKSPACES))
+        .and_then(|mut file| file.remove("workspaces"))
+    {
+        Some(Value::Object(named)) => Some(named),
+        Some(_) => unread.odd(WORKSPACES, "workspaces"),
+        None => None,
+    };
     let Snippets {
         files: snippets,
         lost: unread_snippets,
-    } = read_snippets(root)?;
+    } = unread
+        .or_named(SNIPPETS, read_snippets(root).map(Some))
+        .unwrap_or_default();
     let enabled_snippets = appearance
         .as_ref()
         .and_then(|file| file.get("enabledCssSnippets"))
@@ -718,9 +762,13 @@ pub(crate) fn invoke(
         .unwrap_or_else(|| Value::Array(Vec::new()));
     // Le voci dei segnalibri, così come Obsidian le scrive: un elenco, anche
     // vuoto, o niente se il file non c'è o non ne ha.
-    let bookmarks = match read_config(root, BOOKMARKS)?.and_then(|mut file| file.remove("items")) {
+    let bookmarks = match unread
+        .or_named(BOOKMARKS, read_config(root, BOOKMARKS))
+        .and_then(|mut file| file.remove("items"))
+    {
         Some(Value::Array(items)) => Some(items),
-        _ => None,
+        Some(_) => unread.odd(BOOKMARKS, "items"),
+        None => None,
     };
     if app.is_none()
         && appearance.is_none()
@@ -732,11 +780,14 @@ pub(crate) fn invoke(
         && snippets.is_empty()
         && unread_snippets.is_empty()
     {
-        return Err(PluginError::NotFound(Text::key(
-            "host.obsidian_import.none",
-        )));
+        // Niente da importare: se è perché un file non si legge, la ragione è
+        // quella.
+        return Err(unread
+            .first
+            .unwrap_or_else(|| PluginError::NotFound(Text::key("host.obsidian_import.none"))));
     }
     let mut translation = translate(app.as_ref(), appearance.as_ref(), daily.as_ref());
+    translation.lost.extend(unread.lost);
     translation.lost.extend(unread_snippets);
     if let Some(templates) = &templates {
         translate_templates(templates, &mut translation);
@@ -815,7 +866,7 @@ pub(crate) fn invoke(
         ],
     ))
     .with_effect(CommandEffect::Custom {
-        ns: "fub.settings.imported".into(),
+        ns: fub_abi::ui::OBSIDIAN_IMPORTED_NS.into(),
         payload: serde_json::json!({
             "written": written.iter().map(|write| serde_json::json!({ "from": write.from, "key": write.key })).collect::<Vec<_>>(),
             "same": same.iter().map(|write| write.key).collect::<Vec<_>>(),
@@ -896,18 +947,42 @@ mod tests {
             Some(SettingValue::Toggle(false))
         );
         assert_eq!(written(&out, keys::FILES_TRASH), Some(text("system")));
-        assert_eq!(
-            written(&out, fub_kernel::ignore::EXCLUDED_FOLDERS),
-            Some(SettingValue::List(vec!["Archivio".into()]))
-        );
-        // L'espressione regolare non diventa un'esclusione, e lo si dice.
+        // I «File esclusi» di Obsidian restano nel vault, le cartelle escluse
+        // di Fub no: non si scrivono, e lo si dice.
+        assert_eq!(written(&out, fub_kernel::ignore::EXCLUDED_FOLDERS), None);
         assert_eq!(
             out.lost,
             vec![Lost {
                 from: "app.json:userIgnoreFilters".into(),
-                why: Why::Value
+                why: Why::NoEquivalent
             }]
         );
+    }
+
+    /// Un valore di un altro tipo non diventa il predefinito di Obsidian: la
+    /// scelta di Fub resta, e la chiave torna per nome.
+    #[test]
+    fn a_value_of_another_type_is_named_and_writes_nothing() {
+        for (name, value, key) in [
+            ("useTab", json!("false"), keys::EDITOR_INDENT),
+            ("tabSize", json!("2"), keys::EDITOR_INDENT),
+            ("foldHeading", json!(0), keys::EDITOR_FOLD_GUTTER),
+            ("foldIndent", json!(null), keys::EDITOR_FOLD_GUTTER),
+            ("livePreview", json!("no"), keys::EDITOR_DEFAULT_MODE),
+            ("defaultViewMode", json!(1), keys::EDITOR_DEFAULT_MODE),
+        ] {
+            let mut app = Map::new();
+            app.insert(name.into(), value);
+            let out = translate(Some(&app), None, None);
+            assert_eq!(written(&out, key), None, "{name}");
+            assert_eq!(
+                out.lost,
+                vec![Lost {
+                    from: format!("app.json:{name}"),
+                    why: Why::Value
+                }]
+            );
+        }
     }
 
     #[test]

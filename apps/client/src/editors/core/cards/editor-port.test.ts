@@ -66,6 +66,10 @@ class FakeEditor {
   readOnly = false;
   destroyed = false;
   focused = 0;
+  /// Un testo che la superficie non saprebbe leggere.
+  unreadable: string | null = null;
+  /// Un editor guasto, che rifiuta il testo della sessione.
+  broken = false;
   /// La cella attiva, come un foglio (T42): `undefined` se la superficie non
   /// ne ha una.
   cell: SurfaceActiveCell | null | undefined = undefined;
@@ -118,9 +122,11 @@ class FakeEditor {
           this.text = text;
         },
         syncDoc: (update) => {
+          if (this.broken) throw new Error("editor guasto");
           this.text = typeof update === "string" ? update : update.text;
           this.syncs.push(this.text);
         },
+        reads: (text) => text !== this.unreadable,
         getDoc: () => this.text,
         openText: () => this.trying?.text ?? null,
         commitPending: () => this.trying?.done,
@@ -319,6 +325,23 @@ describe("la porta per scrivere dentro le schede", () => {
     expect(editor!.state()).toBe("readonly");
   });
 
+  it("un editor che rifiuta il riallineamento si ferma, e non perde la battuta in silenzio", async () => {
+    setup();
+    const editor = (await hub.open("Nota.md", document.createElement("div"), options()))!;
+    const pane = new FakePane(sessions, "Nota.md");
+    pane.type("ciao!");
+    expect(editors[0]!.text).toBe("ciao!");
+    // Una battuta partita da un testo superato: la porta la ribasa e ridà
+    // all'editor il testo della sessione, che lui non sa prendere.
+    editors[0]!.broken = true;
+    const late = { text: "Xciao", operation: operationFromText("ciao", "Xciao"), origin: "input" } as const;
+    expect(() => editors[0]!.onChange(editors[0]!.context.paneId, late)).not.toThrow();
+    expect(editors[0]!.readOnly).toBe(true);
+    expect(editor.state()).toBe("readonly");
+    expect(sessions.text("Nota.md")).toBe("Xciao!");
+    pane.detach();
+  });
+
   it("si smonta da sé quando si chiude la vita della scheda", async () => {
     setup();
     const card = document.createElement("div");
@@ -495,6 +518,23 @@ describe("la porta per scrivere dentro le schede", () => {
     expect(sessions.text("Nota.md")).toBe(">ciao!");
     expect(card.text).toBe(">ciao!");
     expect(card.undo).toEqual(["ciao"]);
+    pane.detach();
+    editor!.destroy();
+  });
+
+  it("una battuta indietro che lascerebbe un testo illeggibile non entra: vince il testo autorevole", async () => {
+    setup();
+    await sessions.read("Nota.md");
+    const editor = await hub.open("Nota.md", document.createElement("div"), options());
+    const card = editors[0]!;
+    const pane = new FakePane(sessions, "Nota.md", "pane-x");
+    pane.type("ciao!");
+    card.text = "ciao";
+    card.unreadable = ">ciao!";
+
+    card.type(">ciao");
+    expect(sessions.text("Nota.md")).toBe("ciao!");
+    expect(card.text).toBe("ciao!");
     pane.detach();
     editor!.destroy();
   });

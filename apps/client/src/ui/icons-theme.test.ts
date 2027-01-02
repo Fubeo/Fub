@@ -6,7 +6,7 @@
 // un passaggio solo gli `<svg data-icon>` già nella pagina.
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { icon, iconEl, iconNames, registerIcon, replaceThemeIcons, themeIcons, undrawnThemeIcons } from "./icons";
+import { icon, iconEl, iconNames, registerIcon, replaceThemeIcons, themeIcons } from "./icons";
 
 const SQUARE = "M4 4h16v16H4z";
 const LINE = "M8 12h8";
@@ -45,7 +45,6 @@ describe("il set del tema", () => {
     replaceThemeIcons({ "modulo-spento": [LINE], search: [SQUARE] });
     expect(icon("modulo-spento")).toBe("");
     expect(iconNames()).not.toContain("modulo-spento");
-    expect(undrawnThemeIcons()).toEqual(["modulo-spento"]);
     expect(themeIcons()).toEqual({ "modulo-spento": [LINE], search: [SQUARE] });
 
     // Il modulo si accende dopo: il set del tema non conta come «già
@@ -53,7 +52,6 @@ describe("il set del tema", () => {
     const retire = registerIcon("modulo-spento", ["M12 3v18"]);
     try {
       expect(body("modulo-spento")).toBe(`<path d="${LINE}"/>`);
-      expect(undrawnThemeIcons()).toEqual([]);
     } finally {
       retire();
     }

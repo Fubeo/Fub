@@ -11,6 +11,7 @@ import type { PopoverCloseReason } from "../../../../../kit/popover";
 import { iconEl } from "../../../../../ui/icons";
 import { identifier } from "../../../../../ui/a11y";
 import { openLifetime, type Lifetime } from "../../../../../ui/lifetime";
+import { setTooltip } from "../../../../../ui/tooltip";
 import { t } from "../../../strings";
 import { openFloatingSheet, type FloatingSheetHandle } from "./fogli";
 
@@ -95,8 +96,7 @@ function nomeSegnato(nome: string, query: string): DocumentFragment {
 
 /// Apre la ricerca in mezzo alla tavola, col fuoco nel campo.
 export function apriRicerca<V extends VoceRicercata>(opts: RicercaOptions<V>): RicercaHandle {
-  const life = openLifetime();
-  opts.lifetime?.add(() => life.close());
+  const life = opts.lifetime?.child() ?? openLifetime();
   let tipo: TipoVoce | "tutto" = "tutto";
   let mostrate: V[] = [];
   let attiva = -1;
@@ -219,6 +219,8 @@ export function apriRicerca<V extends VoceRicercata>(opts: RicercaOptions<V>): R
       const why = document.createElement("i");
       why.className = "svz-why";
       why.textContent = voce.description;
+      // Un perché lungo finisce coi puntini: intero lo dice il suggerimento.
+      setTooltip(why, voce.description);
       button.append(why);
     } else {
       const where = document.createElement("span");

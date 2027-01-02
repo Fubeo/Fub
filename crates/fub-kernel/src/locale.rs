@@ -72,9 +72,41 @@ pub const AS_SYSTEM: &str = "";
 #[derive(Debug, Default)]
 pub struct SystemLocale {
     inner: RwLock<Locale>,
+    zones: Option<ZoneOffset>,
 }
 
+/// Di quanti minuti l'orologio di un fuso, per nome, è avanti su UTC in un
+/// istante (millisecondi UTC). `None` se il nome non si conosce.
+///
+/// Il kernel non ha un database dei fusi: lo presta l'host.
+pub type ZoneOffset = fn(&str, u64) -> Option<i16>;
+
 impl SystemLocale {
+    /// Come il default, con il database dei fusi dell'host.
+    pub fn with_zones(zones: ZoneOffset) -> Self {
+        Self {
+            inner: RwLock::default(),
+            zones: Some(zones),
+        }
+    }
+
+    /// Mette in `locale` l'offset che il suo fuso ha adesso.
+    ///
+    /// Vale per il fuso scelto nelle impostazioni, di cui la shell non sa
+    /// l'offset, e per quello del sistema: la shell lo ripubblica solo quando
+    /// la finestra torna in primo piano. Senza database, o con un nome che non
+    /// si conosce, l'offset resta com'era.
+    pub fn on_time(&self, mut locale: Locale, utc_millis: u64) -> Locale {
+        if let Some(offset) = self
+            .zones
+            .filter(|_| !locale.timezone.is_empty())
+            .and_then(|zones| zones(&locale.timezone, utc_millis))
+        {
+            locale.utc_offset_minutes = offset;
+        }
+        locale
+    }
+
     /// Il locale che la shell ha riportato, o [`Locale::default`] se non ha
     /// ancora parlato.
     ///
@@ -291,8 +323,8 @@ pub fn resolve(system: &Locale, mut setting: impl FnMut(&str) -> Option<String>)
     // L'offset segue il **fuso**: se l'utente ne ha scelto uno diverso da quello
     // del sistema, l'offset del sistema non è più il suo, e tenerlo darebbe la
     // combinazione peggiore di tutte — il nome di un fuso con l'ora di un altro.
-    // Chi ha il database dei fusi legge il nome; chi non ce l'ha vede uno zero e
-    // sa che sta guardando UTC, che è sbagliato in modo dichiarato.
+    // L'offset giusto lo mette dopo chi ha il database dei fusi
+    // ([`SystemLocale::on_time`]); senza, resta uno zero, cioè UTC.
     let utc_offset_minutes = match &timezone {
         Some(tz) if *tz != system.timezone => 0,
         _ => system.utc_offset_minutes,

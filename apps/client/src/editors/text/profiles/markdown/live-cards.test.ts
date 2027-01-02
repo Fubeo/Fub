@@ -25,15 +25,13 @@ import {
   liveCardWidthPx,
   relinkEmbedAt,
   removeEmbedAt,
-  repartEmbedAt,
+  repartEmbedIn,
   showEmbedAt,
   sizeEmbedAt,
   annotateEmbedIn,
   annotationBoardStem,
   CARD_MAX_HEIGHT,
   CARD_MIN_HEIGHT,
-  extractEmbedAt,
-  sheetExcerptPart,
   type LiveCardBoards,
   type LiveCardKit,
   type LiveCardsPort,
@@ -41,7 +39,7 @@ import {
 import type { CardContext, CardKind, CardMode, CardRenderer, CardView } from "../../../core/cards/contract";
 import { blockAt, markdownBlockGroup, sheetCardGroup, type BlockGroupHost } from "./block-groups";
 import { mountMarkdown } from "./mount";
-import { embedSize, pdfPassage } from "./media";
+import { embedSize } from "./media";
 import { removeColumnAt } from "./callout";
 import { blockModel } from "./blocks/model";
 import { pdfCardRenderer } from "../../../core/cards/kinds/pdf";
@@ -170,6 +168,7 @@ function rig(text: string, options: {
   readonly renderers?: readonly CardKind[];
   readonly pick?: LiveCardsPort["pick"];
   readonly sheetChanged?: () => void;
+  readonly arrivals?: LiveCardsPort["arrivals"];
   readonly resolve?: LiveCardsPort["resolve"];
   /// I Blocchi accesi, come nella Scrittura di serie: la scheda si sceglie.
   readonly blocks?: boolean;
@@ -186,7 +185,6 @@ function rig(text: string, options: {
   const kit: LiveCardKit = {
     registry: { rendererFor: (kind) => renderers.has(kind) ? species.renderer : null } as LiveCardKit["registry"],
     snapshots: {} as LiveCardKit["snapshots"],
-    watch: () => () => {},
     kindOf,
     maxLive: options.maxLive ?? 40,
     ...(options.annotationBoard ? { annotationBoard: options.annotationBoard } : {}),
@@ -195,6 +193,8 @@ function rig(text: string, options: {
   const port: LiveCardsPort = {
     load: async () => options.kit === false ? null : kit,
     resolve: options.resolve ?? (async (page) => files === "all" || files.has(page) ? `Archivio/${page}` : null),
+    arrivals: options.arrivals ?? (() => () => {}),
+    departures: () => () => {},
     open: (path, subpath) => opened.push({ path, subpath }),
     ...(options.pick ? { pick: options.pick } : {}),
   };
@@ -488,7 +488,6 @@ describe("la scheda scelta è un oggetto", () => {
     const kit: LiveCardKit = {
       registry: { rendererFor: () => species.renderer } as unknown as LiveCardKit["registry"],
       snapshots: {} as LiveCardKit["snapshots"],
-      watch: () => () => {},
       kindOf,
       maxLive: 40,
     };
@@ -499,7 +498,7 @@ describe("la scheda scelta è un oggetto", () => {
       onOpenPath: () => {},
       onSearchTag: () => {},
       completions: { searchNotes: async () => [], listTags: async () => [] },
-      liveCards: { load: async () => kit, resolve: async (page) => `Archivio/${page}`, open: () => {} },
+      liveCards: { load: async () => kit, resolve: async (page) => `Archivio/${page}`, arrivals: () => () => {}, departures: () => () => {}, open: () => {} },
     });
     ed.buffer.setDoc(text);
     const view = EditorView.findFromDOM(parent.querySelector<HTMLElement>(".cm-editor")!)!;
@@ -622,14 +621,56 @@ describe("i casi limite", () => {
     expect(view.state.doc.toString()).toBe("Prima\n\n![[Contratto.pdf]]\n\nDopo\n");
   });
 
-  it("senza l'ospite (il componente spento) dice la specie e il percorso, con «Apri»", async () => {
-    const { parent, opened } = rig("Testo\n\n![[Conti.xlsx]]\n\nFine\n", { kit: false });
+  it("il file che mancava arriva: la scheda si rimonta da sé, ma non sotto «Ritrova…»", async () => {
+    const files = new Set<string>();
+    const arrivals = new Set<() => void>();
+    const arrive = (): void => [...arrivals].forEach((arrived) => arrived());
+    let answer: (path: string | null) => void = () => {};
+    const pick = () => new Promise<string | null>((resolve) => { answer = resolve; });
+    const { parent, view, species } = rig("Prima\n\n![[Contratto.pdf]]\n\nDopo\n", {
+      files,
+      pick,
+      arrivals: (arrived) => {
+        arrivals.add(arrived);
+        return () => arrivals.delete(arrived);
+      },
+    });
+    await settle();
+    const card = cardsIn(parent)[0]!;
+    arrive();
+    await settle();
+    expect(card.dataset.cardState).toBe("missing");
+    const relink = card.querySelector<HTMLButtonElement>("[data-live-card-action=relink]")!;
+    relink.focus();
+    relink.click();
+    files.add("Contratto.pdf");
+    arrive();
+    await settle();
+    expect(card.dataset.cardState).toBe("missing");
+    // Il dialogo lasciato perdere: adesso si riprova.
+    answer(null);
+    await settle();
+    expect(cardsIn(parent)).toEqual([card]);
+    expect(card.dataset.cardState).toBe("view");
+    expect(species.views).toHaveLength(1);
+    expect(document.activeElement).toBe(card);
+    expect(arrivals.size).toBe(0);
+    expect(view.state.doc.toString()).toBe("Prima\n\n![[Contratto.pdf]]\n\nDopo\n");
+  });
+
+  it("se la parte che mostra le schede non si carica lo dice, apre il file e riprova", async () => {
+    const options = { kit: false };
+    const { parent, opened } = rig("Testo\n\n![[Conti.xlsx]]\n\nFine\n", options);
     await settle();
     const card = cardsIn(parent)[0]!;
     expect(card.dataset.cardState).toBe("unsupported");
-    expect(card.textContent).toContain("XLSX · Archivio/Conti.xlsx");
+    expect(card.querySelector(".live-card-message")!.textContent).toBe("La parte di Fub che mostra le schede non si è caricata.");
     card.querySelector<HTMLButtonElement>(".live-card-open")!.click();
     expect(opened).toEqual([{ path: "Archivio/Conti.xlsx", subpath: null }]);
+    options.kit = true;
+    card.querySelector<HTMLButtonElement>('[data-live-card-action="retry"]')!.click();
+    await settle();
+    expect(card.dataset.cardState).toBe("view");
   });
 
   it("un formato senza vista (un plugin che manca) dice la specie e il percorso", async () => {
@@ -789,10 +830,11 @@ describe("la scheda di foglio nella nota (T43)", () => {
 describe("riscrivere la parte (T43)", () => {
   it("tiene il nome scritto e l'alias, e rifiuta ciò che romperebbe il collegamento", () => {
     const state = EditorState.create({ doc: "![[Conti.xlsx#Budget!A1:E7|x]]" });
-    expect(state.update(repartEmbedAt(state, 0, " 'Conti 2024' ")!).state.doc.toString()).toBe("![[Conti.xlsx#'Conti 2024'|x]]");
-    for (const bad of ["", "a|b", "a]]b", "a#b", "a\nb", "^id"]) expect(repartEmbedAt(state, 0, bad)).toBeNull();
+    const range = embedRangeAtLine(state, 0)!;
+    expect(state.update(repartEmbedIn(state, range, " 'Conti 2024' ")!).state.doc.toString()).toBe("![[Conti.xlsx#'Conti 2024'|x]]");
+    for (const bad of ["", "a|b", "a]]b", "a#b", "a\nb", "^id"]) expect(repartEmbedIn(state, range, bad)).toBeNull();
     const plain = EditorState.create({ doc: "Testo" });
-    expect(repartEmbedAt(plain, 0, "Totali")).toBeNull();
+    expect(repartEmbedIn(plain, { from: 0, to: 5 }, "Totali")).toBeNull();
   });
 });
 
@@ -1051,6 +1093,26 @@ describe("«Affianca»: le schede nelle colonne", () => {
     expect(removeColumnAt(EditorState.create({ doc: "![[A.pdf]]" }), 2)).toBeNull();
   });
 
+  it("le righe del riquadro che non sono della colonna tolta restano, byte per byte", () => {
+    const without = (doc: string, name: string) => {
+      const state = EditorState.create({ doc });
+      return state.update(removeColumnAt(state, doc.indexOf(`${name}.pdf`))!).state.doc.toString();
+    };
+    const column = (name: string) => `> > [!column]\n> > ![[${name}.pdf]]`;
+    // Prima della prima colonna, fra le colonne e in coda a una.
+    expect(without(`> [!columns]\n> prima\n>\n${column("A")}\n>\n${column("B")}\n>\n${column("C")}\n\nDopo`, "A"))
+      .toBe(`> [!columns]\n> prima\n>\n${column("B")}\n>\n${column("C")}\n\nDopo`);
+    expect(without(`> [!columns]\n${column("A")}\n>\n> in mezzo\n>\n${column("B")}`, "B"))
+      .toBe(`> [!columns]\n${column("A")}\n>\n> in mezzo`);
+    expect(without(`> [!columns]\n${column("A")}\n>\n${column("B")}\n> >\n> > fine\n> coda`, "A"))
+      .toBe(`> [!columns]\n${column("B")}\n> >\n> > fine\n> coda`);
+    expect(without(`> [!columns]\n${column("A")}\n>\n> resta`, "A")).toBe("> [!columns]\n> resta");
+    // Un altro riquadro attaccato sotto non è di questo.
+    expect(without(`${columnsOf(["A", "B"])}\n${columnsOf(["C", "D"])}`, "A")).toBe(`![[B.pdf]]\n${columnsOf(["C", "D"])}`);
+    // I segni come sono scritti restano così.
+    expect(without(columnsOf(["A", "B", "C"]).replaceAll("> > ", ">>"), "B")).toBe(columnsOf(["A", "C"]).replaceAll("> > ", ">>"));
+  });
+
   it("cinque schede: al più quattro colonne, e la voce spenta lo dice", () => {
     const full = mdState(`![[E.pdf]]\n\n${columnsOf(["A", "B", "C", "D"])}\n`);
     expect(besideCardAt(full, 0)).toBe("full");
@@ -1170,61 +1232,6 @@ describe("la scheda PDF nella nota (T45)", () => {
 });
 
 // --- Gli estratti e «Annota» (E25, T49) --------------------------------------
-
-describe("gli estratti: la parte dell'embed", () => {
-  it("un passo di PDF si legge come lo scrive Obsidian, col colore o senza", () => {
-    expect(pdfPassage("#page=2&selection=4,0,4,163")).toEqual({ page: 2, selection: "4,0,4,163" });
-    expect(pdfPassage("#page=12&selection=1,2,3,4&color=yellow")).toEqual({ page: 12, selection: "1,2,3,4" });
-    expect(pdfPassage("#page=2")).toBeNull();
-    expect(pdfPassage("#selection=4,0,4,163")).toBeNull();
-    expect(pdfPassage("#page=0&selection=4,0,4,163")).toBeNull();
-    expect(pdfPassage("#page=2&selection=4,0")).toBeNull();
-    expect(pdfPassage("#page=2&selection=4,0,4,163&altro=1")).toBeNull();
-    expect(pdfPassage("#Budget!A1")).toBeNull();
-    expect(pdfPassage(null)).toBeNull();
-    expect(liveCardPart("#page=2&selection=4,0,4,163")).toBe("p. 2 · un passo");
-  });
-
-  it("un estratto di foglio si scrive come in una formula; ciò che romperebbe il collegamento no", () => {
-    expect(sheetExcerptPart("Budget", "B2:C4")).toBe("Budget!B2:C4");
-    expect(sheetExcerptPart("Budget", "$b$2:$c$4")).toBe("Budget!B2:C4");
-    expect(sheetExcerptPart("Conti 2025", "A1")).toBe("'Conti 2025'!A1");
-    expect(sheetExcerptPart("L'anno", "A1")).toBe("'L''anno'!A1");
-    // Un nome che sembra una cella va fra apici.
-    expect(sheetExcerptPart("A1", "B2")).toBe("'A1'!B2");
-    expect(sheetExcerptPart("Conti#2", "A1")).toBeNull();
-    expect(sheetExcerptPart("Conti|2", "A1")).toBeNull();
-    expect(sheetExcerptPart("Budget", "Totali")).toBeNull();
-    expect(sheetExcerptPart("", "A1")).toBeNull();
-  });
-
-  it("«Estrai» scrive sotto la scheda, staccato da righe vuote; dentro un riquadro, sotto il riquadro", () => {
-    const at = (doc: string, line: number, part: string): string => {
-      const state = mdState(doc);
-      // L'embed dove sta nella riga, anche dentro un riquadro `>`.
-      const row = state.doc.line(line);
-      const range = { from: row.from + row.text.indexOf("![["), to: row.from + row.text.lastIndexOf("]]") + 2 };
-      return applied(state, extractEmbedAt(state, range, part));
-    };
-    expect(at("![[Conti.xlsx#Budget]]\n\nDopo\n", 1, "Budget!B2:C4"))
-      .toBe("![[Conti.xlsx#Budget]]\n\n![[Conti.xlsx#Budget!B2:C4]]\n\nDopo\n");
-    expect(at("![[Conti.xlsx|640x300]]\nDopo", 1, "'Conti 2025'!A1"))
-      .toBe("![[Conti.xlsx|640x300]]\n\n![[Conti.xlsx#'Conti 2025'!A1]]\n\nDopo");
-    expect(at("Prima\n\n![[Archivio/Conti.xlsx]]", 3, "A1:B2"))
-      .toBe("Prima\n\n![[Archivio/Conti.xlsx]]\n\n![[Archivio/Conti.xlsx#A1:B2]]");
-    // Un estratto di un estratto: un altro intervallo dello stesso file.
-    expect(at("![[Conti.xlsx#Budget!A1:E7]]\n", 1, "Budget!B2:C3"))
-      .toBe("![[Conti.xlsx#Budget!A1:E7]]\n\n![[Conti.xlsx#Budget!B2:C3]]\n");
-    // Nelle colonne (T42) l'estratto va sotto il riquadro, non dentro.
-    const columns = "> [!columns]\n> ![[Conti.xlsx]]\n>\n> ![[A.pdf]]\n\nDopo";
-    expect(at(columns, 2, "Conti!A1"))
-      .toBe("> [!columns]\n> ![[Conti.xlsx]]\n>\n> ![[A.pdf]]\n\n![[Conti.xlsx#Conti!A1]]\n\nDopo");
-    const state = mdState("![[Conti.xlsx]]");
-    const range = embedRangeAtLine(state, 0)!;
-    expect(extractEmbedAt(state, range, "Bud|get!A1")).toBeNull();
-    expect(extractEmbedAt(state, { from: 0, to: 4 }, "A1")).toBeNull();
-  });
-});
 
 describe("«Estrai» sulla scheda (T49)", () => {
   it("dal foglio attivo scrive l'estratto delle celle scelte sotto la scheda, in un passo d'annullamento", async () => {
@@ -1403,6 +1410,17 @@ describe("«Annota» (T49)", () => {
     // Annullare toglie la zona dalla nota (la lavagna resta, come dopo il «/»).
     expect(undo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe(before);
+  });
+
+  it("chiesta due volte mentre i pezzi si caricano crea una lavagna sola", async () => {
+    const { boards } = boardsOver();
+    const create = vi.spyOn(boards, "create");
+    const { view, cards } = rig("Testo\n\n![[Contratto.pdf]]\n", { boards, annotationBoard: board });
+    await settle();
+    const found = cards.find(view, view.state.doc.line(3).from)!;
+    const done = await Promise.all([cards.annotate(found), cards.annotate(found)]);
+    expect(done).toEqual([true, false]);
+    expect(create).toHaveBeenCalledTimes(1);
   });
 
   it("un nome preso fa scegliere il seguente; una lavagna che non si crea lascia la nota com'era", async () => {

@@ -15,6 +15,17 @@ import { overlaps } from "./engine-geometry";
 import { cardLinkOf, linkedCardOf } from "./engine-names";
 import type { CanvasEngine } from "./engine";
 
+/**
+ * La parte di un percorso che nomina una cella, col suo foglio quando si sa
+ * (`#'Conti 2025'!B3`). Un nome può avere un `%` o un `#`, che in un percorso
+ * vogliono dire altro: si scrivono come in un URL.
+ */
+function cellFragment(sheet: string | undefined, cell: string): string {
+  if (!sheet) return `#${cell}`;
+  const name = sheet.replaceAll("'", "''").replaceAll("%", "%25").replaceAll("#", "%23");
+  return `#'${name}'!${cell}`;
+}
+
 export const cardOpenMethods = {
   // --- entrare e uscire (T14) ---------------------------------------------------
 
@@ -40,12 +51,15 @@ export const cardOpenMethods = {
     return target === this._viewport || (target instanceof HTMLElement && target.classList.contains("canvas-node"));
   },
 
-  /** Il link sotto `target`, se sta nel contenuto della vista di una scheda. */
+  /**
+   * Il link sotto `target`, se sta nel contenuto della vista di una scheda o nel
+   * testo reso di una scheda di testo (che una vista non ce l'ha).
+   */
   _cardLinkAt(this: CanvasEngine, target: EventTarget | null): HTMLAnchorElement | null {
     if (!(target instanceof Element)) return null;
     const id = this._nodeAt(target);
     const entry = id === null ? undefined : this._cards.get(id);
-    if (!entry || !this._hasLiveContent(entry)) return null;
+    if (!entry || !(entry.node.type === "text" || this._hasLiveContent(entry))) return null;
     const link = target.closest("a");
     return link !== null && entry.body.contains(link) ? link : null;
   },
@@ -56,7 +70,9 @@ export const cardOpenMethods = {
    * passa e il link si segue (D-18 (c)); un pulsante della vista passa (il
    * suo «Apri»); ogni altro clic si ferma qui (A-12: sceglie, non segue), e
    * se la scheda era già la sola scelta prima del clic ci entra. Un link che
-   * porta a un file del vault lo segue la tela (T57), non la montatura.
+   * porta a un file del vault lo segue la tela (T57), non la montatura. In una
+   * scheda di testo valgono le stesse regole per i soli link: caselle, pulsanti
+   * e doppio clic restano suoi.
    */
   _cardClick(this: CanvasEngine, event: MouseEvent): void {
     const pressed = this._pressedSelected;
@@ -65,7 +81,18 @@ export const cardOpenMethods = {
     if (event.button !== 0 || !(target instanceof Element)) return;
     const id = this._nodeAt(target);
     const entry = id === null ? undefined : this._cards.get(id);
-    if (!id || !entry || !this._hasLiveContent(entry) || !entry.body.contains(target)) return;
+    if (!id || !entry || !entry.body.contains(target)) return;
+    if (entry.node.type === "text") {
+      if (this._cardLinkAt(target) === null) return;
+      if (event.ctrlKey || event.metaKey) {
+        this._followCardLink(event, entry);
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+    if (!this._hasLiveContent(entry)) return;
     if (this._crop?.editor?.contains(target)) return;
     const modifier = event.ctrlKey || event.metaKey;
     if ((modifier || this._activeId === id) && this._followCardLink(event, entry)) return;
@@ -190,7 +217,8 @@ export const cardOpenMethods = {
   _keepContentFocus(this: CanvasEngine, event: PointerEvent, id: string): void {
     const target = this._targetOf(event);
     const entry = this._cards.get(id);
-    if (!(target instanceof Element) || !entry || this._activeId === id || !this._hasLiveContent(entry)) return;
+    if (!(target instanceof Element) || !entry || this._activeId === id) return;
+    if (!this._hasLiveContent(entry) && this._cardLinkAt(target) === null) return;
     if (!entry.body.contains(target)) return;
     const button = target.closest("button");
     if (button !== null && entry.body.contains(button)) return;
@@ -265,7 +293,7 @@ export const cardOpenMethods = {
   /**
    * Dove porta «Apri a lato per questo» (T45): il file della scheda attiva col
    * punto in cui si è dentro, e il nome della voce che lo dice. Il punto è la
-   * cella che si scrive (`#B3`, dal contesto della scheda, T42), la pagina
+   * cella che si scrive (`#'Conti'!B3`, dal contesto della scheda, T42), la pagina
    * mostrata da un PDF (`#page=3`), la sezione che la scheda di nota mostra
    * (`#Titolo`, il suo `subpath`); senza, il `subpath` della scheda, com'è.
    * `null` senza una scheda di file attiva. La sola lettura non conta: aprire
@@ -285,7 +313,7 @@ export const cardOpenMethods = {
     const name = (point: "cell" | "section" | "page" | null, args: Record<string, string> = {}): string =>
       t((here ? BESIDE_HERE_NAMES.here : BESIDE_HERE_NAMES.beside)[point ?? "none"], args);
     const cell = this._writingId === id ? this._writingContext?.cell ?? "" : "";
-    if (cell !== "") return at(`#${cell}`, name("cell", { cell }));
+    if (cell !== "") return at(cellFragment(this._writingContext?.sheet, cell), name("cell", { cell }));
     const kind = cardKindOf(node);
     if (kind === "pdf") {
       let page: number | undefined;

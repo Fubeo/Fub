@@ -17,7 +17,9 @@ import { applied } from "../tip-support";
 import type { EditorContext } from "./context";
 import { comandoDiFub, voceImmagini } from "./chrome/status";
 import { eseguiVoceClient } from "./chrome/commands";
-import { embedOps, linkedImages } from "./vault-images";
+import type { Arranged } from "../arrange";
+import { installClipboardCommands } from "./clipboard-commands";
+import { embedOps, installVaultImages, linkedImages, searchKeys, stillLinked } from "./vault-images";
 import { handleAt, handleSpot, installCropImage, sameRect, slidWithin } from "./ritaglio-immagine";
 
 const HREF = "data:image/png;base64,AA==";
@@ -61,6 +63,9 @@ afterEach(() => {
   owner.close();
   root.remove();
 });
+
+/// Ciò che toglie il ritaglio all'immagine di prova.
+const SENZA_RITAGLIO = { op: "set", id: "oi1i1i1i1", attrs: { "clip-path": null } } as const;
 
 interface Finto {
   readonly ctx: EditorContext;
@@ -175,6 +180,57 @@ describe("lo strumento sul foglio", () => {
     expect(riquadroDi(f).max[0]).toBe(300);
   });
 
+  it("si chiude se l'immagine cambia da altri, come con Annulla, e non la riporta indietro", () => {
+    const f = fingi(IMG(), ["oi1i1i1i1"]);
+    f.ctx.cropImage();
+    tira(f, [300, 200], [200, 150]);
+    tasto("Enter");
+    f.ctx.cropImage();
+    tira(f, [200, 150], [100, 100]);
+    applied(f.opened, SENZA_RITAGLIO);
+    const intera = f.opened.engine.text;
+    f.scegli(["oi1i1i1i1"]);
+    expect(f.ctx.croppingImage()).toBe(false);
+    expect(f.detti).toContain(t("draw.crop.cancelled"));
+    tasto("Enter");
+    expect(f.opened.engine.text).toBe(intera);
+  });
+
+  it("un altro strumento lo chiude senza scrivere", () => {
+    const f = fingi(IMG(), ["oi1i1i1i1"]);
+    f.ctx.cropImage();
+    tira(f, [300, 200], [200, 150]);
+    f.ctx.tool = "rect";
+    f.scegli(["oi1i1i1i1"]);
+    expect(f.ctx.croppingImage()).toBe(false);
+    expect(f.scritti).toEqual([]);
+  });
+
+  it("uno strumento del motore lo chiude senza scrivere", () => {
+    const f = fingi(IMG(), ["oi1i1i1i1"]);
+    f.ctx.cropImage();
+    tira(f, [300, 200], [200, 150]);
+    f.ctx.motoreTool = "matita";
+    f.scegli(["oi1i1i1i1"]);
+    expect(f.ctx.croppingImage()).toBe(false);
+    expect(f.scritti).toEqual([]);
+  });
+
+  it("Invio prima dell'avviso di un cambio non scrive il riquadro di prima", () => {
+    const f = fingi(IMG(), ["oi1i1i1i1"]);
+    f.ctx.cropImage();
+    tira(f, [300, 200], [200, 150]);
+    tasto("Enter");
+    f.ctx.cropImage();
+    tira(f, [200, 150], [100, 100]);
+    applied(f.opened, SENZA_RITAGLIO);
+    const intera = f.opened.engine.text;
+    tasto("Enter");
+    expect(f.opened.engine.text).toBe(intera);
+    expect(f.ctx.croppingImage()).toBe(false);
+    expect(f.detti).toContain(t("draw.crop.cancelled"));
+  });
+
   it("Esc lascia l'immagine com'era, e un riquadro uguale non scrive niente", () => {
     const f = fingi(IMG(), ["oi1i1i1i1"]);
     const prima = f.opened.engine.text;
@@ -266,5 +322,159 @@ describe("Incorpora immagine", () => {
     expect(dopo).toContain('x="40" y="0" width="30" height="20"');
     expect(arranged.keys[0]).toBe("oa1a1a1a1");
     expect(opened.engine.holder(arranged.keys[1]!)).not.toBeNull();
+  });
+
+  const cerca = (opened: Opened) => {
+    const perChiave = new Map(opened.seen().map((unit) => [unit.key, unit]));
+    return (key: string) => perChiave.get(key) ?? null;
+  };
+
+  it("con un rettangolo aggiunto prima, tiene l'immagine con id col percorso nuovo e scrive solo in lei", () => {
+    const prima = open(doc(`${LAYER}${COLLEGATE}</g>`));
+    const linked = linkedImages(prima.engine.model!, prima.seen());
+    const dopo = open(doc(`${LAYER}${RECT}${COLLEGATE.replace(RECT, "")}</g>`));
+    const kept = stillLinked(dopo.engine.model!, linked, cerca(dopo), true);
+    expect(kept).toHaveLength(1);
+    expect(kept[0]!.at).toBe(0);
+    expect(kept[0]!.image.unit.key).toBe("oa1a1a1a1");
+    expect(kept[0]!.image.unit.path).toEqual([0, 1]);
+    expect(kept[0]!.image.unit.path).not.toEqual(linked[0]!.unit.path);
+    const ids = new NewIds((id) => dopo.engine.holder(id) !== null);
+    const arranged = embedOps(
+      dopo.engine.model!,
+      kept.map(({ image }) => image),
+      [PNG],
+      ids,
+    );
+    const testo = applied(dopo, arranged.ops);
+    expect(testo).toContain(RECT);
+    expect(testo).not.toContain("foto/uno.png");
+    expect(testo).toContain('xlink:href="foto/due.png"');
+    expect(testo.split(`href="${PNG}"`)).toHaveLength(2);
+    expect(arranged.keys).toEqual(["oa1a1a1a1"]);
+  });
+
+  it("se l'immagine con id ora ha un altro href, non la tiene", () => {
+    const due = COLLEGATE.replace('<image x="40"', '<image id="od1d1d1d1" x="40"');
+    const prima = open(doc(`${LAYER}${due}</g>`));
+    const linked = linkedImages(prima.engine.model!, prima.seen());
+    const dopo = open(doc(`${LAYER}${due.replace("foto/uno.png", "foto/altra.png")}</g>`));
+    const kept = stillLinked(dopo.engine.model!, linked, cerca(dopo), true);
+    expect(kept.map(({ at, image }) => [at, image.href])).toEqual([[1, "foto/due.png"]]);
+  });
+
+  it("se l'immagine è stata tolta, non la tiene e non fallisce", () => {
+    const prima = open(doc(`${LAYER}${COLLEGATE}</g>`));
+    const linked = linkedImages(prima.engine.model!, prima.seen());
+    const dopo = open(doc(`${LAYER}${RECT}</g>`));
+    expect(stillLinked(dopo.engine.model!, linked, cerca(dopo), true)).toEqual([]);
+  });
+
+  it("se il disegno non è cambiato, le tiene tutte e due col loro posto", () => {
+    const prima = open(doc(`${LAYER}${COLLEGATE}</g>`));
+    const linked = linkedImages(prima.engine.model!, prima.seen());
+    const dopo = open(doc(`${LAYER}${COLLEGATE}</g>`));
+    const lookup = cerca(dopo);
+    const kept = stillLinked(dopo.engine.model!, linked, lookup, false);
+    expect(kept.map(({ at }) => at)).toEqual([0, 1]);
+    expect(kept.map(({ image }) => image.href)).toEqual(["foto/uno.png", "foto/due.png"]);
+    expect(kept[0]!.image.unit).toBe(lookup(linked[0]!.unit.key));
+    expect(kept[1]!.image.unit).toBe(lookup(linked[1]!.unit.key));
+  });
+
+  it("a disegno cambiato non scambia un'immagine senza id con la gemella finita al suo posto", () => {
+    const gemella = '<image x="40" y="0" width="30" height="20" href="foto/due.png"/>';
+    const prima = open(doc(`${LAYER}${gemella}${gemella}</g>`));
+    const linked = linkedImages(prima.engine.model!, [prima.seen()[0]!]);
+    const dopo = open(doc(`${LAYER}${gemella.replace('x="40"', 'x="90"')}${gemella}${gemella}</g>`));
+    expect(stillLinked(dopo.engine.model!, linked, cerca(dopo), true)).toEqual([]);
+  });
+
+  const aperte: Lifetime[] = [];
+  afterEach(() => {
+    for (const life of aperte.splice(0)) life.close();
+  });
+
+  /// Le due parti vere dell'editor che incorporano, su un contesto finto: ciò che non serve è muto.
+  function editor(opened: Opened, read: (href: string) => Promise<Blob | null>) {
+    const detti: string[] = [];
+    const scritte: Arranged[] = [];
+    const muto = (): void => undefined;
+    const life = openLifetime();
+    aperte.push(life);
+    const base: Record<string, unknown> = {
+      engine: opened.engine,
+      asking: false,
+      disposed: false,
+      loads: 1,
+      life,
+      root: document.createElement("div"),
+      surface: document.createElement("div"),
+      progressStop: document.createElement("button"),
+      status: { subscribe: () => muto },
+      options: {
+        images: { read },
+        imageCodec: {
+          decode: async (blob: Blob) => ((await blob.text()) === "rotto" ? null : { width: 3, height: 2, opaque: () => true, encode: async () => null, close: muto }),
+        },
+      },
+      editable: () => true,
+      announce: (frase: string) => void detti.push(frase),
+      selectedUnits: () => opened.seen(),
+      currentIndex: () => ({ get: cerca(opened) }),
+      newIds: () => new NewIds((id) => opened.engine.holder(id) !== null),
+      arrange: (_nome: string, arranged: Arranged) => {
+        scritte.push(arranged);
+        return arranged.keys;
+      },
+    };
+    const ctx = new Proxy(base, { get: (o, k) => (k in o ? o[k as string] : muto) }) as unknown as EditorContext;
+    installClipboardCommands(ctx);
+    installVaultImages(ctx);
+    return { ctx, detti, scritte };
+  }
+
+  const png = (coda: number): Blob => new Blob([Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, coda])], { type: "image/png" });
+
+  it("un file che non è un'immagine non sposta i byte delle altre, e si dice qual è", async () => {
+    const opened = open(doc(`${LAYER}${COLLEGATE}</g>`));
+    const { ctx, detti, scritte } = editor(opened, async (href) => (href === "foto/uno.png" ? new Blob(["rotto"], { type: "image/png" }) : png(7)));
+    await ctx.embedImages();
+    expect(scritte).toHaveLength(1);
+    const testo = applied(opened, scritte[0]!.ops);
+    expect(testo).toContain('href="foto/uno.png"');
+    expect(testo).not.toContain("foto/due.png");
+    expect(testo.split("data:image/png")).toHaveLength(COLLEGATE.split("data:image/png").length + 1);
+    expect(detti).toEqual([t("draw.embed.unreadable", { files: "foto/uno.png" })]);
+  });
+
+  it("se il disegno cambia mentre i file si leggono, l'immagine senza id resta collegata", async () => {
+    const opened = open(doc(`${LAYER}${COLLEGATE}</g>`));
+    const { ctx, detti, scritte } = editor(opened, async (href) => {
+      if (href === "foto/uno.png") expect(opened.engine.apply({ op: "set", id: "oa1a1a1a1", attrs: { width: "31" } }).outcome).toBe("applied");
+      return png(7);
+    });
+    await ctx.embedImages();
+    expect(scritte).toHaveLength(1);
+    const testo = applied(opened, scritte[0]!.ops);
+    expect(testo).not.toContain("foto/uno.png");
+    expect(testo).toContain('xlink:href="foto/due.png"');
+    expect(detti).toEqual([t("draw.embed.changed")]);
+  });
+});
+
+describe("i tasti che cercano fra i comandi da un campo in cui si scrive", () => {
+  const tasto = (key: string, code: string, shiftKey: boolean) => ({ key, code, shiftKey, ctrlKey: true, metaKey: false, altKey: false });
+
+  it("Ctrl+/ fuori dal motore, Ctrl+Maiusc+/ per posizione col motore, e nessun altro", () => {
+    expect(searchKeys(tasto("/", "Slash", false), false)).toBe(true);
+    expect(searchKeys(tasto("/", "Digit7", true), false)).toBe(true);
+    expect(searchKeys(tasto("?", "Slash", true), false)).toBe(false);
+    expect(searchKeys(tasto("?", "Slash", true), true)).toBe(true);
+    expect(searchKeys(tasto("_", "Slash", true), true)).toBe(true);
+    // Sulla tastiera italiana Ctrl+- è lo zoom, che in un campo non parte.
+    expect(searchKeys(tasto("-", "Slash", false), true)).toBe(false);
+    expect(searchKeys({ ...tasto("?", "Slash", true), ctrlKey: false }, true)).toBe(false);
+    expect(searchKeys({ ...tasto("?", "Slash", true), altKey: true }, true)).toBe(false);
   });
 });

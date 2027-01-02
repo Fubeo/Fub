@@ -13,6 +13,8 @@ import { FOLDER_PAGE_STEM, isFolderPage, nameFault, normalizedName, pageName, ty
 import { parentOf } from "../rules/organizer";
 import { flushPendingSave, renameKeepingBuffer } from "./document-session";
 import { notify } from "../ui/notify";
+import { vaultVisit } from "./store";
+import { undoFailed } from "./undo-failed";
 import { createSubpage, renameFolder, undoLastOperation } from "./vault";
 
 /// Perché un nome non si può usare: le stesse frasi dell'esplora.
@@ -124,7 +126,7 @@ export interface RenamedPage {
 /// dice perché no.
 export async function renamePage(doc: string, name: string): Promise<string | RenamedPage | null> {
   const typed = name.trim();
-  if (typed === "" || typed === pageName(doc)) return null;
+  if (typed === "" || typed === pageName(doc).trim()) return null;
   const target = pageRenameTarget(doc, typed);
   if (target.to === target.from) return null;
   const fault = nameFault(target.to, "new");
@@ -157,20 +159,22 @@ export async function renamePage(doc: string, name: string): Promise<string | Re
 /// nota. Torna `null` se è andata — l'esito lo dice un avviso con «Annulla» —
 /// altrimenti la frase che dice perché no.
 export async function newSubpage(doc: string, name: string): Promise<string | null> {
+  const visit = vaultVisit();
   const typed = name.trim();
   const fault = nameFault(typed, "new");
-  if (typed === "" || typed.includes("/") || fault !== null) {
-    return t("explorer.bad_name", { name: typed, reason: t(NAME_FAULT[fault ?? "empty"]) });
+  if (fault !== null || typed.includes("/")) {
+    return t("explorer.bad_name", { name: typed, reason: t(fault ? NAME_FAULT[fault] : "name_fault.slash") });
   }
   const pending = await flushPendingSave();
   if (pending.length > 0) return t("document.unsaved_blocks", { doc: pending.join(", ") });
   try {
     const outcome = await createSubpage(doc, typed);
     if (outcome.notify) {
-      notify(outcome.notify, "info", outcome.undo === null ? undefined : {
+      const undo = outcome.undo;
+      notify(outcome.notify, "info", undo === null ? undefined : {
         label: t("app.undo"),
-        run: () => void undoLastOperation().catch((error: unknown) =>
-          notify(t("trash.undo_failed", { reason: errorText(error) }), "guasto")),
+        run: () => void undoLastOperation(visit, undo).catch((error: unknown) =>
+          notify(undoFailed("trash.undo_failed", undo, error), "guasto")),
       });
     }
   } catch (error) {

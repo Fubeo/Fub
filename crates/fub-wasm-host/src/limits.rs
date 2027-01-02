@@ -130,8 +130,8 @@ const MEMORY_CEILING: usize = 64 * 1024 * 1024;
 /// [`crate::LoadError::MemoryBudget`].
 pub(crate) const PROCESS_MEMORY_CEILING: usize = 1024 * 1024 * 1024;
 
-/// Il tetto degli elementi di **una** tabella: lo stesso ordine di memoria
-/// della memoria lineare.
+/// Il tetto degli elementi di **tutte** le tabelle di un'istanza: lo stesso
+/// ordine di memoria della memoria lineare.
 ///
 /// Una tabella non vive nella memoria del plugin ma in quella dell'host, e
 /// `table.grow` la alloca e la riempie tutta prima di rispondere: senza tetto,
@@ -352,6 +352,7 @@ impl MemoryPool {
     }
 
     /// I byte presi adesso, da tutte le istanze.
+    #[cfg(test)]
     pub(crate) fn used(&self) -> usize {
         self.used.load(Ordering::Acquire)
     }
@@ -414,6 +415,12 @@ pub(crate) struct Limiter {
     /// L'ultima crescita concessa: se wasmtime poi non riesce a farla
     /// (`memory_grow_failed`), torna al pool.
     pending: usize,
+    /// Gli elementi di tutte le tabelle di questo store, e l'ultima crescita
+    /// concessa: il gemello di `held` e `pending`.
+    tables: usize,
+    pending_table: usize,
+    /// La chiamata in corso si è già vista negare memoria: conta una volta.
+    refused: bool,
 }
 
 impl Limiter {
@@ -422,6 +429,16 @@ impl Limiter {
             pool,
             held: 0,
             pending: 0,
+            tables: 0,
+            pending_table: 0,
+            refused: false,
+        }
+    }
+
+    fn refuse(&mut self) {
+        if !self.refused {
+            self.refused = true;
+            crate::budgets::note_call_refused_memory();
         }
     }
 }
@@ -446,9 +463,13 @@ impl ResourceLimiter for Limiter {
         let grow = desired.saturating_sub(current);
         let total = self.held.saturating_add(grow);
         if total > MEMORY_CEILING {
+            self.refuse();
             return Ok(false);
         }
-        self.pool.take(grow)?;
+        if let Err(budget) = self.pool.take(grow) {
+            self.refuse();
+            return Err(budget.into());
+        }
         self.held = total;
         self.pending = grow;
         Ok(true)
@@ -463,11 +484,25 @@ impl ResourceLimiter for Limiter {
 
     fn table_growing(
         &mut self,
-        _current: usize,
+        current: usize,
         desired: usize,
         maximum: Option<usize>,
     ) -> wasmtime::Result<bool> {
-        Ok(desired <= TABLE_CEILING && maximum.is_none_or(|max| desired <= max))
+        self.pending_table = 0;
+        let grow = desired.saturating_sub(current);
+        let total = self.tables.saturating_add(grow);
+        if total > TABLE_CEILING || maximum.is_some_and(|max| desired > max) {
+            return Ok(false);
+        }
+        self.tables = total;
+        self.pending_table = grow;
+        Ok(true)
+    }
+
+    fn table_grow_failed(&mut self, _error: wasmtime::Error) -> wasmtime::Result<()> {
+        self.tables -= self.pending_table;
+        self.pending_table = 0;
+        Ok(())
     }
 }
 
@@ -490,7 +525,7 @@ pub(crate) fn arm(store: &mut Store<State>) {
     // vive solo nel default di una libreria è una decisione che cambia il
     // giorno in cui cambia la libreria.
     store.epoch_deadline_trap();
-    renew(store);
+    rewind(store);
 }
 
 /// Rimette il cronometro a [`TIMEOUT_IN_TICKS`].
@@ -507,7 +542,16 @@ pub(crate) fn arm(store: &mut Store<State>) {
 /// per la durata di un `activate`, di un `deactivate`, di un `run_job` e di
 /// niente altro. È lì che il cronometro riparte, ed è per questo che questa
 /// funzione è `pub(crate)` invece di stare dentro [`arm`].
+///
+/// Ogni attraversamento del contratto comincia di qui: è anche il punto in cui
+/// il processo li conta ([`crate::budgets`]).
 pub(crate) fn renew(store: &mut Store<State>) {
+    crate::budgets::note_call();
+    rewind(store);
+}
+
+fn rewind(store: &mut Store<State>) {
+    store.data_mut().limits().refused = false;
     store.set_epoch_deadline(TIMEOUT_IN_TICKS);
     store.data_mut().refill_random();
 }
@@ -563,6 +607,28 @@ mod tests {
             10_001,
             "il rifiuto non ha cambiato la tabella"
         );
+    }
+
+    /// **Le tabelle di un'istanza stanno sotto un tetto solo**, come le
+    /// memorie: due metà fanno un intero, e una crescita che wasmtime poi non
+    /// riesce a fare torna indietro.
+    #[test]
+    fn the_tables_of_an_instance_share_the_ceiling() {
+        static POOL: MemoryPool = MemoryPool::new(MEMORY_CEILING);
+        let half = TABLE_CEILING / 2;
+        let mut limiter = Limiter::new(&POOL);
+        assert!(limiter.table_growing(0, half, None).unwrap());
+        assert!(!limiter.table_growing(0, half + 1, None).unwrap());
+        assert!(!limiter.table_growing(0, 11, Some(10)).unwrap());
+        assert!(limiter.table_growing(0, half, None).unwrap());
+        assert!(!limiter.table_growing(half, half + 1, None).unwrap());
+
+        let mut limiter = Limiter::new(&POOL);
+        assert!(limiter.table_growing(0, TABLE_CEILING, None).unwrap());
+        limiter
+            .table_grow_failed(wasmtime::Error::msg("niente posto"))
+            .unwrap();
+        assert!(limiter.table_growing(0, TABLE_CEILING, None).unwrap());
     }
 
     /// Un modulo con **due** memorie lineari, senza massimo, e una funzione

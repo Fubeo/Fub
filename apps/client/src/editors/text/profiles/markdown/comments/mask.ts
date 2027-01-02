@@ -21,7 +21,7 @@ import { liveReveal } from "../../../live-reveal";
 import { revealOf } from "../livepreview-model";
 import { revealRanges } from "../reveal-hold";
 import { copiedMarkdown } from "./copy";
-import { MARK_LEN, mayCutComments, mayHaveComments, threadCuts, threadTail, type CommentThread } from "./syntax";
+import { MARK_LEN, mayCutComments, mayHaveComments, threadCuts, threadTail, type CommentThread, type Range } from "./syntax";
 import { threadsIn } from "./threads";
 
 /// Come si disegna un commento con la rivelazione `reveal`. Con `mai`
@@ -52,6 +52,32 @@ export function commentDecorations(thread: CommentThread, reveal: Reveal, doc: T
     for (const message of thread.messages) out.push({ from: message.from, to: message.to, kind: "highlight", data: "comment" });
   } else {
     out.push({ ...threadTail(thread), kind: "hide" });
+  }
+  return out;
+}
+
+/// Come si disegna un commento `%%…%%`: nascosto intero, segni e contenuto;
+/// toccato (con `mai` e `riga`, da una delle sue righe) è a voce bassa. Un segno
+/// per riga, e il `>` di una citazione resta suo.
+export function hiddenDecorations(range: Range, reveal: Reveal, doc: Text, quotes: readonly Range[]): LiveDeco[] {
+  const first = doc.lineAt(range.from).number;
+  const last = doc.lineAt(range.to).number;
+  let shown = reveal.near(range.from, range.to);
+  if (reveal.policy !== "elemento") {
+    shown = false;
+    for (let n = first; n <= last && !shown; n++) shown = reveal.row(n);
+  }
+  const out: LiveDeco[] = [];
+  for (let n = first; n <= last; n++) {
+    const line = doc.line(n);
+    let from = Math.max(line.from, range.from);
+    const to = Math.min(line.to, range.to);
+    for (const quote of quotes) {
+      if (quote.from < from || quote.to > to) continue;
+      from = quote.to;
+      if (doc.sliceString(from, from + 1) === " ") from += 1;
+    }
+    if (from < to) out.push(shown ? { from, to, kind: "highlight", data: "comment" } : { from, to, kind: "hide" });
   }
   return out;
 }

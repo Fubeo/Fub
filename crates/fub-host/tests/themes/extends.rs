@@ -28,7 +28,7 @@ pub(super) fn write_extending_theme(
 pub(super) fn malformed_because(error: fub_host::theme::ThemeError, why: &str) {
     match error {
         fub_host::theme::ThemeError::Malformed(message) => assert!(
-            message.contains(why),
+            message.to_string().contains(why),
             "the refusal says why (`{why}`): {message}"
         ),
         other => panic!("not a malformed manifest: {other}"),
@@ -189,7 +189,7 @@ fn extends_accepts_only_the_series_id() {
         );
         let error =
             fub_host::theme::install_theme(&config, &root).expect_err(&format!("{case}: refused"));
-        malformed_because(error, "`extends` must be `fub.serie`");
+        malformed_because(error, "“extends” can only be “fub.serie”");
         assert!(
             !fub_host::config::themes_dir(&config)
                 .join("test.base")
@@ -218,7 +218,7 @@ fn extends_needs_theme_2() {
         &["sheet-light.css", "sheet-dark.css", "skin.css"],
     );
     let error = fub_host::theme::install_theme(&config, &root).expect_err("theme-1 cannot inherit");
-    malformed_because(error, "`extends` needs `theme-2`");
+    malformed_because(error, "“extends” needs the “theme-2” engine");
 }
 
 /// Il catalogo firmato passa dalla stessa porta: una voce che eredita si
@@ -383,7 +383,7 @@ fn a_theme_with_undeclarable_settings_is_rejected() {
             setting(
                 r#"{"name": "bordi", "label": "Bordi", "kind": {"kind": "toggle", "default": true}}"#,
             ),
-            "settings need `theme-2`",
+            "“settings” needs the “theme-2” engine",
         ),
         (
             "theme-2",
@@ -432,7 +432,7 @@ fn a_theme_with_undeclarable_settings_is_rejected() {
             setting(
                 r#"{"name": "raggio", "label": "Raggio", "kind": {"kind": "number", "default": 4, "min": 0, "max": null}}"#,
             ),
-            "needs both `min` and `max`",
+            "needs both “min” and “max”",
         ),
         (
             "theme-2",
@@ -467,7 +467,7 @@ fn a_theme_with_undeclarable_settings_is_rejected() {
                 r#"{"name": "trama", "label": "Trama", "kind": {"kind": "choice", "default": "fine",
                     "options": [{"value": "fine", "label": {"key": "trama.fine"}}]}}"#,
             ),
-            "without a plain label",
+            "has no label written as plain text",
         ),
         (
             "theme-2",
@@ -484,7 +484,7 @@ fn a_theme_with_undeclarable_settings_is_rejected() {
             setting(
                 r#"{"name": "bordi", "label": "Bordi", "kind": {"kind": "toggle", "default": true}}"#,
             ),
-            "contains `:`",
+            "contains “:”",
         ),
     ];
     for (engine, id, extra, expected) in cases {
@@ -493,8 +493,13 @@ fn a_theme_with_undeclarable_settings_is_rejected() {
         write_theme(&root, id, engine, &extra);
         let error = fub_host::theme::install_theme(&config, &root)
             .expect_err(&format!("`{id}` must not install"));
+        // Su Windows un id con i due punti è rifiutato già come nome di cartella.
+        let refused_before = cfg!(windows)
+            && id.contains(':')
+            && matches!(&error, fub_host::theme::ThemeError::InvalidId(refused) if refused == id);
         assert!(
-            matches!(&error, fub_host::theme::ThemeError::Malformed(message) if message.contains(expected)),
+            refused_before
+                || matches!(&error, fub_host::theme::ThemeError::Malformed(message) if message.to_string().contains(expected)),
             "`{id}` is refused for its settings ({expected}): {error}"
         );
         assert!(
@@ -515,7 +520,7 @@ fn a_theme_with_a_mismatched_namespace_is_rejected() {
 
     let error = fub_host::theme::install_theme(&config, &root).expect_err("namespace refused");
     assert!(
-        matches!(error, fub_host::theme::ThemeError::Malformed(message) if message.contains("asset namespace"))
+        matches!(error, fub_host::theme::ThemeError::Malformed(message) if message.to_string().contains("“asset_namespace” must be"))
     );
 }
 
@@ -679,6 +684,60 @@ fn uninstall_rejects_a_symlinked_themes_root_without_touching_target() {
     );
 }
 
+/// Aggiornare e revocare un tema passano dagli stessi controlli
+/// dell'installazione e della disinstallazione.
+#[cfg(unix)]
+#[test]
+fn updating_and_revoking_check_the_themes_root_like_installing() {
+    let (_config_dir, config) = folders();
+    let (_outside_dir, outside) = folders();
+    let external = outside.join("test.external");
+    write_theme(&external, "test.external", "theme-1", "");
+    std::os::unix::fs::symlink(&outside, fub_host::config::themes_dir(&config)).unwrap();
+    let entries = || std::fs::read_dir(&external).unwrap().count();
+    let before = entries();
+
+    let (_source_dir, source) = folders();
+    write_theme(&source, "test.external", "theme-1", "");
+    let manifest = source.join("manifest.json");
+    let newer = std::fs::read_to_string(&manifest)
+        .unwrap()
+        .replace("1.0.0", "2.0.0");
+    std::fs::write(&manifest, newer).unwrap();
+    let digest = fub_host::theme::theme_tree_digest(&source).unwrap();
+    let provenance = serde_json::json!({ "generation": "1" });
+
+    let refused = [
+        fub_host::theme::update_theme(
+            &config,
+            &source,
+            "test.external",
+            "2.0.0",
+            &digest,
+            provenance.clone(),
+        )
+        .map(|_| ()),
+        fub_host::theme::set_theme_revoked(&config, "test.external", true),
+        fub_host::theme::set_theme_revoked_with_provenance(&config, "test.external", provenance),
+    ];
+    for outcome in refused {
+        assert!(
+            matches!(outcome, Err(fub_host::theme::ThemeError::Traversal { .. })),
+            "{outcome:?}"
+        );
+    }
+    assert_eq!(entries(), before);
+}
+
+/// Un nome che non è l'id di un tema non è un tema in uso.
+#[test]
+fn a_name_that_is_not_a_theme_id_counts_as_revoked() {
+    let (_config_dir, config) = folders();
+    std::fs::create_dir_all(fub_host::config::themes_dir(&config)).unwrap();
+    write_theme(&config.join("fuori"), "test.fuori", "theme-1", "");
+    assert!(fub_host::theme::theme_revoked(&config, "../fuori"));
+}
+
 #[cfg(unix)]
 #[test]
 fn uninstall_rejects_a_replaced_theme_root_without_touching_target() {
@@ -782,7 +841,7 @@ fn a_fifo_asset_is_rejected_without_reading_or_blocking() {
         "special files must be rejected without blocking"
     );
     assert!(
-        matches!(error, fub_host::theme::ThemeError::Malformed(message) if message.contains("regular file"))
+        matches!(error, fub_host::theme::ThemeError::Malformed(message) if message.to_string().contains("regular file"))
     );
 }
 

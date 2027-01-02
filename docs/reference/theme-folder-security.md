@@ -44,6 +44,16 @@ compromessa con la modalità accesa può al più aprire la finestra di scelta:
 senza il gesto della persona non legge né installa niente, e dopo un «no» non
 sostituisce niente.
 
+La cartella non passa nemmeno con un nome che nessuno leggerebbe
+(`crates/fub-host/src/theme/author.rs`): un CSS nella radice che non è
+`sheet-light.css`, `sheet-dark.css` o `skin.css`, o un campo facoltativo del
+manifest sbagliato di una lettera (`extend` per `extends`). È un rifiuto
+`malformed` che dice il nome sbagliato e quello giusto, perché il tema si
+installerebbe senza fare ciò che l'autore vuole. Un campo che non somiglia a
+nessuno, un CSS in una sottocartella o nascosto restano accettati. La regola
+vale per la cartella installata e per quella collegata, non per i temi già
+installati né per il catalogo.
+
 Prima di scrivere, la shell passa i fasci letti dal cancello del catalogo: un
 tema che la shell rifiuterebbe non arriva in `themes/`. Non è questo il
 presidio: l'host rifà le sue porte sulla sorgente e sulla staging
@@ -116,8 +126,17 @@ toglie il vecchio prima: la copia nuova si verifica accanto, il vecchio si
 sposta da parte (una voce `.tmp-old-` che la scansione salta), il nuovo prende
 il suo nome, e solo allora il vecchio si cancella. Se il vecchio non si lascia
 cancellare lo dice il log (`fub.host`), cambia nome in `.tmp-drop-` e lo
-spazza l'installazione successiva. Se il nuovo non entra il vecchio torna, e
+spazza l'installazione successiva, insieme alle copie a metà (`.tmp-<pid>-…`)
+che un arresto ha lasciato da più di un giorno. Se il nuovo non entra il vecchio torna, e
 l'esito è `failed` col perché del disco (`full`, `denied`, `other`);
 `replace_failed` resta per il caso in cui il vecchio non riesce a tornare, e
 il suo campo `kept` dice sotto quale nome `.tmp-old-` è rimasto nella
-cartella dei temi: è l'unica copia del vecchio, e niente la cancella da sola.
+cartella dei temi: è l'unica copia del vecchio.
+
+Una voce `.tmp-old-` torna al suo posto da sola all'avvio di Fub, prima che
+qualcuno elenchi i temi: vale per `replace_failed` e per un Fub fermato (un
+crash, la corrente) fra i due spostamenti. Torna solo se sotto l'id non c'è
+niente; se le copie dello stesso tema sono più d'una torna la più recente, e
+le altre restano. Una copia di cui non si legge l'id nel manifest resta dov'è.
+Disinstallare un tema toglie anche le sue copie rimaste da parte, che
+altrimenti lo farebbero tornare.

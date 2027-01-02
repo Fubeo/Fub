@@ -7,7 +7,7 @@
 import type { DialogBuilder, DialogContext, Params } from "./host";
 import { formDialog } from "./form";
 import { readNumber, required, type FieldSpec, type Values } from "./fields";
-import { cellName, columnIndex, columnLetters, parseArea, type Area } from "./refs";
+import { cellName, columnIndex, columnLetters, listable, parseArea, type Area } from "./refs";
 import { t } from "./strings";
 
 /// Le colonne scritte a lettere («A, C»): l'elenco, o la ragione per cui non
@@ -28,11 +28,11 @@ function selectedArea(context: DialogContext): Area | null {
 }
 
 /// Il testo della prima riga di un'area, colonna per colonna: i nomi delle
-/// intestazioni. Non più di 64 colonne, perché ognuna è una lettura.
-async function headerNames(context: DialogContext, area: Area): Promise<readonly string[]> {
-  const columns = Math.min(64, area.lastColumn - area.column + 1);
+/// intestazioni. Vuoto per un'area troppo larga da elencare (`listable`).
+export async function headerNames(context: DialogContext, area: Area): Promise<readonly string[]> {
+  if (!listable(area)) return [];
   return Promise.all(
-    Array.from({ length: columns }, async (_, offset) => {
+    Array.from({ length: area.lastColumn - area.column + 1 }, async (_, offset) => {
       const info = await context.read("cell.get", { cell: cellName(area.row, area.column + offset) });
       const text = info && typeof info === "object" ? (info as { text?: unknown }).text : undefined;
       return typeof text === "string" ? text : "";
@@ -40,7 +40,7 @@ async function headerNames(context: DialogContext, area: Area): Promise<readonly
   );
 }
 
-function columnLabel(column: number, name: string): string {
+export function columnLabel(column: number, name: string): string {
   const letters = columnLetters(column);
   return name ? t("grid.dialog.column.named", { column: letters, name }) : t("grid.dialog.column", { column: letters });
 }
@@ -110,6 +110,10 @@ const DELIMITERS: readonly (readonly ["tab" | "semicolon" | "comma" | "space", s
   ["space", " "],
 ];
 
+/// «Nessuno» fra i qualificatori. Il motore, a un testo vuoto, torna alle
+/// virgolette: gli si dà un carattere che in una cella non può esserci.
+const NO_QUALIFIER = "\u0000";
+
 const textToColumns: DialogBuilder = (context) =>
   formDialog(context, {
     title: t("grid.dialog.text_columns.title"),
@@ -141,7 +145,7 @@ const textToColumns: DialogBuilder = (context) =>
         options: [
           { value: '"', label: '"' },
           { value: "'", label: "'" },
-          { value: "", label: t("grid.dialog.text_columns.qualifier.none") },
+          { value: NO_QUALIFIER, label: t("grid.dialog.text_columns.qualifier.none") },
         ],
       },
       { kind: "text", key: "destination", label: t("grid.dialog.text_columns.destination") },
@@ -153,7 +157,9 @@ const textToColumns: DialogBuilder = (context) =>
         textQualifier: values.textQualifier,
       };
       const other = String(values.other ?? "");
-      if (other) params.other = other.slice(0, 1);
+      // Il motore ne guarda uno solo: gli altri sparirebbero senza dirlo.
+      if ([...other].length > 1) return t("grid.dialog.text_columns.other_one");
+      if (other) params.other = other;
       const destination = String(values.destination ?? "").trim();
       if (destination) params.destination = destination;
       return params;
@@ -288,19 +294,22 @@ const subtotal: DialogBuilder = async (context) => {
   const area = selectedArea(context);
   const many = area !== null && area.lastColumn > area.column;
   const names = many ? await headerNames(context, area) : [];
-  const options = names.map((name, offset) => ({
-    value: columnLetters(area!.column + offset),
-    label: columnLabel(area!.column + offset, name),
-  }));
+  // Senza intestazioni la prima riga è un dato, e non dà nomi alle colonne.
+  const options = (header: boolean) =>
+    names.map((name, offset) => ({
+      value: columnLetters(area!.column + offset),
+      label: columnLabel(area!.column + offset, header ? name : ""),
+    }));
   const first = area ? columnLetters(area.column) : "A";
   const last = area ? columnLetters(area.lastColumn) : "A";
   return formDialog(context, {
     title: t("grid.dialog.subtotal.title"),
     values: { groupBy: first, function: "sum", columnsText: last, header: true },
     command: "data.subtotal",
-    fields: () => [
-      options.length
-        ? { kind: "select", key: "groupBy", label: t("grid.dialog.subtotal.group_by"), options }
+    change: (key) => key === "header",
+    fields: (values) => [
+      names.length
+        ? { kind: "select", key: "groupBy", label: t("grid.dialog.subtotal.group_by"), options: options(values.header === true) }
         : { kind: "text", key: "groupBy", label: t("grid.dialog.subtotal.group_by") },
       {
         kind: "select",

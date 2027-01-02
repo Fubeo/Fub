@@ -1,5 +1,6 @@
 use super::char_props::{NumChange, PropChange};
-use super::color::Rgb;
+use super::color::{Rgb, ThemeColor};
+use super::table_props::Cnf;
 use super::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
@@ -406,6 +407,31 @@ impl Borders {
     }
 }
 
+/// The theme colours the lines of a [`Borders`] come from, side by side with them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct BordersTheme {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub top: Option<ThemeColor>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub left: Option<ThemeColor>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bottom: Option<ThemeColor>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub right: Option<ThemeColor>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub between: Option<ThemeColor>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub inside_v: Option<ThemeColor>,
+}
+
+impl BordersTheme {
+    /// `None` when no side has one.
+    pub fn boxed(self) -> Option<Box<BordersTheme>> {
+        (self != BordersTheme::default()).then(|| Box::new(self))
+    }
+}
+
 /// A reference to a numbering definition and level.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct NumRef {
@@ -545,7 +571,7 @@ pub struct ParaProps {
     /// A text frame (`w:framePr` other than a drop cap): the paragraph is placed apart from the
     /// text, which may wrap around it — a footer's page number in a frame, for instance.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub frame: Option<TextFrame>,
+    pub frame: Option<Box<TextFrame>>,
     /// Asian typography (`w:kinsoku`): East Asian line-breaking rules — no line starts with
     /// closing punctuation such as 、。」 or ends with opening punctuation such as 「（.
     /// Unset = on.
@@ -585,6 +611,16 @@ pub struct ParaProps {
     /// item. Set only directly, never by a style.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub list_item: Option<u8>,
+    /// The theme colour `shading` comes from.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shading_theme: Option<ThemeColor>,
+    /// The table style's parts it is marked with in a cell (`w:cnfStyle`). Set only directly,
+    /// never by a style.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cnf: Option<Cnf>,
+    /// The theme colours `borders` come from.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub borders_theme: Option<Box<BordersTheme>>,
 }
 
 impl ParaProps {
@@ -596,7 +632,11 @@ impl ParaProps {
 
     fn overlay_layout(&mut self, patch: &ParaProps) {
         overlay_fields!(self, patch; style, align, kashida, indent_left, indent_right, indent_first, indent_left_chars, indent_right_chars, indent_first_chars,
-            space_before, space_after, space_before_auto, space_after_auto, line_spacing, contextual_spacing, mirror_indents, adjust_right_indent, tabs, shading, borders);
+            space_before, space_after, space_before_auto, space_after_auto, line_spacing, contextual_spacing, mirror_indents, adjust_right_indent, tabs);
+        overlay_themed!(self, patch; shading shading_theme);
+        if patch.borders.is_some() {
+            (self.borders, self.borders_theme) = (patch.borders, patch.borders_theme.clone());
+        }
     }
 
     fn overlay_pagination(&mut self, patch: &ParaProps) {
@@ -624,8 +664,8 @@ impl ParaProps {
             }
         }
     }
-    /// Just the formatting: without the tracked changes.
+    /// Just the formatting: without the tracked changes and the marks its place in a table gives.
     pub fn formatting(&self) -> ParaProps {
-        ParaProps { num_change: None, fmt_change: None, ..self.clone() }
+        ParaProps { num_change: None, fmt_change: None, cnf: None, ..self.clone() }
     }
 }

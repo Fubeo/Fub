@@ -54,6 +54,8 @@ const textOf = (params: unknown): string => {
   const text = (params as { readonly text?: unknown } | null | undefined)?.text;
   return typeof text === "string" ? text : "";
 };
+/** La selezione senza il nome del suo posto, che vale solo per il motore che l'ha dato. */
+export const unplaced = ({ place: _, ...ends }: DocSelection): DocSelection => ends;
 const samePos = (a: DocPos, b: DocPos): boolean =>
   a.off === b.off && JSON.stringify([a.story, a.path]) === JSON.stringify([b.story, b.path]);
 /** Gli stessi estremi. */

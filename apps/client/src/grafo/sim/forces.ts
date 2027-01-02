@@ -151,7 +151,8 @@ export function forces(w: World, P: PhysicsConfig, dt: number): void {
       fy[i] = fy[i]! + ay;
     }
   }
-  if (rep > 0 && fresh && every > 1) {
+  // Anche a passo pieno: il passo può allungarsi al tick dopo, che riusa questa.
+  if (fresh) {
     w.rx.set(fx);
     w.ry.set(fy);
   }

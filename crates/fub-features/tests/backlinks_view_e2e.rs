@@ -222,6 +222,85 @@ fn convert_actions(tree: &UiNode) -> Vec<serde_json::Value> {
     out
 }
 
+/// Una nota oltre un limite (troppo lunga, troppi alias) si salta da sola: le
+/// menzioni delle altre restano, nei due versi.
+#[cfg(feature = "search")]
+#[test]
+fn a_note_over_a_limit_does_not_switch_off_the_mentions_of_the_others() {
+    use fub_features::{SearchIndex, SEARCH_ID};
+
+    let many = |prefix: &str| {
+        let names: Vec<_> = (0..40).map(|n| format!("{prefix}{n:02}")).collect();
+        format!("---\naliases: [{}]\n---\n", names.join(", "))
+    };
+    let vault = Vault::new();
+    // La nota aperta ha più nomi di quanti se ne cercano: il suo c'è sempre.
+    vault.put(
+        "Zeta.md",
+        &format!("{}Qui si parla di Milano.\n", many("Alias")),
+    );
+    vault.put(
+        "Lunga.md",
+        &format!("Zeta all'inizio.\n\n{}", "parola altra\n\n".repeat(20_000)),
+    );
+    vault.put("Corta.md", "Una riga su Zeta.\n");
+    vault.put("Troppi.md", &many("Soprannome"));
+    vault.put("Milano.md", "# Città\n");
+    let mut ws = vault.open();
+    ws.register_core_feature(SEARCH_ID, SEARCH_ID)
+        .expect("dichiarato");
+    let data = ws.plugin_data_dir(SEARCH_ID).expect("spazio dati");
+    ws.register_index_provider(
+        SEARCH_ID,
+        Box::new(SearchIndex::open(&data).expect("indice")),
+    )
+    .expect("registrato");
+    ws.reindex().expect("reindex");
+    ws.set_active_document(Some(DocId::new("Zeta.md")));
+
+    let tree = ws
+        .render_view(&ViewInstance::only(BACKLINKS_VIEW))
+        .expect("render con attivo");
+    let mut offered: Vec<_> = convert_actions(&tree)
+        .iter()
+        .map(|a| format!("{} -> {}", a["doc"], a["target"]).replace('"', ""))
+        .collect();
+    offered.sort();
+    assert_eq!(
+        offered,
+        ["Corta.md -> Zeta.md", "Zeta.md -> Milano.md"],
+        "{}",
+        serde_json::to_string(&tree).unwrap()
+    );
+}
+
+/// Due note con lo stesso alias offrono la stessa parola: due righe, e due
+/// chiavi, o la lista ne ridisegna una al posto dell'altra.
+#[test]
+fn two_notes_with_the_same_alias_are_two_rows_with_two_keys() {
+    let vault = Vault::new();
+    vault.put("Diario.md", "oggi il Capo è passato\n");
+    vault.put("Mario.md", "---\naliases: [Capo]\n---\n");
+    vault.put("Luigi.md", "---\naliases: [Capo]\n---\n");
+    let ws = vault.open();
+    ws.set_active_document(Some(DocId::new("Diario.md")));
+    let tree = ws
+        .render_view(&ViewInstance::only(BACKLINKS_VIEW))
+        .expect("render con attivo");
+    fn keys(node: &UiNode, out: &mut Vec<String>) {
+        if let UiKind::List { items } = &node.kind {
+            out.extend(items.iter().filter_map(|item| item.key.clone()));
+        }
+        for child in node.children() {
+            keys(child, out);
+        }
+    }
+    let mut found = Vec::new();
+    keys(&tree, &mut found);
+    assert_eq!(found.len(), 2, "{found:?}");
+    assert_ne!(found[0], found[1]);
+}
+
 /// IMP-102, IMP-104, IMP-105 attraverso il kernel vero: il pannello offre
 /// solo la menzione in prosa (non quella già dentro un link, non quella nel
 /// codice); «Collega» la converte sul disco; la stessa azione ripetuta non

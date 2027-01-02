@@ -65,7 +65,7 @@ fn page_ink_keeps_item_order_duplicates_story_paths_and_unmatched_storage() {
     ];
     items.extend([0, 1, 2, 3, 4, 11, 14, usize::MAX].map(|off| placed(StoryRef::Body, Path::top(0), off, 0.0)));
     items.push(placed(StoryRef::Part(999), Path::top(0), 0, 0.0));
-    let l = DocLayout { pages: vec![Page { items, ..Default::default() }], ..Default::default() };
+    let l = DocLayout { pages: vec![Page { items, ..Default::default() }.into()], ..Default::default() };
     let mut s = Session::new(d);
     let original = s.doc.clone();
     let got = ink_on(&s, &l, 0);
@@ -90,7 +90,7 @@ fn page_ink_lookup_work_does_not_multiply_with_paragraph_objects() {
         p.objects = (0..n).map(|i| stroke(i as u32)).collect();
         d.body = vec![para_block(p)];
         let items = (0..n).map(|i| placed(StoryRef::Body, Path::top(0), i * OBJ.len_utf8(), 50.0)).collect();
-        (Session::new(d), DocLayout { pages: vec![Page { items, ..Default::default() }], ..Default::default() })
+        (Session::new(d), DocLayout { pages: vec![Page { items, ..Default::default() }.into()], ..Default::default() })
     }
     let (small, a) = fixture(250);
     let (big, b) = fixture(2000);

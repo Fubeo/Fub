@@ -76,6 +76,17 @@ describe("le regole", () => {
     expect(text(view)).toBe("«a» («b») **«c»**");
   });
 
+  it.each([
+    ["dell'\"opera\"", "dell’«opera»"],
+    ["\"un po'\" e basta", "«un po’» e basta"],
+    ["\"parla dell'\"opera\" nuova\"", "«parla dell’“opera” nuova»"],
+    ["c'è l'**\"Espresso\"**", "c’è l’**«Espresso»**"],
+  ])("dopo un apostrofo aprono, o chiudono la citazione aperta: %s", (typed, wanted) => {
+    const view = mount("|");
+    type(view, typed);
+    expect(text(view)).toBe(wanted);
+  });
+
   it("dentro una citazione aperta diventano “ ”, e la chiusura torna a »", () => {
     const view = mount("|");
     type(view, "\"disse \"sì\" e poi\"");
@@ -158,6 +169,7 @@ describe("dove non vale", () => {
     ["in un tag HTML", "<span title=|", "\"a\""],
     ["in un commento HTML", "<!-- |", "\"a\" -- b"],
     ["in un commento %%", "%% |", "\"a\""],
+    ["in un commento %% a capo", "testo %% uno\ndue | tre\nquattro %% fine", "\"a\" b..."],
     ["in una riga di soli trattini", "|", "---"],
     ["nella riga di una tabella", "| a |\n|", "--|--|"],
   ];

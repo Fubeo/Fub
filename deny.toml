@@ -29,6 +29,7 @@ all-features = true
 db-urls = ["https://github.com/rustsec/advisory-db"]
 yanked = "deny"
 unmaintained = "workspace"
+# Un'eccezione vale per un avviso solo, dice perché e quando si toglie.
 ignore = []
 
 [licenses]

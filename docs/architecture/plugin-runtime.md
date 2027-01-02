@@ -168,6 +168,11 @@ aperti. La rimozione richiede prima la disabilitazione, ritira
 soltanto i claim posseduti, quindi elimina record e blob senza cancellare
 `.fub/plugins/<id>/`.
 
+Un componente spento resta conosciuto dal registry, smontato. Riaccenderlo
+consegna un bundle caricato di nuovo, che prende il posto di quello ricordato
+(`BundleRegistry::remember_claimed`): il componente riparte da un'istanza nuova
+e non dalla memoria di prima. Un bundle montato non viene mai sostituito.
+
 Schema, atomicità e rimozione sono descritti nel
 [layout su disco](../reference/on-disk-layout.md#componenti-wasm-installati).
 
@@ -195,3 +200,15 @@ Schema, atomicità e rimozione sono descritti nel
   `connector.tokens`, `uri.pending`, `uri.apply`) sono
   riservati nel registro al mount: un plugin che li invoca con `run_command` riceve `Unserved`, e
   nessun provider può registrarne un omonimo.
+
+## Le sveglie dei componenti
+
+Una sveglia dichiarata nel manifest la fa suonare il pool, quando non ha job da
+eseguire. Per gli orari di calendario il vault conserva, componente per
+componente, l'ultima occorrenza considerata (`timers.json` fra i dati del
+componente). Un'occorrenza mancata a Fub chiuso, se rientra nella finestra di
+recupero dichiarata, suona appena il componente è montato, e il suo punto
+d'arrivo si scrive solo in quel momento. Se quel file non si legge o non si
+scrive (disco pieno, vault in sola lettura), il pool continua: la sveglia resta
+giusta finché il vault è aperto, il registro ne avverte una volta e la
+scrittura si ritenta al giro dopo.

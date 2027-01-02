@@ -8,11 +8,10 @@
 > entra nel file.
 
 Un testo di un [disegno](drawing.md) ha righe e **pezzi** di una riga, cioè
-parole con un aspetto loro. L'editor non scrive più testi e non li cambia
-sul posto: lo strumento Testo, il campo, il gruppo «Carattere» della barra e
-il correttore se ne sono andati col livello Standard (decisione 0231). I
-testi che un file ha già restano, si vedono, si spostano, si salvano
-uguali, e il pannello delle proprietà ne cambia ancora l'aspetto. Un disegno
+parole con un aspetto loro. Nel Semplice, e nel Completo senza il motore,
+l'editor non scrive testi e non li cambia sul posto (decisione 0231): quelli
+che un file ha già si vedono, si spostano, si salvano uguali, e il pannello
+delle proprietà ne cambia l'aspetto. Un disegno
 può portare anche testi che vanno a capo da sé in un riquadro, [in
 area](#il-testo-in-area), o che scorrono lungo una linea, [su
 tracciato](#il-testo-su-tracciato). Come il file li scrive è in [formato
@@ -140,8 +139,9 @@ Col Completo il testo si fa e si cambia anche così:
   trasforma le lettere in tracciati pieni, che non si scrivono più (serve il
   carattere sul computer).
 - **Modifica › Trova e sostituisci…** cerca in tutti i testi del disegno
-  (maiuscole uguali, parole intere a scelta); **Trova successivo** sceglie il
-  testo che segue quello scelto. Una parola a cavallo di due stili non si
+  (maiuscole uguali, parole intere a scelta); **Trova successivo…** chiede le
+  parole e sceglie il primo testo che le contiene dopo quello scelto, anche in
+  sola lettura; se non ce n'è un altro la finestra lo dice. Una parola a cavallo di due stili non si
   trova.
 
 Un testo in area cambiato dal Completo è riscritto intero, con gli a capo
@@ -156,7 +156,7 @@ nel motore (`crates/fub-disegno/src/famiglie/testo.rs`).
 ## Il testo in area
 
 Un testo **da punto** va a capo soltanto dove lo dicono le sue righe. Un
-testo **in area**, scritto da una versione precedente o da un altro
+testo **in area**, scritto col Disegno completo o da un altro
 programma, va a capo da sé, nella larghezza di un riquadro, come una colonna
 di giornale.
 

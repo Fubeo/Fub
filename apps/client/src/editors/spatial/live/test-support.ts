@@ -62,6 +62,7 @@ export function fakeStage(options: { width?: number; height?: number; layers?: R
     overlay,
     shown: true,
     visible: () => fake.shown,
+    editable: () => true,
   };
   return fake;
 }

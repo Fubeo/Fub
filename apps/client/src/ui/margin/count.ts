@@ -5,8 +5,8 @@
 // Si legge da ciò che la vista ha disegnato, senza un contratto nuovo, e solo
 // dove quel disegno dice il numero giusto: un elenco tagliato («Mostra altre»,
 // i Compiti oltre il loro tetto) tace, perché un numero più basso del vero
-// sarebbe peggio di nessun numero. Cronologia, grafo locale, PDF e media hanno
-// una vista scritta qui e la nota la mettono loro.
+// sarebbe peggio di nessun numero. Grafo locale, PDF e media hanno una vista
+// scritta qui e la nota la mettono loro.
 import { t, type Key } from "../../i18n/strings";
 import type { Lifetime } from "../lifetime";
 
@@ -29,6 +29,9 @@ const COUNTS: Readonly<Record<string, (body: HTMLElement) => number | string | n
     const outgoing = part(body, "outgoing");
     return incoming === null || outgoing === null ? null : incoming + outgoing;
   },
+  // L'albero dice le versioni, anche quelle nella riga piegata. Una nota senza
+  // versioni disegna un vuoto al suo posto, e il numero di prima se ne va.
+  history: (body) => body.querySelector<HTMLElement>(".history-tree")?.dataset.count ?? null,
   // Una proprietà è una riga con la sua chiave; i bottoni in testa non ne hanno.
   properties: (body) => body.querySelectorAll(":scope > .ui-stack > .ui-stack[data-dir=row][data-key]").length,
   // Solo compiti aperti. Una riga di testo sotto i gruppi dice che la lista è

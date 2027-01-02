@@ -9,6 +9,7 @@
 
 import type { CardEditorHub } from "../editors/core/cards/editor-port";
 import { documentSessions, type CloseResult, type DocumentSessionCollection } from "./document-session";
+import { panesWithDoc } from "./layout";
 
 /// Ciò che la porta pigra usa della finestra mentre il modulo arriva.
 export interface LazyCardEditorDeps {
@@ -118,14 +119,15 @@ export function cardWrites(path: string): boolean {
 }
 
 /// Lascia la sessione di `path` per chi non la guarda più (un riquadro chiuso,
-/// un layout nuovo, una finestra del documento che se ne va): se una scheda
-/// ci scrive, la sessione resta (`active`) e la lascerà la scheda uscendo.
+/// un layout nuovo, una finestra del documento che se ne va): se un riquadro la
+/// mostra o una scheda ci scrive, la sessione resta (`active`) e la lasceranno
+/// loro uscendo.
 /// È l'unica strada per lasciare una sessione fuori da `document-controller.ts`
 /// (T96).
 export async function releaseSession(
   path: string,
   sessions: Pick<DocumentSessionCollection, "release"> = documentSessions,
 ): Promise<CloseResult> {
-  if (cardWrites(path)) return { kind: "active" };
+  if (cardWrites(path) || panesWithDoc(path).length > 0) return { kind: "active" };
   return sessions.release(path);
 }

@@ -20,6 +20,37 @@ impl MemoryHost {
         self
     }
 
+    /// Subito dopo la prossima lettura di `id` (il testo o il modello), un altro
+    /// scrittore gli dà il testo `source`.
+    ///
+    /// È la finestra fra una lettura e la domanda dopo: chi chiede la revisione
+    /// per ultima la chiede al testo nuovo, e la sua scrittura, calcolata su
+    /// quello vecchio, passa la guardia. Chi la chiede per prima riceve un
+    /// conflitto.
+    pub fn rewritten_by_others_once_read(&self, id: &str, source: &str) -> &Self {
+        self.rewritten_once_read
+            .lock()
+            .unwrap()
+            .insert(id.to_string(), source.to_string());
+        self
+    }
+
+    /// I comandi chiesti finora con `run_command`, coi loro argomenti.
+    pub fn commands_asked(&self) -> Vec<(String, serde_json::Value)> {
+        self.commands_asked.lock().unwrap().clone()
+    }
+
+    /// La scrittura annunciata per `id`, se ce n'è una in attesa.
+    pub(super) fn others_rewrite(&self, id: &DocId) {
+        let waiting = self.rewritten_once_read.lock().unwrap().remove(id.as_str());
+        if let Some(source) = waiting {
+            self.docs
+                .lock()
+                .unwrap()
+                .insert(id.to_string(), source.into_bytes());
+        }
+    }
+
     /// Il locale che questo doppio serve: chi prova una feature che formatta o
     /// che ordina lo dichiara, invece di scoprire il default.
     pub fn with_locale(self, locale: Locale) -> Self {
@@ -112,6 +143,18 @@ impl MemoryHost {
             .unwrap()
             .push_back(Err(PluginError::Cancelled("job annullato".into())));
         self
+    }
+
+    /// Il job è stato fermato mentre leggeva `doc`: la lettura risponde
+    /// `Cancelled`, come quella dell'host vero dopo un annullamento.
+    pub fn cancelled_on_reading(&self, doc: &str) {
+        *self.cancelled_on.lock().unwrap() = Some(doc.to_string());
+    }
+
+    /// Il job è stato fermato mentre scriveva `doc`: la scrittura risponde
+    /// `Cancelled` e il documento resta com'era.
+    pub fn cancelled_on_writing(&self, doc: &str) {
+        *self.cancelled_writing.lock().unwrap() = Some(doc.to_string());
     }
 
     /// D'ora in poi `data_write` su questo path **fallisce**.

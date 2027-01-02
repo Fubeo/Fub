@@ -5,9 +5,7 @@ import type { RenderedDocument } from "../../host/contract";
 import { setSanitizedHtml } from "../../ui/sanitize";
 import { openLifetime } from "../../ui/lifetime";
 import { adoptSheet } from "../../ui/stylesheets";
-import { writeClipboardText } from "../../platform/clipboard";
 import { t } from "../../i18n/strings";
-import { errorText } from "../../host/errors";
 
 export interface PrintOptions {
   title: string;
@@ -50,13 +48,6 @@ function printPage(title: string): { page: HTMLElement; body: HTMLElement } {
   body.className = "print-body markdown-rendered";
   page.append(heading, body);
   return { page, body };
-}
-
-/** Costruisce il documento stampabile: titolo, reso sanitizzato, contatore. */
-export function buildPrintDocument(options: PrintOptions): HTMLElement {
-  const { page, body } = printPage(options.title);
-  setSanitizedHtml(body, options.rendered.html);
-  return page;
 }
 
 /// Ciò che si carica dopo il montaggio: diagrammi e formule dichiarano
@@ -501,12 +492,16 @@ function pagesCss(size: { readonly width: number; readonly height: number }): st
  * stesse che lo spazio «Esporta in PDF» mostra («Stampa…»). Le pagine vanno
  * in un contenitore fuori vista, `window.print` le stampa una per foglio, e su
  * `afterprint` (che scatta anche quando la stampa si annulla) tutto si toglie.
+ * Se c'è `onMounted`, viene chiamato subito dopo aver montato le pagine nel
+ * documento e prima di `window.print` (per posizionare ciò che dipende dalla
+ * disposizione); se lancia, lo smontaggio pulisce tutto.
  * Torna il teardown, per chi chiude prima che `afterprint` arrivi.
  */
 export function printPages(
   pages: readonly HTMLElement[],
   size: { readonly width: number; readonly height: number },
   onAfterPrint?: () => void,
+  onMounted?: () => void,
 ): () => void {
   if (typeof window.print !== "function") throw new Error(t("errors.print.unavailable"));
   if (pages.length === 0) throw new Error(t("errors.print.no_pages"));
@@ -531,20 +526,11 @@ export function printPages(
   }
   try {
     life.listen(window, "afterprint", teardown);
+    onMounted?.();
     window.print();
   } catch (error) {
     teardown();
     throw error;
   }
   return teardown;
-}
-
-/** Copia testo negli appunti, con errore che dice cosa e' fallito. */
-export async function copyRenderedText(text: string): Promise<void> {
-  if (!text) throw new Error(t("errors.print.nothing_to_copy"));
-  try {
-    await writeClipboardText(text);
-  } catch (error) {
-    throw new Error(t("errors.print.copy_failed", { reason: errorText(error, "specie") }));
-  }
 }

@@ -24,27 +24,29 @@ pub(super) fn write_raster(
     let measured = measure(side.width(), side.height(), size);
     let (width, height, scale) = (measured.width, measured.height, measured.scale);
     let Some(mut pixmap) = Pixmap::new(width.max(1), height.max(1)) else {
-        return Ok(Outcome::Failed(format!(
-            "the drawing is too large to rasterize ({width} × {height} pixels)"
+        return Ok(Outcome::Failed(Reason::new(
+            "raster",
+            vec![
+                Arg::text("width", width.to_string()),
+                Arg::text("height", height.to_string()),
+            ],
         )));
     };
     if measured.reduced {
-        let instead = match size {
-            Size::Scale(asked) => format!("at scale {scale:.2} instead of {asked}"),
-            Size::Pixels(asked) => format!("{width} pixels wide instead of {asked}"),
+        let (name, got, asked) = match size {
+            Size::Scale(asked) => ("reduced_scale", format!("{scale:.2}"), asked.to_string()),
+            Size::Pixels(asked) => ("reduced_width", width.to_string(), asked.to_string()),
         };
-        let what = match size {
-            Size::Scale(_) => "scale",
-            Size::Pixels(_) => "width",
-        };
-        report.log.push(
-            TransferNote::warning(format!(
-                "{}exported {instead}: at the requested {what} the image would exceed {SIDE_MAX} pixels per side or {} million pixels",
-                file.about(),
-                AREA_MAX / 1_048_576,
-            ))
-            .about(drawing.doc.to_string()),
-        );
+        let args = vec![
+            Arg::text("about", file.about()),
+            Arg::text("got", got),
+            Arg::text("asked", asked),
+            Arg::text("side", SIDE_MAX.to_string()),
+            Arg::text("area", (AREA_MAX / 1_048_576).to_string()),
+        ];
+        report
+            .log
+            .push(phrases::warning(name, args).about(drawing.doc.to_string()));
     }
     resvg::render(
         &tree,
@@ -86,12 +88,10 @@ fn deliver<E: std::fmt::Display>(
         return Err(failure);
     }
     encoded.map_err(|error| {
+        tracing::warn!(path, %error, "immagine che l'encoder non scrive");
         PluginError::Internal(Text::message(
             E_WRITE,
-            vec![
-                Arg::text("path", path.to_string()),
-                Arg::text("reason", error.to_string()),
-            ],
+            vec![Arg::text("path", path.to_string())],
         ))
     })?;
     report.artifacts.push(out.close_artifact(handle)?);
@@ -105,8 +105,7 @@ fn deliver<E: std::fmt::Display>(
 pub(crate) fn svg_png(svg: &str, title: &str) -> Result<Vec<u8>, String> {
     let options = usvg::Options {
         font_family: SANS.to_string(),
-        fontdb: Arc::clone(fub_fonts()),
-        ..usvg::Options::default()
+        ..closed_options()
     };
     let tree = Tree::from_str(svg, &options).map_err(|error| error.to_string())?;
     let size = tree.size().to_int_size();
@@ -283,11 +282,7 @@ pub(super) fn write_pdf(
     out: &mut dyn ArtifactSink,
     report: &mut ExportReport,
 ) -> Result<Outcome, PluginError> {
-    let failed = |error: String| {
-        Ok(Outcome::Failed(format!(
-            "the drawing could not be converted to PDF: {error}"
-        )))
-    };
+    let failed = |error: String| Ok(Outcome::Failed(Reason::of("pdf", error)));
     // Una pagina alla volta: l'albero di una tavola se ne va appena il suo
     // pezzo di PDF è scritto.
     let mut pages = Vec::with_capacity(file.pages.len());

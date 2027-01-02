@@ -17,6 +17,7 @@
 // conosce lo ignora. La pagina è `docs/reference/canvas-format.md`, «Negli
 // appunti».
 
+import { vaultLink } from "../media/vault-link";
 import { decodeStroke, INK_KEY } from "./ink-record";
 import type { CanvasDocument, CanvasEdge, CanvasNode, CanvasNodeType } from "./model";
 import { moveStrokesOp, type CanvasPatch, type StoredInkStroke } from "./operation";
@@ -135,7 +136,7 @@ function cardMarkdown(node: CanvasNode): string {
       const file = node.file ?? "";
       if (file === "") return "";
       const name = /\.md$/i.test(file) ? file.slice(0, -3) : file;
-      return `[[${name}${node.subpath ?? ""}]]`;
+      return vaultLink(file, { target: name, fragment: (node.subpath ?? "").replace(/^#/, "") });
     }
     case "link": return node.url ?? "";
     default: return node.label ?? "";

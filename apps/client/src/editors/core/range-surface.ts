@@ -72,6 +72,8 @@ export interface RangeSurfaceOptions {
   /// del documento (un riquadro usa il suo id).
   readonly id: string;
   readonly anchor: SectionAnchor;
+  /// Il documento ha un nome nuovo: la rinomina non è un evento della sessione.
+  readonly renamed?: () => void;
 }
 
 type StatusListener = (status: RangeStatus) => void;
@@ -102,19 +104,25 @@ function spliceRaw(raw: string, operation: TextOperation): string | null {
     return applied.kind === "applied" ? applied.text : null;
   }
   const crlf = raw.includes("\r\n") && !/(^|[^\r])\n/.test(raw);
-  // L'offset in `raw` di ogni offset del testo in `\n`.
-  const rawAt: number[] = [];
-  for (let index = 0; index < raw.length; index++) {
-    rawAt.push(index);
-    if (raw[index] === "\r" && raw[index + 1] === "\n") index++;
-  }
-  rawAt.push(raw.length);
-  if (rawAt.length - 1 !== operation.beforeLength) return null;
+  let length = raw.length;
+  for (let at = raw.indexOf("\r\n"); at >= 0; at = raw.indexOf("\r\n", at + 2)) length--;
+  if (length !== operation.beforeLength) return null;
+  // L'offset in `raw` di un offset del testo in `\n`. Le modifiche sono in
+  // ordine, quindi i `\r` si contano una volta sola e fin dove servono.
+  let pairs = 0;
+  let pair = raw.indexOf("\r\n");
+  const rawAt = (offset: number): number => {
+    while (pair >= 0 && pair - pairs < offset) {
+      pairs++;
+      pair = raw.indexOf("\r\n", pair + 2);
+    }
+    return offset + pairs;
+  };
   const chunks: string[] = [];
   let cursor = 0;
   for (const edit of operation.edits) {
-    const from = rawAt[edit.from]!;
-    const to = rawAt[edit.to]!;
+    const from = rawAt(edit.from);
+    const to = rawAt(edit.to);
     if (lineFeeds(raw.slice(from, to)) !== edit.deleted) return null;
     chunks.push(raw.slice(cursor, from), crlf ? edit.inserted.replace(/\n/g, "\r\n") : edit.inserted);
     cursor = to;
@@ -154,6 +162,9 @@ export class RangeSurface {
   #view: RangeSurfaceView | null = null;
   #detach: (() => void) | null;
   readonly #listeners = new Set<StatusListener>();
+  /// La vista ha una battuta che la sessione ha rifiutato: le modifiche non
+  /// sono più sul suo testo, e la riallinea il testo del tratto intero.
+  #ahead = false;
 
   /// Apre la superficie sul tratto che l'àncora nomina adesso; `null` se
   /// l'àncora non c'è.
@@ -174,6 +185,7 @@ export class RangeSurface {
     this.#detach = port.attachSurface({
       id: this.id,
       sync: (update) => this.#received(update),
+      ...(options.renamed ? { renamed: options.renamed } : {}),
       closed: () => this.#stop("closed"),
     });
   }
@@ -246,7 +258,7 @@ export class RangeSurface {
     const raw = this.#port.text();
     const nextRaw = lineFeeds(raw) === this.#full ? spliceRaw(raw, whole) : null;
     if (nextFull.kind !== "applied" || nextRaw === null || lineFeeds(nextRaw) !== nextFull.text) {
-      this.#received({ kind: "text", text: raw });
+      this.#realign(raw);
       return { kind: "realigned" };
     }
     // Lo stato si aggiorna prima di chiamare la sessione: un dato che arriva
@@ -264,10 +276,25 @@ export class RangeSurface {
     this.#to = before.to;
     if (outcome.kind === "untracked") {
       this.#stop("closed");
+      // Come sopra: ciò che non è entrato nella nota non resta a schermo.
+      this.#push({ text: this.text(), operation: null });
       return { kind: "refused" };
     }
-    this.#received({ kind: "text", text: outcome.text });
+    this.#realign(outcome.text);
     return { kind: "realigned" };
+  }
+
+  /// La sessione non ha preso la battuta: la vista torna al testo del tratto,
+  /// anche se lì non è cambiato niente. Una lettera che resta a schermo senza
+  /// essere nella nota sparirebbe più tardi, senza dirlo.
+  #realign(text: string): void {
+    this.#ahead = true;
+    try {
+      this.#received({ kind: "text", text });
+    } finally {
+      this.#ahead = false;
+    }
+    this.#push({ text: this.text(), operation: null });
   }
 
   /// Si stacca dalla sessione e dalla vista. Idempotente.
@@ -336,12 +363,15 @@ export class RangeSurface {
 
   /// Dopo una modifica della superficie: l'àncora è ancora nel tratto?
   #checkAnchor(): void {
+    // Chiusa mentre la sessione prendeva la battuta: resta chiusa.
+    if (this.readOnly) return;
     const span = resolveSectionAnchor(this.#full, this.anchor, this.#from);
     const inside = span !== null && span.from >= this.#from && span.from <= this.#to;
     this.#setStatus(inside ? "live" : "unanchored");
   }
 
   #push(update: DocumentUpdate): void {
+    if (this.#ahead) return;
     try {
       this.#view?.sync(update);
     } catch (error) {

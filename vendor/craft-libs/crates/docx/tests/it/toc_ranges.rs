@@ -244,3 +244,18 @@ fn hyperlink_field_targets_follow_the_field_code() {
         }
     }
 }
+
+/// A hyperlink field also names its tip and the window it opens in.
+#[test]
+fn hyperlink_fields_keep_their_tooltip_and_frame() {
+    let code = r#"HYPERLINK "https://example.org/" \o "A tip" \t "_blank""#;
+    let doc = craft_docx::read(&package(&format!(r#"<w:p>{}<w:r><w:t>Go</w:t></w:r>{END}</w:p>"#, start(code)))).unwrap();
+    let out = craft_docx::write(&doc).unwrap();
+    let again = craft_docx::read(&out).unwrap();
+    for doc in [&doc, &again] {
+        let props = &doc.body[0].as_para().unwrap().runs[0].props;
+        assert_eq!(props.link.as_deref(), Some("https://example.org/"));
+        assert_eq!(props.link_tooltip.as_deref(), Some("A tip"));
+        assert_eq!(props.link_frame, craft_wordmodel::props::LinkFrame::from_name("_blank"));
+    }
+}

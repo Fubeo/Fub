@@ -227,7 +227,9 @@ export function openPartsPicker(options: PartsPickerOptions): PartsPickerHandle 
   const { sections } = options;
   const life = openLifetime();
   const id = `canvas-parts-${++pickerCount}`;
-  const chosen = new Set(options.chosen.filter((key) => sections.some((section) => section.key === key)));
+  // Una chiave scritta in un altro modo (`Capitolo#Titolo` di un titolo solo) è
+  // la stessa sezione: resta spuntata, e Invio non la perde.
+  const chosen = new Set(options.chosen.flatMap((key) => sectionOfKey(sections, key)?.key ?? []));
   let put = false;
 
   const content = document.createDocumentFragment();

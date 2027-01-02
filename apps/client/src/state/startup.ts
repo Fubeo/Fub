@@ -4,9 +4,13 @@
 export const FILES_STARTUP = "files.startup";
 export const FILES_STARTUP_NOTE = "files.startup-note";
 
+/// La nota nuova: l'avvio la fa da sé, senza passare dal comando, perché un
+/// documento aperto intanto la ferma.
+export const STARTUP_NEW_NOTE = "shell.note.new";
+
 const COMMANDS: ReadonlyMap<string, string> = new Map([
   ["daily", "note.daily"],
-  ["new", "shell.note.new"],
+  ["new", STARTUP_NEW_NOTE],
 ]);
 
 /// Il comando che la scelta nomina; `null` per la sola sessione, o per una

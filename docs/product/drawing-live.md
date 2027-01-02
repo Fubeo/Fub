@@ -35,7 +35,8 @@ disegno, anche in Visualizzazione. Dice chi scrive e la latenza mediana, o quant
 resta a un tablet caduto per tornare, e apre il pannello. Accanto c'è «Segui
 il tablet»: la vista del PC insegue quella del tablet, e salta senza
 animazione col moto ridotto. Chi muove la vista sul PC la riprende, e il
-seguito si spegne; la scelta resta nel vault.
+seguito si spegne per questa volta; nel vault resta la scelta fatta col
+pulsante, che vale alla diretta dopo.
 
 La latenza va dal campione sul tablet al fotogramma del PC che lo mostra,
 con lo scarto fra gli orologi stimato dalla sessione. Contano le ultime 512
@@ -69,6 +70,10 @@ con gli stessi tratti.
 - **Testo che non si modifica.** Se il testo smette di essere un disegno, per
   esempio durante una modifica nel sorgente, la sessione resta e i commit
   ricevono `nack` con `read-only` finché il testo torna leggibile.
+- **Disegno in prestito.** Mentre il disegno è
+  [aperto in un'altra app](craft-files.md#il-prestito) i commit ricevono
+  `nack` con `read-only`, e `detail` dice quale app lo tiene. La sessione
+  resta: ripreso il disegno, i tratti nuovi entrano.
 
 Un gesto fatto sul PC arriva allo scrittore come `ops`, con l'eco canonica.
 Ogni altro cambio del documento, come una modifica nel sorgente o una

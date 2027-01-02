@@ -323,17 +323,6 @@ impl Session {
         self.mouse = policy;
     }
 
-    /// La curva della pressione per i campioni da adesso.
-    pub fn set_curve(&mut self, curve: Option<PenCurve>) {
-        self.curve = curve;
-    }
-
-    /// Lo stabilizzatore dei tratti che cominciano da adesso; quello di un
-    /// tratto in corso non cambia.
-    pub fn set_stabilizer(&mut self, config: StabilizerConfig) {
-        self.stabilizer = config;
-    }
-
     /// Un puntatore si appoggia.
     pub fn pointer_down(&mut self, event: &PointerSample) -> Vec<Effect> {
         if self.destroyed {

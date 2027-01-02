@@ -3,8 +3,8 @@
 
 use crate::common;
 
-use common::{command, give, open, part, sheet, Package};
-use fub_abi::{GridBytesProvider, GridJournal, Revision};
+use common::{command, give, key, open, part, sheet, Package};
+use fub_abi::{GridApplyRequest, GridBytesProvider, GridCellPatch, GridJournal, Revision};
 use fub_format_xlsx::grid::XlsxGridProvider;
 use serde_json::{json, Value as Json};
 
@@ -201,4 +201,265 @@ fn filter_state_legge_conteggi_numeric_e_fa_giro_completo() {
     let (mut reopened3, s4) = open(&saved_off, &GridJournal::default());
     let state4 = read_filter(&mut reopened3, &s4.instance, &s4.revision, None);
     assert_eq!(state4["range"], Json::Null);
+}
+
+/// Una colonna filtrata con un criterio che non è un elenco di valori: la
+/// finestrella spunta solo i valori che il criterio fa passare, anche quando un
+/// altro filtro nasconde le loro righe. Prima li dava tutti per scelti, e
+/// toglierne uno rimetteva in vista quelli che il criterio nascondeva.
+#[test]
+fn filter_state_dice_i_valori_che_passano_un_criterio() {
+    let body = concat!(
+        r#"<sheetData>"#,
+        r#"<row r="1"><c r="A1" t="inlineStr"><is><t>Voce</t></is></c><c r="B1" t="inlineStr"><is><t>Importo</t></is></c></row>"#,
+        r#"<row r="2"><c r="A2" t="inlineStr"><is><t>a</t></is></c><c r="B2"><v>10</v></c></row>"#,
+        r#"<row r="3"><c r="A3" t="inlineStr"><is><t>b</t></is></c><c r="B3"><v>20</v></c></row>"#,
+        r#"<row r="4"><c r="A4" t="inlineStr"><is><t>a</t></is></c><c r="B4"><v>30</v></c></row>"#,
+        r#"<row r="5"><c r="A5" t="inlineStr"><is><t>a</t></is></c></row>"#,
+        r#"</sheetData><autoFilter ref="A1:B5"/>"#,
+    );
+    let bytes = Package {
+        sheets: vec![sheet("Dati", body)],
+        ..Default::default()
+    }
+    .bytes();
+    let shown = |state: &Json| -> Vec<(String, bool)> {
+        state["column"]["values"]
+            .as_array()
+            .expect("values")
+            .iter()
+            .map(|value| {
+                (
+                    value["text"].as_str().expect("text").to_string(),
+                    value["shown"].as_bool().expect("shown"),
+                )
+            })
+            .collect()
+    };
+    for (criterion, expected) in [
+        (
+            r#""custom":{"op":">","value":"15"}"#,
+            [("10", false), ("20", true), ("30", true)],
+        ),
+        (
+            r#""top":{"count":1}"#,
+            [("10", false), ("20", false), ("30", true)],
+        ),
+    ] {
+        let (mut provider, session) = open(&bytes, &GridJournal::default());
+        let filtered = give(
+            &mut provider,
+            &session.instance,
+            &session.revision,
+            command(
+                "data.filterBy",
+                r#"{"column":"A","values":["a"],"blanks":false}"#,
+                "A1",
+            ),
+        )
+        .expect("filtro della prima colonna");
+        let params = format!(r#"{{"column":"B",{criterion}}}"#);
+        let filtered = give(
+            &mut provider,
+            &session.instance,
+            &filtered.commit.revision,
+            command("data.filterBy", &params, "B1"),
+        )
+        .expect("criterio della seconda");
+        let revision = filtered.commit.revision;
+        let state = read_filter(&mut provider, &session.instance, &revision, Some("B"));
+        assert_eq!(
+            shown(&state),
+            expected.map(|(text, on)| (text.to_string(), on)),
+            "{criterion}"
+        );
+        assert_eq!(
+            state["column"]["blanks"],
+            json!({ "shown": false, "count": 1 }),
+            "{criterion}"
+        );
+        let other = read_filter(&mut provider, &session.instance, &revision, Some("A"));
+        assert_eq!(
+            shown(&other),
+            [("a".to_string(), true), ("b".to_string(), false)]
+        );
+    }
+}
+
+/// Un solo filtro sulla colonna B, letto con il suo stato.
+fn colonna_filtrata(body: &str, criterion: &str) -> Json {
+    let bytes = Package {
+        sheets: vec![sheet("Dati", body)],
+        ..Default::default()
+    }
+    .bytes();
+    let (mut provider, session) = open(&bytes, &GridJournal::default());
+    let filtered = give(
+        &mut provider,
+        &session.instance,
+        &session.revision,
+        command(
+            "data.filterBy",
+            &format!(r#"{{"column":"B",{criterion}}}"#),
+            "B1",
+        ),
+    )
+    .expect("criterio");
+    let revision = filtered.commit.revision;
+    read_filter(&mut provider, &session.instance, &revision, Some("B"))["column"].clone()
+}
+
+/// Con le formule in vista il criterio guarda il loro testo, e l'elenco dei
+/// valori deve dire lo stesso.
+#[test]
+fn filter_state_con_le_formule_in_vista_guarda_il_loro_testo() {
+    let column = colonna_filtrata(
+        concat!(
+            r#"<sheetViews><sheetView showFormulas="1" workbookViewId="0"/></sheetViews>"#,
+            r#"<sheetData>"#,
+            r#"<row r="1"><c r="B1" t="inlineStr"><is><t>Importo</t></is></c></row>"#,
+            r#"<row r="2"><c r="B2"><f>10+5</f><v>15</v></c></row>"#,
+            r#"<row r="3"><c r="B3"><f>20+5</f><v>25</v></c></row>"#,
+            r#"</sheetData><autoFilter ref="B1:B3"/>"#,
+        ),
+        r#""custom":{"op":"contains","value":"10"}"#,
+    );
+    assert_eq!(
+        column["values"],
+        json!([
+            { "text": "=10+5", "shown": true, "count": 1 },
+            { "text": "=20+5", "shown": false, "count": 1 },
+        ])
+    );
+}
+
+/// Un testo «(Blanks)» è un valore come gli altri, anche accanto a una vuota.
+#[test]
+fn filter_state_non_confonde_le_vuote_con_un_testo() {
+    let column = colonna_filtrata(
+        concat!(
+            r#"<sheetData>"#,
+            r#"<row r="1"><c r="B1" t="inlineStr"><is><t>Voce</t></is></c></row>"#,
+            r#"<row r="2"><c r="B2" t="inlineStr"><is><t>(Blanks)</t></is></c></row>"#,
+            r#"<row r="3"><c r="B3" t="inlineStr"><is><t>altro</t></is></c></row>"#,
+            r#"<row r="4"/>"#,
+            r#"</sheetData><autoFilter ref="B1:B4"/>"#,
+        ),
+        r#""custom":{"op":"beginsWith","value":"("}"#,
+    );
+    assert_eq!(
+        column["values"],
+        json!([
+            { "text": "(Blanks)", "shown": true, "count": 1 },
+            { "text": "altro", "shown": false, "count": 1 },
+        ])
+    );
+    assert_eq!(column["blanks"], json!({ "shown": false, "count": 1 }));
+}
+
+/// Due fogli col filtro: il file è salvato sul primo.
+fn due_filtri() -> Vec<u8> {
+    let conti = concat!(
+        r#"<sheetData>"#,
+        r#"<row r="1"><c r="A1" t="inlineStr"><is><t>Voce</t></is></c><c r="B1" t="inlineStr"><is><t>Doppio</t></is></c></row>"#,
+        r#"<row r="2"><c r="A2"><v>1</v></c><c r="B2"><f>A2*2</f><v>2</v></c></row>"#,
+        r#"<row r="3"><c r="A3"><v>5</v></c><c r="B3"><f>A3*2</f><v>10</v></c></row>"#,
+        r#"</sheetData><autoFilter ref="A1:B3"/>"#,
+    );
+    let spese = concat!(
+        r#"<sheetData>"#,
+        r#"<row r="2"><c r="C2" t="inlineStr"><is><t>Città</t></is></c></row>"#,
+        r#"<row r="3"><c r="C3" t="inlineStr"><is><t>Roma</t></is></c></row>"#,
+        r#"</sheetData><autoFilter ref="C2:C3"/>"#,
+    );
+    Package {
+        sheets: vec![sheet("Conti", conti), sheet("Spese", spese)],
+        ..Default::default()
+    }
+    .bytes()
+}
+
+#[test]
+fn filter_state_legge_il_foglio_del_comando_non_quello_salvato() {
+    let bytes = due_filtri();
+    let (mut provider, session) = open(&bytes, &GridJournal::default());
+    let mut asked = command("fub.filterState", r#"{"column":"C"}"#, "C2");
+    asked.sheet = session.sheets[1].id.clone();
+    let out = give(&mut provider, &session.instance, &session.revision, asked).expect("s2");
+    let state: Json = serde_json::from_str(out.result.as_deref().unwrap()).unwrap();
+    assert_eq!(state["range"], "C2:C3");
+    assert_eq!(state["column"]["header"], "Città");
+    assert_eq!(state["column"]["values"][0]["text"], "Roma");
+}
+
+#[test]
+fn filter_state_conta_cio_che_si_e_appena_scritto() {
+    let bytes = due_filtri();
+    let (mut provider, session) = open(&bytes, &GridJournal::default());
+    let revision = provider
+        .apply(
+            &session.instance,
+            GridApplyRequest {
+                revision: session.revision.clone(),
+                patches: vec![GridCellPatch {
+                    cell: key("s1", "A2"),
+                    before: None,
+                    after: "7".into(),
+                }],
+            },
+        )
+        .expect("A2")
+        .revision;
+    let texts = |state: &Json| -> Vec<String> {
+        state["column"]["values"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|value| value["text"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    let written = read_filter(&mut provider, &session.instance, &revision, Some("A"));
+    assert_eq!(texts(&written), ["5", "7"]);
+    // La formula che la legge è ricalcolata anche qui.
+    let computed = read_filter(&mut provider, &session.instance, &revision, Some("B"));
+    assert_eq!(texts(&computed), ["10", "14"]);
+}
+
+#[test]
+fn filter_state_con_un_filtro_per_data_spunta_i_giorni_che_passano() {
+    let date = |filtro: &str| {
+        let body = format!(
+            r#"<sheetData><row r="1"><c r="A1"><v>1</v></c></row><row r="2" hidden="1"><c r="A2"><v>45397</v></c></row><row r="3"><c r="A3"><v>45427</v></c></row></sheetData><autoFilter ref="A1:A3"><filterColumn colId="0">{filtro}</filterColumn></autoFilter>"#
+        );
+        let pkg = Package {
+            sheets: vec![sheet("Dati", &body)],
+            ..Default::default()
+        };
+        let (mut provider, session) = open(&pkg.bytes(), &GridJournal::default());
+        let state = read_filter(
+            &mut provider,
+            &session.instance,
+            &session.revision,
+            Some("A"),
+        );
+        let values = state["column"]["values"]
+            .as_array()
+            .expect("values")
+            .clone();
+        values
+            .iter()
+            .map(|it| {
+                (
+                    it["text"].as_str().unwrap().to_string(),
+                    it["shown"].as_bool().unwrap(),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    // 45397 è il 15 aprile 2024, 45427 il 15 maggio.
+    let attesi = vec![("45397".to_string(), false), ("45427".to_string(), true)];
+    let mese =
+        r#"<filters><dateGroupItem year="2024" month="5" dateTimeGrouping="month"/></filters>"#;
+    assert_eq!(date(mese), attesi);
+    assert_eq!(date(r#"<dynamicFilter type="M5"/>"#), attesi);
 }

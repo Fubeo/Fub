@@ -45,8 +45,8 @@ import { isErrorKind } from "../../../../host/errors";
 import { t } from "../../../../i18n/strings";
 import { formatKindOf, formatNameOf } from "../../../../ui/format-kind";
 import { openLifetime, type Lifetime } from "../../../../ui/lifetime";
-import { notify } from "../../../../ui/notify";
-import type { CardContext, CardEditor, CardEditorState, CardMode, CardRenderer, CardView } from "../contract";
+import type { CardContext, CardMode, CardRenderer, CardView } from "../contract";
+import { WritingSlot } from "./writing-slot";
 import { excerptSections, sectionHeading, sectionLabel } from "../../../canvas/excerpt";
 import type { CanvasNode } from "../../../canvas/model";
 import { watchWholeLines, type WholeLines } from "../../../canvas/whole-lines";
@@ -154,13 +154,11 @@ class TextCard implements CardView {
   #destroyed = false;
   /// Il corpo della scheda, dove sta anche il contenitore dell'editor.
   readonly #host: HTMLElement;
-  /// La scrittura (T41): la vita dell'editor in apertura o aperto (chiusa,
-  /// l'editor si smonta), il suo contenitore e l'editor, quando c'è.
-  #editLife: Lifetime | null = null;
-  #writer: HTMLElement | null = null;
-  #editor: CardEditor | null = null;
-  /// L'uscita in corso: il testo va alla sessione prima di tornare alla resa.
-  #leaving: Promise<void> | null = null;
+  /// La scrittura (T41).
+  readonly #slot: WritingSlot;
+  /// Il file è cambiato mentre si scriveva o l'editor arrivava: la resa si rifà
+  /// tornando a leggere.
+  #stale = false;
 
   constructor(port: NoteCardPort, host: HTMLElement, mode: CardMode, context: CardContext, flavor: TextCardFlavor) {
     this.#port = port;
@@ -172,6 +170,19 @@ class TextCard implements CardView {
     this.#root.className = this.#classes();
     this.#root.dataset.cardKind = flavor.kind;
     host.append(this.#root);
+    this.#slot = new WritingSlot(context, {
+      what: "canvas: la nota",
+      shown: () => {
+        this.#root.hidden = true;
+      },
+      back: (wrote) => {
+        this.#root.hidden = false;
+        const again = wrote || this.#stale;
+        this.#stale = false;
+        if (again && !this.#destroyed && this.#mode === "live") this.#render();
+      },
+      toolbar: (editor) => editor.toolbar?.() ?? null,
+    });
     this.#lines = watchWholeLines(this.#root, context.lifetime);
     this.#unwatch = port.watch(context.path, () => this.#changed());
     context.lifetime.add(() => this.destroy());
@@ -191,7 +202,7 @@ class TextCard implements CardView {
     this.#root.inert = true;
     // Una scheda ferma non scrive: il testo va alla sessione (lo fa la porta
     // smontando l'editor) e la resa torna.
-    this.#stopEditing();
+    this.#slot.stop();
     this.#cancelPending();
     this.#contentLife?.close();
     this.#contentLife = null;
@@ -210,157 +221,31 @@ class TextCard implements CardView {
   leave(): void {
     // Lo scorrimento della resa resta dov'è: la radice non si tocca. Se si
     // scriveva, si esce anche dalla scrittura.
-    this.#leaveEditing();
+    this.#slot.leave();
   }
 
   edit(_from?: EventTarget | null, point?: { readonly x: number; readonly y: number }): boolean {
-    if (this.#editLife !== null) return true;
+    if (this.#slot.active) return true;
     const editors = this.#context.editors;
-    if (this.#destroyed || this.#leaving !== null || this.#mode !== "live" || !editors) return false;
+    if (this.#destroyed || this.#slot.leaving || this.#mode !== "live" || !editors) return false;
     // La specie dice se si scrive (un documento sulla lavagna si legge e
     // basta, D-14 (a)); un estratto si legge, in v1 (T75): si scrive aprendo
     // la nota a lato.
     if (!this.#flavor.writes(this.#context.path)) return false;
     if (this.#sections().length > 0) return false;
     if (this.#state !== "content" && this.#state !== "loading") return false;
-    const life = openLifetime();
-    this.#editLife = life;
     const writer = document.createElement("div");
     writer.className = this.#classes();
     writer.dataset.cardKind = this.#flavor.kind;
-    writer.dataset.cardState = "editing";
-    // Nascosto finché l'editor non c'è: fino ad allora si vede la resa.
-    writer.hidden = true;
     this.#flavor.prepareWriter?.(writer);
-    this.#writer = writer;
-    this.#host.append(writer);
-    let opened: Promise<CardEditor | null>;
-    try {
-      opened = editors.open(this.#context.path, writer, {
-        compact: this.#flavor.compact,
-        readOnly: false,
-        lifetime: life,
-        heading: null,
-      });
-    } catch (error) {
-      opened = Promise.reject(error);
-    }
-    opened.then(
-      (editor) => this.#opened(life, editor, point),
-      (error: unknown) => {
-        console.warn(`canvas: la nota ${this.#context.path} non si scrive`, error);
-        this.#opened(life, null);
-      },
-    );
+    this.#slot.start(editors, { writer, into: this.#host, compact: this.#flavor.compact, point });
     return true;
-  }
-
-  /// L'editor è arrivato (o no) per la scrittura che ha vita `life`.
-  #opened(life: Lifetime, editor: CardEditor | null, point?: { readonly x: number; readonly y: number }): void {
-    if (life.closed || this.#editLife !== life) {
-      editor?.destroy();
-      return;
-    }
-    if (editor === null) {
-      // Nessun editor per questo file: la scheda resta a leggere.
-      this.#stopEditing();
-      this.#context.writing?.(null);
-      return;
-    }
-    if (editor.state() === "readonly") {
-      // Una nota di sola lettura non si scrive: la scheda resta attiva per
-      // scorrere e copiare, la riga del titolo e una notifica dicono perché,
-      // con le parole di un riquadro (la porta le sa).
-      const reason = this.#readOnlyWhy(editor);
-      editor.destroy();
-      this.#stopEditing();
-      this.#context.editState?.("readonly", reason);
-      this.#context.writing?.(null);
-      notify(reason, "info");
-      return;
-    }
-    this.#editor = editor;
-    const writer = this.#writer;
-    if (writer) writer.hidden = false;
-    this.#root.hidden = true;
-    // Dopo l'uscita la riga del titolo non dice più niente, anche se il
-    // salvataggio arriva dopo.
-    const report = (state: CardEditorState): void => {
-      if (this.#editLife !== life) return;
-      if (state === "readonly" && editor.closed?.() === true) {
-        // Il file se n'è andato mentre si scriveva: il testo è nella bozza
-        // della sessione, e la scheda torna alla resa, che dice se manca.
-        this.#stopEditing();
-        this.#context.editState?.(null);
-        this.#context.writing?.(null);
-        if (this.#mode === "live") this.#render();
-        return;
-      }
-      if (state === "readonly") this.#context.editState?.("readonly", this.#readOnlyWhy(editor));
-      else this.#context.editState?.(state);
-    };
-    life.add(editor.onState(report));
-    report(editor.state());
-    this.#context.writing?.({ toolbar: editor.toolbar?.() ?? null });
-    if (!(point && editor.focusAtPoint?.(point))) editor.focus();
-  }
-
-  /// Perché la nota non si scrive: la porta lo sa con le parole di un
-  /// riquadro; se non lo dice, la frase della scheda.
-  #readOnlyWhy(editor: CardEditor): string {
-    return editor.readOnlyWhy?.() ?? t("canvas.card.readonly_why", { name: baseName(this.#context.path) });
-  }
-
-  /// Esce dalla scrittura: il testo va alla sessione (e si salva), poi
-  /// l'editor si smonta e la resa torna col testo nuovo.
-  #leaveEditing(): void {
-    const life = this.#editLife;
-    if (life === null) return;
-    const editor = this.#editor;
-    const writer = this.#writer;
-    this.#editLife = null;
-    this.#editor = null;
-    this.#writer = null;
-    if (editor === null || writer === null) {
-      // L'editor non era ancora arrivato: la sua apertura si ferma.
-      life.close();
-      writer?.remove();
-      return;
-    }
-    // Fino al salvataggio l'editor resta lì, fermo: niente lampo della resa
-    // vecchia.
-    writer.inert = true;
-    const leaving = editor.leave().catch((error: unknown) => {
-      console.warn(`canvas: la nota ${this.#context.path} non si salva uscendo`, error);
-    }).finally(() => {
-      if (this.#leaving === leaving) this.#leaving = null;
-      life.close();
-      writer.remove();
-      if (this.#destroyed) return;
-      this.#root.hidden = false;
-      if (this.#mode === "live") this.#render();
-    });
-    this.#leaving = leaving;
-  }
-
-  /// Smette di scrivere subito: l'editor si smonta (la porta porta alla
-  /// sessione il testo che teneva) e la resa torna com'era.
-  #stopEditing(): void {
-    const life = this.#editLife;
-    if (life === null) return;
-    const writer = this.#writer;
-    this.#editLife = null;
-    this.#editor = null;
-    this.#writer = null;
-    life.close();
-    writer?.remove();
-    this.#root.hidden = false;
   }
 
   destroy(): void {
     if (this.#destroyed) return;
     this.#destroyed = true;
-    this.#stopEditing();
+    this.#slot.destroy();
     this.#generation += 1;
     this.#cancelPending();
     this.#contentLife?.close();
@@ -377,7 +262,10 @@ class TextCard implements CardView {
     if (this.#destroyed) return;
     // Da ferma non si fa niente: ogni accensione rifà la resa dal file. Mentre
     // si scrive l'editor segue la sessione da sé, e la resa si rifà uscendo.
-    if (this.#editLife !== null || this.#leaving !== null) return;
+    if (this.#slot.active || this.#slot.leaving) {
+      this.#stale = true;
+      return;
+    }
     if (this.#mode === "live") this.#render();
   }
 

@@ -9,10 +9,9 @@
 // encoding, e conservano il nome originale (`C:\foto\a.png` -> `a.png`).
 // Gemello Rust: `sanitize_file_name`, `attachment_candidate`,
 // `split_file_name`, `relative_url` in `crates/fub-host/src/resources.rs`.
-import type { Lifetime } from "../../ui/lifetime";
 import type { ResourceWriteOptions } from "../../host/contract";
 import { t } from "../../i18n/strings";
-import { folderForNote } from "../../rules/mirrored";
+import { folderForNote, trimmed } from "../../rules/mirrored";
 
 export const DEFAULT_ATTACHMENT_FOLDER = "attachments";
 
@@ -40,7 +39,8 @@ export function splitFileName(name: string): { stem: string; ext: string } {
   return { stem: name, ext: "" };
 }
 
-/** Collision candidate bounded to a single 255-byte filename segment. */
+/** Collision candidate bounded to a single 255-byte filename segment. An
+ *  extension so long that no letter of the name would fit is cropped with it. */
 export function attachmentCandidate(dir: string, stem: string, ext: string, n: number): string {
   const suffix = n === 0 ? "" : ` ${n}`;
   const extension = ext ? `.${ext}` : "";
@@ -49,6 +49,10 @@ export function attachmentCandidate(dir: string, stem: string, ext: string, n: n
   if (encoder.encode(stem).byteLength <= available) {
     const file = `${stem}${suffix}${extension}`;
     return dir ? `${dir}/${file}` : file;
+  }
+  const [first = ""] = stem;
+  if (ext && encoder.encode(first).byteLength > available) {
+    return attachmentCandidate(dir, `${stem}${extension}`, "", n);
   }
   let cropped = "";
   let used = 0;
@@ -79,16 +83,17 @@ export function relativeUrl(from: string, to: string): string {
   return `${"../".repeat(ups)}${rest}`;
 }
 
-function encodeSegment(segment: string): string {
+/** Un pezzo di indirizzo, o il titolo dopo il `#`, dentro un link Markdown: anche le parentesi, che lo chiuderebbero. */
+export function encodeSegment(segment: string): string {
   return encodeURIComponent(segment).replace(/[!'()*]/g, (ch) =>
     `%${ch.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`);
 }
 
 /** Il path di deposito per un allegato: cartella fenced + nome sanificato. */
 export function attachmentTarget(folder: string, fileName: string): string {
-  const trimmed = folder.trim();
-  const clean = trimmed.replace(/\/+$/g, "");
-  if (trimmed.startsWith("/") || !clean || clean.split("/").some((part) => !part || part === "." || part === ".." || part.includes("\\") || /[\u0000-\u001f\u007f]/.test(part))) {
+  const written = trimmed(folder);
+  const clean = written.replace(/\/+$/g, "");
+  if (written.startsWith("/") || !clean || clean.split("/").some((part) => !part || part === "." || part === ".." || part.includes("\\") || /[\u0000-\u001f\u007f]/.test(part))) {
     throw new Error(t("errors.attachment.bad_folder", { folder }));
   }
   return `${clean}/${sanitizeFileName(fileName)}`;
@@ -121,24 +126,15 @@ export async function depositAttachment(
   bytes: Uint8Array,
 ): Promise<{ receipt: AttachmentReceipt; link: string }> {
   const name = sanitizeFileName(originalName);
-  const { stem, ext } = splitFileName(name);
-  if (bytes.byteLength > 64 * 1024 * 1024) {
+  if (bytes.byteLength > MAX_ATTACHMENT_BYTES) {
     throw new Error(t("errors.attachment.too_large", { name }));
   }
-  // Una cartella con `./` segue la nota, e per una nota nella radice è la
-  // radice stessa.
-  const folder = folderForNote(deposit.folder, deposit.fromDocument);
-  const atRoot = folder === "" && deposit.folder.trim().startsWith(".");
-  for (let n = 0; n <= 10_000; n++) {
-    const file = attachmentCandidate("", stem, ext, n);
-    const candidate = atRoot ? sanitizeFileName(file) : attachmentTarget(folder, file);
+  for (const candidate of attachmentCandidates(deposit, name)) {
     try {
       const receipt = await deposit.write(candidate, bytes);
       return { receipt, link: relativeUrl(deposit.fromDocument, receipt.id) };
     } catch (error) {
-      if (!error || typeof error !== "object" || !("kind" in error) || error.kind !== "already_exists") {
-        throw error;
-      }
+      if (!isAlreadyExists(error)) throw error;
     }
   }
   throw new Error(t("errors.attachment.no_name", { name }));
@@ -191,11 +187,13 @@ export async function depositOrReuse(
 /// Il tetto di un allegato, lo stesso di `depositAttachment` e dell'host.
 const MAX_ATTACHMENT_BYTES = 64 * 1024 * 1024;
 
-/// I path da proporre per `name`, nell'ordine di `depositAttachment`.
+/// I path da proporre per `name`: «foto.png», «foto 1.png», …
 function* attachmentCandidates(deposit: AttachmentDeposit, name: string): Generator<string> {
   const { stem, ext } = splitFileName(name);
+  // Una cartella con `./` segue la nota, e per una nota nella radice è la
+  // radice stessa.
   const folder = folderForNote(deposit.folder, deposit.fromDocument);
-  const atRoot = folder === "" && deposit.folder.trim().startsWith(".");
+  const atRoot = folder === "" && trimmed(deposit.folder).startsWith(".");
   for (let n = 0; n <= 10_000; n++) {
     const file = attachmentCandidate("", stem, ext, n);
     yield atRoot ? sanitizeFileName(file) : attachmentTarget(folder, file);
@@ -206,47 +204,63 @@ function isAlreadyExists(error: unknown): boolean {
   return typeof error === "object" && error !== null && "kind" in error && error.kind === "already_exists";
 }
 
-/** Paste/drop files are deposited only after the user's actual gesture. */
+export interface DepositOutcome {
+  /** I file non depositati, col loro errore. */
+  readonly refused: readonly { readonly name: string; readonly error: unknown }[];
+  /** I file depositati di cui il documento non ha preso il rimando. */
+  readonly unlinked: readonly string[];
+  /** I file non provati perché il documento non c'era più. */
+  readonly skipped: readonly string[];
+}
+
+/** Deposita i file incollati o trascinati uno alla volta, nell'ordine: un file
+ *  rifiutato non ferma gli altri; se il documento non prende più il rimando,
+ *  non scrive altri file e restituisce quanto è rimasto senza collegamento.
+ *  `accepts` dice prima di ogni file se il documento prende ancora rimandi:
+ *  da quando non li prende, i file rimasti non si scrivono. */
 export async function depositFiles(
   files: FileList | readonly File[],
   deposit: AttachmentDeposit,
-  onInsert: (links: readonly string[]) => void,
-): Promise<void> {
-  for (const file of Array.from(files)) {
-    if (file.size > 64 * 1024 * 1024) {
-      throw new Error(t("errors.attachment.too_large", { name: file.name }));
+  onInsert: (links: readonly string[]) => boolean,
+  accepts: () => boolean = () => true,
+): Promise<DepositOutcome> {
+  const list = Array.from(files);
+  const refused: { readonly name: string; readonly error: unknown }[] = [];
+  const unlinked: string[] = [];
+  const skipped: string[] = [];
+  for (let i = 0; i < list.length; i++) {
+    const file = list[i]!;
+    if (!accepts()) {
+      skipped.push(...list.slice(i).map((each) => each.name));
+      break;
     }
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const { link } = await depositAttachment(deposit, file.name, bytes);
-    onInsert([link]);
+    if (file.size > MAX_ATTACHMENT_BYTES) {
+      refused.push({ name: file.name, error: new Error(t("errors.attachment.too_large", { name: file.name })) });
+      continue;
+    }
+    let deposited: { receipt: AttachmentReceipt; link: string };
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      deposited = await depositAttachment(deposit, file.name, bytes);
+    } catch (error) {
+      refused.push({ name: file.name, error });
+      continue;
+    }
+    let inserted = false;
+    try {
+      inserted = onInsert([deposited.link]);
+    } catch {
+      inserted = false;
+    }
+    if (!inserted) {
+      unlinked.push(deposited.receipt.id);
+      for (let rest = i + 1; rest < list.length; rest++) {
+        skipped.push(list[rest]!.name);
+      }
+      break;
+    }
   }
-}
-
-/** Scoped paste/drop gestures; the owner must close `life` with the editor. */
-export function mountAttachmentDropPaste(
-  target: HTMLElement,
-  life: Lifetime,
-  deposit: AttachmentDeposit,
-  onInsert: (links: readonly string[]) => void,
-  onError: (error: unknown) => void,
-): void {
-  const insert = (links: readonly string[]) => { if (!life.closed) onInsert(links); };
-  const fail = (error: unknown) => { if (!life.closed) onError(error); };
-  life.listen(target, "dragover", (event) => {
-    if (!event.dataTransfer?.types.includes("Files")) return;
-    event.preventDefault();
-    event.dataTransfer.dropEffect = "copy";
-  });
-  life.listen(target, "drop", (event) => {
-    if (!event.dataTransfer?.files.length) return;
-    event.preventDefault();
-    void depositFiles(event.dataTransfer.files, deposit, insert).catch(fail);
-  });
-  life.listen(target, "paste", (event) => {
-    if (!event.clipboardData?.files.length) return;
-    event.preventDefault();
-    void depositFiles(event.clipboardData.files, deposit, insert).catch(fail);
-  });
+  return { refused, unlinked, skipped };
 }
 
 /**

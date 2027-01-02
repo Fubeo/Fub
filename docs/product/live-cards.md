@@ -13,8 +13,8 @@ Un file incorporato da solo nel suo paragrafo (`![[Contratto.pdf#page=3]]`,
 stesse specie, la stessa resa, lo stesso modo di scrivere dentro. In testata
 l'icona della specie, il nome del file e la parte mostrata («p. 3»); al
 passaggio, da attiva e al tocco **Apri** (il file nella sua linguetta, alla
-parte) e **A tutta pagina** (la scheda alta quanto la vista; «Torna alla nota»
-la riporta com'era). Mentre il file arriva dice «Apro …», già alta quanto la
+parte) e **A tutta pagina** (alta quanto la vista, anche se la finestra cambia
+misura; «Torna alla nota» la riporta com'era). Mentre il file arriva dice «Apro …», già alta quanto la
 vista che avrà (scritta nell'embed o della specie; una riga resta riga); poi il
 punto di lettura resta fermo ([come le note](editor-transclusion.md)).
 
@@ -44,11 +44,10 @@ come scheda**, che lo porta in un paragrafo suo (non in liste, citazioni, tabell
 Dove la specie sa scrivere (un foglio), da attiva si scrive nel suo file, con
 la sua barra sotto la testata. L'annulla dentro la scheda attiva è del file
 della scheda; fuori, è della nota. In una nota in sola lettura le schede si
-guardano e si attivano, ma non si scrive.
+guardano e si attivano, ma non si scrive; se si blocca, la scheda attiva esce.
 
-Il gruppo **Scheda** del menu del blocco ha **Apri**, **Attiva**, **Mostra
-come**, **Larghezza**, **Affianca** e **Togli dalla nota** (le voci che
-cambiano la nota solo dove si scrive).
+Il menu del blocco, gruppo **Scheda**: **Apri**, **Attiva** (se si mostra lì),
+**Mostra come**, **Larghezza**, **Affianca** e **Togli dalla nota**.
 
 ## Misura, «Mostra come», affiancare
 
@@ -145,10 +144,10 @@ salvataggio va al disegno, mai alla nota.
 - Da attiva, Esc annulla prima il gesto in corso o toglie la scelta, poi esce
   dalla scheda.
 
-La specie è `editors/core/cards/kinds/drawing.ts`, che compone la scheda
-d'immagine (`kinds/image.ts`) con l'editor dei disegni compatto
-(`editors/spatial/surface.ts` con `compact`, la cromatura `cardChrome` di
-`editors/spatial/tools/editor/chrome/hosts.ts`).
+La specie è `editors/core/cards/kinds/drawing.ts`: la scheda d'immagine
+(`kinds/image.ts`) con l'editor dei disegni compatto (`compact` di
+`editors/spatial/surface.ts`, `cardChrome` di `tools/editor/chrome/hosts.ts`).
+Note, disegni e lavagne si scrivono nella scheda con `kinds/writing-slot.ts`.
 
 ## La zona lavagna
 
@@ -160,13 +159,12 @@ colonna che si legge dall'alto in basso; posizioni, fili e tratti stanno nel
 
 - **A riposo** si vede tutta la lavagna, inquadrata nella zona; la testata
   dice quante schede ha. La rotella scorre la nota, un clic attiva la zona.
-- **Da attiva** è la lavagna vera, sulla stessa sessione della sua
-  linguetta: si spostano le schede, si tirano i fili, si scrive nelle
-  schede, e la penna c'è (il tasto P e il menu radiale); scegliendo delle
-  schede compare la barra della selezione. La testata, la barra dei comandi,
-  la colonna degli strumenti e il navigatore non ci sono: tornano **A tutta
-  pagina**. Si scrive nel `.canvas`, mai nella nota; Esc esce e la zona
-  torna a mostrare tutta la lavagna.
+- **Da attiva** è la lavagna vera, sulla stessa sessione della sua linguetta: si
+  spostano le schede, si tirano i fili, si scrive nelle schede, e la penna c'è
+  (il tasto P e il menu radiale); scegliendo delle schede compare la barra della
+  selezione. La testata, la barra dei comandi, la colonna degli strumenti e il
+  navigatore non ci sono: tornano **A tutta pagina**. Si scrive nel `.canvas`,
+  mai nella nota; Esc esce e la zona mostra di nuovo tutta la lavagna.
 - **«Lavagna»** nel menu «/» passa da `canvas.create` («Nuova lavagna»):
   chiede il nome («Lavagna», «Lavagna 1», … nella cartella della nota), crea
   lì una lavagna vuota, scrive l'embed e apre la zona già attiva. Se la
@@ -185,18 +183,17 @@ da attiva. La pelle sta nella sezione T47 di `theme/scrittoio/skin/live-cards.cs
 
 ## Dalla nota alla lavagna, e ritorno
 
-Blocchi e schede passano da una nota a una lavagna e indietro. Sono sempre
-due file con **un annulla solo**: la nota e la lavagna si scrivono tutte e
-due o nessuna, e l'annulla le rimette com'erano tutte e due (se uno dei due
-è cambiato dopo, non tocca niente e lo dice). Andata e ritorno danno lo
-stesso testo.
+Blocchi e schede passano da una nota a una lavagna e indietro, con **un annulla
+solo**: la nota, la lavagna e le note che le linkano si scrivono tutte o nessuna,
+e l'annulla le rimette com'erano (o, se una è cambiata dopo, lo dice). Andata e
+ritorno danno lo stesso testo; solo un link a ciò che era rimasto nella nota
+torna col suo nome (`[[Mostra#Titolo]]` per `[[#Titolo]]`).
 
-- **«Porta su una lavagna»** nel menu di una scheda viva (o di una scelta
-  di blocchi che ne ha una), e nella palette sulla selezione o sul blocco del
-  cursore, crea una lavagna accanto alla nota, col suo nome
-  («Mostra.canvas», poi «Mostra 1.canvas», …), con una scheda per blocco
-  nello stesso ordine, una sotto l'altra, e la apre a lato. I blocchi
-  lasciano la nota.
+- **«Porta su una lavagna»** nel menu di una scheda viva (o di una scelta di
+  blocchi che ne ha una), e nella palette sulla selezione o sul blocco del
+  cursore, crea una lavagna accanto alla nota, col suo nome («Mostra.canvas»,
+  poi «Mostra 1.canvas», …), con una scheda per blocco nello stesso ordine, una
+  sotto l'altra, e la apre a lato. I blocchi lasciano la nota.
   - Un titolo porta con sé la sua sezione, fino al titolo dopo dello stesso
     livello o più alto: è una scheda sola.
   - Una voce di primo livello di un elenco è una scheda; due voci una dopo
@@ -204,31 +201,36 @@ stesso testo.
   - Un embed da solo nel suo blocco è una scheda di file sullo **stesso**
     file, con la parte e la misura dell'embed: niente si copia. Un embed che
     non si risolve resta una scheda di testo.
-  - Il resto è una scheda di testo col suo Markdown com'è scritto.
-- **Trascinare** un blocco su una lavagna aperta a lato lo porta lì, a
-  destra di ciò che la lavagna ha: il riquadro si accende col bordo
-  dell'accento e il cartellino dice «Porta sulla lavagna «…»». Con
-  Ctrl al rilascio il blocco si copia e resta anche nella nota.
-- **«Porta in una nota»** dalla palette, sulla lavagna aperta, fa il
-  contrario: crea una nota accanto alla lavagna col suo nome, con le schede
-  in colonna da in alto a sinistra a in basso a destra, e le schede lasciano
-  la lavagna.
-  - Le schede di un gruppo stanno insieme, sotto il nome del gruppo scritto
-    come titolo.
-  - Una scheda di testo dà il suo testo, una di file il suo embed, una di
-    link il suo indirizzo.
+  - Il resto è una scheda di testo col suo Markdown (i link: più sotto).
+  - Un blocco toccato dalla selezione va intero (non quello di una riga al cui
+    inizio finisce), fra due selezioni resta; l'avviso conta le schede.
+  - Un `^id` da solo sulla riga sotto il blocco va nella sua scheda, che è
+    allora di testo anche per un embed. L'id di un elenco va con l'ultima voce
+    se si scelgono tutte, altrimenti resta lì.
+- **Trascinare** un blocco su una lavagna aperta a lato lo porta lì, a destra di
+  ciò che ha: il riquadro si accende e il cartellino dice «Porta sulla lavagna
+  «…»». Con Ctrl al rilascio il blocco si copia e resta anche nella nota.
+- **«Porta in una nota»** dalla palette, sulla lavagna aperta, fa il contrario:
+  crea una nota accanto alla lavagna col suo nome, con le schede in colonna da
+  in alto a sinistra a in basso a destra, e le schede lasciano la lavagna.
+  - Le schede di un gruppo stanno insieme, sotto il suo nome come titolo.
+  - Una scheda di testo dà il testo, una di file l'embed, una di link l'indirizzo.
   - I fili diventano link, in una riga `→ …` sotto la scheda da cui partono:
     verso una scheda di testo un link al blocco (`[[#^id]]`, che le dà l'id
-    se non ce l'ha), verso un file un link al file, verso un gruppo un link
-    al suo titolo. L'etichetta del filo è il testo del link.
-- Se la nota o la lavagna è cambiata da quando si sono scelti i blocchi o le
-  schede, non si muove niente e si dice di sceglierli di nuovo.
+    se non ce l'ha, o se la nota ha già il suo), verso un file un link al
+    file, verso un gruppo un link al suo titolo. L'etichetta è il testo del link
+    o, per un indirizzo, gli sta accanto. L'avviso conta i fili persi.
+- **I link** seguono i blocchi [come in «Sposta in…»](editor-move-to.md), anche
+  in ciò che resta (non con una copia). Una lavagna non ha id di blocco, né
+  parti da mostrare: i link a un `^id` e le schede di file si contano nell'avviso.
+- **Le note a piè di pagina** vanno in fondo alla scheda che le richiama; al
+  ritorno, in fondo alla nota, una volta sola e con un nome libero se serve.
+- Se intanto la nota o la lavagna è cambiata, non si muove niente e lo si dice.
 
 I comandi sono `canvas.from_note` e `canvas.to_note` di
-`crates/fub-features/src/lavagna/note.rs`: le regole stanno lì, e i
-parametri `to`, `at`, `keep` (lasciare dove stava: la copia) e `base` li
-rendono usabili anche da un plugin o da un agente. Il client chiede il
-primo dal menu e dal trascinamento (`blocks/to-board.ts`,
+`crates/fub-features/src/lavagna/note.rs`, con le regole; `to`, `at`, `keep`
+(la copia) e `base` li rendono usabili anche da un plugin o da un agente. Il
+client chiede il primo dal menu e dal trascinamento (`blocks/to-board.ts`,
 `state/board-from-note.ts`); le lavagne a lato le offre il controllore dei
 documenti come bersagli (`SurfaceBoardOffer` in `editors/core/registry.ts`).
 
@@ -251,17 +253,18 @@ tabella seguono un intervallo che cresce: un intervallo scritto resta quello.
   errore il suo colore; in una tabella del file l'intestazione è in grassetto
   su un fondo d'accento tenue (mai sotto un testo colorato dal file), i totali
   in grassetto con un filo sopra.
-- **Da attiva** compaiono le lettere delle colonne e i numeri delle righe, e
-  si scrive nelle celle come nel foglio: Invio, F2, il doppio clic o un
-  carattere aprono la cella, la selezione si copia con Ctrl+C come testo a
-  tabulazioni. Confermata la cella, il foglio ricalcola e il file si salva.
-  La griglia comincia dalla prima cella della parte. Il gruppo **Foglio**
-  della barra di formato dice la cella attiva e la sua formula, e ha
-  **Apri**. Righe, colonne, formati e grafici si cambiano nel foglio aperto.
+- **Da attiva** compaiono le lettere delle colonne e i numeri delle righe, e si
+  scrive nelle celle come nel foglio: Invio, F2, il doppio clic o un carattere
+  aprono la cella, la selezione si copia con Ctrl+C come testo a tabulazioni. Il
+  doppio clic sulla scheda a riposo apre quella cella sul foglio della parte,
+  anche se la cartella ne ha un altro attivo; se la griglia non ci arriva non
+  apre niente. Confermata la cella, il foglio ricalcola e il file si salva. La
+  griglia comincia dalla prima cella della parte. Il gruppo **Foglio** della
+  barra di formato dice la cella attiva e la sua formula, e ha **Apri**. Righe,
+  colonne, formati e grafici si cambiano nel foglio aperto.
 - Una parte che non c'è più dice «Intervallo non trovato: Budget!A1:E7»;
-  **Scegli di nuovo** elenca i fogli, i nomi e le tabelle della cartella e
-  riscrive la parte nell'embed (un passo d'annullamento). In sola lettura il
-  pulsante non c'è.
+  **Scegli di nuovo** (non in sola lettura) elenca fogli, nomi e tabelle della
+  cartella e riscrive la parte nell'embed (un passo d'annullamento).
 
 La parte la trova il provider del foglio col comando composto `fub.part`
 (`{part?: "Budget!A1:E7"}`, `crates/fub-format-xlsx/src/parts.rs`), che legge
@@ -284,7 +287,7 @@ intervallo, un nome o un foglio intero restano la scheda.
 - **Il clic** apre il foglio nella sua linguetta, sulla cella. Il cursore che
   arriva con le frecce mostra l'embed scritto, come per un'immagine.
 - **Segue il file**: quando il foglio cambia (salvato da Fub, da un'altra
-  app, rinominato o tolto) il valore si rilegge, per evento e mai a tempo.
+  app, rinominato, tolto o rimesso) il valore si rilegge, per evento e mai a tempo.
   Il valore è quello salvato nel file: aprire la nota non ricalcola e non
   scrive; un valore che Fub non ha ricalcolato lo dice al passaggio.
 - **I casi limite**: una cella vuota mostra «—»; un errore di formula il suo
@@ -321,10 +324,9 @@ alla cornice («Grafico 4») non arriva a Fub.
 - Un grafico non ha celle: la scheda non si attiva e non si scrive. Il
   grafico si cambia nel foglio aperto, con **Apri**.
 - Un titolo che il file non ha dice «Intervallo non trovato», e **Scegli di
-  nuovo** elenca anche i grafici della cartella («Grafico Vendite»). Un
-  grafico che il file ha ma che non si disegna (oltre la misura di una
-  finestra) dice «Il grafico non si può disegnare qui: aprilo nel foglio»,
-  con **Apri**.
+  nuovo** elenca anche i grafici della cartella («Grafico Vendite»). Un grafico
+  che il file ha ma che non si disegna (oltre la misura di una finestra) dice
+  «Il grafico non si può disegnare qui: aprilo nel foglio», con **Apri**.
 
 `fub.part` risponde, per un grafico, `{found: true, kind: "chart", sheet,
 range, chart}`: `range` sono le celle che il grafico copre, `chart` il suo id
@@ -332,13 +334,12 @@ nel file. La scheda legge la finestra di quelle celle e ne mostra soltanto
 il disegno del grafico (`objects` della finestra). I grafici come parti sono
 `chart_named` in `crates/fub-format-xlsx/src/objects.rs`.
 
-**Il grafico da una tabella.** Nel menu di una tabella Markdown (il tasto
-destro su una cella), **Grafico da questa tabella** scrive sotto la tabella
-un recinto Mermaid normale coi valori di adesso: una torta (`pie`) per una
-sola colonna di numeri, al più otto righe, tutte piene e mai negative;
-altrimenti le barre di `xychart-beta`, e una linea per colonna quando le
-colonne di numeri sono più d'una. Le etichette sono la prima colonna che non
-è di numeri.
+**Il grafico da una tabella.** Nel menu di una tabella Markdown (il tasto destro
+su una cella), **Grafico da questa tabella** scrive sotto la tabella un recinto
+Mermaid normale coi valori di adesso: una torta (`pie`) per una sola colonna di
+numeri, al più otto righe, tutte piene e mai negative; altrimenti le barre di
+`xychart-beta`, e una linea per colonna se le colonne di numeri sono più d'una.
+Le etichette sono la prima colonna non di numeri.
 
 - **Non è un grafico vivo**, e lo dice: un commento `%%` dentro il recinto
   porta la data dei valori, e l'avviso lo ripete. Sulla stessa tabella la
@@ -423,11 +424,12 @@ foglio (`SurfaceActiveCell`, `editors/grid/compact.ts`).
   quaranta, quante ne tiene la lavagna, le più vicine al centro, e quella
   attiva sempre. Le misure e la prova con Obsidian:
   [quante, quanto pesano, in Obsidian](live-cards-measures.md).
-- Un file che non c'è dice «File mancante: …», con **Ritrova…** (un file del
-  vault al suo posto: l'embed lo nomina, con la parte e il testo dopo la
-  barra) e **Togli dalla nota**.
-- Un formato senza vista (un componente spento, un plugin che manca) dice la
-  specie e il percorso, con **Apri**.
+- Un file che non c'è dice «File mancante: …», con **Ritrova…** (un altro file
+  al suo posto, con la parte e il testo dopo la barra; un nome con `#`, `|`,
+  `^`, `[` o `]` non si scrive, e Fub lo dice) e **Togli dalla nota**; se
+  arriva o se ne va, o se l'indice non risponde, la scheda lo dice da sé.
+- Un formato senza vista dice la specie e il percorso, con **Apri**; se la
+  parte di Fub che mostra le schede non si carica, lo dice con **Riprova**.
 - Il file è lo stesso che si apre nella sua linguetta: le modifiche fatte da
   una parte si vedono dall'altra, anche quelle non ancora salvate.
 

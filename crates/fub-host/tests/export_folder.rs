@@ -97,6 +97,44 @@ fn a_single_file_target_is_a_file_inside_the_chosen_folder() {
     assert_eq!(written.len(), 1, "un file solo");
 }
 
+/// Un documento unico senza nemmeno una nota dentro non è un export riuscito:
+/// si dice, e la cartella creata per lui non resta.
+#[test]
+fn a_single_document_without_a_note_is_refused_and_leaves_no_folder() {
+    let (dir, _root, host) = vault(&[
+        ("Nota.md", b"# Nota\n"),
+        ("Tavole/Mappa.canvas", b"{\"nodes\":[],\"edges\":[]}"),
+    ]);
+    for (folder, name) in [("Assente", "Uno"), ("Tavole", "Due")] {
+        let target = outside(&dir, name);
+        assert!(
+            matches!(
+                export(&host, TARGET_SINGLE, folder, &target, InvokeMode::Apply),
+                Err(PluginError::NotFound(_))
+            ),
+            "«{folder}» non ha note"
+        );
+        assert!(!target.exists(), "«{folder}»: niente resta sul disco");
+        assert!(!outside(&dir, &format!("{name}.part")).exists());
+    }
+}
+
+/// Il resto di un export interrotto di colpo si chiama `.part`: non si tocca e
+/// non impedisce di rifarlo, e uno riuscito non ne lascia.
+#[test]
+fn an_interrupted_export_is_recognizable_and_does_not_block_the_next() {
+    let (dir, _root, host) = vault(&[("Nota.md", b"# Nota\n")]);
+    let target = outside(&dir, "Export");
+    let interrupted = outside(&dir, "Export.part");
+    std::fs::create_dir(&interrupted).unwrap();
+    std::fs::write(interrupted.join("Prima.md"), "a metà").unwrap();
+    export(&host, TARGET_FILES, "", &target, InvokeMode::Apply).unwrap();
+    assert!(target.join("Nota.md").is_file());
+    assert!(!target.join("Prima.md").exists());
+    assert!(interrupted.join("Prima.md").is_file());
+    assert!(!outside(&dir, "Export.2.part").exists());
+}
+
 #[test]
 fn an_existing_or_inner_destination_is_refused_and_nothing_is_written() {
     let (dir, root, host) = vault(&[("Nota.md", b"# Nota\n")]);

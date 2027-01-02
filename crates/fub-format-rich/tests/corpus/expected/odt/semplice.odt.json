@@ -3,7 +3,7 @@
   "sha256": "c6d46f25a8dda1f39411b763fd20c684c294dbae0fe38feef4a2271a987fbb8c",
   "open": {
     "readonly": null,
-    "projection": "18c514abb345cedf89ea669d61b432dd980f9d1012a4b6c64516ffaccbefffc3",
+    "projection": "ba2116f3c260c45135f753df677ca3b7a09a2ef2360044167134569bb8075f85",
     "blocks": 5,
     "comments": 0
   },
@@ -17,25 +17,25 @@
   },
   "export": {
     "html": [
-      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
-      "la copia HTML non porta: 1 nota a piè di pagina"
+      "Fub reads only part of this format: what it does not read (notes, comments, text boxes, shapes, most styles) does not reach the copy"
     ],
     "txt": [
-      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
-      "la copia Testo semplice non porta: 1 titolo, 1 tabella, 12 caratteri in grassetto, 1 nota a piè di pagina"
+      "Fub reads only part of this format: what it does not read (notes, comments, text boxes, shapes, most styles) does not reach the copy",
+      "headings that are no longer headings in the TXT copy: 1 of 1",
+      "tables that are no longer tables in the TXT copy: 1 of 1",
+      "characters that lose bold in the TXT copy: 12 of 12"
     ],
     "latex": [
-      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
-      "la copia LaTeX non porta: 1 nota a piè di pagina"
+      "Fub reads only part of this format: what it does not read (notes, comments, text boxes, shapes, most styles) does not reach the copy"
     ],
     "rtf": [
-      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia"
+      "Fub reads only part of this format: what it does not read (notes, comments, text boxes, shapes, most styles) does not reach the copy"
     ],
     "odt": {
       "error": "invalid arguments: nothing to export as OpenDocument: no selected document is a word-processing document in another format"
     },
     "wordxml": [
-      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia"
+      "Fub reads only part of this format: what it does not read (notes, comments, text boxes, shapes, most styles) does not reach the copy"
     ]
   },
   "edits": {

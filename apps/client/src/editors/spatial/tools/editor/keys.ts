@@ -3,6 +3,7 @@
 // condividono.
 
 import { promptForm, showKeys, type FormField, type KeyGroup, type MoreKeys } from "../../../../ui/form-dialog";
+import { displayBinding } from "../../../../ui/commands";
 import { formatNumber } from "../../number";
 import type { Op } from "../../scene/ops";
 import { t } from "../../strings";
@@ -17,9 +18,11 @@ import {
   IMAGE_BINDING,
   NUDGE,
   NUDGE_SHIFT,
+  ORDERS,
   PASTE_STYLE_BINDING,
 } from "./constants";
 import type { EditorContext } from "./context";
+import { tastiDelMotore, tastoCheVale } from "./tasto-che-vale";
 
 /// Di quanto le frecce muovono il cursore del foglio, in pixel: con Maiusc a
 /// passi lunghi, con Ctrl o ⌘ a passi corti.
@@ -200,8 +203,9 @@ export function installKeys(ctx: EditorContext): void {
       moveSelection(units, x - from.min[0], y - from.min[1]);
       return;
     }
-    if (placeSelection(units, from, { min: [x, y], max: [x + width, y + height] })) {
-      announce(t("draw.resized", { width: lengthSpoken(width), height: lengthSpoken(height) }));
+    const note = placeSelection(units, from, { min: [x, y], max: [x + width, y + height] });
+    if (note !== null) {
+      announce(ctx.noted(t("draw.resized", { width: lengthSpoken(width), height: lengthSpoken(height) }), note));
     }
   };
 
@@ -349,8 +353,6 @@ export function installKeys(ctx: EditorContext): void {
               ["Mod", t("draw.keys.deep")],
               ["Mod-Enter", t("draw.keys.isolate")],
               ["Escape", t("draw.keys.isolate.exit")],
-              ["Mod-Shift-l", t("draw.keys.lock")],
-              ["Mod-Shift-h", t("draw.keys.hide")],
               ["Shift-F10", t("draw.keys.menu")],
             ],
           },
@@ -424,8 +426,7 @@ export function installKeys(ctx: EditorContext): void {
         ["Shift-1", t("draw.fit")],
         ["Shift-2", t("draw.fit.selection")],
         ["Mod-y", t("draw.outlines")],
-        // Col motore Ctrl+/ è «Aggiungi nuovo riempimento», come in VectorCraft.
-        ...(ctx.completoMotore?.()?.conMotore?.() === true ? [] : ([["Mod-/", t("draw.keys.commands")]] as const)),
+        ["Mod-/", t("draw.keys.commands")],
         ["Mod-.", t("draw.bare")],
         ...(at.has("gestures") ? ([["4", t("draw.turn.left")], ["6", t("draw.turn.right")], ["5", t("draw.turn.straighten")]] as const) : []),
         // Col menu della selezione il radiale sta in fondo a quel menu.
@@ -442,6 +443,7 @@ export function installKeys(ctx: EditorContext): void {
         ["Mod-v", t("draw.keys.paste")],
         ["Mod-Shift-v", t("draw.paste.in_place")],
         ...(at.has("style") ? ([[COPY_STYLE_BINDING, t("draw.style.copy")], [PASTE_STYLE_BINDING, t("draw.style.paste")]] as const) : []),
+        ...(at.has("flags") ? ([["Mod-Shift-l", t("draw.keys.lock")], ["Mod-Shift-h", t("draw.keys.hide")]] as const) : []),
         ...(ctx.insertsImages(at) ? [[IMAGE_BINDING, t("draw.image.vault")] as const] : []),
         ["?", t("draw.keys")],
       ],
@@ -450,12 +452,81 @@ export function installKeys(ctx: EditorContext): void {
     ...accessKeys(at),
   ];
 
+  /// I tasti del Completo col motore attivo, che sono quelli di VectorCraft: gli
+  /// strumenti e i comandi che tutti usano. Gli altri li mostra il menu ≡.
+  const engineGroups = (at: ReadonlySet<Feature>): KeyGroup[] => {
+    type Row = readonly [keys: string | readonly string[], action: string];
+    const engine = ctx.completoMotore?.();
+    /// Le righe dei comandi che adesso hanno un tasto.
+    const rowsOf = (...rows: readonly (readonly [binding: string, action: string, command?: string])[]): Row[] =>
+      rows.flatMap(([binding, action, command]) => {
+        const key = tastoCheVale(ctx, binding, command);
+        return key === null ? [] : [[[key.scritta], action] as const];
+      });
+    const written = (binding: string): string => engine?.scritta?.(binding) ?? displayBinding(binding);
+    return [
+      { title: t("draw.keys.tools"), rows: (engine?.tastiStrumenti?.() ?? []).map(([key, name]) => [[key], name] as const) },
+      {
+        title: t("draw.objects"),
+        rows: [
+          [ARROW_KEYS, t("draw.keys.engine.nudge")],
+          ["Delete", t("draw.delete")],
+          ...rowsOf(["Mod-a", t("draw.keys.all"), "select.all"]),
+          ["Escape", t("draw.keys.deselect")],
+          ["Shift-F10", t("draw.keys.menu")],
+        ],
+      },
+      {
+        title: t("draw.arrange"),
+        rows: rowsOf(
+          ["Mod-d", t("draw.duplicate"), "edit.duplicate"],
+          ["", t("draw.keys.engine.again"), "object.transformAgain"],
+          ["Mod-g", t("draw.group"), "object.group"],
+          ["Mod-Shift-g", t("draw.ungroup"), "object.ungroup"],
+          ...ORDERS.map(({ label, binding, engine: command }) => [binding, t(label), command] as const),
+          ["Mod-Shift-l", t("draw.lock"), "object.lock"],
+          ["Mod-Shift-l", t("draw.unlock_all"), "object.unlockAll"],
+          ["Mod-Shift-h", t("draw.hide"), "object.hide"],
+          ["Mod-Shift-h", t("draw.show_all"), "object.showAll"],
+        ),
+      },
+      ...(at.has("grid")
+        ? [{ title: t("draw.keys.grid"), rows: rowsOf(["#", t("draw.keys.grid.show")], ["%", t("draw.keys.grid.snap")]) }]
+        : []),
+      {
+        title: t("draw.view"),
+        rows: [
+          [[`${displayBinding("Mod--").slice(0, -1)}+`], t("draw.zoom_in")],
+          [[displayBinding("Mod--")], t("draw.zoom_out")],
+          ...rowsOf(["Mod-0", t("draw.keys.actual")]),
+          [[written("Mod-0")], t("draw.zoom.fit_artboard")],
+          ...rowsOf(["Shift-1", t("draw.zoom.fit_all")], ["Mod-y", t("draw.outlines")], ["Mod-/", t("draw.keys.commands")]),
+          ["Tab", t("draw.keys.engine.panels")],
+          ["Space", t("draw.keys.space.hand")],
+        ],
+      },
+      {
+        title: t("draw.edit"),
+        rows: rowsOf(
+          ["Mod-z", t("draw.undo")],
+          ["Mod-Shift-z", t("draw.redo")],
+          ["Mod-x", t("draw.cut")],
+          ["Mod-c", t("draw.copy")],
+          ["Mod-v", t("draw.keys.paste")],
+          ["Mod-Shift-v", t("draw.paste.in_place")],
+        ),
+      },
+      ...historyKeys(at),
+      ...accessKeys(at),
+    ];
+  };
+
   /// I tasti che lo spazio Completo aggiunge a quello di adesso: una riga è
   /// nuova se il suo gruppo non aveva i suoi tasti. Nel Completo non ce ne
   /// sono.
   const moreKeys = (): MoreKeys => {
     const seen = new Set<string>();
-    const remember = (group: KeyGroup, keys: string): boolean => {
+    const remember = (group: KeyGroup, keys: string | readonly string[]): boolean => {
       const id = `${group.title}\u0000${keys}`;
       if (seen.has(id)) return false;
       seen.add(id);
@@ -490,9 +561,14 @@ export function installKeys(ctx: EditorContext): void {
     ctx.asking = true;
     cancelGesture();
     try {
+      const search = { label: t("draw.keys.search"), empty: t("draw.keys.search.none") };
+      if (tastiDelMotore(ctx)) {
+        await showKeys(t("draw.keys"), engineGroups(ctx.features), undefined, { search, note: t("draw.keys.engine.note") });
+        return;
+      }
       // Sul foglio i livelli non si cambiano: niente tasti degli altri.
       await showKeys(t("draw.keys"), keyGroups(ctx.features), folio === undefined ? moreKeys() : undefined, {
-        search: { label: t("draw.keys.search"), empty: t("draw.keys.search.none") },
+        search,
         ...changedKeys(),
       });
     } finally {

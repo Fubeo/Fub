@@ -264,7 +264,7 @@ describe("desk-board (T12)", () => {
     all.mockRestore();
   });
 
-  it("il divisore corre fino a metà, ma la misura salvata è già quella d'arrivo; chiudere non la perde", () => {
+  it("il divisore corre fino a metà, ma la misura salvata è già quella d'arrivo; chiudere non la perde", async () => {
     const driver = createManualDriver();
     setMotionDriver(driver);
     const { element, teardown } = board();
@@ -286,7 +286,9 @@ describe("desk-board (T12)", () => {
     expect(shown()).toBeGreaterThan(0.5);
     expect(shown()).toBeLessThan(0.58);
     teardown();
-    expect(setViewState).toHaveBeenLastCalledWith("desk.sizes", { v: 1, split: 0.5, h: {} });
+    // Si scrive dopo aver letto le misure salvate, anche a Scrivania chiusa.
+    await vi.waitFor(() =>
+      expect(setViewState).toHaveBeenLastCalledWith("desk.sizes", { v: 1, split: 0.5, h: {} }));
     setMotionDriver(null);
   });
 
@@ -400,5 +402,161 @@ describe("desk-board (T12)", () => {
     grip.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 }));
     expect(document.querySelector('[role="menu"]')).not.toBeNull();
     teardown();
+  });
+
+  it("smontare la Scrivania durante il ridimensionamento di un riquadro non salva nulla e pulisce #app", () => {
+    const app = document.createElement("div");
+    app.id = "app";
+    document.body.append(app);
+    const { element, teardown } = renderDeskBoard(makePayload(), () => {});
+    app.append(element);
+
+    const tile = element.querySelector<HTMLElement>('.tile[data-tile="pinned"]')!;
+    const size = tile.querySelector<HTMLElement>(".box-size")!;
+    size.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, clientY: 200, pointerId: 1 }));
+    window.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientY: 280, pointerId: 1 }));
+    expect(app.dataset.resizing).toBe("b");
+    expect(tile.dataset.sizing).toBe("");
+
+    teardown();
+    expect(app.dataset.resizing).toBeUndefined();
+    expect(tile.dataset.sizing).toBeUndefined();
+    expect(setViewState).not.toHaveBeenCalled();
+
+    window.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, clientY: 280, pointerId: 1 }));
+    expect(setViewState).not.toHaveBeenCalled();
+  });
+
+  it("smontare la Scrivania durante il trascinamento del divisore non salva nulla e pulisce #app", () => {
+    const app = document.createElement("div");
+    app.id = "app";
+    document.body.append(app);
+    const { element, teardown } = renderDeskBoard(makePayload(), () => {});
+    app.append(element);
+
+    const boardEl = element.querySelector<HTMLElement>(".d-board")!;
+    boardEl.getBoundingClientRect = () => new DOMRect(0, 0, 800, 600);
+    const split = element.querySelector<HTMLElement>(".d-split")!;
+    split.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, clientX: 400, pointerId: 1 }));
+    split.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientX: 300, pointerId: 1 }));
+    expect(app.dataset.resizing).toBe("");
+    expect(split.dataset.drag).toBe("");
+
+    teardown();
+    expect(app.dataset.resizing).toBeUndefined();
+    expect(split.dataset.drag).toBeUndefined();
+    expect(setViewState).not.toHaveBeenCalled();
+
+    split.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, clientX: 300, pointerId: 1 }));
+    expect(setViewState).not.toHaveBeenCalled();
+  });
+
+  it("il divisore trascinato a metà non diventa la misura scelta: né per chi ridisegna, né per ciò che si scrive", async () => {
+    const { element, memory, teardown } = renderDeskBoard(makePayload(), () => {});
+    document.body.append(element);
+    await vi.waitFor(() => expect(memory().sizes).not.toBeNull());
+    element.querySelector<HTMLElement>(".d-board")!.getBoundingClientRect = () => new DOMRect(0, 0, 800, 600);
+    const split = element.querySelector<HTMLElement>(".d-split")!;
+    split.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    split.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, clientX: 400, pointerId: 1 }));
+    window.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientX: 300, pointerId: 1 }));
+    expect(split.getAttribute("aria-valuenow")).toBe("37");
+    expect(memory().sizes!.split).toBeCloseTo(0.54, 4);
+    teardown();
+    await vi.waitFor(() =>
+      expect(setViewState).toHaveBeenLastCalledWith("desk.sizes", { v: 1, split: 0.54, h: {} }));
+  });
+
+  it("la Base scelta e sparita si nomina, anche se era l'unica del vault", () => {
+    const said = (noFiles: boolean): string => {
+      const payload = makePayload();
+      const tile = payload.cols[1]![0]!;
+      Object.assign(tile.data as object, { chosen: null, missing: { doc: "Liste/Vecchia.base", title: "Vecchia" }, no_files: noFiles, choices: [], open: null });
+      const { element, teardown } = renderDeskBoard(payload, () => {});
+      const text = element.querySelector<HTMLElement>('[data-tile="base"]')!.textContent!;
+      teardown();
+      return text;
+    };
+    expect(said(false)).toContain("«Vecchia»");
+    expect(said(true)).toContain("«Vecchia»");
+  });
+
+  it("un giorno del mese senza nota apre la sua, che la Scrivania crea", () => {
+    const day = (date: string, out: boolean) => ({
+      date, day: Number(date.slice(-2)), out, note: null, lines: 0, tasks: 0, open: 0, late: false,
+      open_action: { action: "desk.day", payload: { date } },
+    });
+    const month = {
+      v: 1, year: 2026, month: 11, first_dow: 1, today: "2026-11-12",
+      weeks: [{ week: 49, days: [day("2026-11-30", false), ...[1, 2, 3, 4, 5, 6].map((n) => day(`2026-12-0${n}`, true))] }],
+      tasks: [], upcoming: [],
+    };
+    const base = makePayload();
+    const payload = makePayload({ cols: [base.cols[0]!, [{ ...base.cols[1]![0]!, tile: "month", data: month }]] });
+    const onAction = vi.fn();
+    const { element, teardown } = renderDeskBoard(payload, onAction);
+    document.body.append(element);
+    element.querySelector<HTMLElement>('[data-day="2026-11-30"]')!.click();
+    expect(onAction).toHaveBeenCalledTimes(1);
+    expect(onAction.mock.calls[0]![0]).toMatchObject({ action: "desk.day", payload: { date: "2026-11-30" } });
+    teardown();
+  });
+
+  it("nel mese le frecce spostano il fuoco, e oltre il bordo arriva al giorno nel mese nuovo", async () => {
+    registerDeskBoardRenderer();
+    const day = (date: string, out = false) => ({
+      date, day: Number(date.slice(-2)), out, note: null, lines: 0, tasks: 0, open: 0, late: false,
+      open_action: { action: "desk.day", payload: { date } },
+    });
+    const month = (number: number) => ({
+      v: 1, year: 2026, month: number, first_dow: 1, today: "2026-11-12",
+      weeks: [{ week: 49, days: [day("2026-11-29", number === 12), day("2026-11-30", number === 12), day("2026-12-01", number === 11)] }],
+      tasks: [], upcoming: [], unread: 0, tasks_unserved: false,
+      prev: { action: "desk.month.prev", payload: null }, next: { action: "desk.month.next", payload: null },
+      today_action: { action: "desk.month.today", payload: null },
+    });
+    const base = makePayload();
+    const node = (number: number) => ({
+      node: "custom", ns: DESK_NS, fallback: [],
+      payload: makePayload({ cols: [base.cols[0]!, [{ ...base.cols[1]![0]!, tile: "month", data: month(number) }]] }),
+    });
+    const container = document.createElement("div");
+    document.body.append(container);
+    const onAction = vi.fn();
+    const press = () => document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    const here = () => (document.activeElement as HTMLElement).dataset.day;
+    mountTree(container, node(11) as never, onAction);
+    container.querySelector<HTMLElement>('[data-day="2026-11-29"]')!.focus();
+    press();
+    expect(here()).toBe("2026-11-30");
+    expect(onAction).not.toHaveBeenCalled();
+    press();
+    expect(onAction.mock.calls.map(([ref]) => ref.action)).toEqual(["desk.month.next"]);
+    mountTree(container, node(12) as never, onAction);
+    await Promise.resolve();
+    expect(here()).toBe("2026-12-01");
+    container.remove();
+  });
+
+  it("Esc rimette il divisore dov'era, il rilascio lo salva dov'è", async () => {
+    const { element, memory, teardown } = renderDeskBoard(makePayload(), () => {});
+    document.body.append(element);
+    await vi.waitFor(() => expect(memory().sizes).not.toBeNull());
+    const boardEl = element.querySelector<HTMLElement>(".d-board")!;
+    boardEl.getBoundingClientRect = () => new DOMRect(0, 0, 800, 600);
+    const split = element.querySelector<HTMLElement>(".d-split")!;
+    const drag = () => {
+      split.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, clientX: 400, pointerId: 1 }));
+      window.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientX: 300, pointerId: 1 }));
+    };
+    drag();
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(boardEl.style.getPropertyValue("--dsplit")).toBe("0.5000");
+    expect(split.getAttribute("aria-valuenow")).toBe("50");
+    drag();
+    window.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, clientX: 300, pointerId: 1 }));
+    expect(memory().sizes!.split).toBeCloseTo(293 / 786, 4);
+    teardown();
+    await vi.waitFor(() => expect(setViewState).toHaveBeenCalledTimes(1));
   });
 });

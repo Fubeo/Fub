@@ -1,6 +1,6 @@
 //! Parsing: AST comrak → `DocumentModel` comune.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use std::sync::OnceLock;
 
@@ -251,7 +251,80 @@ struct Acc {
     slugs: HeadingSlugs,
 }
 
+/// I segni di commento che il modello non dice, letti dall'albero di comrak.
+pub(crate) struct Marks {
+    /// Quanti `%%` stanno nel codice, dove sono testo.
+    pub(crate) in_code: usize,
+    /// Il titolo di un link ne ha uno senza compagno.
+    pub(crate) lone_in_a_title: bool,
+}
+
+pub(crate) fn marks(source: &str) -> Marks {
+    use crate::hidden::{lone_mark, MARK};
+    let arena = Arena::new();
+    let options = build_options(&ParseContext::obsidian("n.md"));
+    let root = comrak::parse_document(&arena, text_policy::strip_bom(source), &options);
+    code_beats_dollars(&arena, root, source, &options);
+    let mut marks = Marks {
+        in_code: 0,
+        lone_in_a_title: false,
+    };
+    for node in root.descendants() {
+        match &node.data.borrow().value {
+            NodeValue::Code(code) => marks.in_code += code.literal.matches(MARK).count(),
+            NodeValue::CodeBlock(code) => {
+                marks.in_code +=
+                    code.info.matches(MARK).count() + code.literal.matches(MARK).count();
+            }
+            NodeValue::Link(link) | NodeValue::Image(link) => {
+                marks.lone_in_a_title |= lone_mark(&link.title);
+            }
+            _ => {}
+        }
+    }
+    marks
+}
+
 pub fn parse_markdown(source: &str, ctx: &ParseContext) -> Result<DocumentModel, FormatError> {
+    parse_collecting(source, ctx, None)
+}
+
+/// Dove sta scritta la destinazione di una definizione di riferimento: ciò che
+/// il modello non porta, e che serve solo a chi la riscrive.
+pub(crate) struct DefinitionSite {
+    pub(crate) label: String,
+    /// La destinazione decodificata.
+    pub(crate) url: String,
+    /// La destinazione com'è scritta, senza le parentesi angolari.
+    pub(crate) dest: Span,
+}
+
+impl DefinitionSite {
+    fn of(def: &Definition) -> Self {
+        DefinitionSite {
+            label: def.label.clone(),
+            url: def.url.clone(),
+            dest: def.dest,
+        }
+    }
+}
+
+/// Il parse, con le definizioni nell'ordine in cui stanno nella sorgente.
+pub(crate) fn parse_with_definitions(
+    source: &str,
+    ctx: &ParseContext,
+) -> Result<(DocumentModel, Vec<DefinitionSite>), FormatError> {
+    let mut sites = Vec::new();
+    let model = parse_collecting(source, ctx, Some(&mut sites))?;
+    sites.sort_by_key(|site| site.dest.start);
+    Ok((model, sites))
+}
+
+fn parse_collecting(
+    source: &str,
+    ctx: &ParseContext,
+    mut sites: Option<&mut Vec<DefinitionSite>>,
+) -> Result<DocumentModel, FormatError> {
     // `offsets` sulla sorgente **intera** — è lì che vivono gli `Span` — e a
     // comrak la vista senza BOM, perché per lui un `U+FEFF` in testa sarebbe
     // testo del primo blocco. La traslazione fra le due è una, e sta in
@@ -279,6 +352,9 @@ pub fn parse_markdown(source: &str, ctx: &ParseContext) -> Result<DocumentModel,
     // sourcepos dei paragrafi che restano: il contenuto residuo non comincia
     // più alla riga del primo `[`.
     let defs = recover_definitions(root, source, &offsets, &options);
+    if let Some(sites) = sites.as_deref_mut() {
+        sites.extend(defs.iter().map(DefinitionSite::of));
+    }
 
     let mut acc = Acc::default();
     let mut frontmatter = Frontmatter::default();
@@ -312,20 +388,7 @@ pub fn parse_markdown(source: &str, ctx: &ParseContext) -> Result<DocumentModel,
         let Some(block) = convert_block(child, source, &offsets, ctx, &mut acc, 1) else {
             continue;
         };
-        // L'ancora su riga propria (`^abc` da solo, subito dopo un blocco) è la
-        // sola forma con cui si indirizza un contenitore — una lista, una
-        // tabella, una citazione — perché lì dentro non c'è una coda di testo
-        // dove scriverla. Non è un blocco: appartiene a quello che la precede.
-        if let Some(id) = lone_anchor(&block) {
-            if let Some(prev) = body.last_mut().filter(|p| p.anchor().is_none()) {
-                set_anchor(prev, id);
-                if let Some(a) = acc.anchors.last_mut() {
-                    a.span = prev.span();
-                }
-                continue;
-            }
-        }
-        body.push(block);
+        push_block(&mut body, block, &mut acc);
     }
 
     if acc.depth_error {
@@ -337,9 +400,19 @@ pub fn parse_markdown(source: &str, ctx: &ParseContext) -> Result<DocumentModel,
     // Le definizioni recuperate entrano nell'albero **dopo** la conversione, nel
     // contenitore più profondo che contiene il loro span: il paragrafo che le
     // portava è stato staccato dal pre-pass, e lo span dice dove abitavano.
+    let known: HashSet<usize> = defs.iter().map(|def| def.span.start).collect();
     insert_definitions(defs, &mut body);
     if ctx.enabled(syntax::FOOTNOTES) {
-        recover_unreferenced_footnotes(source, frontmatter_end, &mut body);
+        let mut others = recover_unreferenced_footnotes(
+            source,
+            frontmatter_end,
+            ctx,
+            &mut body,
+            &mut acc,
+            sites,
+        );
+        others.retain(|def| !known.contains(&def.span.start));
+        insert_definitions(others, &mut body);
     }
 
     Ok(DocumentModel {
@@ -364,10 +437,19 @@ pub fn parse_markdown(source: &str, ctx: &ParseContext) -> Result<DocumentModel,
 /// `[^etichetta]:` con al più tre spazi di rientro. Entrano marcate
 /// `unreferenced`, in fondo come le altre definizioni, e la resa le salta come
 /// faceva comrak. Il loro testo non entra nella proiezione piatta: non c'era
-/// prima, e la ricerca resta quella di sempre.
-fn recover_unreferenced_footnotes(source: &str, frontmatter_end: usize, body: &mut Vec<Block>) {
+/// prima, e la ricerca resta quella di sempre. I loro link e i loro tag sì:
+/// senza, rinominare il file a cui portano li lascerebbe rotti, e rinominare un
+/// tag lascerebbe qui il nome vecchio.
+fn recover_unreferenced_footnotes(
+    source: &str,
+    frontmatter_end: usize,
+    ctx: &ParseContext,
+    body: &mut Vec<Block>,
+    acc: &mut Acc,
+    sites: Option<&mut Vec<DefinitionSite>>,
+) -> Vec<Definition> {
     if !source.contains("[^") {
-        return;
+        return Vec::new();
     }
     // Gli span in ordine d'inizio, ciascuno con la fine più lontana raggiunta
     // fin lì: una riga è coperta se un blocco comincia non dopo di lei e
@@ -386,7 +468,10 @@ fn recover_unreferenced_footnotes(source: &str, frontmatter_end: usize, body: &m
         reach = reach.max(*end);
         *end = reach;
     }
-    let mut line_start = 0;
+    let first = body.len();
+    let mut labels = String::new();
+    // Un BOM davanti alla prima riga non è testo.
+    let mut line_start = source.len() - text_policy::strip_bom(source).len();
     while line_start < source.len() {
         let line_end = source[line_start..]
             .find('\n')
@@ -395,20 +480,26 @@ fn recover_unreferenced_footnotes(source: &str, frontmatter_end: usize, body: &m
             .checked_sub(1)
             .filter(|at| *at >= line_start && source.as_bytes()[*at] == b'\r')
             .unwrap_or(line_end);
+        let line = &source[line_start..content_end];
+        let indent = line.bytes().take_while(|byte| *byte == b' ').count();
+        // Un blocco rientrato comincia dopo i suoi spazi: si guarda da lì, o una
+        // nota rientrata e citata sembrerebbe senza richiami ed entrerebbe due volte.
+        let text_start = line_start + indent;
         let free = line_start >= frontmatter_end && {
-            let before = covered.partition_point(|&(start, _)| start <= line_start);
-            before == 0 || covered[before - 1].1 <= line_start
+            let before = covered.partition_point(|&(start, _)| start <= text_start);
+            before == 0 || covered[before - 1].1 <= text_start
         };
         if free {
-            let line = &source[line_start..content_end];
-            let indent = line.bytes().take_while(|byte| *byte == b' ').count();
             let definition = (indent <= 3)
                 .then(|| line[indent..].strip_prefix("[^"))
                 .flatten()
                 .and_then(|rest| rest.find("]:").map(|end| (&rest[..end], &rest[end + 2..])));
             if let Some((label, rest)) = definition {
                 if !label.is_empty() && !label.contains(['[', ']']) {
-                    let start = line_start + indent;
+                    let start = text_start;
+                    // Ognuno nel suo capoverso: due etichette con un accento
+                    // grave o un dollaro farebbero un codice o una formula.
+                    labels.push_str(&format!("[^{label}]\n\n"));
                     let text = rest.trim();
                     let blocks = if text.is_empty() {
                         Vec::new()
@@ -434,6 +525,129 @@ fn recover_unreferenced_footnotes(source: &str, frontmatter_end: usize, body: &m
         }
         line_start = line_end + 1;
     }
+    if labels.is_empty() {
+        return Vec::new();
+    }
+    let (mut read, others) = footnotes_as_if_cited(source, &labels, ctx, sites);
+    for block in &mut body[first..] {
+        let Some(note) = read.remove(&block.span().start) else {
+            continue;
+        };
+        acc.links.extend(note.links);
+        acc.tags.extend(note.tags);
+        if let Block::Custom { blocks, span, .. } = block {
+            *blocks = note.blocks;
+            *span = note.span;
+        }
+    }
+    others
+}
+
+/// Una nota letta: tutto il suo span, il contenuto, i link e i tag che ci sono
+/// scritti.
+struct CitedNote {
+    span: Span,
+    blocks: Vec<Block>,
+    links: Vec<(Link, Range<usize>)>,
+    tags: Vec<Tag>,
+}
+
+/// Le note lette, ognuna dal byte in cui comincia.
+type CitedNotes = HashMap<usize, CitedNote>;
+
+/// Le definizioni di nota lette come se qualcuno le richiamasse: ognuna con le
+/// righe che la continuano, dal byte in cui comincia.
+///
+/// Il richiamo si aggiunge in fondo a una copia della sorgente, così ogni
+/// posizione resta quella del file. Se in fondo non si legge come testo (una
+/// recinzione mai chiusa) la definizione manca, e resta la sua prima riga.
+/// Accanto, le definizioni di collegamento che non stanno in nessuna di queste
+/// note: una in coda alla nota comrak la stacca, e la nota finisce prima.
+fn footnotes_as_if_cited(
+    source: &str,
+    labels: &str,
+    ctx: &ParseContext,
+    sites: Option<&mut Vec<DefinitionSite>>,
+) -> (CitedNotes, Vec<Definition>) {
+    let cited = format!("{source}\n\n{labels}\n");
+    let offsets = Offsets::new(&cited);
+    let arena = Arena::new();
+    let options = build_options(ctx);
+    let root = comrak::parse_document(&arena, text_policy::strip_bom(&cited), &options);
+    code_beats_dollars(&arena, root, &cited, &options);
+    if exceeds_max_depth(root) {
+        return (HashMap::new(), Vec::new());
+    }
+    escaped_pipes_in_cells(root, &cited, &offsets);
+    // Le definizioni di collegamento scritte dentro queste note: chi legge il
+    // documento non le vede, perché comrak ha tolto la nota dall'albero.
+    let defs = recover_definitions(root, &cited, &offsets, &options);
+    // Valgono però per tutto il documento: chi riscrive un link le deve trovare.
+    if let Some(sites) = sites {
+        let known: HashSet<usize> = sites.iter().map(|site| site.dest.start).collect();
+        sites.extend(
+            defs.iter()
+                .filter(|def| def.span.end <= source.len() && !known.contains(&def.dest.start))
+                .map(DefinitionSite::of),
+        );
+    }
+    let mut notes: Vec<CitedNote> = Vec::new();
+    for node in root.children() {
+        if !matches!(node.data.borrow().value, NodeValue::FootnoteDefinition(_)) {
+            continue;
+        }
+        let mut acc = Acc::default();
+        let block = convert_block(node, &cited, &offsets, ctx, &mut acc, 1);
+        if let Some(Block::Custom { blocks, span, .. }) = block.filter(|_| !acc.depth_error) {
+            if span.end <= source.len() {
+                notes.push(CitedNote {
+                    span,
+                    blocks,
+                    links: acc.links,
+                    tags: acc.tags,
+                });
+            }
+        }
+    }
+    // Le note non si accavallano: quella che può contenere una definizione è
+    // l'ultima che comincia non dopo di lei. Chiederlo a ogni nota costava
+    // note × definizioni.
+    notes.sort_unstable_by_key(|note| note.span.start);
+    let mut own: Vec<Vec<Definition>> = notes.iter().map(|_| Vec::new()).collect();
+    let mut others = Vec::new();
+    for def in defs {
+        let after = notes.partition_point(|note| note.span.start <= def.span.start);
+        match after.checked_sub(1) {
+            Some(at) if contains_span(notes[at].span, def.span) => own[at].push(def),
+            _ if def.span.end <= source.len() => others.push(def),
+            _ => {}
+        }
+    }
+    let found = notes
+        .into_iter()
+        .zip(own)
+        .map(|(mut note, own)| {
+            insert_definitions(own, &mut note.blocks);
+            (note.span.start, note)
+        })
+        .collect();
+    (found, others)
+}
+
+/// Il titolo di un riquadro com'è scritto dopo `[!tipo]`.
+fn written_title<'a>(source: &'a str, span: Span, title: &str) -> Option<&'a str> {
+    let line = source.get(span.start..)?.lines().next()?;
+    let (_, after) = line.split_once("[!")?;
+    let (_, after) = after.split_once(']')?;
+    [after, after.trim_start_matches(['-', '+'])]
+        .into_iter()
+        .map(str::trim)
+        .find(|written| decoded(written).trim() == title.trim())
+}
+
+/// Un pezzo di sorgente come testo: escape ed entità sciolti.
+pub(crate) fn decoded(text: &str) -> String {
+    decode_segment(text, text, 0)
 }
 
 mod blocks;
@@ -449,13 +663,15 @@ use blocks::{
     block_inlines, convert_block_children, convert_table, custom, push_link, synthetic_label,
     term_span, written_alias,
 };
-use definition_text::{contains_span, definitions_from_slice, insert_definitions};
+use definition_text::{contains_span, definitions_from_content, insert_definitions};
+pub(crate) use definition_text::{dest_at, title_at};
 use definitions::{recover_definitions, Definition};
 use frontmatter::{frontmatter_verbatim, parse_frontmatter};
-use html_entities::{decode_segment, under_escape};
+pub(crate) use html_entities::decode_destination;
+use html_entities::{decode_segment, entity, under_escape};
 use inlines::{convert_inlines, is_escaped};
 use spans::{
-    clipped_after_sibling, clipped_to_child, lone_anchor, set_anchor, sourcepos_span, span_of,
+    clipped_after_sibling, clipped_to_child, heading_anchor, push_block, sourcepos_span, span_of,
     strip_marker, trailing_anchor, FoundAnchor,
 };
 
@@ -478,7 +694,7 @@ fn convert_block<'a>(
         NodeValue::Heading(h) => {
             // L'ancora si legge sul SORGENTE prima di convertire, e si toglie
             // poi da testo e inline: `^abc` è indirizzo, non contenuto.
-            let anchor = trailing_anchor(source, span, acc);
+            let anchor = heading_anchor(source, span, h.setext, acc);
             let mut text = String::new();
             let inlines = block_inlines(
                 node,
@@ -560,7 +776,7 @@ fn convert_block<'a>(
                 let mut blocks = Vec::new();
                 for b in item.children() {
                     if let Some(block) = convert_block(b, source, offsets, ctx, acc, down) {
-                        blocks.push(block);
+                        push_block(&mut blocks, block, acc);
                     }
                 }
                 items.push(ListItem {
@@ -623,12 +839,23 @@ fn convert_block<'a>(
         NodeValue::Alert(alert) => {
             let blocks = convert_block_children(node, source, offsets, ctx, acc, down);
             let kind = format!("{:?}", alert.alert_type).to_lowercase();
-            Some(custom(
-                custom_kind::CALLOUT,
-                serde_json::json!({ "type": kind, "title": alert.title }),
-                blocks,
-                span,
-            ))
+            let mut attrs = serde_json::json!({ "type": kind, "title": alert.title });
+            // Con un `%%` il titolo decodificato non dice più che cosa sia
+            // codice, escape o commento: accanto ne resta la sorgente.
+            if let Some(title) = alert.title.as_deref().filter(|t| t.contains("%%")) {
+                if let Some(written) = written_title(source, span, title) {
+                    attrs["source"] = written.into();
+                }
+            }
+            // Il segno del ripiegabile, che il titolo da solo non distingue da un
+            // trattino scritto dopo lo spazio.
+            let line = source
+                .get(span.start..)
+                .and_then(|rest| rest.lines().next());
+            if let Some(fold) = line.and_then(crate::callouts::written_fold) {
+                attrs["fold"] = fold.sign().into();
+            }
+            Some(custom(custom_kind::CALLOUT, attrs, blocks, span))
         }
         NodeValue::Table(t) => Some(convert_table(
             node,

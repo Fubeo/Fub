@@ -24,7 +24,7 @@ use std::time::{Duration, Instant};
 use camino::{Utf8Path, Utf8PathBuf};
 use fub_abi::command::{CommandEffect, InvokeMode};
 use fub_abi::settings::SettingValue;
-use fub_abi::traits::{HostApi, JobSpec, Plugin, PluginManifest, PluginPermissions};
+use fub_abi::traits::{HostApi, JobId, JobSpec, Plugin, PluginManifest, PluginPermissions};
 use fub_abi::{Event, PluginError};
 use fub_format_craft::{
     CraftPreview, Missing, PreviewOrigin, PreviewSize, RenderConsent, PREVIEW_COMMAND, RENDER_JOB,
@@ -290,13 +290,19 @@ impl Vault {
 
 /// L'esito del prossimo `craft.render` finito.
 fn render_done(events: &Subscription) -> Result<CraftPreview, PluginError> {
+    render_done_with_id(events).1
+}
+
+/// Come [`render_done`], col suo id.
+fn render_done_with_id(events: &Subscription) -> (JobId, Result<CraftPreview, PluginError>) {
     loop {
         let notice = events
             .recv_timeout(Duration::from_secs(30))
             .expect("the render job ends");
-        if let Event::JobDone { job, result, .. } = notice.event {
+        if let Event::JobDone { id, job, result } = notice.event {
             if job == RENDER_JOB {
-                return result.map(|value| serde_json::from_value(value).unwrap());
+                let result = result.map(|value| serde_json::from_value(value).unwrap());
+                return (id, result);
             }
         }
     }
@@ -376,8 +382,16 @@ fn with_consent_one_gesture_makes_one_preview_and_the_cache_answers_after() {
     // Una seconda richiesta mentre la prima lavora: nessuna CLI in più.
     let second = vault.render(DRAWING).unwrap();
     assert!(second.queued, "{second:?}");
+    // Le due risposte nominano lo stesso job, quello che annuncia la fine.
+    assert!(first.job.is_some());
+    assert_eq!(second.job, first.job);
+    wait_for("the CLI starts", || script.calls() == 1);
+    assert_eq!(vault.render(DRAWING).unwrap().job, first.job);
 
-    let done = render_done(&events).unwrap();
+    let (id, done) = render_done_with_id(&events);
+    assert_eq!(Some(id), first.job);
+    let done = done.unwrap();
+    assert_eq!(done.job, None);
     assert_eq!(done.origin, PreviewOrigin::Cli);
     assert_eq!(done.missing, None);
     assert!(done.render.is_none());
@@ -523,7 +537,11 @@ fn no_way_without_the_gesture(vault: &Vault, script: &Script, doc: &str, app: &s
             .invoke_job(vault.vault(), CRAFT_ID, RENDER_JOB, payload)
             .unwrap_err();
         assert!(matches!(error, PluginError::Unserved(_)), "{error:?}");
-        assert_eq!(key_of(&error), "render.no_ticket");
+        // L'esito di un job è già una frase, risolta dal runner.
+        assert_eq!(
+            error.message().as_literal(),
+            Some("L'anteprima con l'app parte solo da un gesto in Fub.")
+        );
     }
 
     // Un componente di terzi, con i permessi di comandi e impostazioni.
@@ -652,6 +670,61 @@ fn a_sleeping_cli_stops_after_twenty_seconds() {
     assert!(took < Duration::from_secs(24), "{took:?}");
     assert_eq!(done.missing, Some(Missing::Failed));
     script.all_gone();
+    // Un computer lento non è colpa del file: la scheda offre di riprovare.
+    assert!(done.render.is_some());
+    assert!(vault.preview(DRAWING).render.is_some());
+}
+
+/// Due anteprime lente tengono i due thread dei job; la terza si annulla
+/// mentre è in coda, e il gesto dopo ne avvia un'altra.
+#[test]
+fn a_render_cancelled_in_the_queue_leaves_its_place() {
+    let _serial = serial();
+    let script = Script::new(
+        "[ -e \"$d/svelto\" ] && cat \"$d/good.png\" > \"$out\" && exit 0\n\
+         sleep 25 &\necho $! >> \"$d/pids\"\nwait",
+    );
+    let slow = ["a.vectorcraft", "b.vectorcraft"];
+    let files: Vec<(&str, Vec<u8>)> = slow
+        .into_iter()
+        .chain([DRAWING])
+        .map(|doc| (doc, drawing(doc, 0)))
+        .collect();
+    let vault = Vault::with(&script, &files, "on");
+    let events = vault.events();
+    let started = || loop {
+        let notice = events.recv_timeout(Duration::from_secs(10)).unwrap();
+        if let Event::JobStarted { id, job } = notice.event {
+            if job == RENDER_JOB {
+                break id;
+            }
+        }
+    };
+    let mut ids = Vec::new();
+    for doc in slow {
+        assert!(vault.render(doc).unwrap().queued, "{doc}");
+        ids.push(started());
+        let running = ids.len();
+        wait_for("the slow script starts", || script.calls() == running);
+    }
+    assert!(vault.render(DRAWING).unwrap().queued);
+    let waiting = started();
+    assert!(vault.render(DRAWING).unwrap().queued, "aspetta ancora");
+    vault.host.cancel_job(vault.vault(), waiting).unwrap();
+    for id in ids {
+        vault.host.cancel_job(vault.vault(), id).unwrap();
+    }
+    for _ in 0..3 {
+        let error = render_done(&events).unwrap_err();
+        assert!(matches!(error, PluginError::Cancelled(_)), "{error:?}");
+    }
+    assert_eq!(script.calls(), 2, "la terza non è partita");
+
+    std::fs::write(script.file("svelto"), "").unwrap();
+    assert!(vault.render(DRAWING).unwrap().queued);
+    let done = render_done(&events).unwrap();
+    assert_eq!(done.origin, PreviewOrigin::Cli);
+    assert_eq!(script.calls(), 3);
 }
 
 #[test]

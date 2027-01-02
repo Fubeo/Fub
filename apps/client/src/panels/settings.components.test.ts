@@ -179,7 +179,7 @@ async function openComponents(): Promise<void> {
       <button id="settings-close"></button>
       <div id="settings-body"></div>
     </section>`;
-  mountSettings({ openVault: async () => {}, reloadProvider: box.reloadProvider });
+  mountSettings({ openVault: async () => "opened", reloadProvider: box.reloadProvider });
   document.querySelector<HTMLButtonElement>("#open-settings")!.click();
   document.querySelector<HTMLButtonElement>('button[data-settings-page="componenti"]')!.click();
   await vi.waitFor(() => {
@@ -234,7 +234,7 @@ async function openSettings(entries: SettingEntry[], themes: ThemeInfo[] = [], h
   box.themes = themes;
   document.documentElement.dataset.theme = box.themeLight;
   box.host = host ?? createFakeHost({ settings: entries });
-  mountSettings({ openVault: async () => {}, reloadProvider: box.reloadProvider });
+  mountSettings({ openVault: async () => "opened", reloadProvider: box.reloadProvider });
   document.querySelector<HTMLButtonElement>("#open-settings")!.click();
   const targetPage = pageId ?? (themes.length > 0 ? "temi" : entries[0] ? pageIdForEntry(entries[0]) : "temi");
   await vi.waitFor(() => expect(document.querySelector(`button[data-settings-page="${targetPage}"]`)).not.toBeNull());
@@ -349,6 +349,65 @@ describe("inventario dei componenti installati", () => {
       expect(again).not.toBe(details);
       expect(again.open).toBe(true);
     });
+  });
+
+  it("una voce del catalogo dice a parole che cos'è e che cosa può fare", async () => {
+    box.host = createFakeHost({ installedPlugins: [] });
+    const entry = {
+      id: "acme.x", name: "Voce", version: "1.0.0", kind: "plugin", provenance: "Acme", license: "MIT",
+      compatible: ">=1", digest: "d", size: "1", abi: "1", permissions: ["acme:nuovo", "fub:camera"], revoked: false,
+    };
+    vi.spyOn(box.host.module.api, "catalogSearch").mockResolvedValue(
+      [entry, { ...entry, id: "acme.y", kind: "theme", permissions: [] }] as never);
+    await openComponents();
+    document.querySelector<HTMLButtonElement>(".settings-catalog .settings-actions button")!.click();
+    await vi.waitFor(() => expect(document.querySelectorAll("[data-catalog-entry]")).toHaveLength(2));
+    const [plugin, theme] = [...document.querySelectorAll("[data-catalog-entry]")];
+    expect(plugin!.querySelector(".setting-label")!.textContent).toBe("Voce · 1.0.0 · Componente");
+    expect(theme!.querySelector(".setting-label")!.textContent).toBe("Voce · 1.0.0 · Tema");
+    expect(plugin!.textContent).toContain(
+      "Permessi: Può usare la fotocamera. acme:nuovo: Questa versione di Fub non conosce questo permesso");
+    expect(plugin!.textContent).not.toContain("fub:camera");
+  });
+
+  it("una voce del catalogo fa una cosa per volta, e una rinuncia la libera", async () => {
+    box.host = createFakeHost({ installedPlugins: [installed()] });
+    const api = box.host.module.api;
+    const found = {
+      id: installed().id, name: "Voce", version: "1.0.0", kind: "plugin", provenance: "Acme", license: "MIT",
+      compatible: true, digest: "d", size: 1, abi: "1", permissions: [], revoked: false,
+    };
+    vi.spyOn(api, "catalogSearch").mockResolvedValue([found] as never);
+    let finish = (): void => {};
+    const update = vi.spyOn(api, "catalogUpdate").mockImplementation(
+      () => new Promise((resolve) => { finish = () => resolve(undefined as never); }));
+    const rollback = vi.spyOn(api, "catalogRollback").mockResolvedValue(undefined as never);
+    await openComponents();
+    const buttons = () => [...document.querySelectorAll<HTMLButtonElement>("[data-catalog-entry] button")];
+    const search = () => document.querySelector<HTMLButtonElement>(".settings-catalog .settings-actions button")!.click();
+    search();
+    await vi.waitFor(() => expect(buttons()).toHaveLength(2));
+
+    box.confirm = false;
+    buttons()[0]!.click();
+    expect(buttons().map((button) => button.disabled)).toEqual([true, true]);
+    await vi.waitFor(() => expect(buttons().map((button) => button.disabled)).toEqual([false, false]));
+    expect(update).not.toHaveBeenCalled();
+
+    box.confirm = true;
+    box.file = "/voce.wasm";
+    buttons()[0]!.click();
+    await vi.waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+    // Una ricerca rifatta intanto non riapre la voce.
+    search();
+    await vi.waitFor(() => expect(buttons()).toHaveLength(2));
+    expect(buttons().map((button) => button.disabled)).toEqual([true, true]);
+    buttons()[1]!.dispatchEvent(new Event("click"));
+    await Promise.resolve();
+    expect(rollback).not.toHaveBeenCalled();
+    finish();
+    await vi.waitFor(() => expect(document.querySelector("[data-catalog-entry]")).toBeNull());
+    box.file = null;
   });
 
   it("un'installazione in collisione non prende i controlli permission dell'official", async () => {
@@ -773,7 +832,7 @@ describe("la riga di un componente da aprire", () => {
         <button id="settings-close"></button>
         <div id="settings-body"></div>
       </section>`;
-    mountSettings({ openVault: async () => {}, reloadProvider: box.reloadProvider });
+    mountSettings({ openVault: async () => "opened", reloadProvider: box.reloadProvider });
   }
   const panel = () => document.querySelector<HTMLElement>("#settings-panel")!;
   const tabOf = (name: string) =>
@@ -835,7 +894,7 @@ describe("la riga di un componente da aprire", () => {
 
   it("smontato il pannello, la porta non apre più niente", () => {
     mountPanel();
-    const stop = mountSettings({ openVault: async () => {}, reloadProvider: box.reloadProvider });
+    const stop = mountSettings({ openVault: async () => "opened", reloadProvider: box.reloadProvider });
     stop();
     expect(showComponent("fub.search")).toBe(false);
   });

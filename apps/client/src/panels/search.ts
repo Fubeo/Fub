@@ -46,9 +46,15 @@ let sortMode: SearchSort = "relevance";
 let collapsedResults = false;
 /// «Più contesto»: sotto ogni occorrenza le righe attorno, lette dalla nota.
 let widerContext = false;
+/// «Sintassi»: gli operatori restano in vista finché non si chiudono dal menu,
+/// anche quando la lista si rifà perché si scrive o il vault cambia.
+let syntaxOpen = false;
 const excluded = new Set<string>();
 const excludedFolders = new Set<string>();
 let shownHits: DocumentMatch[] = [];
+/// La domanda (e l'ordine) di `shownHits`: rifatta la stessa, la lista resta
+/// lunga com'era.
+let shownQuestion = "";
 let searchTimer: number | undefined;
 /// Una risposta lenta di una query vecchia non deve sovrascrivere i risultati di
 /// una più recente. Il contatore scritto a mano che stava qui è diventato il
@@ -56,6 +62,10 @@ let searchTimer: number | undefined;
 /// tutt'e tre i modi: un giro per ricerca, il controllo anche nel ramo
 /// d'errore, e l'annullamento a mani vuote.
 const race = new Race();
+/// L'ultima ricerca partita: vero quando ha disegnato le **sue** righe, falso
+/// se una più nuova l'ha superata o se la sintassi è a metà, e in lista
+/// restano le righe di prima.
+let answered: Promise<boolean> = Promise.resolve(true);
 /// Le opzioni e la sostituzione, create da `mountSearch` e sciolte con lei.
 let searchTools: SearchTools | null = null;
 /// La query del vault **di questa sessione**: aprire un risultato non la azzera
@@ -74,6 +84,10 @@ export function mountSearch(lifetime: Lifetime): void {
   });
   lifetime.listen(searchInputEl, "input", () => {
     searchTools?.invalidate();
+    // Il pannello lo porta avanti chi cerca (qui e in `searchFor`), mai una
+    // risposta: arriva dopo, anche da sola quando il vault cambia, e si
+    // riprendeva la barra da chi intanto era passato ai file.
+    if (searchInputEl.value.trim() !== "") showPanel("search");
     scheduleSearch();
   });
   lifetime.listen(searchInputEl, "keydown", (e) => {
@@ -83,23 +97,19 @@ export function mountSearch(lifetime: Lifetime): void {
     if (composingKey(e)) return;
     if (e.key === "Enter") {
       e.preventDefault();
-      // Una battuta ancora in attesa del debounce: prima si cerca il testo che
-      // c'è, poi si apre il suo primo risultato — non quello della query di prima.
-      if (searchTimer !== undefined) {
-        window.clearTimeout(searchTimer);
-        searchTimer = undefined;
-        void runSearch().then(openFirstResult);
-      } else {
-        openFirstResult();
-      }
+      // Si apre il primo risultato del testo che c'è, mai quello della query di
+      // prima: una battuta ancora nel debounce si cerca adesso, una ricerca in
+      // volo si aspetta.
+      if (searchTimer !== undefined) void runSearch();
+      void answered.then((own) => {
+        if (own) openFirstResult();
+      });
     } else if (e.key === "Escape") {
       searchInputEl.value = "";
-      excluded.clear();
-      excludedFolders.clear();
-      race.cancel();
-      searchResultsEl.innerHTML = "";
-      searchSummaryEl.textContent = "";
-      drawExclusions();
+      changeExclusions(() => {
+        excluded.clear();
+        excludedFolders.clear();
+      });
     }
   });
   wireSearchListKeys(lifetime);
@@ -111,7 +121,7 @@ export function mountSearch(lifetime: Lifetime): void {
   // riconciliando tutti i pannelli da zero.
   registerPanel({
     id: "shell:search",
-    title: "Risultati",
+    get title() { return t("search.results"); },
     placement: "left_sidebar",
     refresh: refreshOn("index_updated", "batch_ended"),
     visible: () => isPanelVisible("search"),
@@ -160,19 +170,30 @@ function clearSearchState(): void {
   searchInputEl.value = "";
   excluded.clear();
   excludedFolders.clear();
-  shownHits = [];
-  race.cancel();
-  searchResultsEl.innerHTML = "";
-  searchSummaryEl.textContent = "";
+  // A casella vuota la ricerca svuota la lista e toglie etichette e attesa.
+  void runSearch();
+}
+
+/// Cambia le esclusioni e rifà la ricerca. Il piano di «Sostituisci» era stato
+/// letto con quelle di prima: «Applica» scriverebbe in una nota appena esclusa.
+function changeExclusions(change: () => void): void {
+  change();
+  searchTools?.invalidate();
+  void runSearch();
 }
 
 /// Avvia una ricerca da fuori (il click su un tag, `ViewUpdate::RunSearch`, un
 /// `CommandEffect::RunSearch`): riempie la barra e usa lo stesso giro
 /// dell'utente, invece di una seconda strada che diverge.
 export function searchFor(query: string): void {
+  // Chi chiama scrive nella sintassi della barra: con l'espressione regolare
+  // accesa `tag:casa` diventerebbe un modello. E il piano di «Sostituisci»
+  // letto per la ricerca di prima non vale per questa.
+  searchTools?.readBarSyntax();
   excluded.clear();
   excludedFolders.clear();
   searchInputEl.value = query;
+  showPanel("search");
   void runSearch();
 }
 
@@ -180,17 +201,27 @@ export function searchFor(query: string): void {
 /// una lista che nessuno legge, e si chiede di restringere la ricerca.
 const REPLACE_LIMIT = 500;
 
+/// La domanda che la casella fa adesso, opzioni ed esclusioni comprese. La
+/// fanno uguale la prima finestra, le successive e «Sostituisci».
+function currentExpression(query: string, exclusions = true): ReturnType<typeof searchExpression> {
+  const options = searchTools?.options();
+  const expression = searchExpression(
+    options ? queryText(query, options) : query,
+    exclusions ? [...excluded] : [],
+    exclusions ? [...excludedFolders] : [],
+  );
+  return options ? applyOptions(expression, options) : expression;
+}
+
 /// Che cosa sostituirebbe la ricerca di adesso: la stringa, e le note **che i
 /// risultati mostrano** (esclusioni comprese), non il vault intero.
 async function currentReplacement(): Promise<Replacement> {
   const raw = searchInputEl.value.trim();
   const options = searchTools?.options();
   if (raw === "" || !options) return { reason: "empty" };
-  const expression = applyOptions(
-    searchExpression(queryText(raw, options), [...excluded], [...excludedFolders]),
-    options,
-  );
-  const find = replaceableText(expression, options);
+  const expression = currentExpression(raw);
+  // Le esclusioni scelgono le note, non la stringa: si legge ciò che è scritto.
+  const find = replaceableText(currentExpression(raw, false), options);
   if (find === null) return { reason: "not_text" };
   const docs: string[] = [];
   for (;;) {
@@ -226,34 +257,50 @@ function stopWaiting(): void {
   searchResultsEl.querySelector(":scope > .skeleton")?.remove();
 }
 
-async function runSearch(): Promise<void> {
+function runSearch(): Promise<boolean> {
+  window.clearTimeout(searchTimer);
+  searchTimer = undefined;
+  answered = drawSearch();
+  return answered;
+}
+
+/// Una sintassi a metà si dice nel riepilogo; i risultati restano dove sono.
+function showIncomplete(error: SearchSyntaxError): void {
+  race.cancel();
+  stopWaiting();
+  searchSummaryEl.textContent = t("search.syntax_incomplete", { reason: error.message });
+  setTooltip(searchSummaryEl, "");
+}
+
+/// Il giro di `runSearch`: vero se in lista ci sono le righe di questa ricerca.
+async function drawSearch(): Promise<boolean> {
   const query = searchInputEl.value.trim();
   drawExclusions();
   if (!query) {
     race.cancel();
     stopWaiting();
+    shownHits = [];
     searchResultsEl.innerHTML = "";
     searchSummaryEl.textContent = "";
-    return;
+    setTooltip(searchSummaryEl, "");
+    return true;
   }
   // Una sintassi a metà (`tag:` senza valore, una virgoletta aperta) è lo
   // stato normale di chi sta scrivendo, non un guasto: lo si dice nel
   // riepilogo e i risultati di prima restano dove sono.
   let expression: ReturnType<typeof searchExpression>;
   try {
-    const options = searchTools?.options();
-    expression = searchExpression(options ? queryText(query, options) : query, [...excluded], [...excludedFolders]);
-    if (options) expression = applyOptions(expression, options);
+    expression = currentExpression(query);
   } catch (error) {
     if (error instanceof SearchSyntaxError) {
-      race.cancel();
-      stopWaiting();
-      searchSummaryEl.textContent = t("search.syntax_incomplete", { reason: error.message });
-      return;
+      showIncomplete(error);
+      return false;
     }
     showSearchResults([], errorText(error, "specie"), false, 0);
-    return;
+    return true;
   }
+  const question = questionOf(expression);
+  const rows = question === shownQuestion ? shownHits.length : 0;
   // Caricamento: si mostra solo se il giro è ancora l'ultimo dopo
   // `SKELETON_DELAY_MS`, così una risposta rapida non lampeggia. Un elenco
   // ancora vuoto mostra la sagoma dei risultati; uno pieno resta dov'è.
@@ -262,10 +309,9 @@ async function runSearch(): Promise<void> {
       searchSummaryEl.textContent = testoP8("search.loading");
       searchResultsEl.setAttribute("aria-busy", "true");
       if (searchResultsEl.childElementCount === 0) searchResultsEl.append(skeleton(SKELETON_ROWS, "li"));
-      showPanel("search");
     }
   }, SKELETON_DELAY_MS);
-  await race.last(async (expected) => {
+  const drawn = await race.last(async (expected) => {
     try {
       // Ciò che l'utente digita è **testo cercato**, non una sintassi: la stringa
       // è il campo di una foglia, e non c'è più un parser di terzi che possa
@@ -285,56 +331,57 @@ async function runSearch(): Promise<void> {
       type SearchPage = { items: DocumentMatch[]; total: number };
       type SearchFailure = { error: string };
       const isFailure = (v: SearchPage | SearchFailure): v is SearchFailure => "error" in v;
+      const indexing = stillIndexing();
       const page = await expected(
         Promise.resolve()
-          .then(() => loadHits(expression, 0))
+          .then(() => loadHits(expression, rows))
           .catch((e: unknown): SearchFailure => ({ error: errorText(e, "specie") })),
       );
       if (isFailure(page)) {
         showSearchResults([], page.error, false, 0);
-        return;
+        return true;
       }
       const hits: DocumentMatch[] = page.items;
       const total = page.total;
 
-      // **Zero risultati mentre il vault indicizza non è «niente trovato»** (§15.7).
-      // Un vault si apre in due tempi: appena scansionato è utilizzabile, e la
-      // ricerca si popola dopo. Nei primi secondi di un vault grande la risposta
-      // vera è *non lo so ancora*, e disegnarla come una risposta negativa
-      // manderebbe a cercare altrove chi aveva cercato bene.
-      //
-      // Lo si chiede **solo quando la risposta è vuota**: è l'unico caso in cui la
-      // distinzione cambia cosa si scrive, e a ogni tasto premuto su una ricerca
-      // che trova non si paga niente.
-      let partial = false;
-      if (hits.length === 0) {
-        // Lo stato del vault è una **rifinitura del messaggio**: se non si riesce
-        // a chiederlo, si dice «nessun risultato» come si è sempre fatto. Un
-        // errore qui non deve togliere all'utente i risultati che ha.
-        partial = await expected(
-          vaultStatus()
-            .then((s) => s.indexing === "running")
-            .catch(() => false),
-        );
-      }
-      showSearchResults(hits, null, partial, total);
+      const unfinished = await expected(indexing);
+      shownQuestion = question;
+      showSearchResults(hits, null, unfinished, total);
+      return true;
     } finally {
       window.clearTimeout(slow);
     }
   });
+  return drawn ?? false;
 }
 
+/// **Una risposta data mentre il vault indicizza non è intera** (§15.7). Un
+/// vault si apre in due tempi: appena scansionato è utilizzabile, e la ricerca
+/// si popola dopo. Nei primi secondi di un vault grande zero risultati vuol
+/// dire *non lo so ancora*, e pochi risultati *finora*: il riassunto lo dice.
+///
+/// È una rifinitura del messaggio: se lo stato non si riesce a chiedere, non
+/// toglie a nessuno i risultati che ha.
+function stillIndexing(): Promise<boolean> {
+  return vaultStatus().then((s) => s.indexing === "running").catch(() => false);
+}
+
+function questionOf(expression: ReturnType<typeof searchExpression>): string {
+  return `${sortMode} ${JSON.stringify(expression)}`;
+}
+
+/// Quante note si chiedono per volta, nell'ordine scelto.
+const pageSize = (): number => (sortMode === "relevance" ? SEARCH_PAGE : SORT_PAGE);
+
 /// Carica i risultati nell'ordine scelto. Per rilevanza è la finestra del
-/// kernel (`already` + una pagina); per nome o data, una finestra larga che si
+/// kernel, almeno `rows` righe; per nome o data, una finestra larga che si
 /// ordina qui, con le date chieste al vault solo quando servono.
 async function loadHits(
   expression: ReturnType<typeof searchExpression>,
-  already: number,
+  rows: number,
 ): Promise<{ items: DocumentMatch[]; total: number }> {
-  if (sortMode === "relevance") {
-    return matchingDocuments(expression, { offset: 0, limit: already + SEARCH_PAGE });
-  }
-  const loaded = await matchingDocuments(expression, { offset: 0, limit: already + SORT_PAGE });
+  const loaded = await matchingDocuments(expression, { offset: 0, limit: Math.max(rows, pageSize()) });
+  if (sortMode === "relevance") return loaded;
   const times = sortMode.startsWith("modified") ? await entryTimes() : {};
   return { items: sortHits(loaded.items, sortMode, times), total: loaded.total };
 }
@@ -353,8 +400,8 @@ function showSearchResults(
   indexing = false,
   total = hits.length,
 ): void {
-  showPanel("search");
   stopWaiting();
+  const refocus = focusInList();
   // Il conteggio è un **argomento**, non una parola declinata: «1 risultato»
   // e «2 risultati» erano due rami di un ternario, che è la forma che una
   // lingua con tre plurali non può scrivere. Vale qui come vale in Rust, dove
@@ -362,6 +409,9 @@ function showSearchResults(
   //
   // L'errore non è mai zero risultati (U15): ha testo suo e azione Riprova.
   // Il totale oltre la finestra non si tace (U12): si dice quante restano.
+  // Il motivo sta anche nel suggerimento, e se ne va con l'errore: una ricerca
+  // riuscita dopo non porta quello di prima.
+  setTooltip(searchSummaryEl, error ?? "");
   if (error) {
     searchSummaryEl.textContent = t("search.unavailable");
     searchResultsEl.innerHTML = "";
@@ -373,17 +423,18 @@ function showSearchResults(
     const li = document.createElement("li");
     li.appendChild(retry);
     searchResultsEl.appendChild(li);
-    setTooltip(searchSummaryEl, error);
+    refocus();
     return;
   }
+  const counted = total > hits.length
+    ? testoP8("search.count_limited", hits.length, total)
+    : t("search.count", { count: hits.length });
   searchSummaryEl.textContent =
     hits.length === 0
-      ? indexing
-        ? t("search.indexing")
-        : t("search.empty")
-      : total > hits.length
-        ? testoP8("search.count_limited", hits.length, total)
-        : t("search.count", { count: hits.length });
+      ? t(indexing ? "search.indexing" : "search.empty")
+      : indexing
+        ? `${counted} · ${t("search.indexing")}`
+        : counted;
 
   searchResultsEl.innerHTML = "";
   shownHits = hits;
@@ -420,9 +471,9 @@ function showSearchResults(
   // Gli operatori della barra, detti a parole: la sintassi c'è ed è ricca, ma
   // da un segnaposto non si scopre.
   const toggleSyntax = (): void => {
-    const open = tools.querySelector(".search-syntax");
-    if (open) open.remove();
-    else tools.append(syntaxHelp());
+    syntaxOpen = !syntaxOpen;
+    if (syntaxOpen) tools.append(syntaxHelp());
+    else tools.querySelector(".search-syntax")?.remove();
   };
   more.addEventListener("click", () => {
     const items: MenuItem[] = [];
@@ -441,7 +492,7 @@ function showSearchResults(
     items.push({
       label: t("search.syntax_help"),
       choice: "checkbox",
-      checked: tools.querySelector(".search-syntax") !== null,
+      checked: syntaxOpen,
       run: toggleSyntax,
     });
     if (hits.length > 0) {
@@ -471,6 +522,7 @@ function showSearchResults(
     showContextMenu(more, items, { onClose: () => more.setAttribute("aria-expanded", "false") });
   });
   tools.append(more);
+  if (syntaxOpen) tools.append(syntaxHelp());
   searchResultsEl.append(tools);
   // Le righe si montano **fuori dal documento** e si attaccano in una volta
   // sola. Non è cosmetica: una pagina di cinquanta note con le loro occorrenze
@@ -552,8 +604,7 @@ function showSearchResults(
       omit.textContent = t("search.exclude");
       omit.setAttribute("aria-label", t("search.exclude_doc", { doc: row.doc }));
       omit.addEventListener("click", () => {
-        excluded.add(row.doc);
-        void runSearch();
+        changeExclusions(() => excluded.add(row.doc));
       });
       li.appendChild(omit);
       const slash = row.doc.lastIndexOf("/");
@@ -566,8 +617,7 @@ function showSearchResults(
         omitFolder.textContent = t("search.exclude_folder", { folder });
         omitFolder.setAttribute("aria-label", t("search.exclude_folder", { folder }));
         omitFolder.addEventListener("click", () => {
-          excludedFolders.add(folder);
-          void runSearch();
+          changeExclusions(() => excludedFolders.add(folder));
         });
         li.appendChild(omitFolder);
       }
@@ -580,7 +630,7 @@ function showSearchResults(
     more.type = "button";
     more.className = "search-result";
     more.textContent = testoP8("search.more", hits.length, total);
-    more.addEventListener("click", () => void runSearchMore(total));
+    more.addEventListener("click", () => void runSearchMore());
     li.appendChild(more);
     newItems.appendChild(li);
   }
@@ -603,51 +653,71 @@ function showSearchResults(
   const exclusions = excluded.size + excludedFolders.size;
   if (!error && hits.length === 0 && !indexing && exclusions > 0) {
     const li = document.createElement("li");
+    li.className = "hit-no-exclusions";
     const clear = document.createElement("button");
     clear.type = "button";
     clear.className = "search-result";
     clear.textContent = t("search.exclusions_clear", { count: exclusions });
-    clear.addEventListener("click", () => {
+    clear.addEventListener("click", () => changeExclusions(() => {
       excluded.clear();
       excludedFolders.clear();
-      void runSearch();
-    });
+    }));
     li.appendChild(clear);
     newItems.appendChild(li);
   }
   searchResultsEl.appendChild(newItems);
   wireSearchListSelection();
+  refocus();
+}
+
+/// Ridisegnare la lista butta il pulsante che ha il fuoco. Rende chi lo rimette,
+/// a lista nuova: sulla stessa riga se c'è ancora, se no su quella che ha preso
+/// il suo posto; dal menu dell'ordine, sul menu.
+function focusInList(): () => void {
+  const focused = document.activeElement;
+  if (!(focused instanceof HTMLElement) || !searchResultsEl.contains(focused)) return () => {};
+  const rows = (): HTMLElement[] => [...searchResultsEl.querySelectorAll<HTMLElement>(".search-result")];
+  const own = focused.closest("li")?.querySelector<HTMLElement>(".search-result");
+  if (!own) {
+    const control = focused.tagName.toLowerCase();
+    return () => (searchResultsEl.querySelector<HTMLElement>(`.search-tools ${control}`) ?? searchInputEl).focus();
+  }
+  const before = rows();
+  const at = before.indexOf(own);
+  const text = own.textContent;
+  // La stessa nota può avere più righe «Occorrenza 2»: la riga è la sua nota
+  // (il titolo più vicino sopra) e il suo testo.
+  const note = (all: HTMLElement[], index: number): string => {
+    for (let i = index; i >= 0; i--) {
+      const path = all[i]!.querySelector(".hit-path")?.textContent;
+      if (path) return path;
+    }
+    return "";
+  };
+  const doc = note(before, at);
+  return () => {
+    const after = rows();
+    const same = after.findIndex((row, index) => row.textContent === text && note(after, index) === doc);
+    (after[same] ?? after[Math.min(at, after.length - 1)] ?? searchInputEl).focus();
+  };
 }
 
 /// Gli operatori della barra, uno per riga: cosa si scrive e cosa fa.
-const SYNTAX: readonly (readonly [string, Parameters<typeof t>[0]])[] = [
-  ["tag:progetto", "search.syntax.tag"],
-  ["folder:Diario", "search.syntax.folder"],
-  ["path:2026/", "search.syntax.path"],
-  ["file:riunione", "search.syntax.file"],
-  ["heading:obiettivi", "search.syntax.heading"],
-  ["line:(rosa spina)", "search.syntax.line"],
-  ["section:(rosa spina)", "search.syntax.section"],
-  ["task:todo", "search.syntax.task"],
-  ["due:<2026-11-01", "search.syntax.due"],
-  ['"frase esatta"', "search.syntax.phrase"],
-  ["/regex/", "search.syntax.regex"],
-  ["[stato:fatto]", "search.syntax.property"],
-  ["a OR b", "search.syntax.or"],
-  ["-parola", "search.syntax.not"],
-  ["(a OR b) c", "search.syntax.group"],
-];
+const SYNTAX = [
+  "tag", "folder", "path", "file", "heading", "line", "section", "task", "due",
+  "phrase", "regex", "property", "or", "not", "group",
+] as const;
 
 function syntaxHelp(): HTMLElement {
   const list = document.createElement("dl");
   list.className = "search-syntax";
-  for (const [example, key] of SYNTAX) {
+  for (const name of SYNTAX) {
     const term = document.createElement("dt");
     const code = document.createElement("code");
-    code.textContent = example;
+    code.textContent = t(`search.syntax.${name}.example`);
     term.append(code);
     const detail = document.createElement("dd");
-    detail.textContent = t(key);
+    detail.textContent = t(`search.syntax.${name}`);
     list.append(term, detail);
   }
   return list;
@@ -662,6 +732,9 @@ function drawExclusions(): void {
     bar.className = "search-exclusions";
     searchSummaryEl.after(bar);
   }
+  // Togliendo un'etichetta dalla tastiera il fuoco passa a quella dopo, e
+  // dall'ultima alla casella.
+  const focused = [...bar.children].indexOf(document.activeElement as Element);
   bar.replaceChildren();
   const chips: [string, () => void][] = [
     ...[...excluded].map((doc): [string, () => void] => [pageName(doc), () => excluded.delete(doc)]),
@@ -674,11 +747,11 @@ function drawExclusions(): void {
     chip.className = "search-chip";
     chip.textContent = `− ${label} ×`;
     chip.setAttribute("aria-label", t("search.exclusion_remove", { name: label }));
-    chip.addEventListener("click", () => {
-      remove();
-      void runSearch();
-    });
+    chip.addEventListener("click", () => changeExclusions(remove));
     bar.append(chip);
+  }
+  if (focused >= 0) {
+    ((bar.children[Math.min(focused, chips.length - 1)] as HTMLElement | undefined) ?? searchInputEl).focus();
   }
 }
 
@@ -739,25 +812,35 @@ function openAt(el: HTMLElement, doc: string, byteOffset?: number): void {
 
 
 /// Pagina successiva della stessa query: oltre-200 trovabile (R06) senza
-/// caricare tutto il vault — si chiede la finestra dopo, col `total` che il
-/// kernel ha già contato prima della finestra.
-async function runSearchMore(knownTotal: number): Promise<void> {
+/// caricare tutto il vault.
+async function runSearchMore(): Promise<void> {
   const query = searchInputEl.value.trim();
   if (!query) return;
-  const shown = shownHits.length;
+  const rows = shownHits.length + pageSize();
+  let expression: ReturnType<typeof searchExpression>;
+  try {
+    expression = currentExpression(query);
+  } catch (error) {
+    if (error instanceof SearchSyntaxError) showIncomplete(error);
+    else showSearchResults([], errorText(error, "specie"));
+    return;
+  }
+  const question = questionOf(expression);
   await race.last(async (expected) => {
     type SearchPage = { items: DocumentMatch[]; total: number };
+    const indexing = stillIndexing();
     const page: SearchPage | { error: string } = await expected(
       Promise.resolve()
-        .then(() => loadHits(searchExpression(query, [...excluded], [...excludedFolders]), shown))
-        .then((p) => ({ items: p.items, total: p.total }))
+        .then(() => loadHits(expression, rows))
         .catch((e: unknown) => ({ error: errorText(e, "specie") })),
     );
     if ("error" in page) {
       showSearchResults([], page.error);
       return;
     }
-    showSearchResults(page.items, null, false, Math.max(knownTotal, page.total));
+    const unfinished = await expected(indexing);
+    shownQuestion = question;
+    showSearchResults(page.items, null, unfinished, page.total);
   });
 }
 
@@ -765,7 +848,10 @@ async function runSearchMore(knownTotal: number): Promise<void> {
 /// selezione a frecce (U16): il focus resta nel campo, le frecce muovono la
 /// selezione senza spostarlo.
 function openFirstResult(): void {
-  searchResultsEl.querySelector<HTMLButtonElement>(".search-result")?.click();
+  const first = searchResultsEl.querySelector<HTMLButtonElement>(".search-result");
+  // A mani vuote la prima riga è «Crea questa nota» o «Togli le esclusioni»:
+  // sono gesti da fare apposta, non un risultato da aprire.
+  if (first && !first.closest(".hit-create, .hit-no-exclusions")) first.click();
 }
 
 /// Risultati come lista di comandi, non listbox: le righe aprono documenti o

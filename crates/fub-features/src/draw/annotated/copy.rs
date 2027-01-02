@@ -13,6 +13,10 @@
 //! pagine che il documento nuovo non deve contenere. Le pagine che il
 //! documento nuovo ha si annunciano prima con [`Copier::seed`], e un
 //! riferimento a una di loro diventa un riferimento alla pagina nuova.
+//!
+//! Questa copia porta anche ciò che nessuno usa. Va bene per un documento di
+//! servizio, come quello di una pagina da disegnare; nel PDF redatto gli
+//! oggetti si scelgono, e passano da [`super::used`].
 
 use std::collections::{BTreeMap, VecDeque};
 

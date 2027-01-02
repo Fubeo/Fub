@@ -34,6 +34,7 @@ describe("l'intestazione di un messaggio, come il provider", () => {
     });
   });
   it("legge l'autore senza data, la data senza autore, il testo nudo", () => {
+    expect(messageHeader("@Anna: riunione 2026-11-08 17:40: ok")).toEqual({ author: "Anna", date: null, text: "riunione 2026-11-08 17:40: ok" });
     expect(messageHeader("@Luca: va bene")).toEqual({ author: "Luca", date: null, text: "va bene" });
     expect(messageHeader("2026-11-09: senza firma")).toEqual({ author: null, date: "2026-11-09", text: "senza firma" });
     expect(messageHeader("solo testo: con due punti")).toEqual({ author: null, date: null, text: "solo testo: con due punti" });
@@ -94,6 +95,12 @@ describe("le discussioni del buffer", () => {
     const doc = "| a | b |\n| - | - |\n| {==x==}{>>@A: uno \\| due<<} | y |\n";
     expect(allDiscussions(stateOf(doc))[0]).toMatchObject({ inCell: true, messages: [{ text: "uno | due" }] });
   });
+  it("un messaggio scritto in una cella non la divide, neanche con le barre rovesciate", () => {
+    for (const text of ["a|b", "a||b", "|", "a\\|b", "a\\\\|b"]) {
+      const bare = [...cleanMessage(text, true).matchAll(/(\\*)\|/g)].filter((run) => run[1]!.length % 2 === 0);
+      expect(bare, text).toEqual([]);
+    }
+  });
 });
 
 describe("dove va un commento nuovo", () => {
@@ -102,6 +109,12 @@ describe("dove va un commento nuovo", () => {
     const from = doc.indexOf("paragrafo");
     const place = placeComment(stateOf(doc, from, from + "paragrafo".length));
     expect(place).toEqual({ kind: "passage", from, to: from + 9, clipped: false, inCell: false });
+  });
+  it("di un compito prende il testo, non la casella, in qualunque stato", () => {
+    for (const box of ["[x]", "[/]"]) {
+      const doc = `- ${box} chiamare Ida\n`;
+      expect(placeComment(stateOf(doc, doc.indexOf("["), doc.length - 1)), box).toMatchObject({ kind: "passage", from: doc.indexOf("chiamare"), to: doc.length - 1 });
+    }
   });
   it("una selezione su più blocchi resta nel primo, e lo dice", () => {
     const doc = "Primo blocco qui.\n\nSecondo blocco.\n";
@@ -129,19 +142,44 @@ describe("dove va un commento nuovo", () => {
     const state = stateOf(doc, 3, 12);
     const place = placeComment(state);
     if (place.kind !== "passage") throw new Error(place.kind);
-    const { changes, anchor } = newCommentChanges(state.doc, place, messageSource("Anna", "2026-11-09 11:48", "ciao"));
+    const { changes, anchor } = newCommentChanges(state, place, messageSource("Anna", "2026-11-09 11:48", "ciao"));
     const after = state.update({ changes }).state;
     expect(after.doc.toString()).toBe("Un {==paragrafo==}{>>@Anna 2026-11-09 11:48: ciao<<}.\n");
     expect(readsAsComment(after, anchor)).toBe(true);
+  });
+  it("dopo un codice in una voce di elenco resta in quella voce", () => {
+    const message = "{>>@A 2026-11-09 11:48: ok<<}";
+    const commented = (doc: string): string => {
+      const state = stateOf(doc, doc.indexOf("x\n"));
+      const place = placeComment(state);
+      if (place.kind !== "after") throw new Error(place.kind);
+      expect(place.block).toBe("code");
+      const { changes, anchor } = newCommentChanges(state, place, message);
+      const after = state.update({ changes }).state;
+      expect(readsAsComment(after, anchor)).toBe(true);
+      return after.doc.toString();
+    };
+    expect(commented("- uno\n  ```\n  x\n  ```\n- due\n")).toBe(`- uno\n  \`\`\`\n  x\n  \`\`\`\n  ${message}\n- due\n`);
+    expect(commented("1. ```js\n   x\n   ```\n   poi\n")).toBe(`1. \`\`\`js\n   x\n   \`\`\`\n   ${message}\n\n   poi\n`);
+    expect(commented("- a\n  - b\n    ```\n    x\n    ```\n- due\n")).toBe(`- a\n  - b\n    \`\`\`\n    x\n    \`\`\`\n    ${message}\n- due\n`);
   });
   it("dopo un blocco di codice il commento è un paragrafo nuovo", () => {
     const doc = "```\nx\n```\nDopo.\n";
     const state = stateOf(doc, 4);
     const place = placeComment(state);
     if (place.kind !== "after") throw new Error(place.kind);
-    const { changes, anchor } = newCommentChanges(state.doc, place, "{>>@A 2026-11-09 11:48: ok<<}");
+    const { changes, anchor } = newCommentChanges(state, place, "{>>@A 2026-11-09 11:48: ok<<}");
     const after = state.update({ changes }).state;
     expect(after.doc.toString()).toBe("```\nx\n```\n\n{>>@A 2026-11-09 11:48: ok<<}\n\nDopo.\n");
+    expect(readsAsComment(after, anchor)).toBe(true);
+  });
+  it("dopo un codice lasciato aperto in fondo alla nota, che si chiude", () => {
+    const state = stateOf("```\nx", 4);
+    const place = placeComment(state);
+    if (place.kind !== "after") throw new Error(place.kind);
+    const { changes, anchor } = newCommentChanges(state, place, "{>>@A 2026-11-09 11:48: ok<<}");
+    const after = state.update({ changes }).state;
+    expect(after.doc.toString()).toBe("```\nx\n```\n\n{>>@A 2026-11-09 11:48: ok<<}");
     expect(readsAsComment(after, anchor)).toBe(true);
   });
 });

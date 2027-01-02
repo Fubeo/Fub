@@ -44,7 +44,7 @@ import { onEvent } from "../state/kernel";
 import { nameJob, queuedJob } from "../panels/activity";
 import { state } from "../state/store";
 import { identifier } from "./a11y";
-import { transferNoteLine } from "./transfer-notes";
+import { transferNoteLine, transferNoteText } from "./transfer-notes";
 import { actions, openFrame } from "./dialogs";
 import { openLifetime, type Lifetime } from "./lifetime";
 import { buildPart, partName, planParts, readDirectory, type ZipEntry } from "./zip-parts";
@@ -114,12 +114,14 @@ export function sourceJson(name: string, mediaType: string | null, bytes: Uint8A
 export type ConnectorId = "notion" | "airtable";
 
 /// L'id di una pagina o di un database Notion, anche da un link copiato:
-/// sono 32 cifre esadecimali, con o senza trattini, in fondo al path.
+/// 32 cifre esadecimali di fila oppure nella forma 8-4-4-4-12 con tutti i
+/// trattini, isolate da altre cifre esadecimali; vince l'ultimo nel path.
 export function notionId(raw: string): string {
   const text = raw.trim();
   const path = text.split(/[?#]/)[0] ?? text;
-  const found = path.match(/([0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12})(?!.*[0-9a-f]{32})/i);
-  return found ? found[1]!.replace(/-/g, "").toLowerCase() : text;
+  const found = [...path.matchAll(/(?:^|[^0-9a-f])([0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?![0-9a-f])/gi)];
+  const last = found[found.length - 1]?.[1];
+  return last ? last.replace(/-/g, "").toLowerCase() : text;
 }
 
 /// L'id di una base Airtable, anche da un link: `app` e quattordici caratteri.
@@ -195,11 +197,15 @@ export async function runTransfer(command: string, args: Record<string, unknown>
 
 /// Il piano dal manifest che `import.prepare` restituisce.
 export function planOf(manifest: unknown): ImportPlan {
-  const value = (manifest ?? {}) as { preview?: { documents?: unknown; log?: unknown }; losses?: unknown };
+  const value = (manifest ?? {}) as { source_name?: unknown; preview?: { documents?: unknown; log?: unknown }; losses?: unknown };
+  const log = Array.isArray(value.preview?.log) ? (value.preview.log as ImportNote[]) : [];
+  // Il manifest ripete ogni avviso del rapporto fra le perdite, già scritto e
+  // in inglese: resta quello del rapporto, che parla la lingua di chi guarda.
+  const said = new Set(log.map((note) => `${note.entry ?? String(value.source_name)}: ${note.message}`));
   return {
     documents: Array.isArray(value.preview?.documents) ? (value.preview.documents as ImportedDoc[]) : [],
-    log: Array.isArray(value.preview?.log) ? (value.preview.log as ImportNote[]) : [],
-    losses: Array.isArray(value.losses) ? (value.losses as unknown[]).filter((line): line is string => typeof line === "string") : [],
+    log,
+    losses: Array.isArray(value.losses) ? (value.losses as unknown[]).filter((line): line is string => typeof line === "string" && !said.has(line)) : [],
   };
 }
 
@@ -224,25 +230,28 @@ function option(label: string, value: string): HTMLOptionElement {
   return node;
 }
 
-/// Una riga dell'elenco per un documento.
-function docLine(doc: ImportedDoc): string {
+/// Una riga dell'elenco per un documento. L'esito di uno che non è entrato è
+/// una stringa inglese: se il rapporto dice la stessa cosa della stessa voce, di
+/// lì si prende la frase nella lingua di chi guarda.
+export function docLine(doc: ImportedDoc, log: readonly TransferNote[]): string {
   const outcome = doc.outcome;
+  const said = outcome.kind === "failed" ? log.find((note) => note.entry === doc.entry && note.message === outcome.value) : undefined;
   const what =
     outcome.kind === "failed"
-      ? t("import.outcome.failed", { reason: outcome.value })
+      ? t("import.outcome.failed", { reason: said === undefined ? outcome.value : transferNoteText(said) })
       : t(outcome.kind === "created" ? "import.outcome.created" : outcome.kind === "replaced" ? "import.outcome.replaced" : "import.outcome.skipped");
   return `${doc.doc} — ${what}`;
 }
 
-/// Toglie una sorgente depositata e mai importata. Un errore qui non ha
+/// Toglie la sorgente `name`, depositata e mai importata. Un errore qui non ha
 /// nessuno a cui dirlo: la finestra è già andata via, e ciò che resta lo
 /// ritrova `import.status`.
-function dropStaged(job: string): void {
+function dropStaged(job: string, name: string): void {
   void Promise.resolve()
     .then(() => api.invokeCommand("import.cancel", { job }, "apply"))
     .then((outcome) => {
       const id = queuedJob(outcome);
-      if (id !== null) nameJob(id, () => t("activity.job.import_drop"));
+      if (id !== null) nameJob(id, () => t("activity.job.import_drop", { name }));
     })
     .catch(() => {});
 }
@@ -324,12 +333,23 @@ export function openNoteImport(prefill: Readonly<Record<string, string>>, host: 
   const life = openLifetime();
   let closed = false;
   let busy = false;
+  /// Vero mentre `commit()` sta importando le parti: chiudere la finestra non
+  /// ferma le parti che restano.
+  let committing = false;
   let file: File | null = options.file ?? null;
   /// I job depositati e non ancora importati, uno per parte: chiudendo, si
   /// tolgono.
   let staged: string[] = [];
   /// I job importati, finché li si può annullare.
   let committed: string[] = [];
+  /// Ciò che ogni parte di `committed` ha detto: riprendendo dopo un guasto,
+  /// l'esito conta anche quelle entrate prima, e non quelle annullate.
+  let entered: ImportPlan[] = [];
+  const outcome = (): ImportPlan => ({
+    documents: entered.flatMap((part) => part.documents),
+    log: entered.flatMap((part) => part.log),
+    losses: [],
+  });
   /// Il nome della sorgente di ogni job, per nominarne i lavori nel centro
   /// attività: «Importazione di «Diario.enex»».
   const sources = new Map<string, string>();
@@ -339,11 +359,13 @@ export function openNoteImport(prefill: Readonly<Record<string, string>>, host: 
     if (closed) return;
     closed = true;
     if (current === finish) current = null;
-    const leftover = staged;
-    staged = [];
+    // Se l'import è in corso, le parti restano depositate e il commit continua
+    // fino in fondo.
+    const leftover = committing ? [] : staged;
+    if (!committing) staged = [];
     life.close();
     frame.close();
-    for (const job of leftover) dropStaged(job);
+    for (const job of leftover) dropStaged(job, sourceOf(job));
   };
   current = finish;
   const frame = openFrame(t("import.title"), finish);
@@ -523,19 +545,23 @@ export function openNoteImport(prefill: Readonly<Record<string, string>>, host: 
     plan.hidden = false;
     const count = tally(result.documents);
     const lines = element("ul", "note-import-docs");
-    for (const doc of result.documents.slice(0, LISTED)) lines.append(element("li", `note-import-doc is-${doc.outcome.kind}`, docLine(doc)));
+    for (const doc of result.documents.slice(0, LISTED)) lines.append(element("li", `note-import-doc is-${doc.outcome.kind}`, docLine(doc, result.log)));
     if (result.documents.length > LISTED) lines.append(element("li", "note-import-more", plural(result.documents.length - LISTED, "import.more.one", "import.more")));
     const children: Node[] = [
       element("h3", "note-import-plan-title", heading),
       element("p", "note-import-tally", t("import.tally", count)),
       lines,
     ];
-    const warnings = [...result.losses, ...result.log.filter((note) => note.level !== "info").map(transferNoteLine)];
-    if (warnings.length > 0) {
-      const losses = element("ul", "note-import-losses");
-      for (const line of warnings) losses.append(element("li", "note-import-loss", line));
-      children.push(element("h3", "note-import-plan-title", t("import.losses", { count: warnings.length })), losses);
-    }
+    const said = (info: boolean): string[] => result.log.filter((note) => (note.level === "info") === info).map(transferNoteLine);
+    const list = (key: "import.losses" | "import.info", all: string[], item: string): void => {
+      if (all.length === 0) return;
+      const rows = element("ul", "note-import-losses");
+      for (const line of all) rows.append(element("li", item, line));
+      children.push(element("h3", "note-import-plan-title", t(key, { count: all.length })), rows);
+    };
+    list("import.losses", [...result.losses, ...said(false)], "note-import-loss");
+    // Ciò che cambia senza perdersi: id tolti dai nomi, colonne diventate date.
+    list("import.info", said(true), "note-import-info");
     plan.replaceChildren(...children);
   };
 
@@ -619,13 +645,16 @@ export function openNoteImport(prefill: Readonly<Record<string, string>>, host: 
     working(true, t("import.preparing"));
     const jobs: string[] = [];
     const merged: ImportPlan = { documents: [], log: [], losses: [...losses] };
+    // Una scelta sola per tutte le parti: i campi restano aperti mentre le
+    // parti si leggono, e cambiarli a metà dividerebbe l'importazione.
+    const target = { folder: folder.value.trim().replace(/^\/+|\/+$/g, ""), on_conflict: conflict.value };
     try {
       for (const [index, piece] of pieces.entries()) {
         if (pieces.length > 1) status.textContent = t("import.parts.preparing", { index: index + 1, count: pieces.length });
         const bytes = await piece.read();
         if (closed) break;
         const job = newJobId();
-        const request = { mode: "apply", folder: folder.value.trim().replace(/^\/+|\/+$/g, ""), on_conflict: conflict.value, options: piece.extra };
+        const request = { mode: "apply", ...target, options: piece.extra };
         jobs.push(job);
         sources.set(job, piece.name);
         const result = planOf(await runTransfer(
@@ -641,14 +670,15 @@ export function openNoteImport(prefill: Readonly<Record<string, string>>, host: 
       if (closed) {
         // La finestra è andata via durante l'anteprima: le sorgenti
         // depositate non servono a nessuno.
-        for (const job of jobs) dropStaged(job);
+        for (const job of jobs) dropStaged(job, sourceOf(job));
         return;
       }
       staged = jobs;
+      entered = [];
       showPlan(t("import.plan", { name: label }), merged);
       const count = tally(merged.documents);
       fields.hidden = true;
-      submit.textContent = t("import.commit", { count: count.created + count.replaced });
+      submit.textContent = plural(count.created + count.replaced, "import.commit.one", "import.commit");
       submit.disabled = count.created + count.replaced === 0;
       status.textContent = "";
       busy = false;
@@ -656,7 +686,7 @@ export function openNoteImport(prefill: Readonly<Record<string, string>>, host: 
       if (!submit.disabled) submit.focus();
       return;
     } catch (error) {
-      for (const job of jobs) dropStaged(job);
+      for (const job of jobs) dropStaged(job, sourceOf(job));
       if (!closed) showError(t("import.error.failed", { reason: errorText(error) }));
     }
     if (!closed) working(false);
@@ -667,20 +697,19 @@ export function openNoteImport(prefill: Readonly<Record<string, string>>, host: 
   /// quelle già entrate.
   const commit = async (): Promise<void> => {
     if (staged.length === 0) return;
-    working(true, t("import.committing"));
+    committing = true;
     const total = staged.length + committed.length;
-    const merged: ImportPlan = { documents: [], log: [], losses: [] };
     try {
+      working(true, t("import.committing"));
       while (staged.length > 0) {
         const job = staged[0]!;
         if (total > 1) status.textContent = t("import.parts.committing", { index: committed.length + 1, count: total });
         const report = await runTransfer("import.commit", { job }, () => t("activity.job.import", { name: sourceOf(job) }));
         staged = staged.slice(1);
         committed = [...committed, job];
-        const result = planOf({ preview: report });
-        merged.documents.push(...result.documents);
-        merged.log.push(...result.log);
+        entered = [...entered, planOf({ preview: report })];
       }
+      const merged = outcome();
       const count = tally(merged.documents);
       host.notify(t("import.done", { count: count.created + count.replaced }), "info");
       if (closed) return;
@@ -694,13 +723,21 @@ export function openNoteImport(prefill: Readonly<Record<string, string>>, host: 
     } catch (error) {
       const reason = errorText(error);
       const message = total > 1 && committed.length > 0 ? t("import.error.part_failed", { done: committed.length, count: total, reason }) : t("import.error.failed", { reason });
-      if (closed) host.notify(message, "guasto");
-      else {
-        if (merged.documents.length > 0) showPlan(t("import.done_title"), merged);
+      if (closed) {
+        host.notify(message, "guasto");
+        // Con la finestra chiusa nessuno può riprendere: si tolgono le parti
+        // rimaste depositate, compresa quella appena fallita.
+        const leftover = staged;
+        staged = [];
+        for (const job of leftover) dropStaged(job, sourceOf(job));
+      } else {
+        if (committed.length > 0) showPlan(t("import.done_title"), outcome());
         showError(message);
         undo.hidden = committed.length === 0;
         working(false);
       }
+    } finally {
+      committing = false;
     }
   };
 
@@ -713,11 +750,20 @@ export function openNoteImport(prefill: Readonly<Record<string, string>>, host: 
         const job = committed[committed.length - 1]!;
         await runTransfer("import.rollback", { job }, () => t("activity.job.import_undo", { name: sourceOf(job) }));
         committed = committed.slice(0, -1);
+        entered = entered.slice(0, -1);
       }
-      if (closed) return;
-      undo.hidden = true;
-      plan.replaceChildren(element("p", "note-import-tally", t("import.rolled_back")));
       host.notify(t("import.rolled_back"), "info");
+      if (closed) return;
+      // Le parti non ancora importate non servono più: si tolgono come fa la
+      // chiusura, e non resta più un «Importa» da premere.
+      const leftover = staged;
+      staged = [];
+      for (const job of leftover) dropStaged(job, sourceOf(job));
+      submit.hidden = true;
+      frame.taken();
+      undo.hidden = true;
+      cancel.textContent = t("app.close");
+      plan.replaceChildren(element("p", "note-import-tally", t("import.rolled_back")));
       working(false);
       cancel.focus();
     } catch (error) {
@@ -727,15 +773,24 @@ export function openNoteImport(prefill: Readonly<Record<string, string>>, host: 
       const message = conflictNow ? t("import.error.rollback_conflict", { reason: errorText(error) }) : t("import.error.failed", { reason: errorText(error) });
       if (closed) host.notify(message, "guasto");
       else {
+        // L'elenco segue le parti rimaste: quelle già annullate non ci sono più.
+        showPlan(t("import.done_title"), outcome());
         showError(message);
         working(false);
       }
     }
   };
 
+  // Due scelte di fila, rilasciate o dal selettore, si leggono insieme: vale
+  // l'ultima, non la più lenta. Letta quando l'anteprima è già partita, la
+  // sorgente mostrata non sarebbe quella che entra.
+  let lastChoice = 0;
+  const choosing = (): boolean => !closed && !busy && !fields.hidden;
+
   life.listen(choose, "click", () => {
     void (options.pick ?? (() => browserPick(life)))().then((picked) => {
-      if (closed || picked === null) return;
+      if (picked === null || !choosing()) return;
+      lastChoice++;
       file = picked;
       alert.replaceChildren();
       showFile();
@@ -746,21 +801,22 @@ export function openNoteImport(prefill: Readonly<Record<string, string>>, host: 
   // cadrà (`data-drop-hot`). Si prende finché si sceglie la sorgente: dopo
   // l'anteprima c'è un piano da importare, e una sorgente nuova lo
   // smentirebbe.
-  const accepts = (event: DragEvent): boolean => !closed && !busy && !fields.hidden && carriesFiles(event.dataTransfer);
+  const accepts = (event: DragEvent): boolean => choosing() && carriesFiles(event.dataTransfer);
   const hot = (on: boolean): void => {
     if (on) frame.box.dataset.dropHot = "true";
     else delete frame.box.dataset.dropHot;
   };
   const takeDropped = async (data: DataTransfer): Promise<void> => {
+    const drop = ++lastChoice;
     alert.replaceChildren();
     let source: File;
     try {
       source = await droppedSource(await readDropped(data));
     } catch (error) {
-      if (!closed) showError(error instanceof DropError ? error.message : t("import.error.drop", { reason: errorText(error) }));
+      if (choosing() && drop === lastChoice) showError(error instanceof DropError ? error.message : t("import.error.drop", { reason: errorText(error) }));
       return;
     }
-    if (closed) return;
+    if (!choosing() || drop !== lastChoice) return;
     file = source;
     kind.value = "file";
     showSource();

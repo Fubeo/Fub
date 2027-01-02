@@ -209,26 +209,26 @@ export function upsertNodePatch(
   doc: CanvasDocument,
   after: CanvasNode,
 ): Extract<CanvasPatch, { kind: "upsert-node" }> | null {
-  const before = nodeById(doc, after.id);
-  if (before && sameValue(before, after)) return null;
-  return {
-    kind: "upsert-node",
-    before: before ? cloneNode(before) : null,
-    after: cloneNode(after),
-  };
+  // Le copie non hanno i campi facoltativi a `null`: un campo tolto e uno che
+  // non c'è mai stato sono la stessa scheda.
+  const current = nodeById(doc, after.id);
+  const before = current ? cloneNode(current) : null;
+  const wanted = cloneNode(after);
+  if (before && sameValue(before, wanted)) return null;
+  return { kind: "upsert-node", before, after: wanted };
 }
 
 export function upsertEdgePatch(
   doc: CanvasDocument,
   after: CanvasEdge,
 ): Extract<CanvasPatch, { kind: "upsert-edge" }> | null {
-  const before = edgeById(doc, after.id);
-  if (before && sameValue(before, after)) return null;
-  return {
-    kind: "upsert-edge",
-    before: before ? cloneEdge(before) : null,
-    after: cloneEdge(after),
-  };
+  // Le copie non hanno i campi facoltativi a `null`: un campo tolto e uno che
+  // non c'è mai stato sono la stessa freccia.
+  const current = edgeById(doc, after.id);
+  const before = current ? cloneEdge(current) : null;
+  const wanted = cloneEdge(after);
+  if (before && sameValue(before, wanted)) return null;
+  return { kind: "upsert-edge", before, after: wanted };
 }
 
 /**

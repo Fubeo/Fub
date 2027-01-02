@@ -4,8 +4,10 @@
 //! È l'unico crate di M1 che sa che il markdown esiste — il kernel lo vede solo
 //! come `dyn FormatProvider`.
 
+pub mod callouts;
 mod destination;
 mod edits;
+pub mod hidden;
 mod offsets;
 mod parse;
 mod render;
@@ -22,7 +24,8 @@ use fub_abi::model::{DocumentModel, TaskMarker};
 use fub_abi::options::syntax;
 use fub_abi::{FormatError, FormatProvider, TextEdit};
 
-pub use transfer::{MarkdownExport, MarkdownImport, IMPORT_PHRASES, TARGET_FILES, TARGET_SINGLE};
+pub use render::render_body;
+pub use transfer::{MarkdownExport, MarkdownImport, PHRASES, TARGET_FILES, TARGET_SINGLE};
 
 /// Provider markdown (dialetto Obsidian).
 #[derive(Default)]
@@ -988,90 +991,6 @@ mod tests {
         assert!(html.contains("E = mc^2"), "html: {html}");
     }
 
-    /// **Due estensioni omonime di due autori diversi non finiscono sulla
-    /// stessa classe CSS**, e questo vale sul lato blocco *e* sul lato inline.
-    ///
-    /// È il caso per cui il namespace di un `custom_kind` esiste: `terzi` e
-    /// `altri` possono chiamare `spoiler` la propria estensione senza mettersi
-    /// d'accordo, e il modello li tiene distinti. Il render li perdeva a metà
-    /// strada — il blocco scriveva il kind intero, l'inline lo tagliava al `:`
-    /// — quindi un tema scritto per lo `spoiler` di uno vestiva anche quello
-    /// dell'altro, in silenzio.
-    ///
-    /// **Il banco è stato rosso**, e sull'inline soltanto: rimettendo il taglio
-    /// del namespace i due span uscivano tutti e due su `inline-spoiler`.
-    ///
-    /// L'ultima metà è quella che tiene ferma la parte che **non** deve
-    /// cambiare: un kind del core non ha namespace, quindi la sua classe è
-    /// quella di prima. `.inline-highlight` è un selettore vero della shell
-    /// (`apps/client/src/theme/serie/pelle.css`), e allargare la classe con un prefisso
-    /// avrebbe scollegato il tema senza che niente diventasse rosso.
-    #[test]
-    fn two_kind_same_named_of_namespace_different_not_collide_on_the_class() {
-        let custom_inline = |kind: &str, key: &str, text: &str| Inline::Custom {
-            custom_kind: kind.into(),
-            attrs: serde_json::json!({ key: text }),
-            span: fub_abi::model::Span::EMPTY,
-        };
-        let custom_block = |kind: &str, source: &str| Block::Custom {
-            custom_kind: kind.into(),
-            attrs: serde_json::json!({ "source": source }),
-            blocks: vec![],
-            anchor: None,
-            span: fub_abi::model::Span::EMPTY,
-        };
-        let doc = DocumentModel {
-            body: vec![
-                Block::Paragraph {
-                    inlines: vec![
-                        custom_inline("terzi:spoiler", "source", "di terzi"),
-                        custom_inline("altri:spoiler", "source", "di altri"),
-                    ],
-                    anchor: None,
-                    span: fub_abi::model::Span::EMPTY,
-                },
-                custom_block("terzi:spoiler", "blocco di terzi"),
-                custom_block("altri:spoiler", "blocco di altri"),
-            ],
-            ..DocumentModel::empty(fub_abi::model::DocId::new("nota.md"))
-        };
-        let html = MarkdownProvider::new()
-            .render_html(&doc, &RenderOptions::preview())
-            .unwrap();
-
-        for side in ["inline", "block"] {
-            for ns in ["terzi", "altri"] {
-                assert!(
-                    html.contains(&format!("class=\"{side}-{ns}:spoiler\"")),
-                    "manca la classe `{side}-{ns}:spoiler`: {html}"
-                );
-            }
-            // E la classe senza namespace non esce affatto: se uscisse, i due
-            // autori sarebbero di nuovo lo stesso selettore.
-            assert!(
-                !html.contains(&format!("class=\"{side}-spoiler\"")),
-                "il namespace è stato tagliato sul lato {side}: {html}"
-            );
-        }
-
-        // La metà che non cambia: un kind del core resta dov'era.
-        let core = DocumentModel {
-            body: vec![Block::Paragraph {
-                inlines: vec![custom_inline(custom_kind::HIGHLIGHT, "text", "importante")],
-                anchor: None,
-                span: fub_abi::model::Span::EMPTY,
-            }],
-            ..DocumentModel::empty(fub_abi::model::DocId::new("nota.md"))
-        };
-        let html = MarkdownProvider::new()
-            .render_html(&core, &RenderOptions::preview())
-            .unwrap();
-        assert!(
-            html.contains("<span class=\"inline-highlight\">importante</span>"),
-            "html: {html}"
-        );
-    }
-
     #[test]
     fn renders_basic_formatting() {
         let doc = parse("Testo **grassetto** e *corsivo* e `codice`.");
@@ -1172,6 +1091,30 @@ mod tests {
         );
     }
 
+    /// In un titolo sottolineato l'ancora sta in coda al testo, sopra la
+    /// sottolineatura.
+    #[test]
+    fn an_underlined_heading_reads_the_anchor_on_its_text() {
+        for (src, text, level) in [
+            ("Titolo ^mio\n===\n", "Titolo", 1),
+            ("Titolo ^mio\r\n---  \r\n", "Titolo", 2),
+            ("Titolo ^mio\r===\r", "Titolo", 1),
+            ("Due\nrighe ^mio\n===\n", "Due righe", 1),
+        ] {
+            let doc = parse(src);
+            let heading = &doc.outline[0];
+            assert_eq!((heading.text.as_str(), heading.level), (text, level));
+            assert_eq!(heading.explicit_anchor.as_deref(), Some("mio"));
+            assert_eq!(heading.slug, "mio");
+            let a = &doc.anchors[0];
+            assert_eq!(&src[a.marker.start..a.marker.end], "^mio");
+            assert_eq!(a.span, heading.span);
+        }
+        // Sulla sottolineatura non è un'ancora, e senza niente non c'è.
+        assert!(parse("Titolo\n===\n").anchors.is_empty());
+        assert!(parse("2^10\n===\n").anchors.is_empty());
+    }
+
     #[test]
     fn what_is_not_an_anchor_stays_text() {
         // Il caso che una regola ingenua avrebbe rovinato: un accento
@@ -1203,6 +1146,33 @@ mod tests {
         // E lo span registrato è quello del blocco a cui appartiene, non del
         // paragrafo che la conteneva.
         assert_eq!(doc.anchors[0].span, doc.body[0].span());
+    }
+
+    /// Vale anche dentro una colonna, una citazione o una voce.
+    #[test]
+    fn a_lone_anchor_line_belongs_to_the_block_before_it_in_a_container() {
+        for (src, block) in [
+            (
+                "> [!columns]\n> > [!column]\n> > ```\n> > x\n> > ```\n> >\n> > ^id\n",
+                "```\n> > x\n> > ```",
+            ),
+            ("> | a |\n> | - |\n>\n> ^id\n", "| a |\n> | - |"),
+            ("- ```\n  x\n  ```\n\n  ^id\n- altra\n", "```\n  x\n  ```"),
+        ] {
+            let doc = parse(src);
+            let [a] = doc.anchors.as_slice() else {
+                panic!("una sola ancora in {src:?}: {:?}", doc.anchors);
+            };
+            assert_eq!(&src[a.span.start..a.span.end], block);
+            assert_eq!(&src[a.marker.start..a.marker.end], "^id");
+            let html = MarkdownProvider::new()
+                .render_html(&doc, &RenderOptions::default())
+                .unwrap();
+            assert!(
+                !html.contains("<p></p>"),
+                "resta un paragrafo vuoto: {html}"
+            );
+        }
     }
 
     #[test]

@@ -51,10 +51,15 @@ const IT = {
   newCommentSend: "Commenta",
   selectFirst: "Seleziona prima il testo da commentare.",
   failed: "Non è riuscito: il documento è rimasto com'era.",
+  commentKept: "Il commento non è entrato nel documento, e ciò che hai scritto non è perso: scegli di nuovo il testo e premi «Commento» per ritrovarlo.",
+  replyKept: "La risposta non è entrata nel documento, e ciò che hai scritto non è perso: lo ritrovi nel commento a cui rispondevi.",
+  replyOrphan: "Il commento a cui rispondevi non c'è più. Ciò che hai scritto non è perso: scegli il testo e premi «Commento» per ritrovarlo.",
+  sentReadOnly: "Il documento è in sola lettura, e il commento non si può inviare. Ciò che hai scritto non è perso: lo ritrovi quando il documento torna modificabile.",
+  commentLost: "Il commento non è entrato nel documento, che intanto si è chiuso. Avevi scritto: «{text}»",
   moved: "Il testo è cambiato e questa revisione non si ritrova con certezza: riprova dall'elenco aggiornato.",
   nameLabel: "Il tuo nome",
   nameHint: "Firma commenti e risposte nel documento e resta nelle Impostazioni.",
-  nameSaveFailed: "Il nome firma il commento, ma non è rimasto nelle Impostazioni.",
+  nameSaveFailed: "Fub firma con questo nome, ma non è rimasto nelle Impostazioni.",
 } as const;
 
 const EN: Record<keyof typeof IT, string> = {
@@ -107,10 +112,15 @@ const EN: Record<keyof typeof IT, string> = {
   newCommentSend: "Comment",
   selectFirst: "Select the text to comment on first.",
   failed: "That didn't work: the document is unchanged.",
+  commentKept: "The comment did not make it into the document, and what you wrote is not lost: select the text again and press \"Comment\" to find it.",
+  replyKept: "The reply did not make it into the document, and what you wrote is not lost: you will find it in the comment you were replying to.",
+  replyOrphan: "The comment you were replying to is gone. What you wrote is not lost: select some text and press \"Comment\" to find it.",
+  sentReadOnly: "The document is read-only, and the comment cannot be sent. What you wrote is not lost: you will find it when the document can be edited again.",
+  commentLost: "The comment did not make it into the document, which has closed in the meantime. You wrote: \"{text}\"",
   moved: "The text changed and this revision can't be found for certain: try again from the updated list.",
   nameLabel: "Your name",
   nameHint: "It signs your comments and replies in the document and stays in Settings.",
-  nameSaveFailed: "The name signs the comment, but it was not kept in Settings.",
+  nameSaveFailed: "Fub signs with this name, but it was not kept in Settings.",
 };
 
 const DOC_SIDE_CATALOG = catalog(IT, { en: EN });

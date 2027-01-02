@@ -1,5 +1,7 @@
 //! Comandi IPC degli artefatti: salvare, stampare, mostrare nel sistema.
 
+use fub_abi::text::{Arg, Text};
+
 use super::*;
 
 // `pending_opened_urls`, `mobile_pending_opened_urls` e `release_info` non ci
@@ -80,17 +82,71 @@ pub(crate) fn check_artifact(
     Ok(())
 }
 
+/// L'intestazione che porta il nome e il tipo di un artefatto (JSON con
+/// percent-encoding, come `resource_write`): il corpo sono i suoi byte.
+const ARTIFACT_HEADER: &str = "x-fub-artifact";
+
+/// Quanto può essere lunga: un nome di 255 byte e un tipo di 128, codificati.
+const ARTIFACT_HEADER_MAX_BYTES: usize = 4 * 1024;
+
+#[derive(Debug, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ArtifactHeader {
+    suggested_name: String,
+    media_type: String,
+}
+
+fn artifact_header(headers: &tauri::http::HeaderMap) -> Result<ArtifactHeader, PluginError> {
+    headers
+        .get(ARTIFACT_HEADER)
+        .and_then(|value| value.to_str().ok())
+        .filter(|raw| raw.len() <= ARTIFACT_HEADER_MAX_BYTES)
+        .and_then(|raw| resources::percent_decode_strict(raw).ok())
+        .and_then(|json| serde_json::from_str(&json).ok())
+        .ok_or_else(|| {
+            PluginError::BadArgs(Text::message(
+                "host.document.write_header_shape",
+                vec![Arg::text("header", ARTIFACT_HEADER)],
+            ))
+        })
+}
+
+/// Il nome proposto e i byte di un artefatto, controllati.
+fn artifact_of(
+    host: &Host,
+    request: &tauri::ipc::Request<'_>,
+    only: Option<(&str, &[u8])>,
+) -> Result<(String, Vec<u8>), PluginError> {
+    let body = resources::resource_write_body(request);
+    checked(host, request.headers(), body, only)
+}
+
+/// [`artifact_of`] sulle parti della richiesta. Un rifiuto esce nella lingua
+/// della shell ([`for_the_shell`]).
+fn checked(
+    host: &Host,
+    headers: &tauri::http::HeaderMap,
+    body: Result<&[u8], PluginError>,
+    only: Option<(&str, &[u8])>,
+) -> Result<(String, Vec<u8>), PluginError> {
+    let artifact = artifact_header(headers).and_then(|header| {
+        let bytes = body?;
+        check_artifact(&header.suggested_name, &header.media_type, bytes, only)?;
+        Ok((header.suggested_name, bytes.to_vec()))
+    });
+    for_the_shell(host, None, artifact)
+}
+
 #[tauri::command]
 pub(crate) async fn save_artifact(
     app: AppHandle,
     window: tauri::WebviewWindow,
-    suggested_name: String,
-    media_type: String,
-    bytes: Vec<u8>,
+    host: State<'_, Host>,
+    request: tauri::ipc::Request<'_>,
 ) -> Result<SaveArtifactOutcome, PluginError> {
     use tauri_plugin_dialog::DialogExt;
     guard_main_shell(&window, "save artifacts")?;
-    check_artifact(&suggested_name, &media_type, &bytes, None)?;
+    let (suggested_name, bytes) = artifact_of(&host, &request, None)?;
     let (sender, receiver) = std::sync::mpsc::sync_channel(1);
     let dialog = app.dialog().file();
     // Il genitore della finestra di dialogo esiste solo sul desktop.
@@ -140,12 +196,11 @@ pub(crate) fn unfinished(what: &str, error: impl std::fmt::Display) -> PluginErr
 #[tauri::command]
 pub(crate) async fn print_artifact(
     window: tauri::WebviewWindow,
-    suggested_name: String,
-    media_type: String,
-    bytes: Vec<u8>,
+    host: State<'_, Host>,
+    request: tauri::ipc::Request<'_>,
 ) -> Result<print::PrintOutcome, PluginError> {
     guard_main_shell(&window, "print artifacts")?;
-    check_artifact(&suggested_name, &media_type, &bytes, Some(PDF))?;
+    let (suggested_name, bytes) = artifact_of(&host, &request, Some(PDF))?;
     tauri::async_runtime::spawn_blocking(move || print::open_for_print(&suggested_name, &bytes))
         .await
         .map_err(|error| unfinished("print", error))
@@ -167,4 +222,71 @@ pub(crate) async fn reveal_in_system(
     tauri::async_runtime::spawn_blocking(move || reveal::hand_over(root.as_std_path(), &path, open))
         .await
         .map_err(|error| unfinished("reveal", error))?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn headers(value: &str) -> tauri::http::HeaderMap {
+        let mut headers = tauri::http::HeaderMap::new();
+        headers.insert(ARTIFACT_HEADER, value.parse().unwrap());
+        headers
+    }
+
+    /// L'intestazione come la manda la shell (`host/artifact-transport.ts`).
+    #[test]
+    fn the_header_carries_the_name_and_the_type() {
+        let header = artifact_header(&headers(
+            "%7B%22suggested_name%22%3A%22Citt%C3%A0%201.pdf%22%2C%22media_type%22%3A%22application%2Fpdf%22%7D",
+        ))
+        .unwrap();
+        assert_eq!(header.suggested_name, "Città 1.pdf");
+        assert_eq!(header.media_type, "application/pdf");
+    }
+
+    #[test]
+    fn a_header_missing_long_broken_or_misshapen_is_bad_args() {
+        let long = format!(
+            r#"{{"suggested_name":"{}","media_type":"text/csv"}}"#,
+            "a".repeat(ARTIFACT_HEADER_MAX_BYTES)
+        );
+        assert!(matches!(
+            artifact_header(&tauri::http::HeaderMap::new()),
+            Err(PluginError::BadArgs(_))
+        ));
+        for wrong in [
+            long.as_str(),
+            "%7",
+            "%FF%FE",
+            "not json",
+            r#"{"suggested_name":"a.csv"}"#,
+            r#"{"suggested_name":"a.csv","media_type":"text/csv","path":"/tmp/a"}"#,
+        ] {
+            assert!(
+                matches!(
+                    artifact_header(&headers(wrong)),
+                    Err(PluginError::BadArgs(_))
+                ),
+                "{wrong:.40}"
+            );
+        }
+    }
+
+    /// Sul filo un rifiuto è una frase: una chiave del catalogo non risolta
+    /// sarebbe un oggetto, e la shell mostrerebbe un errore generico.
+    #[test]
+    fn a_refused_artifact_reaches_the_shell_with_a_sentence() {
+        let config = tempfile::tempdir().unwrap();
+        let host = Host::without_watcher()
+            .with_config_dir(&Utf8PathBuf::from_path_buf(config.path().to_path_buf()).unwrap());
+        let refused = checked(&host, &headers("not json"), Ok(b""), None).unwrap_err();
+        let wire = serde_json::to_value(&refused).unwrap();
+        assert!(
+            wire["message"]
+                .as_str()
+                .is_some_and(|text| text.contains(ARTIFACT_HEADER)),
+            "{wire}"
+        );
+    }
 }

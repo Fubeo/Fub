@@ -17,8 +17,8 @@ use fub_features::{
     PROPERTIES_ID, PROPERTIES_VIEW, VAULT_UNDO,
 };
 use fub_features::{
-    TemplateCommands, TemplateView, NOTES_DAILY, NOTES_EXTRACT, NOTES_FROM_TEMPLATE, NOTES_MERGE,
-    TEMPLATE_ID, TEMPLATE_VIEW,
+    TemplateCommands, TemplateView, NOTES_DAILY, NOTES_EXTRACT, NOTES_FROM_TEMPLATE, TEMPLATE_ID,
+    TEMPLATE_VIEW,
 };
 use fub_format_markdown::MarkdownProvider;
 #[cfg(all(feature = "properties", feature = "commands"))]
@@ -26,19 +26,19 @@ use fub_kernel::MAIN_PANE;
 use fub_kernel::{FormatRegistry, Workspace};
 use fub_testkit::SampleText;
 
-struct Vault {
+pub(crate) struct Vault {
     _dir: tempfile::TempDir,
-    root: Utf8PathBuf,
+    pub(crate) root: Utf8PathBuf,
 }
 
 impl Vault {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         let dir = tempfile::tempdir().expect("tempdir");
         let root = Utf8PathBuf::from_path_buf(dir.path().to_path_buf()).expect("utf8");
         Vault { _dir: dir, root }
     }
 
-    fn put(&self, rel: &str, body: &str) {
+    pub(crate) fn put(&self, rel: &str, body: &str) {
         let path = self.root.join(rel);
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent).unwrap();
@@ -46,7 +46,7 @@ impl Vault {
         std::fs::write(path, body).unwrap();
     }
 
-    fn open(&self) -> Workspace {
+    pub(crate) fn open(&self) -> Workspace {
         let mut registry = FormatRegistry::new();
         registry
             .register(MarkdownProvider::boxed())
@@ -74,7 +74,7 @@ impl Vault {
     }
 
     #[cfg(all(feature = "properties", feature = "commands"))]
-    fn open_with_properties(&self) -> Workspace {
+    pub(crate) fn open_with_properties(&self) -> Workspace {
         let mut ws = self.open();
         ws.register_plugin(
             PluginManifest::core(COMMANDS_ID, COMMANDS_ID)
@@ -707,378 +707,6 @@ fn extraction_rejects_a_stale_selection_without_creating_an_orphan() {
     assert!(!ws.documents().contains(&DocId::new("Extracted.md")));
 }
 
-/// **Una sorgente che altri citano si unisce, e i loro link la seguono** (6.4):
-/// prima l'unione si rifiutava e lasciava all'utente la riscrittura a mano.
-/// Il nome, il titolo dentro la nota e l'alias restano quelli scritti; il link
-/// markdown col path cambia path; la sorgente va nel cestino.
-#[test]
-fn merge_moves_the_incoming_links_onto_the_destination() {
-    let vault = Vault::new();
-    vault.put("source.md", "# Parte\nsource text");
-    vault.put("target.md", "target text");
-    vault.put(
-        "reader.md",
-        "See [[source]], [[source#Parte|la parte]] and [md](source.md#parte)",
-    );
-    let mut ws = vault.open();
-    let args = serde_json::json!({"from":["source.md"], "into":"target.md"});
-    let CommandEffect::Plan(plan) = ws
-        .invoke_command(NOTES_MERGE, args.clone(), InvokeMode::DryRun, Actor::User)
-        .expect("the plan")
-        .effect
-    else {
-        panic!("a merge plans first");
-    };
-    let planned: Vec<&str> = plan.edits.iter().map(|edit| edit.doc.as_str()).collect();
-    assert_eq!(
-        planned,
-        ["target.md", "reader.md"],
-        "the plan names the reader too"
-    );
-    assert_eq!(
-        ws.read_source(&DocId::new("reader.md")).unwrap(),
-        "See [[source]], [[source#Parte|la parte]] and [md](source.md#parte)",
-        "a dry run writes nothing"
-    );
-
-    ws.invoke_command(NOTES_MERGE, args, InvokeMode::Apply, Actor::User)
-        .expect("the merge");
-    assert_eq!(
-        ws.read_source(&DocId::new("reader.md")).unwrap(),
-        "See [[target]], [[target#Parte|la parte]] and [md](target.md#parte)"
-    );
-    assert_eq!(
-        ws.read_source(&DocId::new("target.md")).unwrap(),
-        "target text\n\n# Parte\nsource text"
-    );
-    assert!(!ws.documents().contains(&DocId::new("source.md")));
-}
-
-/// I link della sorgente a sé stessa entrano nella destinazione e lì puntano
-/// alla destinazione: lasciarli com'erano li avrebbe resi rotti al cestino.
-#[test]
-fn a_merged_self_link_points_at_its_new_home() {
-    let vault = Vault::new();
-    vault.put("source.md", "Back to [[source]]");
-    vault.put("target.md", "Already [[source]]");
-    let mut ws = vault.open();
-    ws.invoke_command(
-        NOTES_MERGE,
-        serde_json::json!({"from":["source.md"], "into":"target.md"}),
-        InvokeMode::Apply,
-        Actor::User,
-    )
-    .expect("the merge");
-    assert_eq!(
-        ws.read_source(&DocId::new("target.md")).unwrap(),
-        "Already [[target]]\n\nBack to [[target]]"
-    );
-    assert!(!ws.documents().contains(&DocId::new("source.md")));
-}
-
-/// Una sorgente che ne cita un'altra dello stesso lotto: il suo link cambia
-/// mentre l'unione la aspetta, e non per questo è «cambiata da qualcun altro».
-#[test]
-fn a_source_that_cites_another_source_still_merges() {
-    let vault = Vault::new();
-    vault.put("a.md", "A text");
-    vault.put("b.md", "B cites [[a]]");
-    vault.put("target.md", "T");
-    let mut ws = vault.open();
-    let outcome = ws
-        .invoke_command(
-            NOTES_MERGE,
-            serde_json::json!({"from":["a.md", "b.md"], "into":"target.md"}),
-            InvokeMode::Apply,
-            Actor::User,
-        )
-        .expect("the merge");
-    assert!(
-        outcome
-            .partial
-            .as_ref()
-            .is_none_or(|partial| partial.failures.is_empty()),
-        "{:?}",
-        outcome.partial
-    );
-    assert_eq!(
-        ws.read_source(&DocId::new("target.md")).unwrap(),
-        "T\n\nA text\n\nB cites [[target]]"
-    );
-    assert!(!ws.documents().contains(&DocId::new("a.md")));
-    assert!(!ws.documents().contains(&DocId::new("b.md")));
-}
-
-/// Tenere la sorgente lascia i link dove sono: puntano ancora a una nota che
-/// c'è.
-#[test]
-fn a_kept_source_keeps_its_links() {
-    let vault = Vault::new();
-    vault.put("source.md", "source text");
-    vault.put("target.md", "target text");
-    vault.put("reader.md", "See [[source]]");
-    let mut ws = vault.open();
-    ws.invoke_command(
-        NOTES_MERGE,
-        serde_json::json!({"from":["source.md"], "into":"target.md", "trash": false}),
-        InvokeMode::Apply,
-        Actor::User,
-    )
-    .expect("the merge");
-    assert_eq!(
-        ws.read_source(&DocId::new("reader.md")).unwrap(),
-        "See [[source]]"
-    );
-    assert_eq!(
-        ws.read_source(&DocId::new("source.md")).unwrap(),
-        "source text"
-    );
-}
-
-/// Un annulla solo riporta tutto: il testo della destinazione, i link di chi
-/// citava la sorgente e la sorgente stessa.
-#[cfg(all(feature = "properties", feature = "commands"))]
-#[test]
-fn one_undo_takes_back_the_merge_and_its_links() {
-    let vault = Vault::new();
-    vault.put("source.md", "source text");
-    vault.put("target.md", "target text");
-    vault.put("reader.md", "See [[source]]");
-    let mut ws = vault.open_with_properties();
-    ws.invoke_command(
-        NOTES_MERGE,
-        serde_json::json!({"from":["source.md"], "into":"target.md"}),
-        InvokeMode::Apply,
-        Actor::User,
-    )
-    .expect("the merge");
-    ws.invoke_command(
-        VAULT_UNDO,
-        serde_json::Value::Null,
-        InvokeMode::Apply,
-        Actor::User,
-    )
-    .expect("one undo");
-    assert_eq!(
-        ws.read_source(&DocId::new("reader.md")).unwrap(),
-        "See [[source]]"
-    );
-    assert_eq!(
-        ws.read_source(&DocId::new("target.md")).unwrap(),
-        "target text"
-    );
-    assert_eq!(
-        ws.read_source(&DocId::new("source.md")).unwrap(),
-        "source text"
-    );
-}
-
-/// **L'unione tiene l'ordine delle sorgenti, in testa come in coda** (difetto
-/// I20), ed è il testo che il piano aveva mostrato.
-///
-/// In testa ogni corpo entrava all'offset 0 uno dopo l'altro, quindi ciascuno
-/// sopra il precedente: `[a, b, c]` diventava `c`, `b`, `a`.
-#[test]
-fn merge_keeps_the_order_of_its_sources_and_of_its_plan() {
-    for (mode, target, expected) in [
-        (
-            "prepend",
-            "Target Content",
-            "Content A\n\nContent B\n\nContent C\n\nTarget Content",
-        ),
-        (
-            "prepend",
-            "---\nt: T\n---\nTarget Content",
-            "---\nt: T\n---\nContent A\n\nContent B\n\nContent C\n\nTarget Content",
-        ),
-        (
-            "append",
-            "Target Content",
-            "Target Content\n\nContent A\n\nContent B\n\nContent C",
-        ),
-    ] {
-        let vault = Vault::new();
-        vault.put("a.md", "Content A");
-        vault.put("b.md", "Content B");
-        vault.put("c.md", "Content C");
-        vault.put("target.md", target);
-        let mut ws = vault.open();
-        let args = serde_json::json!({
-            "from": ["a.md", "b.md", "c.md"], "into": "target.md", "mode": mode, "trash": false,
-        });
-        let plan = ws
-            .invoke_command(NOTES_MERGE, args.clone(), InvokeMode::DryRun, Actor::User)
-            .unwrap();
-        let CommandEffect::Plan(plan) = plan.effect else {
-            panic!("a dry run plans: {:?}", plan.effect);
-        };
-        let [insert] = plan.edits[0].edit.edits.as_slice() else {
-            panic!("one insertion: {:?}", plan.edits);
-        };
-        let mut planned = target.to_string();
-        planned.replace_range(insert.span.start..insert.span.end, &insert.text);
-        assert_eq!(planned, expected, "{mode}: the plan");
-
-        ws.invoke_command(NOTES_MERGE, args, InvokeMode::Apply, Actor::User)
-            .unwrap();
-        assert_eq!(
-            ws.read_source(&DocId::new("target.md")).unwrap(),
-            expected,
-            "{mode}: what the merge wrote is not what its plan showed"
-        );
-    }
-}
-
-/// **In testa vuol dire in testa al contenuto**: dopo il BOM e il frontmatter
-/// della destinazione, che restano dove un lettore li cerca. Il BOM di una
-/// sorgente non entra in mezzo al testo, e una sorgente che ha soltanto il BOM è
-/// vuota. La riga vuota dopo il frontmatter resta sua, un `---` indentato
-/// dentro un valore YAML non lo chiude, e conta anche un frontmatter che il
-/// provider non sa leggere. Un frontmatter non chiuso, o in una
-/// prosa che non lo legge, è testo, e il corpo va prima.
-///
-/// L'offset 0 è prima del BOM: il corpo entrava lì, il frontmatter non era più
-/// in testa e le sue proprietà diventavano testo.
-#[test]
-fn a_prepended_merge_goes_after_the_bom_and_the_frontmatter() {
-    for (into, target, expected) in [
-        (
-            "target.md",
-            "\u{feff}---\ntitle: T\n---\nTarget Content",
-            "\u{feff}---\ntitle: T\n---\nContent A\n\nTarget Content",
-        ),
-        (
-            "target.md",
-            "---\r\ntitle: T\r\n---\r\nTarget Content",
-            "---\r\ntitle: T\r\n---\r\nContent A\n\nTarget Content",
-        ),
-        (
-            "target.md",
-            "---\ntitle: T\n---",
-            "---\ntitle: T\n---\nContent A\n\n",
-        ),
-        (
-            "target.md",
-            "\u{feff}Target Content",
-            "\u{feff}Content A\n\nTarget Content",
-        ),
-        (
-            "target.md",
-            "---\nt: T\n---\n\nTarget Content",
-            "---\nt: T\n---\n\nContent A\n\nTarget Content",
-        ),
-        (
-            "target.md",
-            "---\r\nt: T\r\n---\r\n\r\nTarget Content",
-            "---\r\nt: T\r\n---\r\n\r\nContent A\n\nTarget Content",
-        ),
-        (
-            "target.md",
-            "---\ndesc: |\n  ---\nt: T\n---\nTarget Content",
-            "---\ndesc: |\n  ---\nt: T\n---\nContent A\n\nTarget Content",
-        ),
-        (
-            "target.md",
-            "---\n[non letto\n---\nTarget Content",
-            "---\n[non letto\n---\nContent A\n\nTarget Content",
-        ),
-        (
-            "target.md",
-            "---\nnon chiuso\nTarget Content",
-            "Content A\n\n---\nnon chiuso\nTarget Content",
-        ),
-        (
-            "target.txt",
-            "\u{feff}---\ntitle: T\n---\nTarget Content",
-            "\u{feff}Content A\n\n---\ntitle: T\n---\nTarget Content",
-        ),
-    ] {
-        let vault = Vault::new();
-        vault.put("a.md", "\u{feff}Content A");
-        vault.put("vuota.md", "\u{feff}\n");
-        vault.put(into, target);
-        let mut ws = vault.open();
-        let args = serde_json::json!({
-            "from": ["a.md", "vuota.md"], "into": into, "mode": "prepend", "trash": true,
-        });
-        let plan = ws
-            .invoke_command(NOTES_MERGE, args.clone(), InvokeMode::DryRun, Actor::User)
-            .unwrap();
-        let CommandEffect::Plan(plan) = plan.effect else {
-            panic!("a dry run plans: {:?}", plan.effect);
-        };
-        let [insert] = plan.edits[0].edit.edits.as_slice() else {
-            panic!("one insertion: {:?}", plan.edits);
-        };
-        let mut planned = target.to_string();
-        planned.replace_range(insert.span.start..insert.span.end, &insert.text);
-        assert_eq!(planned, expected, "{target:?}: the plan");
-
-        ws.invoke_command(NOTES_MERGE, args, InvokeMode::Apply, Actor::User)
-            .unwrap();
-        assert_eq!(
-            ws.read_source(&DocId::new(into)).unwrap(),
-            expected,
-            "{target:?}: what the merge wrote"
-        );
-        assert!(
-            !ws.documents().contains(&DocId::new("a.md")),
-            "{target:?}: the merged source goes to the trash"
-        );
-    }
-}
-
-/// L'undo di un'unione in testa toglie i corpi nell'ordine inverso a quello in
-/// cui sono entrati, e la destinazione torna com'era.
-#[cfg(all(feature = "properties", feature = "commands"))]
-#[test]
-fn one_undo_takes_a_prepended_merge_back_out() {
-    let vault = Vault::new();
-    vault.put("a.md", "Content A");
-    vault.put("b.md", "Content B");
-    vault.put("target.md", "Target Content");
-    let mut ws = vault.open_with_properties();
-    ws.invoke_command(
-        NOTES_MERGE,
-        serde_json::json!({"from": ["a.md", "b.md"], "into": "target.md", "mode": "prepend", "trash": false}),
-        InvokeMode::Apply,
-        Actor::User,
-    )
-    .unwrap();
-    ws.invoke_command(
-        VAULT_UNDO,
-        serde_json::Value::Null,
-        InvokeMode::Apply,
-        Actor::User,
-    )
-    .expect("one undo");
-    assert_eq!(
-        ws.read_source(&DocId::new("target.md")).unwrap(),
-        "Target Content"
-    );
-}
-
-/// Il piano di un'unione dice dove finisce il testo: se la destinazione non si
-/// legge, non si sa dov'è la fine, e un piano che inserisse all'inizio
-/// mentirebbe su ciò che l'applicazione farebbe.
-#[test]
-fn merge_dry_run_on_an_unreadable_target_plans_nothing() {
-    let vault = Vault::new();
-    vault.put("source.md", "source text");
-    std::fs::write(vault.root.join("target.md"), b"target \xff text").unwrap();
-    let mut ws = vault.open();
-    let outcome = ws.invoke_command(
-        NOTES_MERGE,
-        serde_json::json!({"from":["source.md"], "into":"target.md", "trash": false}),
-        InvokeMode::DryRun,
-        Actor::User,
-    );
-    assert!(
-        matches!(outcome, Err(fub_abi::PluginError::Io(_))),
-        "{outcome:?}"
-    );
-}
-
 /// **Un template senza `{{selection}}` non fa sparire la selezione** (difetto
 /// I21).
 ///
@@ -1093,6 +721,8 @@ fn extract_keeps_the_selection_when_the_template_does_not_place_it() {
             "# Template Header\nSome boilerplate text.\n",
             "# Template Header\nSome boilerplate text.\n\nvery important",
         ),
+        ("prima\0dopo\n", "prima\0dopo\n\nvery important"),
+        ("\0{{selection}}\0\u{1}\n", "\0very important\0\u{1}\n"),
         (
             "# Header\r\nboilerplate",
             "# Header\r\nboilerplate\r\n\r\nvery important",
@@ -1128,6 +758,44 @@ fn extract_keeps_the_selection_when_the_template_does_not_place_it() {
         assert_eq!(
             ws.read_source(&DocId::new("source.md")).unwrap(),
             "Initial source text that is [[extracted_note]]"
+        );
+    }
+}
+
+/// Un titolo che contiene `{{selection}}` resta com'è scritto: il testo scelto
+/// va dove il template lo chiede, o in coda.
+#[test]
+fn extract_leaves_a_title_that_spells_the_selection_placeholder() {
+    for (template, expected) in [
+        (
+            "# {{title}}\n\n> {{selection}}\n",
+            "# Il {{selection}}\n\n> very important\n",
+        ),
+        ("# {{title}}\n", "# Il {{selection}}\n\nvery important"),
+    ] {
+        let vault = Vault::new();
+        vault.put("source.md", "very important");
+        vault.put("templates/simple.md", template);
+        let mut ws = vault.open();
+        ws.set_active_context(Some(
+            fub_abi::session::ViewContext::new("main")
+                .with_doc(Some(DocId::new("source.md")))
+                .with_selections(Some(fub_abi::session::SelectionSet::anchored(
+                    Span::new(0, 14),
+                    "very important",
+                ))),
+        ));
+        ws.invoke_command(
+            NOTES_EXTRACT,
+            serde_json::json!({"name": "Il {{selection}}", "template": "templates/simple"}),
+            InvokeMode::Apply,
+            Actor::User,
+        )
+        .unwrap();
+        assert_eq!(
+            ws.read_source(&DocId::new("Il {{selection}}.md")).unwrap(),
+            expected,
+            "the new note of {template:?}"
         );
     }
 }
@@ -1175,55 +843,158 @@ fn extracting_with_nothing_in_its_place_leaves_no_link_and_undoes_in_one_step() 
     assert!(!ws.documents().contains(&DocId::new("spostata.md")));
 }
 
-#[test]
-fn extract_refuses_to_move_relative_embedded_assets_across_folders() {
-    let vault = Vault::new();
-    let source = "![photo](images/pic.png)\n";
-    vault.put("notes/source.md", source);
+/// Estrae tutto `source` in `name`: l'esito e il vault dopo.
+fn extracting(
+    vault: &Vault,
+    doc: &str,
+    source: &str,
+    args: serde_json::Value,
+) -> (
+    Workspace,
+    Result<fub_abi::command::CommandOutcome, fub_abi::PluginError>,
+) {
+    vault.put(doc, source);
     let mut ws = vault.open();
     ws.set_active_context(Some(
         fub_abi::session::ViewContext::new("main")
-            .with_doc(Some(DocId::new("notes/source.md")))
+            .with_doc(Some(DocId::new(doc)))
             .with_selections(Some(fub_abi::session::SelectionSet::anchored(
                 Span::new(0, source.len()),
                 source,
             ))),
     ));
-    let err = ws
-        .invoke_command(
-            NOTES_EXTRACT,
-            serde_json::json!({"name":"other/new"}),
-            InvokeMode::Apply,
-            Actor::User,
-        )
-        .unwrap_err();
-    assert!(matches!(err, fub_abi::PluginError::Conflict(_)));
-    assert_eq!(
-        ws.read_source(&DocId::new("notes/source.md")).unwrap(),
-        source
-    );
-    assert!(!ws.documents().contains(&DocId::new("other/new.md")));
+    let outcome = ws.invoke_command(NOTES_EXTRACT, args, InvokeMode::Apply, Actor::User);
+    (ws, outcome)
 }
 
-/// Il campo «Documento» scritto a mano (#486): la destinazione dell'unione è
-/// la sola nota che si chiama così, maiuscole o no.
 #[test]
-fn a_merge_into_a_note_written_by_name() {
+fn an_extracted_note_with_a_namesake_is_linked_by_its_path() {
     let vault = Vault::new();
-    vault.put("source.md", "source text");
-    vault.put("Cartella/Target.md", "target text");
-    let mut ws = vault.open();
+    vault.put("Idea.md", "un'altra\n");
+    let (ws, outcome) = extracting(
+        &vault,
+        "diario.md",
+        "testo scelto",
+        serde_json::json!({"name": "Progetti/Idea"}),
+    );
+    outcome.expect("estratta");
+    assert_eq!(
+        ws.read_source(&DocId::new("diario.md")).unwrap(),
+        "[[Progetti/Idea]]"
+    );
+    assert_eq!(
+        ws.read_source(&DocId::new("Progetti/Idea.md")).unwrap(),
+        "testo scelto"
+    );
+}
+
+#[test]
+fn extract_to_another_folder_rewrites_what_would_break_and_nothing_else() {
+    let vault = Vault::new();
+    vault.put("notes/altra.md", "altra\n");
+    vault.put("notes/images/pic.png", "png");
+    // Dalla cartella d'arrivo il terzo porta già lì, scritto nel modo più
+    // corto; gli altri sono già rotti, un punto che resta nella nota, un indirizzo.
+    let source = "![foto](images/pic.png) [a](altra.md) [b](../notes/altra.md) \
+                  [c](manca.md) [d](#sezione) [e](https://a.it)";
+    let (ws, outcome) = extracting(
+        &vault,
+        "notes/source.md",
+        source,
+        serde_json::json!({"name": "other/new"}),
+    );
+    outcome.expect("estratta");
+    assert_eq!(
+        ws.read_source(&DocId::new("other/new.md")).unwrap(),
+        "![foto](../notes/images/pic.png) [a](../notes/altra.md) [b](../notes/altra.md) \
+         [c](manca.md) [d](../notes/source.md#sezione) [e](https://a.it)"
+    );
+}
+
+#[test]
+fn an_extracted_note_gets_a_name_that_can_be_seen() {
+    for (source, name) in [
+        (".gitignore e altri file...", "gitignore e altri file.md"),
+        ("# Sezione uno\n\nCorpo.", "Sezione uno.md"),
+        ("vedi [[Altra]] e [^1]", "vedi Altra e 1.md"),
+        ("CON", "Senza titolo.md"),
+        ("???", "Senza titolo.md"),
+    ] {
+        let vault = Vault::new();
+        let (ws, outcome) = extracting(&vault, "diario.md", source, serde_json::json!({}));
+        outcome.expect(source);
+        assert_eq!(
+            ws.read_source(&DocId::new(name)).as_deref().ok(),
+            Some(source),
+            "{source}: {:?}",
+            ws.documents()
+        );
+    }
+}
+
+/// Un nome che non sta in un link si rifiuta già nell'anteprima, e niente
+/// passa dal cestino; se al posto della selezione non resta un link, va bene.
+#[test]
+fn extract_refuses_a_name_that_no_link_can_hold_before_writing() {
+    let vault = Vault::new();
+    let name = "Nota [bozza]";
+    let (mut ws, outcome) = extracting(
+        &vault,
+        "diario.md",
+        "testo scelto",
+        serde_json::json!({ "name": name }),
+    );
+    outcome.expect_err("il link non si scrive");
     ws.invoke_command(
-        NOTES_MERGE,
-        serde_json::json!({"from":["source.md"], "into":"target"}),
+        NOTES_EXTRACT,
+        serde_json::json!({ "name": name }),
+        InvokeMode::DryRun,
+        Actor::User,
+    )
+    .expect_err("e l'anteprima lo dice");
+    assert_eq!(ws.documents().len(), 1, "{:?}", ws.documents());
+    assert!(!vault.root.join(".trash").exists());
+    ws.invoke_command(
+        NOTES_EXTRACT,
+        serde_json::json!({ "name": name, "replace": "none" }),
         InvokeMode::Apply,
         Actor::User,
     )
-    .expect("il nome nomina la sola nota");
+    .expect("senza link il nome va bene");
     assert_eq!(
-        ws.read_source(&DocId::new("Cartella/Target.md")).unwrap(),
-        "target text\n\nsource text"
+        ws.read_source(&DocId::new("Nota [bozza].md")).unwrap(),
+        "testo scelto"
     );
+}
+
+#[test]
+fn a_unique_note_in_a_folder_keeps_the_folder_name() {
+    let vault = Vault::new();
+    let mut ws = vault.open();
+    for (name, tail) in [
+        ("Progetti/Idea", Some(" Idea.md")),
+        ("Progetti/", None),
+        ("Progetti/Sotto/Idea.md", Some(" Idea.md")),
+    ] {
+        let outcome = ws
+            .invoke_command(
+                fub_features::NOTES_UNIQUE,
+                serde_json::json!({ "name": name }),
+                InvokeMode::Apply,
+                Actor::User,
+            )
+            .expect(name);
+        let CommandEffect::Navigate { doc } = outcome.effect else {
+            panic!("unique naviga alla nota creata")
+        };
+        let folder = name.rsplit_once('/').unwrap().0;
+        let leaf = doc
+            .as_str()
+            .strip_prefix(&format!("{folder}/"))
+            .unwrap_or_else(|| panic!("{name}: {doc}"));
+        assert!(leaf[..12].bytes().all(|b| b.is_ascii_digit()), "{doc}");
+        assert_eq!(&leaf[12..], tail.unwrap_or(".md"), "{doc}");
+    }
 }
 
 /// Le proprietà vanno nel frontmatter: per nome vale la sola nota che ne ha
@@ -1365,6 +1136,75 @@ fn a_missing_template_is_named_by_the_preview_too() {
     );
 }
 
+/// Un nome che la creazione rifiuta lo dice già l'anteprima, con una frase
+/// che nomina ciò che è stato scritto.
+#[test]
+fn a_name_that_cannot_be_used_is_refused_by_the_preview_too() {
+    let vault = Vault::new();
+    vault.put("Templates/Meeting.md", "x");
+    let mut ws = vault.open();
+    let before = ws.documents();
+    for mode in [InvokeMode::DryRun, InvokeMode::Apply] {
+        let refused = ws.invoke_command(
+            NOTES_FROM_TEMPLATE,
+            serde_json::json!({"template": "Templates/Meeting", "name": "Che ora: 9?"}),
+            mode,
+            Actor::User,
+        );
+        match refused {
+            Err(fub_abi::PluginError::BadArgs(text)) => {
+                assert!(
+                    format!("{text:?}").contains("Che ora: 9?"),
+                    "{mode:?}: {text:?}"
+                )
+            }
+            other => panic!("{mode:?}: {other:?}"),
+        }
+    }
+    assert_eq!(ws.documents(), before);
+}
+
+/// Il modello scelto per la giornaliera che non c'è più: la nota nasce lo
+/// stesso, e lo si dice. Quello di serie può mancare in silenzio.
+#[test]
+fn a_daily_note_says_that_its_chosen_template_is_missing() {
+    let vault = Vault::new();
+    let mut ws = vault.open();
+    let daily = |ws: &mut Workspace, args: serde_json::Value| {
+        let outcome = ws
+            .invoke_command(NOTES_DAILY, args, InvokeMode::Apply, Actor::User)
+            .expect("la giornaliera nasce comunque");
+        let said = format!("{:?}", outcome.notify);
+        assert_eq!(
+            said.contains("Modelli/Giorno.md"),
+            outcome.partial.is_some(),
+            "l'avviso nomina il modello che manca: {said}"
+        );
+        outcome.partial
+    };
+    assert_eq!(
+        daily(&mut ws, serde_json::json!({ "date": "2026-10-19" })),
+        None
+    );
+    let missing = |partial: Option<fub_abi::command::Partial>| {
+        let failures = partial.expect("il modello che manca si dice").failures;
+        assert_eq!(failures.len(), 1);
+        assert_eq!(failures[0].subject, Some(DocId::new("Modelli/Giorno.md")));
+    };
+    let asked = serde_json::json!({ "date": "2026-10-20", "template": "Modelli/Giorno" });
+    missing(daily(&mut ws, asked));
+    ws.set_setting(
+        "daily.template",
+        fub_abi::settings::SettingValue::Text("Modelli/Giorno".into()),
+    )
+    .expect("modello");
+    missing(daily(&mut ws, serde_json::json!({ "date": "2026-10-21" })));
+    assert_eq!(
+        ws.read_source(&DocId::new("Daily/2026-10-21.md")).unwrap(),
+        ""
+    );
+}
+
 /// Il calendario risponde col nodo `fub:calendar` e il suo fallback contiene
 /// ancora i bottoni dei giorni.
 #[test]
@@ -1491,4 +1331,88 @@ fn calendar_payload_counts_lines_late_and_done_tasks() {
     assert_eq!(d_late["late"], true);
     let d_done = find_day(&done_iso);
     assert_eq!(d_done["tasks"], 0, "limite TaskDue: nota con soli fatti");
+}
+
+/// Il calendario del vault con l'indice acceso, e la sua istanza.
+#[cfg(feature = "search")]
+fn open_with_index(vault: &Vault) -> (Workspace, ViewInstance) {
+    let mut ws = vault.open();
+    ws.register_core_feature(fub_features::SEARCH_ID, fub_features::SEARCH_ID)
+        .expect("dichiarato");
+    let dir = ws
+        .plugin_data_dir(fub_features::SEARCH_ID)
+        .expect("spazio dati");
+    let index = fub_features::SearchIndex::open(&dir).expect("indice");
+    ws.register_index_provider(fub_features::SEARCH_ID, Box::new(index))
+        .expect("attivazione dell'indice");
+    ws.reindex().expect("reindex");
+    let view = ViewInstance::new(
+        fub_features::template::CALENDAR_VIEW,
+        "cal",
+        serde_json::Value::Null,
+    );
+    (ws, view)
+}
+
+#[cfg(feature = "search")]
+fn calendar_payload(ws: &Workspace, view: &ViewInstance) -> serde_json::Value {
+    let root = ws.render_view(view).expect("il calendario si disegna");
+    let UiKind::Custom { payload, .. } = root.kind else {
+        panic!("atteso Custom");
+    };
+    payload
+}
+
+/// «In arrivo» sono i compiti più vicini anche quando le note con scadenze
+/// dopo il mese sono più di quante se ne leggono: venticinque note lontane,
+/// prime per nome, non nascondono le tre vicine, e trenta note nello stesso
+/// giorno non nascondono quella del giorno prima.
+#[cfg(feature = "search")]
+#[test]
+fn the_calendar_upcoming_tasks_are_the_nearest_of_many_notes() {
+    let texts = |vault: &Vault| -> Vec<String> {
+        let (ws, view) = open_with_index(vault);
+        calendar_payload(&ws, &view)["upcoming"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|task| task["text"].as_str().unwrap().to_string())
+            .collect()
+    };
+
+    let far = Vault::new();
+    for n in 0..25 {
+        far.put(
+            &format!("A{n:02}.md"),
+            &format!("- [ ] Lontano 📅 2999-05-{:02}\n", n + 1),
+        );
+    }
+    far.put("Z1.md", "- [ ] Terzo 📅 2998-03-09\n");
+    far.put("Z2.md", "- [ ] Primo 📅 2998-01-02\n");
+    far.put("Z3.md", "- [ ] Secondo 📅 2998-02-28\n");
+    assert_eq!(texts(&far), ["Primo", "Secondo", "Terzo"]);
+
+    let crowded = Vault::new();
+    for n in 0..30 {
+        crowded.put(&format!("A{n:02}.md"), "- [ ] Insieme 📅 2999-05-02\n");
+    }
+    crowded.put("Z.md", "- [ ] Il giorno prima 📅 2999-05-01\n");
+    assert_eq!(texts(&crowded), ["Il giorno prima", "Insieme", "Insieme"]);
+}
+
+/// Una nota che l'indice conosce e che sul disco non si legge più conta fra
+/// quelle non lette: il mese e i compiti delle altre restano.
+#[cfg(feature = "search")]
+#[test]
+fn a_note_that_cannot_be_read_does_not_hide_the_calendar() {
+    let vault = Vault::new();
+    vault.put("Buona.md", "- [ ] Si legge 📅 2999-05-01\n");
+    vault.put("Rotta.md", "- [ ] Non si legge 📅 2999-05-02\n");
+    let (ws, view) = open_with_index(&vault);
+    assert_eq!(calendar_payload(&ws, &view)["unread"], 0);
+
+    std::fs::write(vault.root.join("Rotta.md"), [0xff_u8, 0xfe, 0x00, 0xd8]).unwrap();
+    let payload = calendar_payload(&ws, &view);
+    assert_eq!(payload["upcoming"][0]["text"], "Si legge");
+    assert_eq!(payload["unread"], 1);
 }

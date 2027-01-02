@@ -116,23 +116,26 @@ export const SCRITTOIO_SERIES: ThemeSeries = {
 /// dell'utente: sotto, la cartella scala verso il grigio.
 const LOGO_FULL_CHROMA = 0.08;
 
+/// Se `selector` è `:root`, da solo o cogli attributi di questa luce e di questo
+/// contrasto, scritti prima o dopo. Per il CSS il valore vale uguale fra
+/// virgolette doppie, singole o senza.
+function rootApplies(selector: string, light: Light, contrast: ContrastLevel): boolean {
+  if (!/^(\[[^\]]+\])*:root(\[[^\]]+\])*$/.test(selector)) return false;
+  return [...selector.matchAll(/\[([^\]]+)\]/g)].every((match) => {
+    const attribute = match[1]!.replace(/[\s"']+/g, "");
+    return attribute === `data-theme=${light}` || attribute === `data-contrast=${contrast}`;
+  });
+}
+
 /// Le dichiarazioni delle regole `:root` di un foglio che valgono per questa
 /// luce e questo contrasto, nell'ordine in cui il foglio le scrive. Contano
-/// `:root` da solo e con gli attributi `data-theme` e `data-contrast`; una
-/// regola con altri attributi o altri selettori non è dei colori del foglio.
+/// `:root` da solo e con gli attributi `data-theme` e `data-contrast`, anche in
+/// un elenco; altri attributi e altri selettori non sono dei colori del foglio.
 function rootDeclarations(sheet: string, light: Light, contrast: ContrastLevel): Record<string, string> {
   const text = sheet.replace(/\/\*[\s\S]*?\*\//g, "");
   const out: Record<string, string> = {};
-  for (const rule of text.matchAll(/(:root[^{};]*)\{([^{}]*)\}/g)) {
-    const selector = rule[1]!.trim();
-    if (!/^:root(\[[^\]]+\])*$/.test(selector)) continue;
-    const attributes = [...selector.matchAll(/\[([^\]]+)\]/g)].map((match) => match[1]!.replace(/\s+/g, ""));
-    const applies = attributes.every((attribute) => {
-      if (attribute === `data-theme="${light}"`) return true;
-      if (attribute === 'data-contrast="high"') return contrast === "high";
-      return false;
-    });
-    if (!applies) continue;
+  for (const rule of text.matchAll(/(?<![^{};])([^{};]+)\{([^{}]*)\}/g)) {
+    if (!rule[1]!.split(",").some((selector) => rootApplies(selector.trim(), light, contrast))) continue;
     for (const declaration of rule[2]!.matchAll(/--([_a-zA-Z][_a-zA-Z0-9-]*)\s*:\s*([^;{}]+)/g)) {
       out[declaration[1]!] = declaration[2]!.trim();
     }

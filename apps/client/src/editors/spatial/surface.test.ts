@@ -198,6 +198,15 @@ describe("la superficie", () => {
 });
 
 describe("due superfici sullo stesso documento", () => {
+  it("dice se un testo fuso si legge ancora come disegno", () => {
+    const { reads } = mount().surface.buffer!;
+    expect(reads!(SOURCE)).toBe(true);
+    expect(reads!(FOREIGN)).toBe(true);
+    // Lo stesso attributo due volte, e un pezzo rimasto aperto.
+    expect(reads!(SOURCE.replace("<rect ", '<rect fill="red" '))).toBe(false);
+    expect(reads!(SOURCE.replace("</g>", ""))).toBe(false);
+  });
+
   it("si allineano, e ciascuna annulla soltanto i suoi gesti", () => {
     const second = document.createElement("div");
     document.body.append(second);
@@ -411,6 +420,17 @@ describe("la Lettura", () => {
     surface.buffer!.syncDoc(SOURCE.replace("</g>", '<ellipse id="o5e6f7a8b" cx="5" cy="5" rx="2" ry="2"/></g>'));
     expect(items()).toEqual(["Livello «Livello 1»", "Rettangolo", "Ellisse"]);
     expect(details.querySelector("summary")!.textContent).toBe("Oggetti del disegno (2)");
+  });
+
+  it("l'elenco in Lettura ha i pezzi di un gruppo che il motore ha riscritto", () => {
+    const ricetta = btoa(JSON.stringify({ node: { kind: { type: "group", children: [], clip: true } } }));
+    const { surface } = mount(doc(`<metadata><vectorcraft:recipe xmlns:vectorcraft="urn:vectorcraft:editing" for="g1a2b3c4d" hash="d1a28125d58e22cb" v="1">${ricetta}</vectorcraft:recipe></metadata><g id="g1a2b3c4d"><defs><clipPath id="rjq1ew48l"><path d="M0 0 L50 0 L50 50 Z"/></clipPath></defs><g id="oo2l4lvwv" clip-path="url(#rjq1ew48l)"><rect id="oa1a1a1a1" width="20" height="20" fill="#000000"/></g></g>`));
+    surface.setMode!("read");
+    const details = parent.querySelector<HTMLDetailsElement>(".vector-about-objects")!;
+    expect(details.querySelector("summary")!.textContent).toBe("Oggetti del disegno (1)");
+    details.open = true;
+    details.dispatchEvent(new Event("toggle"));
+    expect([...details.querySelectorAll("li")].map((item) => item.firstChild?.textContent)).toEqual(["Gruppo", "Rettangolo"]);
   });
 
   it("senza descrizione né oggetti non aggiunge niente all'immagine", () => {

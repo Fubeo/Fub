@@ -33,7 +33,7 @@ mod common;
 use std::collections::BTreeMap;
 use std::io::{Cursor, Read};
 
-use common::{encrypted, one_sheet, sheet, Package};
+use common::{encrypted, formatted_table, one_sheet, sheet, Package, OWN_TABLE_STYLES};
 use fub_abi::{
     GridBytesProvider, GridCommand, GridCommandRequest, GridJournal, GridSelection, PluginError,
     Revision,
@@ -396,6 +396,24 @@ fn synthetic() -> Vec<(&'static str, Vec<u8>, Class)> {
                 r#"<sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData><cellWatches><cellWatch r="A1"/></cellWatches>"#,
             ),
             Class::Preservabile,
+        ),
+        (
+            "stili-di-tabella-e-tavolozza",
+            Package {
+                sheets: vec![sheet(
+                    "Foglio1",
+                    r#"<sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData>"#,
+                )],
+                styles: OWN_TABLE_STYLES,
+                ..Package::default()
+            }
+            .bytes(),
+            Class::Modificabile,
+        ),
+        (
+            "tabella-con-formati",
+            formatted_table(),
+            Class::Modificabile,
         ),
         ("cifrata", encrypted(), Class::Rifiutata),
         (

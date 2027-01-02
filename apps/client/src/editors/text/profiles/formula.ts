@@ -54,8 +54,9 @@ export interface FormulaToken {
 
 const IDENTIFIER_PATTERN = new RegExp(`^${FUNCTION_NAME_PATTERN}`);
 const NUMBER_PATTERN = /^(?:(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)/;
+// `LOG10(` ha la forma di una cella, ma è una funzione.
 const REFERENCE_PATTERN =
-  /^(?:(?:'[^']*(?:''[^']*)*'|[A-Za-z_][A-Za-z0-9_.]*)!)?\$?[A-Za-z]{1,3}\$?\d+(?::\$?[A-Za-z]{1,3}\$?\d+)?(?![A-Za-z0-9_])/;
+  /^(?:(?:'[^']*(?:''[^']*)*'|[A-Za-z_][A-Za-z0-9_.]*)!)?\$?[A-Za-z]{1,3}\$?\d+(?::\$?[A-Za-z]{1,3}\$?\d+)?(?![A-Za-z0-9_]|\s*\()/;
 const OPERATOR_PATTERN = /^(?:<=|>=|<>|==|!=|&&|\|\||[+\-*/^%=<>&])/;
 const PUNCTUATION_PATTERN = /^(?:[(),;:{}\[\]]|!)/;
 

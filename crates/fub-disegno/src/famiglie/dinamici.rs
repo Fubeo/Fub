@@ -14,7 +14,7 @@ use serde_json::Value;
 use vectorcraft_doc::objects_on_path::is_objects_on_path;
 use vectorcraft_doc::{NodeId, NodeKind};
 
-use super::{nodi_scelti, selezione_spenta, StatoFamiglia};
+use super::{nodi_da_leggere, nodo_del_file, selezione_spenta, StatoFamiglia};
 use crate::apertura::Copia;
 
 /// I comandi del menu che lavorano sulle fusioni scelte: senza una fusione
@@ -63,7 +63,7 @@ impl StatoFamiglia for Stato {
     /// Le Opzioni senza una fusione scelta cambiano solo le preferenze delle
     /// fusioni nuove (che il disegno salva): il documento resta com'è, e non
     /// è un comando vuoto.
-    fn legge(&self, id: &str) -> bool {
+    fn legge(id: &str) -> bool {
         id == "object.blend.options"
     }
 
@@ -161,7 +161,11 @@ impl StatoFamiglia for Stato {
             return Ok(valore);
         }
         if id == "object.objectsOnPath.attach" {
-            if let Some(file) = valore.get("path").and_then(Value::as_str).map(str::to_string) {
+            if let Some(file) = valore
+                .get("path")
+                .and_then(Value::as_str)
+                .map(str::to_string)
+            {
                 valore["path"] = Value::from(nodo_del_file(copia, &file)?.0);
             }
         }
@@ -197,14 +201,6 @@ impl StatoFamiglia for Stato {
     }
 }
 
-/// L'id del file `file` come nodo del motore, o l'argomento che non lo è.
-fn nodo_del_file(copia: &Copia, file: &str) -> Result<NodeId, PluginError> {
-    nodi_scelti(copia, &[file.to_string()])
-        .ok()
-        .and_then(|n| n.first().copied())
-        .ok_or_else(|| PluginError::BadArgs(format!("«{file}» non è nel disegno.").into()))
-}
-
 fn e_fusione(copia: &Copia, n: NodeId) -> bool {
     copia
         .documento
@@ -214,7 +210,7 @@ fn e_fusione(copia: &Copia, n: NodeId) -> bool {
 
 /// La prima fusione fra gli oggetti scelti.
 fn fusione_scelta(copia: &Copia, selezione: &[String]) -> Option<NodeId> {
-    nodi_scelti(copia, selezione)
+    nodi_da_leggere(copia, selezione)
         .ok()?
         .into_iter()
         .find(|n| e_fusione(copia, *n))
@@ -224,18 +220,21 @@ fn fusione_scelta(copia: &Copia, selezione: &[String]) -> Option<NodeId> {
 /// attorno a uno di loro (`groups_of` del motore).
 fn gruppo_sul_tracciato(copia: &Copia, selezione: &[String]) -> Option<NodeId> {
     let d = &copia.documento;
-    nodi_scelti(copia, selezione).ok()?.into_iter().find_map(|n| {
-        d.ancestry(n)
-            .unwrap_or_default()
-            .into_iter()
-            .rev()
-            .find(|a| d.node(*a).is_some_and(is_objects_on_path))
-    })
+    nodi_da_leggere(copia, selezione)
+        .ok()?
+        .into_iter()
+        .find_map(|n| {
+            d.ancestry(n)
+                .unwrap_or_default()
+                .into_iter()
+                .rev()
+                .find(|a| d.node(*a).is_some_and(is_objects_on_path))
+        })
 }
 
 /// Vero se fra gli oggetti scelti c'è un tracciato che non è una fusione.
 fn con_un_tracciato(copia: &Copia, selezione: &[String]) -> bool {
-    nodi_scelti(copia, selezione).is_ok_and(|nodi| {
+    nodi_da_leggere(copia, selezione).is_ok_and(|nodi| {
         nodi.into_iter().any(|n| {
             !e_fusione(copia, n)
                 && copia

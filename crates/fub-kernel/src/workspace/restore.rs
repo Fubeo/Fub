@@ -32,6 +32,9 @@ pub struct CompletedDocumentRestore {
     model: Option<DocumentModel>,
     documents: crate::documents::DocumentStoreHandle,
     moved: crate::vault::CompletedVaultRestore,
+    /// Lo stato per-documento uscito dal parcheggio con il file: se la mossa si
+    /// annulla, ci torna.
+    unparked: crate::docdata::Migration,
 }
 
 /// **Da dove torna lo stato per-documento** di una nota ripristinata (FUB-003).
@@ -121,6 +124,11 @@ impl PreparedDocumentRestore {
 
     /// Legge la sorgente, invoca parser e sintassi e infine compie la mossa
     /// no-replace usando soltanto handle owned.
+    ///
+    /// Lo stato messo al sicuro nel cestino torna **insieme** al file. Se non
+    /// può, il file resta nel cestino: tolta la voce, la raccolta del parcheggio
+    /// prenderebbe quello stato per il resto di una nota che non c'è più, e lo
+    /// cancellerebbe a una nota viva.
     pub fn invoke(self) -> Result<CompletedDocumentRestore> {
         let PreparedDocumentRestore {
             workspace_id,
@@ -140,25 +148,43 @@ impl PreparedDocumentRestore {
             } => {
                 let source = match source_kind {
                     fub_abi::format::SourceKind::Text => {
-                        DocumentSource::Text(documents.read(&entry.id)?)
+                        documents.read(&entry.id).map(DocumentSource::Text)
                     }
                     fub_abi::format::SourceKind::Bytes => {
-                        DocumentSource::Bytes(documents.read_bytes(&entry.id)?)
+                        documents.read_bytes(&entry.id).map(DocumentSource::Bytes)
                     }
                 };
-                let revision = Revision::of_bytes(source.bytes());
-                (revision, Some((*parser).invoke(source)?))
+                let read = source.and_then(|source| {
+                    let revision = Revision::of_bytes(source.bytes());
+                    Ok((revision, (*parser).invoke(source)?))
+                });
+                match read {
+                    Ok((revision, model)) => (revision, Some(model)),
+                    // Un documento che il suo formato non sa leggere (non
+                    // UTF-8, rifiutato dal parser) torna com'era andato: un file
+                    // senza modello, come all'apertura. Se nemmeno i byte si
+                    // leggono, l'impronta fallisce e il file resta nel cestino.
+                    Err(_) => (documents.fingerprint(&entry.id)?, None),
+                }
             }
             RestoreContent::Attachment => (documents.fingerprint(&entry.id)?, None),
         };
+        let roots = documents.data_roots()?;
         let moved = documents
             .prepare_restore(entry, target, source_revision)?
             .invoke()?;
+        let mut unparked = documents.unpark_data(&roots, &moved.entry().id, moved.target());
+        if let Some((path, source)) = unparked.stranded.take() {
+            moved.rollback()?;
+            documents.park_data_again(unparked);
+            return Err(KernelError::Io { path, source });
+        }
         Ok(CompletedDocumentRestore {
             workspace_id,
             model,
             documents,
             moved,
+            unparked,
         })
     }
 }
@@ -166,7 +192,9 @@ impl PreparedDocumentRestore {
 impl CompletedDocumentRestore {
     /// Annulla una mossa rifiutata dal core senza riprendere il workspace.
     pub fn rollback(self) -> Result<()> {
-        self.moved.rollback()
+        self.moved.rollback()?;
+        self.documents.park_data_again(self.unparked);
+        Ok(())
     }
 }
 
@@ -180,21 +208,10 @@ impl PendingDocumentRestore {
         // la coda ha un budget e può troncare (decisione 0034), e chi tiene
         // stato autorevole non può dipendere da una consegna best-effort.
         //
-        // Lo spazio che la nota aveva messo al sicuro cestinando torna **sempre**
-        // (è un controllo per plugin, e non fa niente dove non c'è): una voce
-        // il cui sidecar non si è scritto può avere lo spazio parcheggiato e
-        // nessun marcatore che lo dica.
-        self.doc_data_warnings.extend(
-            self.documents
-                .unpark_data(&self.trash_id, &self.target)
-                .into_iter()
-                .map(|error| {
-                    format!(
-                        "lo stato per-documento di {} non ha potuto tornare con la nota in {} — {error}",
-                        self.trash_id, self.target
-                    )
-                }),
-        );
+        // Lo spazio che la nota aveva messo al sicuro cestinando è già tornato
+        // con il file ([`PreparedDocumentRestore::invoke`]), qualunque cosa dica
+        // il sidecar: una voce il cui sidecar non si è scritto può averlo
+        // parcheggiato e nessun marcatore che lo dica.
         match &self.state {
             RestoredState::Parked {
                 original,
@@ -380,6 +397,14 @@ impl Workspace {
         }
 
         let entry = completed.moved.entry().clone();
+        self.doc_data_warnings
+            .extend(completed.unparked.messages.iter().map(|error| {
+                format!(
+                    "lo stato per-documento di {} non ha potuto tornare con la nota in {target} — {error}",
+                    entry.id
+                )
+            }));
+        self.follow_rejoin_restore(&entry.original, &target);
         let source_revision = completed.moved.revision().clone();
         let stat = completed.moved.stat();
         let restored_identity = completed.moved.identity();
@@ -420,16 +445,21 @@ impl Workspace {
         // L'annuncio **prima** di ciò che il ripristino fa nascere sul path
         // d'arrivo: chi tiene la storia deve averla già spostata, o la nota
         // ripristinata ne comincerebbe una sua accanto a quella vera.
-        match &state {
-            RestoredState::Parked { .. } => self.emit_event(Event::DocumentRenamed {
-                from: entry.id.clone(),
-                to: target.clone(),
-            }),
-            RestoredState::Legacy { from } => self.emit_event(Event::DocumentRenamed {
-                from: from.clone(),
-                to: target.clone(),
-            }),
-            RestoredState::Nothing => {}
+        let from = match &state {
+            RestoredState::Parked { .. } => Some(&entry.id),
+            RestoredState::Legacy { from } => Some(from),
+            RestoredState::Nothing => None,
+        };
+        if let Some(from) = from.cloned() {
+            let to = target.clone();
+            // Come si rinomina: è un documento ciò che ha un modello. Un allegato, o
+            // una nota troppo grande per aprirsi, è una voce con la sua specie.
+            self.emit_rename_before_data(if completed.model.is_some() {
+                Event::DocumentRenamed { from, to }
+            } else {
+                let kind = media::kind_of_ext(&to, |ext| self.docs.registry.has_doc_ext(ext));
+                Event::EntryRenamed { from, to, kind }
+            });
         }
         let routing_generation = self.indexes.routing_generation();
         let (feed, previous_provider_call) = match completed.model {
@@ -589,7 +619,12 @@ mod tests {
             .unwrap()
             .invoke()
             .unwrap();
-        assert_eq!(std::fs::read(&sidecar).unwrap(), sidecar_before);
+        let moving: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&sidecar).unwrap()).unwrap();
+        assert_eq!(
+            moving["restoring"]["to"], "asset.bin",
+            "finché non è finito, il sidecar dice dove va la voce"
+        );
 
         let completed = match second.commit_document_restore(completed) {
             Ok(_) => panic!("another workspace accepted the restore"),

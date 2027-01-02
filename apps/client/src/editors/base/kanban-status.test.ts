@@ -8,6 +8,7 @@
 // confronto; la prova rilegge il valore dal file.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { IndexQuery, IndexResult } from "../../host/contract";
+import { t } from "../../i18n/strings";
 import { choiceLanes } from "./data";
 import { mountBaseSurface } from "./surface";
 import { closeContextMenu } from "../../ui/menu";
@@ -145,6 +146,21 @@ const drag = (from: HTMLElement, to: HTMLElement) => {
 afterEach(() => { closeContextMenu(); document.body.replaceChildren(); });
 
 describe("la Bacheca su uno Stato", () => {
+  it("una corsia fuori dalle opzioni non prende il nome di un'opzione vuota: le due si fonderebbero", async () => {
+    const { host, files, invokeCommand, done } = mount(NOTES);
+    try {
+      await ready(host);
+      const outside = lanes(host).find((lane) => lane.dataset.group === "Rivista")!;
+      [...outside.querySelectorAll<HTMLButtonElement>("button")].find((each) => each.textContent === "Rinomina la colonna")!.click();
+      const input = host.querySelector<HTMLInputElement>('input[aria-label="Rinomina Rivista"]')!;
+      input.value = "In attesa";
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+      await vi.waitFor(() => expect(host.querySelector(".base-status")!.textContent).toBe(t("base.lane.taken")));
+      expect(files.get("Vecchia.md")).toBe(NOTES["Vecchia.md"]);
+      expect(invokeCommand).not.toHaveBeenCalledWith("note.property.set", expect.anything());
+    } finally { done(); }
+  });
+
   it("le corsie sono le opzioni nei tre gruppi, anche vuote, con la pastiglia e il conto; un valore fuori resta testo, segnato", async () => {
     const { host, done } = mount(NOTES);
     try {
@@ -205,6 +221,29 @@ describe("la Bacheca su uno Stato", () => {
       opener().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true }));
       await Promise.resolve();
       expect(files.get("Campo.md")).toBe('---\nstato: "In attesa"\nfase: Chiusa\n---\n');
+    } finally { done(); }
+  });
+
+  it("da tastiera il fuoco segue la scheda spostata, e Alt con la freccia in fondo non passa alla finestra", async () => {
+    const { host, done } = mount(NOTES);
+    try {
+      await ready(host);
+      const opener = () => host.querySelector<HTMLButtonElement>('.base-kanban-card[data-doc="Campo.md"] button')!;
+      const press = (key: string): KeyboardEvent => {
+        const event = new KeyboardEvent("keydown", { key, altKey: true, bubbles: true, cancelable: true });
+        document.activeElement!.dispatchEvent(event);
+        return event;
+      };
+      opener().focus();
+      for (const lane of ["In attesa", "In corso", "Da fare"]) {
+        press("ArrowLeft");
+        await vi.waitFor(() => {
+          expect(cardsOf(host, lane)).toContain("Campo.md");
+          expect(document.activeElement).toBe(opener());
+        });
+      }
+      expect(press("ArrowLeft").defaultPrevented).toBe(true);
+      expect(cardsOf(host, "Da fare")).toEqual(["Campo.md"]);
     } finally { done(); }
   });
 

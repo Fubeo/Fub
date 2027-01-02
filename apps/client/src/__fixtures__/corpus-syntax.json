@@ -405,6 +405,86 @@
     "comment": []
   },
   {
+    "name": "task con scadenze e ciò che non si legge",
+    "source": "- [ ] Formula 📅 2026-10-28 $x 📅 2020-01-01$\n- [ ] Incorpora 📅 2026-10-29 ![[Foto|📅 2020-01-02]]\n- [ ] Commento 📅 2026-10-30 {>>📅 2020-01-03<<}\n- [ ] Nota 📅 2026-11-01^[📅 2020-01-05]\n> - [ ] Citato 📅 **2026-11-02**\n",
+    "tag": [],
+    "wikilink": [
+      {
+        "page": "Foto",
+        "embed": true,
+        "from": 76,
+        "to": 99
+      }
+    ],
+    "task": [
+      {
+        "symbol": null,
+        "from": 3,
+        "to": 4
+      },
+      {
+        "symbol": null,
+        "from": 49,
+        "to": 50
+      },
+      {
+        "symbol": null,
+        "from": 103,
+        "to": 104
+      },
+      {
+        "symbol": null,
+        "from": 152,
+        "to": 153
+      },
+      {
+        "symbol": null,
+        "from": 195,
+        "to": 196
+      }
+    ],
+    "due": [
+      {
+        "span": "📅 2026-10-28",
+        "date": "2026-10-28"
+      },
+      {
+        "span": "📅 2026-10-29",
+        "date": "2026-10-29"
+      },
+      {
+        "span": "📅 2026-10-30",
+        "date": "2026-10-30"
+      },
+      {
+        "span": "📅 2026-11-01",
+        "date": "2026-11-01"
+      },
+      {
+        "span": "📅 2026-11-02",
+        "date": "2026-11-02"
+      }
+    ],
+    "math": [
+      {
+        "from": 28,
+        "to": 45,
+        "tex": "x 📅 2020-01-01",
+        "block": false
+      }
+    ],
+    "style": [
+      "strong"
+    ],
+    "comment": [
+      {
+        "kind": "message",
+        "from": 129,
+        "to": 148
+      }
+    ]
+  },
+  {
     "name": "enfasi",
     "source": "*enfasi*\n",
     "tag": [],

@@ -220,4 +220,127 @@ describe("mobile storage with the native bridge", () => {
     expect(copyReport({ ...base, skipped: ["a/b.md"] }).text).toContain("a/b.md");
     expect(copyReport({ ...base, truncated: true }).text).toBe(t("mobile.storage.copied_truncated", { files: "4", folder: "Appunti 2" }));
   });
+
+  function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
+    let resolve!: (value: T) => void;
+    const promise = new Promise<T>((r) => { resolve = r; });
+    return { promise, resolve };
+  }
+
+  it("al rientro dal selettore un focus tardivo non riscrive lo stato né nasconde Copia", async () => {
+    const { bridge } = nativeBridge(androidGrant);
+    await bridge.setStoragePreference({ version: 1, revision: "", choice: "private", grant: null });
+    mountMobileStorageStatus(lifetime, bridge, nativeStoragePorts(bridge, open));
+    const { region, sharedButton, status } = panel();
+    const copyButton = region.querySelectorAll("button")[2] as HTMLButtonElement;
+    await vi.waitFor(() => expect(status.textContent).toContain("private: read_write"));
+    expect(copyButton.hidden).toBe(true);
+
+    let registering = false;
+    const registerStarted = deferred<void>();
+    const registerGate = deferred<MobileTreeGrant>();
+    const lateRoots: Array<{ resolve: (value: MobileStorageInfo) => void }> = [];
+    bridge.registerTreeGrant = vi.fn(async () => {
+      registering = true;
+      registerStarted.resolve();
+      const accepted = await registerGate.promise;
+      registering = false;
+      return accepted;
+    });
+    bridge.storageRoots = vi.fn(() => {
+      if (registering) {
+        const pending = deferred<MobileStorageInfo>();
+        lateRoots.push(pending);
+        return pending.promise;
+      }
+      return Promise.resolve(roots);
+    });
+
+    sharedButton.click();
+    await registerStarted.promise;
+    window.dispatchEvent(new Event("focus"));
+    await new Promise((r) => setTimeout(r, 0));
+
+    registerGate.resolve(androidGrant);
+    await vi.waitFor(() => expect(copyButton.hidden).toBe(false));
+
+    for (const pending of lateRoots) pending.resolve(roots);
+    await new Promise((r) => setTimeout(r, 0));
+
+    expect(status.textContent).toContain("shared: read_only");
+    expect(copyButton.hidden).toBe(false);
+  });
+
+  it("il selettore chiuso senza scegliere lascia scritto che serve il permesso, anche col fuoco che torna", async () => {
+    const { bridge } = nativeBridge(androidGrant);
+    await bridge.setStoragePreference({ version: 1, revision: "", choice: "private", grant: null });
+    const picked = deferred<null>();
+    const ports = { ...nativeStoragePorts(bridge, open), requestTreeGrant: vi.fn(() => picked.promise) };
+    mountMobileStorageStatus(lifetime, bridge, ports);
+    const { sharedButton, status } = panel();
+    await vi.waitFor(() => expect(status.textContent).toContain("private: read_write"));
+    sharedButton.click();
+    await vi.waitFor(() => expect(ports.requestTreeGrant).toHaveBeenCalled());
+    window.dispatchEvent(new Event("focus"));
+    picked.resolve(null);
+    await vi.waitFor(() => expect(status.textContent).toContain("shared: need_grant"));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(status.textContent).toContain("shared: need_grant");
+  });
+
+  it("due refresh sovrapposti mostrano l'esito del secondo anche se il primo risponde per ultimo", async () => {
+    const { bridge } = fakeBridge();
+    await bridge.setStoragePreference({ version: 1, revision: "", choice: "private", grant: null });
+    mountMobileStorageStatus(lifetime, bridge, privateStoragePorts(bridge, open));
+    const { status } = panel();
+    await vi.waitFor(() => expect(status.textContent).toContain("private: read_write"));
+
+    let calls = 0;
+    const firstStarted = deferred<void>();
+    const firstRoots = deferred<MobileStorageInfo>();
+    bridge.storageRoots = vi.fn(() => {
+      calls += 1;
+      if (calls === 1) {
+        firstStarted.resolve();
+        return firstRoots.promise;
+      }
+      return Promise.resolve(roots);
+    });
+
+    window.dispatchEvent(new Event("focus"));
+    await firstStarted.promise;
+    await bridge.setStoragePreference({ version: 1, revision: "", choice: "shared", grant: null });
+    window.dispatchEvent(new Event("focus"));
+    await vi.waitFor(() => expect(status.textContent).toContain("shared: need_grant"));
+
+    firstRoots.resolve(roots);
+    await new Promise((r) => setTimeout(r, 0));
+
+    expect(status.textContent).toContain("shared: need_grant");
+  });
+
+  it("chiudendo lifetime mentre un refresh attende la riga di stato non cambia più", async () => {
+    const { bridge } = fakeBridge();
+    await bridge.setStoragePreference({ version: 1, revision: "", choice: "private", grant: null });
+    const started = deferred<void>();
+    const estimate = deferred<{ quota?: number; usage?: number }>();
+    const ports = {
+      ...privateStoragePorts(bridge, open),
+      estimatePrivate: vi.fn(() => {
+        started.resolve();
+        return estimate.promise;
+      }),
+    };
+
+    mountMobileStorageStatus(lifetime, bridge, ports);
+    const { status } = panel();
+    await started.promise;
+
+    const before = status.textContent;
+    lifetime.close();
+    estimate.resolve({ quota: 100 * 1024 * 1024, usage: 0 });
+    await new Promise((r) => setTimeout(r, 0));
+
+    expect(status.textContent).toBe(before);
+  });
 });

@@ -60,6 +60,8 @@ export function parseRelationTarget(raw: unknown): RelationTarget | null {
     const page = link[1]!.split("|")[0]!.split("#")[0]!.trim();
     return page === "" ? null : { kind: "type", page };
   }
+  // Fra doppie quadre c'è un link solo, o niente: mai una cartella con quel nome.
+  if (written.startsWith("[[") && written.endsWith("]]")) return null;
   const path = written.replace(/^\/+|\/+$/g, "");
   if (path === "" || path.split("/").some((part) => part === ".." || part === ".")) return null;
   return { kind: "folder", path };
@@ -204,7 +206,8 @@ export function declaredType(types: PropertyTypes, key: string): PropertyType | 
 const NUMBER = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?$/;
 const BOOLEAN = /^(?:true|false|True|False|TRUE|FALSE)$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const DATE_TIME = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?$/;
+/// Un'ora che non c'è (`25:00`) è un testo, come per il core.
+const DATE_TIME = /^\d{4}-\d{2}-\d{2}[T ](?:[01]\d|2[0-3]):[0-5]\d(?::(?:[0-5]\d|60)(?:\.\d+)?)?(?:Z|[+-](?:[01]\d|2[0-3])(?::[0-5]\d)?)?$/;
 const URL_VALUE = /^https?:\/\/\S+$/i;
 const LINK = /^\[\[[^[\]|#]+(?:#[^[\]|]*)?(?:\|[^[\]]*)?\]\]$/;
 
@@ -339,8 +342,10 @@ export function validDate(text: string): boolean {
 export function linkName(item: string): string {
   const inner = item.replace(/^\[\[/, "").replace(/\]\]$/, "");
   const bar = inner.indexOf("|");
-  const shown = bar >= 0 ? inner.slice(bar + 1) : inner.replace(/#.*$/, "");
-  return shown.split("/").pop()!.trim();
+  // La cartella si toglie dal percorso, non dall'alias: «Ricerca/Sviluppo» si
+  // legge intero.
+  if (bar >= 0) return inner.slice(bar + 1).trim();
+  return inner.replace(/#.*$/, "").split("/").pop()!.trim();
 }
 
 /// Il link a una nota per nome: `[[Nome]]`.
@@ -365,17 +370,29 @@ export function avatarTone(name: string): "a" | "b" | "c" | "d" {
 /// Il numero scritto da chi usa Fub: `12`, `-3.5`, `1.234,5` all'italiana,
 /// `1,234.5`. `null` se non è un numero.
 export function parseNumber(text: string): number | null {
+  const digits = numberDigits(text);
+  return digits === null ? null : Number(digits);
+}
+
+/// Lo stesso numero con le cifre che si sono scritte, come va nel file: un
+/// `number` ne tiene una quindicina, e un codice lungo cambierebbe. `language`
+/// è quella di Fub: in inglese `1,234` è milleduecentotrentaquattro.
+export function numberDigits(text: string, language = "it"): string | null {
   const value = text.trim().replace(/\s/g, "");
   if (value === "") return null;
   let plain = value;
   if (value.includes(",") && value.includes(".")) {
     // L'ultimo dei due separa i decimali, l'altro le migliaia.
     plain = value.lastIndexOf(",") > value.lastIndexOf(".") ? value.replace(/\./g, "").replace(",", ".") : value.replace(/,/g, "");
+  } else if (/^en\b/i.test(language) && /^[-+]?[1-9]\d{0,2}(?:,\d{3})+$/.test(value)) {
+    plain = value.replace(/,/g, "");
   } else if (value.includes(",")) {
     // La virgola sola separa i decimali, all'italiana: `1,5` è uno e mezzo.
     plain = value.replace(",", ".");
   }
   if (!NUMBER.test(plain)) return null;
-  const number = Number(plain);
-  return Number.isFinite(number) ? number : null;
+  if (!Number.isFinite(Number(plain))) return null;
+  const [, sign, whole, rest] = /^([-+]?)(\d*)(.*)$/.exec(plain)!;
+  const decimals = rest!.replace(/^\.(?!\d)/, "");
+  return `${sign === "-" ? "-" : ""}${whole!.replace(/^0+(?=\d)/, "") || "0"}${decimals}`;
 }

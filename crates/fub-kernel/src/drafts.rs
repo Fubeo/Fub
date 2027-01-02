@@ -96,10 +96,11 @@ use camino::{Utf8Path, Utf8PathBuf};
 use fub_abi::edit::Revision;
 use fub_abi::model::DocId;
 use fub_abi::rules::doc_data::{decode, encode};
+use fub_abi::rules::path_policy::MAX_SEGMENT_BYTES;
 use serde::{Deserialize, Serialize};
 
 use crate::poison::Shelter;
-use crate::storage::VaultStorage;
+use crate::storage::{fitting, head, is_shortened, VaultStorage};
 use crate::vault::FUB_DIR;
 use fub_abi::schema::SchemaVersion;
 
@@ -292,8 +293,40 @@ impl Drafts {
     }
 
     /// Il file di una bozza.
+    ///
+    /// Un path che codificato non sta in un nome di file si accorcia, con
+    /// un'impronta: quel nome non dice più di quale nota è la bozza, e lo dice
+    /// il record ([`NamedAfter::Shortened`]).
     fn path(&self, doc: &DocId) -> Utf8PathBuf {
-        self.dir.join(format!("{}.{EXT}", encode(doc.as_str())))
+        let encoded = encode(doc.as_str());
+        let name = fitting(&encoded, 1 + EXT.len());
+        self.dir.join(format!("{name}.{EXT}"))
+    }
+
+    /// Prima che la bozza in `file` prenda il nome di `doc`: se quel nome è
+    /// accorciato, il record dice già `doc`.
+    ///
+    /// Si scrive **prima** della mossa. Fra le due un guasto lascia il file
+    /// dov'era: col nome intero vale il nome, con quello accorciato la bozza si
+    /// offre sotto `doc`, e il testo c'è in ogni caso. Un record che non si sa
+    /// leggere non si tocca.
+    fn name_inside(&self, file: &Utf8Path, doc: &DocId) -> std::io::Result<()> {
+        if !matches!(
+            self.path(doc).file_name().and_then(named_after),
+            Some(NamedAfter::Shortened)
+        ) {
+            return Ok(());
+        }
+        let bytes = crate::error::optional(self.storage.read(file))?;
+        let Some(mut draft) = bytes.and_then(|bytes| readable(&bytes)) else {
+            return Ok(());
+        };
+        if draft.doc == *doc {
+            return Ok(());
+        }
+        draft.doc = doc.clone();
+        let bytes = serde_json::to_vec(&draft).map_err(std::io::Error::other)?;
+        self.storage.write(file, &bytes).map(|_| ())
     }
 
     /// Scrive (o riscrive) la bozza di un documento.
@@ -448,7 +481,7 @@ impl Drafts {
             }
             // Il nome dice già di quale documento è: se non lo dice, il file non
             // è nostro e non lo si conta fra le bozze perdute.
-            let Some(whose) = entry.path.file_name().and_then(document_from_name) else {
+            let Some(whose) = entry.path.file_name().and_then(named_after) else {
                 continue;
             };
             let parsed = self
@@ -460,12 +493,13 @@ impl Drafts {
                 // [`Draft::doc`]): se dice un id che è lo stesso file, vale lui
                 // — è il caso della maiuscola su un supporto che non la
                 // distingue —, se ne dice un altro vale dove la bozza sta.
-                .map(|d| {
-                    if self.storage.same_file(&self.path(&d.doc), &entry.path) {
-                        d
-                    } else {
+                .map(|d| match whose {
+                    NamedAfter::Doc(whose)
+                        if !self.storage.same_file(&self.path(&d.doc), &entry.path) =>
+                    {
                         Draft { doc: whose, ..d }
                     }
+                    _ => d,
                 });
             match parsed {
                 Some(draft) => drafts.drafts.push(draft),
@@ -505,8 +539,7 @@ impl Drafts {
             Some(current) if current.at == seen.at && current.text == seen.text => {}
             _ => return Ok(None),
         }
-        let moved = self.recovery_name(doc, &path)?;
-        Ok(moved.file_name().and_then(document_from_name))
+        self.recovery_name(doc, &path).map(|(_, doc)| Some(doc))
     }
 
     /// Segue una rinomina: la bozza di `from` diventa la bozza di `to`.
@@ -594,10 +627,16 @@ impl Drafts {
             // bozza orfana. La verifica e la mossa sono una sola operazione:
             // `rename_no_replace`, e non `exists` seguito da `rename` — fra i
             // due non c'è un concorrente che possa farsi sovrascrivere.
+            //
+            // Il record si riscrive soltanto se il posto è libero: se non lo è,
+            // il nome che gli serve è quello di recupero.
+            if crate::error::optional(self.storage.stat(&new))?.is_none() {
+                self.name_inside(&old, to)?;
+            }
             return match self.storage.rename_no_replace(&old, &new) {
                 Ok(()) => Ok(DraftMove::Moved),
                 Err(and) if and.kind() == std::io::ErrorKind::AlreadyExists => {
-                    Ok(DraftMove::Recovered(self.recovery_name(from, &old)?))
+                    Ok(DraftMove::Recovered(self.recovery_name(from, &old)?.0))
                 }
                 Err(and) => Err(and),
             };
@@ -611,6 +650,16 @@ impl Drafts {
         self.storage.write(&old, &bytes)?;
         self.storage.rename(&old, &new)?;
         Ok(DraftMove::Moved)
+    }
+
+    /// La bozza di `doc` prende un nome di recupero: la nota non c'è più, il
+    /// suo nome è di un'altra, e il testo mai salvato non si offre su quella.
+    pub(crate) fn make_way(&self, doc: &DocId) -> std::io::Result<Option<Utf8PathBuf>> {
+        let path = self.path(doc);
+        let _mutating = self.mutating.acquire();
+        crate::error::optional(self.storage.stat(&path))?
+            .map(|_| self.recovery_name(doc, &path).map(|(path, _)| path))
+            .transpose()
     }
 
     /// Disfa ciò che [`migrate_tracked`](Self::migrate_tracked) ha fatto da
@@ -628,6 +677,7 @@ impl Drafts {
             DraftMove::Recovered(recovery) => {
                 let old = self.path(from);
                 let _mutating = self.mutating.acquire();
+                self.name_inside(recovery, from)?;
                 match self.storage.rename_no_replace(recovery, &old) {
                     Ok(()) => Ok(()),
                     // `from` ha ricevuto una bozza nuova nel frattempo: quella
@@ -660,9 +710,13 @@ impl Drafts {
     /// estensione riconosciuta il registro dei formati non sa né salvarlo né
     /// renderlo — quindi l'estensione è la sua, l'ultima, e senza estensione
     /// resta `prima~recovery`. Estensione e forma restano quelle di ogni
-    /// bozza: un nome che [`document_from_name`] non riconoscesse sarebbe
+    /// bozza: un nome che [`named_after`] non riconoscesse sarebbe
     /// testo che nessuno sa leggere.
-    fn recovery_name(&self, from: &DocId, old: &Utf8Path) -> std::io::Result<Utf8PathBuf> {
+    ///
+    /// Torna anche il documento di quel nome. Uno stelo che col suffisso
+    /// passerebbe il limite di un nome di file perde la fine: il recupero deve
+    /// poterne fare una nota.
+    fn recovery_name(&self, from: &DocId, old: &Utf8Path) -> std::io::Result<(Utf8PathBuf, DocId)> {
         let folder = old.parent().ok_or_else(|| {
             std::io::Error::new(
                 std::io::ErrorKind::InvalidInput,
@@ -672,20 +726,33 @@ impl Drafts {
         // Lo stelo resta com'è, `~recovery` si attacca davanti all'estensione.
         // Un nome senza punti — o con il punto in testa o in coda — non ha
         // estensione da conservare, e il suffisso va in fondo al nome.
-        let (stem, extension) = match from.as_str().rsplit_once('.') {
+        // Il punto si cerca nel solo nome: quello di una cartella non lo è.
+        let start = from.as_str().rfind('/').map_or(0, |slash| slash + 1);
+        let (folders, name) = from.as_str().split_at(start);
+        let (stem, extension) = match name.rsplit_once('.') {
             Some((s, and)) if !s.is_empty() && !and.is_empty() => (s, Some(and)),
-            _ => (from.as_str(), None),
+            _ => (name, None),
         };
         for n in 1u64.. {
-            let candidate = match extension {
-                Some(ext) if n == 1 => format!("{stem}~recovery.{ext}"),
-                Some(ext) => format!("{stem}~recovery-{n}.{ext}"),
-                None if n == 1 => format!("{stem}~recovery"),
-                None => format!("{stem}~recovery-{n}"),
+            let mut tail = match n {
+                1 => "~recovery".to_owned(),
+                _ => format!("~recovery-{n}"),
             };
-            let path = folder.join(format!("{}.{EXT}", encode(candidate.as_str())));
+            if let Some(ext) = extension {
+                tail = format!("{tail}.{ext}");
+            }
+            let room = MAX_SEGMENT_BYTES.saturating_sub(tail.len());
+            let candidate = DocId::new(format!("{folders}{}{tail}", head(stem, room)));
+            let name = self.path(&candidate);
+            let path = folder.join(name.file_name().unwrap_or_default());
+            // Un nome già preso non si prova: riscrivere il record per poi
+            // lasciarlo dov'è sarebbe una scrittura a vuoto.
+            if crate::error::optional(self.storage.stat(&path))?.is_some() {
+                continue;
+            }
+            self.name_inside(old, &candidate)?;
             match self.storage.rename_no_replace(old, &path) {
-                Ok(()) => return Ok(path),
+                Ok(()) => return Ok((path, candidate)),
                 Err(and) if and.kind() == std::io::ErrorKind::AlreadyExists => {}
                 Err(and) => return Err(and),
             }
@@ -724,13 +791,27 @@ fn readable(bytes: &[u8]) -> Option<Draft> {
 /// decodificare due volte, e dare a chi legge la possibilità di fare la prima
 /// senza la seconda — che è come il campo dentro il record poteva restare
 /// indietro rispetto al nome del file (difetto 0169).
-fn document_from_name(name: &str) -> Option<DocId> {
+///
+/// Fa eccezione il nome accorciato ([`Drafts::path`]): l'encode non lascia mai
+/// un `~` nudo, quindi la sua coda non si confonde con quella di una nota.
+fn named_after(name: &str) -> Option<NamedAfter> {
     let stem = name.strip_suffix(&format!(".{EXT}"))?;
     if stem.is_empty() {
         return None;
     }
+    if is_shortened(stem) {
+        return Some(NamedAfter::Shortened);
+    }
     let doc = decode(stem);
-    (!doc.is_empty()).then(|| DocId::new(doc))
+    (!doc.is_empty()).then(|| NamedAfter::Doc(DocId::new(doc)))
+}
+
+/// Che cosa dice il nome di un file di bozza.
+enum NamedAfter {
+    /// Il documento, per intero: vale più del record.
+    Doc(DocId),
+    /// Che è una bozza e basta: il documento lo dice il record.
+    Shortened,
 }
 
 #[cfg(test)]
@@ -913,6 +994,77 @@ mod tests {
 
     fn doc(s: &str) -> DocId {
         DocId::new(s)
+    }
+
+    /// Una nota in fondo a molte cartelle: codificata non sta in un nome solo.
+    fn deep(name: &str) -> DocId {
+        doc(&format!(
+            "{}{name}",
+            "una cartella dal nome lungo/".repeat(12)
+        ))
+    }
+
+    /// Ogni file di bozza ha un nome che un disco accetta.
+    fn names_fit(d: &Drafts) {
+        for entry in d.storage.list(&d.dir).unwrap() {
+            let name = entry.path.file_name().unwrap();
+            assert!(name.len() <= MAX_SEGMENT_BYTES, "{name}");
+        }
+    }
+
+    #[test]
+    fn a_note_with_a_very_long_path_has_its_draft() {
+        let d = drafts();
+        d.save(&deep("a.md"), "uno", None, 10).unwrap();
+        d.save(&deep("b.md"), "due", None, 20).unwrap();
+        names_fit(&d);
+        let read = d.read().unwrap();
+        let docs: Vec<_> = read.drafts.iter().map(|d| d.doc.clone()).collect();
+        assert_eq!(docs, [deep("b.md"), deep("a.md")]);
+        assert_eq!(d.get(&deep("a.md")).unwrap().unwrap().text, "uno");
+        d.discard(&deep("a.md")).unwrap();
+        assert_eq!(d.read().unwrap().drafts.len(), 1);
+    }
+
+    #[test]
+    fn a_draft_follows_a_rename_to_and_from_a_very_long_path() {
+        let d = drafts();
+        d.save(&doc("a.md"), "mio", None, 10).unwrap();
+        for (from, to) in [
+            (doc("a.md"), deep("b.md")),
+            (deep("b.md"), deep("c.md")),
+            (deep("c.md"), doc("d.md")),
+        ] {
+            d.migrate(&from, &to).unwrap();
+            names_fit(&d);
+            let read = d.read().unwrap();
+            assert_eq!(read.drafts.len(), 1);
+            assert_eq!(read.drafts[0].doc, to);
+            assert!(d.get(&from).unwrap().is_none());
+        }
+    }
+
+    #[test]
+    fn a_long_draft_that_finds_its_place_taken_is_still_recovered() {
+        let d = drafts();
+        let long = format!("cartella/{}.md", "è".repeat(120));
+        for from in [deep("a.md"), doc(&long)] {
+            d.save(&from, "mio", None, 10).unwrap();
+            d.save(&deep("b.md"), "suo", None, 20).unwrap();
+            let moved = d.migrate_tracked(&from, &deep("b.md")).unwrap();
+            names_fit(&d);
+            let read = d.read().unwrap();
+            assert_eq!(read.drafts.len(), 2);
+            let mine = read.drafts.iter().find(|d| d.text == "mio").unwrap();
+            assert!(mine.doc.as_str().ends_with("~recovery.md"), "{}", mine.doc);
+            let name = mine.doc.as_str().rsplit('/').next().unwrap();
+            assert!(name.len() <= MAX_SEGMENT_BYTES);
+
+            d.undo_move(&from, &deep("b.md"), &moved).unwrap();
+            assert_eq!(d.get(&from).unwrap().unwrap().doc, from);
+            assert_eq!(d.get(&deep("b.md")).unwrap().unwrap().text, "suo");
+            d.discard(&from).unwrap();
+        }
     }
 
     #[test]
@@ -1180,6 +1332,24 @@ mod tests {
             serde_json::from_slice(&storage.read(&path).unwrap()).unwrap();
         assert_eq!(written["saving"], "sha256:11");
         assert_eq!(written["v"], 1, "the schema version does not move");
+    }
+
+    /// Il punto nel nome di una cartella non è l'inizio di un'estensione.
+    #[test]
+    fn a_recovery_name_ignores_the_dots_of_the_folders() {
+        for (from, to) in [
+            ("v1.2/Appunti", "v1.2/Appunti~recovery"),
+            ("v1.2/.nota", "v1.2/.nota~recovery"),
+            ("v1.2/Appunti.md", "v1.2/Appunti~recovery.md"),
+        ] {
+            let storage = Arc::new(MemStorage::new()) as Arc<dyn VaultStorage>;
+            let d = Arc::new(Drafts::open(Utf8Path::new("/vault"), storage));
+            let port = DraftPort::new(Arc::clone(&d), Arc::new(crate::time::SystemClock));
+            port.save(&doc(from), "testo", None, None).unwrap();
+            let seen = port.get(&doc(from)).unwrap().unwrap();
+            let moved = port.set_aside(&doc(from), &seen).unwrap().unwrap();
+            assert_eq!(moved.as_str(), to);
+        }
     }
 
     /// Una bozza che non si sa leggere si sposta a parte e resta fra le

@@ -60,6 +60,11 @@ export interface ExportContentOptions extends ContentPorts {
   /// Ogni quanto si guarda se una Base ha la sua tabella, e per quanto.
   readonly basePollMs?: number;
   readonly basePollLimit?: number;
+  /// Ogni quanto si guarda una Base che non è arrivata entro il limite.
+  readonly baseSlowPollMs?: number;
+  /// Una Base non è arrivata entro il limite: chi esporta non la aspetta più,
+  /// e lo deve sapere. Una volta per resa.
+  readonly onBaseLate?: () => void;
   /// La resa com'è nella nota, prima dei cambi di ogni misura: i blocchi
   /// lasciati fuori uno per uno (il clic sulla pagina, T76) si ritrovano qui,
   /// con le stesse identità di quelli lasciati fuori per specie.
@@ -91,8 +96,17 @@ export class ExportContent {
   private readonly cardPages = new Map<string, CardPages | null>();
   private readonly cardAsked = new Set<string>();
   private baseTimer = 0;
+  /// Ciò che è stato chiesto e non c'è ancora: proprietà, pagine di un PDF.
+  private readonly asked = new Set<Promise<void>>();
+  /// La Base che si aspetta, e chi dice che non si aspetta più.
+  private baseWait: { readonly done: Promise<void>; readonly end: () => void } | null = null;
+  /// Una Base di questa resa ha passato il limite: la si segue piano, senza
+  /// far aspettare chi esporta.
+  private baseLate = false;
   private disposed = false;
   private generation = 0;
+  /// Le identità dei blocchi prima dei cambi che la resa ha adesso.
+  private before: ReadonlyMap<HTMLElement, string> | null = null;
 
   constructor(private readonly options: ExportContentOptions) {}
 
@@ -103,6 +117,38 @@ export class ExportContent {
     this.propertiesAsked = false;
     this.cardPages.clear();
     this.cardAsked.clear();
+    this.asked.clear();
+    window.clearTimeout(this.baseTimer);
+    this.baseLate = false;
+    this.endBaseWait();
+  }
+
+  /// Ciò che deve ancora arrivare dopo la resa, `null` se non manca niente.
+  /// Chi esporta lo aspetta: un PDF fatto prima uscirebbe senza le proprietà,
+  /// le pagine in coda o le righe di una Base, e nessuno lo direbbe. Quando si
+  /// conclude, `onChange` è già stato chiamato.
+  arriving(): Promise<void> | null {
+    const waits = [...this.asked, ...(this.baseWait ? [this.baseWait.done] : [])];
+    return waits.length === 0 ? null : Promise.all(waits).then(() => {});
+  }
+
+  private ask(work: Promise<void>): void {
+    const tracked = work.finally(() => this.asked.delete(tracked));
+    this.asked.add(tracked);
+  }
+
+  private endBaseWait(): void {
+    this.baseWait?.end();
+    this.baseWait = null;
+  }
+
+  /// Chi è il blocco `element`, al posto `index` nella resa di adesso: la
+  /// stessa identità che le pagine portano (`measure`), o `null` per un blocco
+  /// che la nota non ha, aggiunto dal Contenuto.
+  idOf(element: HTMLElement, index: number): string | null {
+    const given = blockId(element, index);
+    if (!this.before || !given.startsWith("blocco:")) return given;
+    return this.before.get(element) ?? null;
   }
 
   /// Cambia la resa `page` per `layout`, la misura con `build` e torna la
@@ -118,6 +164,7 @@ export class ExportContent {
     // Le identità di prima dei cambi: un blocco aggiunto non sposta le altre.
     const before = new Map<HTMLElement, string>();
     printBlocks(page).forEach((element, index) => before.set(element, blockId(element, index)));
+    this.before = before;
     const changes = this.changes;
     // L'ordine conta: ciò che si toglie prima, così i commenti di un
     // compito tolto non hanno un numero, e il codice si numera per ultimo
@@ -131,6 +178,11 @@ export class ExportContent {
     applyTransclusions(page, this.options.title, changes);
     const bases = applyBases(page, changes);
     if (bases.pending) this.watchBases(page);
+    else {
+      window.clearTimeout(this.baseTimer);
+      this.baseLate = false;
+      this.endBaseWait();
+    }
     const { width, frame } = frameOf(layout);
     const cards = applyCards(page, content.cards, this.cardPages, { width, height: frame.height }, changes);
     for (const target of cards.wanted) this.loadCard(target, width);
@@ -193,10 +245,12 @@ export class ExportContent {
     this.disposed = true;
     this.generation++;
     window.clearTimeout(this.baseTimer);
+    this.endBaseWait();
     this.undo();
   }
 
   private undo(): void {
+    this.before = null;
     this.changes.undo();
     this.notes?.remove();
     this.notes = null;
@@ -228,7 +282,7 @@ export class ExportContent {
     if (!port || this.propertiesAsked) return null;
     this.propertiesAsked = true;
     const generation = this.generation;
-    void port().then(
+    this.ask(port().then(
       (entries) => {
         if (this.disposed || generation !== this.generation) return;
         this.properties = entries;
@@ -238,7 +292,7 @@ export class ExportContent {
         // Senza l'indice la pagina esce senza proprietà, come «Nessuna».
         if (generation === this.generation) this.properties = [];
       },
-    );
+    ));
     return null;
   }
 
@@ -251,7 +305,7 @@ export class ExportContent {
     if (this.cardAsked.has(target)) return;
     this.cardAsked.add(target);
     const generation = this.generation;
-    void port(target, width).then(
+    this.ask(port(target, width).then(
       (pages) => {
         if (this.disposed || generation !== this.generation) return;
         this.cardPages.set(target, pages);
@@ -260,25 +314,41 @@ export class ExportContent {
       () => {
         if (generation === this.generation) this.cardPages.set(target, null);
       },
-    );
+    ));
   }
 
   /// Una Base che non ha ancora disegnato: si guarda ogni tanto, e quando ha
-  /// la sua vista si misura da capo.
+  /// la sua vista si misura da capo. Passato il limite chi esporta non aspetta
+  /// più e `onBaseLate` lo dice; si continua a guardare, più di rado, finché la
+  /// Base arriva o lo spazio chiude.
   private watchBases(page: HTMLElement): void {
     window.clearTimeout(this.baseTimer);
     const every = this.options.basePollMs ?? 250;
+    const slowly = this.options.baseSlowPollMs ?? 2_000;
     let left = this.options.basePollLimit ?? 60;
     const generation = this.generation;
+    if (!this.baseWait && !this.baseLate) {
+      let end: () => void = () => {};
+      const done = new Promise<void>((resolve) => {
+        end = resolve;
+      });
+      this.baseWait = { done, end };
+    }
     const check = () => {
-      if (this.disposed || generation !== this.generation || !page.isConnected) return;
-      if (!basesPending(page)) {
-        this.options.onChange();
+      if (this.disposed || generation !== this.generation) return;
+      if (page.isConnected && !basesPending(page)) this.options.onChange();
+      else if (page.isConnected) {
+        if (!this.baseLate && --left <= 0) {
+          this.baseLate = true;
+          this.endBaseWait();
+          this.options.onBaseLate?.();
+        }
+        this.baseTimer = window.setTimeout(check, this.baseLate ? slowly : every);
         return;
       }
-      if (--left > 0) this.baseTimer = window.setTimeout(check, every);
+      this.endBaseWait();
     };
-    this.baseTimer = window.setTimeout(check, every);
+    this.baseTimer = window.setTimeout(check, this.baseLate ? slowly : every);
   }
 }
 

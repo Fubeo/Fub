@@ -37,7 +37,7 @@ use camino::{Utf8Path, Utf8PathBuf};
 use fub_abi::model::DocId;
 use fub_abi::settings::SettingValue;
 use fub_abi::text::Text;
-use fub_abi::traits::HostApi;
+use fub_abi::traits::{HostApi, JobId};
 use fub_abi::{PluginError, Revision, RevisionHasher};
 use fub_format_craft::{
     cache_key, CraftPreview, Missing, PreviewImage, PreviewOrigin, PreviewSize, PreviewSubject,
@@ -214,6 +214,8 @@ fn readers() -> &'static Mutex<HashMap<Utf8PathBuf, Ranged>> {
 /// biglietti di un lettore di prima per la stessa radice si buttano.
 pub(crate) fn remember_reader(root: Utf8PathBuf, ranged: Ranged) {
     locked(tickets()).drop_root(&root);
+    // I job in coda del vault di prima non partiranno più.
+    locked(work()).retain(|binding, work| binding.root != root || work.running);
     locked(readers()).insert(root, ranged);
 }
 
@@ -363,11 +365,20 @@ pub(crate) fn revoke(token: &str) {
 // I lavori in corso e le revisioni già provate.
 // ---------------------------------------------------------------------------
 
-enum Work {
-    /// Il biglietto è dato e il job è in coda, fino a quest'ora.
-    Queued(Instant),
+struct Work {
+    /// Finché il job è in coda, il lavoro vale al più fino a `until`.
+    until: Instant,
+    /// L'id del job, appena è accodato. Resta mentre il job lavora: chi arriva
+    /// dopo lo riceve, e sa quale job può portargli un errore.
+    job: Option<JobId>,
     /// Il job ha consumato il biglietto e lavora.
-    Running,
+    running: bool,
+}
+
+impl Work {
+    fn alive(&self, now: Instant) -> bool {
+        self.running || now < self.until
+    }
 }
 
 fn work() -> &'static Mutex<HashMap<Binding, Work>> {
@@ -379,23 +390,55 @@ fn work() -> &'static Mutex<HashMap<Binding, Work>> {
 /// stessa misura è già in coda o in corso.
 pub(crate) fn begin(binding: &Binding, now: Instant) -> bool {
     let mut work = locked(work());
-    match work.get(binding) {
-        Some(Work::Running) => false,
-        Some(Work::Queued(until)) if now < *until => false,
-        _ => {
-            work.insert(binding.clone(), Work::Queued(now + TICKET_LIFE));
-            true
+    if work.get(binding).is_some_and(|work| work.alive(now)) {
+        return false;
+    }
+    work.insert(
+        binding.clone(),
+        Work {
+            until: now + TICKET_LIFE,
+            job: None,
+            running: false,
+        },
+    );
+    true
+}
+
+/// Il lavoro cominciato da [`begin`] a `now` è il job `id`. Se il job è già
+/// finito, non c'è più niente da segnare.
+pub(crate) fn accepted(binding: &Binding, now: Instant, id: JobId) {
+    if let Some(work) = locked(work()).get_mut(binding) {
+        if work.until == now + TICKET_LIFE {
+            work.job = Some(id);
         }
+    }
+}
+
+/// Il job che fa `binding`, in coda o in corso.
+pub(crate) fn job_of(binding: &Binding) -> Option<JobId> {
+    locked(work()).get(binding).and_then(|work| work.job)
+}
+
+/// Il job che `binding` aspetta in coda.
+pub(crate) fn queued_job(binding: &Binding) -> Option<JobId> {
+    let work = locked(work());
+    work.get(binding).filter(|work| !work.running)?.job
+}
+
+/// Toglie `binding` dai lavori se aspetta ancora il job `id`, che si è chiuso
+/// senza partire (annullato mentre era in coda).
+pub(crate) fn give_up(binding: &Binding, id: JobId) {
+    let mut work = locked(work());
+    if matches!(work.get(binding), Some(work) if !work.running && work.job == Some(id)) {
+        work.remove(binding);
     }
 }
 
 /// Un lavoro per `binding` è in coda o in corso.
 pub(crate) fn in_progress(binding: &Binding, now: Instant) -> bool {
-    match locked(work()).get(binding) {
-        Some(Work::Running) => true,
-        Some(Work::Queued(until)) => now < *until,
-        None => false,
-    }
+    locked(work())
+        .get(binding)
+        .is_some_and(|work| work.alive(now))
 }
 
 /// Toglie `binding` dai lavori: il job non è partito.
@@ -408,7 +451,16 @@ struct Running(Binding);
 
 impl Running {
     fn start(binding: Binding) -> Running {
-        locked(work()).insert(binding.clone(), Work::Running);
+        let mut work = locked(work());
+        // Senza un `begin` il lavoro nasce qui, e nessuno ne conosce l'id.
+        work.entry(binding.clone())
+            .or_insert_with(|| Work {
+                until: Instant::now(),
+                job: None,
+                running: true,
+            })
+            .running = true;
+        drop(work);
         Running(binding)
     }
 }
@@ -469,10 +521,16 @@ impl Failure {
         }
     }
 
-    /// Un errore della cartella temporanea o del sistema non è colpa del
-    /// file: la stessa revisione si può riprovare.
+    /// Un programma che manca o non si può avviare, un computer troppo carico,
+    /// la cartella temporanea: non è colpa del file, e la stessa revisione si
+    /// può riprovare.
     fn about_the_file(self) -> bool {
-        !matches!(self, Failure::Copy | Failure::Io)
+        match self {
+            Failure::Failed | Failure::BadImage | Failure::TooBig => true,
+            Failure::NoCli | Failure::TimedOut | Failure::Denied | Failure::Io | Failure::Copy => {
+                false
+            }
+        }
     }
 
     fn of_launch(error: LaunchError) -> Failure {
@@ -611,8 +669,9 @@ fn render(
     Ok(preview)
 }
 
-/// L'anteprima di un tentativo andato male: niente immagine, niente offerta,
-/// e (se è colpa del file) la revisione segnata come già provata.
+/// L'anteprima di un tentativo andato male, senza immagine. Se è colpa del
+/// file la revisione è segnata come già provata e l'offerta cade; altrimenti
+/// l'offerta resta, e chi guarda può riprovare.
 fn failed(
     mut preview: CraftPreview,
     revision: Option<Revision>,
@@ -628,15 +687,15 @@ fn failed(
     if revision.is_some() {
         preview.revision = revision;
     }
-    if let Some(revision) = preview.revision.as_ref() {
-        if failure.about_the_file() {
+    if failure.about_the_file() {
+        if let Some(revision) = preview.revision.as_ref() {
             mark_tried(revision, size);
         }
+        preview.render = None;
     }
     preview.origin = PreviewOrigin::None;
     preview.image = None;
     preview.missing = Some(Missing::Failed);
-    preview.render = None;
     preview.queued = false;
     preview
 }

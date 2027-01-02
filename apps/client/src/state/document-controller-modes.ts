@@ -11,6 +11,7 @@ import {
   type SurfaceReference,
 } from "../editors/core/registry";
 import { modeById, modeForContext, modeToggleTarget, opensInReading } from "../editors/core/surface-modes";
+import { rootLink, writableInWikilink } from "../editors/media/vault-link";
 import { pageName } from "../rules/organizer";
 import { declaredFences } from "../rules/syntax";
 import { lazyPart } from "../ui/lazy-part";
@@ -21,7 +22,8 @@ import { api } from "../host/ipc";
 import { renderPrint, resolvedReference } from "../host/query";
 import { type PaneMode, type ViewContext } from "../host/contract";
 import { linkPreference, markdownDestination, wikiPathCandidates, type LinkFormat, type LinkPreference } from "./note-links";
-import { emit } from "./store";
+import { emit, openVaultRoot, trackStateWrite } from "./store";
+import { recorderOpened } from "./open-recorders";
 import { syntaxForms } from "../host/query";
 import { documentSessions, flushPendingSave } from "./document-session";
 import { dropPendingResume } from "./resume";
@@ -54,6 +56,7 @@ import { writeClipboardText } from "../platform/clipboard";
 import { Pane, panes, view } from "./document-controller-state";
 import { notePeek, peekSurfaceIn, commandTarget, cardEditors, attachmentDeposit } from "./document-controller-ports";
 import { synchronize } from "./document-controller-draw";
+import { unsavedForPrint } from "./document-controller-export";
 import { insertAttachmentLinks } from "./document-controller-surfaces";
 import { openDocument } from "./document-controller-open";
 import { showSourceView } from "./document-controller-save";
@@ -72,11 +75,11 @@ export function cancelContextTimer(): void {
 
 /// La superficie del riquadro col fuoco (o della sua sbirciata) che sa dire
 /// il punto sotto il cursore, col documento che mostra.
-export function focusedAnchorSurface(): { doc: string; anchorHere: () => SurfaceAnchor | null } | null {
+export function focusedAnchorSurface(): { doc: string; anchorHere: () => SurfaceAnchor | null; editable: () => boolean } | null {
   const target = commandTarget();
   if (!target?.surface.anchorHere) return null;
   const surface = target.surface;
-  return { doc: target.doc, anchorHere: () => surface.anchorHere?.() ?? null };
+  return { doc: target.doc, anchorHere: () => surface.anchorHere?.() ?? null, editable: () => surface.editorActions?.editable() ?? true };
 }
 
 /// I comandi che la superficie del riquadro col fuoco aggiunge alla palette
@@ -131,20 +134,24 @@ export async function copyAnchorLink(): Promise<void> {
   if (!focused) return;
   const anchor = focused.anchorHere();
   if (!anchor) {
-    notify(t("document.anchor_none"), "info");
+    // In Lettura un paragrafo senza id c'è, ma non può riceverne uno.
+    notify(t(focused.editable() ? "document.anchor_none" : "document.anchor_none_reading"), "info");
     return;
   }
   const preference = await linkPreference();
+  const target = await wikilinkTarget(focused.doc, preference);
   let link: string;
-  if (preference.style === "markdown") {
-    const point = anchor.kind === "block" ? `^${anchor.id}` : encodeURIComponent(anchor.text);
-    const title = anchor.kind === "heading" ? anchor.text : pageName(focused.doc);
-    link = `[${title.replace(/[[\]\\]/g, "\\$&")}](${markdownDestination("", focused.doc, "absolute")}#${point})`;
+  if (target === null) {
+    link = anchor.kind === "block"
+      ? rootLink(focused.doc, pageName(focused.doc), `^${anchor.id}`)
+      : rootLink(focused.doc, anchor.text, anchor.text);
   } else {
     // I caratteri che un wikilink usa per sé non possono stare in un titolo
-    // citato: chiuderebbero il link o ne aprirebbero un altro campo.
-    const fragment = anchor.kind === "block" ? `^${anchor.id}` : anchor.text.replace(/[[\]|#^]/g, " ").replace(/\s+/g, " ").trim();
-    link = `[[${await wikiTarget(focused.doc, preference.format)}#${fragment}]]`;
+    // citato: chiuderebbero il link o ne aprirebbero un altro campo. Si
+    // tolgono, senza uno spazio al loro posto: l'indirizzo di un titolo non li
+    // conta (`heading_slug`), uno spazio in più sì.
+    const fragment = anchor.kind === "block" ? `^${anchor.id}` : anchor.text.replace(/[[\]|#^]/g, "").replace(/\s+/g, " ").trim();
+    link = `[[${target}#${fragment}]]`;
   }
   await writeClipboardText(link).then(
     () => notify(t("document.anchor_copied", { link }), "info"),
@@ -158,9 +165,10 @@ export async function copyAnchorLink(): Promise<void> {
 export async function copyNoteLinks(docs: readonly string[]): Promise<void> {
   if (docs.length === 0) return;
   const preference = await linkPreference();
-  const links = await Promise.all(docs.map(async (doc) => preference.style === "markdown"
-    ? `[${pageName(doc).replace(/[[\]\\]/g, "\\$&")}](${markdownDestination("", doc, "absolute")})`
-    : `[[${await wikiTarget(doc, preference.format)}]]`));
+  const links = await Promise.all(docs.map(async (doc) => {
+    const target = await wikilinkTarget(doc, preference);
+    return target === null ? rootLink(doc, pageName(doc)) : `[[${target}]]`;
+  }));
   const text = links.join("\n");
   await writeClipboardText(text).then(
     () => notify(links.length === 1 ? t("document.anchor_copied", { link: text }) : t("explorer.links_copied", { count: String(links.length) }), "info"),
@@ -195,12 +203,20 @@ function wikiTarget(doc: string, format: LinkFormat): Promise<string> {
   return format === "shortest" ? wikiReference(doc) : firstResolving(doc, wikiPathCandidates(doc));
 }
 
+/// Il bersaglio del wikilink a `doc`, o `null` se il link va scritto in
+/// Markdown: lo vuole il vault, o il nome ha segni che un wikilink usa per sé.
+async function wikilinkTarget(doc: string, preference: LinkPreference): Promise<string | null> {
+  if (preference.style === "markdown") return null;
+  const target = await wikiTarget(doc, preference.format);
+  return writableInWikilink(target) ? target : null;
+}
+
 /// Il rimando a una nota scritto da dentro `from` come vuole il vault.
 export async function noteReference(from: string, doc: string, preference: LinkPreference): Promise<SurfaceReference> {
-  if (preference.style === "markdown") {
-    return { kind: "note", name: pageName(doc), link: markdownDestination(from, doc, preference.format) };
-  }
-  return { kind: "note", name: await wikiTarget(doc, preference.format) };
+  const target = await wikilinkTarget(doc, preference);
+  return target === null
+    ? { kind: "note", name: pageName(doc), link: markdownDestination(from, doc, preference.format) }
+    : { kind: "note", name: target };
 }
 
 /// Il modo effettivo è quello che il riquadro ricorda per la famiglia della
@@ -320,19 +336,33 @@ export async function toggleRecorder(r: Pane, doc: string): Promise<void> {
     return;
   }
   const surface = r.surface;
+  // Il vault di adesso: chi ne apre un altro mentre registra non ne sposta i pezzi.
+  const vault = openVaultRoot();
   try {
     const [attachment, { createViewStateCrashDeposit, mountRecorderSurface }] = await Promise.all([attachmentDeposit(doc), recorderPart.load()]);
     if (r.surface !== surface || r.shown?.k !== "doc" || r.shown.doc !== doc) return;
     // Un secondo clic mentre il codice arrivava ha già aperto il registratore.
     if (r.disposeRecorder) return;
-    r.disposeRecorder = mountRecorderSurface(view.recorderHost(r), {
-      staging: createViewStateCrashDeposit({ get: (key) => api.viewState(key), set: api.setViewState }),
+    let last = Promise.resolve();
+    const unmount = mountRecorderSurface(view.recorderHost(r), {
+      staging: createViewStateCrashDeposit({ get: (key) => api.viewState(key, vault), set: (key, value) => api.setViewState(key, value, vault) }, vault),
       attachment,
+      finishing: (work) => void (last = trackStateWrite(vault, work)),
       onEmbed: (link) => {
         if (r.surface !== surface) throw new Error(t("errors.document.editor_closed"));
-        insertAttachmentLinks(r, doc, [link]);
+        if (!insertAttachmentLinks(r, doc, [link])) throw new Error(t("errors.document.not_writable"));
       },
     });
+    const dispose = (): void => {
+      gone();
+      unmount();
+    };
+    const gone = recorderOpened(() => {
+      if (r.disposeRecorder === dispose) r.disposeRecorder = null;
+      dispose();
+      return last;
+    });
+    r.disposeRecorder = dispose;
   } catch (error) {
     notify(t("document.recorder_unavailable", { reason: errorText(error) }), "guasto");
   }
@@ -372,7 +402,11 @@ export async function presentPrint(r: Pane, doc: string): Promise<void> {
   try {
     // La resa di stampa il kernel la legge dal disco: ciò che il buffer ha e
     // il disco non ancora ci arriva prima.
-    await documentSessions.flush(doc);
+    const unsaved = await unsavedForPrint([doc]);
+    if (unsaved !== null) {
+      notify(unsaved, "guasto");
+      return;
+    }
     // La resa dell'host non marca i recinti che il vault dichiara: senza,
     // un diagramma si stamperebbe come codice.
     const declared = await syntaxForms(doc).then(
@@ -391,17 +425,6 @@ export async function presentPrint(r: Pane, doc: string): Promise<void> {
   } catch (error) {
     notify(t("document.print_unavailable", { reason: errorText(error) }), "guasto");
   }
-}
-
-/// Presidio locale: nessun mode con id ignoto persiste oltre il riquadro (U24).
-/// Ritorna true se il mode persistito era sconosciuto (conservato, non cancellato).
-export function hasUnknownPersistedMode(paneId: string): boolean {
-  const r = panes.get(paneId);
-  const modes = r?.surface?.modes ?? [];
-  if (!r?.surface || modes.length === 0) return false;
-  if (documentModeKey(r) !== null) return false;
-  const requested = paneState(paneId)?.modes[r.surface.family];
-  return requested !== undefined && !modes.some((mode) => mode.id === requested);
 }
 
 // --- contesto di sessione (decisione 0007) ----------------------------------

@@ -241,22 +241,23 @@ export function vaultNames(value: string): string[] {
   return out;
 }
 
-/// Una famiglia scritta per i CSS: fra virgolette, se non è una parola sola.
-export function cssFamily(name: string): string {
-  return /^[A-Za-z][A-Za-z0-9_-]*$/.test(name) ? name : `"${name.replace(/["\\]/g, "\\$&")}"`;
+/// Le parole che ogni proprietà dei CSS legge a modo suo.
+const CSS_WIDE: ReadonlySet<string> = new Set(["inherit", "initial", "unset", "revert", "revert-layer", "default"]);
+
+/// Le generiche dei CSS che l'export non conosce.
+const OTHER_GENERICS: ReadonlySet<string> = new Set(["system-ui", "ui-serif", "ui-sans-serif", "ui-monospace", "ui-rounded", "math", "emoji", "fangsong"]);
+
+/// Vero se `name` non è una famiglia da dare a una faccia: una generica dei CSS
+/// che l'export non conosce, o una parola che vale per ogni proprietà.
+export function notAFace(name: string): boolean {
+  const word = name.toLowerCase();
+  return OTHER_GENERICS.has(word) || CSS_WIDE.has(word);
 }
 
-/// La famiglia `name` scritta in un `font-family` che il browser e l'export
-/// rileggono uguale: com'è, se è una parola, se no fra virgolette. `null` se
-/// nessuna scrittura la rilegge, come un nome con una barra, un carattere di
-/// controllo o le due virgolette.
-export function writtenFamily(name: string): string | null {
-  if (name === "" || name !== familyName({ name }) || /[\\\u0000-\u001f\u007f]/.test(name)) return null;
-  for (const written of [cssFamily(name), `"${name}"`, `'${name}'`]) {
-    const read = parseFamilies(written);
-    if (read !== null && read.length === 1 && "name" in read[0]! && read[0].name === name) return written;
-  }
-  return null;
+/// Una famiglia scritta per i CSS: fra virgolette, se non è una parola sola o
+/// se è una parola dei CSS, che i CSS leggono senza badare alle maiuscole.
+export function cssFamily(name: string): string {
+  return /^[A-Za-z][A-Za-z0-9_-]*$/.test(name) && !GENERICS.has(name.toLowerCase()) && !notAFace(name) ? name : `"${name.replace(/["\\]/g, "\\$&")}"`;
 }
 
 /// Una stringa dei CSS che si scrive dentro un foglio di stile XML: le

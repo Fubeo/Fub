@@ -450,9 +450,10 @@ pub(crate) fn mount_with_formats(
     let mut format_diagnostics = Vec::new();
     for provider in providers {
         if let Err(error) = formats.register(provider) {
-            format_diagnostics.push(fub_abi::PluginError::AlreadyExists(
-                format!("provider di formato rifiutato: {error}").into(),
-            ));
+            format_diagnostics.push(fub_abi::PluginError::AlreadyExists(fub_abi::Text::message(
+                "host.mount.format_refused",
+                vec![fub_abi::text::Arg::text("error", error.to_string())],
+            )));
         }
     }
 
@@ -652,9 +653,6 @@ pub(crate) fn mount_with_formats(
         for warning in ws.organization_warnings() {
             tracing::warn!(target: "fub.host", "organization: {warning}");
         }
-        for warning in ws.doc_data_warnings() {
-            tracing::warn!(target: "fub.host", "per-document state: {warning}");
-        }
         for kind in ws.undrawn_kinds() {
             tracing::warn!(target: "fub.host", "`{kind}` has no renderer: will degrade to generic rendering");
         }
@@ -774,15 +772,14 @@ fn register_feature(
     }
     if let Some(build) = feature.commands {
         let commands = build();
-        // Il ripristino scrive, e la preimmagine la fotografa il gancio che
-        // l'interruttore spegne: spento, si legge e non si ripristina. I
-        // comandi si ricostruiscono sullo store appena aperto, perché lo
-        // svuotamento della cronologia deve passare dall'esemplare vivo.
+        // I comandi si ricostruiscono sullo store appena aperto: ripristinare,
+        // conservare e svuotare passano dall'esemplare vivo, e valgono anche a
+        // versioning spento.
         #[cfg(feature = "versioning")]
         let commands: Box<dyn fub_abi::traits::CommandProvider> = match &opened_versions {
-            Some(store) => Box::new(SwitchedRestore(Box::new(
-                fub_features::versioning::VersioningCommands::over(store.clone()),
-            ))),
+            Some(store) => Box::new(fub_features::versioning::VersioningCommands::over(
+                store.clone(),
+            )),
             None => commands,
         };
         failures.extend(register_commands(registrar, commands));
@@ -809,19 +806,20 @@ fn register_search(registrar: &mut Registrar<'_>) -> Vec<String> {
     };
     let settings = index.settings_handler();
     match registrar.register_index_provider(Box::new(index)) {
-        Ok(()) => match registrar.register_event_handler(Box::new(settings)) {
-            Ok(()) => Vec::new(),
-            Err(error) => vec![format!(
-                "search index: field weights will not update while vault is open: {error}"
-            )],
-        },
+        Ok(()) => {}
         // L'indice è registrato ma ha perso le impronte: reindex lo ricostruisce.
         // È l'unico degrado esplicitamente recuperabile del mount nativo.
         Err(RegistryError::Activate(error)) => {
             tracing::warn!(target: "fub.host", "{SEARCH_ID}: footprints not found, reindexing: {error}");
-            Vec::new()
         }
-        Err(error) => vec![format!("search index NOT registered: {error}")],
+        Err(error) => return vec![format!("search index NOT registered: {error}")],
+    }
+    // Anche senza impronte l'indice c'è, e i suoi pesi seguono le impostazioni.
+    match registrar.register_event_handler(Box::new(settings)) {
+        Ok(()) => Vec::new(),
+        Err(error) => vec![format!(
+            "search index: field weights will not update while vault is open: {error}"
+        )],
     }
 }
 
@@ -893,35 +891,6 @@ impl fub_abi::traits::EventHandler for SwitchedVersioning {
             return Ok(());
         }
         self.0.handle(notice, host)
-    }
-}
-
-/// I comandi del versioning dietro l'interruttore. Il ripristino sostituisce
-/// la nota, e con il versioning spento nessuno fotograferebbe ciò che
-/// sostituisce: rifiuta, e dice come riaverlo, invece di perderlo. Lo
-/// svuotamento no: togliere la storia non ha bisogno di fotografarne di nuova.
-#[cfg(feature = "versioning")]
-struct SwitchedRestore(Box<dyn fub_abi::traits::CommandProvider>);
-
-#[cfg(feature = "versioning")]
-impl fub_abi::traits::CommandProvider for SwitchedRestore {
-    fn commands(&self) -> Vec<fub_abi::CommandSpec> {
-        self.0.commands()
-    }
-
-    fn invoke(
-        &self,
-        command: &str,
-        args: serde_json::Value,
-        mode: fub_abi::InvokeMode,
-        host: &mut dyn fub_abi::traits::HostApi,
-    ) -> Result<fub_abi::CommandOutcome, fub_abi::PluginError> {
-        if command == fub_features::versioning::VERSION_RESTORE && !versioning_on(host) {
-            return Err(fub_abi::PluginError::Unserved(fub_abi::text::Text::key(
-                crate::settings::VERSIONING_OFF_RESTORE,
-            )));
-        }
-        self.0.invoke(command, args, mode, host)
     }
 }
 

@@ -23,7 +23,10 @@ fi
 titolo=${2:-}; corpo=${3:-}; pausa=0; [ "${4:-}" = --anche-in-pausa ] && pausa=1
 [ -n "$titolo" ] && [ -f "$corpo" ] || { echo "uso: coda.sh <ramo> \"<titolo>\" <corpo.md> [--anche-in-pausa]"; exit 2; }
 git -C "$FUB_REPO" ls-remote --exit-code origin "refs/heads/$ramo" > /dev/null || { echo "$ramo non è su origin: prima invia.sh"; exit 1; }
-grep -viE 'generated with|co-authored|claude-session|claude\.ai/code' "$corpo" > "$k.md"
+# Prima in un file a parte: il corpo passato può essere quello già in coda.
+grep -viE 'generated with|co-authored|claude-session|claude\.ai/code' "$corpo" > "$k.md.nuovo"
+[ -s "$k.md.nuovo" ] || { rm -f "$k.md.nuovo"; echo "$corpo è vuoto: $ramo non cambia"; exit 1; }
+mv "$k.md.nuovo" "$k.md"
 printf 'RAMO=%q\nTITOLO=%q\nPAUSA=%q\n' "$ramo" "$titolo" "$pausa" > "$k.conf"
 evento "in coda $ramo"
 echo "in coda: $ramo (posto $(ls "$C"/*.conf | wc -l)); la PR la apre il custode"

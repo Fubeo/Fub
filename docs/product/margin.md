@@ -23,8 +23,9 @@ mostra una pila di **riquadri** (`.box`), raggruppati in due famiglie di schede:
   stesso posto, indipendentemente dal file aperto.
 
 I nomi di serie delle schede sono quelli del prototipo (per una nota «Nota»,
-«Legami», «Grafo»); una scheda rinominata tiene il suo nome. Un secondo clic
-sulla scheda attiva (o «Nome e figura…» nel suo menu, o F2) la modifica sul posto: la
+«Legami», «Grafo»); una scheda rinominata tiene il suo nome. «Nome e figura…»
+nel menu di una scheda, o F2, la modifica sul posto; per le schede del file
+basta anche un secondo clic su quella attiva. La
 figura diventa un bottone che apre le figure in una griglia da sei, il nome
 un campo che sta sopra il nome, largo quanto lui. Il campo resta
 aperto mentre si sceglie la figura; nome e figura si salvano insieme con Invio,
@@ -163,7 +164,8 @@ la scheda d'arrivo e «Mostra» la apre. La regola sta in
   del file a fuoco. Le view che la superficie copre (`covers`) non si vedono
   finché resta a fuoco: la scheda tiene il loro posto.
 - Un riquadro la cui view manca (componente spento, Risorse del disegno senza
-  il Completo) non si mostra, ma resta nella disposizione.
+  il Completo) non si mostra, ma resta nella disposizione. Chi riordina, il
+  menu e le guide contano soltanto i riquadri che si vedono.
 - Una scheda di serie nuova è una riga di `DEFAULT_TABS` in
   `apps/client/src/ui/margin/model.ts`: chi ha già una disposizione salvata la
   riceve solo se il suo gruppo non aveva schede.

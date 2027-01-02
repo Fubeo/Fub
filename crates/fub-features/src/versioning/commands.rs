@@ -1,6 +1,7 @@
 //! I comandi del versioning: ripristinare una versione, conservare un testo
 //! con una nota e svuotare la cronologia (`VersioningCommands`).
 
+use super::store::changed_meanwhile;
 use super::*;
 
 /// Il comando del registro che riporta una nota a una sua versione.
@@ -10,20 +11,20 @@ use super::*;
 /// registro — e il pannello cronologia era il suo unico chiamante. Migrandolo
 /// col pannello, la palette lo eredita gratis.
 ///
-/// Il ripristino non ha bisogno dello store: scrive la nota, e la fotografia
-/// la fa il gancio. Lo svuotamento invece sì — togliere la storia da sotto
-/// l'esemplare in memoria lo lascerebbe a nominare contenuti spariti, e il
-/// salvataggio dopo riscriverebbe l'indice vecchio — quindi
-/// [`VERSION_CLEAR`] c'è soltanto nei comandi costruiti con
-/// [`VersioningCommands::over`], cioè da chi ha aperto lo store. Lo stesso
-/// vale per [`VERSION_KEEP`], che aggiunge una versione all'esemplare vivo.
+/// Tutti e tre i comandi passano dallo store vivo, cioè da
+/// [`VersioningCommands::over`]. Il ripristino mette in cronologia il testo che
+/// sostituisce **prima** di scrivere, anche a versioning spento, e quel testo
+/// deve finire nell'esemplare che gli altri salvataggi leggono. Lo svuotamento
+/// toglierebbe la storia da sotto l'esemplare in memoria, che riscriverebbe
+/// l'indice vecchio. Senza store, [`VERSION_RESTORE`] resta dichiarato ma non
+/// si esegue; [`VERSION_CLEAR`] e [`VERSION_KEEP`] non ci sono proprio.
 #[derive(Clone, Default)]
 pub struct VersioningCommands {
     store: Option<VersionStore>,
 }
 
 impl VersioningCommands {
-    /// I comandi con lo store di chi monta: anche [`VERSION_CLEAR`].
+    /// I comandi con lo store di chi monta: i soli che si eseguono.
     pub fn over(store: VersionStore) -> Self {
         VersioningCommands { store: Some(store) }
     }
@@ -48,7 +49,10 @@ impl VersioningCommands {
             )
         };
         if mode.is_dry_run() {
-            let plan = CommandPlan::of_edits(counted(PLAN_CLEAR, store.census()), Vec::new());
+            let (notes, versions) = store.census();
+            let (stray_notes, stray_versions) = store.strays(host)?;
+            let all = (notes + stray_notes, versions + stray_versions);
+            let plan = CommandPlan::of_edits(counted(PLAN_CLEAR, all), Vec::new());
             return Ok(CommandOutcome::done().with_effect(CommandEffect::Plan(plan)));
         }
         let cleared = store.clear(host)?;
@@ -119,9 +123,8 @@ impl CommandProvider for VersioningCommands {
                     .describing(Text::key(RESTORE_TS_DESC))
                     .required(),
             )
-            // Reversibile, e non per ottimismo: il ripristino è a sua volta una
-            // scrittura, quindi una versione (D8), quindi c'è una versione a cui
-            // tornare. L'`Undo` qui sotto la nomina.
+            // Reversibile, e non per ottimismo: il testo sostituito è una
+            // versione prima che la nota cambi, e l'`Undo` qui sotto la nomina.
             .with_scope(CommandScope::writing(CommandReach::Document))];
         if self.store.is_some() {
             commands.push(
@@ -180,6 +183,8 @@ impl CommandProvider for VersioningCommands {
             .ok_or_else(|| PluginError::BadArgs(Text::key(AND_NO_NOTES_GIVEN)))?;
         let ts = args
             .number(TS)
+            // Un istante è un intero: `1.5` o `-1` non ne nominano nessuno.
+            .filter(|ts| *ts >= 0.0 && ts.fract() == 0.0)
             .ok_or_else(|| PluginError::BadArgs(Text::key(E_NO_TS_GIVEN)))? as u64;
 
         let when_for = |key: &str, when: u64| {
@@ -189,83 +194,78 @@ impl CommandProvider for VersioningCommands {
             )
         };
 
+        let docs = read_index(host)?;
+        let entry = docs.get(doc.as_str()).ok_or_else(|| {
+            PluginError::NotFound(Text::message(
+                NO_VERSIONS,
+                vec![Arg::text(DOC, doc.as_str())],
+            ))
+        })?;
+        // La base del confronto si prende prima di leggere: una modifica che
+        // arriva dopo fa fallire la scrittura, e non viene sovrascritta.
+        let base = host.document_revision(&doc)?;
+        // Oltre il tetto non si fotografa, e il ripristino perderebbe il testo
+        // di adesso. L'anagrafe risponde senza aprire il file; la misura vera,
+        // se il file è cresciuto da fuori, la danno i byte letti.
+        let too_large = || {
+            PluginError::Unserved(Text::message(
+                RESTORE_TOO_LARGE,
+                vec![Arg::text(DOC, doc.as_str()), cap_in_mib()],
+            ))
+        };
+        if over_the_cap(&doc, None, host)? {
+            return Err(too_large());
+        }
+        let source = version_source_doc(entry, &doc, ts, host)?;
+        // Il piano passa dagli stessi rifiuti che si possono dare senza scrivere.
         if mode.is_dry_run() {
             let plan =
                 CommandPlan::of_edits(when_for(PLAN_RESTORE, ts), Vec::new()).with_doc(doc.clone());
             return Ok(CommandOutcome::done().with_effect(CommandEffect::Plan(plan)));
         }
-
-        // L'inverso deve nominare la preimmagine catturata dal gancio, anche
-        // quando un writer esterno ha preceduto il comando senza un evento.
-        // `document_revision` è la base del CAS reale di `write_document_bytes`:
-        // catturarla prima di leggere lo snapshot fa fallire il ripristino se
-        // il documento cambia durante quella lettura, senza sovrascrivere la
-        // modifica concorrente.
-        {
-            let docs = read_index(host)?;
-            let entry = docs.get(doc.as_str()).ok_or_else(|| {
-                PluginError::NotFound(Text::message(
-                    NO_VERSIONS,
-                    vec![Arg::text(DOC, doc.as_str())],
-                ))
-            })?;
-            let base = host.document_revision(&doc)?;
-            // Il gancio non fotografa un file oltre il tetto, e il ripristino
-            // lo sostituirebbe senza lasciarne traccia. Si chiede dopo la base:
-            // se il file cresce dopo, il CAS rifiuta la scrittura.
-            if over_the_cap(&doc, None, host)? {
-                return Err(PluginError::Unserved(Text::message(
-                    RESTORE_TOO_LARGE,
-                    vec![Arg::text(DOC, doc.as_str()), cap_in_mib()],
-                )));
-            }
-            let source = version_source_doc(entry, &doc, ts, host)?;
-            host.write_document_bytes(&doc, &source, Some(base))?;
-        }
-        // Gli eventi restano accodati fino all'uscita del comando: lo snapshot
-        // del risultato non è ancora stato creato, la testa è la preimmagine
-        // (il gancio ha già fotografato ciò che c'era sul disco).
-        // Un errore di lettura qui non può trasformare una scrittura riuscita
-        // in un fallimento: segnala il problema e non promette l'annullamento.
-        let before = match read_index(host) {
-            Ok(history) => history
-                .get(doc.as_str())
-                .and_then(DocVersions::head_ref)
-                .map(|version| version.ts),
-            Err(error) => {
-                host.emit(Event::Trouble {
-                    severity: Severity::Warning,
-                    subject: Some(doc.clone()),
-                    error,
-                    gate: None,
-                });
-                None
-            }
+        let Some(store) = &self.store else {
+            return Err(PluginError::UnknownCommand(
+                VERSION_RESTORE.to_string().into(),
+            ));
         };
+        let current = host.read_document_bytes(&doc)?;
+        if current.len() as u64 > MAX_VERSION_BYTES {
+            return Err(too_large());
+        }
+        // Cambiata tra la base e la lettura: la scrittura fallirebbe comunque,
+        // e un ripristino rifiutato non lascia niente in cronologia.
+        if host.document_revision(&doc)? != base {
+            return Err(changed_meanwhile(&doc));
+        }
+        // Il testo di adesso va in cronologia **qui**, e non nel gancio: il
+        // gancio tace a versioning spento, e il ripristino sovrascriverebbe
+        // l'unica copia. Se non si riesce a tenerlo, non si scrive niente.
+        let before = store.preserve(&doc, &current, host).map_err(|error| {
+            let reason = crate::refusal::reason(&error, &catalog(), &*host);
+            PluginError::Unserved(Text::message(
+                RESTORE_UNSAVED,
+                vec![Arg::text(DOC, doc.as_str()), Arg::text(REASON, reason)],
+            ))
+        })?;
+        host.write_document_bytes(&doc, &source, Some(base))?;
 
-        // Sposta subito la testa sulla versione ripristinata quando il comando
-        // ha lo store in mano; senza store, la regola 2 di `VersionStore::snapshot`
-        // sistema la testa quando il gancio fotografa il file ripristinato.
-        if let Some(store) = &self.store {
-            if let Err(error) = store.move_head(&doc, ts, host) {
-                host.emit(Event::Trouble {
-                    severity: Severity::Warning,
-                    subject: Some(doc.clone()),
-                    error,
-                    gate: None,
-                });
-            }
+        // La testa va subito sulla versione ripristinata. La nota è già
+        // scritta: un errore qui si segnala, e non fa fallire il ripristino.
+        if let Err(error) = store.move_head(&doc, ts, host) {
+            host.emit(Event::Trouble {
+                severity: Severity::Warning,
+                subject: Some(doc.clone()),
+                error,
+                gate: None,
+            });
         }
 
-        let result = CommandOutcome::notify(when_for(DONE_RESTORE, ts));
-        Ok(match before {
-            Some(before) => result.undoable(fub_abi::command::Undo::by_command(
+        Ok(CommandOutcome::notify(when_for(DONE_RESTORE, ts)).undoable(
+            fub_abi::command::Undo::by_command(
                 when_for(UNDO_RESTORE, before),
                 VERSION_RESTORE,
                 serde_json::json!({ DOC: doc.as_str(), TS: before }),
-            )),
-            // Nessuna preimmagine leggibile: il ripristino è comunque riuscito.
-            None => result,
-        })
+            ),
+        ))
     }
 }

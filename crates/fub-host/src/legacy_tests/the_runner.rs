@@ -21,7 +21,7 @@ use fub_abi::edit::WriteBase;
 use fub_abi::model::DocId;
 use fub_abi::traits::{
     HostApi, HostEvents, IndexQuery, IndexResult, JobProgress, JobSpec, JobStatus, Plugin,
-    PluginManifest, TimerSchedule, TimerSpec,
+    PluginManifest, TimerSchedule, TimerSpec, WallClock,
 };
 use fub_abi::{Event, PluginError};
 use fub_host::registry::Bundle;
@@ -625,16 +625,13 @@ fn outside_from_a_job_the_progress_not_has_of_who_be() {
 // thread stava per non fare niente.
 
 /// Un bundle che dichiara una sveglia, e nient'altro.
-struct BundleWithTimer;
+struct BundleWithTimer(TimerSchedule);
 
 impl Bundle for BundleWithTimer {
     fn manifest(&self) -> PluginManifest {
         PluginManifest::core("test.timer", "Con timer").waking(vec![TimerSpec {
             id: "battito".into(),
-            // Un secondo è il minimo che il contratto sappia esprimere, ed è
-            // ciò che rende questa prova veloce senza renderla una prova sulla
-            // macchina: si aspetta il primo evento, non un tempo fisso.
-            schedule: TimerSchedule::Every { seconds: 1 },
+            schedule: self.0.clone(),
         }])
     }
 
@@ -674,25 +671,37 @@ impl Plugin for TimerPlugin {
 /// campi c'erano e non li guardava nessuno.
 #[test]
 fn a_alarm_declared_rings_from_single() {
-    let v = Vault::new();
+    // Un secondo è il minimo che il contratto sappia esprimere, ed è ciò che
+    // rende questa prova veloce senza renderla una prova sulla macchina: si
+    // aspetta il primo evento, non un tempo fisso.
+    assert!(
+        rings(&Vault::new(), TimerSchedule::Every { seconds: 1 }),
+        "the timer did not ring: the declaration exists and nobody watches it,
+         which is exactly the defect for which this entry was once withdrawn"
+    );
+}
+
+/// Apre il vault, monta un componente con quella sveglia e dice se suona.
+fn rings(v: &Vault, schedule: TimerSchedule) -> bool {
     let host = Host::new()
         .with_watcher(Box::new(NoWatcher))
         .with_job_threads(1);
     host.open(&v.root).expect("il vault si apre");
     // **Si aspetta che l'apertura abbia finito di indicizzare** (§15.7) prima
-    // di guardare qualunque cosa. La seconda fase dell'apertura è un job come
-    // gli altri — ha un id, compare fra i vivi, racconta un progresso — e su un
-    // banco a un thread solo occupa anche l'unico turno disponibile. Senza
-    // questa riga ogni presidio del pool conterebbe un lavoro in più e
-    // aspetterebbe il proprio dietro a uno che non ha chiesto.
+    // di guardare qualunque cosa: la seconda fase dell'apertura è un job come
+    // gli altri, e su un banco a un thread solo occupa l'unico turno.
     host.wait_indexed(None).expect("l'apertura ha finito");
     let events = host
         .with_session(None, |s| s.workspace().read().unwrap().bus().subscribe())
         .expect("aperto");
     host.with_session(None, |s| {
-        fub_host::BundleRegistry::remember_guarded(s.bundles(), Arc::new(BundleWithTimer)).unwrap();
+        fub_host::BundleRegistry::remember_guarded(
+            s.bundles(),
+            Arc::new(BundleWithTimer(schedule)),
+        )
+        .unwrap();
         fub_host::BundleRegistry::enable_guarded(s.bundles(), s.workspace(), "test.timer")
-            .expect("il bundle si mount");
+            .expect("il bundle si monta");
     })
     .expect("aperto");
 
@@ -702,13 +711,41 @@ fn a_alarm_declared_rings_from_single() {
             if let Event::TimerFired { owner, timer } = &notice.event {
                 assert_eq!(owner, "test.timer");
                 assert_eq!(timer, "battito");
-                return;
+                return true;
             }
         }
     }
-    panic!(
-        "the timer did not ring: the declaration exists and nobody watches it,
-         which is exactly the defect for which this entry was once withdrawn"
+    false
+}
+
+/// Una sveglia mancata a Fub chiuso si recupera **da sé**, appena il
+/// componente è montato: nessun altro lavoro sveglia il pool.
+#[test]
+fn a_alarm_missed_while_closed_rings_without_other_work() {
+    let v = Vault::new();
+    let data = v.root.join(".fub/plugins/test.timer");
+    std::fs::create_dir_all(&data).expect("cartella del componente");
+    std::fs::write(
+        data.join("timers.json"),
+        r#"{"battito":{"year":2020,"month":1,"day":1,"hour":0,"minute":0,"second":0}}"#,
+    )
+    .expect("cursore vecchio");
+    let daily = WallClock::daily(0, 0).catching_up(2 * 86_400);
+    assert!(
+        rings(&v, TimerSchedule::AtWallClock(daily)),
+        "il recupero è rimasto ad aspettare un risveglio altrui"
+    );
+}
+
+/// Il file dei cursori che non si legge e non si scrive non ferma il pool:
+/// al suo posto c'è una cartella, che rifiuta entrambe le cose ovunque.
+#[test]
+fn a_cursor_file_out_of_order_does_not_stop_the_pool() {
+    let v = Vault::new();
+    std::fs::create_dir_all(v.root.join(".fub/plugins/test.timer/timers.json")).expect("cartella");
+    assert!(
+        rings(&v, TimerSchedule::Every { seconds: 1 }),
+        "il pool si è fermato per il file dei cursori"
     );
 }
 
@@ -732,5 +769,45 @@ fn who_not_declares_alarms_not_of_it_receives() {
                 notice.event
             );
         }
+    }
+}
+
+/// **Un lavoro annullato lo dice nella lingua dell'app**, sia quello in volo
+/// sia quello ancora in coda.
+#[test]
+fn a_cancelled_job_says_so_in_the_language_of_the_app() {
+    for (language, in_flight, queued) in [
+        (
+            "it",
+            "L'operazione è stata fermata.",
+            "L'operazione è stata annullata prima di partire.",
+        ),
+        (
+            "en",
+            "The operation was stopped.",
+            "The operation was cancelled before it started.",
+        ),
+    ] {
+        let v = Vault::new();
+        let (steps, regia) = steps();
+        let (host, events) = bench(&v, &steps);
+        host.publish_locale(fub_abi::Locale {
+            language: language.into(),
+            ..fub_abi::Locale::default()
+        });
+
+        let first = ask(&host, "due-volte", serde_json::json!(null));
+        let second = ask(&host, "scrivi", serde_json::json!(null));
+        regia.waits("ha scritto la prima");
+        host.cancel_job(None, first).unwrap();
+        host.cancel_job(None, second).unwrap();
+        regia.via();
+
+        for expected in [in_flight, queued] {
+            let error = outcome(&events).1.expect_err("annullato");
+            assert!(matches!(error, PluginError::Cancelled(_)), "{error:?}");
+            assert_eq!(error.message().as_literal(), Some(expected));
+        }
+        host.close();
     }
 }

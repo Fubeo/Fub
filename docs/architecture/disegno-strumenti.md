@@ -64,12 +64,15 @@ dice `busy`, tiene il tracciato aperto e disegna i segni del motore
 (`segniComeForma`, nello strato dell'anteprima, coi token del tema). Il
 ponte tiene il tracciato nella sua copia finché il gesto continua (stesso
 strumento, stessa revisione); Invio, Esc o lo strumento cambiato mandano il
-`commit` con il tasto (o senza) e l'esito è un passo solo. Un comando
+`commit` con il tasto (o senza) e l'esito è un passo solo. Canc e Backspace, se lo
+strumento non li prende, non fanno niente finché il tracciato è aperto. Un comando
 chiesto da una persona chiude prima il tracciato (o il testo che si scrive)
 com'è, in un passo; una lettura di un pannello (`chiama` di
 `completo/esegui.ts`, `OpzioniComando.lettura` di `motore/sessione.ts`)
 invece aspetta che si chiuda: un pannello che si rifà dopo il clic non chiude
-il testo appena cominciato. Una lettura che serve a un comando appena chiesto
+il testo appena cominciato, e il motore, che butta ciò che è aperto anche per
+un comando che legge soltanto, la riceve dopo il `commit`: `gesti.ts` ferma i
+comandi (`fermaIComandi`) finché il tracciato è protetto, o chiuso. Una lettura che serve a un comando appena chiesto
 non può aspettare (`OpzioniComando.nonScrive`): chiude il tracciato come un
 comando, ma chi chiude Fub non la conta fra le modifiche. Con la
 Selezione diretta lo stato porta i punti scelti (`DrawingToolState.anchors`).
@@ -132,6 +135,70 @@ porta i punti di `path.curvature` e `path.setAnchors`. Un `id` del motore è
 `bad_args`; un elemento bloccato `locked`, un tratto della penna di Fub
 `unmapped`; chiudere un tracciato già chiuso è `empty`.
 
+## Che cosa un comando può toccare
+
+Ogni comando passa dalla stessa verifica (`famiglie/accesso.rs`), nell'elenco e
+nell'esecuzione; una famiglia aggiunge solo le regole sue. L'**uso** dice che
+cosa fa del disegno:
+
+| Uso | Esempi | In sola lettura | Con un oggetto bloccato scelto |
+|---|---|---|---|
+| legge | `document.inspect`, `edit.copy`, `guide.list` | sì | sì |
+| sceglie | `select.*`, `layer.selectAll` | sì | sì |
+| per riga | `layer.setProps`, `object.unlockAll` | no | sì |
+| cambia | tutti gli altri, anche quelli nuovi | no | no (`locked`) |
+
+- **Gli oggetti nominati negli argomenti** (`id`, `ids`, `group`…) valgono come
+  quelli scelti: si nominano con l'id del file, e blocco, carta e inchiostro li
+  fermano allo stesso modo. Nominato in `object.setProps`, un oggetto bloccato si
+  sblocca e si mostra; altre proprietà insieme passano solo se la chiamata lo
+  sblocca. Lo Spruzzo con Alt salta le istanze bloccate o nascoste.
+- **Blocco e visibilità si ereditano**: un oggetto dentro un livello o un gruppo
+  bloccato o nascosto lo è anche lui (`Mappa::bloccato`, `Mappa::nascosto`).
+- **Le misure** passano nel documento del motore da `famiglie/scala.rs`. Restano
+  in punti le misure di serie, i passi e i limiti del motore: l'elenco, col
+  perché di ognuna, è `IN_PUNTI` nel test, che dà ogni comando a un disegno e al
+  suo gemello con la radice scalata e vuole le stesse operazioni.
+- **Le preferenze** che un gesto cambia per sé tornano quelle del disegno quando
+  il gesto finisce.
+- **Un simbolo** nuovo o ridefinito si scrive alla scala della scena, così le
+  istanze del file non cambiano misura: all'apertura ogni simbolo prende dalla
+  radice la sua misura naturale nel motore. Uno che un `<use>` del file mostra ancora
+  non si elimina (`Unsupported`), anche se il motore non conosce quell'istanza.
+- **Una forma in un livello ruotato** nasce dritta sul disegno: `rect` o
+  `ellipse` con le sue misure e la `transform` che toglie la rotazione.
+
+I test che camminano su tutti i comandi, e quindi anche su uno nuovo, sono
+`tests/uso_dei_comandi.rs` e quello della radice scalata.
+
+## Le copie degli oggetti
+
+Una copia fatta dal motore (Duplica, per esempio) che è
+l'originale mosso da una matrice prende tutti gli attributi
+che l'originale ha nel file, con un id nuovo e la sua `transform`: una freccia,
+un connettore, un poligono, una stella e un tratto di penna restano ciò che
+sono, non un tracciato qualunque (`src/differenza_copie.rs`, `forma_copiata`), e
+tengono titolo e descrizione. Se il comando cambia anche altro, l'oggetto si
+scrive come uno nuovo.
+
+Un capo agganciato passa alla copia del suo oggetto, se è stata copiata nello
+stesso comando, e se no si stacca, come fa il client (`connector-copies.ts`). Vale
+per ogni oggetto copiato, qualunque sia la strada che lo scrive: una forma, un
+gruppo, un gruppo ritagliato, un sottolivello, un'istanza di simbolo, e i pezzi
+dentro un gruppo copiato, nell'SVG e nella ricetta. L'originale non cambia.
+
+## Un gruppo riscritto intero
+
+Ciò che un `set` non può dire (l'opacità di un gruppo, uno stato della forma che
+ritaglia) fa riscrivere il gruppo intero, con la sua ricetta. Il gruppo e i pezzi
+tengono i loro id, titoli e descrizioni (`src/differenza_riscrittura.rs`), così
+connettori, `<use>` e ogni altro riferimento portano ancora a loro, anche dopo
+Annulla e Ripeti. Restano fuori la forma che ritaglia, che nel `clipPath` è un
+tracciato senza id, un pezzo che l'export fonde con un altro o non scrive (senza
+riempimento né traccia, un gruppo vuoto) e uno con attributi che il motore non
+legge (`data-*`, una classe, un commento). Il `clipPath`
+privato che nessuno nomina più se ne va.
+
 ## L'ordine dei gesti e delle risposte
 
 La risposta a un clic può arrivare quando chi disegna ha già fatto altro.
@@ -169,7 +236,10 @@ motore, in `crates/fub-disegno/src/famiglie/colore.rs`
 dell'Inchiostro di Fub come bersaglio, e un'immagine come sorgente si rifiutano
 (`locked`, `unmapped`, `unsupported`); una sorgente bloccata o un tratto
 dell'Inchiostro si leggono senza cambiarli. Senza selezione il clic cambia i
-valori predefiniti del motore (riempimento e contorno), non gli oggetti. Le sue
+valori predefiniti del motore (riempimento e contorno), non gli oggetti: le
+forme nuove però nascono con lo stile dell'editor, e quello lo aggiorna
+`tools/editor/chrome/contagocce-completo.ts` leggendo la forma sotto il clic
+(`readEyedropperSample`, la stessa lettura del Semplice). Le sue
 opzioni sono `eyedropper.setOptions`, una preferenza del motore che sta in
 `draw.motore`. Quando lo strumento è attivo, la fila delle opzioni (giro 7,
 `completo/famiglie/colore/opzioni-contagocce.ts`) legge le preferenze con

@@ -435,12 +435,13 @@ pub fn validate_manifest_for_commit(
     // Bodies must cover the manifest exactly: no silent drops, no extras.
     let manifest_pages: BTreeSet<&str> = manifest.pages.iter().map(|p| p.path.as_str()).collect();
     let body_pages: BTreeSet<&str> = pages.iter().map(|p| p.path.as_str()).collect();
-    if manifest_pages != body_pages {
+    // Un corpo ripetuto finirebbe due volte nella ricerca e nel feed.
+    if manifest_pages != body_pages || body_pages.len() != pages.len() {
         return Err(ManifestError::BodyMismatch("pages".to_string()));
     }
     let manifest_assets: BTreeSet<&str> = manifest.assets.iter().map(|a| a.path.as_str()).collect();
     let body_assets: BTreeSet<&str> = assets.iter().map(|a| a.path.as_str()).collect();
-    if manifest_assets != body_assets {
+    if manifest_assets != body_assets || body_assets.len() != assets.len() {
         return Err(ManifestError::BodyMismatch("assets".to_string()));
     }
     let doc_ids: BTreeMap<&str, Option<&String>> = manifest

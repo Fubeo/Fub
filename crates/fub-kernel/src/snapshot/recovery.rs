@@ -88,13 +88,12 @@ impl TransactionPaths {
     }
 }
 
-pub(super) fn recover_locked(root: &Utf8Path) -> Result<SnapshotRecoveryReport, SnapshotError> {
-    let parent = root
-        .parent()
-        .ok_or_else(|| SnapshotError::InvalidRoot(root.to_owned()))?;
-    let Some(root_name) = root.file_name() else {
-        return Err(SnapshotError::InvalidRoot(root.to_owned()));
-    };
+/// C'è almeno un record di recovery per la radice `root_name` in `parent`?
+pub(super) fn has_records(parent: &Utf8Path, root_name: &str) -> Result<bool, SnapshotError> {
+    Ok(!list_records(parent, root_name)?.is_empty())
+}
+
+fn list_records(parent: &Utf8Path, root_name: &str) -> Result<Vec<Utf8PathBuf>, SnapshotError> {
     let prefix = format!("{TRANSACTION_PREFIX}{root_name}-");
     let mut records = Vec::new();
     let read_dir = fs::read_dir(parent.as_std_path())
@@ -104,11 +103,44 @@ pub(super) fn recover_locked(root: &Utf8Path) -> Result<SnapshotRecoveryReport, 
             item.map_err(|source| io_error("read snapshot recovery record", parent, source))?;
         let name = item.file_name();
         let Some(name) = name.to_str() else { continue };
-        if name.starts_with(&prefix) && name.ends_with(RECORD_SUFFIX) {
+        let id = name
+            .strip_prefix(&prefix)
+            .and_then(|rest| rest.strip_suffix(RECORD_SUFFIX));
+        if id.is_some_and(|id| !of_a_longer_root(id)) {
             records.push(parent.join(name));
         }
     }
     records.sort();
+    Ok(records)
+}
+
+/// Il record è di un vault accanto il cui nome comincia come questo?
+///
+/// `.fub-snapshot-a-b-<id>.record` comincia anche col prefisso di `a`: ciò che
+/// resta è allora `b-<id>`, cioè un id intero (le tre parti di
+/// [`super::disk::transaction_id`]) con altro davanti. Quel record lo recupera
+/// l'apertura di `a-b`, e qui non deve né leggersi né fermare niente.
+fn of_a_longer_root(id: &str) -> bool {
+    let mut parts = id.rsplitn(4, '-');
+    let hex = |part: Option<&str>| {
+        part.is_some_and(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_hexdigit()))
+    };
+    let sequence = hex(parts.next());
+    let process = parts
+        .next()
+        .is_some_and(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()));
+    let time = hex(parts.next());
+    sequence && process && time && parts.next().is_some()
+}
+
+pub(super) fn recover_locked(root: &Utf8Path) -> Result<SnapshotRecoveryReport, SnapshotError> {
+    let parent = root
+        .parent()
+        .ok_or_else(|| SnapshotError::InvalidRoot(root.to_owned()))?;
+    let Some(root_name) = root.file_name() else {
+        return Err(SnapshotError::InvalidRoot(root.to_owned()));
+    };
+    let records = list_records(parent, root_name)?;
     let mut report = SnapshotRecoveryReport::default();
     for record_path in records {
         let bytes = read_regular_file(&record_path)?;

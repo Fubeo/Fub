@@ -152,13 +152,74 @@ fn number(value: f64) -> String {
     }
 }
 
+/// Le proprietà di un pennello, come stanno nel suo elemento.
+fn brush_properties(brush: &InkBrush) -> String {
+    let mut out = String::new();
+    let _ = write!(
+        out,
+        "<inkml:brushProperty name=\"width\" value=\"{}\" units=\"cm\"/>",
+        // Zero non è una punta: chi rilegge metterebbe quella di serie.
+        number((brush.width * CM_PER_PT).max(0.001))
+    );
+    let _ = write!(
+        out,
+        "<inkml:brushProperty name=\"height\" value=\"{}\" units=\"cm\"/>",
+        number((brush.height * CM_PER_PT).max(0.001))
+    );
+    let _ = write!(
+        out,
+        "<inkml:brushProperty name=\"color\" value=\"{}\"/>",
+        // Il campo è pubblico: un colore che non è `#rrggbb` non entra
+        // nell'attributo, dove chiuderebbe le virgolette.
+        hex_color(&brush.color)
+            .unwrap_or_else(|| InkBrush::default().color)
+            .to_ascii_uppercase()
+    );
+    if brush.transparency > 0 {
+        let _ = write!(
+            out,
+            "<inkml:brushProperty name=\"transparency\" value=\"{}\"/>",
+            brush.transparency
+        );
+    }
+    let tip = match brush.tip {
+        InkTip::Ellipse => "ellipse",
+        InkTip::Rectangle => "rectangle",
+    };
+    let _ = write!(out, "<inkml:brushProperty name=\"tip\" value=\"{tip}\"/>");
+    if brush.highlighter {
+        out.push_str("<inkml:brushProperty name=\"rasterOp\" value=\"maskPen\"/>");
+    }
+    if brush.ignore_pressure {
+        out.push_str("<inkml:brushProperty name=\"ignorePressure\" value=\"1\"/>");
+    }
+    if let Some(pen) = brush.pen.as_deref().filter(|pen| pen_id(pen)) {
+        let _ = write!(
+            out,
+            "<inkml:brushProperty name=\"fubPen\" value=\"{pen}\"/>"
+        );
+    }
+    out
+}
+
 /// La parte InkML di `ink`.
 pub fn to_inkml(ink: &InkDocument) -> String {
-    let mut brushes: Vec<&InkBrush> = Vec::new();
+    // Un pennello si riconosce da come si scrive: cercarlo fra tutti gli altri
+    // a ogni tratto costerebbe il quadrato dei pennelli.
+    let mut brushes: HashMap<String, usize> = HashMap::new();
+    let mut definitions = String::new();
+    let mut used = Vec::with_capacity(ink.strokes.len());
     for stroke in &ink.strokes {
-        if !brushes.contains(&&stroke.brush) {
-            brushes.push(&stroke.brush);
-        }
+        let properties = brush_properties(&stroke.brush);
+        let next = brushes.len();
+        let index = *brushes.entry(properties).or_insert_with_key(|properties| {
+            let _ = write!(
+                definitions,
+                "<inkml:brush xml:id=\"br{next}\">{properties}</inkml:brush>"
+            );
+            next
+        });
+        used.push(index);
     }
     let mut out = String::new();
     out.push_str(&format!("<inkml:ink xmlns:inkml=\"{INKML_NS}\">"));
@@ -181,59 +242,9 @@ pub fn to_inkml(ink: &InkDocument) -> String {
         "<inkml:channelProperty channel=\"T\" name=\"resolution\" value=\"1\" units=\"1/ms\"/>",
     );
     out.push_str("</inkml:channelProperties></inkml:inkSource></inkml:context>");
-    for (index, brush) in brushes.iter().enumerate() {
-        let _ = write!(out, "<inkml:brush xml:id=\"br{index}\">");
-        let _ = write!(
-            out,
-            "<inkml:brushProperty name=\"width\" value=\"{}\" units=\"cm\"/>",
-            number(brush.width * CM_PER_PT)
-        );
-        let _ = write!(
-            out,
-            "<inkml:brushProperty name=\"height\" value=\"{}\" units=\"cm\"/>",
-            number(brush.height * CM_PER_PT)
-        );
-        let _ = write!(
-            out,
-            "<inkml:brushProperty name=\"color\" value=\"{}\"/>",
-            // Il campo è pubblico: un colore che non è `#rrggbb` non entra
-            // nell'attributo, dove chiuderebbe le virgolette.
-            hex_color(&brush.color)
-                .unwrap_or_else(|| InkBrush::default().color)
-                .to_ascii_uppercase()
-        );
-        if brush.transparency > 0 {
-            let _ = write!(
-                out,
-                "<inkml:brushProperty name=\"transparency\" value=\"{}\"/>",
-                brush.transparency
-            );
-        }
-        let tip = match brush.tip {
-            InkTip::Ellipse => "ellipse",
-            InkTip::Rectangle => "rectangle",
-        };
-        let _ = write!(out, "<inkml:brushProperty name=\"tip\" value=\"{tip}\"/>");
-        if brush.highlighter {
-            out.push_str("<inkml:brushProperty name=\"rasterOp\" value=\"maskPen\"/>");
-        }
-        if brush.ignore_pressure {
-            out.push_str("<inkml:brushProperty name=\"ignorePressure\" value=\"1\"/>");
-        }
-        if let Some(pen) = brush.pen.as_deref().filter(|pen| pen_id(pen)) {
-            let _ = write!(
-                out,
-                "<inkml:brushProperty name=\"fubPen\" value=\"{pen}\"/>"
-            );
-        }
-        out.push_str("</inkml:brush>");
-    }
+    out.push_str(&definitions);
     out.push_str("</inkml:definitions>");
-    for stroke in &ink.strokes {
-        let brush = brushes
-            .iter()
-            .position(|each| *each == &stroke.brush)
-            .unwrap_or(0);
+    for (stroke, brush) in ink.strokes.iter().zip(used) {
         let _ = write!(
             out,
             "<inkml:trace contextRef=\"#ctx0\" brushRef=\"#br{brush}\">"
@@ -341,6 +352,21 @@ fn unescape(text: &str) -> String {
     out
 }
 
+/// Dove finisce il tag che comincia in `text`: un `>` fra virgolette sta nel
+/// valore di un attributo.
+fn tag_end(text: &str) -> Option<usize> {
+    let mut quote = None;
+    text.bytes().position(|byte| {
+        match quote {
+            Some(open) if byte == open => quote = None,
+            Some(_) => {}
+            None if byte == b'"' || byte == b'\'' => quote = Some(byte),
+            None => return byte == b'>',
+        }
+        false
+    })
+}
+
 struct Parser<'a> {
     text: &'a str,
     at: usize,
@@ -357,26 +383,42 @@ impl<'a> Parser<'a> {
         &self.text[self.at..]
     }
 
-    /// Salta dichiarazioni, commenti e istruzioni.
+    /// Salta gli spazi, le dichiarazioni, i commenti e le istruzioni prima
+    /// della radice.
     fn skip_misc(&mut self) -> Result<(), InkmlError> {
         loop {
             let rest = self.rest();
             let trimmed = rest.trim_start();
             self.at += rest.len() - trimmed.len();
-            let (open, close) = if trimmed.starts_with("<?") {
-                ("<?", "?>")
-            } else if trimmed.starts_with("<!--") {
-                ("<!--", "-->")
-            } else if trimmed.starts_with("<!") {
-                ("<!", ">")
-            } else {
+            if self.skip_aside()? {
+                continue;
+            }
+            if !trimmed.starts_with("<!") {
                 return Ok(());
-            };
-            let end = trimmed[open.len()..]
-                .find(close)
-                .ok_or_else(|| self.malformed("non chiuso"))?;
-            self.at += open.len() + end + close.len();
+            }
+            self.skip_past("<!", ">")?;
         }
+    }
+
+    /// Salta il commento o l'istruzione che comincia qui, e niente di più: lo
+    /// spazio che segue in una traccia separa due numeri.
+    fn skip_aside(&mut self) -> Result<bool, InkmlError> {
+        for (open, close) in [("<!--", "-->"), ("<?", "?>")] {
+            if self.rest().starts_with(open) {
+                self.skip_past(open, close)?;
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    /// Va oltre `close`, cercato dopo `open` che comincia qui.
+    fn skip_past(&mut self, open: &str, close: &str) -> Result<(), InkmlError> {
+        let end = self.rest()[open.len()..]
+            .find(close)
+            .ok_or_else(|| self.malformed("non chiuso"))?;
+        self.at += open.len() + end + close.len();
+        Ok(())
     }
 
     /// Conta `n` nodi nuovi: oltre [`MAX_NODES`] la parte è troppo grande.
@@ -397,9 +439,7 @@ impl<'a> Parser<'a> {
         if !rest.starts_with('<') {
             return Err(self.malformed("atteso un elemento"));
         }
-        let end = rest
-            .find('>')
-            .ok_or_else(|| self.malformed("tag non chiuso"))?;
+        let end = tag_end(rest).ok_or_else(|| self.malformed("tag non chiuso"))?;
         let mut tag = &rest[1..end];
         let empty = tag.ends_with('/');
         if empty {
@@ -451,8 +491,7 @@ impl<'a> Parser<'a> {
                 self.at += end + 1;
                 return Ok(element);
             }
-            if rest.starts_with("<!--") || rest.starts_with("<?") {
-                self.skip_misc()?;
+            if self.skip_aside()? {
                 continue;
             }
             if let Some(cdata) = rest.strip_prefix("<![CDATA[") {
@@ -499,6 +538,11 @@ struct Channel {
     scale: f64,
 }
 
+/// Una misura che si può usare: `inf` e `NaN` per Rust sono numeri.
+fn positive(value: &f64) -> bool {
+    value.is_finite() && *value > 0.0
+}
+
 /// Quanti punti fa un'unità di lunghezza.
 fn points_per(units: &str) -> Option<f64> {
     match units {
@@ -526,7 +570,7 @@ fn trace_format(context: &Element) -> Result<Vec<Channel>, InkmlError> {
                 el.attr("value")?.parse::<f64>().ok()?,
             ))
         })
-        .filter(|(_, value)| *value > 0.0)
+        .filter(|(_, value)| positive(value))
         .collect();
     let mut channels = Vec::new();
     for channel in all.iter().filter(|el| el.name == "channel") {
@@ -547,9 +591,10 @@ fn trace_format(context: &Element) -> Result<Vec<Channel>, InkmlError> {
                 let max = channel
                     .attr("max")
                     .and_then(|value| value.parse::<f64>().ok())
-                    .filter(|max| *max > 0.0)
+                    .filter(positive)
                     .unwrap_or(1.0);
-                1.0 / max
+                // Un massimo piccolissimo avrebbe un reciproco infinito.
+                Some(1.0 / max).filter(positive).unwrap_or(1.0)
             }
             "T" => match units {
                 "s" => 1000.0 / resolution,
@@ -600,7 +645,7 @@ fn brush_of(element: &Element) -> InkBrush {
         let length = || -> Option<f64> {
             let number: f64 = value.parse().ok()?;
             let per = points_per(property.attr("units").unwrap_or("cm"))?;
-            Some(number * per)
+            Some(number * per).filter(positive)
         };
         match property.attr("name").unwrap_or("") {
             "width" => brush.width = length().unwrap_or(brush.width),
@@ -727,9 +772,6 @@ fn trace_points(text: &str) -> Result<Vec<Vec<Read>>, InkmlError> {
 /// I campioni di una traccia col formato `channels`.
 fn trace_samples(text: &str, channels: &[Channel]) -> Result<Vec<Sample>, InkmlError> {
     let points = trace_points(text)?;
-    if points.len() > crate::MAX_SAMPLES {
-        return Err(InkmlError::TooLarge);
-    }
     let n = channels.len();
     let mut modes = vec![Mode::Explicit; n];
     let mut value = vec![0.0f64; n];
@@ -774,12 +816,16 @@ fn trace_samples(text: &str, channels: &[Channel]) -> Result<Vec<Sample>, InkmlE
                 }
             }
         }
+        let (px, py) = (value[x] * channels[x].scale, value[y] * channels[y].scale);
+        let at = t.map_or(point_index as f64 * 8.0, |t| value[t] * channels[t].scale);
+        if !value.iter().chain([&px, &py, &at]).all(|n| n.is_finite()) {
+            return Err(InkmlError::Unsupported("un punto fuori misura".into()));
+        }
         samples.push(Sample {
-            x: value[x] * channels[x].scale,
-            y: value[y] * channels[y].scale,
+            x: px,
+            y: py,
             p: f.map(|f| (value[f] * channels[f].scale).clamp(0.0, 1.0)),
-            t: t.map(|t| value[t] * channels[t].scale)
-                .unwrap_or(point_index as f64 * 8.0),
+            t: at,
             tilt: None,
         });
     }
@@ -787,6 +833,10 @@ fn trace_samples(text: &str, channels: &[Channel]) -> Result<Vec<Sample>, InkmlE
     if let Some(start) = samples.first().map(|s| s.t) {
         for sample in &mut samples {
             sample.t -= start;
+            // La differenza di due tempi finiti può non esserlo.
+            if !sample.t.is_finite() {
+                return Err(InkmlError::Unsupported("un tempo fuori misura".into()));
+            }
         }
     }
     Ok(samples)
@@ -1059,6 +1109,24 @@ mod tests {
     }
 
     #[test]
+    fn un_massimo_di_pressione_piccolissimo_non_perde_l_inchiostro() {
+        let text = r##"<ink xmlns="http://www.w3.org/2003/InkML"><definitions><context xml:id="c"><traceFormat>
+<channel name="X" type="decimal"/><channel name="Y" type="decimal"/><channel name="F" type="decimal" max="1e-320"/>
+</traceFormat></context></definitions><trace contextRef="#c">1 2 0, 3 4 0.5</trace></ink>"##;
+        let ink = from_inkml(text).unwrap();
+        let pressures: Vec<Option<f64>> = ink.strokes[0].samples.iter().map(|s| s.p).collect();
+        assert_eq!(pressures, vec![Some(0.0), Some(0.5)]);
+    }
+
+    #[test]
+    fn un_tempo_smisurato_si_rifiuta_come_un_punto() {
+        let text = r##"<ink xmlns="http://www.w3.org/2003/InkML"><definitions><context xml:id="c"><traceFormat>
+<channel name="X" type="decimal"/><channel name="Y" type="decimal"/><channel name="T" type="decimal"/>
+</traceFormat></context></definitions><trace contextRef="#c">1 2 -1.5e308, 3 4 1.5e308</trace></ink>"##;
+        assert!(matches!(from_inkml(text), Err(InkmlError::Unsupported(_))));
+    }
+
+    #[test]
     fn legge_le_differenze_di_word() {
         // Un tratto come lo scrive Word: esplicito, poi differenze prime e
         // seconde, con canali che mancano.
@@ -1132,6 +1200,49 @@ mod tests {
             vec![(10.0, 0.0), (20.0, 5.0), (30.0, 10.0)]
         );
         assert_eq!(ink.strokes[0].samples[0].p, None);
+    }
+
+    /// Un commento in mezzo a una traccia non attacca i due numeri che separa,
+    /// e un `>` nel valore di un attributo non chiude il tag.
+    #[test]
+    fn un_commento_e_un_maggiore_non_cambiano_i_numeri() {
+        for trace in [
+            "<trace>10<!--n--> 20, 30 40</trace>",
+            "<trace>10<?n?>\n20, 30 40</trace>",
+            "<trace note=\"a > b\">10 20, 30 40</trace>",
+            "<trace note='\">'>10 20, 30 40</trace>",
+        ] {
+            let ink = from_inkml(&format!("<ink>{trace}</ink>")).expect(trace);
+            let read: Vec<_> = ink.strokes[0].samples.iter().map(|s| (s.x, s.y)).collect();
+            assert_eq!(read, vec![(10.0, 20.0), (30.0, 40.0)], "{trace}");
+        }
+    }
+
+    /// Una misura infinita, che non è un numero o negativa non arriva alla
+    /// pagina: il pennello resta di serie, una coordinata così è un errore.
+    #[test]
+    fn le_misure_impossibili_non_si_leggono() {
+        for width in ["inf", "NaN", "-1", "0"] {
+            let ink = from_inkml(&format!(
+                r##"<ink><brush xml:id="b"><brushProperty name="width" value="{width}"/></brush><trace brushRef="#b">0 0, 1 1</trace></ink>"##
+            ))
+            .unwrap();
+            assert_eq!(ink.strokes[0].brush, InkBrush::default(), "{width}");
+        }
+        let ink = from_inkml(
+            r##"<ink><context xml:id="c"><traceFormat><channel name="X"/><channel name="Y"/></traceFormat><channelProperty channel="X" name="resolution" value="inf"/></context><trace contextRef="#c">3 4</trace></ink>"##,
+        )
+        .unwrap();
+        assert_eq!(ink.strokes[0].samples[0].x, 3.0);
+        for trace in ["1e999 0", "1e308 0, '1e308 0"] {
+            assert!(
+                matches!(
+                    from_inkml(&format!("<ink><trace>{trace}</trace></ink>")),
+                    Err(InkmlError::Unsupported(_))
+                ),
+                "{trace}"
+            );
+        }
     }
 
     #[test]

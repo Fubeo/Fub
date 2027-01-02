@@ -137,6 +137,36 @@ describe("state/resume (T9)", () => {
     stop();
   });
 
+  it("un salto arrivato dopo il montaggio ferma la ripresa già in programma, e un altro giro no", () => {
+    const p = fakePane("main", "Note/B.md", { offset: 300, top: 8 });
+    panes.set("main", p.runtime);
+    captureOpenSpots();
+    const notified = vi.fn();
+    onResumed(notified);
+
+    // `openDocument` ha già disegnato: il salto arriva prima del fotogramma.
+    expectArrival("main", "Note/B.md", null);
+    arriveSpots();
+    dropPendingResume("main");
+    vi.advanceTimersByTime(50);
+    expect(p.follow).not.toHaveBeenCalled();
+    expect(notified).not.toHaveBeenCalled();
+    // E non torna a un giro successivo.
+    arriveSpots();
+    vi.advanceTimersByTime(50);
+    expect(p.follow).not.toHaveBeenCalled();
+
+    // Due giri nello stesso fotogramma: la ripresa resta, una volta sola.
+    expectArrival("main", "Note/B.md", null);
+    arriveSpots();
+    arriveSpots();
+    vi.advanceTimersByTime(50);
+    arriveSpots();
+    vi.advanceTimersByTime(50);
+    expect(p.follow).toHaveBeenCalledTimes(1);
+    expect(notified).toHaveBeenCalledTimes(1);
+  });
+
   it("dice a che pagina è arrivata una superficie a pagine (il PDF), per «Ripreso a pagina N»", () => {
     const p = fakePane("main", "Libri/C.pdf", { offset: 6, top: 3000 });
     let page = 1;
@@ -284,5 +314,37 @@ describe("il punto è del file, non del nome", () => {
     reading(A);
     await vi.advanceTimersByTimeAsync(2_000);
     expect(written.mock.lastCall![2]).toBe("/uno");
+  });
+
+  it("una lettura fallita non è una memoria vuota: i punti di prima restano, coi nuovi", async () => {
+    disk.set("/uno", { v: 1, spots: [["Note/Vecchia.md", { offset: 9, top: 0 }], [A, { offset: 1, top: 0 }], ["Note/Spostata.md", AT]] });
+    vi.mocked(api.viewState).mockRejectedValueOnce(new Error("illeggibile"));
+    await loadSpots();
+    reading(A);
+    renamed("Note/Spostata.md", "Archivio/Spostata.md");
+    await flushSpots();
+    expect(disk.get("/uno")).toEqual({ v: 1, spots: [["Note/Vecchia.md", { offset: 9, top: 0 }], ["Archivio/Spostata.md", AT], [A, AT]] });
+    expect(_spotForTest("Note/Vecchia.md")).toEqual({ offset: 9, top: 0 });
+  });
+
+  it("finché la memoria non si legge non si scrive niente, e si riprova", async () => {
+    disk.set("/uno", spotsOf("Note/Vecchia.md"));
+    vi.mocked(api.viewState).mockRejectedValue(new Error("illeggibile"));
+    await loadSpots();
+    reading(A);
+    await flushSpots();
+    expect(api.setViewState).not.toHaveBeenCalled();
+    vi.mocked(api.viewState).mockImplementation((async (_key: string, vault?: string) => disk.get(vault ?? state.vaultRoot) ?? null) as typeof api.viewState);
+    await flushSpots();
+    expect(disk.get("/uno")).toEqual({ v: 1, spots: [["Note/Vecchia.md", AT], [A, AT]] });
+  });
+
+  it("una scrittura fallita si ripete al salvataggio dopo", async () => {
+    reading(A);
+    vi.mocked(api.setViewState).mockRejectedValueOnce(new Error("disco pieno"));
+    await flushSpots().catch(() => {});
+    expect(disk.get("/uno")).toBeUndefined();
+    await flushSpots();
+    expect(disk.get("/uno")).toEqual(spotsOf(A));
   });
 });

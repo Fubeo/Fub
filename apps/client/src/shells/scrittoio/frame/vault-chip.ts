@@ -183,7 +183,9 @@ async function renameVault(root: string, vault: KnownVault | undefined): Promise
   const next = (answer.name ?? "").trim() || folder;
   if (next === current) return;
   const put = async (name: string): Promise<void> => {
-    await api.setVaultLook(root, vault?.icon ?? null, name === folder ? "" : name);
+    // L'icona è quella di adesso: può essere cambiata da quando si è aperto il menu.
+    const now = (await api.knownVaults()).find((known) => known.root === root);
+    await api.setVaultLook(root, now?.icon ?? null, name === folder ? "" : name);
     if (state.vaultRoot === root) refreshVaultName();
   };
   try {

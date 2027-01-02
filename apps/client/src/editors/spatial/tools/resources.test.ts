@@ -47,6 +47,15 @@ describe("dove stanno le risorse", () => {
       prelude: [{ op: "add", parent: "#root", pos: { first: true }, elem: { tag: "defs", attrs: { id: "fub-defs" } } }],
     });
   });
+
+  it("se l'id è già di un altro elemento, la defs nuova ha il primo libero e il motore la prende", () => {
+    const opened = open(doc(`${LAYER}<rect id="fub-defs" width="1" height="1"/><g><custom><rect id="fub-defs-2"/></custom></g></g>`));
+    const { parent, prelude } = homeOf(opened.engine.model!);
+    expect(parent).toBe("fub-defs-3");
+    const resource = { op: "add", parent, pos: { last: true }, elem: { tag: "linearGradient", attrs: { id: "raaaaaaaa" } } } as const;
+    expect(opened.engine.apply({ op: "batch", ops: [...prelude, resource] }).outcome).toBe("applied");
+    expect(homeOf(opened.engine.model!)).toEqual({ parent, prelude: [] });
+  });
 });
 
 describe("chi usa le risorse", () => {
@@ -205,6 +214,28 @@ describe("le copie delle private", () => {
     expect(elementChildren(node(opened, "fub-defs") as ContainerNode)).toHaveLength(3);
   });
 
+  it("una che non si sa scrivere non si copia a metà: chi la chiede ancora ha lo stesso rifiuto", () => {
+    const opened = open(
+      doc(
+        '<defs id="fub-defs">' +
+          `<linearGradient id="rgggggggg" fub:role="private">${STOP}</linearGradient>` +
+          `<linearGradient id="rhhhhhhhh" fub:role="private">${STOP}</linearGradient>` +
+          '<pattern id="rpppppppp" fub:role="private" width="0.5" height="0.5"><rect x="0" y="0" width="0.25" height="0.25" fill="url(#rgggggggg)" stroke="url(#rhhhhhhhh)"/></pattern>' +
+          `</defs>${LAYER}<rect id="oaaaaaaaa" x="0" y="0" width="5" height="5" fill="url(#rpppppppp)"/><rect id="obbbbbbbb" x="0" y="0" width="5" height="5" fill="url(#rgggggggg)"/></g>`,
+      ),
+    );
+    // Il motivo usa due sfumature, e la seconda non si sa scrivere.
+    const copies = new ResourceCopies(opened.engine.model!, new NewIds((id) => opened.engine.holder(id) !== null), (each) => (each === node(opened, "rhhhhhhhh") ? null : elemOf(each)));
+    const wanted = elemOf(node(opened, "oaaaaaaaa"))!;
+    expect(copies.adopt(wanted)).toBeNull();
+    expect(copies.adopt(wanted)).toBeNull();
+    expect(copies.ops()).toEqual([]);
+    // La sfumatura buona, chiesta da sola, si copia ancora.
+    const copy = copies.adopt(elemOf(node(opened, "obbbbbbbb"))!)!;
+    const adds = copies.ops() as unknown as ReadonlyArray<{ readonly elem: Elem }>;
+    expect(adds.map((op) => `url(#${op.elem.attrs.id})`)).toEqual([copy.attrs.fill]);
+  });
+
   describe("per un colore preso da un altro oggetto", () => {
     const DEFS =
       '<defs id="fub-defs">' +
@@ -297,6 +328,33 @@ describe("due sfumature che si vedono uguali", () => {
     const a = gradientOfElem(linear({ x1: "0", x2: "1" }))!;
     expect(sameGradient(a, gradientOfElem(linear({ x1: "0", x2: "1" }, ["#ffffff", "#0072b2"]))!, BOX)).toBe(false);
     expect(sameGradient(a, gradientOfElem(linear({ x1: "0", x2: "1", spreadMethod: "repeat" }))!, BOX)).toBe(false);
+  });
+
+  it("non lo sono se cambia solo ciò che sta fra i capi, che agli angoli non si vede", () => {
+    const from = (x1: string, x2: string, spreadMethod = "pad") => gradientOfElem(linear({ x1, x2, spreadMethod }))!;
+    expect(sameGradient(from("0.2", "0.8"), from("0.4", "0.6"), BOX)).toBe(false);
+    expect(sameGradient(from("0", "0.5", "repeat"), from("0", "1", "repeat"), BOX)).toBe(false);
+    expect(sameGradient(from("0.2", "0.8"), from("0.2", "0.8"), BOX)).toBe(true);
+    // Il riquadro sta tutto oltre lo stesso capo: un colore solo.
+    expect(sameGradient(from("-2", "-1"), from("-3", "-0.5"), BOX)).toBe(true);
+    expect(sameGradient(from("-2", "-1", "repeat"), from("-3", "-0.5", "repeat"), BOX)).toBe(false);
+  });
+
+  it("lontano dai capi contano le stesse differenze, e i periodi interi no", () => {
+    const across = (x1: number, x2: number, spreadMethod: string) =>
+      gradientOfElem(linear({ gradientUnits: "userSpaceOnUse", x1: String(x1), y1: "0", x2: String(x2), y2: "0", spreadMethod }))!;
+    // Mezzo periodo dopo mille periodi è ancora mezzo periodo.
+    expect(sameGradient(across(-10000, -9990, "repeat"), across(-10005, -9995, "repeat"), BOX)).toBe(false);
+    // Una sfumatura corta nel mezzo del riquadro, spostata di metà.
+    expect(sameGradient(across(5, 5.01, "pad"), across(5.005, 5.015, "pad"), BOX)).toBe(false);
+    expect(sameGradient(across(5, 5.01, "pad"), across(5, 5.01, "pad"), BOX)).toBe(true);
+    // Spostata di un periodo si vede uguale; per una che si specchia, di due,
+    // o al contrario.
+    expect(sameGradient(across(0, 5, "repeat"), across(5, 10, "repeat"), BOX)).toBe(true);
+    expect(sameGradient(across(0, 5, "reflect"), across(5, 10, "reflect"), BOX)).toBe(false);
+    expect(sameGradient(across(0, 5, "reflect"), across(10, 15, "reflect"), BOX)).toBe(true);
+    expect(sameGradient(across(0, 5, "reflect"), across(0, -5, "reflect"), BOX)).toBe(true);
+    expect(sameGradient(across(0, 5, "repeat"), across(0, -5, "repeat"), BOX)).toBe(false);
   });
 
   it("un'altra risorsa è la stessa a meno degli id", () => {

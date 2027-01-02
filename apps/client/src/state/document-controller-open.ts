@@ -1,8 +1,9 @@
 // Il gestore del documento: le aperture (la coda, le letture, le sessioni).
 
 import { type SurfaceDropDocument, type SurfaceDropOffer } from "../editors/core/registry";
-import { pdfIdWithoutFragment, pdfPageFromFragment } from "../editors/media/pdf-ids";
+import { pdfIdWithoutFragment, pdfPageFromLink } from "../editors/media/pdf-ids";
 import { mediaKindOfId } from "../editors/media/media-types";
+import { namesNote } from "../editors/text/profiles/markdown/link-target";
 import { Queue } from "../ui/race";
 import { resolvedReference } from "../host/query";
 import { on, setOpeningDoc, state, vaultVisit } from "./store";
@@ -27,15 +28,17 @@ import { fieldsHold } from "./open-fields";
 import { ensurePaneRecency, recentOther } from "./pane-recency";
 import { createNote, openVaultRoot } from "./vault";
 import { lentDocuments, mountLends, onLendChanged, provideLendGate, unlend } from "./lend";
+import { childName } from "../rules/mirrored";
+import { canImportFile, importDrawing } from "../ui/commands";
 import { notify } from "../ui/notify";
 import { visibleRect } from "../ui/views";
 import { renderOnOpen } from "./craft-previews";
 import { t } from "../i18n/strings";
 import { type Lifetime } from "../ui/lifetime";
 import { panes, surfaceRegistry } from "./document-controller-state";
-import { cardEditors } from "./document-controller-ports";
+import { cardEditors, landOnSheetCell } from "./document-controller-ports";
 import { synchronize, redrawTabs, docTitle } from "./document-controller-draw";
-import { handledByVault } from "./document-controller-surfaces";
+import { canShowFile, handledByVault } from "./document-controller-surfaces";
 import { selectedMode, publishContext, reveal, focusEditor } from "./document-controller-modes";
 import { drawPaneConflict, setReadOnlyForDocument } from "./document-controller-save";
 
@@ -419,20 +422,51 @@ function pathFragment(path: string): string | null {
   return fragment === "" ? null : fragment;
 }
 
+/// La pagina che un percorso indica dentro il PDF `doc` (`#page=3`), se la indica.
+function pageOf(doc: string, path: string): { page: number } | undefined {
+  const fragment = pathFragment(path);
+  const page = fragment === null ? null : linkedPdfPage(doc, fragment);
+  return page === null ? undefined : { page };
+}
+
+/// Un file che Fub non mostra, chiesto da un link o da una scheda: come dalla
+/// sua riga nell'esploratore si importa, se è un disegno di un altro programma,
+/// o si dice che non c'è un visualizzatore. Vero se il file era così: un
+/// riquadro d'errore al posto di ciò che si leggeva non serve a nessuno.
+function withoutViewer(doc: string): boolean {
+  if (handledByVault(doc) || canShowFile(doc)) return false;
+  if (!(canImportFile(doc) && importDrawing({ kind: "vault", path: doc }))) {
+    notify(t("explorer.no_viewer", { name: childName(doc) }), "info");
+  }
+  return true;
+}
+
+/// Apre un percorso del vault scritto in un link (una scheda della lavagna, un
+/// disegno, un `[testo](file.pdf#page=3)`) al punto che indica.
+export async function openPath(path: string, from?: string): Promise<void> {
+  const target = await resolvedReference({ kind: "path", value: path }, from ?? activeDoc() ?? undefined);
+  if (!target) throw new Error(t("preview.target_missing"));
+  if (withoutViewer(target.doc)) return;
+  if (!await openDocument(target.doc, { gesture: true, ...pageOf(target.doc, path) })) return;
+  if (target.at) await reveal(target.doc, { span: target.at.span });
+  else landOnSheetCell(target.doc, pathFragment(path));
+}
+
 /// «Apri a lato» di un percorso del vault (il menu di una scheda della
 /// lavagna, T17; «Apri a lato per questo», T45): accanto, o nel riquadro
 /// vicino che lo mostra già, allo stesso punto. `#page=N` di un PDF arriva
-/// alla pagina; un punto che la risoluzione porta (`at`) si rivela; un altro
-/// frammento che non arriva da nessuna parte (una cella, `#B3`: la griglia
-/// non sa ancora riceverla) apre il file in cima, e lo dice.
+/// alla pagina, `#'Conti'!B3` di un foglio alla cella; un punto che la
+/// risoluzione porta (`at`) si rivela; un altro frammento che non arriva da
+/// nessuna parte apre il file in cima, e lo dice.
 export async function openPathBeside(path: string, from?: string): Promise<void> {
   const target = await resolvedReference({ kind: "path", value: path }, from ?? activeDoc() ?? undefined);
   if (!target) throw new Error(t("preview.target_missing"));
+  if (withoutViewer(target.doc)) return;
   const fragment = pathFragment(path);
-  const page = fragment === null ? null : linkedPdfPage(target.doc, fragment);
-  if (!await openDocumentBeside(target.doc, "row", { reuse: true, ...(page === null ? {} : { page }) })) return;
+  const page = pageOf(target.doc, path);
+  if (!await openDocumentBeside(target.doc, "row", { reuse: true, ...page })) return;
   if (target.at) await reveal(target.doc, { span: target.at.span });
-  else if (fragment !== null && page === null && activeDoc() === target.doc) {
+  else if (fragment !== null && !page && activeDoc() === target.doc && !landOnSheetCell(target.doc, fragment)) {
     notify(t("document.reveal_unavailable", { doc: docTitle(target.doc) }), "info");
   }
 }
@@ -528,6 +562,9 @@ export async function openWikilink(
   // dare alla nota che si creerebbe, e crearla col nome vuoto sarebbe la
   // risposta peggiore di tutte.
   if (!page) return;
+  // Né lo fa un file che manca (`[[foto.png]]`): una nota con quel nome non
+  // sarebbe ciò che il link cerca.
+  if (!namesNote(page)) throw new Error(t("preview.target_missing"));
   const pane = layout.focus;
   const may = leavesFor(null, pane);
   if (may !== true && !await may) return;
@@ -541,7 +578,7 @@ export async function openWikilink(
 /// PDF si apre alla prima pagina; un altro documento non ha pagine.
 export function linkedPdfPage(doc: string, heading: string | null | undefined): number | null {
   if (!heading || mediaKindOfId(pdfIdWithoutFragment(doc)) !== "pdf") return null;
-  return pdfPageFromFragment(`#${heading.trim()}`);
+  return pdfPageFromLink(heading.trim());
 }
 
 /// Il clic su una figura di una nota (un file Craft, un PDF): apre il suo

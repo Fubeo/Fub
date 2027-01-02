@@ -75,6 +75,21 @@ describe("parseWireOp", () => {
     expect(parseWireOp(over)).toMatchObject({ reason: "limit" });
   });
 
+  it("rifiuta i batch annidati oltre il limite, quelli vuoti compresi, e una forma senza fondo", () => {
+    const batches = (depth: number): unknown => {
+      let op: unknown = { op: "remove", target: "o1a2b3c4d" };
+      for (let i = 0; i < depth; i++) op = { op: "batch", ops: [op] };
+      return op;
+    };
+    expect(parseWireOp(batches(MAX_NESTING))).toHaveProperty("op");
+    expect(parseWireOp(batches(MAX_NESTING + 1))).toMatchObject({ reason: "limit" });
+    expect(parseWireOp(batches(100_000))).toMatchObject({ reason: "limit" });
+    expect(parseWireOp({ op: "batch", ops: Array(MAX_BATCH).fill({ op: "batch", ops: [] }) })).toMatchObject({ reason: "limit" });
+    let elem: unknown = {};
+    for (let i = 0; i < 100_000; i++) elem = { children: [elem] };
+    expect(parseWireOp({ op: "add", parent: "l3f8a0c2d", pos: { last: true }, elem })).toMatchObject({ reason: "limit" });
+  });
+
   it("rifiuta un'operazione oltre 8 MiB di JSON", () => {
     const big = { op: "set", id: "o1a2b3c4d", attrs: { "fub:note": "é".repeat(MAX_OP_BYTES / 2) } };
     expect(parseWireOp(big)).toMatchObject({ reason: "limit" });

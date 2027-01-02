@@ -128,4 +128,42 @@ describe("kit/pen-case", () => {
     expect(stage.querySelector<SVGSVGElement>('[data-pdk="pen"] .pdk-tr')?.style.getPropertyValue("--c")).toBe("#d2332b");
     life.close();
   });
+
+  it("ripiegata, un secondo clic sulla nota mostrata apre la famiglia e non cambia strumento", () => {
+    const stage = document.createElement("div");
+    Object.defineProperty(stage, "clientWidth", { value: 200 });
+    document.body.append(stage);
+    const life = openLifetime();
+    const onTool = vi.fn();
+    const pc = mountPenCase({
+      stage,
+      text: penCaseText(),
+      read: () => ({
+        tool: "note",
+        nav: "hand",
+        shape: "rect",
+        side: "basso",
+        penKind: "ballpoint",
+        color: null,
+        width: null,
+        group: "note",
+        canUndo: false,
+        canRedo: false,
+        writable: true,
+      }),
+      onTool,
+      onSide: () => {},
+      onPenKind: () => {},
+      onColor: () => {},
+      onWidth: () => {},
+      onUndo: () => {},
+      onRedo: () => {},
+      life,
+    });
+    pc.show(true);
+    stage.querySelector<HTMLButtonElement>('[data-pdk="shape"]')!.click();
+    expect(onTool).not.toHaveBeenCalled();
+    expect(stage.querySelector('.pdk-pop[data-kind="family-shape"]')).not.toBeNull();
+    life.close();
+  });
 });

@@ -10,12 +10,9 @@
 // perché i gruppi di Fub non si annidano. Una voce che c'è già non si
 // raddoppia, e un gruppo con lo stesso nome si riusa.
 import {
-  addBookmark,
-  addGroup,
-  listBookmarks,
-  listGroups,
-  loadBookmarks,
-  setBookmarkGroup,
+  editBookmarks,
+  putBookmark,
+  putGroup,
   type BookmarkTarget,
 } from "./bookmarks";
 import { asRecord } from "./guard";
@@ -38,7 +35,7 @@ export interface BookmarkImport {
   added: number;
   same: number;
   lost: string[];
-  /// Vero se lo store non accetta scritture (versione futura o rovinato).
+  /// Vero se lo store non accetta scritture (versione futura, rovinato, non letto, o la scrittura non è riuscita).
   refused: boolean;
 }
 
@@ -120,32 +117,28 @@ function sameTarget(a: BookmarkTarget, b: BookmarkTarget): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-/// Traduce e scrive nello store del vault aperto.
+/// Traduce e scrive nello store del vault aperto, con una scrittura sola: o
+/// entrano tutte, o l'elenco resta com'era.
 export async function importObsidianBookmarks(items: unknown): Promise<BookmarkImport> {
   const { entries, lost } = translateObsidianBookmarks(items);
-  const load = await loadBookmarks();
-  if (load.kind === "future" || load.kind === "corrupt") {
-    return { added: 0, same: 0, lost, refused: entries.length > 0 };
-  }
-  const existing = listBookmarks();
-  let added = 0;
+  if (entries.length === 0) return { added: 0, same: 0, lost, refused: false };
   let same = 0;
-  let refused = false;
-  for (const entry of entries) {
-    if (existing.some((b) => sameTarget(b.target, entry.target))) {
-      same++;
-      continue;
+  const added = await editBookmarks((store) => {
+    let made = 0;
+    for (const entry of entries) {
+      if (store.bookmarks.some((b) => sameTarget(b.target, entry.target))) {
+        same++;
+        continue;
+      }
+      const bookmark = putBookmark(store, entry.title, entry.target);
+      if (!bookmark) continue;
+      made++;
+      if (entry.group === null) continue;
+      const group = store.groups.find((g) => g.title === entry.group) ?? putGroup(store, entry.group);
+      group?.bookmarkIds.push(bookmark.id);
     }
-    const made = addBookmark(entry.title, entry.target);
-    if (!made) {
-      refused = true;
-      continue;
-    }
-    existing.push(made);
-    added++;
-    if (entry.group === null) continue;
-    const group = listGroups().find((g) => g.title === entry.group) ?? addGroup(entry.group);
-    if (group) setBookmarkGroup(made.id, group.id);
-  }
-  return { added, same, lost, refused };
+    return made || null;
+  });
+  // Niente da scrivere perché c'erano già tutte non è un rifiuto.
+  return { added: added ?? 0, same: added === null && same < entries.length ? 0 : same, lost, refused: added === null && same < entries.length };
 }

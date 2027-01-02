@@ -4,9 +4,9 @@ use std::collections::HashMap;
 
 use craft_wordmodel::para::cap_alt;
 use craft_wordmodel::props::{
-    Align, Border, BorderStyle, Borders, CellProps, CharProps, CombineBrackets, EastAsianLayout, HeightRule, Highlight, Kashida, LineSpacing, NumRef,
-    ParaProps, ParagraphTextDirection, Rgb, RowProps, TabAlign, TabLeader, TabStop, TableFloat, TableLook, TableProps, TextAlignment, TextColor,
-    TextDirection, ThemeFont, Underline, VAlign, VMerge, VertAlign,
+    Align, Border, BorderStyle, Borders, BordersTheme, CellProps, CharProps, Cnf, CombineBrackets, EastAsianLayout, FontHint, HeightRule, Highlight,
+    Kashida, LineSpacing, NumRef, ParaProps, ParagraphTextDirection, Rgb, RowProps, TabAlign, TabLeader, TabStop, TableFloat, TableLook, TableProps,
+    TextAlignment, TextColor, TextDirection, ThemeColor, ThemeColorChange, ThemeColorName, ThemeFont, Underline, VAlign, VMerge, VertAlign,
 };
 use craft_wordmodel::section::{
     Columns, DocGrid, DocGridType, LineNumberRestart, LineNumbering, MAX_CHAR_SPACE, MAX_GRID_PITCH, NotePos, NoteProps, NoteRestart, NumFormat,
@@ -14,7 +14,6 @@ use craft_wordmodel::section::{
 };
 
 use super::MAX_FONT_NAME;
-use super::drawing_color::adjust_lum;
 use crate::units::{int, line_multiple, measure, on_off, tw, tw_i16, tw_u16, u32_of};
 
 /// A text frame (`w:framePr` without a drop cap, ECMA-376 §17.3.1.11), sizes and offsets in
@@ -197,38 +196,50 @@ impl PropCtx {
     }
 
     /// The theme colour `e` names in `attr` (`w:themeColor`, `w:themeFill`), through the colour
-    /// scheme mapping, with its `tint` or else its `shade` (hex bytes) applied to the HSL
-    /// luminance as Word does: given both, Word applies the tint alone (MS-OI29500 17.3.2.6 b,
-    /// 17.4.32 a). When given it supersedes the fixed colour; `None` leaves the fixed one.
-    fn theme_color(&self, e: &El, attr: &str, tint: &str, shade: &str) -> Option<Rgb> {
+    /// scheme mapping, with its `tint` and `shade` (hex bytes) and the colour it gives. When given
+    /// it supersedes the fixed colour (`fixed`); `None` leaves the fixed one.
+    fn theme_link(&self, e: &El, attr: &str, tint: &str, shade: &str, fixed: &str) -> Option<(Rgb, Option<ThemeColor>)> {
+        let name = ThemeColorName::parse(e.attr(attr)?)?;
         let logical = |i: usize| self.color_map.and_then(|m| m.get(i).copied()).unwrap_or(i);
-        let slot = match e.attr(attr)? {
-            "dark1" => 0,
-            "light1" => 1,
-            "dark2" => 2,
-            "light2" => 3,
-            "text1" => logical(0),
-            "background1" => logical(1),
-            "text2" => logical(2),
-            "background2" => logical(3),
-            "accent1" => logical(4),
-            "accent2" => logical(5),
-            "accent3" => logical(6),
-            "accent4" => logical(7),
-            "accent5" => logical(8),
-            "accent6" => logical(9),
-            "hyperlink" => logical(10),
-            "followedHyperlink" => logical(11),
-            _ => return None,
+        let slot = match name {
+            ThemeColorName::Dark1 => 0,
+            ThemeColorName::Light1 => 1,
+            ThemeColorName::Dark2 => 2,
+            ThemeColorName::Light2 => 3,
+            ThemeColorName::Text1 => logical(0),
+            ThemeColorName::Background1 => logical(1),
+            ThemeColorName::Text2 => logical(2),
+            ThemeColorName::Background2 => logical(3),
+            ThemeColorName::Accent1 => logical(4),
+            ThemeColorName::Accent2 => logical(5),
+            ThemeColorName::Accent3 => logical(6),
+            ThemeColorName::Accent4 => logical(7),
+            ThemeColorName::Accent5 => logical(8),
+            ThemeColorName::Accent6 => logical(9),
+            ThemeColorName::Hyperlink => logical(10),
+            ThemeColorName::FollowedHyperlink => logical(11),
         };
-        let mut c = *self.theme_colors.get(slot)?;
-        let byte = |a: &str| e.attr(a).and_then(|v| u8::from_str_radix(v.trim(), 16).ok()).map(|v| f64::from(v) / 255.0);
-        if let Some(t) = byte(tint) {
-            c = adjust_lum(c, |l| l * t + (1.0 - t));
-        } else if let Some(s) = byte(shade) {
-            c = adjust_lum(c, |l| l * s);
-        }
-        Some(c)
+        let byte = |a: &str| e.attr(a).and_then(|v| u8::from_str_radix(v.trim(), 16).ok());
+        // Given both, Word applies the tint alone (MS-OI29500 17.3.2.6 b, 17.4.32 a).
+        let change = byte(tint).map(ThemeColorChange::Tint).or_else(|| byte(shade).map(ThemeColorChange::Shade));
+        let link = ThemeColor { name, slot: u8::try_from(slot).ok()?, change, fixed: e.attr(fixed).and_then(Rgb::parse) };
+        // Word writes one of the two: a file with both keeps the colour alone.
+        let both = e.attr(tint).is_some() && e.attr(shade).is_some();
+        Some((link.resolve(&self.theme_colors)?, (!both).then_some(link)))
+    }
+
+    /// The colour alone of [`Self::theme_link`].
+    fn theme_color(&self, e: &El, attr: &str, tint: &str, shade: &str) -> Option<Rgb> {
+        self.theme_link(e, attr, tint, shade, "w:color").map(|(c, _)| c)
+    }
+
+    /// `w:shd`'s fill and the theme colour it comes from, kept for a plain fill alone: a pattern
+    /// has a second colour, which the model doesn't hold.
+    pub fn shd(&self, e: &El) -> (Option<Rgb>, Option<ThemeColor>) {
+        let plain =
+            e.attr("w:val") == Some("clear") && e.attr("w:themeColor").is_none() && e.attr("w:color").is_none_or(|c| c.eq_ignore_ascii_case("auto"));
+        let link = if plain { self.theme_link(e, "w:themeFill", "w:themeFillTint", "w:themeFillShade", "w:fill") } else { None };
+        (self.shd_fill(e), link.and_then(|(_, t)| t))
     }
 
     /// `w:shd`: its fill colour (a theme fill first), or a solid pattern's colour.
@@ -281,6 +292,7 @@ impl PropCtx {
                     // named fonts) when it lays the text out, and dropping them changes its line
                     // breaks in a document with an East Asian language.
                     c.font_ea_theme = k.attr("w:eastAsiaTheme").and_then(ThemeFont::parse);
+                    c.font_hint = k.attr("w:hint").and_then(FontHint::parse);
                     c.font_cs_theme = k.attr("w:cstheme").and_then(ThemeFont::parse);
                     // The Latin slots too, when `font` came from them: saving writes them back while
                     // they still name `font`, so the text keeps following the theme in Word.
@@ -310,8 +322,10 @@ impl PropCtx {
                 "w:snapToGrid" => c.snap_to_grid = Some(on_off(k)),
                 "w:rtl" => c.rtl = Some(on_off(k)),
                 "w:color" => {
-                    c.color = match (self.theme_color(k, "w:themeColor", "w:themeTint", "w:themeShade"), k.attr("w:val")) {
-                        (Some(t), _) => Some(TextColor::Rgb(t)),
+                    let link = self.theme_link(k, "w:themeColor", "w:themeTint", "w:themeShade", "w:val");
+                    c.color_theme = link.and_then(|(_, t)| t);
+                    c.color = match (link, k.attr("w:val")) {
+                        (Some((t, _)), _) => Some(TextColor::Rgb(t)),
                         (None, Some(v)) if v.eq_ignore_ascii_case("auto") => Some(TextColor::Auto),
                         (None, Some(v)) => Rgb::parse(v).map(TextColor::Rgb),
                         (None, None) => None,
@@ -327,11 +341,15 @@ impl PropCtx {
                 "w:u" => {
                     // w:val has no default in the schema: without it Word draws no underline
                     c.underline = k.attr("w:val").map(Underline::from_ooxml);
-                    c.underline_color =
-                        self.theme_color(k, "w:themeColor", "w:themeTint", "w:themeShade").or_else(|| k.attr("w:color").and_then(Rgb::parse));
+                    let link = self.theme_link(k, "w:themeColor", "w:themeTint", "w:themeShade", "w:color");
+                    c.underline_color_theme = link.and_then(|(_, t)| t);
+                    c.underline_color = link.map(|(c, _)| c).or_else(|| k.attr("w:color").and_then(Rgb::parse));
                 }
-                "w:bdr" => c.border = Some(self.border(k)),
-                "w:shd" => c.shading = self.shd_fill(k),
+                "w:bdr" => {
+                    let (b, link) = self.border(k);
+                    (c.border, c.border_theme) = (Some(b), link);
+                }
+                "w:shd" => (c.shading, c.shading_theme) = self.shd(k),
                 "w:vertAlign" => {
                     c.vert_align = k.attr("w:val").map(|v| match v {
                         "superscript" => VertAlign::Superscript,
@@ -396,7 +414,7 @@ impl PropCtx {
                         p.drop_cap_distance =
                             tw(k, "w:hSpace").filter(|d| d.is_finite() && *d > 0.0).map(|d| d.min(craft_wordmodel::resolve::MAX_DROP_CAP_DISTANCE));
                     } else {
-                        p.frame = Some(text_frame(k));
+                        p.frame = Some(Box::new(text_frame(k)));
                     }
                 }
                 "w:numPr" => {
@@ -419,8 +437,11 @@ impl PropCtx {
                         }
                     }
                 }
-                "w:pBdr" => p.borders = Some(self.borders(k)),
-                "w:shd" => p.shading = self.shd_fill(k),
+                "w:pBdr" => {
+                    let (b, links) = self.borders(k);
+                    (p.borders, p.borders_theme) = (Some(b), links);
+                }
+                "w:shd" => (p.shading, p.shading_theme) = self.shd(k),
                 "w:tabs" => {
                     let tabs: Vec<TabStop> = k.children("w:tab").take(64).filter_map(tab_stop).collect();
                     p.tabs = Some(tabs);
@@ -485,6 +506,7 @@ impl PropCtx {
                         }
                     }
                 }
+                "w:cnfStyle" => p.cnf = cnf(k),
                 "w:outlineLvl" => p.outline_level = k.attr("w:val").and_then(u32_of).map(|v| v.min(9) as u8),
                 "w:rPr" => mark = self.rpr(k),
                 _ => {}
@@ -545,21 +567,22 @@ impl PropCtx {
     /// One border (`CT_Border`); its theme colour supersedes `w:color`, as for text. One without
     /// `w:sz` is width 0, as `w:sz="0"`: Word draws both at its thinnest line and gives them no
     /// room, for paragraph, character and page borders (storytold/wordcraft#5065).
-    pub fn border(&self, e: &El) -> Border {
+    pub fn border(&self, e: &El) -> (Border, Option<ThemeColor>) {
         self.border_or(e, 0.0)
     }
 
     /// One border, `missing` points wide when it gives no `w:sz`.
-    fn border_or(&self, e: &El, missing: f32) -> Border {
+    fn border_or(&self, e: &El, missing: f32) -> (Border, Option<ThemeColor>) {
         let style = BorderStyle::from_ooxml(e.attr("w:val").unwrap_or("single"));
         let width = e.attr("w:sz").and_then(|v| measure(v, 8.0)).unwrap_or(missing).clamp(0.0, 12.0);
-        let color = self.theme_color(e, "w:themeColor", "w:themeTint", "w:themeShade").or_else(|| e.attr("w:color").and_then(Rgb::parse));
+        let link = self.theme_link(e, "w:themeColor", "w:themeTint", "w:themeShade", "w:color");
+        let color = link.map(|(c, _)| c).or_else(|| e.attr("w:color").and_then(Rgb::parse));
         let space = e.attr("w:space").and_then(|v| measure(v, 1.0)).unwrap_or(0.0).clamp(0.0, 31.0);
-        Border { style, width, color, space }
+        (Border { style, width, color, space }, link.and_then(|(_, t)| t))
     }
 
     /// `w:pBdr`, `w:pgBorders`.
-    pub fn borders(&self, e: &El) -> Borders {
+    pub fn borders(&self, e: &El) -> (Borders, Option<Box<BordersTheme>>) {
         self.borders_or(e, 0.0)
     }
 
@@ -567,24 +590,26 @@ impl PropCtx {
     /// too, as `w:sz="0"`: Word gives neither any room, where `w:sz="1"` takes an eighth of a
     /// point (storytold/wordcraft#5764). Read as half a point, every row below a pandoc table's
     /// header rule moved down half a point.
-    pub fn table_borders(&self, e: &El) -> Borders {
+    pub fn table_borders(&self, e: &El) -> (Borders, Option<Box<BordersTheme>>) {
         self.borders_or(e, 0.0)
     }
 
-    fn borders_or(&self, e: &El, missing: f32) -> Borders {
-        let mut b = Borders::default();
+    fn borders_or(&self, e: &El, missing: f32) -> (Borders, Option<Box<BordersTheme>>) {
+        let (mut b, mut t) = (Borders::default(), BordersTheme::default());
         for k in e.els() {
-            match k.local() {
-                "top" => b.top = Some(self.border_or(k, missing)),
-                "left" | "start" => b.left = Some(self.border_or(k, missing)),
-                "bottom" => b.bottom = Some(self.border_or(k, missing)),
-                "right" | "end" => b.right = Some(self.border_or(k, missing)),
-                "between" | "insideH" => b.between = Some(self.border_or(k, missing)),
-                "insideV" => b.inside_v = Some(self.border_or(k, missing)),
-                _ => {}
-            }
+            let (side, link) = match k.local() {
+                "top" => (&mut b.top, &mut t.top),
+                "left" | "start" => (&mut b.left, &mut t.left),
+                "bottom" => (&mut b.bottom, &mut t.bottom),
+                "right" | "end" => (&mut b.right, &mut t.right),
+                "between" | "insideH" => (&mut b.between, &mut t.between),
+                "insideV" => (&mut b.inside_v, &mut t.inside_v),
+                _ => continue,
+            };
+            let (line, theme) = self.border_or(k, missing);
+            (*side, *link) = (Some(line), theme);
         }
-        b
+        (b, t.boxed())
     }
 }
 
@@ -630,8 +655,12 @@ impl PropCtx {
                 }
                 "w:jc" => t.align = k.attr("w:val").map(align),
                 "w:tblInd" => t.indent = tw(k, "w:w"),
-                "w:tblBorders" => t.borders = Some(self.table_borders(k)),
-                "w:shd" => t.shading = self.shd_fill(k),
+                "w:tblBorders" => {
+                    let (b, links) = self.table_borders(k);
+                    (t.borders, t.borders_theme) = (Some(b), links);
+                }
+                "w:tblCellSpacing" => t.cell_spacing = gap_width(k),
+                "w:shd" => (t.shading, t.shading_theme) = self.shd(k),
                 "w:tblLayout" => t.fixed = k.attr("w:type") == Some("fixed"),
                 "w:bidiVisual" => t.bidi_visual = on_off(k),
                 "w:tblCellMar" => t.cell_margins = Some(margins(k)),
@@ -685,6 +714,37 @@ pub fn look(e: &El) -> TableLook {
     l
 }
 
+/// `w:cnfStyle`, when it says one thing: `w:val`'s twelve digits, the twelve attributes, or both
+/// alike. Anything else is left out.
+fn cnf(k: &El) -> Option<Cnf> {
+    let val = match k.attr("w:val") {
+        Some(v) if v.len() == Cnf::ATTRS.len() && v.bytes().all(|b| matches!(b, b'0' | b'1')) => {
+            Some(v.bytes().enumerate().fold(0u16, |bits, (i, b)| bits | u16::from(b == b'1') << i))
+        }
+        Some(_) => return None,
+        None => None,
+    };
+    let given = Cnf::ATTRS.map(|a| k.attr(a));
+    let attrs = if given.iter().all(Option::is_none) {
+        None
+    } else {
+        let mut bits = 0u16;
+        for (i, a) in given.into_iter().enumerate() {
+            match a? {
+                "1" | "true" | "on" => bits |= 1 << i,
+                "0" | "false" | "off" => {}
+                _ => return None,
+            }
+        }
+        Some(bits)
+    };
+    let parts = val.or(attrs)?;
+    if attrs.is_some_and(|a| a != parts) {
+        return None;
+    }
+    Cnf::new(parts, val.is_some(), attrs.is_some())
+}
+
 pub fn trpr(e: &El) -> RowProps {
     let mut r = RowProps::default();
     for k in e.els() {
@@ -698,18 +758,21 @@ pub fn trpr(e: &El) -> RowProps {
                 };
             }
             "w:tblHeader" => r.header = on_off(k),
+            "w:cnfStyle" => r.cnf = cnf(k),
             "w:cantSplit" => r.cant_split = on_off(k),
             "w:gridBefore" => r.grid_before = k.attr("w:val").and_then(u32_of).unwrap_or(0).min(63),
             "w:gridAfter" => r.grid_after = k.attr("w:val").and_then(u32_of).unwrap_or(0).min(63),
             "w:wBefore" => r.w_before = gap_width(k),
             "w:wAfter" => r.w_after = gap_width(k),
+            "w:jc" => r.align = k.attr("w:val").map(align),
+            "w:tblCellSpacing" => r.cell_spacing = gap_width(k),
             _ => {}
         }
     }
     r
 }
 
-/// `w:wBefore`/`w:wAfter` in points: only a width in twips (`dxa`) is kept.
+/// `w:wBefore`/`w:wAfter`/`w:tblCellSpacing` in points: only a width in twips (`dxa`) is kept.
 fn gap_width(k: &El) -> Option<f32> {
     match k.attr("w:type") {
         None | Some("dxa") => tw(k, "w:w").filter(|v| *v >= 0.0).map(|v| v.min(crate::units::MAX_LEN_PT)),
@@ -733,11 +796,15 @@ pub fn tcpr(pc: &PropCtx, e: &El) -> (CellProps, bool) {
                 }
                 _ => {}
             },
+            "w:cnfStyle" => c.cnf = cnf(k),
             "w:gridSpan" => c.span = k.attr("w:val").and_then(u32_of).unwrap_or(1).clamp(1, 63),
             "w:hMerge" => hcont = k.attr("w:val") != Some("restart"),
             "w:vMerge" => c.vmerge = if k.attr("w:val") == Some("restart") { VMerge::Restart } else { VMerge::Continue },
-            "w:tcBorders" => c.borders = Some(pc.table_borders(k)),
-            "w:shd" => c.shading = pc.shd_fill(k),
+            "w:tcBorders" => {
+                let (b, links) = pc.table_borders(k);
+                (c.borders, c.borders_theme) = (Some(b), links);
+            }
+            "w:shd" => (c.shading, c.shading_theme) = pc.shd(k),
             "w:noWrap" => c.no_wrap = on_off(k),
             "w:hideMark" => c.hide_mark = on_off(k),
             "w:tcMar" => {
@@ -897,7 +964,7 @@ pub fn sectpr(pc: &PropCtx, e: &El) -> (SectionProps, Vec<HfRef>) {
                     _ => PageVAlign::Top,
                 }
             }
-            "w:pgBorders" => s.page_borders = Some(pc.borders(k)),
+            "w:pgBorders" => s.page_borders = Some(pc.borders(k).0),
             "w:docGrid" => {
                 let mut g = DocGrid::default();
                 if let Some(t) = k.attr("w:type").and_then(DocGridType::from_ooxml) {

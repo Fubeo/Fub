@@ -170,10 +170,16 @@ export function cellAtOffset(parsed: ParsedTable, offset: number): GridPosition 
 
 // ── Scrittura ────────────────────────────────────────────────────────────────
 
+/// Le `|` di un testo protette con `\|`: una preceduta da un numero dispari di
+/// `\` lo è già, e un'altra `\` la scoprirebbe.
+export function escapePipes(text: string): string {
+  return text.replace(/(\\*)\|/g, (run, slashes: string) => (slashes.length % 2 === 0 ? `${slashes}\\|` : run));
+}
+
 /// Il testo di una cella com'è nella sorgente: pipe protette, l'a capo come
 /// `<br>` (GFM non ha righe dentro una cella).
 export function escapeCell(text: string): string {
-  return text.replace(/\r?\n/g, "<br>").replace(/\|/g, "\\|");
+  return escapePipes(text.replace(/\r?\n/g, "<br>"));
 }
 
 /// Quante colonne occupa un testo in un carattere a larghezza fissa: i
@@ -268,6 +274,17 @@ function sameShape(parsed: TableData, next: TableData): boolean {
   return parsed.aligns.every((align, index) => align === next.aligns[index]);
 }
 
+/// Un testo che, primo sulla riga senza una pipe davanti, aprirebbe un altro
+/// blocco (una voce, un titolo, una citazione, un recinto, un blocco HTML) o
+/// non si vedrebbe.
+const NEEDS_BORDER = /^(?:$|>|#{1,6}(?:\s|$)|[-+*](?:\s|$)|\d{1,9}[.)](?:\s|$)|`{3}|~{3}|<[A-Za-z/!?])/;
+/// Quattro spazi o una tabulazione in testa alla riga: in Markdown apre un
+/// blocco di codice rientrato.
+const INDENTED_CODE = /^(?: {4}| {0,3}\t)/;
+/// Su una riga di una cella sola senza nessuna pipe, un separatore o la
+/// sottolineatura di un titolo setext rompe la tabella.
+const LONE_RULE = /^(?:=+|-+|([-_*])(?:[ \t]*\1){2,})$/;
+
 /// Le modifiche che portano la sorgente da `parsed` a `next`, relative
 /// all'inizio della tabella, in ordine e senza sovrapposizioni.
 export function tableChanges(parsed: ParsedTable, next: TableData): TableChange[] {
@@ -285,6 +302,27 @@ export function tableChanges(parsed: ParsedTable, next: TableData): TableChange[
     // le manca: si riscrive la riga, e soltanto lei.
     if (changed.some((dirty, c) => dirty && c >= line.cells.length)) {
       changes.push({ from: line.from, to: line.to, insert: rowLine(row, line.prefix) });
+      // Un'intestazione e un delimitatore di lunghezze diverse non sono più
+      // una tabella.
+      if (r === 0) {
+        const { from, to, prefix: indent } = parsed.lines[1]!;
+        changes.push({ from, to, insert: `${indent}| ${next.aligns.map((align) => delimiterCell(align)).join(" | ")} |` });
+      }
+      return;
+    }
+    // Senza la pipe di bordo una cella vuota all'estremo della riga non c'è: la
+    // riga prende le sue pipe.
+    const last = line.cells.length - 1;
+    const bareStart = line.cells[0]!.from === line.from + line.prefix.length;
+    const bareEnd = line.cells[last]!.to === line.to;
+    const first = row[0]!;
+    const firstNeedsBorder = bareStart && changed[0] && (
+      NEEDS_BORDER.test(first.trim())
+      || INDENTED_CODE.test(line.prefix + first)
+      || (bareEnd && line.cells.length === 1 && LONE_RULE.test(first.trim()))
+    );
+    if (firstNeedsBorder || (bareEnd && changed[last] && row[last]!.trim() === "")) {
+      changes.push({ from: line.from, to: line.to, insert: rowLine(row.slice(0, last + 1), line.prefix) });
       return;
     }
     changed.forEach((dirty, c) => {
@@ -292,8 +330,8 @@ export function tableChanges(parsed: ParsedTable, next: TableData): TableChange[
       const span = line.cells[c]!;
       const segment = parsed.source.slice(span.from, span.to);
       const content = escapeCell(row[c]!);
-      const lead = segment.trim() === "" ? " " : /^\s*/.exec(segment)![0] || " ";
-      const trail = segment.trim() === "" ? " " : /\s*$/.exec(segment)![0] || " ";
+      const lead = segment.trim() === "" ? " " : /^\s*/.exec(segment)![0] || (c === 0 && bareStart ? "" : " ");
+      const trail = segment.trim() === "" ? " " : /\s*$/.exec(segment)![0] || (c === last && bareEnd ? "" : " ");
       changes.push({ from: span.from, to: span.to, insert: content === "" ? " " : `${lead}${content}${trail}` });
     });
   });
@@ -407,14 +445,22 @@ export function moveColumns(data: TableData, from: number, to: number, delta: nu
   return { rows: mutable(data).map(shift), aligns: shift([...data.aligns]) };
 }
 
+/// L'ordine delle celle di una colonna per il testo che mostrano: «**9**» vale
+/// 9. Un testo tutto barrato resta com'è scritto, e non va in fondo fra le
+/// celle vuote.
+export function cellOrder(cells: readonly string[], direction: 1 | -1, language: string): number[] {
+  return sortOrder(cells.map((text) => shownCellText(text) || text.trim()), direction, language);
+}
+
 /// Ordina il corpo secondo una colonna, con l'ordine della Tabella
 /// (`tabella/sort.ts`): i numeri si confrontano come valori
 /// (`-10 < -2 < 1,11 < 1.2`), e vengono prima del testo, che si confronta in
 /// ordine naturale; le celle vuote restano in fondo in tutte e due le
-/// direzioni. A parità, l'ordine di prima (D08).
-export function sortRows(data: TableData, col: number, direction: 1 | -1): TableData {
+/// direzioni. A parità, l'ordine di prima (D08). `language` è quella della
+/// nota, o di Fub: all'italiana «1.234» viene dopo «5».
+export function sortRows(data: TableData, col: number, direction: 1 | -1, language: string): TableData {
   const [header, ...body] = mutable(data);
-  const ordered = sortOrder(body.map((row) => row[col] ?? ""), direction).map((index) => body[index]!);
+  const ordered = cellOrder(body.map((row) => row[col] ?? ""), direction, language).map((index) => body[index]!);
   return { rows: header ? [header, ...ordered] : ordered, aligns: data.aligns };
 }
 
@@ -442,6 +488,16 @@ export function mapRange(data: TableData, range: GridRange, map: (text: string) 
     }
   }
   return touched ? { rows, aligns: data.aligns } : data;
+}
+
+/// Come `mapRange` su più rettangoli: una cella che sta in due passa da `map`
+/// una volta sola, sul testo di partenza.
+function mapRanges(data: TableData, ranges: readonly GridRange[], map: (text: string) => string): TableData {
+  const mapped = ranges.map((range) => mapRange(data, range, map));
+  if (mapped.every((next) => next === data)) return data;
+  const rows = data.rows.map((line, row) => line.map((text, col) =>
+    mapped.map((next) => next.rows[row]![col]!).find((next) => next !== text) ?? text));
+  return { rows, aligns: data.aligns };
 }
 
 export function clearRange(data: TableData, range: GridRange): TableData {
@@ -480,7 +536,7 @@ export function rangeTsv(data: TableData, range: GridRange): string {
 
 /// Il testo incollato come matrice, letto come il TSV dei fogli di calcolo: una
 /// cella multilinea di un foglio resta una cella, e i suoi a capo diventano
-/// spazi quando la tabella si scrive ([`escapeCell`]). Gli spazi ai bordi di
+/// `<br>` quando la tabella si scrive ([`escapeCell`]). Gli spazi ai bordi di
 /// una cella non contano nella sorgente, e si tolgono.
 export function parseTsv(text: string): string[][] {
   return parseSheetTsv(text).map((row) => row.map((cell) => cell.trim()));
@@ -499,7 +555,7 @@ function run(text: string, char: string, fromEnd: boolean): number {
 
 /// Il testo con gli escape e il codice inline spenti: i marcatori che restano
 /// sono quelli che formattano.
-function bareMarkers(text: string): string {
+export function bareMarkers(text: string): string {
   let out = "";
   for (let i = 0; i < text.length; ) {
     if (text[i] === "\\" && i + 1 < text.length) {
@@ -577,7 +633,11 @@ function unwrapCode(text: string): string {
 export function isWrapped(text: string, open: string, close: string): boolean {
   if (open === "`" && close === "`") return isCode(text);
   if (text.length < open.length + close.length || !text.startsWith(open) || !text.endsWith(close)) return false;
-  const inner = bareMarkers(text.slice(open.length, text.length - close.length));
+  const inside = text.slice(open.length, text.length - close.length);
+  // Fra i due segni non c'è testo (`====`, `== ==`, `***`): sono caratteri
+  // scritti, non una formattazione, e toglierli svuoterebbe la cella.
+  if ([...inside].every((char) => char === open[0] || char.trim() === "")) return false;
+  const inner = bareMarkers(inside);
   if (open === close && /^(.)\1?$/u.test(open) && (open[0] === "*" || open[0] === "_")) {
     const runs = runsOf(inner, open[0]);
     if (open.length === 1) {
@@ -588,33 +648,63 @@ export function isWrapped(text: string, open: string, close: string): boolean {
   return !inner.includes(close);
 }
 
-/// Le celle non vuote del rettangolo sono tutte avvolte?
-export function rangeWrapped(data: TableData, range: GridRange, open: string, close: string): boolean {
+/// Le celle non vuote dei rettangoli sono tutte avvolte?
+export function rangesWrapped(data: TableData, ranges: readonly GridRange[], open: string, close: string): boolean {
   let any = false;
-  for (let row = range.top; row <= range.bottom; row++) {
-    for (let col = range.left; col <= range.right; col++) {
-      const text = data.rows[row]?.[col] ?? "";
-      if (text === "") continue;
-      any = true;
-      if (!isWrapped(text, open, close)) return false;
+  for (const range of ranges) {
+    for (let row = range.top; row <= range.bottom; row++) {
+      for (let col = range.left; col <= range.right; col++) {
+        const text = data.rows[row]?.[col] ?? "";
+        if (text === "") continue;
+        any = true;
+        if (!isWrapped(text, open, close)) return false;
+      }
     }
   }
   return any;
 }
 
-function unwrap(text: string, open: string, close: string): string {
+/// Il testo di una cella avvolta ([`isWrapped`]) senza i suoi marcatori.
+export function unwrap(text: string, open: string, close: string): string {
   return open === "`" && close === "`" ? unwrapCode(text) : text.slice(open.length, text.length - close.length);
 }
 
-/// Mette o toglie un marcatore alle celle non vuote del rettangolo: se sono
+/// Le enfasi che una cella può avere attorno a tutto il suo testo: la cella
+/// mostra ciò che sta dentro. Il barrato (`~~`) non c'è: è un'altra regola.
+const SHOWN_WRAPS = ["**", "__", "==", "*", "_", "`"] as const;
+
+/// Il testo che una cella mostra, per chi legge i valori (la somma della
+/// banda): senza gli spazi attorno e senza le enfasi che lo avvolgono tutto,
+/// così «**1.200**» vale «1.200». Un testo tutto barrato («~~100~~») è un
+/// valore cancellato, che i conti non devono vedere: vale una cella vuota.
+/// «Avvolge tutto» è la regola di [`isWrapped`]: `**A** e **B**` sono due
+/// tratti, e restano com'è scritto.
+export function shownCellText(text: string): string {
+  let shown = text.trim();
+  for (let changed = true; changed;) {
+    changed = false;
+    if (isWrapped(shown, "~~", "~~")) return "";
+    for (const mark of SHOWN_WRAPS) {
+      if (isWrapped(shown, mark, mark)) {
+        shown = unwrap(shown, mark, mark).trim();
+        changed = true;
+      }
+    }
+  }
+  return shown;
+}
+
+/// Mette o toglie un marcatore alle celle non vuote dei rettangoli: se sono
 /// già tutte avvolte si tolgono, altrimenti si avvolgono quelle che non lo sono.
-export function toggleWrap(data: TableData, range: GridRange, open: string, close = open): TableData {
-  const unwrapping = rangeWrapped(data, range, open, close);
-  return mapRange(data, range, (text) => {
+/// Una cella in più rettangoli cambia una volta sola. `inside` prepara il testo
+/// che va fra i marcatori.
+export function toggleWrap(data: TableData, ranges: readonly GridRange[], open: string, close = open, inside = (text: string): string => text): TableData {
+  const unwrapping = rangesWrapped(data, ranges, open, close);
+  return mapRanges(data, ranges, (text) => {
     if (text === "") return text;
     if (unwrapping) return unwrap(text, open, close);
     if (isWrapped(text, open, close)) return text;
-    return open === "`" && close === "`" ? wrapCode(text) : `${open}${text}${close}`;
+    return open === "`" && close === "`" ? wrapCode(text) : `${open}${inside(text)}${close}`;
   });
 }
 
@@ -623,8 +713,8 @@ const WRAPPERS: readonly (readonly [string, string])[] = [
 ];
 
 /// Toglie dalle celle i marcatori che le avvolgono per intero.
-export function clearFormatting(data: TableData, range: GridRange): TableData {
-  return mapRange(data, range, (text) => {
+export function clearFormatting(data: TableData, ranges: readonly GridRange[]): TableData {
+  return mapRanges(data, ranges, (text) => {
     let current = text;
     for (let changed = true; changed;) {
       changed = false;
@@ -641,11 +731,6 @@ export function clearFormatting(data: TableData, range: GridRange): TableData {
 
 // ── Nomi ─────────────────────────────────────────────────────────────────────
 
-/// Il nome di una colonna come in un foglio di calcolo: A … Z, AA, AB …
-export function columnName(index: number): string {
-  let name = "";
-  for (let n = index + 1; n > 0; n = Math.floor((n - 1) / 26)) {
-    name = String.fromCharCode(65 + ((n - 1) % 26)) + name;
-  }
-  return name;
-}
+/// Il nome di una colonna come in un foglio di calcolo (A … Z, AA, AB …): la
+/// regola è della Tabella.
+export { columnName } from "../../../../tabella/frame/pieces";

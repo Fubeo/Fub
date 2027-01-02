@@ -200,8 +200,7 @@ export interface ProfileMenuActions {
   revert(): void;
 }
 
-/// La riga sotto il nome di un profilo: il tema, la pagina e, se ci sono,
-/// frontespizio e indice.
+/// La riga sotto il nome di un profilo: il tema e la pagina.
 export function profileSummary(profile: ExportProfile): string {
   // Il tema e il formato, l'orientamento solo se è orizzontale: il menu è
   // largo al più 380 px, e una nota più lunga taglierebbe il nome del
@@ -211,6 +210,13 @@ export function profileSummary(profile: ExportProfile): string {
   return parts.join(", ");
 }
 
+/// Il nome con cui l'interfaccia mostra un profilo. Quello senza file (id
+/// vuoto) porta nei dati sempre «Di serie», il nome che il comando riconosce:
+/// qui si dice nella lingua della persona. Uno salvato ha il nome suo.
+export function shownProfileName(id: string, name: string): string {
+  return id === "" && name === DEFAULT_PROFILE_NAME ? t("pdf_export.profiles.default_name") : name;
+}
+
 /// Le voci del menu del profilo.
 export function profileMenuItems(state: ProfileMenuState, actions: ProfileMenuActions): MenuItem[] {
   const { shelf, currentId, modified } = state;
@@ -218,7 +224,7 @@ export function profileMenuItems(state: ProfileMenuState, actions: ProfileMenuAc
   const current = stored.find((entry) => entry.id === currentId) ?? null;
   const items: MenuItem[] = [
     {
-      label: DEFAULT_PROFILE_NAME,
+      label: shownProfileName("", DEFAULT_PROFILE_NAME),
       description: t("pdf_export.profiles.default_summary"),
       choice: "radio",
       checked: currentId === "" && !modified,
@@ -259,9 +265,13 @@ export function profileMenuItems(state: ProfileMenuState, actions: ProfileMenuAc
     });
   }
   // Il predefinito è di un profilo salvato, o torna a «Di serie».
-  const vaultOn = (shelf.vaultDefault ?? "") === currentId;
+  // Uno che non si legge lo dice, e non conta come «Di serie»: si rifà o si toglie.
+  const unreadable = shelf.unreadableDefaults ?? [];
+  const broken = { description: t("pdf_export.profiles.broken") };
+  const vaultOn = (shelf.vaultDefault ?? "") === currentId && !(currentId === "" && unreadable.includes("vault"));
   items.push({
     label: t("pdf_export.profiles.default_vault"),
+    ...(unreadable.includes("vault") ? broken : {}),
     choice: "checkbox",
     checked: vaultOn,
     separator: true,
@@ -273,6 +283,7 @@ export function profileMenuItems(state: ProfileMenuState, actions: ProfileMenuAc
     const typeOn = shelf.typeDefault !== null && shelf.typeDefault === currentId;
     items.push({
       label: t("pdf_export.profiles.default_type", { type: shelf.noteType.name }),
+      ...(unreadable.includes("type") ? broken : {}),
       choice: "checkbox",
       checked: typeOn,
       disabled: currentId === "",

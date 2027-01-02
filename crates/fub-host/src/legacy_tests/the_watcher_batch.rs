@@ -1345,3 +1345,54 @@ fn a_prepare_error_does_not_silence_the_next_watcher_batch() {
         "the prepare error left dispatch deferred and silenced the next batch"
     );
 }
+
+/// **Il `.gitignore` cambiato vale subito**: i file che riammette entrano con
+/// lo stesso lotto, e quelli che esclude non entrano più.
+#[test]
+fn a_changed_gitignore_counts_from_its_own_batch() {
+    let bench = bench();
+    let rules = bench.root.join(".gitignore");
+    let mut sync = ExternalSync::new(bench.ws.clone());
+
+    std::fs::write(&rules, "bozza.md\n").expect("rules");
+    std::fs::write(bench.root.join("bozza.md"), "a\n").expect("excluded note");
+    sync.batch(&[
+        ExternalChange::Touched(rules.clone()),
+        ExternalChange::Touched(bench.root.join("bozza.md")),
+    ]);
+    assert_eq!(ids(&bench.ws), ["nota.md"], "an excluded note came in");
+
+    std::fs::remove_file(&rules).expect("no more rules");
+    sync.batch(&[ExternalChange::Touched(rules)]);
+    assert_eq!(
+        ids(&bench.ws),
+        ["bozza.md", "nota.md"],
+        "a readmitted note waits for the next opening"
+    );
+}
+
+/// Un documento che non si legge ha solo la riga d'anagrafe: eliminato da
+/// fuori, esce dall'albero come gli altri.
+#[test]
+fn an_unreadable_document_deleted_outside_leaves_the_tree() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let root = Utf8PathBuf::from_path_buf(dir.path().to_path_buf()).expect("utf8");
+    let broken = root.join("rotta.md");
+    std::fs::write(&broken, [0xff, 0xfe, 0x00]).expect("not a text");
+    let mut formats = FormatRegistry::new();
+    formats
+        .register(Box::new(Slow(Arc::default())))
+        .expect("no conflict");
+    let mut ws = Workspace::new(&root, formats).expect("the vault opens");
+    ws.reindex().expect("initial scan");
+    let events = ws.bus().subscribe();
+    let ws = Custody::new("the test vault", ws);
+    assert_eq!(ids(&ws), ["rotta.md"]);
+
+    std::fs::remove_file(&broken).expect("deleted outside");
+    ExternalSync::new(ws.clone()).batch(&[ExternalChange::Touched(broken)]);
+    assert!(ids(&ws).is_empty(), "a ghost stays in the tree");
+    assert!(events
+        .try_iter()
+        .any(|notice| matches!(&notice.event, Event::EntryRemoved { .. })));
+}

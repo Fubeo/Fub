@@ -102,6 +102,25 @@ const ROOT: &[&str] = &["lib.rs", "inventory.rs"];
 /// - `counted` sceglie il singolare o il plurale di un conto («e un'altra nota»,
 ///   «e altre 3 note»): lo usano le viste che dicono quante righe restano
 ///   fuori; dipende solo da `fub_abi` e non nomina nessuna feature.
+/// - `source_lines` sono le righe intere che un comando prende da una nota e
+///   ciò che si toglie quando la lasciano: «Sposta in…» e «Sincronizza»
+///   (`commands`) e «Porta su una lavagna» (`lavagna`) hanno la stessa regola,
+///   e due copie avevano già lo stesso difetto; lavora su una stringa.
+/// - `new_names` è la nascita di un file da un comando (nome, rifiuti, esito):
+///   i disegni e le annotazioni (`draw`), le lavagne (`lavagna`) e le Basi
+///   (`base`) avevano la stessa regola in più copie; ognuno porta le sue frasi.
+/// - `refusal` mette il perché di un errore dentro un'altra frase, nella lingua
+///   di chi usa Fub: `commands`, `template` e `versioning` ci mettevano la riga
+///   del log; ognuno passa il suo catalogo, e non nomina nessuna feature.
+/// - `frontmatter` dice dove comincia e finisce il frontmatter e quali righe
+///   sono di quale proprietà: lo chiedono `properties`, `tags`, `commands` (i
+///   link rinominati) e `template`, e quattro letture diverse perdevano righe;
+///   lavora su una stringa e non nomina nessuna feature.
+/// - `carried` riscrive i link di un testo che cambia nota e quelli che lo
+///   nominano, anche dalle lavagne; `footnotes` ne elenca le note a piè di
+///   pagina. «Sposta in…» (`commands`), l'estrazione e l'unione (`template`),
+///   il pannello e i titoli rinominati (`outline`) e «Porta su una lavagna»
+///   (`lavagna`) hanno la stessa regola.
 ///
 /// Un modulo condiviso resta sotto la stessa domanda degli altri: se nominasse
 /// una feature, l'accoppiamento passerebbe da lui.
@@ -114,6 +133,14 @@ const SHARED: &[&str] = &[
     "daily_note",
     "calendar_grid",
     "counted",
+    "source_lines",
+    "new_names",
+    "refusal",
+    "frontmatter",
+    "carried",
+    "footnotes",
+    "frontmatter_links",
+    "property_links",
 ];
 
 /// La riga senza i nomi dei moduli condivisi, che sono vocabolario dichiarato.

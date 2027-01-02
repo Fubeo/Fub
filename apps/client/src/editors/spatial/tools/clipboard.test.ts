@@ -1142,6 +1142,35 @@ describe("i simboli negli appunti", () => {
     expect(rawOf(node(opened, presa))).not.toContain('href="#rpunto000"');
   });
 
+  it("due simboli che scrivono parole diverse, ognuno il proprio id, non sono lo stesso", () => {
+    const con = (id: string): Opened =>
+      open(
+        doc(
+          `<defs id="fub-defs"><symbol id="rcartello" overflow="visible"><title>Cartello</title><text id="${id}" x="0" y="0" fill="#000000" font-size="16"><tspan x="0" dy="0">${id}</tspan></text></symbol></defs>` +
+            `${LAYER}<use id="oiiiiiii1" href="#rcartello"/></g>`,
+        ),
+      );
+    const opened = con("otesto001");
+    paste(opened, copy(con("oaltro001"), ["oiiiiiii1"]));
+    expect(symbolsOf(opened).map(([name]) => name)).toEqual(["Cartello", "Cartello 2"]);
+  });
+
+  it("due simboli con note diverse, che un apice nel commento nasconderebbe, non sono lo stesso", () => {
+    const con = (id: string, testo: string): Opened =>
+      open(
+        doc(
+          `<defs id="fub-defs"><symbol id="rcartello" overflow="visible"><title>Cartello</title><!-- l'etichetta --><text id="${id}" x="0" y="0" fill="#000000" font-size="16"><tspan x="0" dy="0">${testo}</tspan></text><!-- l'altra --></symbol></defs>` +
+            `${LAYER}<use id="oiiiiiii1" href="#rcartello"/></g>`,
+        ),
+      );
+    const diverso = con("otesto001", "otesto001");
+    paste(diverso, copy(con("oaltro001", "oaltro001"), ["oiiiiiii1"]));
+    expect(symbolsOf(diverso).map(([name]) => name)).toEqual(["Cartello", "Cartello 2"]);
+    const uguale = con("otesto001", "Uscita");
+    paste(uguale, copy(con("oaltro001", "Uscita"), ["oiiiiiii1"]));
+    expect(symbolsOf(uguale).map(([name]) => name)).toEqual(["Cartello"]);
+  });
+
   it("un simbolo troppo grande per un'operazione entra a pezzi", { timeout: 60_000 }, () => {
     // Circa 5 MiB: più di quanto sta in un `add`.
     const d = Array.from({ length: 30 }, (_, i) => `L ${i * 10} ${(i % 2) * 10}`).join(" ");

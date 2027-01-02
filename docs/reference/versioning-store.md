@@ -69,16 +69,17 @@ caratteri, senza caratteri di controllo), nel `VersionRef` dell'indice e nella
 sua voce in `versions` del `meta.json`. C'è solo sui testi conservati a mano
 con `version.keep` (`doc`, `text`, `note`, tutti obbligatori: lo usa «Usa la
 versione su disco» per non perdere il testo scartato), mai sulle fotografie
-del disco. È un'aggiunta compatibile: lo schema resta 1, il campo assente si
-legge come nessuna nota e non si scrive, quindi una cronologia scritta prima
-si legge e si riscrive byte per byte uguale. L'autorità è il `meta.json`, come
-per dimensione e impronta: la ricostruzione dell'indice riprende la nota da
-lì. Una versione di Fub precedente ignora il campo e lo perde alla prima
-riscrittura del `meta.json`, ma la versione resta. Un testo conservato:
+del disco. È un'aggiunta compatibile, che non ha cambiato lo schema: il campo
+assente si legge come nessuna nota e non si scrive. L'autorità è il
+`meta.json`, come per dimensione e impronta: la ricostruzione dell'indice
+riprende la nota da lì. Una versione di Fub precedente ignora il campo e lo
+perde alla prima riscrittura del `meta.json`, ma la versione resta. Un testo
+conservato:
 
 - non si pota mai e non occupa posto nelle fasce;
-- non deduplica e non è deduplicato: la fotografia successiva si confronta con
-  l'ultima versione senza nota, perché il disco non ha mai avuto quei byte;
+- non prende il posto di una fotografia: nasce anche se i suoi byte sono già in
+  una versione. Se poi la nota sul disco arriva proprio a quei byte, non nasce
+  una copia: la testa si sposta sul testo conservato;
 - non è «l'ultima versione = il disco»: «Versione attuale» nel pannello, la
   preimmagine dichiarata dal ripristino inverso e il confronto delle
   variazioni guardano l'ultima versione senza nota.
@@ -110,11 +111,18 @@ cestino (`doc_id` è l'id della voce, con `deleted_at`), perché il path torna
 libero e chi lo riprende è un'altra nota: il ripristino la riunisce al path
 d'arrivo, come una rinomina. Se la voce non si riconosce (una cancellazione che
 il cestino non ha visto, un cestino che non si elenca) la storia resta sotto il
-path col suo `deleted_at`, come prima.
+path col suo `deleted_at`, come prima. Svuotare il cestino non tocca lo store,
+ma libera i nomi: se la voce nuova riprende un id sotto cui lo store tiene una
+storia col `deleted_at` precedente alla cancellazione di adesso, quella storia è
+di una nota che non c'è più, e si sposta intera, col suo `deleted_at`, sotto il
+nome che il cestino darebbe a un omonimo (`.trash/Nota.<timbro>.md`). Le due non
+si uniscono mai. Il confronto è al secondo, la precisione del cestino.
 
 `version.clear` svuota lo store di tutto il vault in quest'ordine: toglie
 l'indice, toglie il `meta.json` di ogni cartella, riscrive l'indice con ciò che
-resta e solo allora cancella i blob delle cartelle liberate, orfani compresi.
+resta e solo allora cancella i blob che l'indice non nomina: le cartelle
+liberate, gli orfani, e le cartelle col `meta.json` mancante o illeggibile, che
+la ricostruzione salta. Il piano e l'esito contano anche queste.
 Un'interruzione lascia al più una cronologia svuotata a metà, che la
 ricostruzione ritrova senza mescolare storie.
 
@@ -140,9 +148,9 @@ intervenuta durante la lettura. Per gli writer esterni è best-effort: una
 modifica già osservabile al confronto produce un conflitto. Il conflitto e gli
 errori di lettura o confronto non sovrascrivono il documento corrente; una
 preimmagine già fotografata resta conservata anche se il commit fallisce.
-Sui file regolari sostituibili anche un errore di scrittura preserva i byte precedenti;
-per symlink, hardlink o conteggio dei nomi non disponibile, la scrittura
-in-place preserva l'identità ma un errore può lasciare i byte modificati.
+Anche un errore di scrittura preserva i byte precedenti: il file si sostituisce
+intero, e la scrittura su symlink, hardlink o file non regolari è rifiutata prima
+di toccarli.
 Quando riesce, il ripristino è una scrittura normale: fotografa prima il
 contenuto sostituito e, se il contenuto cambia, crea una nuova versione; quando
 esiste una versione precedente, il comando dichiara anche il ripristino inverso.

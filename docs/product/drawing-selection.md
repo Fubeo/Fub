@@ -92,7 +92,7 @@ simili, come in VectorCraft: un clic su un oggetto sceglie tutti quelli col
 riempimento vicino al suo; con `Maiusc` li aggiunge alla selezione, con `Alt`
 li toglie; un clic nel vuoto toglie la selezione. La fila dello strumento, in
 testata, dice che cosa conta: colore del riempimento, colore del contorno,
-spessore del contorno (in punti), opacità (in percentuale) e metodo di fusione,
+spessore del contorno (in pixel), opacità (in percentuale) e metodo di fusione,
 ognuno con la sua casella e, tranne il metodo di fusione, con la sua
 tolleranza (da 0 a 255 per i colori, fino a 1000 per lo spessore, fino a 100
 per l'opacità). Di serie conta solo il riempimento, con tolleranza 32.
@@ -111,20 +111,6 @@ dall'isolamento prima di svuotare la selezione, e riaprendo il disegno non si
 
 «Selezione avanzata», nella barra dopo «Elimina», apre il menu della
 selezione, con tutte le voci che seguono.
-
-Oggetto › «Oggetti testo per punti» e «Oggetti testo in area» scelgono tutti i testi del
-tipo sul disegno, anche dentro un gruppo: sono solo una scelta, senza passo
-nella cronologia. Un testo nascosto, bloccato, o su un livello nascosto o
-bloccato, resta fuori. Senza testi di quel tipo la voce è spenta e dice perché
-(K6 T15 seleziona tipo). Le maniglie di direzione e i pennelli non ci sono
-ancora: il file non porta i punti scelti, né i pennelli del motore.
-
-**Riseleziona** ripete l'ultimo comando di selezione (per esempio Uguale ›
-Colore riempimento): dopo Deseleziona riparte dalla selezione di prima. Il
-ricordo sta nella sessione del disegno aperto: si perde chiudendo il disegno
-o cambiando il testo dall'esterno. Senza un comando di selezione prima, la
-voce è spenta e dice che cosa fare. Le selezioni salvate e la bacchetta magica
-non ci sono ancora: il formato del disegno non ha ancora un posto per loro.
 
 Il tasto destro del mouse sul foglio, con ogni strumento, il tocco lungo con
 la freccia in mano e, dalla tastiera, `Maiusc+F10` o il tasto del menu, sotto
@@ -196,6 +182,13 @@ gli oggetti. Scegliere non cambia il file e non passa da Annulla.
   livelli dell'oggetto scelto, e **Tutti gli oggetti di testo**, che sceglie
   tutti gli oggetti di testo del disegno. **Punti isolati** sceglie i tracciati
   di un solo punto, e **Tracciati aperti** quelli che non sono chiusi.
+  **Maschere di ritaglio** sceglie le maschere di ritaglio del disegno.
+  **Oggetti testo per punti** e **Oggetti testo in area** scelgono tutti i
+  testi di quel tipo, anche dentro un gruppo; un testo nascosto, bloccato, o su
+  un livello nascosto o bloccato, resta fuori.
+- **Riseleziona** (`Ctrl+6`) ripete l'ultimo comando di selezione, per esempio
+  Uguale › Colore riempimento: dopo Deseleziona riparte dalla selezione di
+  prima. Il ricordo si perde chiudendo il disegno o se il file cambia da fuori.
 - **Tutto**, **Inversa**, **Oggetto successivo sopra** e **sotto**, e
   **Deseleziona** scelgono o tolgono la selezione, senza cambiare il file.
 
@@ -205,14 +198,11 @@ voci del testo quando la scelta non ha testo, sulla voce Istanza di simbolo
 «Non è un'istanza.» quando la scelta non è un'istanza, e «Nel disegno non ci
 sono punti isolati.» (o tracciati aperti) quando il disegno non ne ha.
 
-Non sono ancora nel menu: **Riseleziona**, le selezioni salvate (**Salva
-selezione…**, **Aggiorna selezione**, **Richiama** e **Modifica selezione…**),
-**Seleziona testo per font**, **Avvia modifica globale** e la bacchetta
-magica. Dentro **Oggetto** mancano **Maschere di ritaglio**, **Maniglie di
-direzione**, **Pennellate**, **Sezioni**, **Oggetti testo per punti** e
-**Oggetti testo in area**: il motore non distingue il testo con la larghezza di
-Fub da quello di punto, perché il suo importatore legge il testo in area solo
-dai `flowRoot`. **Punti**, **segmenti** e **colore** non sono voci del menu: il
+Non sono ancora nel menu le selezioni salvate (**Salva selezione…**,
+**Aggiorna selezione**, **Richiama** e **Modifica selezione…**) e **Avvia
+modifica globale**; dentro **Oggetto** mancano **Maniglie di direzione**,
+**Pennellate** e **Sezioni**. La bacchetta magica è uno strumento della
+colonna (sopra). **Punti**, **segmenti** e **colore** non sono voci del menu: il
 motore le vuole con un punto o un colore già scelti, e restano nell'ispettore.
 
 ## Bloccare e nascondere
@@ -232,6 +222,10 @@ sbloccati, anche dentro i gruppi, e dentro il gruppo isolato se ce n'è uno.
 Un livello bloccato o nascosto resta com'è, e così ciò che contiene; dentro
 un gruppo bloccato non si mostra niente, e dentro uno nascosto non si
 sblocca niente, perché non si vedrebbe.
+
+Sul foglio `Ctrl+Maiusc+L` blocca gli oggetti scelti e `Ctrl+Maiusc+H` li
+nasconde; senza niente di scelto gli stessi tasti fanno «Sblocca tutto» e
+«Mostra tutto», e ciò che torna resta scelto.
 
 Nell'albero degli oggetti una riga bloccata ha il lucchetto, una nascosta
 l'occhio sbarrato, e il nome lo dice a parole: «Rettangolo, bloccato, Blu».
@@ -254,29 +248,39 @@ disegno, e ognuno è un passo solo di Annulla e di Ripristina:
   sugli oggetti scelti, come sopra; **Blocca tutto ciò che non è scelto** e
   **Nascondi tutto ciò che non è scelto** fanno lo stesso con gli altri
   oggetti dei livelli che si vedono.
+- In Blocca e in Nascondi, **Tutta la grafica soprastante** vale per gli oggetti
+  dello stesso livello che stanno sopra a quelli scelti e li toccano; **Altri
+  livelli** vale per i livelli che non tengono la selezione.
 - **Sblocca tutto** e **Mostra tutto** sono quelli di Fub, con la regola di
   «Bloccare e nascondere»: un livello bloccato o nascosto resta com'è, con ciò
   che contiene.
 
 Un oggetto nascosto da uno stile (`style="display:none"`) non si mostra da
 qui: il motore lo rifiuta, e il file non cambia. In un documento in sola
-lettura questi comandi sono spenti. Non ci sono ancora «Tutta la grafica
-soprastante» e «Altri livelli» di Blocca e Nascondi, «Invia al livello
-corrente» e «Riseleziona».
+lettura questi comandi sono spenti.
 
 ## Spazi e tasti
 
-Nel Semplice non c'è niente di questa pagina: la freccia sceglie gli
-oggetti in cima, e gli oggetti bloccati o nascosti da un file restano tali.
-Per chi monta l'editor con le sue parti la «Selezione avanzata» è una parte, come
-dice [Disegni, spazio di lavoro e barra](drawing-custom.md); senza
-non ci sono il menu, il clic dentro i gruppi, l'isolamento e il blocco, i
-gruppi dell'albero non si aprono e i suoi segni dicono lo stato senza
+Nel Semplice di questa pagina c'è solo «Bloccare e nascondere»: la freccia
+sceglie gli oggetti in cima. Si blocca con «Blocca» della
+[barretta](drawing-properties.md#la-barretta-del-semplice), si blocca e si
+nasconde coi comandi in cima a «Design» e coi tasti, e si torna indietro con
+«Sblocca tutto» e «Mostra tutto» del foglio della griglia, coi tasti senza
+niente di scelto o coi segni dell'albero.
+Per chi monta l'editor con le sue parti la «Selezione avanzata» e «Blocca e
+nascondi» sono due parti, come dice [Disegni, spazio di lavoro e
+barra](drawing-custom.md): senza la prima non ci sono il menu, il clic dentro
+i gruppi e l'isolamento, e i gruppi dell'albero non si aprono; senza la
+seconda non c'è il blocco, e i segni dell'albero dicono lo stato senza
 cambiarlo. In un documento in sola lettura si sceglie, si isola e si
 usa il menu, ma le voci che cambiano il file sono spente.
 
 `?` elenca i tasti in «Selezione avanzata»: `Ctrl` col clic, `Ctrl+Invio`,
 `Esc`, `Ctrl+Maiusc+L`, `Ctrl+Maiusc+H` e `Maiusc+F10`. Su macOS `⌘` vale per `Ctrl`.
+Nel Disegno completo col motore valgono i [tasti del motore](drawing-keys.md):
+`Tab` fra gli oggetti, `Ctrl+Invio`, `Ctrl+Maiusc+L` e `Ctrl+Maiusc+H` non
+fanno ciò che dice questa pagina, e le stesse azioni stanno nei menu; `Esc` e
+`Maiusc+F10` restano.
 
 La barra «Gruppo isolato» è una navigazione: dopo il foglio la si raggiunge
 con `Tab`, ed `Esc` riporta al foglio senza uscire dal gruppo. Il gruppo dove

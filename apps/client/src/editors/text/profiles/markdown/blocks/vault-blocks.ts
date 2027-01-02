@@ -16,6 +16,10 @@ import { closeCompletion } from "@codemirror/autocomplete";
 import { EditorSelection, EditorState, type ChangeSpec } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { errorText } from "../../../../../host/errors";
+import { writableInWikilink } from "../../../../media/vault-link";
+import { pageName } from "../../../../../rules/mirrored";
+import { shortText } from "../../../../../rules/short-text";
+import { linkClose, markdownLinkChange } from "../completions";
 import { trackSlashRange } from "../slash";
 import { liveStrings } from "../strings";
 import { headingLinkText } from "../kinds";
@@ -24,6 +28,7 @@ import { blockBytes } from "./move-to";
 import { buildBlocks, subtreeEnd, type Block } from "./model";
 import { modelOf } from "./transform";
 import { stateOfSource, syncCandidates } from "./sync-to";
+import { ID_AT_END, LONE_ID_LINE } from "../../../../core/section-anchor";
 
 /// Una nota che l'indice ha trovato, col suo testo.
 export interface VaultBlockNote {
@@ -65,9 +70,7 @@ export interface VaultBlockHit {
   readonly label: string;
 }
 
-const ID_AT_END = /(?:^|[ \t])\^[A-Za-z0-9-]+[ \t]*$/u;
-const LONE_ID = /^\^[A-Za-z0-9-]+[ \t]*$/u;
-const MARKER = /^[\s>]*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/u;
+const MARKER = /^[\s>]*(?:[-*+]|\d+[.)])\s+(?:\[[^\]\r\n]\]\s+)?/u;
 /// Quanti caratteri del blocco si mostrano.
 const LABEL_MAX = 80;
 
@@ -82,7 +85,7 @@ function ownText(state: EditorState, blocks: readonly Block[], index: number): s
   const block = blocks[index]!;
   const to = subtreeEnd(blocks, index) > index + 1 ? Math.max(block.from, blocks[index + 1]!.from - 1) : block.to;
   const lines = state.doc.sliceString(block.from, to).split(/\r?\n/u);
-  while (lines.length > 1 && (LONE_ID.test(lines[lines.length - 1]!) || lines[lines.length - 1]!.trim() === "")) lines.pop();
+  while (lines.length > 1 && (LONE_ID_LINE.test(lines[lines.length - 1]!) || lines[lines.length - 1]!.trim() === "")) lines.pop();
   const last = lines.length - 1;
   lines[last] = lines[last]!.replace(ID_AT_END, "");
   return lines.join("\n").trimEnd();
@@ -91,7 +94,7 @@ function ownText(state: EditorState, blocks: readonly Block[], index: number): s
 /// Il testo su una riga: senza i segni degli elenchi, gli spazi stretti.
 function oneLine(own: string): string {
   const text = own.split("\n").map((line) => line.replace(MARKER, "").trim()).filter((line) => line !== "").join(" ");
-  return text.length > LABEL_MAX ? `${text.slice(0, LABEL_MAX - 1)}…` : text;
+  return shortText(text, LABEL_MAX);
 }
 
 /// I blocchi delle note `notes` che hanno tutte le parole di `words`, nota
@@ -172,12 +175,12 @@ export async function linkVaultBlock(
       const bytes = blockBytes(state, blocks, { first: index, last: index });
       const refused = await port.giveId({ doc: hit.doc, at: bytes.at, text: bytes.text, id: anchor.fragment.slice(1) });
       if (refused !== null) {
-        if (refused.readOnly) offerSection(view, port, target, sectionOf(state, blocks, index), tracked.range());
+        if (refused.readOnly) offerSection(view, port, hit.doc, target, sectionOf(state, blocks, index), tracked.range());
         else port.notify(liveStrings.t("blocks.vault.failed", { reason: refused.reason }));
         return false;
       }
     }
-    return insertLink(view, port, tracked.range(), `${target.name}#${anchor.fragment}`, target);
+    return insertLink(view, port, tracked.range(), { doc: hit.doc, fragment: anchor.fragment }, target);
   } catch (error) {
     port.notify(liveStrings.t("blocks.vault.failed", { reason: errorText(error) }));
     return false;
@@ -206,15 +209,18 @@ function linkHere(
     return false;
   }
   const anchor = blockAnchor(state, blocks, index);
-  return insertLink(view, port, range, `#${anchor.fragment}`, target, anchor.changes);
+  return insertLink(view, port, range, { doc: null, fragment: anchor.fragment }, target, anchor.changes);
 }
 
-/// Scrive `link` al posto di `range`, chiuso da `]]` se non lo è già.
+/// Scrive il link a `to` al posto di `range`, chiuso da `]]` se non lo è già (anche
+/// più avanti, dopo l'alias).
+///
+/// `to.doc` è la nota del blocco, `null` se è questa.
 function insertLink(
   view: EditorView,
   port: VaultBlockPort,
   range: { from: number; to: number } | null,
-  link: string,
+  to: { doc: string | null; fragment: string },
   target: VaultBlockTarget,
   also: ChangeSpec | null = null,
 ): boolean {
@@ -224,12 +230,24 @@ function insertLink(
     port.notify(liveStrings.t("blocks.vault.orphan", { name: target.name }));
     return false;
   }
-  const after = view.state.doc.sliceString(range.to, range.to + 2);
-  const insert = after === "]]" || after.startsWith("|") ? link : `${link}]]`;
+  if (to.doc !== null && !writableInWikilink(target.name)) {
+    const change = markdownLinkChange(view.state, range.from, range.to, to.doc, to.fragment, pageName(to.doc));
+    view.dispatch({
+      changes: change,
+      selection: EditorSelection.cursor(change.from + change.insert.length),
+      scrollIntoView: true,
+      userEvent: "input.complete",
+    });
+    view.focus();
+    return true;
+  }
+  const link = `${to.doc === null ? "" : target.name}${to.fragment === "" ? "" : `#${to.fragment}`}`;
+  const after = view.state.doc.sliceString(range.to, view.state.doc.lineAt(range.to).to);
+  const insert = linkClose(after) === null ? `${link}]]` : link;
   const changes = view.state.changes([{ from: range.from, to: range.to, insert }, ...(also ? [also] : [])]);
   view.dispatch({
     changes,
-    selection: EditorSelection.cursor(changes.mapPos(range.to, 1) + (insert === link && after === "]]" ? 2 : 0)),
+    selection: EditorSelection.cursor(changes.mapPos(range.to, 1) + (insert === link && after.startsWith("]]") ? 2 : 0)),
     scrollIntoView: true,
     userEvent: "input.complete",
   });
@@ -243,6 +261,7 @@ function insertLink(
 function offerSection(
   view: EditorView,
   port: VaultBlockPort,
+  doc: string,
   target: VaultBlockTarget,
   section: string | null,
   at: { from: number; to: number } | null,
@@ -258,7 +277,7 @@ function offerSection(
     run: () => {
       const range = tracked.range();
       tracked.drop();
-      insertLink(view, port, range, section === null ? target.name : `${target.name}#${section}`, target);
+      insertLink(view, port, range, { doc, fragment: section ?? "" }, target);
     },
   });
 }

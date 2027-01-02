@@ -534,7 +534,7 @@ fn a_dirty_buffer_stops_it_because_the_model_is_the_one_of_the_file() {
 #[test]
 fn a_position_that_is_not_a_byte_offset_is_refused_before_the_write() {
     let mut host = with_task(None);
-    for at in [json!([-1]), json!([3.5]), json!([9999])] {
+    for at in [json!([]), json!([-1]), json!([3.5]), json!([9999])] {
         let err = invoke(
             &mut host,
             NOTES_TASK_TOGGLE,
@@ -546,6 +546,13 @@ fn a_position_that_is_not_a_byte_offset_is_refused_before_the_write() {
             matches!(err, PluginError::BadArgs(_)),
             "`at` = {at}: una posizione che non nomina un task si dice, non \
                  si arrotonda a quello vicino"
+        );
+        let PluginError::BadArgs(message) = err else {
+            unreachable!()
+        };
+        assert!(
+            matches!(message, Text::Message { .. }),
+            "`at` = {at}: la ragione si traduce"
         );
     }
     assert_eq!(
@@ -784,6 +791,7 @@ fn archive_recovery_resumes_after_persisted_and_unpersisted_moves() {
             to: DocId::new(format!("Archivio/{from}")),
             preimage: host.document_revision(&DocId::new(from)).unwrap(),
             status: ArchiveStatus::Pending,
+            unproved: false,
         })
         .collect();
     items[0].status = ArchiveStatus::Done;
@@ -825,6 +833,7 @@ fn archive_recovery_conflicts_on_external_revision_without_overwriting_tail() {
             to: DocId::new(format!("Archivio/{from}")),
             preimage: host.document_revision(&DocId::new(from)).unwrap(),
             status: ArchiveStatus::Pending,
+            unproved: false,
         })
         .collect();
     archive_store(
@@ -858,6 +867,123 @@ fn archive_recovery_conflicts_on_external_revision_without_overwriting_tail() {
 }
 
 #[test]
+fn a_note_rewritten_by_its_own_move_before_a_crash_is_archived() {
+    let mut host = MemoryHost::new().with_document("a.md", "[b](b.md)");
+    let items = vec![ArchiveItem {
+        from: DocId::new("a.md"),
+        to: DocId::new("Archivio/a.md"),
+        preimage: host.document_revision(&DocId::new("a.md")).unwrap(),
+        status: ArchiveStatus::Pending,
+        unproved: false,
+    }];
+    let batch = ArchiveBatch {
+        schema_version: ARCHIVE_SCHEMA,
+        items,
+    };
+    archive_store(&mut host, &batch).unwrap();
+    // The move rewrote its relative link, then the process died.
+    host.forgets_document("a.md");
+    host = host.with_document("Archivio/a.md", "[b](../b.md)");
+
+    let report = recover_archive_batch(&mut host).unwrap();
+    assert_eq!(report.done, vec![DocId::new("a.md")]);
+    assert!(report.failures.is_empty(), "{:?}", report.failures);
+    // Whose text that is cannot be proved: an undo does not move it back.
+    assert!(report.moved.is_empty());
+}
+
+#[test]
+fn a_note_that_was_not_proved_stays_out_of_the_undo_on_the_next_pass() {
+    let item = |from: &str| ArchiveItem {
+        from: DocId::new(from),
+        to: DocId::new(format!("Archivio/{from}")),
+        preimage: Revision::of("[c](c.md)"),
+        status: ArchiveStatus::Pending,
+        unproved: false,
+    };
+    let mut host = MemoryHost::new().with_document("Archivio/a.md", "[c](../c.md)");
+    let batch = ArchiveBatch {
+        schema_version: ARCHIVE_SCHEMA,
+        items: vec![item("a.md"), item("../b.md")],
+    };
+    archive_store(&mut host, &batch).unwrap();
+    // The pass stops at b.md, after recording that a.md arrived.
+    recover_archive_batch(&mut host).expect_err("a name outside the vault");
+
+    let left = host.data_read(ARCHIVE_RECOVERY).unwrap().unwrap();
+    let mut left: ArchiveBatch = serde_json::from_slice(&left).unwrap();
+    left.items[1] = item("b.md");
+    let mut host = host.with_document("Archivio/b.md", "[c](c.md)");
+    archive_store(&mut host, &left).unwrap();
+    let report = recover_archive_batch(&mut host).unwrap();
+    assert_eq!(report.done.len(), 2);
+    let moved: Vec<&str> = report.moved.iter().map(|(from, _)| from.as_str()).collect();
+    assert_eq!(moved, ["b.md"]);
+}
+
+#[test]
+fn an_earlier_batch_names_its_own_folder_and_can_be_undone() {
+    let mut host = MemoryHost::new()
+        .with_document("a.md", "a")
+        .with_document("b.md", "external edit")
+        .with_document("c.md", "fresh request");
+    let item = |from: &str, preimage: &str| ArchiveItem {
+        from: DocId::new(from),
+        to: DocId::new(format!("Vecchie/{from}")),
+        preimage: Revision::of(preimage),
+        status: ArchiveStatus::Pending,
+        unproved: false,
+    };
+    let batch = ArchiveBatch {
+        schema_version: ARCHIVE_SCHEMA,
+        items: vec![item("a.md", "a"), item("b.md", "b")],
+    };
+    archive_store(&mut host, &batch).unwrap();
+
+    let outcome = invoke(
+        &mut host,
+        VAULT_ARCHIVE,
+        json!({ "docs": ["c.md"], "folder": "Nuove" }),
+        InvokeMode::Apply,
+    )
+    .unwrap();
+    let said = format!("{:?}", outcome.notify);
+    assert!(said.contains(D_ARCHIVE_EARLIER), "{said}");
+    assert!(
+        said.contains("Vecchie") && !said.contains("Nuove"),
+        "{said}"
+    );
+    let undo = outcome.undo.expect("the note that moved can go back");
+    assert_eq!(undo.steps.len(), 1);
+    let step = format!("{:?}", undo.steps[0]);
+    assert!(step.contains("Vecchie/a.md"), "{step}");
+}
+
+#[test]
+fn a_dry_run_says_which_notes_cannot_be_archived() {
+    let mut host = MemoryHost::new()
+        .with_document("a.md", "a")
+        .with_document("b.md", "b")
+        .with_document("Archivio/b.md", "already there");
+    let outcome = invoke(
+        &mut host,
+        VAULT_ARCHIVE,
+        json!({ "docs": ["a.md", "b.md"] }),
+        InvokeMode::DryRun,
+    )
+    .unwrap();
+    let CommandEffect::Plan(plan) = outcome.effect else {
+        panic!("a dry run answers with a plan");
+    };
+    let summary = format!("{:?}", plan.summary);
+    assert!(summary.contains(P_ARCHIVE_PARTIAL), "{summary}");
+    assert!(summary.contains("«b.md»"), "{summary}");
+    // One note that cannot move stops them all, and the plan says so.
+    let partial = outcome.partial.expect("nothing would move");
+    assert_eq!((partial.attempted, partial.done), (2, 0));
+}
+
+#[test]
 fn a_new_archive_request_surfaces_an_earlier_conflict_before_starting() {
     let mut host = MemoryHost::new()
         .with_document("a.md", "external edit")
@@ -871,6 +997,7 @@ fn a_new_archive_request_surfaces_an_earlier_conflict_before_starting() {
                 to: DocId::new("Archivio/a.md"),
                 preimage: Revision::of("original"),
                 status: ArchiveStatus::Pending,
+                unproved: false,
             }],
         },
     )
@@ -883,6 +1010,7 @@ fn a_new_archive_request_surfaces_an_earlier_conflict_before_starting() {
         InvokeMode::Apply,
     )
     .expect("the earlier conflict is an observable partial outcome");
+    assert!(outcome.undo.is_none(), "nothing moved: {:?}", outcome.undo);
     let partial = outcome.partial.expect("the previous batch conflicted");
     assert_eq!((partial.attempted, partial.done), (1, 0));
     assert_eq!(partial.failures.len(), 1);
@@ -1053,4 +1181,119 @@ fn a_note_moved_to_another_folder_is_said_as_a_move() {
         rendered(renamed.notify.as_ref().unwrap()),
         "«Note/Progetti/Nota B.md» rinominata in «Note/Progetti/Nota C.md»"
     );
+}
+
+/// La revisione si chiede **prima** del testo: se un altro scrive fra le due
+/// domande, la modifica calcolata sul testo vecchio non passa.
+#[test]
+fn a_note_rewritten_while_it_is_read_is_not_edited_on_the_old_text() {
+    const OLD: &str = "parlo del gatto";
+    const NEW: &str = "Kant, e poi il resto";
+    for (command, args) in [
+        (SELECTION_WIKILINK, json!({})),
+        (VAULT_REPLACE, json!({ "find": "gatto", "replace": "cane" })),
+    ] {
+        let mut host = MemoryHost::new().with_document("nota.md", OLD);
+        host.set_active(Some("nota.md"));
+        host.set_selection(10, "gatto");
+        host.rewritten_by_others_once_read("nota.md", NEW);
+        let refused = match invoke(&mut host, command, args, InvokeMode::Apply) {
+            Err(PluginError::Conflict(_)) => true,
+            Err(other) => panic!("{command}: {other:?}"),
+            // La nota cambiata resta fuori, o si conta fra le fallite.
+            Ok(outcome) => {
+                command == VAULT_REPLACE && outcome.partial.is_none_or(|partial| partial.done == 0)
+            }
+        };
+        assert!(refused, "{command}");
+        assert_eq!(
+            host.read_document(&DocId::new("nota.md")).unwrap(),
+            NEW,
+            "{command}: il testo dell'altro resta com'è"
+        );
+    }
+}
+
+/// Lo stesso per la spunta di un compito: la posizione viene dal modello, e se
+/// un altro scrive dopo che lo si è letto nomina un compito diverso. Anche per
+/// un compito che ricorre, che oltre alla spunta scrive il successivo.
+#[test]
+fn a_task_of_a_note_rewritten_while_it_is_read_is_not_toggled() {
+    let was = "- [ ] Annaffia 🔁 every week 📅 2026-10-19\n";
+    for (old, new) in [
+        (TASK_SOURCE, "- [ ] disdire la spesa\n"),
+        (was, "- [ ] Pota 🔁 every week 📅 2026-10-19\n"),
+    ] {
+        for mode in [InvokeMode::Apply, InvokeMode::DryRun] {
+            let mut host = crate::note_types::vault(&[("nota.md", old)]);
+            host.rewritten_by_others_once_read("nota.md", new);
+            let answer = invoke(
+                &mut host,
+                NOTES_TASK_TOGGLE,
+                json!({ "doc": "nota.md", "at": [3] }),
+                mode,
+            );
+            assert_eq!(
+                host.read_document(&DocId::new("nota.md")).unwrap(),
+                new,
+                "il testo dell'altro resta com'è"
+            );
+            assert!(matches!(answer, Err(PluginError::Conflict(_))), "{old:?}");
+        }
+    }
+}
+
+/// Un lavoro fermato durante la lettura si ferma: non diventa un guasto per
+/// ogni nota rimasta, con le altre cambiate lo stesso.
+#[test]
+fn a_cancelled_replacement_stops_without_writing() {
+    for mode in [InvokeMode::Apply, InvokeMode::DryRun] {
+        let mut host = MemoryHost::new()
+            .with_document("a.md", "un gatto")
+            .with_document("b.md", "un gatto");
+        host.cancelled_on_reading("b.md");
+        let answer = invoke(
+            &mut host,
+            VAULT_REPLACE,
+            json!({ "find": "gatto", "replace": "cane" }),
+            mode,
+        );
+        assert!(
+            matches!(answer, Err(PluginError::Cancelled(_))),
+            "{answer:?}"
+        );
+        assert_eq!(host.read_document(&DocId::new("a.md")).unwrap(), "un gatto");
+    }
+}
+
+/// Fermata prima di scrivere, una sostituzione dice di essere stata fermata;
+/// fermata dopo, dice quali note ha cambiato e si può annullare.
+#[test]
+fn a_replacement_stopped_while_writing_keeps_what_it_did() {
+    for (stop, changed) in [("a.md", 0), ("b.md", 1)] {
+        let mut host = MemoryHost::new()
+            .with_document("a.md", "un gatto")
+            .with_document("b.md", "un gatto");
+        host.cancelled_on_writing(stop);
+        let answer = invoke(
+            &mut host,
+            VAULT_REPLACE,
+            json!({ "find": "gatto", "replace": "cane" }),
+            InvokeMode::Apply,
+        );
+        let first = host.read_document(&DocId::new("a.md")).unwrap();
+        if changed == 0 {
+            assert!(
+                matches!(answer, Err(PluginError::Cancelled(_))),
+                "{answer:?}"
+            );
+            assert_eq!(first, "un gatto");
+        } else {
+            let outcome = answer.expect("la prima nota è cambiata");
+            assert_eq!(outcome.partial.expect("in parte").done, changed);
+            assert!(outcome.undo.is_some());
+            assert_eq!(first, "un cane");
+        }
+        assert_eq!(host.read_document(&DocId::new("b.md")).unwrap(), "un gatto");
+    }
 }

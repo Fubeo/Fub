@@ -11,7 +11,7 @@ import { strokeElem } from "./edit";
 import { PaintBuilder } from "../painter/paint";
 import { SceneEngine } from "../scene/engine";
 import { elementChildren, type ContainerNode, type LeafNode } from "../scene/model";
-import { elemBounds, SceneIndexer } from "./hit";
+import { SceneIndexer } from "./hit";
 import { LAYER, open } from "./test-support";
 import { box, container } from "./hit/test-support";
 
@@ -70,23 +70,6 @@ describe("le punte delle linee", () => {
     );
     // Il cerchio sarebbe largo 12; se ne vede il quadrato di 6 della finestra.
     expect(opened.index.get("a")!.bounds).toEqual({ min: [9, 47], max: [63, 53] });
-  });
-
-  it("stanno nel riquadro di una forma che uno strumento sta per scrivere al posto di una linea", () => {
-    const source = doc(`<defs id="fub-defs">${ARROW}</defs>${LAYER}<line id="a" x1="10" y1="50" x2="60" y2="50" stroke="#000000" stroke-width="2" marker-end="url(#m)"/></g>`);
-    const engine = SceneEngine.open(source);
-    const builder = new PaintBuilder();
-    builder.build(engine);
-    const indexer = new SceneIndexer(builder, (id) => engine.holder(id));
-    const leaf = engine.holder("a") as LeafNode;
-    // I nodi la portano a 80: la punta con lei, fino a 81 col contorno.
-    const after = { tag: "path", attrs: { id: "a", d: "M10 50 L80 50", fill: "none", stroke: "#000000", "stroke-width": "2", "marker-end": "url(#m)" } };
-    expect(elemBounds(after, IDENTITY)).toEqual({ min: [9, 49], max: [81, 51] });
-    expect(indexer.writtenBounds(after, IDENTITY, leaf)).toEqual({ min: [9, 46], max: [81, 54] });
-    // Senza punte, o con una che non c'è, è il riquadro di prima.
-    const bare = { d: "M10 50 L80 50", fill: "none", stroke: "#000000", "stroke-width": "2" };
-    expect(indexer.writtenBounds({ tag: "path", attrs: bare }, IDENTITY, leaf)).toEqual({ min: [9, 49], max: [81, 51] });
-    expect(indexer.writtenBounds({ tag: "path", attrs: { ...after.attrs, "marker-end": "url(#nessuno)" } }, IDENTITY, leaf)).toEqual({ min: [9, 49], max: [81, 51] });
   });
 
   it("non contano se il marcatore non disegna niente", () => {
@@ -312,6 +295,33 @@ describe("le istanze dei simboli", () => {
     expect(unit.hits([1.5, 137.5], 0)).toBe(false);
   });
 
+  it("simboli senza forme, annidati a coppie, non moltiplicano le visite", () => {
+    // Ogni simbolo usa due volte il precedente, e il primo non disegna niente:
+    // attraversarli tutti sarebbero 2^40 visite.
+    let symbols = '<symbol id="s0" overflow="visible"><title>Vuoto</title></symbol>';
+    for (let i = 1; i <= 40; i++) symbols += `<symbol id="s${i}" overflow="visible"><use href="#s${i - 1}"/><use href="#s${i - 1}"/></symbol>`;
+    const { index } = open(doc(
+      `<defs id="fub-defs">${symbols}</defs>${LAYER}<use id="i" href="#s40"/><rect id="r" x="0" y="0" width="10" height="10"/></g>`,
+    ));
+    expect(index.at([5, 5], 0)?.key).toBe("r");
+    expect(index.get("i")?.bounds ?? null).toBeNull();
+  });
+
+  it("un simbolo misurato dove è troppo annidato si misura di nuovo dove non lo è", () => {
+    let symbols = '<symbol id="s0" overflow="visible"><rect x="0" y="0" width="10" height="10"/></symbol>';
+    for (let i = 1; i <= 64; i++) symbols += `<symbol id="s${i}" overflow="visible"><use href="#s${i - 1}"/></symbol>`;
+    const { index } = open(doc(`<defs id="fub-defs">${symbols}</defs>${LAYER}<use id="deep" href="#s64"/><use id="shallow" href="#s1"/></g>`));
+    expect(index.get("deep")?.bounds ?? null).toBeNull();
+    expect(index.get("shallow")?.bounds).toEqual(box(0, 0, 10, 10));
+    expect(index.at([5, 5], 0)?.key).toBe("shallow");
+  });
+
+  it("collegamenti nascosti in simboli annidati a coppie non moltiplicano le visite", () => {
+    let symbols = '<symbol id="s0" overflow="visible"><a id="a0" href="uno.md" display="none"><rect x="0" y="0" width="10" height="10"/></a></symbol>';
+    for (let i = 1; i <= 40; i++) symbols += `<symbol id="s${i}" overflow="visible"><use href="#s${i - 1}"/><use href="#s${i - 1}"/></symbol>`;
+    expect(open(doc(`<defs id="fub-defs">${symbols}</defs>${LAYER}<use id="i" href="#s40"/></g>`)).links()).toEqual([]);
+  });
+
   it("isolato un simbolo da un'istanza, il contenuto si sceglie dov'è in lei", () => {
     const opened = open(SYMBOLS);
     const i1 = leaf(opened, "i1");
@@ -433,6 +443,25 @@ describe("le copie delle ripetizioni", () => {
     expect(unit.hits([1.5, 0.5], 0)).toBe(false);
     expect(unit.hits([1.5, 138.5], 0)).toBe(true);
     expect(unit.hits([1.5, 137.5], 0)).toBe(false);
+  });
+
+  /// Trenta ripetizioni una dentro l'altra, ognuna con l'originale e una
+  /// copia: 2^30 volte `inner`.
+  const nested = (inner: string, attrs = ""): string => {
+    let out = inner;
+    for (let i = 1; i <= 30; i++) out = `<g id="r${i}" fub:repeat="grid 2 1 0 0"${i === 30 ? attrs : ""}>${out}<use href="#r${i - 1}"/></g>`;
+    return out;
+  };
+
+  it.each([
+    ["vuote", '<g id="r0"/>', null],
+    ["piene", '<rect id="r0" x="0" y="0" width="10" height="10"/>', box(0, 0, 10, 10)],
+  ])("ripetizioni %s, annidate a coppie, non moltiplicano le visite", (_name, inner, bounds) => {
+    const clip = '<defs id="fub-defs"><clipPath id="k" fub:role="private" clipPathUnits="objectBoundingBox"><rect x="0" y="0" width="1" height="1"/></clipPath></defs>';
+    for (const attrs of ["", ' clip-path="url(#k)"']) {
+      const { index } = open(doc(`${clip}${LAYER}${nested(inner, attrs)}</g>`));
+      expect(index.get("r30")?.bounds ?? null).toEqual(bounds);
+    }
   });
 
   it("un ritaglio con objectBoundingBox prende la scatola delle copie", () => {

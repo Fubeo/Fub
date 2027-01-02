@@ -78,6 +78,21 @@ describe("il contenuto sulla resa", () => {
     expect(page.innerHTML).toBe(pristine);
   });
 
+  it("dice chi è un blocco come lo portano le pagine, e non conosce quelli aggiunti", async () => {
+    const { page, host } = mount(`<p>uno</p><p>due</p>`);
+    const content = new ExportContent({ title: "Nota", onChange() {}, properties: async () => [{ key: "stato", value: "bozza" }] });
+    const layout = layoutWith({ proprieta: "tutte" });
+    content.measure(page, host, layout, fakeBuild).dispose();
+    await Promise.resolve();
+    await Promise.resolve();
+    const source = content.measure(page, host, layout, fakeBuild);
+    const ids = boxes(source).map((box) => box.id);
+    expect(ids.some((id) => id.startsWith(ADDED_PREFIX))).toBe(true);
+    expect(printBlocks(page).map((element, index) => content.idOf(element, index))).toEqual(ids.map((id) => (id.startsWith(ADDED_PREFIX) ? null : id)));
+    source.dispose();
+    expect(printBlocks(page).map((element, index) => content.idOf(element, index))).toEqual(ids.filter((id) => !id.startsWith(ADDED_PREFIX)));
+  });
+
   it("le proprietà arrivano dopo: una misura nuova le mette sotto il titolo", async () => {
     const { page, host } = mount(`<p>uno</p>`);
     const onChange = vi.fn();
@@ -92,6 +107,67 @@ describe("il contenuto sulla resa", () => {
     expect(boxes(source).some((box) => box.id.startsWith(ADDED_PREFIX))).toBe(true);
     content.dispose();
     expect(page.querySelector(".export-properties")).toBeNull();
+  });
+
+  it("dice che cosa aspetta ancora: le proprietà, una Base, e niente quando ci sono", async () => {
+    vi.useFakeTimers();
+    try {
+      const { page, host } = mount(`<p>uno</p><div data-custom-kind="base"></div>`);
+      const onChange = vi.fn();
+      const content = new ExportContent({ title: "Nota", onChange, properties: async () => [{ key: "stato", value: "bozza" }], basePollMs: 10, basePollLimit: 3 });
+      expect(content.arriving()).toBeNull();
+      const source = content.measure(page, host, layoutWith({ proprieta: "tutte" }), fakeBuild);
+      const waiting = content.arriving();
+      expect(waiting).not.toBeNull();
+      let arrived = false;
+      void waiting!.then(() => (arrived = true));
+      await vi.advanceTimersByTimeAsync(15);
+      expect(onChange).toHaveBeenCalledOnce();
+      expect(arrived).toBe(false);
+      // Una Base che non disegna mai non ferma l'esportazione per sempre.
+      await vi.advanceTimersByTimeAsync(60);
+      expect(arrived).toBe(true);
+      expect(content.arriving()).toBeNull();
+      source.dispose();
+      content.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("una Base in ritardo si dice una volta, e si segue ancora finché arriva o lo spazio chiude", async () => {
+    vi.useFakeTimers();
+    try {
+      const { page, host } = mount(`<p>uno</p><div data-custom-kind="base"></div>`);
+      const onChange = vi.fn();
+      const onBaseLate = vi.fn();
+      const content = new ExportContent({ title: "Nota", onChange, onBaseLate, basePollMs: 10, basePollLimit: 3, baseSlowPollMs: 50 });
+      const layout = layoutWith({});
+      content.measure(page, host, layout, fakeBuild).dispose();
+      await vi.advanceTimersByTimeAsync(20);
+      expect(onBaseLate).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(20);
+      expect(onBaseLate).toHaveBeenCalledOnce();
+      expect(content.arriving()).toBeNull();
+      // Una misura nuova non fa aspettare di nuovo né lo ridice.
+      content.measure(page, host, layout, fakeBuild).dispose();
+      expect(content.arriving()).toBeNull();
+      await vi.advanceTimersByTimeAsync(200);
+      expect(onBaseLate).toHaveBeenCalledOnce();
+      expect(onChange).not.toHaveBeenCalled();
+      // La Base arriva tardi: le pagine si rifanno.
+      page.querySelector("[data-custom-kind]")!.removeAttribute("data-custom-kind");
+      await vi.advanceTimersByTimeAsync(50);
+      expect(onChange).toHaveBeenCalledOnce();
+      // Chiuso lo spazio non si guarda più.
+      page.querySelector(".print-body > div")!.setAttribute("data-custom-kind", "base");
+      content.measure(page, host, layout, fakeBuild).dispose();
+      expect(vi.getTimerCount()).toBe(1);
+      content.dispose();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("i commenti nel margine: la nota sta accanto alla resa e la scatola la porta", () => {

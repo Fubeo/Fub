@@ -196,12 +196,12 @@ describe("eseguiVoce, senza finestra", () => {
     expect(azioni.annuncia).toHaveBeenLastCalledWith(t("draw.window.unanswered"));
   });
 
-  it("un rifiuto del motore non cambia il disegno: la selezione e il perché", async () => {
-    const { d, azioni } = dipendenze({ risposta: esito({ refused: "locked", selection: ["n9"] }) });
+  it("un rifiuto del motore non cambia il disegno né la selezione, e dice il perché", async () => {
+    const { d, azioni } = dipendenze({ risposta: esito({ refused: "locked", selection: [] }) });
     eseguiVoce(voce(), d);
     await tick();
     expect(azioni.commit).not.toHaveBeenCalled();
-    expect(azioni.seleziona).toHaveBeenCalledWith(["n9"]);
+    expect(azioni.seleziona).not.toHaveBeenCalled();
     expect(azioni.annuncia).toHaveBeenLastCalledWith(t("draw.reason.lockedSelection"));
     expect(azioni.annuncia).not.toHaveBeenCalledWith(t("draw.window.refused"));
   });
@@ -223,6 +223,7 @@ describe("eseguiVoce, senza finestra", () => {
   it("ogni rifiuto dice il suo motivo, come per i colori; «niente da cambiare» non è un errore", async () => {
     for (const [refused, motivo] of [
       ["unmapped", "draw.reason.foreign"],
+      ["loses_link", "draw.reason.link"],
       ["too_large", "draw.reason.limit"],
       ["stale", "draw.reason.invalid"],
     ] as const) {
@@ -382,6 +383,10 @@ describe("eseguiVoce, con finestra", () => {
     eseguiVoce(sposta, { ...d, livello: () => null });
     await tick();
     expect(sessione.comando).toHaveBeenLastCalledWith(expect.objectContaining({ value: {} }));
+    // Un comando che mette un oggetto nuovo va anche lui nel livello corrente.
+    eseguiVoce(voce({ id: "symbol.place", famiglia: "simboli", chiamata: { comando: "disegno.symbol.place", valore: { name: "Uno" } } }), { ...d, livello: () => "l1a2b3c4d" });
+    await tick();
+    expect(sessione.comando).toHaveBeenLastCalledWith(expect.objectContaining({ id: "disegno.symbol.place", value: { name: "Uno", layer: "l1a2b3c4d" } }));
     // Un altro comando non riceve il livello.
     eseguiVoce(voce({ id: "object.arrange.sendToBack", famiglia: "nucleo", chiamata: { comando: "disegno.object.arrange.sendToBack" } }), { ...d, livello: () => "l1a2b3c4d" });
     await tick();
@@ -418,6 +423,18 @@ describe("eseguiVoce, con finestra", () => {
     await tick();
     const esegui = vi.mocked(apriFinestra).mock.calls[0]![2];
     expect(await esegui({ radius: 400 }, false)).toEqual({ anteprima: null, rifiuto: null, argomenti: "Il raggio è troppo grande." });
+    expect(azioni.commit).not.toHaveBeenCalled();
+  });
+
+  it("Trova successivo senza un altro testo lo dice nella finestra, che resta aperta", async () => {
+    const { d, azioni } = dipendenze({
+      finestra: () => Promise.resolve(schema()),
+      risposta: { ...esito(), refused: "empty" },
+    });
+    eseguiVoce(voce({ id: "edit.findNext", finestra: true }), d);
+    await tick();
+    const esegui = vi.mocked(apriFinestra).mock.calls[0]![2];
+    expect(await esegui({ find: "mela" }, false)).toEqual({ anteprima: null, rifiuto: null, argomenti: t("draw.completo.find.none") });
     expect(azioni.commit).not.toHaveBeenCalled();
   });
 
@@ -462,6 +479,23 @@ describe("applicaEsito", () => {
     expect(azioni.commit).toHaveBeenCalledWith(OPS, "Etichetta");
     expect(azioni.seleziona).toHaveBeenCalledWith(["a"]);
     expect(azioni.annuncia).toHaveBeenCalledWith(expect.stringContaining("Etichetta"));
+  });
+
+  it("i connettori che il comando stacca si dicono dopo ciò che ha fatto; si guardano prima del passo", () => {
+    const giro: string[] = [];
+    const azioni = {
+      leggi: vi.fn(() => OPS),
+      commit: vi.fn(() => (giro.push("commit"), true)),
+      seleziona: vi.fn(),
+      annuncia: vi.fn((_testo: string) => undefined),
+      staccati: () => {
+        giro.push("prima");
+        return () => (giro.push("dopo"), "Il connettore si è staccato.");
+      },
+    };
+    applicaEsito(esito({ ops: "[1]", selection: ["a"] }), "Etichetta", azioni);
+    expect(giro).toEqual(["prima", "commit", "dopo"]);
+    expect(azioni.annuncia.mock.lastCall![0]).toMatch(/Etichetta.* Il connettore si è staccato\.$/);
   });
 
   it("un esito senza operazioni (una lettura) non tocca la cronologia", () => {
@@ -589,6 +623,7 @@ describe("eseguiVoce, coi comandi del testo (K6 T16, testo base)", () => {
       expect(una.famiglia).toBe("testo");
     }
     expect(dellIndice("edit.findReplace").finestra).toBe(true);
+    expect(dellIndice("edit.findNext").finestra).toBe(true);
   });
 
   it("Crea contorni e Converti in testo in area arrivano al motore col loro id, sulla selezione", async () => {
@@ -657,5 +692,31 @@ describe("eseguiVoce, Seleziona testo per font e Opzioni modifica globale (K6 T1
     await tick();
     expect(sessione.comando).toHaveBeenCalledWith({ id: "disegno.select.globalEditOptions", selection: ["n1", "n2"], value: { size: true }, preview: false });
     expect(azioni.commit).not.toHaveBeenCalled();
+  });
+});
+
+describe("il lato attivo del colore", () => {
+  const alterna = voce({ id: "paint.toggleActive", chiamata: { comando: "disegno.paint.toggleActive" }, famiglia: "colore" });
+  const niente = voce({ id: "paint.none", chiamata: { comando: "disegno.paint.none" }, famiglia: "colore" });
+  const chiesto = (sessione: { comando: ReturnType<typeof vi.fn> }) => {
+    const { id, value } = sessione.comando.mock.calls[0]![0] as { id: string; value: unknown };
+    return [id, value];
+  };
+
+  it.each(["fill", "stroke"] as const)("X con %s davanti chiede l'altro, e chi lo mostra segue la risposta", async (davanti) => {
+    const { d, sessione } = dipendenze({ risposta: esito({ reading: { fillActive: davanti !== "fill" } as never }) });
+    const porta = vi.fn();
+    eseguiVoce(alterna, { ...d, lato: { leggi: () => davanti, porta } });
+    await vi.waitFor(() => expect(porta).toHaveBeenCalledWith(davanti === "fill" ? "stroke" : "fill"));
+    expect(chiesto(sessione)).toEqual(["disegno.paint.toggleActive", { fill: davanti !== "fill" }]);
+  });
+
+  it("/ toglie il colore del lato davanti, non quello che il motore ricorda", async () => {
+    for (const [davanti, comando] of [["fill", "disegno.paint.setFill"], ["stroke", "disegno.paint.setStroke"]] as const) {
+      const { d, sessione } = dipendenze();
+      eseguiVoce(niente, { ...d, lato: { leggi: () => davanti, porta: vi.fn() } });
+      await vi.waitFor(() => expect(sessione.comando).toHaveBeenCalled());
+      expect(chiesto(sessione)).toEqual([comando, { none: true }]);
+    }
   });
 });

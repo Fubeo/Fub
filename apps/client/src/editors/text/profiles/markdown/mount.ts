@@ -7,6 +7,8 @@ import { openLifetime, type Lifetime, type Teardown } from "../../../../ui/lifet
 import { mountMermaidBlocks, type DiagramLookOverride } from "../../../../ui/mermaid";
 import type { DiagramLight } from "../../../../ui/mermaid-styles";
 import { mountMathBlocks } from "./math";
+import { on } from "../../../../state/store";
+import { refreshTaskDues } from "./day-turn";
 import { claimQueryBlocks, embedTasksBlocks, fillQueryBlock, markTaskDues } from "./query-block";
 import { craftPlaceholder, showEmbeddedCraft } from "../../../craft/figure";
 import { hydrateVaultMedia, scenePlaceholder, showEmbeddedDrawing, showRemoteImages, vaultImageSource } from "./media";
@@ -391,6 +393,7 @@ function enhanceContent(
   }));
   life.add(mountMathBlocks(container));
   markTaskDues(container);
+  life.add(on("today", () => refreshTaskDues(container)));
   wireContent(container, options, life);
   wireFootnotePreviews(container, life);
   if (options.imageMenu !== false) wireImageMenu(container, life, options.imageActions);
@@ -620,11 +623,13 @@ async function hydrateEmbeds(
       cellValue: undefined,
       // A diagram of the transcluded note is not one of this note's blocks.
       diagramLook: options.diagramLook && (() => options.diagramLook?.(null) ?? null),
-      openWikilink: (page, heading, block) => options.openWikilink?.(page || content.doc_id, heading, block),
-      openPath: (path, from = content.doc_id) => options.openPath?.(path, from),
+      openWikilink: (page, heading, block, gesture) => options.openWikilink?.(page || content.doc_id, heading, block, gesture),
+      openPath: (path, from = content.doc_id, gesture) => options.openPath?.(path, from, gesture),
     };
     mountContent(slot, content, embeddedOptions, life);
     slot.classList.add("embed-loaded");
+    // La scheda di un link (`link-card.ts`) risolve i percorsi da questa nota.
+    slot.dataset.linksFrom = content.doc_id;
     if (options.transclude && hold) {
       try {
         options.transclude(slot, { doc: content.doc_id, page, heading, block }, life, hold);
@@ -774,7 +779,7 @@ export function mountMarkdown(
             hydrateVaultMedia(container, documentId, expected, mountedLife, undefined, opener(options, mountedLife)),
           ]
           : []),
-        ...queries.map(({ block, query }) => fillQueryBlock(block, query, expected, mountedLife)),
+        ...queries.map(({ block, query }) => fillQueryBlock(block, query, expected, mountedLife, documentId)),
       ])).catch((error: unknown) => {
         if (!mountedLife.closed) notify(t("preview.embed_failed", { reason: errorText(error) }), "guasto");
       });

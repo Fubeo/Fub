@@ -19,6 +19,7 @@ import { showContextMenu, type MenuItem } from "./menu";
 import { followNoteFigures, noteFigure } from "./note-figure";
 import { notify } from "./notify";
 import { setTooltip } from "./tooltip";
+import { openVaultRoot, vaultArg } from "../state/vault";
 import { exactTime, relativeTime } from "./when";
 
 export const DESK_NS = "fub:desk";
@@ -82,9 +83,11 @@ export interface DeskBoardPayload {
 
 /// Ciò che una Scrivania passa a quella che la ridisegna.
 interface DeskMemory {
-  readonly sizes: DeskSizes;
-  /// Una misura non ancora scritta: vince su quella che si sta leggendo.
-  readonly unsaved: boolean;
+  readonly vault: string | undefined;
+  /// Le misure che si vedevano, o `null` se quelle salvate non erano ancora lette.
+  readonly sizes: DeskSizes | null;
+  /// Le misure date e non ancora scritte: vincono su quelle che si leggono.
+  readonly given: GivenSizes;
   readonly moves: DeskMoves;
 }
 
@@ -95,6 +98,13 @@ interface DeskMoves {
   readonly to: Map<string, { readonly c: 0 | 1; readonly i: number }>;
   tail: Promise<void> | null;
 }
+
+/// L'ultima scrittura chiesta per ogni vault: una rimasta ad aspettare la sua
+/// lettura non copre quella di una Scrivania più nuova.
+const writeTurns = new Map<string | undefined, number>();
+
+/// Solo ciò che è stato cambiato qui, non la pagina intera.
+type GivenSizes = Partial<DeskSizes>;
 
 interface DeskSizes {
   split: number;
@@ -422,6 +432,8 @@ function renderTileBody(
       onAction,
       lifetime: life,
       keyPrefix: "desk-month",
+      // `desk.day` crea la giornaliera che non c'è, col suo modello.
+      openMissing: true,
     });
     wrap.append(grid);
     return wrap;
@@ -509,10 +521,15 @@ function renderTileBody(
         const dispose = renderer(host, basePayload, onAction, { container: null, figure: noteFigure });
         if (dispose) life.add(dispose);
       }
+    } else if (missing) {
+      // Prima di «nessuna Base nel vault»: la Base scelta può essere stata
+      // l'unica, e chi la cerca deve sapere quale manca.
+      wrap.append(buildEmptyBlock(
+        t("scrivania.base.missing_title", { name: missing.title }),
+        noFiles ? t("scrivania.base.no_files_detail") : t("scrivania.base.missing_detail"),
+      ));
     } else if (noFiles) {
       wrap.append(buildEmptyBlock(t("scrivania.base.no_files_title"), t("scrivania.base.no_files_detail")));
-    } else if (missing) {
-      wrap.append(buildEmptyBlock(t("scrivania.base.missing_title"), t("scrivania.base.missing_detail")));
     } else {
       wrap.append(buildEmptyBlock(t("scrivania.base.unchosen_title"), t("scrivania.base.unchosen_detail")));
     }
@@ -535,23 +552,51 @@ export function renderDeskBoard(
 
   let sizes: DeskSizes = { split: 0.5, h: {} };
   let saveTimer: ReturnType<typeof setTimeout> | null = null;
-  /// Una misura data qui: quella che si sta ancora leggendo è più vecchia.
-  let touched = false;
-  const writeSizes = (): void => {
+  /// Il vault di questa Scrivania: una scrittura che parte dopo un cambio di
+  /// vault resta sua.
+  const vault = openVaultRoot();
+  let given: GivenSizes = {};
+  const withGiven = (under: DeskSizes): DeskSizes =>
+    ({ split: given.split ?? under.split, h: { ...under.h, ...given.h } });
+  /// La lettura delle misure salvate. Si scrive solo quando si conoscono
+  /// (`known`: lette, o avute dalla Scrivania di prima): quelle mai toccate,
+  /// ancora di serie, coprirebbero le salvate. Una lettura fallita si ritenta
+  /// alla prossima scrittura.
+  let read: Promise<void> | null = null;
+  let known = false;
+  const readSizes = (): Promise<void> => read = api
+    .viewState(DESK_SIZES_KEY, ...vaultArg(vault))
+    .then((raw) => {
+      known = true;
+      const next = withGiven(parseSizes(raw));
+      // Ciò che ha dato la Scrivania di prima lo scrive lei: tenerlo coprirebbe
+      // per sempre le misure lette dopo.
+      if (saveTimer === null) given = {};
+      // Una pagina già smontata deve ancora scrivere ciò che le è stato dato.
+      if (lifetime.closed) sizes = next;
+      else showSizes(next);
+    })
+    .catch(() => {})
+    .finally(() => { read = null; });
+  const writeSizes = async (): Promise<void> => {
     if (saveTimer !== null) clearTimeout(saveTimer);
     saveTimer = null;
-    void api
-      .setViewState(DESK_SIZES_KEY, { v: 1, split: sizes.split, h: sizes.h })
-      .catch(() => {});
+    const turn = (writeTurns.get(vault) ?? 0) + 1;
+    writeTurns.set(vault, turn);
+    if (read !== null || !known) await (read ?? readSizes());
+    // Intanto una Scrivania più nuova ha scritto le sue: queste sono vecchie.
+    if (!known || writeTurns.get(vault) !== turn) return;
+    given = {};
+    await api.setViewState(DESK_SIZES_KEY, { v: 1, split: sizes.split, h: sizes.h }, ...vaultArg(vault)).catch(() => {});
   };
-  const saveSizes = (): void => {
-    touched = true;
+  const saveSizes = (changed: GivenSizes): void => {
+    given = { ...given, ...changed, h: { ...given.h, ...changed.h } };
     if (saveTimer !== null) clearTimeout(saveTimer);
-    saveTimer = setTimeout(writeSizes, 250);
+    saveTimer = setTimeout(() => void writeSizes(), 250);
   };
   // Un gesto ridisegna la pagina intera: una misura appena data si scrive prima.
   lifetime.add(() => {
-    if (saveTimer !== null) writeSizes();
+    if (saveTimer !== null) void writeSizes();
   });
 
   const root = document.createElement("div");
@@ -731,6 +776,13 @@ export function renderDeskBoard(
     toHalf.stop();
     toStep.stop();
   };
+  /// Il divisore mentre lo si trascina: si vede, ma la misura scelta cambia al
+  /// rilascio, e chi ridisegna o scrive intanto usa ancora quella.
+  const previewSplit = (split: number): void => {
+    stopSplit();
+    splitEl.setAttribute("aria-valuenow", String(Math.round(split * 100)));
+    showSplit(split);
+  };
   const applySplit = (next: number, run: SpringValue | null = null): void => {
     stopSplit();
     sizes.split = clamp(next, SPLIT_MIN, SPLIT_MAX);
@@ -741,7 +793,7 @@ export function renderDeskBoard(
     } else {
       showSplit(sizes.split);
     }
-    saveSizes();
+    saveSizes({ split: sizes.split });
   };
 
   const heights = openRuns(lifetime);
@@ -760,7 +812,7 @@ export function renderDeskBoard(
         heights.spring(el, (k) => ({ height: `${from + (to - from) * k}px` }));
       }
     }
-    saveSizes();
+    saveSizes({ h: { [id]: sizes.h[id]! } });
   };
 
   let moves: DeskMoves = { to: new Map(), tail: null };
@@ -957,30 +1009,86 @@ export function renderDeskBoard(
   }
 
   // Divisore colonne
+  let abortSplit: ((teardown: boolean) => void) | null = null;
+  lifetime.add(() => abortSplit?.(true));
   lifetime.listen(splitEl, "pointerdown", (e) => {
     if (e.button !== 0) return;
+    abortSplit?.(false);
     e.preventDefault();
-    splitEl.setPointerCapture?.(e.pointerId);
+    const pointerId = e.pointerId;
+    try {
+      splitEl.setPointerCapture?.(pointerId);
+    } catch {
+      // Puntatore non catturabile: gli ascolti sono comunque su `window`.
+    }
     // Presa a metà corsa, resta dov'è: la misura è quella che si vede.
-    if (shownSplit !== sizes.split) applySplit(shownSplit);
+    const caught = shownSplit !== sizes.split;
+    const startSplit = shownSplit;
+    if (caught) previewSplit(startSplit);
     splitEl.dataset.drag = "";
     const app = document.getElementById("app");
     if (app) app.dataset.resizing = "";
     const r = board.getBoundingClientRect();
+    const x0 = e.clientX;
+    let moved = false;
+    let ended = false;
     const dragLife = openLifetime();
-    const stop = () => {
+
+    const cleanup = (): void => {
       dragLife.close();
+      abortSplit = null;
+      if (splitEl.hasPointerCapture?.(pointerId)) {
+        try {
+          splitEl.releasePointerCapture?.(pointerId);
+        } catch {
+          // Già rilasciato.
+        }
+      }
       delete splitEl.dataset.drag;
       if (app) delete app.dataset.resizing;
     };
-    dragLife.listen(splitEl, "pointermove", (ev) => {
+    const cancel = (teardown: boolean): void => {
+      if (ended) return;
+      ended = true;
+      cleanup();
+      // La misura scelta non è mai cambiata: un annullamento la fa rivedere.
+      if (!teardown && (moved || caught)) previewSplit(sizes.split);
+    };
+    abortSplit = cancel;
+
+    dragLife.listen(window, "pointermove", (ev) => {
+      if (ev.pointerId !== pointerId) return;
+      if (!moved && ev.clientX === x0) return;
+      moved = true;
       const denom = Math.max(1, r.width - 14);
       const v = clamp((ev.clientX - r.left - 7) / denom, SPLIT_MIN, SPLIT_MAX);
-      applySplit(Math.abs(v - 0.5) * denom < 9 ? 0.5 : v);
+      previewSplit(Math.abs(v - 0.5) * denom < 9 ? 0.5 : v);
     });
-    dragLife.listen(splitEl, "pointerup", stop);
-    dragLife.listen(splitEl, "pointercancel", stop);
-    lifetime.add(() => dragLife.close());
+    dragLife.listen(window, "pointerup", (ev) => {
+      if (ev.pointerId !== pointerId || ended) return;
+      ended = true;
+      cleanup();
+      if (moved || caught) applySplit(shownSplit);
+    });
+    dragLife.listen(window, "pointercancel", (ev) => {
+      if (ev.pointerId !== pointerId) return;
+      cancel(false);
+    });
+    dragLife.listen(
+      window,
+      "keydown",
+      (ev) => {
+        if (ev.key !== "Escape") return;
+        // Esc si consuma solo se il divisore si è davvero mosso.
+        if (moved) {
+          ev.preventDefault();
+          ev.stopPropagation();
+        }
+        cancel(false);
+      },
+      { capture: true },
+    );
+    dragLife.listen(window, "blur", () => cancel(false));
   });
   lifetime.listen(splitEl, "dblclick", () => applySplit(0.5, toHalf));
   lifetime.listen(splitEl, "keydown", (e) => {
@@ -1015,6 +1123,7 @@ export function renderDeskBoard(
         }
         cands.push({ h: Math.round(r.height), say: t("scrivania.guide.same", { name: oName }) });
       }
+      const prevH = sizes.h[id] ?? "fit";
       edgeDrag(e, {
         el: tileEl,
         min: BOX_MIN,
@@ -1028,6 +1137,11 @@ export function renderDeskBoard(
         done: (h, snap) => {
           setTileHeight(id, snap?.mode === "fit" ? "fit" : h, false);
         },
+        cancel: () => {
+          setBoxHeight(tileEl, prevH);
+          boxEdges(tileEl);
+        },
+        lifetime,
       });
       return;
     }
@@ -1049,6 +1163,7 @@ export function renderDeskBoard(
         if (col === 0 || col === 1) moveTile(id, col, to);
       },
       click: grip ? () => openTileMenu(tileEl, grip) : undefined,
+      lifetime,
     });
   });
 
@@ -1125,22 +1240,23 @@ export function renderDeskBoard(
   };
 
   // Carica misure locali salvate (split + altezze) in modo asincrono
-  void api
-    .viewState(DESK_SIZES_KEY)
-    .then((raw) => {
-      if (!lifetime.closed && !touched) showSizes(parseSizes(raw));
-    })
-    .catch(() => {});
+  void readSizes();
 
   return {
     element: root,
     teardown: () => lifetime.close(),
-    memory: () => ({ sizes, unsaved: saveTimer !== null, moves }),
+    memory: () => ({ vault, sizes: known ? sizes : null, given, moves }),
     adopt: (from) => {
+      // La Scrivania di un altro vault non ha niente da dare a questa.
+      if (from.vault !== vault) return;
       moves = from.moves;
-      if (touched) return;
-      touched = from.unsaved;
-      showSizes(from.sizes);
+      given = { ...from.given, ...given, h: { ...from.given.h, ...given.h } };
+      // Lette già qui, sono più fresche di quelle che si vedevano prima.
+      const under = known ? sizes : from.sizes ?? sizes;
+      const settled = known;
+      known ||= from.sizes !== null;
+      showSizes(withGiven(under));
+      if (settled && saveTimer === null) given = {};
     },
   };
 }

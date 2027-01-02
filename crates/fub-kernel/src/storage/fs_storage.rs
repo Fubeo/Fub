@@ -85,11 +85,53 @@ pub(super) fn tmp_path(path: &Utf8Path) -> Utf8PathBuf {
 /// suo — glielo dà il provider — quindi ciò che attraversa è una `&str`, e la
 /// regola resta scritta una volta sola (difetto 0183).
 pub(crate) fn temp_name(name: &str) -> String {
-    format!(
-        ".{name}.tmp{}-{}",
+    let tail = format!(
+        ".tmp{}-{}",
         std::process::id(),
         TMP_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
-    )
+    );
+    format!(".{}{tail}", fitting(name, 1 + tail.len()))
+}
+
+/// Crea il temporaneo `name` dentro la cartella aperta `parent`, in modo
+/// esclusivo, con i permessi che la destinazione ha già (dove il sistema li ha:
+/// su Windows non c'è una modalità da portare).
+///
+/// Nasce così e non li prende dopo: i byte di un file riservato non passano per
+/// un file leggibile da altri nemmeno per il tempo della scrittura. La umask
+/// può solo togliere bit, quindi chi scrive li rimette com'erano alla fine.
+pub(crate) fn create_temporary(
+    parent: &cap_std::fs::Dir,
+    name: &std::path::Path,
+    existing: Option<&cap_std::fs::Permissions>,
+) -> io::Result<cap_std::fs::File> {
+    let mut options = cap_std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    if let Some(existing) = existing {
+        use cap_std::fs::{OpenOptionsExt, PermissionsExt};
+        options.mode(existing.mode() & 0o7777);
+    }
+    #[cfg(not(unix))]
+    let _ = existing;
+    parent.open_with(name, &options)
+}
+
+/// La stessa regola di [`create_temporary`] per chi scrive per path.
+pub(super) fn create_temporary_at(
+    tmp: &Utf8Path,
+    existing: Option<&std::fs::Metadata>,
+) -> io::Result<std::fs::File> {
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    if let Some(existing) = existing {
+        use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+        options.mode(existing.permissions().mode() & 0o7777);
+    }
+    #[cfg(not(unix))]
+    let _ = existing;
+    options.open(tmp)
 }
 
 /// Ciò che serve sapere di un file che c'è già per dire se Fub lo può
@@ -330,8 +372,16 @@ pub(crate) const TEMP_FILE_EXPIRY_MS: u64 = 24 * 60 * 60 * 1000;
 /// [`is_write_lock`] qui accanto.
 pub(super) fn lock_path(path: &Utf8Path) -> Utf8PathBuf {
     let dir = path.parent().unwrap_or(Utf8Path::new(""));
-    let name = path.file_name().unwrap_or("senza-nome");
-    dir.join(format!(".{name}.lock"))
+    dir.join(lock_name(path.file_name().unwrap_or("senza-nome")))
+}
+
+/// Il **nome** del lock di `name`, senza la cartella: uno solo per tutti i
+/// supporti, o due scrittori dello stesso file non si vedrebbero.
+pub(crate) fn lock_name(name: &str) -> String {
+    format!(
+        ".{}.lock",
+        fitting_any_case(name, ".".len() + ".lock".len())
+    )
 }
 
 /// Questo nome è il compagno di lock di un file?
@@ -413,8 +463,9 @@ pub enum FileNames {
 pub enum WriteMode {
     /// Temporaneo accanto, `fsync`, rename: atomica, e cambia l'inode.
     Replacing,
-    /// `create` + `sync_all` sull'inode che c'è: conserva i titolari, e perde
-    /// l'atomicità.
+    /// I byte nuovi sull'inode che c'è, più `sync_all`: conserva i titolari, e
+    /// perde l'atomicità. Un errore rimette il contenuto di prima; un crash a
+    /// metà no.
     InPlace,
 }
 
@@ -437,7 +488,9 @@ pub fn how_to_write(link: bool, names: FileNames) -> WriteMode {
         // La rename sostituirebbe il collegamento, e da quel momento il file
         // vero non riceverebbe più niente. Non serve contare: un symlink ha
         // già un altro titolare per definizione, ed è l'unico ramo che non è
-        // mai dipeso dalla piattaforma.
+        // mai dipeso dalla piattaforma. `write_with` ci arriva solo quando il
+        // collegamento non porta a un file normale: altrimenti la domanda la fa
+        // sul file vero.
         return WriteMode::InPlace;
     }
     match names {

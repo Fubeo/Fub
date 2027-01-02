@@ -9,13 +9,14 @@ import type { EditorState, StateCommand } from "@codemirror/state";
 import { syntaxTree } from "@codemirror/language";
 import type { SyntaxNode } from "@lezer/common";
 import type { SurfaceAnchor } from "../../../core/registry";
-import { findTrailingAnchor } from "./render";
+import { findTrailingAnchor } from "./trailing-anchor";
+import { headingAddress, withoutClosing } from "./heading-address";
 
 /// Dove il cursore ha un punto da collegare. `insert` c'è quando il blocco
 /// non ha ancora un id: è la scrittura che glielo dà.
 export interface AnchorAtCursor {
   readonly anchor: SurfaceAnchor;
-  readonly insert: { readonly at: number; readonly text: string } | null;
+  readonly insert: { readonly at: number; readonly to?: number; readonly text: string } | null;
 }
 
 const HEADING = /^(?:ATXHeading[1-6]|SetextHeading[12])$/;
@@ -60,12 +61,21 @@ export function anchorAtCursor(state: EditorState, random: () => number = crypto
   if (!node) return null;
   // Con "\n": la lunghezza del testo è in posizioni anche in una nota CRLF.
   const slice = state.doc.sliceString(node.from, node.to);
-  const written = findTrailingAnchor(slice);
+  // Un titolo sottolineato tiene l'id sull'ultima riga del testo, sopra i segni.
+  const rule = node.name.startsWith("Setext") ? node.getChildren("HeaderMark").pop() : undefined;
+  const written = findTrailingAnchor(rule ? slice.slice(0, rule.from - node.from).trimEnd() : slice);
   if (HEADING.test(node.name)) {
     // Un titolo con un id scritto si risolve per quell'id, non per il testo.
     if (written) return { anchor: { kind: "block", id: written.raw }, insert: null };
-    const text = headingText(state, node);
-    return text === "" ? null : { anchor: { kind: "heading", text }, insert: null };
+    const title = headingText(state, node);
+    if (title === "") return null;
+    const text = headingAddress(state, node.from, title);
+    if (text !== null) return { anchor: { kind: "heading", text }, insert: null };
+    // Il testo non basta a tornare qui: il titolo riceve un id, come un paragrafo.
+    const id = freshId(state, random);
+    const line = (rule ? slice.slice(0, rule.from - node.from) : slice).trimEnd();
+    const own = rule ? line : withoutClosing(line);
+    return { anchor: { kind: "block", id }, insert: { at: node.from + own.length, to: node.from + line.length, text: ` ^${id}` } };
   }
   if (written) return { anchor: { kind: "block", id: written.raw }, insert: null };
   const id = freshId(state, random);
@@ -77,7 +87,7 @@ export function anchorAtCursor(state: EditorState, random: () => number = crypto
 export function writeAnchor(found: AnchorAtCursor): StateCommand {
   return ({ state, dispatch }) => {
     if (!found.insert) return true;
-    dispatch(state.update({ changes: { from: found.insert.at, insert: found.insert.text }, userEvent: "input" }));
+    dispatch(state.update({ changes: { from: found.insert.at, to: found.insert.to, insert: found.insert.text }, userEvent: "input" }));
     return true;
   };
 }

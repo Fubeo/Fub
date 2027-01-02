@@ -16,9 +16,8 @@ use std::collections::BTreeMap;
 
 use fub_abi::edit::WriteBase;
 use fub_abi::format::ParseContext;
-use fub_abi::locale::Locale;
 use fub_abi::model::{DocId, LinkTarget};
-use fub_abi::text::{Arg, Message, StringCatalog, Strings, Text};
+use fub_abi::text::Arg;
 use fub_abi::traits::{EntryKind, IndexQuery, IndexResult, ReadApi};
 use fub_abi::transfer::{
     ArtifactSink, ConflictPolicy, ExportProvider, ExportReport, ExportRequest, ExportTarget,
@@ -45,13 +44,21 @@ const CANONICAL_EXT: &str = "md";
 const NOTE_SUMMARY: &str = "markdown.import.summary";
 /// Il nome voluto c'era già: `{wanted}` entra come `{free}`.
 const NOTE_NAME_TAKEN: &str = "markdown.import.name_taken";
+/// Un documento che non è Markdown, in un documento unico.
+const NOTE_NOT_MARKDOWN: &str = "markdown.export.not_markdown";
+/// Un documento o un allegato che non si legge: `{reason}`.
+const NOTE_UNREADABLE: &str = "markdown.export.unreadable";
+const NOTE_ATTACHMENT_UNREADABLE: &str = "markdown.export.attachment_unreadable";
+/// Gli allegati `{attachment}` che l'export non porta.
+const NOTE_ATTACHMENT_NOT_IN_SINGLE: &str = "markdown.export.attachment_not_in_single";
+const NOTE_ATTACHMENT_LEFT_OUT: &str = "markdown.export.attachment_left_out";
 
-/// Le frasi del rapporto d'import (chiave, italiano, inglese). La riga porta
-/// la chiave con i suoi argomenti (`TransferNote::text`) e l'inglese come
-/// ripiego (`message`); la finestra d'import le compone con il catalogo
+/// Le frasi dei rapporti d'import e d'export (chiave, italiano, inglese). La
+/// riga porta la chiave con i suoi argomenti (`TransferNote::text`) e
+/// l'inglese come ripiego (`message`); il client le compone con il catalogo
 /// generato in `apps/client/src/ui/transfer-notes.generated.json`, che somma
 /// queste a quelle di `fub-importers` (`fub_importers::notes`).
-pub const IMPORT_PHRASES: &[(&str, &str, &str)] = &[
+pub const PHRASES: &[(&str, &str, &str)] = &[
     (
         NOTE_SUMMARY,
         "{links} collegamenti, {tags} tag, {headings} titoli",
@@ -62,38 +69,42 @@ pub const IMPORT_PHRASES: &[(&str, &str, &str)] = &[
         "«{wanted}» c'era già: entra come «{free}»",
         "`{wanted}` exists already: imported as `{free}`",
     ),
+    (
+        NOTE_NOT_MARKDOWN,
+        "non è Markdown: resta fuori dal documento unico",
+        "not Markdown: left out of the single document",
+    ),
+    (
+        NOTE_UNREADABLE,
+        "non si legge, quindi resta fuori: {reason}",
+        "could not be read and was left out: {reason}",
+    ),
+    (
+        NOTE_ATTACHMENT_UNREADABLE,
+        "l'allegato {attachment} non si legge, quindi resta fuori: {reason}",
+        "attachment {attachment} could not be read and was left out: {reason}",
+    ),
+    (
+        NOTE_ATTACHMENT_NOT_IN_SINGLE,
+        "l'allegato {attachment} non entra nel documento unico",
+        "attachment {attachment} is not part of the single document",
+    ),
+    (
+        NOTE_ATTACHMENT_LEFT_OUT,
+        "l'allegato {attachment} resta fuori, come richiesto",
+        "attachment {attachment} left out on request",
+    ),
 ];
 
-/// La riga del rapporto per una frase: la chiave in `text`, l'inglese in
-/// `message`.
+/// La riga del rapporto per una frase di [`PHRASES`].
 fn keyed_note(level: NoteLevel, key: &str, args: Vec<Arg>) -> TransferNote {
-    let english: Vec<StringCatalog> = vec![IMPORT_PHRASES
-        .iter()
-        .fold(StringCatalog::new("en"), |catalog, (k, _, en)| {
-            catalog.with(*k, *en)
-        })];
-    let locale = Locale {
-        language: "en".to_string(),
-        ..Locale::default()
-    };
-    let said = Message {
-        key: key.to_string(),
-        args,
-    };
-    let fallback = Strings::new(&english, "en", &locale).render(&Text::Message(said.clone()));
-    let note = match level {
-        NoteLevel::Warning => TransferNote::warning(fallback),
-        NoteLevel::Info | NoteLevel::Error => TransferNote {
-            level,
-            ..TransferNote::info(fallback)
-        },
-    };
-    note.said(said)
+    TransferNote::keyed(level, PHRASES, key, args)
 }
 
-/// Un numero come argomento.
-fn count(name: &str, value: usize) -> Arg {
-    Arg::int(name, i64::try_from(value).unwrap_or(i64::MAX))
+/// Il dettaglio di un errore, come argomento: la frase che porta, senza il
+/// prefisso inglese della variante.
+fn reason(error: &PluginError) -> Arg {
+    Arg::text("reason", error.message().to_string())
 }
 
 // ---------------------------------------------------------------------------
@@ -159,9 +170,9 @@ impl ImportProvider for MarkdownImport {
                 NoteLevel::Info,
                 NOTE_SUMMARY,
                 vec![
-                    count("links", model.links.len()),
-                    count("tags", model.tags.len()),
-                    count("headings", model.outline.len()),
+                    TransferNote::count("links", model.links.len()),
+                    TransferNote::count("tags", model.tags.len()),
+                    TransferNote::count("headings", model.outline.len()),
                 ],
             )
             .about(source.name.clone()),
@@ -346,16 +357,15 @@ impl ExportProvider for MarkdownExport {
                             out.write_artifact(h, &bytes)?;
                             report.artifacts.push(out.close_artifact(h)?);
                         }
-                        Err(and) => report
-                            .log
-                            .push(TransferNote::warning(and.to_string()).about(doc.to_string())),
+                        Err(and) => report.log.push(
+                            keyed_note(NoteLevel::Warning, NOTE_UNREADABLE, vec![reason(&and)])
+                                .about(doc.to_string()),
+                        ),
                     }
                 } else {
                     report.log.push(
-                        TransferNote::warning(
-                            "not Markdown: left out of the single document".to_string(),
-                        )
-                        .about(doc.to_string()),
+                        keyed_note(NoteLevel::Warning, NOTE_NOT_MARKDOWN, Vec::new())
+                            .about(doc.to_string()),
                     );
                 }
                 continue;
@@ -365,9 +375,10 @@ impl ExportProvider for MarkdownExport {
                 // Un documento sparito fra la selezione e la lettura non fa
                 // fallire l'export di altri duecento.
                 Err(and) => {
-                    report
-                        .log
-                        .push(TransferNote::warning(and.to_string()).about(doc.to_string()));
+                    report.log.push(
+                        keyed_note(NoteLevel::Warning, NOTE_UNREADABLE, vec![reason(&and)])
+                            .about(doc.to_string()),
+                    );
                     continue;
                 }
             };
@@ -442,17 +453,23 @@ impl ExportProvider for MarkdownExport {
                 .map_or_else(|| attachment.to_string(), DocId::to_string);
             if request.target != TARGET_FILES {
                 report.log.push(
-                    TransferNote::warning(format!(
-                        "attachment {attachment} is not part of the single document"
-                    ))
+                    keyed_note(
+                        NoteLevel::Warning,
+                        NOTE_ATTACHMENT_NOT_IN_SINGLE,
+                        vec![Arg::text("attachment", attachment.to_string())],
+                    )
                     .about(about),
                 );
                 continue;
             }
             if !attachments {
                 report.log.push(
-                    TransferNote::info(format!("attachment {attachment} left out on request"))
-                        .about(about),
+                    keyed_note(
+                        NoteLevel::Info,
+                        NOTE_ATTACHMENT_LEFT_OUT,
+                        vec![Arg::text("attachment", attachment.to_string())],
+                    )
+                    .about(about),
                 );
                 continue;
             }
@@ -463,12 +480,23 @@ impl ExportProvider for MarkdownExport {
                     report.artifacts.push(out.close_artifact(h)?);
                 }
                 Err(and) => report.log.push(
-                    TransferNote::warning(format!("attachment {attachment}: {and}")).about(about),
+                    keyed_note(
+                        NoteLevel::Warning,
+                        NOTE_ATTACHMENT_UNREADABLE,
+                        vec![
+                            Arg::text("attachment", attachment.to_string()),
+                            reason(&and),
+                        ],
+                    )
+                    .about(about),
                 ),
             }
         }
 
-        if request.target == TARGET_SINGLE {
+        // Ogni nota entrata comincia col suo `# Nome`: vuoto vuol dire nessuna
+        // nota, e un `export.md` di zero byte direbbe riuscito un export che
+        // non ha scritto niente.
+        if request.target == TARGET_SINGLE && !single.is_empty() {
             // Qui il buffer c'è comunque — un documento unico è una
             // concatenazione, e concatenare vuol dire tenere — quindi il sink
             // non fa risparmiare memoria: fa arrivare i byte dove vanno senza

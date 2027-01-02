@@ -28,6 +28,7 @@ function fakePort(cells: Record<string, Record<string, CellReading>>, options: {
   const reads: { path: string; parts: readonly string[] }[] = [];
   const watchers = new Map<string, Set<() => void>>();
   const opened: { path: string; subpath: string | null }[] = [];
+  const arrivals = new Set<() => void>();
   const port: CellValuePort = {
     load: async () => options.reader === false ? null : {
       read: async (path, parts) => {
@@ -43,13 +44,17 @@ function fakePort(cells: Record<string, Record<string, CellReading>>, options: {
       watchers.set(path, set);
       return () => set.delete(changed);
     },
+    arrivals: (arrived) => {
+      arrivals.add(arrived);
+      return () => arrivals.delete(arrived);
+    },
     open: (path, subpath) => opened.push({ path, subpath }),
   };
   const fire = (path: string): void => {
     for (const changed of [...(watchers.get(path) ?? [])]) changed();
   };
   const watching = (path: string): number => watchers.get(path)?.size ?? 0;
-  return { port, reads, opened, fire, watching };
+  return { port, reads, opened, fire, watching, arrivals };
 }
 
 const value = (text: string, extra: Partial<{ error: boolean; stale: boolean }> = {}): CellReading =>
@@ -146,6 +151,21 @@ describe("i valori seguono il file", () => {
     expect(b7.current()).toEqual(value("4.000 €"));
   });
 
+  it("un indice che non risponde non è un file mancante, e si riprova quando un file arriva", async () => {
+    const { values, port, arrivals } = store({ "Conti.xlsx": { "Budget!C7": value("2.520 €") } });
+    const resolve = port.resolve;
+    port.resolve = async () => { throw new Error("l'indice non risponde"); };
+    const seen = values.watch(cellValueRef("Conti.xlsx", "Budget!C7")!, () => {});
+    await settle();
+    expect(seen.current()).toEqual({ state: "unavailable" });
+
+    port.resolve = resolve;
+    for (const arrived of [...arrivals]) arrived();
+    await settle();
+    expect(seen.current()).toEqual(value("2.520 €"));
+    expect(arrivals.size).toBe(0);
+  });
+
   it("cento valori in una nota: una lettura e un ascolto", async () => {
     const file: Record<string, CellReading> = {};
     for (let row = 1; row <= 100; row += 1) file[`Budget!C${row}`] = value(`${row} €`);
@@ -194,6 +214,34 @@ describe("i valori seguono il file", () => {
     const b = none.values.watch(cellValueRef("Conti.xlsx", "Budget!C7")!, () => {});
     await settle();
     expect(b.current()).toEqual({ state: "unavailable" });
+  });
+
+  it("un file che mancava arriva: il valore si legge, e l'ascolto si spegne", async () => {
+    const cells: Record<string, Record<string, CellReading>> = {};
+    const { values, arrivals, fire } = store(cells);
+    const held = values.watch(cellValueRef("Conti.xlsx", "Budget!C7")!, () => {});
+    const other = values.watch(cellValueRef("Altro.xlsx", "C1")!, () => {});
+    await settle();
+    expect(held.current()).toEqual({ state: "missing" });
+    expect(arrivals.size).toBe(1);
+    cells["Conti.xlsx"] = { "Budget!C7": value("2.520 €") };
+    for (const arrived of [...arrivals]) arrived();
+    await settle();
+    expect(held.current()).toEqual(value("2.520 €"));
+    // Un altro manca ancora: si ascolta finché lo si guarda.
+    expect(arrivals.size).toBe(1);
+    other.stop();
+    expect(arrivals.size).toBe(0);
+    // Tolto, e poi rimesso.
+    delete cells["Conti.xlsx"];
+    fire("Conti.xlsx");
+    await settle();
+    expect(held.current()).toEqual({ state: "missing" });
+    cells["Conti.xlsx"] = { "Budget!C7": value("3 €") };
+    for (const arrived of [...arrivals]) arrived();
+    await settle();
+    expect(held.current()).toEqual(value("3 €"));
+    expect(arrivals.size).toBe(0);
   });
 
   it("una lettura che fallisce è «non si legge», non un valore", async () => {

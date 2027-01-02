@@ -4,12 +4,21 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { GridBytesWindow, GridCommandOutcome, GridWindowRequest } from "../../host/contract";
 import type { GridCommandEffect, GridHost } from "./engine";
 import xlsx from "../../__fixtures__/xlsx-grid.json";
+import { COLUMN_HEADER_HEIGHT } from "./engine-parts";
 import { settle, workbookHost, workbookMounted } from "./test-support";
 import { WEBKIT_COMPOSING } from "../../kit/testing";
+import { DEFAULT_SHEET_VIEW } from "./workbook";
 
 afterEach(() => {
   document.body.replaceChildren();
 });
+
+/// Gli avvisi che passano.
+const said: string[] = [];
+vi.mock("../../ui/notify", async (original) => ({
+  ...(await original<typeof import("../../ui/notify")>()),
+  notify: (message: string) => { said.push(message); },
+}));
 
 describe("GridEngine con una cartella di Excel", () => {
   // Quanto basta perché i tre oggetti (colonna J, righe 2-10) si vedano. Ogni
@@ -77,6 +86,24 @@ describe("GridEngine con una cartella di Excel", () => {
     expect(host.querySelector(".grid-object")).toBeNull();
   });
 
+  it.each([["Delete", {}], ["ArrowRight", { shiftKey: true }], ["Enter", {}], ["F2", {}]])(
+    "in sola lettura %s su un oggetto non cambia niente e dice perché", async (name, init) => {
+      const grid = workbookHost();
+      const { engine, viewport } = await workbookMounted(grid);
+      await widened(viewport);
+      const key = (given: KeyboardEventInit) => viewport.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...given }));
+      engine.setReadOnly(true, "Il foglio è in Visualizzazione");
+      key({ key: "5", code: "Digit5", ctrlKey: true, altKey: true });
+      key({ key: "Tab" });
+      expect(engine.selectedObject()?.kind).toBe("shape");
+      said.length = 0;
+      key({ key: name, ...init });
+      await settle();
+      expect(said).toEqual(["Il foglio è in Visualizzazione"]);
+      expect(grid.given).toEqual([]);
+      engine.destroy();
+    });
+
   it("seleziona gli oggetti dalla tastiera, li sposta e li cancella con i comandi", async () => {
     const grid = workbookHost();
     const { engine, host, viewport } = await workbookMounted(grid);
@@ -116,6 +143,44 @@ describe("GridEngine con una cartella di Excel", () => {
     engine.destroy();
   });
 
+  it("un oggetto già al bordo, spinto ancora fuori, segue poi lo zoom del foglio", async () => {
+    // L'immagine sta nell'angolo del foglio: la freccia a sinistra non la
+    // sposta, e il file resta com'è.
+    const grid = workbookHost({
+      window: (window) => {
+        window.objects = window.objects.map((object) => (object.kind === "image" ? { ...object, row: 1, column: 0, dx: 0, dy: 0 } : object));
+      },
+    });
+    const { engine, host, viewport } = await workbookMounted(grid);
+    await widened(viewport);
+    const key = (init: KeyboardEventInit) => viewport.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
+    key({ key: "5", code: "Digit5", ctrlKey: true, altKey: true });
+    expect(engine.selectedObject()?.kind).toBe("image");
+    const width = () => parseFloat(objectAt(host, "image:1")!.style.width);
+    const before = width();
+    key({ key: "ArrowLeft" });
+    await settle();
+    expect(grid.given.map((request) => request.command.id)).toEqual(["object.move"]);
+    engine.previewZoom(200);
+    expect(width()).toBeCloseTo(before * 2, 1);
+    engine.destroy();
+  });
+
+  it("un oggetto che il motore ha lasciato dov'era non resta fermo dove lo si era mostrato", async () => {
+    const grid = workbookHost();
+    const { engine, host, viewport } = await workbookMounted(grid);
+    await widened(viewport);
+    const key = (init: KeyboardEventInit) => viewport.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
+    key({ key: "5", code: "Digit5", ctrlKey: true, altKey: true });
+    const before = objectAt(host, "image:1")!.style.left;
+    key({ key: "ArrowRight", shiftKey: true });
+    expect(objectAt(host, "image:1")!.style.left).not.toBe(before);
+    await settle();
+    expect(grid.given.map((request) => request.command.id)).toEqual(["object.move"]);
+    expect(objectAt(host, "image:1")!.style.left).toBe(before);
+    engine.destroy();
+  });
+
   it("sposta e misura un oggetto col puntatore, e un clic non lo sposta", async () => {
     const grid = workbookHost();
     const { engine, host, viewport } = await workbookMounted(grid);
@@ -142,6 +207,35 @@ describe("GridEngine con una cartella di Excel", () => {
     expect(params).toMatchObject({ kind: "chart", id: chart.id, at: "J10", dx: 0, dy: 0 });
     expect(params.width).toBeCloseTo(chart.width + 10, 1);
     expect(params.height).toBeCloseTo(chart.height + 20, 1);
+    engine.destroy();
+  });
+
+  it("un oggetto scorso sotto le righe bloccate resta ancorato alle sue: solo il gesto che ce lo porta lo blocca", async () => {
+    const grid = workbookHost({ window: (window) => { window.view = { ...DEFAULT_SHEET_VIEW, frozen_rows: 2, frozen_columns: 1 }; } });
+    const { engine, host, viewport } = await workbookMounted(grid);
+    await widened(viewport);
+    const pointer = (target: EventTarget, type: string, x: number, y: number) =>
+      target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, button: 0, buttons: 1, clientX: x, clientY: y }));
+    const placed = () => JSON.parse(grid.given[grid.given.length - 1].command.params) as { at: string };
+    pointer(objectAt(host, "chart:3")!, "pointerdown", 100, 100);
+    pointer(viewport, "pointerup", 100, 100);
+    // Il grafico comincia alla riga 10: scorso, il suo angolo sta sotto la fascia.
+    const under = Number.parseFloat(objectAt(host, "chart:3")!.style.top) - COLUMN_HEADER_HEIGHT - 5;
+    viewport.scrollTop = under;
+    viewport.dispatchEvent(new Event("scroll"));
+    await settle();
+    viewport.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+    await settle();
+    expect(placed().at).toBe("J10");
+    // Tornato in vista e tirato sopra la fascia, invece, si blocca.
+    viewport.scrollTop = 0;
+    viewport.dispatchEvent(new Event("scroll"));
+    await settle();
+    pointer(objectAt(host, "chart:3")!, "pointerdown", 100, 400);
+    pointer(viewport, "pointermove", 100, 400 - under);
+    pointer(viewport, "pointerup", 100, 400 - under);
+    await settle();
+    expect(placed().at).toBe("J1");
     engine.destroy();
   });
 

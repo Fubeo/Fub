@@ -28,14 +28,11 @@ use vectorcraft_doc::color::{GradientKind, GradientPaint, GradientStop};
 use vectorcraft_doc::{StrokeGradientMode, StrokeLayer};
 use vectorcraft_geom::{Affine, Rect};
 
-use crate::differenza::{numero, scrivi_matrice};
+use crate::differenza::{decimali_nel, numero, scrivi_matrice};
 
-/// Le cifre dopo la virgola delle coordinate, come il resto della scena.
-const DECIMALI_GEOMETRIA: usize = 2;
 /// Le cifre di una posizione o di un'opacità, come le scrive il client.
 const DECIMALI_QUOTA: usize = 4;
-/// Quanto un fuoco sta dentro il cerchio, al più, in raggi (`FOCUS_LIMIT`
-/// nel client).
+/// Quanto un fuoco sta dentro il cerchio, al più, in raggi.
 const LIMITE_DEL_FUOCO: f64 = 0.99;
 
 /// Vero se la sfumatura `p` si scrive come una risorsa della scena: lineare
@@ -119,7 +116,8 @@ pub(crate) fn scritta(p: &GradientPaint, limiti: Rect, locale: Affine) -> Option
     if ![s.x, s.y, e.x, e.y, geom.aspect].into_iter().all(finito) {
         return None;
     }
-    let g2 = |v: f64| numero(v, DECIMALI_GEOMETRIA);
+    let decimali = decimali_nel(locale);
+    let g2 = |v: f64| numero(v, decimali);
     let mut attrs: Vec<(&'static str, String)> = vec![("gradientUnits", "userSpaceOnUse".into())];
     let tag = match kind {
         GradientKind::Radial => {

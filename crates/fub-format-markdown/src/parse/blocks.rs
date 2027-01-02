@@ -121,9 +121,13 @@ pub(super) fn convert_block_children<'a>(
     acc: &mut Acc,
     depth: u32,
 ) -> Vec<Block> {
-    node.children()
-        .filter_map(|c| convert_block(c, source, offsets, ctx, acc, depth))
-        .collect()
+    let mut blocks = Vec::new();
+    for child in node.children() {
+        if let Some(block) = convert_block(child, source, offsets, ctx, acc, depth) {
+            push_block(&mut blocks, block, acc);
+        }
+    }
+    blocks
 }
 
 /// Emette un link **e** lo registra nella tabella piatta: sono due gesti che

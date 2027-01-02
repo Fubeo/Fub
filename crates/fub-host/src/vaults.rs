@@ -48,7 +48,7 @@ use fub_abi::PluginError;
 use serde::{Deserialize, Serialize};
 
 /// La versione di schema del file (§15.3).
-const SCHEMA_VERSION: SchemaVersion = SchemaVersion::new(1);
+pub(crate) const SCHEMA_VERSION: SchemaVersion = SchemaVersion::new(1);
 
 /// Quanti vault **non preferiti** si ricordano. I preferiti non si contano e
 /// non scadono: sono una scelta, i recenti sono una traccia.
@@ -107,6 +107,12 @@ pub struct VaultEntry {
     /// costerebbe meno e saprebbe rispondere solo tutto o niente.
     #[serde(default)]
     pub keys_seen: BTreeMap<String, String>,
+    /// Le stesse, per i profili del vault che adesso **non** sono in uso: nome
+    /// del profilo → chiave → accordo. [`Self::keys_seen`] parla del profilo in
+    /// uso; senza questo elenco, andare e tornare fra due profili propri
+    /// chiederebbe ogni volta di accordi già guardati.
+    #[serde(default)]
+    pub keys_seen_profiles: BTreeMap<String, BTreeMap<String, String>>,
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -382,6 +388,21 @@ impl RegistryInner {
         self.update(root, move |entry| entry.keys_seen = keys)
     }
 
+    /// Le scorciatoie già guardate dei profili non in uso di questo vault.
+    fn seen_profile_keys(&self, root: &Utf8Path) -> BTreeMap<String, BTreeMap<String, String>> {
+        if self.closed.load(Ordering::Acquire) {
+            return BTreeMap::new();
+        }
+        let Ok(entries) = self.entries.read() else {
+            return BTreeMap::new();
+        };
+        entries
+            .iter()
+            .find(|and| and.root == root.as_str())
+            .map(|and| and.keys_seen_profiles.clone())
+            .unwrap_or_default()
+    }
+
     /// **L'aspetto intero**: l'icona (`None` = nessuna) e il nome (vuoto =
     /// quello della cartella).
     ///
@@ -557,6 +578,11 @@ impl RegistryInner {
         if pending {
             self.write_deferred();
         }
+        // La coda si svuota **dentro** la scrittura, prima che il file sia a
+        // posto: se il thread lo aspetta già un altro `flush`, qui si vede la
+        // coda vuota con la scrittura ancora in corso. Il suo turno del disco
+        // finisce con lei.
+        drop(lock(&self.disk));
     }
 
     fn ensure_open(&self) -> Result<(), PluginError> {
@@ -713,6 +739,28 @@ impl VaultRegistryHandle {
         self.inner.notes_keys_seen(root, keys)
     }
 
+    /// Restituisce le scorciatoie già viste dei profili non in uso.
+    pub(crate) fn seen_profile_keys(
+        &self,
+        root: &Utf8Path,
+    ) -> BTreeMap<String, BTreeMap<String, String>> {
+        self.inner.seen_profile_keys(root)
+    }
+
+    /// Sostituisce insieme le scorciatoie già viste del profilo in uso e
+    /// quelle degli altri: una scrittura sola, così non si contraddicono.
+    pub(crate) fn notes_profile_keys_seen(
+        &self,
+        root: &Utf8Path,
+        keys: BTreeMap<String, String>,
+        profiles: BTreeMap<String, BTreeMap<String, String>>,
+    ) -> Result<(), PluginError> {
+        self.inner.update(root, move |entry| {
+            entry.keys_seen = keys;
+            entry.keys_seen_profiles = profiles;
+        })
+    }
+
     /// Sostituisce icona e nome visualizzati per una radice.
     pub fn set_look(
         &self,
@@ -757,14 +805,16 @@ fn update_entry(next: &mut Vec<VaultEntry>, root: &str, f: impl FnOnce(&mut Vaul
                 // subito sotto con la sua (`note_opened`).
                 last_opened: fub_kernel::time::now_unix_millis(),
                 keys_seen: BTreeMap::new(),
+                keys_seen_profiles: BTreeMap::new(),
             };
             f(&mut entry);
             next.push(entry);
         }
     }
     // Il tetto si applica **dopo** l'aggiornamento e ai soli non
-    // preferiti, così l'ultimo aperto non può mai essere quello che
-    // esce.
+    // preferiti. La voce di questo gesto non esce mai, qualunque data abbia:
+    // chi toglie la stella a un vault vecchio lo vedrebbe sparire
+    // dall'elenco, col suo nome e la sua icona.
     let mut recent: Vec<usize> = next
         .iter()
         .enumerate()
@@ -772,7 +822,12 @@ fn update_entry(next: &mut Vec<VaultEntry>, root: &str, f: impl FnOnce(&mut Vaul
         .map(|(the, _)| the)
         .collect();
     if recent.len() > RECENT {
-        recent.sort_by_key(|&the| std::cmp::Reverse(next[the].last_opened));
+        recent.sort_by_key(|&the| {
+            (
+                next[the].root != root,
+                std::cmp::Reverse(next[the].last_opened),
+            )
+        });
         let to_remove: std::collections::BTreeSet<usize> =
             recent.into_iter().skip(RECENT).collect();
         let mut the = 0;
@@ -870,6 +925,31 @@ mod tests {
         assert!(list
             .iter()
             .any(|and| and.root == format!("/v{}", RECENT + 4)));
+        assert!(!list.iter().any(|and| and.root == "/v0"));
+    }
+
+    /// Togliere la stella a un vault vecchio lo lascia nell'elenco, anche
+    /// quando i recenti sono già al completo.
+    #[test]
+    fn a_favorite_unstarred_stays_in_the_list() {
+        let owner = VaultRegistry::in_memory();
+        let reg = owner.handle();
+        let old = Utf8Path::new("/vecchio");
+        reg.notes_opened(old, 1).unwrap();
+        reg.set_look(old, Some("book".into()), "Il primo".into())
+            .unwrap();
+        reg.set_favorite(old, true).unwrap();
+        for the in 0..RECENT {
+            reg.notes_opened(Utf8Path::new(&format!("/v{the}")), 100 + the as u64)
+                .unwrap();
+        }
+
+        reg.set_favorite(old, false).unwrap();
+
+        let list = reg.list();
+        assert_eq!(list.len(), RECENT, "il tetto vale come prima");
+        let kept = list.iter().find(|and| and.root == "/vecchio").unwrap();
+        assert_eq!(kept.name, "Il primo");
         assert!(!list.iter().any(|and| and.root == "/v0"));
     }
 
@@ -1226,6 +1306,35 @@ mod tests {
             ["/b", "/a"],
             "dopo il flush il disco ha l'apertura"
         );
+    }
+
+    /// Due chiusure insieme: la seconda trova la coda vuota mentre l'ultima
+    /// scrittura è ancora sul disco, e la aspetta lo stesso.
+    #[test]
+    fn flush_waits_for_a_write_that_already_left_the_queue() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = Utf8PathBuf::from_path_buf(dir.path().join("vaults.json")).unwrap();
+        let (owner, _warning) = VaultRegistry::open(&path);
+        let reg = owner.handle();
+
+        let turn = reg.hold_disk_turn();
+        let (done, finished) = std::sync::mpsc::channel();
+        let flushing = {
+            let reg = reg.clone();
+            std::thread::spawn(move || {
+                reg.flush();
+                done.send(()).unwrap();
+            })
+        };
+        assert!(
+            finished
+                .recv_timeout(std::time::Duration::from_millis(200))
+                .is_err(),
+            "il flush non torna con una scrittura in corso"
+        );
+        drop(turn);
+        flushing.join().unwrap();
+        finished.recv().unwrap();
     }
 
     /// Un altro gesto che scrive mentre due aperture aspettano il thread non le

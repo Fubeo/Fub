@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { t } from "../../i18n/strings";
+import { PDF_TOOL_KEYS, toolOfKey } from "./tool-keys";
 import { describe, expect, it, vi } from "vitest";
 import { openLifetime } from "../../ui/lifetime";
 import { mountPdfFloatingBar, pdfStyleGroup, type PdfBarHandState } from "./floating-bar-pdf";
@@ -114,6 +116,41 @@ describe("editors/pdf/floating-bar-pdf (Piano 9 T17)", () => {
     expect(pdfStyleGroup("arrow")).toBe("shape");
     expect(pdfStyleGroup("select")).toBeNull();
 
+    life.close();
+    el.remove();
+  });
+
+  it("la barra mostra per ogni attrezzo il tasto che lo prende", () => {
+    for (const [tool, { key, shift, shown }] of Object.entries(PDF_TOOL_KEYS)) {
+      expect(t(shown)).toBe(`${shift ? "Maiusc " : ""}${key.toUpperCase()}`);
+      expect(toolOfKey(key.toUpperCase(), shift ?? false)).toBe(tool);
+    }
+    expect(toolOfKey("m", false)).toBeNull();
+
+    // I tasti letti dalla barra montata: il suggerimento è «nome|tasto», o «nome: tasto» in un riquadro stretto.
+    const life = openLifetime();
+    const el = document.createElement("div");
+    const [bar, stage, dock] = [document.createElement("div"), document.createElement("div"), document.createElement("div")];
+    stage.append(dock);
+    el.append(bar, stage);
+    document.body.append(el);
+    const ctrl = mountPdfFloatingBar({
+      state: { mode: "edit", fit: "page", thumbsOpen: false }, el, bar, dock, stage, thumbsEl: () => null, hand: makeHand(),
+      penCase: { selectTool: vi.fn(), selectPen: vi.fn(), openStylePop: vi.fn(), canUndo: () => false, canRedo: () => false, undo: vi.fn(), redo: vi.fn() },
+      isWritable: () => true, isCertifiedLocked: () => false, onToggleThumbs: vi.fn(), onFitPage: vi.fn(), onInsetsChange: vi.fn(),
+    }, life);
+    ctrl.setPinned(true);
+    const seen = new Map<string, string>();
+    for (const tab of ["write", "shapes"]) {
+      ctrl.openTab(tab);
+      for (const button of el.querySelectorAll<HTMLElement>("[data-fb-id][data-tip]")) {
+        const tool = button.dataset.fbId!;
+        if (tool in PDF_TOOL_KEYS) seen.set(tool, button.dataset.tip!.split(/\||: /)[1] ?? "");
+      }
+    }
+    for (const tool of ["select", "pen", "hi", "eraser", "lasso", "note", "rect", "ellipse", "line", "arrow"] as const) {
+      expect([tool, seen.get(tool)]).toEqual([tool, t(PDF_TOOL_KEYS[tool].shown)]);
+    }
     life.close();
     el.remove();
   });

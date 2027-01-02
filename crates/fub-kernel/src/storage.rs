@@ -74,6 +74,7 @@ mod fs_atomic;
 mod fs_storage;
 mod fs_trait;
 mod mem;
+mod service_name;
 
 pub use api::{
     ConditionalWrite, DirEntry, EntryKind, FileIdentity, FileWitness, Merge, Stat, VaultStorage,
@@ -82,7 +83,7 @@ pub use api::{
 use durable::exclusive_lock_entro;
 pub use durable::{do_not_overwrite, update_atomic, write_atomic, Durable};
 use durable::{exclusive_lock, LOCK_RETRY_INTERVAL, RETRY_LOCK};
-pub(crate) use fs_atomic::{atomic_replace, rename_no_replace_path, utf8_entry_path};
+pub(crate) use fs_atomic::{atomic_replace, rename_no_replace_path, stat_listed, utf8_entry_path};
 #[cfg(windows)]
 use fs_atomic::{exclusive_lock_required, rename_no_replace_move_file};
 pub use fs_atomic::{folders_to_sync, sync_folder};
@@ -101,15 +102,18 @@ pub use fs_storage::{
     CHANGE_STAMP_GRAIN,
 };
 use fs_storage::{
-    change_stamp_of_file, lock_path, stat_of, stat_with, tmp_path, witness_of_file, TMP_SEQ,
+    change_stamp_of_file, create_temporary_at, lock_path, stat_of, stat_with, tmp_path,
+    witness_of_file, TMP_SEQ,
 };
 pub(crate) use fs_storage::{
-    folder_refuses, is_write_lock, is_write_temporary, refuse_read_only, temp_name, ReadOnlyFile,
-    ReadOnlyFolder, WriteBits, TEMP_FILE_EXPIRY_MS,
+    create_temporary, folder_refuses, is_write_lock, is_write_temporary, lock_name,
+    refuse_read_only, temp_name, ReadOnlyFile, ReadOnlyFolder, WriteBits, TEMP_FILE_EXPIRY_MS,
 };
 #[cfg(windows)]
 pub(crate) use fs_storage::{windows_change_stamp, windows_identity};
 pub use mem::MemStorage;
+use service_name::fitting_any_case;
+pub(crate) use service_name::{fitting, head, is_shortened};
 
 #[cfg(test)]
 mod tests;

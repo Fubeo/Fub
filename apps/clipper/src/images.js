@@ -22,11 +22,13 @@
   function planDownloads(assets, wanted) {
     // wanted: array of orig_url explicitly checked by the user.
     var errs = [];
+    var skipped = { over: 0, badUrl: 0, unlisted: 0 };
     var chosen = [];
     var byUrl = {};
     (assets || []).forEach(function (a) { byUrl[a.orig_url] = a; });
     var list = Array.isArray(wanted) ? wanted.slice(0, MAX_DOWNLOADS) : [];
     if (Array.isArray(wanted) && wanted.length > MAX_DOWNLOADS) {
+      skipped.over = wanted.length - MAX_DOWNLOADS;
       errs.push("max " + MAX_DOWNLOADS + " downloads per capture");
     }
     var badUrl = 0, unlisted = 0;
@@ -37,7 +39,9 @@
     });
     if (badUrl) errs.push(badUrl + " URL(s) refused (not http(s))");
     if (unlisted) errs.push(unlisted + " URL(s) refused (not a listed asset)");
-    return { chosen: chosen, errors: errs };
+    // `skipped` conta ciò che resta fuori, per chi lo dice nella sua lingua.
+    skipped.badUrl = badUrl; skipped.unlisted = unlisted;
+    return { chosen: chosen, errors: errs, skipped: skipped };
   }
 
   // Content hash of downloaded bytes. WebCrypto only: when subtle crypto is

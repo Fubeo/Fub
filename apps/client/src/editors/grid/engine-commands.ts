@@ -21,7 +21,11 @@ import { samePosition } from "./engine-geometry";
 import { applySourceEdit, cellToOpen, emptyEdit, insertedObject, type GridRun } from "./engine-host";
 import { PASTE_FROM, SORTS, regionOf, Waiting, FILL_COMMANDS, UNDO, REDO, HISTORY_RETRIES, type HeldStep } from "./engine-parts";
 import { moves as mayMove } from "./engine-moves";
+import { motivo } from "./motivi";
 import type { GridEngine } from "./engine";
+
+/// Il rifiuto di un comando dato guardando un foglio che intanto è cambiato.
+const MOVED = { kind: "bad_args", message: "grid.sheet.moved" } as const;
 
 /// «Inserisci foglio» senza un nome: il foglio nuovo prende il primo nome
 /// libero nella lingua dell'interfaccia («Foglio2»), come in Excel. Il motore
@@ -101,7 +105,7 @@ export const commandsMethods = {
     if (id === UNDO) return this.undo();
     if (id === REDO) return this.redo();
     if (!state.enabled) {
-      if (state.reason) this._refuse(t("grid.workbook.command_off", { reason: state.reason }));
+      if (state.reason) this._refuse(t("grid.workbook.command_off", { reason: motivo(state.reason) ?? state.reason }));
       return false;
     }
     if (this._triedFirst(() => { if (!this._command(id, params, after)) after?.(false); }, { moves: !this._changes(id), drop: () => after?.(false) })) return true;
@@ -206,7 +210,7 @@ export const commandsMethods = {
       // ferma dietro di lui; se la scrittura ha fatto riaprire la cartella va
       // alla sessione nuova, che ritrova la cronologia, appena si apre.
       if (history && await this._awaitWriting()) {
-        // La riapertura azzera i comandi in coda (`_pendingCommandMode`).
+        // La riapertura ha azzerato i comandi in coda (`_pendingCommandMode`).
         if (!this._destroyed) this._holdHistory([{ command, moves, refused: refusals }]);
         finish({ ok: false, error: null });
         return;
@@ -223,7 +227,8 @@ export const commandsMethods = {
         if (history && this._refused.count !== refusals) this._publishConfirmed(ticket, "input");
         else reached = await this._giveNow(command, history, epoch, edits, ticket, moves, done ? finish : undefined, seen);
       } finally {
-        if (epoch === this._bytesEpoch) this._pendingCommandMode = Math.max(0, this._pendingCommandMode - 1);
+        // Contato fra quelli della sessione in cui si è dato.
+        if (given === this._bytesEpoch) this._pendingCommandMode = Math.max(0, this._pendingCommandMode - 1);
         finish({ ok: false, error: null });
       }
       // Un salvataggio ha riaperto la cartella mentre il passo era in volo:
@@ -362,7 +367,7 @@ export const commandsMethods = {
     try {
       // Dato guardando un foglio che intanto è cambiato: la sua selezione
       // nominerebbe altre celle.
-      if (!history && this._writes(command.id) && this._layout.stale(command)) throw new Error(t("grid.draft.moved"));
+      if (!history && this._writes(command.id) && this._layout.stale(command)) throw MOVED;
       outcome = await host.gridBytesCommand(state.surface, state.instance, { revision: state.session.revision, command: namedSheet(command, state.session) });
       if (!current()) return false;
       if (viewed && !emptyEdit(outcome.commit.edit)) {
@@ -394,14 +399,15 @@ export const commandsMethods = {
       // Un rifiuto col codice del provider si dice nella lingua di chi
       // guarda, non con la prosa inglese del motore.
       const refusal = gridRefusalOf(error);
-      const reason = refusal ? gridRefusalText(refusal, command.params) : errorText(error);
+      const raw = refusal ? gridRefusalText(refusal, command.params) : errorText(error);
+      const reason = refusal ? raw : motivo(raw) ?? raw;
       if (failed) {
         failed(reason);
         return true;
       }
       if (this._writes(command.id)) this._refusedWrite(reason, null);
       if (done) {
-        done(refusal ? { ok: false, error: reason, refusal } : { ok: false, error: reason });
+        done(refusal ? { ok: false, error: raw, refusal } : { ok: false, error: raw });
         return true;
       }
       this._refuse(t("grid.workbook.command_failed", { error: reason }));
@@ -441,10 +447,19 @@ export const commandsMethods = {
     const opening = adopted && !this._editing ? cellToOpen(outcome.result) : null;
     if (opening && current()) this._openAsked(opening.text);
     if (emptyEdit(outcome.commit.edit)) {
+      if (last && command.id === "object.move") this._placed = null;
+      if (command.id === "data.filterBy") this._filterRead(command.params);
       this._showView(this._sheet().id, false);
       return true;
     }
     await this._refreshBytes(state, epoch);
+    if (command.id === "data.filterBy") this._filterRead(command.params);
+    // Un oggetto già al bordo non si è mosso: il posto mostrato in anticipo
+    // non ha un cambio che lo tolga, e allo zoom resterebbe fermo.
+    if (last && command.id === "object.move" && this._placed && current()) {
+      this._placed = null;
+      this._render();
+    }
     if (last && current() && FLASHING.has(command.id)) this._flashSelection(outcome.selection);
     if (inserted && current() && settled === this._moves && this._objectByKey(inserted)) this._selectObject(inserted);
     return true;
@@ -540,6 +555,7 @@ export const commandsMethods = {
       this._showSheet(true);
       this._sheetTabs?.footer.select(selection.sheet);
       void this._loadViewport();
+      this._refreshFilter();
     }
     this._selection = this._clampedSelection(next);
     // Righe o colonne intere (Inserisci o Elimina righe, e il loro annulla:
@@ -589,7 +605,8 @@ export const commandsMethods = {
 
   /// Se la sessione è a comandi, o lo sarà quando la coda arriva al provider.
   _commandMode(this: GridEngine): boolean {
-    return this._confirmedCommands || this._pendingCommandMode > 0;
+    // Ciò che una riapertura riporta va al provider come comando.
+    return this._confirmedCommands || this._pendingCommandMode > 0 || this._carried.length > 0;
   },
 
   /// Se il comando `id` può cambiare la cartella: chi non si sa, sì.

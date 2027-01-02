@@ -13,12 +13,17 @@
 // e l'uscita dalla tabella: dalla prima riga la freccia su esce, dall'ultima
 // la freccia giù, Escape torna al testo dopo la tabella.
 import type { EditorActionState } from "../../../core/editor-actions";
-import { displayBinding } from "../../../../ui/commands";
+import { hideable } from "./comments/hide";
+import { displayBinding, keyboardPlatform, matchesBinding } from "../../../../ui/commands";
+import { fieldHistoryStep, runFieldHistory } from "../../../../ui/field-history";
 import { showContextMenu, type MenuItem } from "../../../../ui/menu";
 import { notify } from "../../../../ui/notify";
-import { t, type Key } from "../../../../i18n/strings";
+import { resolvedLanguage, t, type Key } from "../../../../i18n/strings";
+import { TABLE_SHEET_ACTION } from "./cursor-actions";
 import { liveStrings } from "./strings";
+import { TABLE_CHORDS } from "./table-chords";
 import { setSanitizedHtml } from "../../../../ui/sanitize";
+import { composingKey } from "../../../../kit/ime";
 import { readClipboard, writeClipboardText } from "../../../../platform/clipboard";
 import type { TableAlign, TableCaps, TableEdit, TableMenuEntry } from "../../../../tabella/adapter";
 import type { TableTarget } from "../../../../tabella/commands";
@@ -36,8 +41,9 @@ import {
   moveColumns,
   moveRows,
   pasteMatrix,
-  rangeWrapped,
+  rangesWrapped,
   setAlign,
+  shownCellText,
   sortRows,
   tableWidth,
   toggleWrap,
@@ -45,6 +51,7 @@ import {
   type GridRange,
   type TableData,
 } from "./table-model";
+export { shownCellText } from "./table-model";
 import { escapeLinkLabel, linkDestination } from "./link-syntax";
 
 /// Ciò che la griglia chiede all'editor che la ospita.
@@ -72,7 +79,8 @@ export interface TableGridHost {
   /// Un clic con Mod su un link o un tag dentro una cella: `true` se l'ha seguito.
   activate(event: MouseEvent): boolean;
   /// La lingua che la nota dichiara (`lang:` nel frontmatter), o `null`: la
-  /// serie della maniglia e la somma la usano al posto di quella di Fub.
+  /// serie della maniglia, la somma e l'ordinamento la usano al posto di quella
+  /// di Fub.
   language?(): string | null;
   /// Il fuoco è entrato nella griglia.
   focused(): void;
@@ -88,7 +96,7 @@ export interface TableGridHost {
 }
 
 /// L'azione «Trasforma in foglio» (T52), per il menu del blocco della tabella.
-export const TABLE_SHEET_ACTION = "markdown.table.sheet";
+export { TABLE_SHEET_ACTION };
 
 /// La voce del grafico nel menu della griglia (T54).
 export interface TableChartAction {
@@ -100,6 +108,8 @@ export interface TableChartAction {
 /// Le azioni dell'editor che la griglia sa fare sulle proprie celle, quando
 /// è lei ad avere il fuoco (la barra di formattazione).
 export interface TableGridActions {
+  /// Riprende il fuoco sulla cella scelta, o nel campo di quella aperta.
+  focus(): void;
   actionState(id: string): EditorActionState;
   runAction(id: string): boolean;
   /// Le celle scelte, una volta ciascuna e senza l'intestazione, col testo che
@@ -141,37 +151,14 @@ const CAPS: TableCaps = {
 
 const UNAVAILABLE: EditorActionState = { enabled: false, active: null };
 
-/// Le enfasi che una cella può avere attorno a tutto il suo testo: la cella
-/// mostra ciò che sta dentro. Il barrato (`~~`) non c'è: è un'altra regola.
-const SHOWN_WRAPS = ["**", "__", "==", "*", "_", "`"] as const;
-const STRUCK = "~~";
-
-/// Il testo che una cella mostra, per chi legge i valori (la somma della
-/// banda): senza gli spazi attorno e senza le enfasi che lo avvolgono tutto,
-/// così «**1.200**» vale «1.200». Un testo tutto barrato («~~100~~») è un
-/// valore cancellato, che i conti non devono vedere: vale una cella vuota.
-export function shownCellText(text: string): string {
-  let shown = text.trim();
-  for (let changed = true; changed;) {
-    changed = false;
-    if (shown.length > STRUCK.length * 2 && shown.startsWith(STRUCK) && shown.endsWith(STRUCK)) return "";
-    for (const mark of SHOWN_WRAPS) {
-      if (shown.length > mark.length * 2 && shown.startsWith(mark) && shown.endsWith(mark)) {
-        shown = shown.slice(mark.length, -mark.length).trim();
-        changed = true;
-      }
-    }
-  }
-  return shown;
-}
-
 const toCell = (position: GridPosition) => ({ row: position.row, column: position.col });
 const toPosition = (cell: { readonly row: number; readonly column: number }): GridPosition => ({ row: cell.row, col: cell.column });
 const toGridRange = (range: Range): GridRange => ({ top: range.r0, left: range.c0, bottom: range.r1, right: range.c1 });
 
 /// La tabella dopo un `TableEdit`, col modello del Markdown; la stessa se il
-/// formato non lo sa fare.
-export function applyTableEdit(data: TableData, edit: TableEdit): TableData {
+/// formato non lo sa fare. `language` è quella della nota, o di Fub:
+/// l'ordinamento ci legge i numeri.
+export function applyTableEdit(data: TableData, edit: TableEdit, language: string): TableData {
   switch (edit.kind) {
     case "set":
       return edit.blocks.reduce((next, block) => pasteMatrix(next, { row: block.row, col: block.column }, block.rows), data);
@@ -182,7 +169,7 @@ export function applyTableEdit(data: TableData, edit: TableEdit): TableData {
     case "insert-columns": return insertColumns(data, edit.at, edit.count);
     case "delete-columns": return deleteColumns(data, edit.from, edit.to);
     case "move-columns": return moveColumns(data, edit.from, edit.to, edit.by);
-    case "sort": return sortRows(data, edit.column, edit.direction);
+    case "sort": return sortRows(data, edit.column, edit.direction, language);
     case "align": return setAlign(data, edit.from, edit.to, edit.align);
     case "merge":
     case "split":
@@ -311,6 +298,7 @@ export class TableGrid implements TableGridActions {
       size: () => ({ rows: this.#data.rows.length, columns: tableWidth(this.#data) }),
       caps: () => CAPS,
       cellText: (row, column) => this.#data.rows[row]?.[column] ?? "",
+      countedText: (row, column) => shownCellText(this.#data.rows[row]?.[column] ?? ""),
       renderCell: (row, column, into) => {
         const html = host.cellHtml(row, column);
         if (html === null) into.textContent = this.#data.rows[row]?.[column] ?? "";
@@ -323,36 +311,62 @@ export class TableGrid implements TableGridActions {
       draft: host.draft ? (edit) => this.#draft(edit) : undefined,
       undo: () => host.undo(),
       redo: () => host.redo(),
+      fieldHistory: (event) => {
+        const step = fieldHistoryStep(event, keyboardPlatform(navigator.platform));
+        return step !== null && runFieldHistory(step);
+      },
       leave: (where) => host.leave(where),
       activate: (event) => host.activate(event),
       format: (which) => this.runAction(FORMATS[which]),
       formatInput: (which, input) => wrapInput(input, which === "bold" ? "**" : which === "italic" ? "*" : "~~"),
       openMenu: (entries, at) => {
-        const { focus } = this.#frame.selection;
+        const { active } = this.#frame;
         const menu = tableMenu(entries, {
-          align: this.#data.aligns[focus.column] ?? null,
+          align: this.#data.aligns[active.column] ?? null,
           paste: host.readOnly() ? null : () => this.#paste(),
           chart: host.readOnly() ? null : host.chart?.() ?? null,
           sheet: host.readOnly() ? null : host.sheet?.() ?? null,
         });
-        const column = (this.#data.rows[0]?.[focus.column] ?? "").trim();
+        const column = (this.#data.rows[0]?.[active.column] ?? "").trim();
         showContextMenu(at, menu.items, {
           header: {
             icon: "fmt-table",
             kind: t("editor_menu.head.table"),
-            name: focus.row === 0
-              ? t("table.menu.head.header", { column: column || columnName(focus.column) })
-              : t("table.menu.head.cell", { row: focus.row, column: column || columnName(focus.column) }),
+            name: active.row === 0
+              ? t("table.menu.head.header", { column: column || columnName(active.column) })
+              : t("table.menu.head.cell", { row: active.row, column: column || columnName(active.column) }),
           },
           clipboard: menu.clipboard,
         });
       },
-      writeClipboard: (data) => writeClipboardText(data.text),
+      // Gli appunti che non rispondono si dicono qui; la cornice, col rifiuto,
+      // non segna il taglio.
+      writeClipboard: (data) => writeClipboardText(data.text).catch((error: unknown) => {
+        notify(t("editor_menu.copy_failed"), "guasto");
+        throw error;
+      }),
       notice: (text) => notify(text, "info"),
       language: () => host.language?.() ?? null,
       focused: () => host.focused(),
       changed: () => host.changed(),
     }, "markdown-rendered");
+    this.element.addEventListener("keydown", (event) => this.#chord(event));
+  }
+
+  /// Le scorciatoie di righe e colonne: la griglia non è testo dell'editor, e
+  /// la sua tastiera non le riceve. AltGr, che su Windows arriva come Ctrl+Alt,
+  /// scrive un carattere.
+  #chord(event: KeyboardEvent): void {
+    if (event.defaultPrevented || composingKey(event)) return;
+    if (event.key.length === 1 && event.getModifierState("AltGraph")) return;
+    const platform = keyboardPlatform(navigator.platform);
+    for (const [id, chord] of Object.entries(TABLE_CHORDS)) {
+      if (!matchesBinding(event, chord, platform)) continue;
+      event.preventDefault();
+      event.stopPropagation();
+      this.runAction(id);
+      return;
+    }
   }
 
   get element(): HTMLElement {
@@ -380,9 +394,9 @@ export class TableGrid implements TableGridActions {
 
   /// La tabella è cambiata nel testo (una modifica, un annulla, un altro
   /// riquadro): si ridisegna, e la selezione resta dov'era finché c'è.
-  update(data: TableData): void {
+  update(data: TableData, own = false): void {
     this.#data = data;
-    this.#frame.update();
+    this.#frame.update(own);
     // Le celle scelte sono le stesse, ma i loro valori no (un annulla, un
     // ripeti, la nota ricaricata dal disco): chi le legge, come la somma della
     // banda, rilegge.
@@ -390,9 +404,9 @@ export class TableGrid implements TableGridActions {
   }
 
   /// Porta il fuoco nella griglia: sulla prima o sull'ultima riga (entrando
-  /// con le frecce dal testo), o su una cella.
-  focus(at: "first" | "last" | GridPosition = this.selection.focus): void {
-    this.#frame.focus(typeof at === "string" ? at : toCell(at));
+  /// con le frecce dal testo), o su una cella; senza, riporta solo il fuoco.
+  focus(at?: "first" | "last" | GridPosition): void {
+    this.#frame.focus(at === undefined ? undefined : typeof at === "string" ? at : toCell(at));
   }
 
   /// Rimette una selezione salvata, per una griglia ridisegnata da capo.
@@ -428,11 +442,11 @@ export class TableGrid implements TableGridActions {
   // ── Azioni della barra ─────────────────────────────────────────────────────
 
   actionState(id: string): EditorActionState {
+    if (!this.#frame.chosen) return UNAVAILABLE;
     const editable = !this.#host.readOnly();
-    const range = toGridRange(this.#frame.range);
     const wrap = WRAPS[id];
     if (wrap) {
-      return { enabled: editable, active: editable && rangeWrapped(this.#data, range, wrap[0], wrap[1]) };
+      return { enabled: editable, active: editable && rangesWrapped(this.#data, this.#frame.ranges.map(toGridRange), wrap[0], wrap[1]) };
     }
     if (id === "markdown.clear" || id === "markdown.link") return { enabled: editable, active: null };
     if (id === TABLE_SHEET_ACTION) return { enabled: editable && (this.#host.sheet?.() ?? null) !== null, active: null };
@@ -442,11 +456,30 @@ export class TableGrid implements TableGridActions {
   }
 
   runAction(id: string): boolean {
-    if (this.#host.readOnly()) return false;
-    const range = toGridRange(this.#frame.range);
+    if (!this.#frame.chosen || this.#host.readOnly()) return false;
+    if (!this.actionState(id).enabled) return false;
+    const wasEditing = this.#frame.editing;
+    const cell = this.#frame.active;
+    // La cella aperta entra prima col solo testo scritto: l'azione vale sul
+    // testo confermato, senza accettare la proposta del completamento.
+    this.#frame.confirmTyped();
+    const active = this.#frame.active;
+    const beforeRange = this.#frame.range;
+    const rows = this.#data.rows.length;
+    const columns = tableWidth(this.#data);
+    const text = this.#data.rows[active.row]?.[active.column] ?? "";
+    const ran = this.#runConfirmedAction(id);
+    if (wasEditing && ran && this.#reopens(id, active, beforeRange, rows, columns, text)) {
+      this.#frame.beginEditing(cell);
+    }
+    return ran;
+  }
+
+  #runConfirmedAction(id: string): boolean {
+    const ranges = this.#frame.ranges.map(toGridRange);
     const wrap = WRAPS[id];
-    if (wrap) return this.#write(toggleWrap(this.#data, range, wrap[0], wrap[1]));
-    if (id === "markdown.clear") return this.#write(clearFormatting(this.#data, range));
+    if (wrap) return this.#write(toggleWrap(this.#data, ranges, wrap[0], wrap[1], id === "markdown.comment" ? hideable : undefined));
+    if (id === "markdown.clear") return this.#write(clearFormatting(this.#data, ranges));
     if (id === "markdown.link") {
       this.#link();
       return true;
@@ -457,6 +490,26 @@ export class TableGrid implements TableGridActions {
       return sheet !== null;
     }
     return this.#frame.runCommand(id);
+  }
+
+  #reopens(
+    id: string,
+    active: { readonly row: number; readonly column: number },
+    range: Range,
+    rows: number,
+    columns: number,
+    text: string,
+  ): boolean {
+    if (id === "markdown.link" || id === TABLE_SHEET_ACTION) return false;
+    const now = this.#frame.active;
+    const nowRange = this.#frame.range;
+    const sameSpot = now.row === active.row && now.column === active.column
+      && nowRange.r0 === range.r0 && nowRange.c0 === range.c0
+      && nowRange.r1 === range.r1 && nowRange.c1 === range.c1;
+    if (!sameSpot) return false;
+    if (WRAPS[id] || id === "markdown.clear") return true;
+    return this.#data.rows.length === rows && tableWidth(this.#data) === columns
+      && (this.#data.rows[now.row]?.[now.column] ?? "") === text;
   }
 
   /// «Incolla» dal menu: gli appunti si leggono, poi la cornice li scrive
@@ -473,10 +526,15 @@ export class TableGrid implements TableGridActions {
     }).catch(() => notify(t("editor_menu.paste_failed"), "guasto"));
   }
 
+  /// La lingua in cui si leggono i valori: quella della nota, o di Fub.
+  #language(): string {
+    return this.#host.language?.() || resolvedLanguage();
+  }
+
   // ── Scrittura ──────────────────────────────────────────────────────────────
 
   #apply(edit: TableEdit, select: TableTarget): boolean {
-    const next = applyTableEdit(this.#data, edit);
+    const next = applyTableEdit(this.#data, edit, this.#language());
     if (next === this.#data) return false;
     return this.#host.write(next, { anchor: toPosition(select.anchor), focus: toPosition(select.focus) });
   }
@@ -486,7 +544,7 @@ export class TableGrid implements TableGridActions {
   /// selezione resta sulla cella. La griglia si aggiorna sul posto senza
   /// toccare il campo aperto (IMP-6100).
   #draft(edit: TableEdit): boolean {
-    const next = applyTableEdit(this.#data, edit);
+    const next = applyTableEdit(this.#data, edit, this.#language());
     if (next === this.#data || !this.#host.draft) return next === this.#data;
     const { anchor, focus } = this.#frame.selection;
     return this.#host.draft(next, { anchor: toPosition(anchor), focus: toPosition(focus) });
@@ -506,11 +564,11 @@ export class TableGrid implements TableGridActions {
   /// Un link nella cella attiva: il testo diventa l'etichetta, e si resta a
   /// scrivere l'indirizzo.
   #link(): void {
-    const { focus } = this.#frame.selection;
-    const text = this.#data.rows[focus.row]?.[focus.column] ?? "";
+    const { active } = this.#frame;
+    const text = this.#data.rows[active.row]?.[active.column] ?? "";
     const url = /^(?:[a-z][a-z0-9+.-]*:\/\/|www\.|mailto:)\S+$/i.test(text.trim());
     const value = url ? `[](${linkDestination(text.trim())})` : `[${escapeLinkLabel(text)}]()`;
-    this.#frame.beginEditing(focus, value, url ? 1 : value.length - 1);
+    this.#frame.beginEditing(active, value, url ? 1 : value.length - 1);
   }
 }
 

@@ -18,7 +18,7 @@ use wordcraft_doc::{Document, PartKind, Pos, StoryRef};
 use wordcraft_docx::ink;
 use wordcraft_engine::cmd::insert::base64_decode;
 use wordcraft_engine::layout::DocLayout;
-use wordcraft_engine::Selection;
+use wordcraft_engine::{CmdError, Selection, Session};
 use wordcraft_layout::hit::ObjectHit;
 use wordcraft_layout::para::ClKind;
 use wordcraft_layout::{Page, Placed};
@@ -186,6 +186,7 @@ impl Docs {
             }
         }
         doc.stories.before_command(&doc.session);
+        doc.places.before_command(&doc.session, None);
         doc.session.run(id, &params)?;
 
         let pos = match &old {
@@ -254,8 +255,10 @@ impl Docs {
         doc.session.sel = whole(&pos);
         doc.session.touch();
         doc.stories.after_command(&doc.session, false);
+        doc.places
+            .after_command(&doc.session, &mut doc.stories, None);
         doc.revision += 1;
-        Ok(doc.outcome(&before, json!({ "pos": pos }), None))
+        Ok(doc.outcome(&before, json!({ "pos": pos }), None, None))
     }
 }
 
@@ -277,6 +280,58 @@ fn object_at<'d>(doc: &'d Document, pos: &Pos) -> Option<&'d InlineObject> {
 /// Se a `pos` c'è un oggetto che si può scegliere insieme ad altri.
 pub(crate) fn is_drawing_at(doc: &Document, pos: &Pos) -> bool {
     object_at(doc, pos).is_some_and(InlineObject::is_drawing)
+}
+
+/// I comandi che il motore dà al solo primo degli oggetti scelti; gli altri che servono qui (girare,
+/// riempire, contornare) li cambiano già tutti.
+const ONE_BY_ONE: [&str; 4] = [
+    "arrange.bringForward",
+    "arrange.nudge",
+    "arrange.sendBackward",
+    "arrange.wrap",
+];
+
+/// Esegue un comando; con più oggetti scelti vale per ciascuno, in un passo solo di Annulla, e restano
+/// scelti tutti. Chi non lo può prendere (un'immagine nella riga non si sposta) resta com'è: il comando
+/// non riesce solo se non lo prende nessuno.
+pub(crate) fn run_on_chosen(
+    session: &mut Session,
+    id: &str,
+    params: &Value,
+    join: bool,
+) -> Result<Value, CmdError> {
+    if session.also_selected.is_empty() || !ONE_BY_ONE.contains(&id) {
+        return session.run(id, params);
+    }
+    let sel = session.sel.clone();
+    let also = std::mem::take(&mut session.also_selected);
+    let others = also.iter().map(|pos| {
+        let mut end = pos.clone();
+        end.off += OBJ.len_utf8();
+        Selection {
+            anchor: pos.clone(),
+            focus: end,
+        }
+    });
+    let mut done = None;
+    let mut refused = None;
+    for one in std::iter::once(sel.clone()).chain(others) {
+        session.choose_text(one);
+        if join || done.is_some() {
+            session.join_next_undo();
+        }
+        match session.run(id, params) {
+            Ok(result) => done = done.or(Some(result)),
+            Err(error) => refused = refused.or(Some(error)),
+        }
+    }
+    session.choose_text(sel);
+    session.also_selected = also;
+    match (done, refused) {
+        (Some(result), _) => Ok(result),
+        (None, Some(error)) => Err(error),
+        (None, None) => Ok(Value::Null),
+    }
 }
 
 /// La chiave dell'SVG dell'immagine a `pos`, se è un disegno di Fub.

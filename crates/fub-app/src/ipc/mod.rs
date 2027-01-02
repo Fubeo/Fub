@@ -20,7 +20,7 @@ use std::sync::Arc;
 
 use camino::Utf8Path;
 use camino::Utf8PathBuf;
-use fub_abi::command::{CommandOutcome, CommandSpec, InvokeMode};
+use fub_abi::command::{CommandOutcome, CommandSpec, InvokeMode, UndoStep};
 use fub_abi::edit::{Revision, WriteBase};
 use fub_abi::format::SourceKind;
 use fub_abi::grid::{GridApplyRequest, GridCommit, GridSurfaceSpec, GridWindowRequest};
@@ -153,6 +153,7 @@ pub(crate) fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + '
         config_health,
         recover_config,
         open_document_window,
+        list_document_windows,
         close_document_window,
         finish_main_close,
         read_document,

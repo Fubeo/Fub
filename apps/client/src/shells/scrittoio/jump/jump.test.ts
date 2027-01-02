@@ -100,4 +100,76 @@ describe("jump/jump (T5)", () => {
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
     expect(isJumpOpen()).toBe(false);
   });
+
+  it("Backspace, Delete e Invio chiudono Salta senza passare al campo sotto", () => {
+    const app = document.createElement("div");
+    app.id = "app";
+    app.getBoundingClientRect = () => rect(0, 0, 800, 600);
+    document.body.append(app);
+
+    const btn = document.createElement("button");
+    btn.textContent = "Uno";
+    btn.getBoundingClientRect = () => rect(20, 20, 60, 24);
+
+    const field = document.createElement("textarea");
+    field.getBoundingClientRect = () => rect(20, 80, 200, 80);
+    const seen: string[] = [];
+    field.addEventListener("keydown", (event) => seen.push(event.key));
+
+    app.append(btn, field);
+    const hit = () => btn;
+
+    for (const key of ["Backspace", "Delete", "Enter"]) {
+      expect(openJump({ root: app, elementFromPoint: hit })).toBe(true);
+      const ev = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+      field.dispatchEvent(ev);
+      expect(isJumpOpen()).toBe(false);
+      expect(ev.defaultPrevented).toBe(true);
+    }
+    expect(seen).toEqual([]);
+  });
+
+  it("Ctrl+k chiude Salta lasciando passare la scorciatoia", () => {
+    const app = document.createElement("div");
+    app.id = "app";
+    app.getBoundingClientRect = () => rect(0, 0, 800, 600);
+    document.body.append(app);
+
+    const btn = document.createElement("button");
+    btn.textContent = "Uno";
+    btn.getBoundingClientRect = () => rect(20, 20, 60, 24);
+
+    const field = document.createElement("textarea");
+    field.getBoundingClientRect = () => rect(20, 80, 200, 80);
+    app.append(btn, field);
+
+    expect(openJump({ root: app, elementFromPoint: () => btn })).toBe(true);
+    const ev = new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true, cancelable: true });
+    field.dispatchEvent(ev);
+    expect(isJumpOpen()).toBe(false);
+    expect(ev.defaultPrevented).toBe(false);
+  });
+
+  it("anche con Cmd una scorciatoia chiude Salta e passa, lettera o segno che sia", () => {
+    const app = document.createElement("div");
+    app.id = "app";
+    app.getBoundingClientRect = () => rect(0, 0, 800, 600);
+    document.body.append(app);
+    const btn = document.createElement("button");
+    btn.textContent = "Uno";
+    btn.getBoundingClientRect = () => rect(20, 20, 60, 24);
+    const clicked = vi.fn();
+    btn.addEventListener("click", clicked);
+    app.append(btn);
+
+    for (const key of ["a", "o", ",", "1"]) {
+      expect(openJump({ root: app, elementFromPoint: () => btn })).toBe(true);
+      const code = /[a-z]/.test(key) ? `Key${key.toUpperCase()}` : "";
+      const ev = new KeyboardEvent("keydown", { key, code, metaKey: true, bubbles: true, cancelable: true });
+      document.body.dispatchEvent(ev);
+      expect(isJumpOpen(), key).toBe(false);
+      expect(ev.defaultPrevented, key).toBe(false);
+    }
+    expect(clicked).not.toHaveBeenCalled();
+  });
 });

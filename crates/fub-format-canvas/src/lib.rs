@@ -30,9 +30,6 @@ pub use model::{
     CanvasNodeType, FORMAT_ID, SCHEMA_VERSION,
 };
 pub use parse::parse_canvas;
-pub use rewrite::rewrite_canvas_links;
-
-pub const JSON_SCHEMA: &str = include_str!("../schema/canvas-v1.schema.json");
 
 /// Provider `.canvas`: JSON Canvas 1.0, sorgente testuale UTF-8.
 #[derive(Default)]

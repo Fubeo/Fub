@@ -160,11 +160,46 @@ export function scanComments(text: string, base: number, runs: readonly Range[])
   return threads;
 }
 
+/// Gli intervalli di `ranges` che toccano `[from, to)`, per inizio. Chi lo
+/// chiede una volta per ogni inline di un paragrafo lungo non li riguarda tutti.
+export type RangeIndex<T extends Range> = (from: number, to: number) => T[];
+
+export function rangeIndex<T extends Range>(ranges: readonly T[]): RangeIndex<T> {
+  const sorted = ranges.filter((range) => range.from < range.to).sort((a, b) => a.from - b.from || b.to - a.to);
+  // Per ognuno il precedente più vicino che finisce dopo di lui: saltando da
+  // lì si trovano quelli ancora aperti a un punto senza passare dai chiusi.
+  const wider: number[] = [];
+  sorted.forEach((range, index) => {
+    let before = index - 1;
+    while (before >= 0 && sorted[before]!.to <= range.to) before = wider[before]!;
+    wider.push(before);
+  });
+  return (from, to) => {
+    let low = 0;
+    let high = sorted.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (sorted[middle]!.from < from) low = middle + 1;
+      else high = middle;
+    }
+    const found: T[] = [];
+    for (let before = low - 1; before >= 0;) {
+      const range = sorted[before]!;
+      if (range.to > from && range.from < to) found.push(range);
+      before = range.to > from ? before - 1 : wider[before]!;
+    }
+    found.reverse();
+    for (let index = low; index < sorted.length && sorted[index]!.from < to; index += 1) found.push(sorted[index]!);
+    return found;
+  };
+}
+
 /// I livelli di testo di un contenitore da `from` a `to`: il contenitore, e il
 /// contenuto di ogni inline nativo che ne ha uno (un'enfasi, l'etichetta di un
 /// link), ognuno coi suoi tratti. Da un livello si tolgono gli inline nativi e
 /// gli `atoms` (formule, wikilink, note in riga, segni di blocco) che vi
-/// cadono; quello che lo contiene tutto è il suo padrone, e resta.
+/// cadono; quello più largo del livello è il suo padrone, e resta. Un wikilink
+/// solo nel suo contenitore lo copre esatto, e si toglie.
 export function commentLevels(
   from: number,
   to: number,
@@ -173,13 +208,12 @@ export function commentLevels(
 ): Range[][] {
   const levels: Range[] = [{ from, to }];
   for (const native of natives) if (native.content && native.content.from < native.content.to) levels.push(native.content);
-  const solid: Range[] = [...natives, ...atoms].filter((range) => range.from < range.to).sort((a, b) => a.from - b.from);
+  const solid = rangeIndex<Range>([...natives, ...atoms]);
   return levels.map((level) => {
     const runs: Range[] = [];
     let at = level.from;
-    for (const cut of solid) {
-      if (cut.to <= level.from || cut.from >= level.to) continue;
-      if (cut.from <= level.from && level.to <= cut.to) continue;
+    for (const cut of solid(level.from, level.to)) {
+      if (cut.from <= level.from && level.to <= cut.to && cut.to - cut.from > level.to - level.from) continue;
       if (cut.from > at) runs.push({ from: at, to: cut.from });
       at = Math.max(at, cut.to);
     }

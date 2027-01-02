@@ -6,6 +6,7 @@ import { canvasWasm } from "./build/canvas-wasm.mjs";
 import { docxWasm } from "./build/docx-wasm.mjs";
 import { completoBoundaries, completoChunk, completoPreload } from "./build/completo-chunks.mjs";
 import { SKIN_GROUP_TARGET, skinGroups } from "./build/skin-split.mjs";
+import { WeightedSequencer } from "./build/test-parts.mjs";
 import { chunkCycles, newChunkCycles } from "./build/chunk-cycles.mjs";
 
 /// Le prove col modulo vero del motore dei documenti: vedi `test.exclude`.
@@ -420,14 +421,13 @@ export default defineConfig({
           if (/\/src\/ui\/prose\.ts$/.test(id)) return "prose";
           if (/\/src\/ui\/sanitize-css\.ts$|\/node_modules\/(postcss|nanoid|picocolors|source-map-js)\//.test(id)) return "css-sanitizer";
           // I comandi del foglio: il catalogo con le sue parole, il modulo che
-          // chiede i parametri, il perché di un comando spento, l'esito e le
-          // schede della barra. Li usano il motore della griglia, il nastro, il
-          // vassoio e le finestre. Chiusi verso il basso: del foglio importano
+          // chiede i parametri, il perché di un comando spento e l'esito. Li usano
+          // il motore della griglia, il vassoio e le finestre. Chiusi verso il basso: del foglio importano
           // solo sé stessi (dal motore soltanto tipi). Senza un nome loro
           // finivano in un chunk estratto, in ciclo col motore.
           if (
             /\/src\/editors\/grid\/((motivi|risultato)\.ts|(catalogo|risultati)\.generated\.json)$/.test(id) ||
-            /\/src\/editors\/grid\/(palette\/(commands|form|strings|strings\/[a-z]+)|dialogs\/(result|strings|fields)|ribbon\/(palette|strings|tabs|tabs\/[a-z-]+))\.ts$/.test(id)
+            /\/src\/editors\/grid\/(palette\/(commands|form|strings|strings\/[a-z]+)|dialogs\/(result|strings|fields))\.ts$/.test(id)
           ) {
             return "grid-commands";
           }
@@ -489,7 +489,8 @@ export default defineConfig({
             return "drawing-styles";
           }
           // I comandi dei disegni senza DOM: l'indice degli oggetti che gli
-          // strumenti toccano, con la parte che se ne vede, e ciò che fa di
+          // strumenti toccano, con la parte che se ne vede e i pezzi dei gruppi
+          // riscritti dal motore, e ciò che fa di
           // una scelta dei passi sul documento: disporre, il contorno,
           // l'aspetto, i tracciati, le trasformazioni, le booleane, i tagli,
           // lo spessore variabile, i livelli, la selezione avanzata, il gruppo
@@ -512,7 +513,7 @@ export default defineConfig({
           // ritagli e gli stili: senza una regola Rollup li metteva nel chunk
           // `styles`, in ciclo con questo.
           // Dipendono dal formato e dalla geometria, e l'editor li chiama.
-          if (/\/src\/editors\/spatial\/(tools\/(hit|hit\/[a-z-]+|clips|edit|palette|arrange|outline|transform|topath|look|look\/[a-z-]+|apply|inkshape|paths|width|combine|nodable|scissors|builder|place|layers|selecting|naming|trace-ops|rich|wrap|measure|text-path|boards|swatches|gradients|tips|crop|masks|effects|hatches|patterns|connectors|connector-ops|connector-copies|label-hosts|labels|follow|repeat-ops|symmetry|clipboard|clipboard\/[a-z-]+|history|audit|attributes|quantity|export-plan|frame|reshape|eyedropper|guides|grid|symbol-library|symbol-libraries|bezier|bar|order-changes|resources|symbols|box-tree|clip-shapes|styles)|describe)\.ts$/.test(id)) {
+          if (/\/src\/editors\/spatial\/(tools\/(hit|hit\/[a-z-]+|body-pieces|clips|edit|palette|arrange|outline|transform|topath|look|look\/[a-z-]+|apply|inkshape|paths|width|combine|nodable|scissors|builder|place|layers|selecting|naming|trace-ops|rich|wrap|measure|text-path|boards|swatches|gradients|tips|crop|masks|effects|hatches|patterns|connectors|connector-ops|connector-copies|label-hosts|labels|follow|repeat-ops|symmetry|clipboard|clipboard\/[a-z-]+|history|audit|attributes|quantity|export-plan|frame|reshape|eyedropper|guides|grid|symbol-library|symbol-libraries|bezier|bar|order-changes|resources|symbols|box-tree|clip-shapes|styles)|describe)\.ts$/.test(id)) {
             return "drawing-commands";
           }
           // I pannelli dei disegni: le proprietà coi loro campi e coi colori
@@ -583,7 +584,7 @@ export default defineConfig({
           // Rollup li fondeva nel chunk del ponte dei documenti, oltre la
           // soglia.
           if (
-            /\/src\/editors\/text\/(engine|theme|phrases|history-footprints|smart-lists|properties-display|live-reveal|paste-html|indent-guides|soft-cursor)\.ts$/.test(id) ||
+            /\/src\/editors\/text\/(engine|line-breaks|theme|phrases|history-footprints|smart-lists|properties-display|live-reveal|paste-html|indent-guides|soft-cursor)\.ts$/.test(id) ||
             /\/src\/theme\/(theme|loader|options|snippets|diagram-style|content-look)\.ts$/.test(id) ||
             /\/src\/(rules\/offsets|rules\/page-break|editors\/core\/tsv|tabella\/clipboard|tabella\/selection|state\/grid-journal)\.ts$/.test(id)
           ) {
@@ -596,7 +597,7 @@ export default defineConfig({
           if (/\/src\/editors\/text\/profiles\/markdown\/html-entities\.generated\.ts$/.test(id)) return "html-entities";
           // La resa della Lettura: dal Markdown all'HTML dei blocchi e delle
           // righe, con la grammatica che legge (note a piè di pagina, link,
-          // ripiegabili, indice, testate dei callout, commenti CriticMarkup),
+          // ripiegabili, indice, testate dei callout, commenti `%%` e CriticMarkup),
           // i valori di cella nel testo (T53: la Lettura li rende come testo),
           // la sintassi del vault, le proprietà in testa alla nota,
           // il sanificatore dell'HTML e le stringhe del profilo. La usano la
@@ -609,7 +610,7 @@ export default defineConfig({
           // o farebbe un ciclo fra questo chunk e il ponte: il plugin
           // `bundle-size-budgets` ferma la build in tutti e due i casi
           // (`UNDER_THE_RENDER`).
-          if (/\/src\/editors\/text\/profiles\/markdown\/(render|render-inline|frontmatter-range|strings|grammar|link-syntax|details|toc|callout-head|cell-value|comments\/syntax|comments\/strings)\.ts$|\/src\/rules\/syntax(\.generated)?\.ts$|\/src\/ui\/sanitize\.ts$/.test(id)) {
+          if (/\/src\/editors\/text\/profiles\/markdown\/(render|render-inline|frontmatter-range|strings|grammar|link-syntax|details|toc|callout-head|cell-value|comments\/syntax|comments\/hidden|comments\/strings|trailing-anchor)\.ts$|\/src\/rules\/syntax(\.generated)?\.ts$|\/src\/ui\/sanitize\.ts$/.test(id)) {
             return "markdown-render";
           }
           // Le discussioni dei commenti nella Live (il margine, il riquadro, il
@@ -622,7 +623,7 @@ export default defineConfig({
           // verso il basso: nessuna importa un modulo che starebbe nel chunk
           // condiviso, e il plugin `bundle-size-budgets` ferma la build se il
           // chunk entra in un ciclo.
-          if (/\/src\/editors\/text\/profiles\/markdown\/comments\/(discussions|margin|inspector|thread|resolve|author|model|notice|link|count)\.ts$|\/src\/editors\/text\/profiles\/markdown\/note-facts\.ts$/.test(id)) {
+          if (/\/src\/editors\/text\/profiles\/markdown\/comments\/(discussions|margin|inspector|thread|resolve|author|model|notice|link|count|spot)\.ts$|\/src\/editors\/text\/profiles\/markdown\/(note-facts|reading-blocks)\.ts$/.test(id)) {
             return "markdown-comments";
           }
           // Il renderer delle viste dichiarative (`UiNode`) con il suo
@@ -658,15 +659,18 @@ export default defineConfig({
           // coi gesti delle tabelle, non con l'editor, e da soli tengono il
           // ponte dei documenti sotto il budget. Chiusi verso il basso:
           // importano soltanto moduli che stanno nei loro chunk (`tabella/`,
-          // `ui/`, le stringhe), nessuno del ponte.
-          if (/\/src\/editors\/text\/profiles\/markdown\/table-(model|grid)\.ts$/.test(id)) return "markdown-tables";
+          // `ui/`, le stringhe), nessuno del ponte. Con loro sta la regola che
+          // mette un testo dentro un commento (`comments/hide.ts`): importa
+          // solo il modello, e la griglia importa lei.
+          if (/\/src\/editors\/text\/profiles\/markdown\/(table-(model|grid)|comments\/hide)\.ts$/.test(id)) return "markdown-tables";
           // I gesti di formato in riga della Live (`format-toggle.ts`:
           // grassetto, corsivo, apice… come in Word), la coppia vuota che
           // aprono (`empty-pair.ts`), le righe che non portano un formato
           // (`text-parts.ts`), i segni che valgono un pezzo solo
-          // (`hidden-units.ts`), i prefissi delle righe (`block-prefix.ts`)
+          // (`hidden-units.ts`, `format-atoms.ts`), i prefissi delle righe (`block-prefix.ts`)
           // e gli elementi che contengono il cursore,
-          // cioè i pulsanti «premuti» (`cursor-elements.ts`). Li montano la
+          // cioè i pulsanti «premuti» (`cursor-elements.ts`, che chiede a
+          // `parser.ts` se un segno sta nel codice). Li montano la
           // superficie Markdown e i suoi comandi fin dall'apertura, con un
           // import statico: il chunk arriva insieme al ponte, non dopo.
           // Cambiano coi gesti di formato, non col ponte, e da soli lo tengono
@@ -674,7 +678,7 @@ export default defineConfig({
           // CodeMirror, la grammatica, la resa, i commenti e la sintassi, che
           // stanno nei loro chunk; il plugin `bundle-size-budgets` ferma la
           // build se importano un chunk fuori da `UNDER_THE_FORMAT`.
-          if (/\/src\/editors\/text\/profiles\/markdown\/(format-toggle|text-parts|hidden-units|block-prefix|empty-pair|cursor-elements)\.ts$/.test(id)) return "markdown-format";
+          if (/\/src\/editors\/text\/profiles\/markdown\/(format-toggle|text-parts|hidden-units|format-atoms|block-prefix|empty-pair|cursor-elements|parser)\.ts$/.test(id)) return "markdown-format";
           // La disposizione dei riquadri e delle schede (`state/layout.ts`):
           // il modello che la shell salva e rilegge, letto da quasi ogni
           // pannello, anche da quelli che si caricano dopo. Cambia con la
@@ -772,6 +776,8 @@ export default defineConfig({
       "./build/canvas-wasm.global-setup.mjs",
       ...(WITH_DOCX_WASM ? ["./build/docx-wasm.global-setup.mjs"] : []),
     ],
+    // Le parti della CI pesano uguale: il perché sta nel file.
+    sequence: { sequencer: WeightedSequencer },
     // Le prove col motore vero dei documenti (`*.motore.test.ts`) chiedono di
     // compilare WordCraft, minuti la prima volta: girano solo con
     // `FUB_DOCX_WASM=1`, nella CI nel job degli invarianti dopo il controllo

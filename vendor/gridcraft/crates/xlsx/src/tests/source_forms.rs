@@ -298,7 +298,7 @@ fn a_link_keeps_the_text_it_displays_and_a_zero_default_width_stays() {
     for kept in [
         r#"<hyperlink ref="A1" location="Dati!B2" display="Vai al totale"/>"#,
         r#"<hyperlink ref="A2" location="Dati!B2" display="Totale"/>"#,
-        r#"<hyperlink ref="A3" location="Dati!C3" display="Dati!C3"/>"#,
+        r#"<hyperlink ref="A3" location="Dati!C3"/>"#,
     ] {
         assert!(out.contains(kept), "{kept} in {out}");
     }
@@ -309,7 +309,7 @@ fn a_link_keeps_the_text_it_displays_and_a_zero_default_width_stays() {
     let a1 = links.remove(&gridcraft_core::CellRef::new(0, 0)).unwrap();
     links.insert(gridcraft_core::CellRef::new(4, 0), a1);
     let out = part(&saved(&wb), "xl/worksheets/sheet1.xml");
-    assert!(out.contains(r#"<hyperlink ref="A4" location="Dati!C3" display="Dati!C3"/>"#), "{out}");
+    assert!(out.contains(r#"<hyperlink ref="A4" location="Dati!C3"/>"#), "{out}");
     assert!(out.contains(r#"<hyperlink ref="A5" location="Dati!B2" display="Dati!B2"/>"#), "{out}");
 }
 
@@ -433,4 +433,191 @@ fn a_drawing_and_its_charts_stay_as_the_file_had_them_while_their_objects_do() {
     let out = write_xlsx(&wb).unwrap();
     assert!(!part(&out, "xl/charts/chart1.xml").contains("c:lang"));
     assert!(!part(&out, "xl/drawings/drawing1.xml").contains("fLocksWithSheet"));
+}
+
+/// A workbook with its own table style, whose formats sit among the conditional ones.
+fn with_table_style(table_style_info: &str) -> Vec<u8> {
+    with_table("", r#"<tableColumn id="1" name="a"/><tableColumn id="2" name="b"/>"#, table_style_info)
+}
+
+/// A workbook with a table: its own attributes, its columns, and what follows them.
+fn with_table(attrs: &str, columns: &str, tail: &str) -> Vec<u8> {
+    let styles = r#"<?xml version="1.0"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:xr9="http://schemas.microsoft.com/office/spreadsheetml/2016/revision9"><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="1"><fill><patternFill patternType="none"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="1"><xf/></cellXfs><dxfs count="3"><dxf><font><b/><color rgb="FF00AA11"/></font></dxf><dxf><font><color rgb="FF112233"/></font></dxf><dxf><fill><patternFill patternType="solid"><fgColor theme="4" tint="0.79998168889431442"/><bgColor rgb="FFABCDEF"/></patternFill></fill><border><top style="thin"><color auto="1"/></top></border></dxf></dxfs><tableStyles count="2" defaultTableStyle="Aziendale &amp; blu" defaultPivotStyle="PivotStyleLight16"><tableStyle name="Aziendale &amp; blu" pivot="0" count="3" xr9:uid="{0}"><tableStyleElement type="headerRow" dxfId="2"/><tableStyleElement type="firstRowStripe" size="2" dxfId="0"/><tableStyleElement type="lastColumn" dxfId="99"/></tableStyle><tableStyle name="Vuoto" table="0" count="0"/></tableStyles></styleSheet>"#;
+    let rels = r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rT" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/table" Target="../tables/table1.xml"/></Relationships>"#;
+    let table = format!(
+        r#"<table xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" id="1" name="T" displayName="T" ref="A1:B2"{attrs}><tableColumns count="2">{columns}</tableColumns>{tail}</table>"#
+    );
+    super::minimal(
+        r#"<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>a</t></is></c><c r="B1" t="inlineStr"><is><t>b</t></is></c></row><row r="2"><c r="A2"><v>1</v></c></row></sheetData><conditionalFormatting sqref="D1"><cfRule type="expression" dxfId="1" priority="1"><formula>A2=1</formula></cfRule></conditionalFormatting><tableParts count="1"><tablePart r:id="rT"/></tableParts>"#,
+        &[("xl/styles.xml", styles), ("xl/tables/table1.xml", &table), ("xl/worksheets/_rels/sheet1.xml.rels", rels)],
+        r#"<Relationship Id="rS" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>"#,
+        "",
+    )
+}
+
+#[test]
+fn the_workbooks_own_table_styles_stay_with_their_formats() {
+    let (mut wb, _) = read_xlsx(&with_table_style(r#"<tableStyleInfo name="Aziendale &amp; blu" showRowStripes="1"/>"#)).unwrap();
+    // The formats are numbered again: one more rule comes before them.
+    let sheet = std::sync::Arc::make_mut(&mut wb.sheets[0]);
+    let mut rule = sheet.cond_formats[0].clone();
+    if let gridcraft_model::CfRule::Expression { style, .. } = &mut rule.rule {
+        style.font.italic = true;
+    }
+    sheet.cond_formats.push(rule);
+    for _ in 0..2 {
+        let out = write_xlsx(&wb).unwrap();
+        let styles = part(&out, "xl/styles.xml");
+        let root = crate::xml::parse(styles.as_bytes()).unwrap();
+        let list = root.child("tableStyles").unwrap();
+        assert_eq!((list.attr("count"), list.attr("defaultTableStyle")), (Some("2"), Some("Aziendale & blu")), "{styles}");
+        let own: Vec<_> = list.kids("tableStyle").collect();
+        assert_eq!((own[0].attr("name"), own[0].attr("pivot"), own[0].attr("count")), (Some("Aziendale & blu"), Some("0"), Some("2")));
+        assert_eq!((own[1].attr("name"), own[1].attr("table"), own[1].attr("count")), (Some("Vuoto"), Some("0"), Some("0")));
+        let dxfs: Vec<_> = root.child("dxfs").unwrap().kids("dxf").collect();
+        assert_eq!(root.child("dxfs").unwrap().attr_u32("count"), Some(dxfs.len() as u32));
+        let format = |i: usize| dxfs[own[0].children[i].attr_u32("dxfId").unwrap() as usize];
+        assert_eq!(own[0].children[0].attr("type"), Some("headerRow"));
+        let head = format(0);
+        assert_eq!(head.path(&["fill", "patternFill", "bgColor"]).unwrap().attr("rgb"), Some("FFABCDEF"));
+        assert_eq!(head.path(&["fill", "patternFill", "fgColor"]).unwrap().attr("tint"), Some("0.79998168889431442"));
+        assert_eq!((own[0].children[1].attr("type"), own[0].children[1].attr("size")), (Some("firstRowStripe"), Some("2")));
+        assert!(format(1).path(&["font", "b"]).is_some());
+        assert!(part(&out, "xl/tables/table1.xml").contains(r#"name="Aziendale &amp; blu""#));
+        // Saved and read again, nothing piles up.
+        let before = dxfs.len();
+        wb = read_xlsx(&out).unwrap().0;
+        let again = part(&write_xlsx(&wb).unwrap(), "xl/styles.xml");
+        assert_eq!(crate::xml::parse(again.as_bytes()).unwrap().child("dxfs").unwrap().kids("dxf").count(), before);
+    }
+}
+
+#[test]
+fn a_table_style_keeps_its_number_formats_under_the_ids_of_the_new_file() {
+    let styles = r#"<?xml version="1.0"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="2"><numFmt numFmtId="164" formatCode="0.0&quot; a&quot;"/><numFmt numFmtId="180" formatCode="0.0&quot; b&quot;"/></numFmts><fonts count="1"><font/></fonts><fills count="1"><fill/></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="2"><xf/><xf numFmtId="164" applyNumberFormat="1"/></cellXfs><dxfs count="3"><dxf><font><b/></font><numFmt numFmtId="164" formatCode="0.0&quot; c&quot;"/></dxf><dxf><numFmt numFmtId="180"/></dxf><dxf><numFmt numFmtId="999"/></dxf></dxfs><tableStyles count="1"><tableStyle name="Mio" count="3"><tableStyleElement type="wholeTable" dxfId="0"/><tableStyleElement type="headerRow" dxfId="1"/><tableStyleElement type="totalRow" dxfId="2"/></tableStyle></tableStyles></styleSheet>"#;
+    let file = super::minimal(
+        r#"<sheetData><row r="1"><c r="A1" s="1"><v>1</v></c></row></sheetData>"#,
+        &[("xl/styles.xml", styles)],
+        r#"<Relationship Id="rS" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>"#,
+        "",
+    );
+    let mut wb = read_xlsx(&file).unwrap().0;
+    for _ in 0..2 {
+        let out = write_xlsx(&wb).unwrap();
+        let styles = part(&out, "xl/styles.xml");
+        let root = crate::xml::parse(styles.as_bytes()).unwrap();
+        let listed: Vec<_> =
+            root.child("numFmts").unwrap().kids("numFmt").map(|f| (f.attr_u32("numFmtId").unwrap(), f.attr("formatCode").unwrap())).collect();
+        let dxfs: Vec<_> = root.child("dxfs").unwrap().kids("dxf").collect();
+        let own = root.path(&["tableStyles", "tableStyle"]).unwrap();
+        let format = |i: usize| dxfs[own.children[i].attr_u32("dxfId").unwrap() as usize].child("numFmt");
+        for (i, code) in ["0.0\" c\"", "0.0\" b\""].into_iter().enumerate() {
+            let f = format(i).unwrap_or_else(|| panic!("{styles}"));
+            assert_eq!(f.attr("formatCode"), Some(code));
+            assert_eq!(listed.iter().filter(|l| l.1 == code).map(|l| l.0).collect::<Vec<_>>(), [f.attr_u32("numFmtId").unwrap()], "{styles}");
+        }
+        // An id that nothing explains is left out, and its format keeps its number.
+        assert!(format(2).is_none());
+        assert_eq!(listed.len(), 3, "{styles}");
+        wb = read_xlsx(&out).unwrap().0;
+    }
+}
+
+#[test]
+fn a_table_keeps_its_formats_and_its_alternative_text() {
+    let file = with_table(
+        r#" comment="Vendite &amp; resi" headerRowDxfId="2" dataDxfId="0" tableBorderDxfId="2" headerRowCellStyle="Titolo &amp; 1""#,
+        r#"<tableColumn id="1" name="a" dataDxfId="0" totalsRowDxfId="2" dataCellStyle="Virgola"/><tableColumn id="2" name="b" headerRowDxfId="99" tableBorderDxfId="0"/>"#,
+        r#"<tableStyleInfo name="TableStyleMedium2" showRowStripes="1"/><extLst><ext uri="{504A1905-F514-4f6f-8877-14C23A59335A}" xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main"><x14:table altText="Vendite" altTextSummary="Le vendite &quot;nette&quot;"/></ext></extLst>"#,
+    );
+    let (mut wb, _) = read_xlsx(&file).unwrap();
+    let read = wb.sheets[0].tables[0].clone();
+    assert!(read.formats.data.as_ref().is_some_and(|s| s.font.bold));
+    // A number no format answers to is left out, and so is a border slot, which only a table has.
+    assert_eq!(read.columns[1].formats, Default::default());
+    assert_eq!(read.description.alt_summary.as_deref(), Some("Le vendite \"nette\""));
+    // The formats are numbered again: one more rule comes before them.
+    let sheet = std::sync::Arc::make_mut(&mut wb.sheets[0]);
+    let mut rule = sheet.cond_formats[0].clone();
+    if let gridcraft_model::CfRule::Expression { style, .. } = &mut rule.rule {
+        style.font.italic = true;
+    }
+    sheet.cond_formats.push(rule);
+    let mut counts = Vec::new();
+    for _ in 0..2 {
+        let out = write_xlsx(&wb).unwrap();
+        let root = crate::xml::parse(part(&out, "xl/styles.xml").as_bytes()).unwrap();
+        let dxfs: Vec<_> = root.child("dxfs").unwrap().kids("dxf").collect();
+        counts.push(dxfs.len());
+        let text = part(&out, "xl/tables/table1.xml");
+        let table = crate::xml::parse(text.as_bytes()).unwrap();
+        let named = |attr: &str| dxfs[table.attr_u32(attr).unwrap() as usize];
+        assert_ne!(table.attr("dataDxfId"), Some("0"), "{text}");
+        assert!(named("dataDxfId").path(&["font", "b"]).is_some());
+        let fill = named("headerRowDxfId").path(&["fill", "patternFill", "fgColor"]).unwrap();
+        assert_eq!(fill.attr("tint"), Some("0.79998168889431442"));
+        assert_eq!(table.attr("comment"), Some("Vendite & resi"));
+        wb = read_xlsx(&out).unwrap().0;
+        let again = &wb.sheets[0].tables[0];
+        assert_eq!((&again.formats, &again.columns, &again.description), (&read.formats, &read.columns, &read.description));
+    }
+    // Saved and read again, nothing piles up.
+    assert_eq!(counts[0], counts[1]);
+}
+
+#[test]
+fn a_hidden_totals_row_keeps_what_it_held() {
+    let columns = r#"<tableColumn id="1" name="a" totalsRowLabel="Totale"/><tableColumn id="2" name="b" totalsRowFunction="custom"><totalsRowFormula>SUM(A2:A2)</totalsRowFormula></tableColumn>"#;
+    let (wb, _) = read_xlsx(&with_table("", columns, "")).unwrap();
+    let out = write_xlsx(&wb).unwrap();
+    let text = part(&out, "xl/tables/table1.xml");
+    assert!(!text.contains("totalsRowShown") && !text.contains("totalsRowCount"), "{text}");
+    let again = read_xlsx(&out).unwrap().0;
+    assert_eq!(again.sheets[0].tables[0].columns, wb.sheets[0].tables[0].columns);
+    assert_eq!(again.sheets[0].tables[0].columns[1].totals_label.as_deref(), Some("SUM(A2:A2)"));
+}
+
+#[test]
+fn a_table_without_a_style_stays_without() {
+    let (wb, _) = read_xlsx(&with_table_style(r#"<tableStyleInfo showRowStripes="1"/>"#)).unwrap();
+    let out = write_xlsx(&wb).unwrap();
+    assert!(part(&out, "xl/tables/table1.xml").contains("<tableStyleInfo showFirstColumn"));
+    assert_eq!(read_xlsx(&out).unwrap().0.sheets[0].tables[0].style, "");
+}
+
+#[test]
+fn indexed_colours_keep_the_palette_of_the_file() {
+    let palette: String = (0..64).map(|i| format!(r#"<rgbColor rgb="00{i:02X}4080"/>"#)).collect();
+    let styles = format!(
+        r#"<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><sz val="11"/><color indexed="12"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="2"><xf/><xf fontId="1" applyFont="1"/></cellXfs><colors><indexedColors>{palette}</indexedColors><mruColors><color rgb="FF010203"/></mruColors></colors></styleSheet>"#
+    );
+    let file = super::minimal(
+        r#"<sheetData><row r="1"><c r="A1" s="1"><v>1</v></c></row></sheetData>"#,
+        &[("xl/styles.xml", &styles)],
+        r#"<Relationship Id="rS" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>"#,
+        "",
+    );
+    let color = |wb: &Workbook| {
+        let cell = gridcraft_core::CellRef::new(0, 0);
+        wb.styles.get(wb.sheets[0].cell(cell).unwrap().style).font.color
+    };
+    let (wb, _) = read_xlsx(&file).unwrap();
+    assert_eq!(color(&wb), gridcraft_model::Color::Rgb(0x0C4080));
+    let out = write_xlsx(&wb).unwrap();
+    assert_eq!(color(&read_xlsx(&out).unwrap().0), gridcraft_model::Color::Rgb(0x0C4080));
+    assert!(part(&out, "xl/styles.xml").contains(r#"<mruColors><color rgb="FF010203"/></mruColors>"#));
+}
+
+#[test]
+fn automatic_breaks_and_hidden_filter_buttons_stay_as_the_file_had_them() {
+    let body = r#"<sheetFormatPr baseColWidth="12" defaultColWidth="9.14" defaultRowHeight="14.4" customHeight="1" zeroHeight="1" outlineLevelRow="1" outlineLevelCol="1" thickTop="1" thickBottom="1"/><sheetData><row r="1"><c r="A1"><v>1</v></c></row><row r="2"><c r="A2"><v>3</v></c></row></sheetData>"#;
+    let kept = [
+        r#"<autoFilter ref="A1:C2"><filterColumn colId="0" hiddenButton="1"/><filterColumn colId="1"><filters><filter val="3"/></filters></filterColumn><filterColumn colId="2" showButton="0"/></autoFilter>"#,
+        r#"<rowBreaks count="2" manualBreakCount="1"><brk id="4" max="16383"/><brk id="8" max="16383" man="1"/></rowBreaks>"#,
+    ];
+    let (wb, _) = read_xlsx(&super::minimal(&format!("{body}{}", kept.concat()), &[], "", "")).unwrap();
+    let out = part(&write_xlsx(&wb).unwrap(), "xl/worksheets/sheet1.xml");
+    for kept in kept.into_iter().chain([r#" defaultColWidth="9.14""#]) {
+        assert!(out.contains(kept), "{kept} in {out}");
+    }
 }

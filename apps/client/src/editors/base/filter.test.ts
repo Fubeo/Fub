@@ -90,6 +90,8 @@ describe("le due forme del filtro", () => {
 
   it("i valori scritti come numero e booleano restano tali; il resto è testo", () => {
     expect(typedValue("12")).toBe(12);
+    expect(typedValue("007")).toBe("007");
+    expect(typedValue("1.10")).toBe("1.10");
     expect(typedValue("true")).toBe(true);
     expect(typedValue("2026-11-10")).toBe("2026-11-10");
     expect(typedValue(" Arrivata ")).toBe("Arrivata");
@@ -125,6 +127,16 @@ describe("i valori nella loro specie", () => {
       .toEqual([{ subject: "valore", op: "less_than", value: "2,5" }]);
     expect(valueProblem({ subject: "valore", op: "greater_than", value: "tremila" }, valore)).toBe("number");
     expect(valueProblem({ subject: "valore", op: "greater_than", value: "3000" }, valore)).toBeNull();
+  });
+
+  it("un numero grandissimo o piccolissimo si rilegge uguale, e il filtro si salva", () => {
+    for (const decimal of [",", "."] as const) for (const value of [1e21, -1.25e30, 1e-7, -2.5e-9]) {
+      const valore = typing({ valore: "number" }, decimal);
+      const filter = { condition: { property: "valore", op: "greater_than", value } } as const;
+      const shown = visualOf(filter, valore)!;
+      expect(valueProblem(shown[0]!, valore)).toBeNull();
+      expect(filterOfVisual(shown, valore)).toEqual(filter);
+    }
   });
 
   it("una data si scrive ISO, e una data che non c'è sul calendario non passa", () => {
@@ -211,5 +223,21 @@ describe("la forma di ricerca dei valori", () => {
     expect(filterProperties(filter)).toEqual(["stato", "valore"]);
     expect(filterProperties("all")).toEqual([]);
     expect(filterProperties({ opaque: [1] })).toEqual([]);
+  });
+});
+
+describe("le condizioni che il file ha già", () => {
+  const typing: ValueTyping = { kind: (key) => key === "consegna" ? "date" : key === "valore" ? "number" : "other", decimal: "," };
+  it("quelle non toccate si riscrivono come sono, anche se la forma a vista le direbbe in altro modo", () => {
+    const origin: FilterDef = { and: [
+      { condition: { property: "consegna", op: "is", value: "2026-08-10T10:30" } },
+      { condition: { property: "prop.valore", op: "is", value: "1.000" } },
+      { condition: { property: "nota", op: "is", value: "" } },
+    ] };
+    const draft = visualOf(origin, typing)!;
+    expect(draft.map((each) => valueProblem(each, typing, origin))).toEqual([null, null, null]);
+    expect(filterOfVisual([...draft, { subject: "stato", op: "is", value: "Arrivata" }], typing, origin))
+      .toEqual({ and: [...conjuncts(origin), { condition: { property: "stato", op: "is", value: "Arrivata" } }] });
+    expect(valueProblem({ ...draft[0]!, value: "domani" }, typing, origin)).toBe("date");
   });
 });

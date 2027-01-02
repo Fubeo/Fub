@@ -78,9 +78,17 @@ function apply(rows: string[][], edit: TableEdit, headerRows: number): void {
   }
 }
 
-function mount(initial: string[][], options: { readOnly?: boolean; caps?: TableCaps; draft?: boolean } = {}) {
+function mount(
+  initial: string[][],
+  options: {
+    readOnly?: boolean;
+    caps?: TableCaps;
+    draft?: boolean | ((edit: TableEdit, rows: string[][], update: () => void, reads: { readonly count: number }) => boolean);
+  } = {},
+) {
   const rows = initial.map((row) => [...row]);
   const caps = options.caps ?? ALL;
+  const onDraft = options.draft;
   const edits: TableEdit[] = [];
   const menus: TableMenuEntry[][] = [];
   const copied: TableClipboard[] = [];
@@ -104,9 +112,10 @@ function mount(initial: string[][], options: { readOnly?: boolean; caps?: TableC
       frame?.update();
       return true;
     },
-    ...(options.draft ? {
+    ...(onDraft ? {
       draft: (edit: TableEdit) => {
         drafts.push(edit);
+        if (typeof onDraft === "function") return onDraft(edit, rows, () => frame?.update(), reads);
         apply(rows, edit, caps.headerRows);
         frame?.update();
         return true;
@@ -192,6 +201,37 @@ describe("la cornice della Tabella", () => {
     expect(frame.menu().filter((entry) => !entry.disabled).map((entry) => entry.id)).toEqual(["table.copy"]);
   });
 
+  it("dove Tab non può aggiungere una riga il fuoco esce dalla tabella", () => {
+    const tab = (shiftKey = false) => {
+      const event = new KeyboardEvent("keydown", { key: "Tab", shiftKey, bubbles: true, cancelable: true });
+      document.querySelector(".tb-grid")!.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    const reading = mount(ROWS, { readOnly: true });
+    reading.frame.focus({ row: 2, column: 0 });
+    expect(tab()).toBe(true);
+    expect(reading.frame.active).toEqual({ row: 2, column: 1 });
+    // Il tasto resta al browser, e chi ospita la griglia non lo prende.
+    const outside = vi.fn();
+    document.body.addEventListener("keydown", outside, { once: true });
+    expect(tab()).toBe(false);
+    expect(outside).not.toHaveBeenCalled();
+    document.body.removeEventListener("keydown", outside);
+    expect(reading.frame.active).toEqual({ row: 2, column: 1 });
+    reading.frame.focus({ row: 0, column: 0 });
+    expect(tab(true)).toBe(false);
+    reading.frame.destroy();
+    reading.grid.remove();
+
+    // Dove si scrive resta nella tabella, e in fondo aggiunge una riga.
+    const { frame, edits } = mount(ROWS);
+    frame.focus({ row: 0, column: 0 });
+    expect(tab(true)).toBe(true);
+    frame.focus({ row: 2, column: 1 });
+    expect(tab()).toBe(true);
+    expect(edits).toHaveLength(1);
+  });
+
   it("riempie la serie verso il basso e verso sinistra", () => {
     const { frame, rows } = mount([["N", "M"], ["1", "a"], ["2", "b"], ["", ""], ["", ""]]);
     expect(frame.fill({ r0: 1, c0: 0, r1: 2, c1: 0 }, { r0: 1, c0: 0, r1: 4, c1: 0 })).toBe(true);
@@ -248,6 +288,32 @@ describe("la cornice della Tabella", () => {
     framePointer(grid, { kind: "fill-double" });
     expect(rows.map((row) => row[1])).toEqual(["Costo", "3", "4", "5"]);
     expect(edits).toHaveLength(1);
+  });
+
+  it("con più intervalli scelti la maniglia non riempie, e lo dice", () => {
+    const { frame, grid, cell, edits, notices } = mount([["Voce", "Costo"], ["Pane", "3"], ["Latte", "2"], ["Burro", "9"]]);
+    frame.focus({ row: 1, column: 0 });
+    cell(1, 1).dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, ctrlKey: true }));
+    document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+    expect(frame.ranges).toHaveLength(2);
+    framePointer(grid, { kind: "fill", to: { row: 3, column: 1 } });
+    expect(edits).toEqual([]);
+    expect(notices).toHaveLength(1);
+    expect(frame.ranges).toHaveLength(2);
+    expect(grid.querySelector(".is-fill")).toBeNull();
+  });
+
+  it("copia le celle come si leggono: una formula una volta sola, gli a capo e le immagini", () => {
+    const { frame, cell, copied } = mount([["Formula", "Testo", "Foto"], ["$x^2$", "uno<br>due", "![Il molo](a.png)"]]);
+    // Come le lascia la resa: KaTeX scrive la formula due volte.
+    cell(1, 0).innerHTML = '<div><span class="math-inline" data-tex="x^2"><math>x2x^2</math><span aria-hidden="true">x2</span></span></div>';
+    cell(1, 1).innerHTML = "<div>uno<br>due</div>";
+    cell(1, 2).innerHTML = '<div><img alt="Il molo"></div>';
+    frame.focus({ row: 1, column: 0 });
+    key(" ", { shiftKey: true });
+    frame.menu().find((entry) => entry.id === "table.copy")!.run();
+    expect(copied[0]!.html).toContain("<td>$x^2$</td><td>uno<br>due</td><td>Il molo</td>");
+    expect(copied[0]!.text).toBe("$x^2$\tuno<br>due\t![Il molo](a.png)\n");
   });
 
   it("incolla un valore su tutta la selezione, e un blocco dall'angolo in alto a sinistra", () => {
@@ -380,6 +446,22 @@ describe("la cornice della Tabella", () => {
     expect(edits.every((edit) => edit.kind !== "set" || edit.blocks.length === 1)).toBe(true);
   });
 
+  it("«Taglia» dal menu su celle vuote che nel frattempo spariscono non segna niente", async () => {
+    const { frame, rows } = mount([["Nome", "Voto"], ["Ada", "10"], ["", ""]]);
+    frame.focus({ row: 2, column: 0 });
+    frame.menu().find((entry) => entry.id === "table.cut")!.run();
+    // Gli appunti devono ancora rispondere, e la riga sparisce.
+    rows.splice(2, 1);
+    frame.update();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(frame.cutRange).toBeNull();
+    // Senza cambi nel mezzo il segno c'è.
+    frame.focus({ row: 1, column: 0 });
+    frame.menu().find((entry) => entry.id === "table.cut")!.run();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(frame.cutRange).toEqual({ r0: 1, c0: 0, r1: 1, c1: 0 });
+  });
+
   it("un taglio che incollato uscirebbe dalla tabella non sposta: è un incolla qualunque", () => {
     const { frame, rows } = mount(ROWS);
     const store = { text: "", html: "" };
@@ -491,6 +573,107 @@ describe("la cornice della Tabella", () => {
     expect(rows[1]![0]).toBe("");
   });
 
+  it("se `draft` fa perdere una riga alla tabella, scrivere non lancia, chiude il campo, avvisa e non scrive più", async () => {
+    let readsAfter = -1;
+    const { frame, grid, rows, edits, drafts, notices, reads } = mount(ROWS, {
+      draft: (_edit, table, update, cellReads) => {
+        table.pop();
+        update();
+        readsAfter = cellReads.count;
+        return true;
+      },
+    });
+    frame.focus({ row: 2, column: 0 });
+    key("F2");
+    const input = document.activeElement as HTMLInputElement;
+    expect(() => type(input, "nuovo", "insertText")).not.toThrow();
+    expect(frame.editing).toBe(false);
+    expect(grid.querySelector(".tb-input")).toBeNull();
+    expect(frame.chosen).toBe(false);
+    expect(notices).toEqual([t("table.cell.gone", { text: "nuovo" })]);
+    expect(reads.count).toBe(readsAfter);
+    expect(drafts).toHaveLength(1);
+    expect(edits).toEqual([]);
+    await Promise.resolve();
+    grid.dispatchEvent(new KeyboardEvent("keydown", { key: "w", bubbles: true, cancelable: true }));
+    expect(frame.editing).toBe(false);
+    expect(drafts).toHaveLength(1);
+    expect(edits).toEqual([]);
+    expect(rows).toEqual([["Nome", "Voto"], ["Ada", "10"]]);
+  });
+
+  it("se `draft` fa perdere una riga al primo carattere che apre la cella, chiude senza completare né scrivere più", async () => {
+    let readsAfter = -1;
+    const { frame, grid, rows, edits, drafts, notices, reads } = mount([["Città", "Voto"], ["Milano", "10"], ["Roma", "9"]], {
+      draft: (_edit, table, update, cellReads) => {
+        table.pop();
+        update();
+        readsAfter = cellReads.count;
+        return true;
+      },
+    });
+    frame.focus({ row: 2, column: 0 });
+    expect(() => key("M")).not.toThrow();
+    expect(frame.editing).toBe(false);
+    expect(grid.querySelector(".tb-input")).toBeNull();
+    expect(frame.chosen).toBe(false);
+    expect(notices).toEqual([t("table.cell.gone", { text: "M" })]);
+    expect(reads.count).toBe(readsAfter);
+    expect(drafts).toHaveLength(1);
+    expect(edits).toEqual([]);
+    await Promise.resolve();
+    grid.dispatchEvent(new KeyboardEvent("keydown", { key: "w", bubbles: true, cancelable: true }));
+    expect(frame.editing).toBe(false);
+    expect(drafts).toHaveLength(1);
+    expect(edits).toEqual([]);
+    expect(rows).toEqual([["Città", "Voto"], ["Milano", "10"]]);
+  });
+
+  it("se `draft` fa aggiungere una riga alla tabella, chiude il campo, avvisa e non scrive più", async () => {
+    let readsAfter = -1;
+    const { frame, grid, rows, edits, drafts, notices, reads } = mount(ROWS, {
+      draft: (_edit, table, update, cellReads) => {
+        table.splice(1, 0, ["Nuova", "0"]);
+        update();
+        readsAfter = cellReads.count;
+        return true;
+      },
+    });
+    frame.focus({ row: 1, column: 0 });
+    key("F2");
+    const input = document.activeElement as HTMLInputElement;
+    expect(() => type(input, "nuovo", "insertText")).not.toThrow();
+    expect(frame.editing).toBe(false);
+    expect(grid.querySelector(".tb-input")).toBeNull();
+    expect(frame.chosen).toBe(false);
+    expect(notices).toEqual([t("table.cell.gone", { text: "nuovo" })]);
+    expect(reads.count).toBe(readsAfter);
+    expect(drafts).toHaveLength(1);
+    expect(edits).toEqual([]);
+    await Promise.resolve();
+    grid.dispatchEvent(new KeyboardEvent("keydown", { key: "w", bubbles: true, cancelable: true }));
+    expect(frame.editing).toBe(false);
+    expect(drafts).toHaveLength(1);
+    expect(edits).toEqual([]);
+    expect(rows).toEqual([["Nome", "Voto"], ["Nuova", "0"], ["Ada", "10"], ["Bea", "9"]]);
+  });
+
+  it("un `draft` che ridisegna con la stessa misura tiene lo stesso campo e il suo cursore", () => {
+    const { frame, grid, rows, notices } = mount(ROWS, { draft: true });
+    frame.focus({ row: 1, column: 0 });
+    key("F2");
+    const input = document.activeElement as HTMLInputElement;
+    input.value = "Axda";
+    input.setSelectionRange(2, 2);
+    input.dispatchEvent(new InputEvent("input", { inputType: "insertText", bubbles: true }));
+    expect(frame.editing).toBe(true);
+    expect(grid.querySelector(".tb-input")).toBe(input);
+    expect(document.activeElement).toBe(input);
+    expect([input.selectionStart, input.selectionEnd]).toEqual([2, 2]);
+    expect(rows[1]![0]).toBe("Axda");
+    expect(notices).toEqual([]);
+  });
+
   it("Invio ed Esc che chiudono una composizione (WebKit: codice 229) restano del metodo d'immissione", () => {
     const { frame, rows } = mount([["Città"], [""], [""]]);
     frame.focus({ row: 1, column: 0 });
@@ -507,6 +690,61 @@ describe("la cornice della Tabella", () => {
     key("Enter");
     expect(rows[1]).toEqual(["To"]);
     expect(document.activeElement).not.toBe(input);
+  });
+
+  it("tasti morti e AltGr veri aprono la cella lasciando scrivere il browser; in sola lettura o con Invio 229 sintetico no", () => {
+    const trustedKey = (name: string, init: KeyboardEventInit = {}, altGraph = false): KeyboardEvent => {
+      const event = new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true, ...init });
+      Object.defineProperty(event, "isTrusted", { value: true });
+      if (altGraph) {
+        Object.defineProperty(event, "getModifierState", { value: (modifier: string) => modifier === "AltGraph" });
+      }
+      (document.activeElement ?? document.body).dispatchEvent(event);
+      return event;
+    };
+
+    const dead = mount(ROWS);
+    dead.frame.focus({ row: 1, column: 0 });
+    const deadEvent = trustedKey("Dead");
+    const deadInput = dead.grid.querySelector<HTMLInputElement>(".tb-input");
+    expect(dead.frame.editing).toBe(true);
+    expect(deadInput).not.toBeNull();
+    expect(deadInput!.value).toBe("");
+    expect(document.activeElement).toBe(deadInput);
+    expect(deadEvent.defaultPrevented).toBe(false);
+
+    const altGr = mount(ROWS);
+    altGr.frame.focus({ row: 1, column: 0 });
+    const altGrEvent = trustedKey("@", { ctrlKey: true, altKey: true }, true);
+    const altGrInput = altGr.grid.querySelector<HTMLInputElement>(".tb-input");
+    expect(altGr.frame.editing).toBe(true);
+    expect(altGrInput).not.toBeNull();
+    expect(altGrInput!.value).toBe("");
+    expect(document.activeElement).toBe(altGrInput);
+    expect(altGrEvent.defaultPrevented).toBe(false);
+
+    const syntheticAltGr = mount(ROWS);
+    syntheticAltGr.frame.focus({ row: 1, column: 0 });
+    const synthEvent = new KeyboardEvent("keydown", { key: "@", ctrlKey: true, altKey: true, bubbles: true, cancelable: true });
+    Object.defineProperty(synthEvent, "getModifierState", { value: (modifier: string) => modifier === "AltGraph" });
+    (document.activeElement ?? document.body).dispatchEvent(synthEvent);
+    const synthInput = syntheticAltGr.grid.querySelector<HTMLInputElement>(".tb-input");
+    expect(syntheticAltGr.frame.editing).toBe(true);
+    expect(synthInput?.value).toBe("@");
+    expect(synthEvent.defaultPrevented).toBe(true);
+
+    const readOnly = mount(ROWS, { readOnly: true });
+    readOnly.frame.focus({ row: 1, column: 0 });
+    const readOnlyEvent = trustedKey("Dead");
+    expect(readOnly.frame.editing).toBe(false);
+    expect(readOnly.grid.querySelector(".tb-input")).toBeNull();
+    expect(readOnlyEvent.defaultPrevented).toBe(false);
+
+    const composing = mount(ROWS);
+    composing.frame.focus({ row: 1, column: 0 });
+    trustedKey("Enter", { keyCode: 229 });
+    expect(composing.frame.editing).toBe(false);
+    expect(composing.grid.querySelector(".tb-input")).toBeNull();
   });
 
   it("Alt+= scrive la somma come valore e lo dice una volta; senza numeri sopra lo dice", () => {

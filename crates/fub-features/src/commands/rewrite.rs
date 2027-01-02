@@ -53,6 +53,10 @@ pub(super) fn selection_wikilink(
         .placed()
         .ok_or_else(|| state(E_DIRTY_SELECTION))?;
 
+    // La revisione prima del testo: se la nota cambia fra le due domande, gli
+    // edit calcolati sul testo vecchio trovano un conflitto. Nell'ordine
+    // inverso avrebbero la revisione del testo nuovo, e passerebbero.
+    let revision = host.document_revision(&doc)?;
     let source = host.read_document(&doc)?;
     // Il testo che verrà sostituito è quello del **file**, non quello del
     // buffer: sono lo stesso testo (uno span esiste solo a buffer pulito), e
@@ -83,7 +87,7 @@ pub(super) fn selection_wikilink(
             crate::formats::link_text(host, &doc, &link)?,
         ));
     }
-    let request = EditRequest::new(host.document_revision(&doc)?, edits);
+    let request = EditRequest::new(revision, edits);
     // Una selezione sola si racconta col testo che ha dentro; N si raccontano
     // col numero, perché elencarli non aiuterebbe nessuno a capire cosa sta per
     // succedere.
@@ -171,7 +175,15 @@ pub(super) fn vault_replace(
     let explicit = args.documents("docs");
     let named = explicit.is_some();
     let targets = match explicit {
-        Some(docs) => docs,
+        // Una nota nominata due volte è una nota sola: la seconda modifica
+        // troverebbe il testo già cambiato dalla prima, e il conto
+        // raddoppierebbe.
+        Some(docs) => {
+            let mut seen = std::collections::HashSet::new();
+            docs.into_iter()
+                .filter(|doc| seen.insert(doc.clone()))
+                .collect()
+        }
         None => host.list_documents(None)?.items,
     };
 
@@ -189,11 +201,32 @@ pub(super) fn vault_replace(
             }
             continue;
         }
-        let source = host.read_document(&doc)?;
-        let spans = occurrences(&source, find, whole_word);
-        if spans.is_empty() {
-            continue;
-        }
+        // La revisione prima del testo su cui si contano gli edit, che per
+        // questo si rilegge: nell'ordine inverso una nota cambiata fra le due
+        // domande passerebbe il controllo coi punti del testo vecchio. Si
+        // chiede solo per le note che hanno l'ago: sono poche, e la scansione
+        // del vault resta di una lettura per nota.
+        let look = || -> Result<Option<(Revision, Vec<Span>)>, PluginError> {
+            if occurrences(&host.read_document(&doc)?, find, whole_word).is_empty() {
+                return Ok(None);
+            }
+            let revision = host.document_revision(&doc)?;
+            let spans = occurrences(&host.read_document(&doc)?, find, whole_word);
+            Ok((!spans.is_empty()).then_some((revision, spans)))
+        };
+        // Una nota che non si legge si nomina fra le saltate: le altre non
+        // c'entrano, e il rifiuto di una non le ferma.
+        let (revision, spans) = match look() {
+            Ok(Some(found)) => found,
+            Ok(None) => continue,
+            // Un lavoro fermato non è un guasto di questa nota: si ferma tutto.
+            // Un permesso negato invece può essere del solo file.
+            Err(error @ PluginError::Cancelled(_)) => return Err(error),
+            Err(error) => {
+                skipped.push(Failure::of(doc, error));
+                continue;
+            }
+        };
         counts.push(spans.len());
         let edits = spans
             .into_iter()
@@ -205,12 +238,25 @@ pub(super) fn vault_replace(
         // piano non è un'ipotesi vaga ma una promessa verificabile.
         planned.push(PlannedEdit::new(
             doc.clone(),
-            EditRequest::new(host.document_revision(&doc)?, edits),
+            EditRequest::new(revision, edits),
         ));
     }
 
     let occorrenze: usize = counts.iter().sum();
-    let summary = count_pair(P_REPLACE, A_OCCURRENCES, occorrenze, A_NOTES, planned.len());
+    // Le note che non si leggono si dicono già nel piano: chi lo guarda vede
+    // la frase, non l'esito parziale.
+    let summary = if skipped.is_empty() {
+        count_pair(P_REPLACE, A_OCCURRENCES, occorrenze, A_NOTES, planned.len())
+    } else {
+        Text::message(
+            P_REPLACE_PARTIAL,
+            vec![
+                Arg::int(A_OCCURRENCES, occorrenze as i64),
+                Arg::int(A_NOTES, planned.len() as i64),
+                Arg::text(A_FAILED, why(host, &skipped)),
+            ],
+        )
+    };
 
     if mode.is_dry_run() {
         let attempted = planned.len() + skipped.len();
@@ -244,6 +290,9 @@ pub(super) fn vault_replace(
                 replaced += count;
                 back.push(PlannedEdit::new(doc, report.inverse()));
             }
+            // Finché niente è scritto, come nella lettura; dopo no: chi legge
+            // deve sapere quali note sono cambiate, e poterle annullare.
+            Err(error @ PluginError::Cancelled(_)) if back.is_empty() => return Err(error),
             Err(and) => failed.push(Failure::of(doc, and)),
         }
     }
@@ -255,7 +304,7 @@ pub(super) fn vault_replace(
             vec![
                 Arg::int(A_OCCURRENCES, replaced as i64),
                 Arg::int(A_NOTES, made as i64),
-                Arg::text(A_FAILED, why(&failed)),
+                Arg::text(A_FAILED, why(host, &failed)),
             ],
         )
     };

@@ -120,7 +120,40 @@ fn tagged(id: &str, body: &str, tags: &[&str]) -> DocumentModel {
     m
 }
 
+/// Un `#` da solo non è ancora un tag: non trova tutte le note che ne hanno.
+#[test]
+fn un_cancelletto_da_solo_non_trova_niente() {
+    let (_g, path) = tmp();
+    let (mut idx, _host) = fresh(&path);
+    let _ = idx.on_documents_indexed(&[tagged("a.md", "guida", &["rust"])]);
+    for q in ["#", "###", "guida #zz"] {
+        assert!(page_of(&idx, partial_text(q), None).items.is_empty(), "{q}");
+    }
+    assert_eq!(page_of(&idx, partial_text("#r"), None).items.len(), 1);
+}
+
+/// Un tag di più parole resta trovato a ogni lettera che si aggiunge.
+#[test]
+fn un_tag_composto_si_trova_mentre_lo_si_scrive() {
+    let (_g, path) = tmp();
+    let (mut idx, _host) = fresh(&path);
+    let _ = idx.on_documents_indexed(&[tagged(
+        "a.md",
+        "guida per iniziare",
+        &["area/lavoro", "mio-tag"],
+    )]);
+    for q in ["area/", "area/l", "#area/lav", "guida area/lav", "mio-t"] {
+        assert_eq!(page_of(&idx, partial_text(q), None).items.len(), 1, "{q}");
+    }
+    // Un pezzo finito resta intero.
+    assert!(page_of(&idx, partial_text("area/lav guida"), None)
+        .items
+        .is_empty());
+}
+
 mod exact;
 mod freshness;
 mod ranking;
+#[cfg(unix)]
+mod rejected;
 mod window;

@@ -63,6 +63,28 @@ describe("spostare", () => {
     expect(moveBy("Uno\n\nDue\n", "Uno", 1)).toBe("Due\n\nUno\n");
   });
 
+  it("un blocco lasciato aperto in fondo alla nota si chiude quando qualcosa gli va dietro", () => {
+    expect(moveBy("Uno\n\n```js\nx", "x", -1)).toBe("```js\nx\n```\n\nUno");
+    expect(moveBy("Uno\n\n```js\nx", "Uno", 1)).toBe("```js\nx\n```\n\nUno");
+    expect(moveBy("Uno\n\n~~~~\n```", "~~~~", -1)).toBe("~~~~\n```\n~~~~\n\nUno");
+    expect(moveBy("Uno\n\n```", "```", -1)).toBe("```\n```\n\nUno");
+    expect(moveBy("Uno\n\n<!-- c\nx", "<!--", -1)).toBe("<!-- c\nx\n-->\n\nUno");
+    expect(moveBy("Uno\n\n<pre>\nx", "<pre>", -1)).toBe("<pre>\nx\n</pre>\n\nUno");
+  });
+
+  it("un blocco chiuso, o chiuso dalla sua voce, resta com'è", () => {
+    expect(moveBy("Uno\n\n```js\nx\n```", "x", -1)).toBe("```js\nx\n```\n\nUno");
+    expect(moveBy("- a\n- b\n  ```\n  x", "- b", -1)).toBe("- b\n  ```\n  x\n- a");
+    expect(moveBy("Uno\n\nDue\n\n```js\nx", "Due", -1)).toBe("Due\n\nUno\n\n```js\nx");
+  });
+
+  it("la copia di un codice lasciato aperto non finisce dentro di lui", () => {
+    const state = stateOf("Uno\n\n```js\nx");
+    const next = state.update(duplicateRun(state, blocksOf(state), { first: 1, last: 1 })).state;
+    expect(next.doc.toString()).toBe("Uno\n\n```js\nx\n```\n\n```js\nx");
+    expect(next.sliceDoc(next.selection.main.from, next.selection.main.to)).toBe("```js\nx");
+  });
+
   it("un file CRLF si sposta come uno LF", () => {
     expect(moveBy("Uno\r\n\r\nDue", "Due", -1)).toBe("Due\n\nUno");
   });
@@ -287,6 +309,21 @@ describe("Backspace all'inizio di un testo", () => {
     expect(mergeUpChange(state("riga"), blocksOf(state("riga")))).toBeNull();
   });
 
+  it.each([
+    ["uno ^abc\n\n|due", "unodue ^abc"],
+    ["uno ^abc\n\n|due\ntre", "unodue\ntre ^abc"],
+    ["- uno ^abc\n\n|due", "- unodue ^abc"],
+    ["## T ^abc\n\n|due\ntre", "## Tdue ^abc\ntre"],
+    ["uno\n\n^abc\n\n|due", "unodue\n\n^abc"],
+    // Due indirizzi: uno andrebbe perso.
+    ["uno ^abc\n\n|due ^def", null],
+    ["uno ^abc\n\n|due\n\n^def", null],
+  ])("l'indirizzo del blocco sopra resta in fondo: %j", (marked, wanted) => {
+    const state = stateOf(marked.replace("|", ""), marked.indexOf("|"));
+    const changes = mergeUpChange(state, blocksOf(state));
+    expect(changes && state.update({ changes }).state.doc.toString()).toBe(wanted);
+  });
+
   it("sotto un blocco di codice resta il Backspace di sempre", () => {
     const doc = "```\nx\n```\n\nDue";
     const state = stateOf(doc, doc.indexOf("Due"));
@@ -327,6 +364,16 @@ describe("il link al blocco", () => {
     const settled = parsed(next);
     expect(blocksOf(settled).map((block) => block.kind)).toEqual(["code", "paragraph"]);
     expect(blockAnchor(settled, blocksOf(settled), 0, random)).toEqual({ fragment: anchor.fragment, changes: null });
+  });
+
+  it("se la riga dopo è già un altro blocco, l'id resta staccato da lui", () => {
+    for (const [doc, last] of [["```\nx\n```\nDopo", "```\nx\n```"], ["| a |\n| - |\n| 1 |\n# Dopo", "| a |\n| - |\n| 1 |"]] as const) {
+      const state = stateOf(doc);
+      const anchor = blockAnchor(state, blocksOf(state), 0, random);
+      const next = parsed(state.update({ changes: anchor.changes! }).state);
+      expect(next.doc.toString()).toBe(`${last}\n\n${anchor.fragment}\n\n${doc.slice(last.length + 1)}`);
+      expect(blockAnchor(next, blocksOf(next), 0, random)).toEqual({ fragment: anchor.fragment, changes: null });
+    }
   });
 
   it("una voce con sottovoci prende l'id sulla sua riga", () => {
@@ -413,5 +460,30 @@ describe("annidare e portare fuori col gesto di lato", () => {
   it("il rientro nuovo lascia vuote le righe vuote", () => {
     expect(reindent("- a\n\n  testo", "", "  ")).toBe("  - a\n\n    testo");
     expect(reindent("  - a\n    b", "  ", "")).toBe("- a\n  b");
+  });
+
+  it("il rientro nuovo conta le colonne: un segno rientrato con una tabulazione resta annidato", () => {
+    // Spazi fuori, tabulazione dentro, e il contrario.
+    expect(reindent("  - a\n\t- figlia", "  ", "")).toBe("- a\n  - figlia");
+    expect(reindent("\t- a\n      - figlia", "\t", "")).toBe("- a\n  - figlia");
+    expect(reindent("- a\n\t- figlia", "", "   ")).toBe("   - a\n       - figlia");
+    // Dove la tabulazione vale lo stesso resta una tabulazione.
+    expect(reindent("- a\n\t- figlia", "", "\t")).toBe("\t- a\n\t\t- figlia");
+    // Una continuazione pigra prende il rientro nuovo.
+    expect(reindent("    - a\npigra", "    ", "  ")).toBe("  - a\n  pigra");
+  });
+
+  it("sotto una voce con la figlia sulla stessa riga la voce portata resta annidata", () => {
+    const nest = (doc: string, under: (state: EditorState) => number) => {
+      const state = stateOf(doc);
+      const c = indexAt(state, "- c");
+      return apply(state, nestRun(state, blocksOf(state), { first: c, last: c }, under(state))).doc.toString();
+    };
+    expect(nest("- - a\n- c", () => 0)).toBe("- - a\n  - c");
+    expect(nest("-\ta\n- c", () => 0)).toBe("-\ta\n    - c");
+    // Sotto la figlia: il rientro conta tutti e due i segni.
+    const state = stateOf("- - a\n  - c");
+    const c = indexAt(state, "  - c") >= 0 ? indexAt(state, "  - c") : indexAt(state, "- c");
+    expect(apply(state, nestRun(state, blocksOf(state), { first: c, last: c }, 1)).doc.toString()).toBe("- - a\n    - c");
   });
 });

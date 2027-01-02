@@ -23,6 +23,7 @@ import { POP_ENTER } from "./pop-enter";
 import { composingKey } from "./ime";
 import { keepsFocus, staysOpen } from "./held-outside";
 import { heldIn, keepTyped, watchTyped } from "./typed";
+import { isTab } from "./sign-key";
 
 export type PopoverPlacement = "top" | "bottom" | "left" | "right";
 export type PopoverAlign = "start" | "center" | "end";
@@ -83,6 +84,8 @@ export interface PopoverOptions {
   dismissOnOutside?: boolean;
   /// Esc la chiude. Di serie sì.
   dismissOnEscape?: boolean;
+  /// Prima che Esc la chiuda, con chi ha il fuoco: `true` la lascia aperta.
+  keepOnEscape?: (focus: Element | null) => boolean;
   /// Alla chiusura il fuoco torna a chi l'aveva. Di serie sì.
   returnFocus?: boolean;
   /// All'apertura il fuoco entra nella superficie. Di serie sì.
@@ -357,6 +360,7 @@ export function openPopover(options: PopoverOptions): PopoverHandle {
         if (event.key !== "Escape" || composingKey(event) || !isTopLayer(layer)) return;
         event.preventDefault();
         event.stopPropagation();
+        if (options.keepOnEscape?.(doc.activeElement)) return;
         close("escape");
       },
       { capture: true },
@@ -407,7 +411,7 @@ export function openPopover(options: PopoverOptions): PopoverHandle {
   // La superficie sta in fondo al `body`: senza questo Tab dal suo bordo
   // porterebbe all'altro capo della pagina.
   own.listen(surface, "keydown", (event) => {
-    if (event.key !== "Tab" || event.defaultPrevented || !returnFocus) return;
+    if (!isTab(event) || event.defaultPrevented || !returnFocus) return;
     const inside = focusableElements(surface);
     const current = doc.activeElement;
     const leaving =

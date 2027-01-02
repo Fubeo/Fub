@@ -65,6 +65,10 @@ export interface StageContext {
   /// sezioni (`null` la toglie); `showResources` la apre o la chiude.
   collegaCompleto: (sezioni: Sezioni | null, motore: MotoreDelDisegno | null) => void;
   showResources: (open: boolean, focus?: boolean) => void;
+  /// Apre la sezione `id` della scheda e ci porta il fuoco; falso se adesso non c'è.
+  portaSezione: (scheda: "design" | "risorse", id: string) => boolean;
+  /// Rifà le sezioni di Risorse, se la scheda si vede e il disegno o la selezione sono cambiati.
+  syncResources: () => void;
   /// Tab e Maiusc+Tab di VectorCraft (`window.dock`, `window.panels`): Tab nasconde la
   /// barra, la colonna e i pannelli che si vedono, o rimostra quelli che l'ultimo Tab ha
   /// nascosto (tutti e tre se nessuno si vede); `soloPannelli` mostra o nasconde i soli
@@ -156,6 +160,7 @@ export function installStage(ctx: EditorContext): void {
   /// Le tavole per la sezione «Tavole» del Design: quelle del disegno, la tavola dove sta la vista.
   const tavoleSezioni = (): TavoleDocumento => ({
     elenco: ctx.boardsNow().map((b) => ({ id: b.id, nome: b.name, rect: b.rect })),
+    ...(ctx.scene.root.page === null ? {} : { pagina: pageRect(ctx.scene.root.page) }),
     attuale: ctx.currentBoard()?.id ?? null,
     // Come Vai alla tavola di VectorCraft: la sceglie e la inquadra nella finestra.
     visita: (indice) => void ctx.visitBoard(indice, true),
@@ -167,6 +172,7 @@ export function installStage(ctx: EditorContext): void {
   const resources: PannelloRisorse = createResourcesPanel(life, {
     modello: () => ctx.engine.model,
     selezione: selezioneSezioni,
+    colori: () => ctx.selectionColors(),
   });
   resources.element.hidden = true;
   dichiaraRifiutati([panel.element, resources.element], life);
@@ -274,6 +280,20 @@ export function installStage(ctx: EditorContext): void {
     if (!completoAperto && !resources.element.hidden) ctx.showResources(false, false);
     ctx.chrome.refresh?.();
   };
+  /// Il disegno e la selezione che Risorse mostra; `null` finché non si è aperta.
+  let risorseViste: { readonly index: SceneIndex; readonly keys: string } | null = null;
+  ctx.syncResources = () => {
+    if (!completoAperto || resources.element.hidden) return;
+    const index = ctx.currentIndex();
+    const keys = ctx.selection.join("\n");
+    if (risorseViste !== null && risorseViste.index === index && risorseViste.keys === keys) return;
+    risorseViste = { index, keys };
+    resources.aggiorna();
+  };
+  ctx.portaSezione = (scheda, id) => {
+    const dove = scheda === "design" ? panel : resources;
+    return !dove.element.hidden && dove.focusSection(id);
+  };
   ctx.showResources = (open, focus = true) => {
     if (open && !completoAperto) return;
     // Nell'ispettore: la sua scheda, e il fuoco ci va.
@@ -284,6 +304,7 @@ export function installStage(ctx: EditorContext): void {
     if (!open && resources.element.contains(document.activeElement)) surface.focus({ preventScroll: true });
     resources.element.hidden = !open;
     ctx.syncDock();
+    ctx.syncResources();
     if (open && focus) resources.element.focus({ preventScroll: true });
   };
 
@@ -312,8 +333,18 @@ export function installStage(ctx: EditorContext): void {
     }
     // La scheda di una nota tiene la riga di oggi (`options.compact`: `ctx.compact` non è impostato).
     if (ctx.options.compact !== true) {
+      let foglioColore: { readonly anchor: HTMLElement | null; close(): void } | null = null;
       ctx.openDrawColorSheet = (anchor) => {
-        apriColoreDelDisegno(ctx, anchor);
+        const aperto = foglioColore;
+        foglioColore = null;
+        aperto?.close();
+        // Il secondo clic sullo stesso pulsante chiude e basta.
+        if (aperto !== null && aperto.anchor === (anchor ?? null)) return;
+        const foglio = apriColoreDelDisegno(ctx, anchor, () => {
+          if (foglioColore === mio) foglioColore = null;
+        });
+        const mio = { anchor: anchor ?? null, close: () => foglio.close() };
+        foglioColore = mio;
       };
       ctx.toolOptionsRow = createToolOptionsRow({
         host: stage,

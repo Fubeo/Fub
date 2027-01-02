@@ -2,7 +2,6 @@
 
 use super::*;
 
-/// Le stringhe del bundle di core: le sue, non quelle del locale.
 /// **Il catalogo che il bundle di core monta davvero**: quello di `fub-host`
 /// più quelli delle famiglie del kernel, sommati.
 ///
@@ -46,15 +45,6 @@ pub fn core_catalog() -> Vec<StringCatalog> {
     // che le fa coincidere con lo schema senza che nessuno le riconfronti.
     let mut it = StringCatalog::new("it")
         .with(C_GROUP_COMPONENTS, "Componenti")
-        .with("host.mount.add.title", "Collega una cartella esterna")
-        .with("host.mount.add.desc", "Registra una cartella assoluta già scelta dall'utente, col suo percorso reale; la cartella non può essere un symlink.")
-        .with("host.mount.remove.title", "Scollega una cartella esterna")
-        .with("host.mount.remove.desc", "Rimuove soltanto la rotta; lascia intatti i file esterni.")
-        .with("host.mount.list.title", "Elenca cartelle esterne")
-        .with("host.mount.list.desc", "Mostra la tabella delle rotte esterne attive.")
-        .with("host.mount.plan.add", "Collega «{name}» ({target}) nel namespace «{namespace}»")
-        .with("host.mount.plan.remove", "Scollega «{name}»; i file esterni restano dove sono")
-        .with("host.mount.absent", "Nessuna cartella esterna si chiama «{name}».")
         .with("host.param.name", "Nome")
         .with("host.param.absolute_folder", "Cartella assoluta")
         .with("host.param.namespace", "Namespace")
@@ -63,21 +53,15 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with("host.trash_os.title", "Sposta nel cestino di sistema")
         .with("host.trash_os.desc", "Prova il cestino del sistema; se non c'è usa il cestino interno senza perdere dati.")
         .with("host.trash_os.fallback", "Il sistema non ha un cestino disponibile: {doc} è nel cestino del vault.")
-        .with("host.mount.added", "Cartella esterna «{name}» collegata ({target}).")
-        .with("host.mount.removed", "Cartella esterna «{name}» scollegata; i file esterni restano dove sono.")
-        .with("host.mount.listed.none", "Nessuna cartella esterna collegata.")
-        .with("host.mount.listed", "Cartelle esterne collegate: {routes}.")
-        .with("host.mount.listed.only_faulty", "Nessuna cartella esterna raggiungibile. Con problemi: {faulty}.")
-        .with("host.mount.listed.faulty", "Cartelle esterne collegate: {routes}. Con problemi: {faulty}.")
         .with("host.folder.title", "Nuova cartella")
         .with("host.folder.desc", "Crea una cartella vuota nel vault; un nome occupato è un conflitto.")
         .with("host.folder.plan", "Crea la cartella «{folder}»")
         .with("host.folder.done", "Cartella «{folder}» creata")
         .with("host.capture.title", "Cattura in una nota")
         .with("host.capture.desc", "Scrive una cattura (clipper, condivisione, CLI) in una nota del vault: nuova, del giorno, o in coda o in testa a una esistente.")
-        .with("host.param.capture_payload", "Cattura (JSON v1)")
+        .with("host.param.capture_payload", "Cattura")
         .with("host.param.template", "Modello")
-        .with("host.capture.payload", "La cattura non è un payload v1 leggibile: {why}")
+        .with("host.capture.payload", "La cattura non si legge: {why}")
         .with("host.capture.plan", "Cattura «{title}» in «{doc}»")
         .with("host.capture.done", "Cattura salvata in «{doc}»")
         .with("host.capture.not_prose", "«{doc}» non è una nota di testo: la cattura non ci scrive.")
@@ -116,7 +100,7 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with("host.xlsx.codec", "«{doc}» non si legge come cartella .xlsx: {why}")
         .with("xlsx.rewrite.loses", "La cartella non si salva: riscriverla perderebbe parti del file che Fub non sa scrivere, e il file resta com'era ({why}).")
         .with("host.grid.protocol", "La superficie della griglia parla un'altra versione del protocollo: questa porta non la serve.")
-        .with("host.grid.no_surface", "Un provider della griglia deve dichiarare almeno una superficie.")
+        .with("host.grid.no_surface", "Questo componente non dice dove mostrare la sua griglia, e non si può usare.")
         .with("host.drawing.unserved", "Il Motore del disegno non c'è in questa versione di Fub: il disegno usa gli strumenti semplici.")
         .with("host.drawing.engine_off", "Il Motore del disegno è spento in questo vault: il disegno usa gli strumenti semplici.")
         .with("host.drawing.complete_off", "Il Disegno completo è spento in questo vault: il disegno usa gli strumenti di Fub. Si riaccende in Componenti.")
@@ -178,6 +162,8 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with("host.connector.no_config", "Questa installazione non ha una cartella di configurazione: il token non ha dove stare.")
         .with("host.connector.plan.save", "Salverebbe il token di {connector} su questa macchina.")
         .with("host.connector.plan.forget", "Toglierebbe il token di {connector} da questa macchina.")
+        .with("host.connector.list", "Token salvati su questa macchina: {connectors}.")
+        .with("host.connector.none", "Nessun token salvato su questa macchina.")
         .with("host.connector.saved", "Token di {connector} salvato su questa macchina.")
         .with("host.connector.forgotten", "Token di {connector} tolto da questa macchina.")
         .with("host.connector.bad_token", "Un token è una riga sola, di al più 4000 caratteri.")
@@ -304,22 +290,11 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with("host.web.clip.done_with_notes", "Pagina salvata in {doc}. Rimasto fuori: {notes}")
         .with("host.uri.plan", "Scriverebbe {doc}.")
         .with("host.uri.done", "Scritta {doc}.")
-        .with("host.export.done", "Export scritto in «{target}»: {count} file.")
-        .with("host.export.done_with_notes", "Export scritto in «{target}»: {count} file, {notes} avvisi su ciò che non è passato.")
-        .with("host.snapshot.create.title", "Snapshot completo del vault")
-        .with("host.snapshot.create.desc", "Chiude il vault, ne copia ogni voce autorevole in una cartella esterna nuova e lo riapre.")
-        .with("host.snapshot.apply.title", "Ripristina uno snapshot completo")
-        .with("host.snapshot.apply.desc", "Salva lo stato attuale in una cartella esterna nuova, poi sostituisce il contenuto del vault con lo snapshot e lo riapre.")
-        .with("host.param.snapshot_target", "Cartella di destinazione (path assoluto)")
-        .with("host.param.snapshot_source", "Snapshot da ripristinare (path assoluto)")
-        .with("host.param.snapshot_backup", "Dove salvare lo stato attuale (path assoluto)")
-        .with("host.snapshot.plan.create", "Copia ogni voce autorevole di «{root}» in «{target}». Il vault si chiude e si riapre.")
-        .with("host.snapshot.plan.apply", "Sostituisce il contenuto di «{root}» con le {count} voci di «{source}». Lo stato attuale viene salvato prima in «{backup}».")
-        .with("host.snapshot.done.create", "Snapshot completo scritto in «{target}»: {count} voci.")
-        .with("host.snapshot.done.apply", "Vault ripristinato da «{source}»: {count} voci. Lo stato precedente è in «{backup}».")
-        .with("host.snapshot.distinct", "Lo snapshot e il backup devono essere cartelle distinte.")
+        .with("host.export.done", "Export scritto in «{target}». File: {count}.")
+        .with("host.export.done_with_notes", "Export scritto in «{target}». File: {count}. Avvisi su ciò che non è passato: {notes}.")
+        .with("host.vault.undo_not_last", "Non è più l'ultima operazione del vault, e al suo posto si annullerebbe quella fatta dopo.")
         .with("host.vault.writer_busy", "Un altro processo di Fub sta già scrivendo in «{root}». Chiudilo lì, o usa quell'istanza.")
-        .with("host.snapshot.unreadable", "Non è uno snapshot leggibile: {path}")
+        .with("host.vault.overtaken", "«{root}» non si è aperto: intanto hai scelto un altro vault.")
         .with("host.path.not_absolute", "Serve un path assoluto: {path}")
         .with("host.path.invalid", "Non è una destinazione valida: {path}")
         .with("host.path.missing_parent", "La cartella {path} non esiste.")
@@ -535,7 +510,7 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with(C_EDITOR_TYPOGRAPHY, "Tipografia italiana")
         .with(C_EDITOR_TYPOGRAPHY_DESC, "Mentre scrivi, le virgolette diventano « », due trattini —, tre punti … e l'apostrofo ’. Vale nelle note in italiano, fuori da codice, formule e link; Backspace subito dopo rimette ciò che avevi scritto.")
         .with(C_EDITOR_SLASH_HIDDEN, "Voci nascoste dal menu «/»")
-        .with(C_EDITOR_SLASH_HIDDEN_DESC, "Gli id dei comandi che il menu «/» non mostra. Restano nella palette e da tastiera.")
+        .with(C_EDITOR_SLASH_HIDDEN_DESC, "I comandi che il menu «/» non mostra. Restano nella palette e da tastiera.")
         .with(C_EDITOR_SLASH_SECTIONS, "Ordine delle sezioni del menu «/»")
         .with(C_EDITOR_SLASH_SECTIONS_DESC, "Le sezioni dopo Suggeriti, Preferiti e Recenti. Quelle non elencate seguono nel loro ordine.")
         .with(C_EDITOR_DEFAULT_MODE, "Modalità iniziale")
@@ -563,7 +538,7 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with(C_PLUGINS_DISABLED, "Componenti spenti")
         .with(
             C_PLUGINS_DISABLED_DESC,
-            "Gli id dei componenti che non vengono montati all'apertura di questo \
+            "I componenti che restano spenti all'apertura di questo \
              vault. Si cambiano accendendo e spegnendo un componente, non scrivendo \
              qui dentro.",
         )
@@ -657,7 +632,7 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with(C_ZOOM, "Zoom interfaccia")
         .with(C_ZOOM_DESC, "Quanto è grande tutta l'interfaccia, dal 50% al 200%.")
         .with(C_THEME_ID, "Tema installato")
-        .with(C_THEME_ID_DESC, "L'id del tema montato; si sceglie dal catalogo dei temi.")
+        .with(C_THEME_ID_DESC, "Il tema in uso; si sceglie dal catalogo dei temi.")
         .with(C_MOTION, "Animazioni")
         .with(C_MOTION_DESC, "Segue la preferenza del sistema, oppure toglie rimbalzi e scene, oppure riduce sempre le animazioni dell'interfaccia.")
         .with(C_MOTION_CALM, "Calme")
@@ -769,21 +744,18 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         );
     it = super::catalog_chrome::chrome_it(it);
     it = super::catalog_legato::legato_it(super::catalog_math::editor_math_it(it));
-    it = super::catalog_tree::tree_it(it);
-    it = super::catalog_documenti::documenti_it(super::catalog_diagnostica::diagnostica_it(it));
-    it = super::subgroups::subgroups_it(it);
+    it = super::catalog_publish::publish_it(super::catalog_tree::tree_it(
+        super::catalog_snapshot::snapshot_it(it),
+    ));
+    it = super::catalog_documenti::documenti_it(super::catalog_diagnostica::diagnostica_it(
+        super::catalog_cartelle::cartelle_it(super::catalog_lavori::lavori_it(it)),
+    ));
+    it = super::subgroups::subgroups_it(super::catalog_componenti::componenti_it(
+        super::catalog_automation::automation_it(it),
+    ));
 
     let mut en = StringCatalog::new("en")
         .with(C_GROUP_COMPONENTS, "Components")
-        .with("host.mount.add.title", "Link an external folder")
-        .with("host.mount.add.desc", "Registers an absolute folder already chosen by the user, under its real path; the folder itself cannot be a symlink.")
-        .with("host.mount.remove.title", "Unlink an external folder")
-        .with("host.mount.remove.desc", "Removes only the route; external files stay untouched.")
-        .with("host.mount.list.title", "List external folders")
-        .with("host.mount.list.desc", "Shows the table of active external routes.")
-        .with("host.mount.plan.add", "Link “{name}” ({target}) in namespace “{namespace}”")
-        .with("host.mount.plan.remove", "Unlink “{name}”; external files stay where they are")
-        .with("host.mount.absent", "No external folder is called “{name}”.")
         .with("host.param.name", "Name")
         .with("host.param.absolute_folder", "Absolute folder")
         .with("host.param.namespace", "Namespace")
@@ -792,21 +764,15 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with("host.trash_os.title", "Move to the system trash")
         .with("host.trash_os.desc", "Tries the system trash; if there is none, uses the internal trash without losing data.")
         .with("host.trash_os.fallback", "The system trash is not available: {doc} is in the vault trash.")
-        .with("host.mount.added", "External folder “{name}” linked ({target}).")
-        .with("host.mount.removed", "External folder “{name}” unlinked; the external files stay where they are.")
-        .with("host.mount.listed.none", "No external folder is linked.")
-        .with("host.mount.listed", "Linked external folders: {routes}.")
-        .with("host.mount.listed.only_faulty", "No external folder can be reached. With problems: {faulty}.")
-        .with("host.mount.listed.faulty", "Linked external folders: {routes}. With problems: {faulty}.")
         .with("host.folder.title", "New folder")
         .with("host.folder.desc", "Creates an empty folder in the vault; a taken name is a conflict.")
         .with("host.folder.plan", "Create folder “{folder}”")
         .with("host.folder.done", "Folder “{folder}” created")
         .with("host.capture.title", "Capture into a note")
         .with("host.capture.desc", "Writes a capture (clipper, share sheet, CLI) into a vault note: a new one, today's, or at the end or the start of an existing one.")
-        .with("host.param.capture_payload", "Capture (JSON v1)")
+        .with("host.param.capture_payload", "Capture")
         .with("host.param.template", "Template")
-        .with("host.capture.payload", "The capture is not a readable v1 payload: {why}")
+        .with("host.capture.payload", "The capture cannot be read: {why}")
         .with("host.capture.plan", "Capture “{title}” into “{doc}”")
         .with("host.capture.done", "Capture saved to “{doc}”")
         .with("host.capture.not_prose", "“{doc}” is not a text note: the capture does not write into it.")
@@ -845,7 +811,7 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with("host.xlsx.codec", "“{doc}” cannot be read as an .xlsx workbook: {why}")
         .with("xlsx.rewrite.loses", "The workbook was not saved: rewriting it would lose parts of the file that Fub cannot write, so the file stays as it was ({why}).")
         .with("host.grid.protocol", "The grid surface speaks another protocol version: this port does not serve it.")
-        .with("host.grid.no_surface", "A grid provider must declare at least one surface.")
+        .with("host.grid.no_surface", "This component does not say where to show its grid, so it cannot be used.")
         .with("host.drawing.unserved", "The drawing engine is not in this build of Fub: the drawing uses the simple tools.")
         .with("host.drawing.engine_off", "The drawing engine is off in this vault: the drawing uses the simple tools.")
         .with("host.drawing.complete_off", "Complete drawing is off in this vault: the drawing uses Fub's own tools. Turn it back on in Components.")
@@ -907,6 +873,8 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with("host.connector.no_config", "This installation has no configuration folder: the token has nowhere to live.")
         .with("host.connector.plan.save", "Would save the {connector} token on this machine.")
         .with("host.connector.plan.forget", "Would remove the {connector} token from this machine.")
+        .with("host.connector.list", "Tokens saved on this machine: {connectors}.")
+        .with("host.connector.none", "No token saved on this machine.")
         .with("host.connector.saved", "{connector} token saved on this machine.")
         .with("host.connector.forgotten", "{connector} token removed from this machine.")
         .with("host.connector.bad_token", "A token is a single line of at most 4000 characters.")
@@ -1030,22 +998,11 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with("host.web.clip.done_with_notes", "Page saved in {doc}. Left out: {notes}")
         .with("host.uri.plan", "Would write {doc}.")
         .with("host.uri.done", "Wrote {doc}.")
-        .with("host.export.done", "Export written to “{target}”: {count} files.")
-        .with("host.export.done_with_notes", "Export written to “{target}”: {count} files, {notes} warnings about what did not make it.")
-        .with("host.snapshot.create.title", "Full vault snapshot")
-        .with("host.snapshot.create.desc", "Closes the vault, copies every authoritative entry into a new external folder and reopens it.")
-        .with("host.snapshot.apply.title", "Restore a full snapshot")
-        .with("host.snapshot.apply.desc", "Saves the current state into a new external folder, then replaces the vault content with the snapshot and reopens it.")
-        .with("host.param.snapshot_target", "Destination folder (absolute path)")
-        .with("host.param.snapshot_source", "Snapshot to restore (absolute path)")
-        .with("host.param.snapshot_backup", "Where to save the current state (absolute path)")
-        .with("host.snapshot.plan.create", "Copies every authoritative entry of “{root}” into “{target}”. The vault closes and reopens.")
-        .with("host.snapshot.plan.apply", "Replaces the content of “{root}” with the {count} entries of “{source}”. The current state is saved first in “{backup}”.")
-        .with("host.snapshot.done.create", "Full snapshot written to “{target}”: {count} entries.")
-        .with("host.snapshot.done.apply", "Vault restored from “{source}”: {count} entries. The previous state is in “{backup}”.")
-        .with("host.snapshot.distinct", "The snapshot and the backup must be different folders.")
+        .with("host.export.done", "Export written to “{target}”. Files: {count}.")
+        .with("host.export.done_with_notes", "Export written to “{target}”. Files: {count}. Warnings about what did not make it: {notes}.")
+        .with("host.vault.undo_not_last", "It is no longer the last operation in the vault, and the one made after it would be undone instead.")
         .with("host.vault.writer_busy", "Another Fub process is already writing to \"{root}\". Close it there, or use that instance.")
-        .with("host.snapshot.unreadable", "Not a readable snapshot: {path}")
+        .with("host.vault.overtaken", "\"{root}\" was not opened: you chose another vault in the meantime.")
         .with("host.path.not_absolute", "An absolute path is required: {path}")
         .with("host.path.invalid", "Not a valid destination: {path}")
         .with("host.path.missing_parent", "The folder {path} does not exist.")
@@ -1261,7 +1218,7 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with(C_EDITOR_TYPOGRAPHY, "Italian typography")
         .with(C_EDITOR_TYPOGRAPHY_DESC, "As you type, quotes become « », two hyphens —, three dots … and the apostrophe ’. It applies to notes in Italian, outside code, formulas and links; Backspace right after puts back what you typed.")
         .with(C_EDITOR_SLASH_HIDDEN, "Items hidden from the «/» menu")
-        .with(C_EDITOR_SLASH_HIDDEN_DESC, "The ids of the commands the «/» menu leaves out. They stay in the palette and on the keyboard.")
+        .with(C_EDITOR_SLASH_HIDDEN_DESC, "The commands the «/» menu leaves out. They stay in the palette and on the keyboard.")
         .with(C_EDITOR_SLASH_SECTIONS, "Order of the «/» menu sections")
         .with(C_EDITOR_SLASH_SECTIONS_DESC, "The sections after Suggested, Favorites and Recent. Those not listed follow in their own order.")
         .with(C_EDITOR_DEFAULT_MODE, "Initial mode")
@@ -1281,7 +1238,7 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with(C_PLUGINS_DISABLED, "Disabled components")
         .with(
             C_PLUGINS_DISABLED_DESC,
-            "The ids of the components that are not mounted when this vault is \
+            "The components that stay off when this vault is \
              opened. You change them by turning a component on and off, not by \
              writing in here.",
         )
@@ -1377,7 +1334,7 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with(C_ZOOM, "Interface zoom")
         .with(C_ZOOM_DESC, "How large the whole interface is, from 50% to 200%.")
         .with(C_THEME_ID, "Installed theme")
-        .with(C_THEME_ID_DESC, "The id of the mounted theme; chosen from the theme catalog.")
+        .with(C_THEME_ID_DESC, "The theme in use; chosen from the theme catalog.")
         .with(C_MOTION, "Animations")
         .with(C_MOTION_DESC, "Follow the system preference, or drop bounces and scenes, or always reduce interface animations.")
         .with(C_MOTION_CALM, "Calm")
@@ -1489,9 +1446,15 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         );
     en = super::catalog_chrome::chrome_en(en);
     en = super::catalog_legato::legato_en(super::catalog_math::editor_math_en(en));
-    en = super::catalog_tree::tree_en(en);
-    en = super::catalog_documenti::documenti_en(super::catalog_diagnostica::diagnostica_en(en));
-    en = super::subgroups::subgroups_en(en);
+    en = super::catalog_publish::publish_en(super::catalog_tree::tree_en(
+        super::catalog_snapshot::snapshot_en(en),
+    ));
+    en = super::catalog_documenti::documenti_en(super::catalog_diagnostica::diagnostica_en(
+        super::catalog_cartelle::cartelle_en(super::catalog_lavori::lavori_en(en)),
+    ));
+    en = super::subgroups::subgroups_en(super::catalog_componenti::componenti_en(
+        super::catalog_automation::automation_en(en),
+    ));
 
     // `trash.os` legge il campo «Documento» anche scritto per nome.
     let (it, en) = crate::doc_names::speaking(crate::doc_names::CORE_KEYS, it, en);

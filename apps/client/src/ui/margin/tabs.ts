@@ -6,6 +6,7 @@ import { t, type Key } from "../../i18n/strings";
 import { animate } from "../../moto/animate";
 import { createGlider, type Glider } from "../../moto/glider";
 import { DURATION } from "../../moto/spring";
+import { keepFieldHistory } from "../field-history";
 import { iconEl } from "../icons";
 import { declareField } from "../../state/open-fields";
 import { openLifetime, type Lifetime } from "../lifetime";
@@ -368,12 +369,13 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
       const raw = input.value.trim();
       return raw.length === 0 || raw === t(`margine.tab.${tab.id}` as Key) ? null : raw;
     };
+    const touched = (): boolean => written() !== tab.name || icon !== tab.icon;
     let finished = false;
     // Il fuoco che esce scrive un giro dopo: una ricarica non lo aspetta.
     editLife.add(declareField({
       name: () => marginTabLabel(tab),
       at: () => input,
-      holds: () => input.isConnected && (written() !== tab.name || icon !== tab.icon),
+      holds: () => input.isConnected && touched(),
       text: () => JSON.stringify([input.value, icon]),
       commit: () => finish(true),
     }));
@@ -400,6 +402,12 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
       }
     };
 
+    // La barra si rifà (arrivano i pannelli del documento) e si porta via il
+    // campo: ciò che si era scritto vale come uscendone.
+    renderLife?.add(() => {
+      if (!finished && touched()) finish(true);
+    });
+
     // Il campo cresce col nome: la fila si rimisura a ogni lettera.
     editLife.listen(input, "input", () => {
       place.data = input.value;
@@ -422,6 +430,7 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
     editLife.listen(box, "keydown", (e) => {
       // La tastiera della scheda (frecce, riordino) non deve muoversi mentre si scrive.
       e.stopPropagation();
+      if (keepFieldHistory(e)) return;
       if (e.key === "Enter" && e.target === input) {
         // Senza preventDefault l'Invio arriverebbe anche alla scheda appena
         // ridisegnata, e la riaprirebbe.
@@ -657,7 +666,7 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
         .filter((x): x is MarginTab => Boolean(x))
         .map((tab) => ({
           label: marginTabLabel(tab),
-          icon: tab.icon,
+          icon: marginIconName(tab.icon),
           run: () => {
             pickTab(tab.id);
             // Da tastiera il fuoco va alla scheda rientrata in fila.

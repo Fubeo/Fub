@@ -9,7 +9,7 @@ export const ERASER_TOLERANCE_PX = 7;
 export function down(ctx: PdfToolContext, e: PointerEvent, hit: PdfPointHit): void {
   const session = ctx.annotations;
   if (!session || !session.store.writable()) return;
-  /// I segni toccati, per pagina.
+  /// I segni toccati, per pagina (da 1).
   const doomed = new Map<number, Set<string>>();
   const fade = (page: number, id: string, on: boolean): void => {
     const rec = ctx.state.pages.get(page);
@@ -17,10 +17,11 @@ export function down(ctx: PdfToolContext, e: PointerEvent, hit: PdfPointHit): vo
   };
 
   const sweep = (p: PdfPointHit): void => {
-    for (const item of session.store.items(p.pageIndex + 1)) {
-      const taken = doomed.get(p.pageIndex) ?? new Set<string>();
+    const page = p.pageIndex + 1;
+    for (const item of session.store.items(page)) {
+      const taken = doomed.get(page) ?? new Set<string>();
       if (taken.has(item.id) || !hitMark(item, p.x, p.y, ERASER_TOLERANCE_PX / p.zp)) continue;
-      doomed.set(p.pageIndex, taken.add(item.id));
+      doomed.set(page, taken.add(item.id));
       fade(p.pageIndex, item.id, true);
     }
   };
@@ -36,9 +37,10 @@ export function down(ctx: PdfToolContext, e: PointerEvent, hit: PdfPointHit): vo
     },
     (cancelled) => {
       for (const [page, ids] of doomed) {
-        for (const id of ids) fade(page, id, false);
-        if (!cancelled) void session.del(page + 1, ids);
+        for (const id of ids) fade(page - 1, id, false);
       }
+      // Una passata è un passo d'annulla, anche su più pagine.
+      if (!cancelled && doomed.size > 0) void session.erase(doomed);
     },
   );
 }

@@ -202,6 +202,69 @@ describe("ui.recolorDialog: la finestra Ricolora grafica dal Completo", () => {
     await aperta;
   });
 
+  it("Riprova toglie dal foglio l'anteprima dei colori che le righe non hanno più", async () => {
+    const { motore } = motoreFinto((r) => {
+      if (r.id === "disegno.recolor.colors") return esito({ reading: COLORI });
+      if (r.id === "disegno.recolor.reduce") return esito({ reading: { map: [{ from: ["rgb 255 0 0", "rgb 0 0 255"], to: "rgb 255 0 0" }], method: "scaleTints" } });
+      return esito({ preview: { frame: 1 } as never });
+    });
+    const { deps, anteprima } = dipendenze(motore as never);
+    const aperta = apriRicolora(deps);
+    await vi.waitFor(() => expect(document.querySelectorAll(".draw-recolor-row")).toHaveLength(2));
+    pulsante("Riduci colori").click();
+    await vi.waitFor(() => expect(anteprima).toHaveBeenLastCalledWith({ frame: 1 }));
+    pulsante("Riprova").click();
+    await vi.waitFor(() => expect(anteprima).toHaveBeenLastCalledWith(null));
+    expect(OK().disabled).toBe(true);
+    ANNULLA().click();
+    await aperta;
+  });
+
+  it("due Riprova in fretta leggono i colori una volta", async () => {
+    let libera = (): void => undefined;
+    let lento = false;
+    const comando = vi.fn(async () => {
+      if (lento) await new Promise<void>((fatto) => (libera = fatto));
+      return esito({ reading: COLORI });
+    });
+    const sessione = { comando } as unknown as SessioneMotore;
+    const { deps } = dipendenze({ pronta: () => Promise.resolve(sessione), adesso: () => sessione, assente: () => null } as never);
+    const aperta = apriRicolora(deps);
+    await vi.waitFor(() => expect(document.querySelectorAll(".draw-recolor-row")).toHaveLength(2));
+    lento = true;
+    pulsante("Riprova").click();
+    await vi.waitFor(() => expect(comando).toHaveBeenCalledTimes(2));
+    // La prima lettura è ancora in corso.
+    pulsante("Riprova").click();
+    await new Promise((fatto) => setTimeout(fatto, 20));
+    expect(comando).toHaveBeenCalledTimes(2);
+    libera();
+    ANNULLA().click();
+    await aperta;
+  });
+
+  it("se Colori casuali non riesce, il foglio torna a mostrare le righe e il perché resta", async () => {
+    const { motore } = motoreFinto((r) => {
+      if (r.id === "disegno.recolor.colors") return esito({ reading: COLORI });
+      if (r.id === "disegno.recolor.reduce") return esito({ reading: { map: [{ from: ["rgb 255 0 0", "rgb 0 0 255"], to: "rgb 255 0 0" }], method: "scaleTints" } });
+      if (r.id === "disegno.recolor.randomize") return esito({ refused: "locked" });
+      return esito({ preview: { frame: 1 } as never });
+    });
+    const { deps, anteprima } = dipendenze(motore as never);
+    const aperta = apriRicolora(deps);
+    await vi.waitFor(() => expect(document.querySelectorAll(".draw-recolor-row")).toHaveLength(2));
+    // Colori casuali parte prima dell'anteprima di Riduci, e la ferma.
+    pulsante("Riduci colori").click();
+    await vi.waitFor(() => expect(OK().disabled).toBe(false));
+    pulsante("Colori casuali").click();
+    await vi.waitFor(() => expect(anteprima).toHaveBeenLastCalledWith({ frame: 1 }));
+    const perche = document.querySelector<HTMLElement>(".draw-recolor-dialog [role='alert'], .draw-recolor-dialog .form-error");
+    expect(perche?.hidden).toBe(false);
+    expect(perche?.textContent).not.toBe("");
+    ANNULLA().click();
+    await aperta;
+  });
+
   it("senza un disegno aperto dice che il motore non risponde", async () => {
     const { deps } = dipendenze(null);
     const aperta = apriRicolora(deps);

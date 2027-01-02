@@ -40,6 +40,8 @@ const FORMAT_OPTIONS: Readonly<Record<string, readonly { key: string; label: Key
     { key: "attachments", label: "export.option.attachments", initial: true },
   ],
   "markdown.single": [{ key: "frontmatter", label: "export.option.frontmatter", initial: true }],
+  "importers.html": [{ key: "comments", label: "export.option.comments", initial: false }],
+  "importers.csv": [{ key: "with_meta", label: "export.option.source", initial: true }],
 };
 
 /// Un avviso del rapporto, come lo manda l'host.
@@ -175,10 +177,11 @@ export function openVaultExport(prefill: Readonly<Record<string, string>>, host:
     result.replaceChildren(element("p", "vault-export-summary", outcome.notify ?? ""));
     const notes = report?.log.filter((note) => note.level !== "info") ?? [];
     const infos = report?.log.filter((note) => note.level === "info") ?? [];
-    if (notes.length > 0 || infos.length > 0) {
-      const heading = element("h3", "vault-export-notes-title", t("export.notes", { count: notes.length }));
+    for (const [title, group] of [["export.notes", notes], ["export.info", infos]] as const) {
+      if (group.length === 0) continue;
+      const heading = element("h3", "vault-export-notes-title", t(title, { count: group.length }));
       const list = element("ul", "vault-export-notes");
-      for (const note of [...notes, ...infos]) {
+      for (const note of group) {
         const item = element("li", `vault-export-note is-${note.level}`);
         item.textContent = transferNoteLine(note);
         list.append(item);

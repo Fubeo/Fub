@@ -41,6 +41,9 @@ pub(super) struct Alarms {
     /// recupero si perderebbe — [`position`](Quadrant::position) è già
     /// avanzato, e la chiamata dopo non lo rivede.
     pub(super) recoveries: Vec<(String, String)>,
+    /// I componenti il cui file dei cursori non si legge o non si scrive: se
+    /// ne avverte una volta, e di nuovo solo dopo che il file ha funzionato.
+    pub(super) unsaved: HashSet<String>,
 }
 
 pub(super) struct Quadrant {
@@ -59,10 +62,15 @@ pub(super) struct Quadrant {
     /// accadere due volte.
     pub(super) position: Position,
     /// Quando suona la prossima. `None` = ha finito (un `after` che è già
-    /// suonato, o un orario di parete impossibile), e la voce **resta** in mappa
+    /// suonato, un orario di parete impossibile, o un intervallo più lungo di
+    /// quanto l'orologio sappia contare), e la voce **resta** in mappa
     /// proprio per non essere riseminata dalla riconciliazione al giro dopo.
     pub(super) next: Option<Instant>,
 }
+
+/// Ogni quanto si riguarda l'orologio di parete con una sua sveglia viva: è
+/// anche il ritardo massimo di una suonata dopo una sospensione del computer.
+pub(super) const WALL_RECHECK: Duration = Duration::from_secs(60);
 
 impl Alarms {
     pub(super) fn reconcile_with_cursors_at(
@@ -108,7 +116,7 @@ impl Alarms {
                 next: spec
                     .schedule
                     .nth_after(0)
-                    .map(|s| now + Duration::from_secs(s)),
+                    .and_then(|s| now.checked_add(Duration::from_secs(s))),
             });
         }
         self.wall_at(now, machine_zone, timestamp);
@@ -148,7 +156,7 @@ impl Alarms {
             };
             let v = verdict(alarm, &zone, timestamp, q.position);
             q.position = v.position;
-            q.next = v.between.map(|d| instant + d);
+            q.next = v.between.and_then(|d| instant.checked_add(d));
             if v.ring && !self.recoveries.contains(key) {
                 self.recoveries.push(key.clone());
             }
@@ -156,9 +164,13 @@ impl Alarms {
     }
 
     /// Il cursore durevole dei timer di parete, pronto per il vault.
+    ///
+    /// Un recupero che aspetta di suonare **non** ha ancora il suo: scritto
+    /// prima, una chiusura prima della suonata lo perderebbe per sempre.
     pub(super) fn cursors(&self) -> Vec<(String, String, fub_abi::traits::CivilTime)> {
         self.quadrants
             .iter()
+            .filter(|(key, _)| !self.recoveries.contains(key))
             .filter_map(|((owner, timer), q)| {
                 q.schedule.wall_clock().and_then(|_| {
                     q.position
@@ -171,12 +183,25 @@ impl Alarms {
 
     /// Fra quanto suona la prima. `None` = nessuna sveglia viva, e chi aspetta
     /// può dormire senza scadenza come faceva prima che le sveglie esistessero.
+    /// Un recupero è già in ritardo: non aspetta la prossima occorrenza.
+    ///
+    /// Con una sveglia di parete viva l'attesa non passa mai
+    /// [`WALL_RECHECK`]: l'orologio monotòno si ferma mentre il computer è
+    /// sospeso, e un'attesa lunga finirebbe in ritardo di tutta la sospensione.
     pub(super) fn time_until(&self, now: Instant) -> Option<Duration> {
+        if !self.recoveries.is_empty() {
+            return Some(Duration::ZERO);
+        }
         self.quadrants
             .values()
-            .filter_map(|q| q.next)
+            .filter_map(|q| {
+                let between = q.next?.saturating_duration_since(now);
+                Some(match q.schedule.wall_clock() {
+                    Some(_) => between.min(WALL_RECHECK),
+                    None => between,
+                })
+            })
             .min()
-            .map(|p| p.saturating_duration_since(now))
     }
 
     /// Chi è scaduto, con il quadrante già avanzato al giro dopo.
@@ -205,7 +230,7 @@ impl Alarms {
             q.next = q
                 .schedule
                 .nth_after(q.fired)
-                .map(|s| q.still + Duration::from_secs(s));
+                .and_then(|s| q.still.checked_add(Duration::from_secs(s)));
         }
         ringing.sort();
         self.wall_at(now, machine_zone, timestamp);

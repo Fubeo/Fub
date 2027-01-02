@@ -49,6 +49,10 @@ function searchStep(context: StepContext, spec: SearchSpec): SlashStep {
   let selected = 0;
   /// L'ultima ricerca chiesta: una risposta più vecchia non scrive sopra.
   let asked = 0;
+  /// Le righe in vista rispondono ancora a ciò che si era scritto prima.
+  let pending = false;
+  /// Invio premuto mentre la risposta arriva: sceglie la prima della nuova.
+  let chosen = false;
 
   const paint = (): void => {
     cells.forEach((cell, index) => {
@@ -93,20 +97,26 @@ function searchStep(context: StepContext, spec: SearchSpec): SlashStep {
   const refresh = (): void => {
     field.textContent = typed;
     field.classList.toggle("is-empty", typed === "");
-    spec.typed?.(typed, rows[selected] ?? null);
+    spec.typed?.(typed, pending ? null : rows[selected] ?? null);
     const ask = ++asked;
+    chosen = false;
     const found = spec.rows(typed);
     if (Array.isArray(found)) {
+      pending = false;
       show(found);
       return;
     }
-    void Promise.resolve(found).then((answer) => {
-      if (ask === asked && !life.closed) show(answer);
-    }, () => {
-      if (ask === asked && !life.closed) show([]);
-    });
+    pending = true;
+    const arrived = (answer: readonly Row[]): void => {
+      if (ask !== asked || life.closed) return;
+      pending = false;
+      show(answer);
+      if (chosen) done();
+    };
+    void Promise.resolve(found).then(arrived, () => arrived([]));
   };
   const done = (): void => {
+    chosen = false;
     const row = rows[selected];
     if (row) host.done({ params: row.params });
   };
@@ -143,7 +153,8 @@ function searchStep(context: StepContext, spec: SearchSpec): SlashStep {
           return true;
         case "Enter":
         case "Tab":
-          done();
+          if (pending) chosen = true;
+          else done();
           return true;
         case "Backspace":
           if (typed === "") return false;
@@ -171,11 +182,14 @@ export function embedStep(context: StepContext): SlashStep {
   const { deps } = context;
   /// La nota scelta prima del «#», finché il «#» resta.
   let note: { label: string; target: string } | null = null;
+  /// Ciò che precede il «#» adesso: la risposta di un altro non lo decide.
+  let before: string | null = null;
   return searchStep(context, {
     className: "is-embed",
     label: context.entry.label,
     typed: (typed, selected) => {
       const hash = typed.indexOf("#");
+      before = hash < 0 ? null : typed.slice(0, hash);
       if (hash < 0) {
         note = null;
         return;
@@ -186,8 +200,7 @@ export function embedStep(context: StepContext): SlashStep {
     },
     rows: (typed) => {
       const hash = typed.indexOf("#");
-      if (hash >= 0 && note) {
-        const chosen = note;
+      const headingsOf = (chosen: { label: string; target: string }): Promise<readonly Row[]> => {
         const wanted = fold(typed.slice(hash + 1).trim());
         return deps.headings(chosen.target).then((headings) => headings
           .map((heading) => ({ heading, text: headingLinkText(heading.text) }))
@@ -198,13 +211,24 @@ export function embedStep(context: StepContext): SlashStep {
             icon: "fmt-h2",
             params: { target: `${chosen.target}#${text}` },
           })));
-      }
-      return deps.notes(typed.trim()).then((notes) => notes.map((choice) => ({
+      };
+      const notesFor = (query: string): Promise<readonly Row[]> => deps.notes(query).then((notes) => notes.map((choice) => ({
         label: choice.label,
         detail: choice.detail,
         icon: "fmt-wikilink",
         params: { target: choice.target },
       })));
+      if (hash < 0) return notesFor(typed.trim());
+      if (note) return headingsOf(note);
+      // Il «#» è arrivato prima delle note di ciò che lo precede: si
+      // chiedono adesso, e vale la prima.
+      const query = typed.slice(0, hash);
+      return deps.notes(query.trim()).then(([first]) => {
+        if (!first) return notesFor(typed.trim());
+        const chosen = { label: first.label, target: first.target };
+        if (before === query) note ??= chosen;
+        return headingsOf(chosen);
+      });
     },
     empty: (typed) => (typed === "" ? t("slash.step.note.search") : t("slash.step.note.none", { query: typed })),
     hint: (typed) => (typed.includes("#") ? t("slash.step.note.hint") : t("slash.step.embed.hint")),

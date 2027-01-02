@@ -65,10 +65,66 @@ permesso; dove non si può lo dicono, e i tasti funzionano sempre.
 Nel [Disegno completo](drawing.md#completo-e-semplice) copiare, tagliare e
 incollare passano dal motore del disegno: un oggetto che il motore conosce, con
 i suoi campioni e i suoi stili, resta tale fra due disegni del Completo.
+Nello stesso disegno anche un rettangolo, un cerchio o un'ellisse restano tali,
+con le loro misure, l'opacità e il tratteggio; incollati in un altro disegno, o
+copiati quando sono inclinati o hanno un effetto del motore, diventano un
+tracciato.
+
+**Un oggetto con un filtro, un'immagine o una linea con le punte**, da soli o
+dentro un gruppo, nello stesso disegno si copiano e si duplicano come sono
+scritti: resta la stessa forma, con lo stesso aspetto, e l'immagine resta la
+stessa, senza ricodificarla. Una risorsa privata dell'originale si copia con
+lui, così cambiare l'effetto di uno non cambia l'altro; una condivisa o di un
+altro programma resta una sola.
+
+- Anche `vector-effect` e `shape-rendering` restano, duplicando il livello o
+  un gruppo che ha dentro l'oggetto. Un oggetto che li porta su di sé è di un
+  altro programma: da solo non si copia e non si duplica. Lo stesso vale per
+  le punte scritte in uno `style` e per `paint-order`.
+- Una linea con le punte e con l'opacità o una fusione si duplica, ma non va
+  negli appunti.
+- La copia di una linea con le punte o di un oggetto con un filtro non si fa a
+  misure diverse dall'originale tenendo gli spessori.
+- Anche un [collegamento](drawing.md#collegamenti), da solo o dentro un gruppo,
+  si copia così, e la copia porta alla stessa nota. La copia di un oggetto
+  scelto dentro un collegamento resta lì dentro. Un collegamento non si incolla
+  in un altro, e uno verso un sito, scelto da solo, non si copia.
+- Un livello si rifiuta se la copia perderebbe qualcosa: un filtro,
+  `vector-effect` o `shape-rendering` su un oggetto senza un `id`, o una linea
+  con le punte che ne cambia l'ordine con `paint-order`.
+- Un filtro che Fub non legge, come una turbolenza, non va negli appunti: Copia
+  e Taglia si rifiutano. Resta invece nella copia quando si duplica il livello,
+  o un gruppo che ha dentro l'oggetto.
+- **Dopo un Taglia**, o se l'originale è cambiato dopo la copia, nello stesso
+  disegno si incolla l'oggetto com'era quando è stato copiato: la stessa
+  immagine, le stesse punte, lo stesso filtro, con le risorse che usava. Un
+  rettangolo, un cerchio, una stella, una freccia o un testo con parti diverse
+  restano tali e non diventano tracciati, e ogni oggetto tiene titolo e
+  descrizione; una forma semplice con una sfumatura che usava solo lei si
+  incolla come tracciato. Un connettore tagliato con i suoi oggetti resta
+  agganciato a loro. Vale fino alla copia seguente, o finché il disegno resta
+  aperto.
+- In un altro disegno il filtro è quello che il motore ne ha letto: l'aspetto
+  può cambiare un po', con i colori lineari, con una zona stretta o con
+  un'ombra su un oggetto semitrasparente.
+- La copia che non si sa fare si rifiuta, e il disegno resta com'è: per esempio
+  fuori da un gruppo che dà i colori con uno `style`, o il carattere, o se la
+  punta di un altro programma che la linea usava non è più nel disegno.
+
+Un contorno stirato, più largo da una parte che dall'altra, resta così nella
+copia dello stesso disegno. Un gruppo con un'opacità o una fusione che ne ha
+dentro di stirati in modi diversi, o uno stirato da un elemento o da uno stile
+che Fub non legge, non si duplica e non si incolla, e Fub lo dice: dopo un Taglia lo
+riporta Annulla.
+
+Un oggetto che porta su di sé un ritaglio o una maschera scritti da un altro
+programma non si copia, non si taglia e non si duplica, e Fub lo dice: la copia
+li perderebbe. Il livello che lo contiene si duplica intero.
 
 - **Copia e taglia** mettono negli appunti di sistema un SVG, un PNG (dove il
   sistema lo consente) e il testo, quando gli oggetti ne hanno uno: il testo
-  degli oggetti di testo, altrimenti l'SVG.
+  degli oggetti di testo, altrimenti l'SVG. Taglia toglie gli oggetti solo
+  quando la copia è negli appunti: se il sistema la rifiuta, restano, e si dice.
 - **Incolla** usa la copia del motore quando negli appunti di sistema c'è
   ancora l'SVG dell'ultima copia del Completo. Altrimenti porta al motore ciò
   che c'è negli appunti: un SVG, con i limiti di un disegno modificabile (20
@@ -159,7 +215,8 @@ disegno cambia mentre l'incolla lavora, l'incolla non entra e lo dice.
 Nello spazio [Completo](drawing.md#completo-e-semplice), **«Copia lo stile»**
 (`Ctrl+Alt+C` o `⌘⌥C`) prende lo stile del primo oggetto scelto, e **«Incolla
 lo stile»** (`Ctrl+Alt+V` o `⌘⌥V`) lo dà agli oggetti scelti, in un passo; i
-comandi sono anche nel menu della selezione. Lo stile è il riempimento, il
+comandi sono anche nel menu della selezione. Col motore si usano da lì, perché
+`Ctrl+Alt+V` è «Incolla senza formattazione». Lo stile è il riempimento, il
 contorno con spessore, tratteggio, estremi e angoli, l'opacità, gli effetti
 e il modo di fusione, in tutti e due gli spazi, perché si copia ciò che si vede
 ([Disegni, effetti e fusione](drawing-effects.md#con-gli-altri-comandi)) e,

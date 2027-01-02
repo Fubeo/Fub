@@ -10,11 +10,13 @@
 //! artefatto già consegnato.
 //!
 //! La cartella è **nuova**, con le regole della destinazione di uno snapshot:
-//! un export non sovrascrive mai niente. Se l'export fallisce a metà la
-//! cartella, che è di questo comando, si toglie: un albero per metà
-//! sembrerebbe un export riuscito. Gli avvisi dell'exporter (un allegato che
-//! non c'è, un documento che la destinazione non sa scrivere) tornano nel
-//! rapporto e nella notifica: niente si perde in silenzio.
+//! un export non sovrascrive mai niente. Un albero per metà sembrerebbe un
+//! export riuscito, quindi si scrive in `<nome>.part`, accanto, che prende il
+//! nome scelto solo quando è intero: se l'export fallisce la cartella si toglie,
+//! e se Fub si ferma di colpo il nome che resta dice che è incompleta. Gli
+//! avvisi dell'exporter (un allegato che non c'è, un documento che la
+//! destinazione non sa scrivere) tornano nel rapporto e nella notifica: niente
+//! si perde in silenzio.
 
 use camino::{Utf8Path, Utf8PathBuf};
 use fub_abi::command::{
@@ -28,6 +30,7 @@ use fub_abi::transfer::{
 };
 use fub_abi::PluginError;
 use fub_kernel::host::authorize_export;
+use fub_kernel::storage::{FsStorage, VaultStorage as _};
 use fub_kernel::transfer::DirectorySink;
 use fub_kernel::{Guard, ReadOnly, Workspace};
 
@@ -140,7 +143,7 @@ pub(crate) fn invoke(
             ))),
         );
     }
-    std::fs::create_dir(target.as_std_path()).map_err(|why| {
+    let refused = |why: std::io::Error| {
         PluginError::Internal(Text::message(
             "host.export.create",
             vec![
@@ -148,7 +151,8 @@ pub(crate) fn invoke(
                 Arg::text("why", why.to_string()),
             ],
         ))
-    })?;
+    };
+    let part = partial_folder(&target).map_err(refused)?;
     let exported = (|| {
         let (at, owner) = &owner;
         let host = Guard::new(
@@ -157,7 +161,7 @@ pub(crate) fn invoke(
                 why: "un export legge soltanto",
             },
         );
-        let mut sink = DirectorySink::new(target.as_std_path());
+        let mut sink = DirectorySink::new(part.as_std_path());
         let report = deliver_in_hand(prepared.invoke(*at, &request, &host, &mut sink)?, &mut sink)?;
         if report.artifacts.is_empty() {
             // Una cartella che non c'è, o che non ha niente che questo formato
@@ -171,6 +175,13 @@ pub(crate) fn invoke(
                 )
             }));
         }
+        // Le maniglie del sink si chiudono prima: Windows non sposta una
+        // cartella con dei file aperti.
+        drop(sink);
+        // Senza sostituire: il nome era libero all'inizio, e può non esserlo più.
+        FsStorage
+            .rename_no_replace(&part, &target)
+            .map_err(refused)?;
         Ok(report)
     })();
     let report = match exported {
@@ -178,13 +189,30 @@ pub(crate) fn invoke(
         Err(error) => {
             // La cartella l'ha creata questo comando un momento fa: ciò che
             // contiene è un export a metà, non un dato dell'utente.
-            if let Err(why) = std::fs::remove_dir_all(target.as_std_path()) {
-                tracing::warn!(target: "fub.export", "pulizia di {target}: {why}");
+            if let Err(why) = std::fs::remove_dir_all(part.as_std_path()) {
+                tracing::warn!(target: "fub.export", "pulizia di {part}: {why}");
             }
             return Err(error);
         }
     };
     Ok(outcome(&target, report))
+}
+
+/// La cartella di lavoro di un export, accanto alla destinazione: `<nome>.part`,
+/// o `<nome>.2.part` e così via se una interrotta è ancora lì.
+fn partial_folder(target: &Utf8Path) -> std::io::Result<Utf8PathBuf> {
+    let mut n = 1u32;
+    loop {
+        let part = match n {
+            1 => Utf8PathBuf::from(format!("{target}.part")),
+            _ => Utf8PathBuf::from(format!("{target}.{n}.part")),
+        };
+        match std::fs::create_dir(part.as_std_path()) {
+            Ok(()) => return Ok(part),
+            Err(why) if why.kind() == std::io::ErrorKind::AlreadyExists && n < 100 => n += 1,
+            Err(why) => return Err(why),
+        }
+    }
 }
 
 /// Gli artefatti che l'exporter ha restituito in mano invece di versarli: il

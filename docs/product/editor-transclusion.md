@@ -10,9 +10,11 @@
 Un embed di una sezione di un'altra nota (`![[Riunioni#Decisioni]]`) si vede
 in Scrittura come un vassoio col filo d'accento: in testata la provenienza
 («Riunioni › Decisioni») e, al passaggio o col fuoco, **Modifica qui** e
-**Apri**. Il testo resta nella nota d'origine: la trasclusione lo scrive dove
-sta. L'embed di un blocco (`![[Riunioni#^decisioni]]`) è un blocco
-sincronizzato, qui sotto: le regole del salvataggio sono le stesse.
+**Apri**, che va alla nota d'origine col nome che ha adesso, anche se è stata
+rinominata mentre ci si scriveva; se non c'è più lo dice, e non crea una nota.
+Il testo resta nella nota d'origine: la trasclusione lo scrive dove sta.
+L'embed di un blocco (`![[Riunioni#^decisioni]]`) è un blocco sincronizzato,
+qui sotto: le regole del salvataggio sono le stesse.
 
 Finché la nota riportata non arriva, il suo posto tiene l'altezza che aveva
 l'ultima volta che si è vista a quella larghezza, anche in Lettura: il testo
@@ -58,7 +60,12 @@ la vista.
   niente e lo dice. Un tratto tolto o riscritto altrove mentre si scrive, o
   l'origine cancellata, fermano l'editor sull'ultimo testo, da leggere. Una
   nota rinominata segue il nome nuovo. Un'origine in sola lettura (chiusura in
-  corso, prestata a un'app) non si apre, e dice perché.
+  corso, prestata a un'app) non si apre, e dice perché; se ci diventa mentre
+  si scrive, l'editor del tratto si ferma subito e lo dice, e riprende da sé
+  quando finisce.
+- Un link Markdown scritto nella nota riportata parte dalla cartella di quella
+  nota, non da quella che la ospita: vale per il clic, la sbirciata, la scheda
+  al passaggio e il trascinamento.
 - Una nuova resa della nota che ospita (l'origine salvata) aspetta che si esca
   dall'editor del tratto: chi scrive non perde il fuoco.
 
@@ -68,9 +75,13 @@ Lo stesso blocco in più note: nel file è l'embed del blocco col suo id,
 `![[Nota#^id]]`, che Obsidian legge uguale. Non c'è un formato in più.
 
 - **Blocco sincronizzato…** nel menu del blocco (un blocco solo, non le
-  proprietà): si sceglie la nota («Sincronizza in un'altra nota»), e il comando `note.block.sync` dà al
+  proprietà), o «Sincronizza in un'altra nota» nello spazio comandi, sul
+  blocco del cursore: si sceglie la nota («Sincronizza in un'altra nota»), e il comando `note.block.sync` dà al
   blocco un id se non ce l'ha (`^a1b2c3`, a fine riga; su una riga sua dopo
-  un recinto o una tabella) e scrive l'embed in fondo all'altra nota. Le due
+  un recinto o una tabella) e scrive l'embed in fondo all'altra nota. In una
+  voce d'elenco l'id va in coda al suo testo, prima di codice, tabelle,
+  citazioni e voci figlie; una voce che comincia con uno di questi non ha testo
+  che possa portarlo, e Fub lo dice. Le due
   scritture sono un piano solo: tutte e due o nessuna, con un **Annulla** che
   rimette le due note com'erano. Un id già usato nell'altra nota non si
   riusa; un id chiesto da chi chiama segue la regola delle ancore (lettere,
@@ -86,7 +97,8 @@ Lo stesso blocco in più note: nel file è l'embed del blocco col suo id,
   Un clic sul testo (Invio sul blocco scelto, «Scrivi qui» nel gruppo «Blocco
   sincronizzato» della barra) apre la superficie ristretta
   sul blocco, col cursore dove si è cliccato, senza fascia; **Esc**, o il
-  fuoco che va altrove, salva ed esce.
+  fuoco che va altrove, salva ed esce. Una voce d'elenco si scrive con tutto
+  ciò che le sta sotto, come si vede.
 - Salvataggio, conflitto, sola lettura e nota rinominata sono quelli della
   trasclusione viva. Il blocco d'origine cancellato lascia al suo posto
   **Blocco non trovato**.

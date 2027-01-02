@@ -43,7 +43,7 @@ use fub_abi::text::{Arg, StringCatalog, Text};
 use fub_abi::traits::ReadApi;
 use fub_abi::transfer::{
     artifact_key, ArtifactSink, ExportProvider, ExportReport, ExportRequest, ExportTarget,
-    TransferNote,
+    NoteLevel, TransferNote,
 };
 use fub_format_svg::{annotated_of, ANNOTATIONS_FORMAT_ID};
 use fub_scene::Annotations;
@@ -51,13 +51,13 @@ use lopdf::{Document, LoadOptions, ObjectId};
 use resvg::usvg::Tree;
 use sha2::{Digest, Sha256};
 
+use super::phrases::{counted, form, info, listed, warning};
 use super::typefaces::Typefaces;
-use super::{
-    check_target, external_note, glyphs_note, heading, lock, missing_glyphs, options, Refused,
-    CHUNK,
-};
+use super::{check_target, glyphs_note, heading, lock, missing_glyphs, options, Refused, CHUNK};
 
+mod content;
 mod copy;
+mod drawable;
 mod geometry;
 mod layers;
 mod overlay;
@@ -65,8 +65,10 @@ mod page;
 mod raster;
 mod redact;
 mod sheets;
+mod used;
 mod write;
 
+use drawable::Budget;
 pub(super) use geometry::Geometry;
 use layers::Layers;
 use overlay::unit_to_annotations;
@@ -111,71 +113,87 @@ const E_PDF_DAMAGED: &str = "e_annotated_pdf_damaged";
 const E_TOO_LARGE: &str = "e_annotated_too_large";
 const E_UNREADABLE: &str = "e_annotated_unreadable";
 const E_CHANGED: &str = "e_annotated_changed";
+const E_UNSAFE_PAGE: &str = "e_annotated_page_unsafe";
 const E_FAILED: &str = "e_annotated_failed";
+
+/// Gli errori dei due export (chiave, italiano, inglese). Un documento che non
+/// riesce porta la stessa frase nel rapporto, quindi arrivano anche al catalogo
+/// del client ([`super::transfer_phrases`]).
+pub(super) const ERRORS: &[(&str, &str, &str)] = &[
+    (
+        E_NONE_SELECTED,
+        "Nella selezione non ci sono annotazioni di un PDF.",
+        "The selection contains no PDF annotations.",
+    ),
+    (
+        E_DPI,
+        "La risoluzione delle pagine redatte dev'essere fra 72 e 600 punti per pollice, non «{dpi}».",
+        "The resolution of redacted pages must be between 72 and 600 dots per inch, not «{dpi}».",
+    ),
+    (
+        E_SUFFIX,
+        "La parola fra parentesi nel nome del file dev'essere un testo di al massimo 40 caratteri, senza / \\ : * ? \" < > | né caratteri di controllo, non «{suffix}».",
+        "The word in parentheses in the file name must be a text of at most 40 characters, without / \\ : * ? \" < > | or control characters, not «{suffix}».",
+    ),
+    (
+        E_NO_PDF,
+        "Le annotazioni «{doc}» non dicono quale PDF del vault annotano.",
+        "The annotations «{doc}» do not say which PDF of the vault they annotate.",
+    ),
+    (
+        E_PDF_MISSING,
+        "Il PDF «{pdf}», annotato da «{doc}», non è nel vault.",
+        "The PDF «{pdf}», annotated by «{doc}», is not in the vault.",
+    ),
+    (
+        E_PDF_LOCKED,
+        "Il PDF «{pdf}» è protetto da una password, e Fub non sa aprirlo.",
+        "The PDF «{pdf}» is protected by a password, and Fub cannot open it.",
+    ),
+    (
+        E_PDF_DAMAGED,
+        "Il PDF «{pdf}» non si legge ({reason}).",
+        "The PDF «{pdf}» cannot be read ({reason}).",
+    ),
+    (
+        E_TOO_LARGE,
+        "Le annotazioni «{doc}» superano 20 MiB, e l'export non le legge.",
+        "The annotations «{doc}» are larger than 20 MiB, and the export cannot read them.",
+    ),
+    (
+        E_UNREADABLE,
+        "Le annotazioni «{doc}» non si leggono ({reason}).",
+        "The annotations «{doc}» cannot be read ({reason}).",
+    ),
+    (
+        E_CHANGED,
+        "Le annotazioni «{doc}» sono di un'altra versione di «{pdf}», e una copertura potrebbe non stare più su ciò che nasconde. Apri le annotazioni e conferma questa versione prima di esportare il PDF redatto.",
+        "The annotations «{doc}» belong to another version of «{pdf}», and a cover may no longer sit on what it hides. Open the annotations and confirm this version before exporting the redacted PDF.",
+    ),
+    (
+        E_UNSAFE_PAGE,
+        "Non ho esportato il PDF: la pagina {page} di «{pdf}» doveva diventare un'immagine, ma è troppo complessa o il file è rovinato, e Fub non riesce a disegnarla per intero. Prova a salvare di nuovo il PDF con un altro programma e ad annotare quella copia.",
+        "The PDF was not exported: page {page} of «{pdf}» had to become an image, but it is too complex or the file is damaged, and Fub cannot draw all of it. Try saving the PDF again with another program and annotating that copy.",
+    ),
+    (
+        E_FAILED,
+        "Non ho esportato nessun PDF: «{doc}» non è riuscito ({reason}).",
+        "No PDF was exported: «{doc}» failed ({reason}).",
+    ),
+];
 
 /// Gli errori dei due export, in italiano.
 pub(super) fn in_italian(catalog: StringCatalog) -> StringCatalog {
-    catalog
-        .with(E_NONE_SELECTED, "Nella selezione non ci sono annotazioni di un PDF.")
-        .with(
-            E_DPI,
-            "La risoluzione delle pagine redatte dev'essere fra 72 e 600 punti per pollice, non «{dpi}».",
-        )
-        .with(
-            E_SUFFIX,
-            "La parola fra parentesi nel nome del file dev'essere un testo di al massimo 40 caratteri, senza / \\ : * ? \" < > | né caratteri di controllo, non «{suffix}».",
-        )
-        .with(E_NO_PDF, "Le annotazioni «{doc}» non dicono quale PDF del vault annotano.")
-        .with(E_PDF_MISSING, "Il PDF «{pdf}», annotato da «{doc}», non è nel vault.")
-        .with(
-            E_PDF_LOCKED,
-            "Il PDF «{pdf}» è protetto da una password, e Fub non sa aprirlo.",
-        )
-        .with(E_PDF_DAMAGED, "Il PDF «{pdf}» non si legge ({reason}).")
-        .with(
-            E_TOO_LARGE,
-            "Le annotazioni «{doc}» superano 20 MiB, e l'export non le legge.",
-        )
-        .with(E_UNREADABLE, "Le annotazioni «{doc}» non si leggono ({reason}).")
-        .with(
-            E_CHANGED,
-            "Le annotazioni «{doc}» sono di un'altra versione di «{pdf}», e una copertura potrebbe non stare più su ciò che nasconde. Apri le annotazioni e conferma questa versione prima di esportare il PDF redatto.",
-        )
-        .with(
-            E_FAILED,
-            "Non ho esportato nessun PDF: «{doc}» non è riuscito ({reason}).",
-        )
+    ERRORS
+        .iter()
+        .fold(catalog, |all, (key, it, _)| all.with(*key, *it))
 }
 
 /// Gli errori dei due export, in inglese.
 pub(super) fn in_english(catalog: StringCatalog) -> StringCatalog {
-    catalog
-        .with(E_NONE_SELECTED, "The selection contains no PDF annotations.")
-        .with(
-            E_DPI,
-            "The resolution of redacted pages must be between 72 and 600 dots per inch, not «{dpi}».",
-        )
-        .with(
-            E_SUFFIX,
-            "The word in parentheses in the file name must be a text of at most 40 characters, without / \\ : * ? \" < > | or control characters, not «{suffix}».",
-        )
-        .with(E_NO_PDF, "The annotations «{doc}» do not say which PDF of the vault they annotate.")
-        .with(E_PDF_MISSING, "The PDF «{pdf}», annotated by «{doc}», is not in the vault.")
-        .with(
-            E_PDF_LOCKED,
-            "The PDF «{pdf}» is protected by a password, and Fub cannot open it.",
-        )
-        .with(E_PDF_DAMAGED, "The PDF «{pdf}» cannot be read ({reason}).")
-        .with(
-            E_TOO_LARGE,
-            "The annotations «{doc}» are larger than 20 MiB, and the export cannot read them.",
-        )
-        .with(E_UNREADABLE, "The annotations «{doc}» cannot be read ({reason}).")
-        .with(
-            E_CHANGED,
-            "The annotations «{doc}» belong to another version of «{pdf}», and a cover may no longer sit on what it hides. Open the annotations and confirm this version before exporting the redacted PDF.",
-        )
-        .with(E_FAILED, "No PDF was exported: «{doc}» failed ({reason}).")
+    ERRORS
+        .iter()
+        .fold(catalog, |all, (key, _, en)| all.with(*key, *en))
 }
 
 /// L'export del PDF annotato: per ogni documento di annotazioni, il suo PDF
@@ -197,7 +215,8 @@ pub struct AnnotatedPdfExport;
 /// più.
 ///
 /// Una pagina con almeno una copertura diventa un'immagine, con le
-/// annotazioni dentro; le altre si copiano con le annotazioni sopra. Del
+/// annotazioni dentro; le altre si copiano con le annotazioni sopra e con le
+/// sole risorse che usano, o diventano immagini se non si leggono. Del
 /// documento restano solo le pagine, i livelli e la lingua: niente
 /// segnalibri, allegati, script, moduli, struttura né metadati. Annotazioni
 /// di un'altra versione del PDF non si redigono.
@@ -330,6 +349,21 @@ impl Failure {
             reason,
         }
     }
+
+    /// L'avviso del rapporto. Un guasto con un errore suo ne porta la frase;
+    /// quella dell'errore generico dice che non è uscito nessun PDF, e qui
+    /// altri documenti possono essere usciti.
+    fn note(&self) -> TransferNote {
+        match &self.error {
+            Text::Message(said) if said.key != E_FAILED => {
+                TransferNote::warning(self.reason.clone()).said(said.clone())
+            }
+            _ => warning(
+                "annotated.failed",
+                vec![Arg::text("reason", self.reason.clone())],
+            ),
+        }
+    }
 }
 
 /// Il percorso comune ai due PDF: la selezione ridotta alle annotazioni, un
@@ -349,12 +383,9 @@ fn export_annotations(
         return Err(PluginError::BadArgs(Text::key(E_NONE_SELECTED)));
     }
     let mut report = ExportReport::default();
-    if !others.is_empty() {
-        report.log.push(TransferNote::info(match others.len() {
-            1 => "1 selected document is not a PDF's annotations and was skipped".to_string(),
-            n => format!("{n} selected documents are not a PDF's annotations and were skipped"),
-        }));
-    }
+    report
+        .log
+        .extend(several(NoteLevel::Info, "skipped", others.len()));
     let mut first_failure: Option<Failure> = None;
     let mut exported = 0usize;
     for (doc, path) in docs.iter().zip(artifact_names(&docs, suffix)) {
@@ -375,15 +406,15 @@ fn export_annotations(
                     out.write_artifact(handle, piece)?;
                 }
                 report.artifacts.push(out.close_artifact(handle)?);
-                report
-                    .log
-                    .extend(notes.into_iter().map(|note: Note| note.into_transfer(doc)));
+                report.log.extend(
+                    notes
+                        .into_iter()
+                        .map(|note: TransferNote| note.about(doc.to_string())),
+                );
                 exported += 1;
             }
             Err(failure) => {
-                report
-                    .log
-                    .push(TransferNote::warning(failure.reason.clone()).about(doc.to_string()));
+                report.log.push(failure.note().about(doc.to_string()));
                 first_failure.get_or_insert(failure);
             }
         }
@@ -492,35 +523,27 @@ fn decode_component(text: &str) -> Option<String> {
     String::from_utf8(out).ok()
 }
 
-/// Una nota per il log di un documento esportato.
-struct Note {
-    warning: bool,
-    message: String,
+/// Gli argomenti di una frase sulle pagine `numbers`.
+fn on_pages(numbers: &[u32]) -> Vec<Arg> {
+    vec![Arg::text("pages", ranges(numbers))]
 }
 
-impl Note {
-    fn info(message: impl Into<String>) -> Note {
-        Note {
-            warning: false,
-            message: message.into(),
-        }
-    }
+/// L'avviso `annotated.<name>` sulle pagine `numbers`; nessuno se non ce ne
+/// sono.
+fn paged(name: &str, numbers: &[u32], more: Vec<Arg>) -> Option<TransferNote> {
+    let mut args = on_pages(numbers);
+    args.extend(more);
+    (!numbers.is_empty()).then(|| warning(&form(&format!("annotated.{name}"), numbers.len()), args))
+}
 
-    fn warning(message: impl Into<String>) -> Note {
-        Note {
-            warning: true,
-            message: message.into(),
-        }
-    }
+/// La riga `annotated.<name>` per `n` cose; nessuna per zero.
+fn several(level: NoteLevel, name: &str, n: usize) -> Option<TransferNote> {
+    counted(level, &format!("annotated.{name}"), n, Vec::new())
+}
 
-    fn into_transfer(self, doc: &DocId) -> TransferNote {
-        let note = if self.warning {
-            TransferNote::warning(self.message)
-        } else {
-            TransferNote::info(self.message)
-        };
-        note.about(doc.to_string())
-    }
+/// La risoluzione chiesta, come argomento.
+fn at_dpi(dpi: f64) -> Arg {
+    Arg::text("dpi", dpi.round().to_string())
 }
 
 /// Il PDF delle annotazioni.
@@ -538,7 +561,7 @@ fn build(
     host: &dyn ReadApi,
     doc: &DocId,
     mode: Mode,
-    notes: &mut Vec<Note>,
+    notes: &mut Vec<TransferNote>,
 ) -> Result<Vec<u8>, Failure> {
     let (text, annotations) = read_annotations(host, doc)?;
     let sheets = Sheets::read(&text, &annotations).map_err(|reason| unreadable(doc, reason))?;
@@ -783,7 +806,8 @@ impl Pages {
             self.resized.push(number);
         }
         let mut notes = Vec::new();
-        for (note, rect) in sheets.notes(number).iter().zip(&reading.notes) {
+        let read = reading.notes.iter().zip(&reading.covered);
+        for (note, (rect, covered)) in sheets.notes(number).iter().zip(read) {
             match rect {
                 Some(rect) => notes.push(NoteMark {
                     rect: *rect,
@@ -791,6 +815,7 @@ impl Pages {
                     name: note.id.clone(),
                     icon: !note.drawn,
                     color: note.color,
+                    covered: *covered,
                 }),
                 None => self.hidden += 1,
             }
@@ -803,70 +828,24 @@ impl Pages {
     }
 
     /// Le note comuni ai due PDF.
-    fn notes(&self, sheets: &Sheets<'_>, notes: &mut Vec<Note>) {
+    fn notes(&self, sheets: &Sheets<'_>, notes: &mut Vec<TransferNote>) {
         if !self.beyond.is_empty() {
-            notes.push(Note::warning(format!(
-                "the annotations of {} {} were not exported: the PDF has {} {}",
-                pages_word(self.beyond.len()),
-                ranges(&self.beyond),
-                self.count,
-                if self.count == 1 { "page" } else { "pages" },
-            )));
+            let of_one = if self.count == 1 { "_of_one" } else { "" };
+            let mut args = on_pages(&self.beyond);
+            args.push(TransferNote::count("count", self.count));
+            let name = form("annotated.beyond", self.beyond.len());
+            notes.push(warning(&format!("{name}{of_one}"), args));
         }
-        if !self.resized.is_empty() {
-            notes.push(Note::warning(format!(
-                "the annotations of {} {} were made on a page of another size: they may not line up with it",
-                pages_word(self.resized.len()),
-                ranges(&self.resized),
-            )));
-        }
-        if sheets.outside > 0 {
-            notes.push(Note::warning(match sheets.outside {
-                1 => "1 element outside the pages was not exported".to_string(),
-                n => format!("{n} elements outside the pages were not exported"),
-            }));
-        }
-        if self.hidden > 0 {
-            notes.push(Note::info(match self.hidden {
-                1 => "1 note is not visible on its page and was not exported".to_string(),
-                n => format!("{n} notes are not visible on their pages and were not exported"),
-            }));
-        }
+        notes.extend(paged("resized", &self.resized, Vec::new()));
+        notes.extend(several(NoteLevel::Warning, "outside", sheets.outside));
+        notes.extend(several(NoteLevel::Info, "hidden", self.hidden));
         if self.annotated == 0 {
-            notes.push(Note::info("no page has annotations"));
+            notes.push(info("annotated.none", Vec::new()));
         }
-        if let Some(message) = external_note(&self.external, "the annotations") {
-            notes.push(Note::warning(message));
-        }
-        if !self.embedded.is_empty() {
-            notes.push(Note::warning(format!(
-                "embedded images that are not readable PNG, JPEG, GIF or WebP images were not exported ({} {})",
-                pages_word(self.embedded.len()),
-                ranges(&self.embedded),
-            )));
-        }
-        if let Some(message) = glyphs_note(&self.missing) {
-            notes.push(Note::warning(message));
-        }
-        notes.extend(self.fonts.notes().into_iter().map(Note::warning));
-    }
-}
-
-/// «page» o «pages», per `count` pagine.
-fn pages_word(count: usize) -> &'static str {
-    if count == 1 {
-        "page"
-    } else {
-        "pages"
-    }
-}
-
-/// [`pages_word`] in testa a una nota.
-fn pages_word_first(count: usize) -> &'static str {
-    if count == 1 {
-        "Page"
-    } else {
-        "Pages"
+        notes.extend(listed("external_annotations", &self.external, Vec::new()));
+        notes.extend(paged("embedded", &self.embedded, Vec::new()));
+        notes.extend(glyphs_note(&self.missing));
+        notes.extend(self.fonts.notes());
     }
 }
 
@@ -876,7 +855,7 @@ fn annotated(
     source: Source,
     sheets: &Sheets<'_>,
     pages: &mut Pages,
-    notes: &mut Vec<Note>,
+    notes: &mut Vec<TransferNote>,
     layer: &str,
 ) -> Result<Vec<u8>, Failure> {
     let Source {
@@ -887,9 +866,10 @@ fn annotated(
         ..
     } = source;
     if changed {
-        notes.push(Note::warning(format!(
-            "these annotations were made on another version of {pdf}: they may not line up with its pages"
-        )));
+        notes.push(warning(
+            "annotated.changed",
+            vec![Arg::text("pdf", pdf.to_string())],
+        ));
     }
     let list = page_list(&document);
     pages.count = list.len();
@@ -919,18 +899,9 @@ fn annotated(
         .finish(bytes)
         .map_err(|reason| Failure::other(doc, reason))?;
     if !incremental {
-        notes.push(Note::info(
-            "the PDF's cross-reference table is damaged, so the file was rewritten whole instead of updated",
-        ));
+        notes.push(info("annotated.rewritten", Vec::new()));
     }
-    if !pages.covered.is_empty() {
-        notes.push(Note::warning(format!(
-            "{} {} {} covers: in the annotated PDF the content under them is still there, and only the redacted PDF removes it",
-            pages_word_first(pages.covered.len()),
-            ranges(&pages.covered),
-            if pages.covered.len() == 1 { "has" } else { "have" },
-        )));
-    }
+    notes.extend(paged("covered", &pages.covered, Vec::new()));
     Ok(out)
 }
 
@@ -940,7 +911,7 @@ fn redacted(
     source: &Source,
     sheets: &Sheets<'_>,
     pages: &mut Pages,
-    notes: &mut Vec<Note>,
+    notes: &mut Vec<TransferNote>,
     dpi: f64,
 ) -> Result<Vec<u8>, Failure> {
     let pdf = &source.pdf;
@@ -972,26 +943,59 @@ fn redacted(
     let mut lowered = Vec::new();
     let mut incomplete = Vec::new();
     let mut uncovered = Vec::new();
+    let mut unread: Vec<(u32, String)> = Vec::new();
+    let mut buried = 0usize;
+    let mut budget = Budget::new();
     let failed = |reason: String| Failure::other(doc, reason);
     for (index, page) in list.iter().copied().enumerate() {
         let number = u32::try_from(index + 1).unwrap_or(u32::MAX);
         let geometry = Geometry::of(document, page);
-        if !annotated.contains(&number) {
-            redacted
-                .copy(index, page, &geometry, None, &[])
-                .map_err(failed)?;
-            continue;
+        let mut sheet = if annotated.contains(&number) {
+            pages.sheet(sheets, number, geometry.size())?
+        } else {
+            Sheet {
+                tree: None,
+                reading: Reading::default(),
+                notes: Vec::new(),
+            }
+        };
+        let notes = sheet.notes.len();
+        sheet.notes.retain(|note| !note.covered);
+        buried += notes - sheet.notes.len();
+        let covered = sheet.reading.covers > 0;
+        if !covered {
+            if let Err(reason) = redacted.read(page) {
+                unread.push((number, reason));
+            }
         }
-        let sheet = pages.sheet(sheets, number, geometry.size())?;
-        if sheet.reading.covers > 0 {
-            let rendered =
-                raster::render(document, page, &geometry, &layers, sheet.tree.as_ref(), dpi)
-                    .map_err(|reason| {
-                        failed(format!("page {number} could not be redacted: {reason}"))
-                    })?;
+        if covered || unread.last().is_some_and(|(last, _)| *last == number) {
+            let rendered = raster::render(
+                document,
+                page,
+                &geometry,
+                &layers,
+                sheet.tree.as_ref(),
+                dpi,
+                &mut budget,
+            )
+            .map_err(|error| match error {
+                raster::Unrendered::Unsafe(reason) => Failure::new(
+                    format!("page {number} of {pdf} cannot be drawn safely: {reason}"),
+                    E_UNSAFE_PAGE,
+                    vec![
+                        Arg::text("pdf", pdf.to_string()),
+                        Arg::text("page", number.to_string()),
+                    ],
+                ),
+                raster::Unrendered::Failed(reason) => {
+                    failed(format!("page {number} could not be redacted: {reason}"))
+                }
+            })?;
             redacted.tally.flattened += rendered.flattened;
             redacted.tally.unshown += rendered.unshown;
-            rasterized.push(number);
+            if covered {
+                rasterized.push(number);
+            }
             if rendered.dpi < dpi - 0.5 {
                 lowered.push(number);
             }
@@ -1012,70 +1016,33 @@ fn redacted(
     let out = redacted.finish().map_err(failed)?;
 
     if rasterized.is_empty() {
-        notes.push(Note::warning(
-            "no page has a cover, so no content was removed: the pages were copied with their annotations",
-        ));
+        notes.push(warning("annotated.no_cover", Vec::new()));
     } else {
-        notes.push(Note::info(format!(
-            "{} {} became {} at {} dpi: the content under the covers is gone, and the text there can no longer be selected or searched",
-            pages_word_first(rasterized.len()),
-            ranges(&rasterized),
-            if rasterized.len() == 1 { "an image" } else { "images" },
-            dpi.round(),
-        )));
+        let mut args = on_pages(&rasterized);
+        args.push(at_dpi(dpi));
+        notes.push(info(&form("annotated.redacted", rasterized.len()), args));
     }
-    if !lowered.is_empty() {
-        notes.push(Note::warning(format!(
-            "{} {} {} too large for {} dpi and became {} at a lower resolution",
-            pages_word_first(lowered.len()),
-            ranges(&lowered),
-            if lowered.len() == 1 { "is" } else { "are" },
-            dpi.round(),
-            if lowered.len() == 1 {
-                "an image"
-            } else {
-                "images"
-            },
-        )));
-    }
-    if !incomplete.is_empty() {
-        notes.push(Note::warning(format!(
-            "on {} {} some text or images of the PDF could not be drawn",
-            pages_word(incomplete.len()),
-            ranges(&incomplete),
-        )));
-    }
-    if !uncovered.is_empty() {
-        notes.push(Note::warning(format!(
-            "{} {} {} opaque marks that are not covers: they hide what is under them only on screen, and that content is still in the PDF",
-            pages_word_first(uncovered.len()),
-            ranges(&uncovered),
-            if uncovered.len() == 1 { "has" } else { "have" },
-        )));
-    }
-    if tally.flattened > 0 {
-        notes.push(Note::info(match tally.flattened {
-            1 => "1 annotation of the PDF (a comment, a stamp or a form field) was drawn into its page".to_string(),
-            n => format!("{n} annotations of the PDF (comments, stamps, form fields) were drawn into their pages"),
-        }));
-    }
-    if tally.unshown > 0 {
-        notes.push(Note::warning(match tally.unshown {
-            1 => "1 annotation of the PDF has no appearance of its own and is missing".to_string(),
-            n => format!(
-                "{n} annotations of the PDF have no appearance of their own and are missing"
-            ),
-        }));
-    }
-    if tally.links > 0 {
-        notes.push(Note::info(match tally.links {
-            1 => "1 link that runs a script, opens a file or leads nowhere was removed".to_string(),
-            n => format!("{n} links that run scripts, open files or lead nowhere were removed"),
-        }));
-    }
-    notes.push(Note::info(
-        "only the pages were kept: bookmarks, attachments, scripts, form data, the accessibility structure and the metadata of the PDF were left out",
+    let numbers: Vec<u32> = unread.iter().map(|(number, _)| *number).collect();
+    let reasons = unread
+        .iter()
+        .map(|(_, reason)| reason.as_str())
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect::<Vec<_>>()
+        .join("; ");
+    notes.extend(paged(
+        "unread",
+        &numbers,
+        vec![Arg::text("reason", reasons)],
     ));
+    notes.extend(several(NoteLevel::Info, "buried", buried));
+    notes.extend(paged("lowered", &lowered, vec![at_dpi(dpi)]));
+    notes.extend(paged("incomplete", &incomplete, Vec::new()));
+    notes.extend(paged("uncovered", &uncovered, Vec::new()));
+    notes.extend(several(NoteLevel::Info, "flattened", tally.flattened));
+    notes.extend(several(NoteLevel::Warning, "unshown", tally.unshown));
+    notes.extend(several(NoteLevel::Info, "links", tally.links));
+    notes.push(info("annotated.pages_only", Vec::new()));
     Ok(out)
 }
 

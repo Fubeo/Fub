@@ -1,5 +1,6 @@
 import type { Lifetime } from "../../ui/lifetime";
 import { notify } from "../../ui/notify";
+import { Race } from "../../ui/race";
 import { declareVaultPicker } from "../../platform/vault-picker";
 import type { MobileBridge, MobileTreeCopy, MobileTreeGrant } from "./bridge";
 import {
@@ -11,6 +12,7 @@ import {
   saveStorageChoice,
   registerPersistedGrant,
   type GrantStore,
+  type MobileStorageHealth,
   type SharedStoragePorts,
   type StorageDecision,
 } from "./storage";
@@ -148,61 +150,106 @@ export function mountMobileStorageStatus(
 
   let activeShared = false;
   let busy = false;
+  let refreshAsked = false;
+  const refreshRace = new Race();
+  lifetime.add(() => refreshRace.cancel());
   async function inspect(choice: "private" | "shared", copyAccepted = false): Promise<StorageDecision> {
     if (choice === "shared") return inspectSharedStorage(bridge, ports!.store, ports!, copyAccepted);
     return decideStorage(await bridge.storageRoots(), "private");
   }
-  async function render(decision: StorageDecision): Promise<void> {
-    if (lifetime.closed) return;
-    const health = await inspectStorageHealth(decision, navigator.onLine, ports!.estimatePrivate);
+  function draw(decision: StorageDecision, health: MobileStorageHealth): void {
     const free = health.availableBytes === null ? "quota sconosciuta" : `${Math.floor(health.availableBytes / 1024 / 1024)} MiB disponibili`;
     status.textContent = `${decision.choice}: ${decision.mount} · ${decision.warning} · ${free} · ${health.online ? "online" : "offline"} · offline ${health.offlineAccess}`;
     copyButton.hidden = decision.mount !== "read_only" || decision.choice !== "shared";
   }
+  async function render(decision: StorageDecision): Promise<void> {
+    if (lifetime.closed) return;
+    const health = await inspectStorageHealth(decision, navigator.onLine, ports!.estimatePrivate);
+    if (lifetime.closed) return;
+    draw(decision, health);
+  }
   async function open(choice: "private" | "shared", copyAccepted = false): Promise<void> {
     if (busy || lifetime.closed) return;
     busy = true;
+    refreshAsked = false;
+    refreshRace.cancel();
+    let keepOutcome = false;
     try {
       let decision = await inspect(choice, copyAccepted);
+      if (lifetime.closed) return;
       if (decision.needsGrant && choice === "shared" && ports!.requestTreeGrant) {
         const grant = await ports!.requestTreeGrant();
+        if (lifetime.closed) return;
         if (grant) {
           await registerPersistedGrant(bridge, ports!.store, grant);
+          if (lifetime.closed) return;
           decision = await inspect(choice, copyAccepted);
+          if (lifetime.closed) return;
         }
       }
       await render(decision);
-      if (decision.needsGrant) { region.open = true; return; }
+      if (lifetime.closed) return;
+      if (decision.needsGrant) {
+        // Il selettore si è chiuso senza un permesso: il motivo resta scritto, il
+        // ritorno del fuoco non lo copre con la scelta di prima.
+        region.open = true;
+        keepOutcome = true;
+        return;
+      }
+      if (decision.choice === "shared" && decision.mount === "read_only") {
+        // Sola lettura: `mount` rifiuta per far premere «Copia», l'esito disegnato resta valido.
+        keepOutcome = true;
+      }
       // A shared read-only mount is allowed; it cannot become a writer.
-      if (activeShared && (choice !== "shared" || copyAccepted)) await ports!.unmountShared();
+      if (activeShared && (choice !== "shared" || copyAccepted)) {
+        await ports!.unmountShared();
+        activeShared = false;
+        if (lifetime.closed) return;
+      }
       await ports!.mount(decision);
       activeShared = choice === "shared" && decision.mount !== "copy_import";
       await saveStorageChoice(ports!.store, decision.mount === "copy_import" ? "private" : choice);
+      keepOutcome = true;
     } catch (error) {
-      notify(errorText(error), "guasto");
+      if (!lifetime.closed) notify(errorText(error), "guasto");
     } finally {
       busy = false;
+      const rerun = refreshAsked && !keepOutcome;
+      refreshAsked = false;
+      if (rerun && !lifetime.closed) refresh();
     }
   }
   lifetime.listen(privateButton, "click", () => { void open("private"); });
   lifetime.listen(sharedButton, "click", () => { void open("shared"); });
   lifetime.listen(copyButton, "click", () => { void open("shared", true); });
   const refresh = () => {
-    void (async () => {
-      const choice = await loadStorageChoice(ports.store);
+    if (lifetime.closed) return;
+    if (busy) {
+      refreshAsked = true;
+      return;
+    }
+    void refreshRace.last(async (expected) => {
+      const choice = await expected(loadStorageChoice(ports.store));
+      if (lifetime.closed) return;
       if (!choice) {
         status.textContent = t("mobile.storage.choose");
         region.open = true;
         return;
       }
-      const decision = await inspect(choice);
+      const decision = await expected(inspect(choice));
       if (activeShared && decision.needsGrant) {
-        await ports.unmountShared();
-        activeShared = false;
+        // Lo smontaggio sul sistema resta effettivo anche se il giro scade intanto.
+        await expected(ports.unmountShared().then(() => { activeShared = false; }));
       }
+      const health = await expected(
+        inspectStorageHealth(decision, navigator.onLine, ports.estimatePrivate),
+      );
+      if (lifetime.closed) return;
       if (decision.needsGrant) region.open = true;
-      await render(decision);
-    })().catch((error: unknown) => notify(errorText(error), "guasto"));
+      draw(decision, health);
+    }).catch((error: unknown) => {
+      if (!lifetime.closed) notify(errorText(error), "guasto");
+    });
   };
   lifetime.listen(window, "online", refresh);
   lifetime.listen(window, "offline", refresh);
@@ -211,6 +258,8 @@ export function mountMobileStorageStatus(
     if (document.visibilityState === "visible") refresh();
   });
   void bridge.onResumed(refresh).then((off) => lifetime.add(off))
-    .catch((error: unknown) => notify(errorText(error), "guasto"));
+    .catch((error: unknown) => {
+      if (!lifetime.closed) notify(errorText(error), "guasto");
+    });
   refresh();
 }

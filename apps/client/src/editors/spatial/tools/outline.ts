@@ -78,7 +78,8 @@ export function writtenDashes(value: string): string | null {
 export function dashOf(value: string, width: number, cap: Cap): Dash | null {
   const written = writtenDashes(value);
   if (written === null) return null;
-  return DASHES.find((dash) => dashValue(dash, width, cap) === written) ?? null;
+  // Un tratteggio tutto a zero SVG lo disegna continuo.
+  return DASHES.find((dash) => dashValue(dash, width, cap) === written) ?? (/[1-9]/.test(written) ? null : "solid");
 }
 
 /// Un contorno da cambiare: la forma, i suoi attributi, e i valori che vede.
@@ -257,7 +258,11 @@ export function outlineOps(model: DocumentModel, units: readonly Unit[], change:
   const plan = new Plan(model, ids);
   const named = new Set<ElementPart>();
   let changed = 0;
+  // Dentro un gruppo ciò che è bloccato resta com'è, e non ferma gli altri.
+  const chosen = new Set(units.map((unit) => nodeOf(model, unit)));
+  const kept = (node: ElementPart): boolean => (node.details?.locked === true && !chosen.has(node)) || lockedAbove(node);
   for (const outline of outlinesOf(model, units)) {
+    if (kept(outline.node)) continue;
     const attrs: Record<string, string | null> = {};
     // Scrive `value`, o toglie l'attributo se la forma lo vede comunque.
     // `written` dà la forma in cui si confrontano i valori.
@@ -288,6 +293,7 @@ export function outlineOps(model: DocumentModel, units: readonly Unit[], change:
   }
   // Una linea a spessore variabile non ha tratteggio.
   for (const node of "dash" in change ? [] : widthLinesOf(model, units)) {
+    if (kept(node)) continue;
     const line = node.details!.varwidth!;
     const cap = "cap" in change ? change.cap : line.cap;
     const join = "join" in change ? change.join : line.join;

@@ -508,6 +508,77 @@ fn nested_section_move_preserves_all_unmoved_bytes_and_crlf() {
     assert_eq!(host.read_document(&DocId::new("nota.md")).unwrap(), after);
 }
 
+/// L'ultima sezione può finire senza a capo: spostandola, il titolo dell'altra
+/// resta all'inizio di una riga, con lo stacco che le due sezioni avevano.
+#[test]
+fn moving_the_last_section_without_a_final_newline_keeps_the_headings_apart() {
+    for (before, after) in [
+        ("# A\n\nuno\n\n# B\n\ndue", "# B\n\ndue\n\n# A\n\nuno"),
+        (
+            "# A\r\n\r\nuno\r\n\r\n# B\r\n\r\ndue",
+            "# B\r\n\r\ndue\r\n\r\n# A\r\n\r\nuno",
+        ),
+        ("# A\n# B", "# B\n# A"),
+    ] {
+        for (id, index) in [(MOVE_DOWN, 0), (MOVE_UP, 1)] {
+            let mut host = seeded_markdown(before);
+            let instance = ViewInstance::only(OUTLINE_VIEW);
+            let tree = OutlineView.render_view(&instance, &host).unwrap();
+            let action = action_named(&tree, id, index).expect("le due sezioni si scambiano");
+            OutlineView.on_action(&instance, action, &mut host).unwrap();
+            assert_eq!(host.read_document(&DocId::new("nota.md")).unwrap(), after);
+        }
+    }
+}
+
+/// Due sezioni che si scambiano restano due sezioni: la riga vuota fra loro non
+/// finisce in fondo, un titolo sottolineato non si prende l'ultimo paragrafo di
+/// quella che gli va sopra, e un codice lasciato aperto non lo inghiotte.
+#[test]
+fn swapped_sections_stay_apart() {
+    let mut wrong = Vec::new();
+    for (before, after) in [
+        ("# A\n\nuno\n\n# B\n\ndue\n", "# B\n\ndue\n\n# A\n\nuno\n"),
+        (
+            "Uno\n===\n\nprimo\n\nDue\n===\n\nsecondo\n",
+            "Due\n===\n\nsecondo\n\nUno\n===\n\nprimo\n",
+        ),
+        // Il titolo sottolineato va sotto un paragrafo che non aveva stacco.
+        (
+            "Uno\r\n===\r\nprimo\r\n# Due\r\nsecondo\r\n",
+            "# Due\r\nsecondo\r\n\r\nUno\r\n===\r\nprimo\r\n",
+        ),
+        // E quello della sezione dopo, che nessuno sposta.
+        (
+            "# Uno\nprimo\n# Due\n```\nx\n```\nTre\n===\n",
+            "# Due\n```\nx\n```\n# Uno\nprimo\n\nTre\n===\n",
+        ),
+        (
+            "# Uno\nprimo\n\n# Due\n```\nx",
+            "# Due\n```\nx\n```\n\n# Uno\nprimo",
+        ),
+    ] {
+        let mut host = seeded_markdown(before);
+        let instance = ViewInstance::only(OUTLINE_VIEW);
+        let tree = OutlineView.render_view(&instance, &host).unwrap();
+        let action = action_named(&tree, MOVE_DOWN, 0).expect("le due sezioni si scambiano");
+        OutlineView.on_action(&instance, action, &mut host).unwrap();
+        let moved = host.read_document(&DocId::new("nota.md")).unwrap();
+        let titles = |source: &str| {
+            let model = seeded_markdown(source)
+                .read_model(&DocId::new("nota.md"))
+                .unwrap();
+            let mut titles: Vec<String> = model.outline.into_iter().map(|h| h.text).collect();
+            titles.sort();
+            titles
+        };
+        if moved != after || titles(&moved) != titles(before) {
+            wrong.push((moved.clone(), titles(&moved)));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
 #[test]
 fn stale_and_non_sibling_section_moves_are_typed_and_do_not_write() {
     use fub_abi::edit::WriteBase;
@@ -550,6 +621,48 @@ fn stale_and_non_sibling_section_moves_are_typed_and_do_not_write() {
     assert_eq!(host.read_document(&DocId::new("nota.md")).unwrap(), before);
 }
 
+/// Ciò che il pannello rifiuta è una frase dei suoi cataloghi, in ogni lingua:
+/// chi sposta una sezione legge perché non si è spostata.
+#[test]
+fn refused_section_moves_speak_the_language_of_the_catalogs() {
+    use fub_abi::edit::WriteBase;
+    let key = |error: PluginError| match error.message() {
+        Text::Message(message) => message.key.clone(),
+        other => panic!("una frase fissa: {other:?}"),
+    };
+    let instance = ViewInstance::only(OUTLINE_VIEW);
+
+    let mut host = seeded_markdown("# Uno\n# Due\n");
+    let tree = OutlineView.render_view(&instance, &host).unwrap();
+    let action = action_named(&tree, MOVE_DOWN, 0).unwrap();
+    host.write_document(&DocId::new("nota.md"), "# Altro\n", WriteBase::Dictated)
+        .unwrap();
+    let stale = OutlineView
+        .on_action(&instance, action, &mut host)
+        .unwrap_err();
+    assert_eq!(key(stale), E_STALE);
+
+    let quoted = "> # Uno\n>\n> # Due\n";
+    let mut host = seeded_markdown(quoted);
+    let tree = OutlineView.render_view(&instance, &host).unwrap();
+    let action = action_named(&tree, MOVE_DOWN, 0).unwrap();
+    let nested = OutlineView
+        .on_action(&instance, action, &mut host)
+        .unwrap_err();
+    assert_eq!(key(nested), E_NESTED);
+    assert_eq!(host.read_document(&DocId::new("nota.md")).unwrap(), quoted);
+
+    for catalog in catalog() {
+        for key in [E_STALE, E_NESTED] {
+            assert!(
+                catalog.entries.contains_key(key),
+                "{}: {key}",
+                catalog.locale
+            );
+        }
+    }
+}
+
 #[test]
 fn previously_drawn_reveal_rejects_changed_source_in_same_document() {
     use fub_abi::edit::WriteBase;
@@ -580,6 +693,49 @@ fn only_the_outline_follows_the_selection() {
     // Le note non segnano il cursore: una selezione che si sposta non le
     // riparsa.
     assert_eq!(follows(FOOTNOTES_VIEW), vec![ContextKind::Document]);
+}
+
+/// `[testo[^1]](url)`: il richiamo sta nell'etichetta del link, e la sua
+/// definizione non è orfana.
+#[test]
+fn a_reference_inside_a_link_label_is_counted() {
+    let host = seeded_markdown("Vedi [testo[^1]](https://example.com).\n\n[^1]: nota\n");
+    let model = host.read_model(&DocId::new("nota.md")).unwrap();
+    let kinds: Vec<_> = footnotes_of(&model.body)
+        .into_iter()
+        .map(|o| o.kind)
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            FootnoteKind::Reference("1".into()),
+            FootnoteKind::Definition("1".into())
+        ]
+    );
+}
+
+/// Due etichette che differiscono solo per come è scritto l'accento sono la
+/// stessa nota, come per chi estrae e unisce le note.
+#[test]
+fn a_label_with_a_decomposed_accent_is_the_same_footnote() {
+    let host = seeded_markdown("Vedi[^caff\u{e9}].\n\n[^caffe\u{301}]: nota\n");
+    let tree = OutlineView
+        .render_view(&ViewInstance::only(FOOTNOTES_VIEW), &host)
+        .unwrap();
+    let UiKind::Stack { children, .. } = &tree.kind else {
+        panic!("footnotes have sections")
+    };
+    let sections: Vec<&str> = children
+        .iter()
+        .filter_map(|node| match &node.kind {
+            UiKind::Section {
+                title: Text::Message(message),
+                ..
+            } => Some(message.key.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(sections, [REFERENCES, DEFINITIONS]);
 }
 
 #[test]

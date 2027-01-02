@@ -19,6 +19,15 @@ export const RADIALE_IT = {
   "draw.cornice.radial.color_text": "Colore del testo",
   "draw.cornice.radial.all_pinned_tool": "Caselle degli strumenti tutte fissate: lo strumento di adesso non entra",
   "draw.cornice.radial.all_pinned_color": "Caselle dei colori tutte fissate: il colore di adesso non entra",
+  "draw.cornice.radial.undone": "Annullato {step}",
+  "draw.cornice.radial.redone": "Ripetuto {step}",
+  "draw.cornice.radial.left.one": "ancora un passo",
+  "draw.cornice.radial.left.many": "ancora {count} passi",
+  "draw.cornice.radial.was_first": "era il primo passo",
+  "draw.cornice.radial.was_last": "era l'ultimo passo",
+  "draw.cornice.radial.to_fill": "al riempimento",
+  "draw.cornice.radial.to_stroke": "al contorno",
+  "draw.cornice.radial.unpinned": "non più fissato",
 } as const;
 
 export const RADIALE_EN: Record<keyof typeof RADIALE_IT, string> = {
@@ -40,4 +49,13 @@ export const RADIALE_EN: Record<keyof typeof RADIALE_IT, string> = {
   "draw.cornice.radial.color_text": "Text color",
   "draw.cornice.radial.all_pinned_tool": "All tool slots are pinned: the current tool does not fit",
   "draw.cornice.radial.all_pinned_color": "All color slots are pinned: the current color does not fit",
+  "draw.cornice.radial.undone": "Undid {step}",
+  "draw.cornice.radial.redone": "Redid {step}",
+  "draw.cornice.radial.left.one": "one step left",
+  "draw.cornice.radial.left.many": "{count} steps left",
+  "draw.cornice.radial.was_first": "that was the first step",
+  "draw.cornice.radial.was_last": "that was the last step",
+  "draw.cornice.radial.to_fill": "to the fill",
+  "draw.cornice.radial.to_stroke": "to the stroke",
+  "draw.cornice.radial.unpinned": "no longer pinned",
 };

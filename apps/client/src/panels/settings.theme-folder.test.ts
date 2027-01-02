@@ -150,7 +150,7 @@ async function open(options: {
       <button id="settings-close"></button>
       <div id="settings-body"></div>
     </section>`;
-  box.teardown = mountSettings({ openVault: async () => {}, reloadProvider: async () => {} });
+  box.teardown = mountSettings({ openVault: async () => "opened", reloadProvider: async () => {} });
   document.querySelector<HTMLButtonElement>("#open-settings")!.click();
   await vi.waitFor(() => expect(document.querySelector('[data-settings-page-head="temi"]')).not.toBeNull());
 }
@@ -271,6 +271,24 @@ describe("installare un tema da una cartella", () => {
     const [[, digest]] = gates("installThemeFromFolder") as [[boolean, string]];
     expect(await box.host!.module.api.installThemeFromFolder(true, digest)).toEqual({ outcome: "unchecked" });
     expect((await box.host!.module.api.listThemes())[0]!.manifest.version).toBe("0.3.2");
+  });
+
+  it("installare e collegare non girano insieme, e un guasto dell'host libera la cartella", async () => {
+    await open({ developer: true, folders: { "/temi/carta": folderTheme("acme.carta", "Carta", "0.4.0") } });
+    box.folder = "/temi/carta";
+    let fail = (_error: Error): void => {};
+    const install = vi.spyOn(box.host!.module.api, "installThemeFromFolder").mockImplementation(
+      () => new Promise((_resolve, reject) => { fail = reject; }));
+    const link = () => document.querySelector<HTMLButtonElement>('[data-dev-action="link"]')!;
+    installButton()!.click();
+    await vi.waitFor(() => expect(install).toHaveBeenCalledTimes(1));
+    expect([installButton()!.disabled, link().disabled]).toEqual([true, true]);
+    expect(gates("discardThemeFolder")).toHaveLength(0);
+
+    fail(new Error("disco pieno"));
+    await vi.waitFor(() => expect(box.notify).toHaveBeenCalledTimes(1));
+    expect(gates("discardThemeFolder")).toHaveLength(1);
+    await vi.waitFor(() => expect([installButton()!.disabled, link().disabled]).toEqual([false, false]));
   });
 
   it("un controllo che non vale più ha la sua frase, non «cartella cambiata»", async () => {
@@ -717,6 +735,19 @@ describe("i motivi si dividono in campi, non si riscrivono", () => {
     ]);
   });
 
+  it("i motivi nati in inglese nominano gli stessi file", () => {
+    const files = (reasons: string[]) => diagnosisRows(reasons, "light").map((row) => row.file);
+    expect(files(["skin: selector-hook (12:3): undeclared hook .x", "sheet: role-missing (1:1): missing role --muted"])).toEqual([
+      "skin.css",
+      "sheet-light.css",
+    ]);
+    expect(files(["contrast: --muted on --sheet is 3.10:1", "fonts: 9 declared, at most 8", "manifest: missing id"])).toEqual([
+      "sheet-light.css",
+      "manifest.json",
+      "manifest.json",
+    ]);
+  });
+
   it("il rifiuto tipizzato dell'host: il file che nomina, il motivo per codice, il perché della shell", () => {
     expect(refusalRow({ reason: "traversal", path: "font/fuori.woff2" })).toEqual({
       file: "font/fuori.woff2",
@@ -735,12 +766,12 @@ describe("i motivi si dividono in campi, non si riscrivono", () => {
       "L'id «Acme Carta» non si può usare come nome di una cartella.",
     );
     expect(refusalRow({ reason: "series" }).file).toBe("manifest.json");
-    // Il motivo di una forma sbagliata è dell'host: arriva così com'è, dopo la frase della shell.
-    expect(refusalRow({ reason: "malformed", detail: "missing `id`" })).toEqual({
+    // La frase di una forma sbagliata è dell'host, intera e già tradotta: la shell non ci mette altro attorno.
+    expect(refusalRow({ reason: "malformed", detail: "In «manifest.json» manca «id»: aggiungilo." })).toEqual({
       file: null,
       where: null,
       code: "malformed",
-      why: "Il tema non è ben formato: missing `id`",
+      why: "In «manifest.json» manca «id»: aggiungilo.",
     });
   });
 });

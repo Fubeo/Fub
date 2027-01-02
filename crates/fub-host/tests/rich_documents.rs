@@ -698,6 +698,38 @@ fn l_anteprima_della_copia_dice_che_cosa_il_formato_non_porta() {
     assert_eq!(vault.on_disk(), before);
 }
 
+/// L'elenco di ciò che la copia non porta parla la lingua di chi guarda.
+#[test]
+fn l_anteprima_della_copia_parla_la_lingua_di_chi_guarda() {
+    let vault = Vault::with_docx(&["Primo paragrafo."]);
+    for (language, said, other) in [
+        ("it", "impaginazione", "page layout"),
+        ("en", "page layout", "impaginazione"),
+    ] {
+        vault.host.system_locale().publish(fub_abi::locale::Locale {
+            language: language.into(),
+            ..Default::default()
+        });
+        let outcome = vault
+            .host
+            .invoke_user_command(
+                None,
+                "rich.export-copy",
+                serde_json::json!({"doc": "Lettera.docx", "format": "html"}),
+                fub_abi::InvokeMode::DryRun,
+            )
+            .expect("the preview answers");
+        let fub_abi::command::CommandEffect::Plan(plan) = &outcome.effect else {
+            panic!("the preview is a plan: {outcome:?}");
+        };
+        let summary = plan.summary.to_string();
+        assert!(
+            summary.contains(said) && !summary.contains(other),
+            "{language}: {summary}"
+        );
+    }
+}
+
 /// Nel campo «Documento» si può scrivere il nome invece di sceglierlo
 /// dall'elenco: «lettera» è `Lettera.docx`, e la nota omonima non conta.
 #[test]
@@ -891,15 +923,14 @@ fn un_docx_che_il_codec_perderebbe_si_legge_e_non_si_scrive() {
     assert_eq!(vault.on_disk(), bytes);
 }
 
-/// Un paragrafo che il codec perderebbe (il suggerimento `w:hint`, storytold/wordcraft#3541) resta
+/// Un paragrafo che il codec perderebbe (`w:specVanish`) resta
 /// chiuso: cambiarlo si rifiuta con il suo numero e il file resta; cambiare un
 /// altro paragrafo si salva, e il chiuso resta i suoi byte.
 #[test]
 fn un_paragrafo_chiuso_non_si_scrive_e_gli_altri_sì() {
     let vault = Vault::with_docx(&["Primo", "Secondo"]);
     let document = String::from_utf8(part(&vault.on_disk(), "word/document.xml")).unwrap();
-    let closed =
-        r#"<w:p><w:r><w:rPr><w:rFonts w:hint="eastAsia"/></w:rPr><w:t>Chiuso</w:t></w:r></w:p>"#;
+    let closed = r#"<w:p><w:r><w:rPr><w:specVanish/></w:rPr><w:t>Chiuso</w:t></w:r></w:p>"#;
     let at = document.find("<w:body>").unwrap() + "<w:body>".len();
     let document = format!("{}{closed}{}", &document[..at], &document[at..]);
     let bytes = with_part(&vault.on_disk(), "word/document.xml", document.as_bytes());

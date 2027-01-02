@@ -18,7 +18,8 @@ use crate::apertura::Copia;
 pub(super) const DIVIDI_IN_GRIGLIA: &str = "object.path.splitIntoGrid";
 
 const TESTO_NON_SI_DIVIDE: &str = "Il testo non si divide in griglia: prima crea i profili.";
-const FORMA_NON_SI_DIVIDE: &str = "Una forma non si divide in griglia: prima trasformala in tracciato.";
+const FORMA_NON_SI_DIVIDE: &str =
+    "Una forma non si divide in griglia: prima trasformala in tracciato.";
 /// Il messaggio del motore quando le celle non entrano (`split_into_grid` in `cmd/pathops.rs`).
 const CELLE_NON_ENTRANO: &str = "Split Into Grid: select paths large enough for the grid";
 
@@ -45,20 +46,25 @@ pub(super) fn rifiuto_prima(copia: &Copia, selezione: &[String]) -> Option<Drawi
 
 /// Il motore senza celle: `empty`. Ogni altro errore resta com'è.
 pub(super) fn rifiuto_del_motore(errore: &EngineError) -> Option<DrawingRefusal> {
-    matches!(errore, EngineError::Other(m) if m == CELLE_NON_ENTRANO).then_some(DrawingRefusal::Empty)
+    matches!(errore, EngineError::Other(m) if m == CELLE_NON_ENTRANO)
+        .then_some(DrawingRefusal::Empty)
 }
 
 /// Il valore della finestra: righe e colonne intere da 1 a 500, spaziatura da 0 a 1000000 punti.
 /// Un campo assente prende il predefinito del motore; le guide no.
 pub(super) fn argomenti(valore: Value) -> Result<Value, PluginError> {
     let Some(o) = valore.as_object() else {
-        return Err(PluginError::BadArgs("La griglia vuole le sue misure: righe, colonne e spaziatura.".into()));
+        return Err(PluginError::BadArgs(
+            "La griglia vuole le sue misure: righe, colonne e spaziatura.".into(),
+        ));
     };
     let intero = |campo: &str, frase: &str| -> Result<(), PluginError> {
         match o.get(campo).filter(|v| !v.is_null()) {
             None => Ok(()),
             Some(v) => match v.as_f64() {
-                Some(n) if n.is_finite() && n.fract() == 0.0 && (1.0..=500.0).contains(&n) => Ok(()),
+                Some(n) if n.is_finite() && n.fract() == 0.0 && (1.0..=500.0).contains(&n) => {
+                    Ok(())
+                }
                 _ => Err(PluginError::BadArgs(frase.into())),
             },
         }
@@ -68,11 +74,17 @@ pub(super) fn argomenti(valore: Value) -> Result<Value, PluginError> {
     if let Some(v) = o.get("gutter").filter(|v| !v.is_null()) {
         match v.as_f64() {
             Some(g) if g.is_finite() && (0.0..=1_000_000.0).contains(&g) => {}
-            _ => return Err(PluginError::BadArgs("La spaziatura va da 0 a 1000000 punti.".into())),
+            _ => {
+                return Err(PluginError::BadArgs(
+                    "La spaziatura va da 0 a 1000000 punti.".into(),
+                ))
+            }
         }
     }
     if o.get("addGuides").and_then(Value::as_bool) == Some(true) {
-        return Err(PluginError::BadArgs("Le guide non si scrivono più nel disegno: la griglia si fa senza.".into()));
+        return Err(PluginError::BadArgs(
+            "Le guide non si scrivono più nel disegno: la griglia si fa senza.".into(),
+        ));
     }
     Ok(valore)
 }

@@ -47,8 +47,14 @@
 //   il colore attivo mentre la scelta cambia): i punti dopo arriverebbero
 //   senza la pressione, e niente si sposterebbe. Chi trascina lo dice con
 //   `trattieni`; i comandi chiesti intanto partono quando lo lascia, dopo
-//   il `commit`. Un trascinamento che non finisce mai (un rilascio perso)
+//   il `commit`, tranne la preparazione di una famiglia, che il gesto può
+//   aspettare e il motore non sente. Un trascinamento che non finisce mai (un rilascio perso)
 //   li lascia partire dopo `TRATTIENI_AL_PIU_MS`.
+// - **Un livello senza id.** Un gesto o un comando in un livello che nel file
+//   non ha un id ne porta uno provvisorio (`livello-provvisorio.ts`): prima di
+//   lui la copia riceve il testo con quell'id, che il documento non ha. La
+//   richiesta dopo, se non lo porta, e il cambio dopo del documento rimettono
+//   nella copia il testo vero.
 // - **Chiusa è chiusa.** Dopo `chiudi()` non parte più niente, e l'esito di
 //   una richiesta già in volo si scarta (`null`).
 
@@ -70,7 +76,9 @@ import type { DocumentSession, DocumentSurfaceUpdate } from "../../../state/docu
 import { lineFeeds } from "../../core/text-operation";
 import { openLifetime, type Teardown } from "../../../ui/lifetime";
 import { Queue } from "../../../ui/race";
+import { t } from "../strings";
 import { InViaggio, motivoDellaRisposta } from "./in-viaggio";
+import { preparaLivello } from "./livello-provvisorio";
 
 /// Quanto aspetta una richiesta al motore prima di darlo per perso.
 export const TEMPO_LIMITE_MS = 10_000;
@@ -165,8 +173,13 @@ export interface SessioneMotore {
   /// nuovo prende il posto di quello di prima; il ritorno lo toglie.
   tieniAperto(aperto: TracciatoAperto): Teardown;
   /// Un trascinamento in corso nel motore: i comandi chiesti finché non lo
-  /// si lascia (il ritorno, una volta) partono dopo, nell'ordine.
+  /// si lascia (il ritorno, una volta) partono dopo, nell'ordine; la
+  /// preparazione di una famiglia parte subito.
   trattieni(): Teardown;
+  /// Il motore si è spento altrove: il tracciato aperto, se c'è, si chiude
+  /// come al sync (un passo, l'esito a chi l'ha aperto), poi `chiudi()`.
+  /// L'host tiene l'istanza finché può arrivare quel `commit`.
+  concludi(): Promise<void>;
   /// Chiude l'istanza nel motore e si toglie dalla `DocumentSession`. Torna
   /// quando la chiusura è partita e ha risposto (o il suo tempo è scaduto).
   chiudi(): Promise<void>;
@@ -277,9 +290,12 @@ class Sessione implements SessioneMotore {
   readonly #assenti = new Set<(assente: MotoreAssente) => void>();
   readonly #chiuse = new Set<() => void>();
   #stato: StatoSessione = "aperta";
-  /// La revisione e il testo (LF) dell'ultimo sync partito: ciò che la copia
-  /// ha, o avrà appena il motore lo legge.
+  /// La revisione dell'ultimo sync partito, e il testo (LF) che la copia ha, o
+  /// avrà appena il motore lo legge.
   #revisione: bigint;
+  #copia: string;
+  /// Il testo del documento all'ultimo cambio arrivato alla copia: è anche
+  /// quello della copia, tranne con un livello provvisorio.
   #testo: string;
   /// Il tracciato aperto da chiudere prima del prossimo sync.
   #aperto: TracciatoAperto | null = null;
@@ -290,6 +306,8 @@ class Sessione implements SessioneMotore {
   #trattenuti = 0;
   #lasciati: Promise<void> = Promise.resolve();
   #lascia: () => void = () => {};
+  /// Il tempo massimo di ogni trascinamento in corso.
+  readonly #scadenze = new Set<ReturnType<typeof setTimeout>>();
 
   constructor(
     host: HostDisegno,
@@ -306,6 +324,7 @@ class Sessione implements SessioneMotore {
     this.unmapped = aperto.unmapped;
     this.losses = aperto.losses;
     this.#revisione = revisione;
+    this.#copia = testo;
     this.#testo = testo;
     this.#vault = vault;
     this.#life.add(documento.attachSurface({
@@ -351,8 +370,8 @@ class Sessione implements SessioneMotore {
   }
 
   gesto(gesture: GestoMotore): Promise<RispostaMotore> {
-    return this.#conRiprova((revision) =>
-      this.#host.drawingGesture(this.instance, { ...gesture, revision }, this.#vault));
+    return this.#conRiprova(gesture.layer, (revision, layer) =>
+      this.#host.drawingGesture(this.instance, { ...gesture, layer, revision }, this.#vault));
   }
 
   comandi(selection: string[]): Promise<DrawingCommandInfo[] | MotoreAssente | null> {
@@ -366,8 +385,10 @@ class Sessione implements SessioneMotore {
   }
 
   #comando(request: ComandoMotore, opzioni?: OpzioniComando): Promise<RispostaMotore> {
-    // Un trascinamento in corso: il comando parte quando è finito.
-    if (this.#trattenuti > 0) return this.#lasciati.then(() => this.#comando(request, opzioni));
+    // Un trascinamento in corso: il comando parte quando è finito. Non la
+    // preparazione di una famiglia: il gesto può aspettare proprio lei, e il
+    // motore non lo scarta.
+    if (this.#trattenuti > 0 && request.id !== DRAWING_COMMAND_FAMILY_PREPARE) return this.#lasciati.then(() => this.#comando(request, opzioni));
     // Una lettura col tracciato aperto aspetta che si chiuda (chi scrive
     // finisce, o un comando lo chiude), poi guarda di nuovo.
     if (opzioni?.lettura === true && this.#aperto !== null && this.#stato === "aperta" && !NON_TOCCANO.has(request.id)) {
@@ -376,9 +397,14 @@ class Sessione implements SessioneMotore {
     // Il motore scarta il gesto lasciato a metà quando un comando cambia il
     // disegno: il tracciato aperto o il testo che si scrive si chiudono prima,
     // in un passo, come prima di un sync (K6 T16).
-    if (!NON_TOCCANO.has(request.id)) this.#chiudiAperto();
-    return this.#conRiprova((revision) =>
-      this.#host.drawingCommand(this.instance, { ...request, revision }, this.#vault));
+    if (!NON_TOCCANO.has(request.id)) void this.#chiudiAperto();
+    if (NON_TOCCANO.has(request.id)) {
+      return this.#conRiprova(undefined, (revision) => this.#host.drawingCommand(this.instance, { ...request, revision }, this.#vault));
+    }
+    return this.#conRiprova(livelloDelValore(request.value), (revision, layer) => {
+      const value = layer === null ? request.value : { ...(request.value as object), layer };
+      return this.#host.drawingCommand(this.instance, { ...request, value, revision }, this.#vault);
+    });
   }
 
   tieniAperto(aperto: TracciatoAperto): Teardown {
@@ -402,20 +428,26 @@ class Sessione implements SessioneMotore {
       if (lasciato) return;
       lasciato = true;
       clearTimeout(scadenza);
+      // Finita la sessione, i trascinamenti sono già stati lasciati tutti.
+      if (!this.#scadenze.delete(scadenza)) return;
       this.#trattenuti -= 1;
       if (this.#trattenuti === 0) this.#lascia();
     };
     const scadenza = setTimeout(lascia, TRATTIENI_AL_PIU_MS);
+    this.#scadenze.add(scadenza);
     return lascia;
+  }
+
+  async concludi(): Promise<void> {
+    if (this.#stato === "aperta") await this.#chiudiAperto();
+    await this.chiudi();
   }
 
   async chiudi(): Promise<void> {
     if (this.#stato !== "aperta") return;
     this.#stato = "chiusa";
     this.#nessunAperto();
-    // I comandi in attesa partono e trovano la sessione chiusa.
-    this.#trattenuti = 0;
-    this.#lascia();
+    this.#liberaTrattenuti();
     this.#assenti.clear();
     this.#life.close();
     const chiusura = this.#chiudiNelMotore();
@@ -432,11 +464,11 @@ class Sessione implements SessioneMotore {
     // Il testo dopo il cambio, preso adesso: è quello che la copia avrà
     // quando questo sync sarà partito, anche se il documento intanto va oltre.
     const dopo = lineFeeds(update.text);
-    this.#chiudiAperto();
+    void this.#chiudiAperto();
     void this.#inFila(async () => {
-      const revision = (this.#revisione + 1n).toString();
-      await entro(this.#host.drawingSync(this.instance, { revision, change }, this.#vault));
-      this.#revisione += 1n;
+      // Gli `edits` valgono sul testo del documento: una copia che ne ha un
+      // altro (un livello provvisorio) riceve il testo intero.
+      await this.#manda(this.#copia === this.#testo ? change : { kind: "text", value: { text: dopo } }, dopo);
       this.#testo = dopo;
     });
   }
@@ -444,12 +476,12 @@ class Sessione implements SessioneMotore {
   /// Il tracciato aperto, se c'è, si chiude in fila prima del sync che
   /// arriva: alla revisione del gesto, senza riprova (`stale` vorrebbe dire
   /// che è già perso, e la riprova lo ricomincerebbe vuoto).
-  #chiudiAperto(): void {
+  #chiudiAperto(): Promise<void> {
     const aperto = this.#aperto;
-    if (aperto === null) return;
+    if (aperto === null) return Promise.resolve();
     this.#nessunAperto();
     const gesture = aperto.chiusura();
-    void this.#inFila(() =>
+    return this.#inFila(() =>
       entro(this.#host.drawingGesture(this.instance, { ...gesture, revision: this.revision() }, this.#vault)),
     ).then((esito) => aperto.chiuso(esito));
   }
@@ -460,12 +492,13 @@ class Sessione implements SessioneMotore {
     for (const chiuso of this.#inAttesaDelChiuso.splice(0)) chiuso();
   }
 
-  /// Il testo intero alla revisione dopo: da dentro un lavoro della fila.
-  async #rimandaTesto(): Promise<void> {
+  /// Porta la copia a `testo` con `change`, alla revisione dopo: da dentro un
+  /// lavoro della fila.
+  async #manda(change: DrawingChange, testo: string): Promise<void> {
     const revision = (this.#revisione + 1n).toString();
-    const change: DrawingChange = { kind: "text", value: { text: this.#testo } };
     await entro(this.#host.drawingSync(this.instance, { revision, change }, this.#vault));
     this.#revisione += 1n;
+    this.#copia = testo;
   }
 
   // --- La fila ---------------------------------------------------------------
@@ -473,17 +506,30 @@ class Sessione implements SessioneMotore {
   /// Un gesto o un comando: con `stale` rimanda il testo intero e riprova una
   /// volta. Un `bad_args` della richiesta torna come `ArgomentiRifiutati`;
   /// quello del sync della riprova resta un guasto (`#inFila`).
-  #conRiprova(send: (revision: string) => Promise<DrawingOutcome>): Promise<RispostaMotore> {
+  ///
+  /// `livello` è il livello della richiesta: prima di mandarla la copia prende
+  /// il testo che ci vuole. Con `undefined` la richiesta non legge il disegno, e
+  /// la copia resta com'è.
+  #conRiprova(livello: string | null | undefined, send: (revision: string, layer: string | null) => Promise<DrawingOutcome>): Promise<RispostaMotore> {
+    let layer = livello ?? null;
     const manda = (): Promise<DrawingOutcome | ArgomentiRifiutati> =>
-      entro(send(this.revision())).catch((error: unknown) => {
+      entro(send(this.revision(), layer)).catch((error: unknown) => {
         const rifiutati = argomentiRifiutati(error);
         if (rifiutati === null) throw error;
         return rifiutati;
       });
     return this.#inFila(async () => {
+      if (livello !== undefined) {
+        const preparato = livello === null ? null : preparaLivello(livello, this.#testo);
+        if (preparato !== null && "andato" in preparato) return { kind: "argomenti", message: t("draw.layer.gone", { name: preparato.andato }) };
+        if (preparato !== null) layer = preparato.layer;
+        const copia = preparato?.copia ?? this.#testo;
+        if (copia !== this.#copia) await this.#manda({ kind: "text", value: { text: copia } }, copia);
+        if (this.#stato !== "aperta") return null;
+      }
       const outcome = await manda();
       if ("kind" in outcome || outcome.refused !== "stale" || this.#stato !== "aperta") return outcome;
-      await this.#rimandaTesto();
+      await this.#manda({ kind: "text", value: { text: this.#copia } }, this.#copia);
       if (this.#stato !== "aperta") return outcome;
       return manda();
     });
@@ -517,6 +563,7 @@ class Sessione implements SessioneMotore {
     const assente: MotoreAssente = { kind: "assente", perche };
     this.#stato = assente;
     this.#nessunAperto();
+    this.#liberaTrattenuti();
     this.#life.close();
     this.#chiuse.clear();
     avvisa(this.#assenti, assente);
@@ -526,11 +573,26 @@ class Sessione implements SessioneMotore {
     return assente;
   }
 
+  /// La sessione è finita: i comandi che aspettavano la fine di un
+  /// trascinamento partono subito, e la trovano ferma.
+  #liberaTrattenuti(): void {
+    for (const scadenza of this.#scadenze) clearTimeout(scadenza);
+    this.#scadenze.clear();
+    this.#trattenuti = 0;
+    this.#lascia();
+  }
+
   /// La chiusura nell'host, in fondo alla fila e senza aspettarne l'esito:
   /// se non riesce non c'è niente da fare di qua.
   #chiudiNelMotore(): Promise<void> {
     return this.#fila.enqueue(() => entro(this.#host.closeDrawing(this.instance, this.#vault)).catch(() => {}));
   }
+}
+
+/// Il livello nel `value` di un comando (`colLivello`), o `null`.
+function livelloDelValore(value: unknown): string | null {
+  const layer = typeof value === "object" && value !== null ? (value as { layer?: unknown }).layer : null;
+  return typeof layer === "string" ? layer : null;
 }
 
 /// Gli argomenti rifiutati di un errore `bad_args` del contratto, o `null`

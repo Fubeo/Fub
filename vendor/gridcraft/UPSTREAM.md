@@ -33,12 +33,12 @@ L'interfaccia (`ui-egui`) e il server MCP (`mcp`) non sono copiati.
 | `crates/formula/` | `crates/formula/` | nessuna |
 | `crates/functions/` | `crates/functions/` | nessuna |
 | `crates/numfmt/` | `crates/numfmt/` | nessuna |
-| `crates/model/` | `crates/model/` | `0005` (`src/sheet.rs`, `src/preserved.rs`); `0007` (`src/cell.rs`, `src/lib.rs`, `src/preserved.rs`, `src/sheet.rs`, `src/style.rs`) |
-| `crates/calc/` | `crates/calc/` | nessuna |
-| `crates/xlsx/` | `crates/xlsx/` | `0001` (`src/package.rs`, `src/ods.rs` e nove file di `src/tests/`); `0003` (`src/sheet_read.rs`); `0005` (`src/read.rs`, `src/passthrough.rs`, `src/write.rs`); `0006` (`src/array_formula.rs`, `src/fmla.rs`, `src/read.rs`, `src/sheet_write.rs`); `0007` (`src/array_formula.rs`, `src/csv.rs`, `src/drawing.rs`, `src/passthrough.rs`, `src/read.rs`, `src/sheet_read.rs`, `src/sheet_write.rs`, `src/styles.rs`, `src/write.rs`, `src/xls/mod.rs`, `src/xml.rs`); `0008` (`src/passthrough.rs`, `src/sheet_write.rs`); `0012` (`src/csv.rs`, `src/lib.rs`); i test di `src/tests/` di ciascuna |
+| `crates/model/` | `crates/model/` | `0005` (`src/sheet.rs`, `src/preserved.rs`); `0007` (`src/cell.rs`, `src/lib.rs`, `src/preserved.rs`, `src/sheet.rs`, `src/style.rs`); `0018` (`src/features.rs`); `0019` (`src/sheet.rs`); `0022` (`src/features.rs`); `0023` (`src/features.rs`) |
+| `crates/calc/` | `crates/calc/` | `0017` (`src/recalc.rs`, `src/tests.rs`); `0018` (`src/tests.rs`); `0019` (`src/recalc.rs`, `src/tests.rs`); `0021` (`src/recalc.rs`); `0023` (`src/tests.rs`) |
+| `crates/xlsx/` | `crates/xlsx/` | `0001` (`src/package.rs`, `src/ods.rs` e nove file di `src/tests/`); `0003` (`src/sheet_read.rs`); `0005` (`src/read.rs`, `src/passthrough.rs`, `src/write.rs`); `0006` (`src/array_formula.rs`, `src/fmla.rs`, `src/read.rs`, `src/sheet_write.rs`); `0007` (`src/array_formula.rs`, `src/csv.rs`, `src/drawing.rs`, `src/passthrough.rs`, `src/read.rs`, `src/sheet_read.rs`, `src/sheet_write.rs`, `src/styles.rs`, `src/write.rs`, `src/xls/mod.rs`, `src/xml.rs`); `0008` (`src/passthrough.rs`, `src/sheet_write.rs`); `0012` (`src/csv.rs`, `src/lib.rs`); `0015` (`src/sheet_write.rs`, `src/styles.rs`); `0018` (`src/sheet_read.rs`, `src/sheet_write.rs`); `0019` (`src/sheet_read.rs`); `0020` (`src/styles.rs`); `0022` (`src/read.rs`, `src/write.rs`, `src/xls/mod.rs`); `0023` (`src/lib.rs`, `src/names.rs`, `src/passthrough.rs`, `src/read.rs`, `src/sheet_read.rs`, `src/sheet_write.rs`, `src/write.rs`); i test di `src/tests/` di ciascuna; `0024` (`src/passthrough.rs`, `src/sheet_write.rs`, `src/write.rs`) |
 | `crates/chart/` | `crates/chart/` | nessuna |
 | `crates/pdf/` | `crates/pdf/` | nessuna |
-| `crates/engine/` | `crates/engine/` | `0001` (`tests/chart_workbook_names.rs`); `0004` (`src/lib.rs`); `0007` (`src/cmd/` analysis, edit, extra, forecast, format, insert, solver e whatif, `src/fill.rs`, `src/io.rs`, `src/pivot.rs`); `0009` (`src/lib.rs`, `src/chart_svg.rs`); `0010` (`src/cmd/insert.rs`); `0011` (`src/cmd/spelling.rs`, `src/display.rs`, con i loro test); `0012` (`src/display.rs`); `src/tests.rs` per `0004`, `0006`, `0007`, `0010` e `0012` |
+| `crates/engine/` | `crates/engine/` | `0001` (`tests/chart_workbook_names.rs`); `0004` (`src/lib.rs`); `0007` (`src/cmd/` analysis, edit, extra, forecast, format, insert, solver e whatif, `src/fill.rs`, `src/io.rs`, `src/pivot.rs`); `0009` (`src/lib.rs`, `src/chart_svg.rs`); `0010` (`src/cmd/insert.rs`); `0011` (`src/cmd/spelling.rs`, `src/display.rs`, con i loro test); `0012` (`src/display.rs`); `0013` (`src/cmd/edit.rs`); `0016` (`src/cmd/format.rs`); `0018` (`src/cmd/` extra, forecast, insert e sheet); `0019` (`src/cmd/` formulas, insert e sheet); `0021` (`src/cmd/mod.rs`); `0022` (`src/cmd/` print, sheet e view); `0023` (`src/cf.rs`, `src/cmd/` data, filter_columns, insert, mod, sheet e slicer, `tests/autofit_filter_buttons.rs`); `src/tests.rs` per `0004`, `0006`, `0007`, `0010`, `0012`, `0013`, `0018`, `0021` e `0023` |
 | `rustfmt.toml` | `rustfmt.toml` | nessuna |
 | `NOTICE` | `NOTICE` | nessuna |
 
@@ -182,6 +182,87 @@ Le patch di `patches/`, una per ragione:
   cambia. Il CSV dell'export di Fub (`fub-importers/src/csv.rs`) segue la
   stessa regola. In `xlsx/src/tests/csv_tests.rs` e `engine/src/tests.rs` i
   test lo dicono.
+- `0013-sostituire-una-sola-cella`: «Sostituisci» una volta sola
+  (`edit.replace` con `all: false`) in tutta la cartella guardava soltanto
+  l'indirizzo della cella attiva, e riscriveva la cella con lo stesso
+  indirizzo di ogni foglio che conteneva il testo. In
+  `engine/src/cmd/edit.rs` una sostituzione sola resta sul foglio attivo;
+  «Sostituisci tutto» non cambia. In `engine/src/tests.rs` il test lo dice.
+- `0015-stili-delle-tabelle`: una cartella riscritta perdeva gli stili di
+  tabella e di tabella pivot definiti nel file, con quello predefinito, e la
+  sua tavolozza (`<colors>`): i colori `indexed` rimasti nelle forme del file
+  prendevano quelli soliti, cioè altri. Una tabella senza stile usciva con
+  `TableStyleMedium2`. In `xlsx/src/styles.rs` stili e tavolozza sono fonti
+  del file come le altre forme di `0007`, e i formati che gli stili nominano
+  si rinumerano in coda agli altri `dxf`; in `xlsx/src/sheet_write.rs`
+  l'attributo `name` di `<tableStyleInfo>` manca quando lo stile manca. In
+  `xlsx/src/tests/source_forms.rs` i test lo dicono. Gli stili delle
+  sezioni (slicer), nell'`extLst` degli stili, restano fuori.
+- `0016-un-colore-di-altro-tipo`: «Formato celle» rifiutava tutto il comando
+  quando un colore scelto a mano prendeva il posto di uno del tema, o
+  viceversa: le due forme (`{"Theme": …}` e `{"Rgb": …}`) si univano in un
+  colore che non esiste. In `engine/src/cmd/format.rs` un valore così si
+  sostituisce, e il test lì accanto lo dice.
+- `0017-valori-che-il-motore-non-sa-calcolare`: un comando che ricalcola tutta
+  la cartella (una riga inserita, un ordinamento, un filtro) metteva `#NAME?` o
+  `#REF!` al posto del valore salvato di ogni formula con una funzione che il
+  motore non ha o con un riferimento a un'altra cartella, anche lontana dal
+  comando, e il salvataggio li scriveva nel file. In `calc/src/recalc.rs` il
+  ricalcolo di tutto tiene il valore che quelle formule hanno, e chi le legge
+  lo legge; quando cambia una cella che leggono danno l'errore come prima. In
+  `calc/src/tests.rs` il test lo dice.
+- `0018-formati-delle-tabelle`: una cartella riscritta perdeva i formati che
+  una tabella e le sue colonne tengono per intestazione, dati e totali
+  (`headerRowDxfId`, `dataDxfId`, `dataCellStyle`…), il commento, il testo
+  alternativo, e ciò che una riga dei totali nascosta conteneva. In
+  `model/src/features.rs` la tabella e la colonna portano i formati, che
+  così seguono la colonna quando si sposta: `sheet.moveColumns`
+  (`engine/src/cmd/sheet.rs`) porta con sé ciò che la tabella sa della
+  colonna, anche totali, formula e legame XML, che prima si perdevano.
+  `xlsx/src/sheet_read.rs` li legge (i bordi soltanto per la tabella: una
+  colonna non ne ha) e `xlsx/src/sheet_write.rs` li riscrive, rinumerati con gli altri
+  `dxf`. Una colonna inserita non ne ha. In `xlsx/src/tests/source_forms.rs`
+  i test lo dicono.
+- `0019-valori-che-restano-con-la-loro-formula`: i valori tenuti dalla `0017`
+  perdevano ciò che la formula versa nelle altre celle, e una riga inserita
+  sopra lasciava quei valori al posto di prima. Ora restano e si spostano con
+  la loro formula, anche per una matrice di una volta. Una formula si dice non
+  calcolabile anche attraverso i nomi definiti, e le variabili di `LET` e
+  `LAMBDA` contano solo dove valgono; un nome tolto o cambiato non lascia il
+  valore di prima.
+- `0020-formati-numerici-negli-stili-di-tabella`: gli stili di tabella tenuti
+  dalla `0015` perdevano il formato numerico (`numFmt`) dei loro `dxf`. Ora
+  `xlsx/src/styles.rs` lo tiene col suo codice e gli dà l'id della cartella
+  che scrive; uno di cui il file non dice il codice resta fuori.
+- `0021-calcolo-manuale-e-struttura`: col calcolo manuale una riga inserita,
+  un ordinamento o un foglio nuovo ricalcolavano comunque tutta la cartella.
+  Ora `calc/src/recalc.rs` (`structure_changed`) rifà il grafo e calcola
+  soltanto le formule che il comando scrive; `commit` in
+  `engine/src/cmd/mod.rs` la sceglie quando il calcolo è manuale.
+- `0022-piu-aree-di-stampa`: di un foglio con più aree di stampa si teneva
+  soltanto la prima, e riscrivere il file toglieva le altre. Ora
+  `model/src/features.rs` le tiene tutte (`more_print_areas`), i lettori e lo
+  scrittore di `xlsx` le portano, le righe e le colonne inserite o eliminate le
+  spostano, e ognuna si stampa da una pagina nuova; `printArea` di «Imposta
+  pagina» le prende separate da virgole. Una virgola nel nome del foglio non
+  divide più l'area.
+
+- `0023-riscritture-senza-perdite`: riscrivere il file perdeva cose comuni di
+  Excel che il modello non ha: i filtri per data e le frecce di filtro
+  nascoste, i collegamenti su più celle, gli attributi della protezione,
+  dell'ultimo ordinamento, dei nomi definiti e del calcolo, le interruzioni di
+  pagina automatiche, la tinta della linguetta, gli spazi delle intestazioni.
+  Ora il lettore li tiene e lo scrittore li rimette. I nomi, le aree e i titoli
+  di stampa restano nel testo del file finché non cambiano
+  (`xlsx/src/names.rs`). Il criterio di un filtro segue la sua colonna
+  (`engine/src/cmd/filter_columns.rs`), e i titoli di stampa seguono le righe e
+  le colonne inserite o eliminate.
+
+- `0024-viste-salvate`: le viste salvate di un foglio e della cartella
+  (`customSheetViews`, `customWorkbookViews`), in cui Fogli Google scrive le
+  viste filtro, si perdevano: ora restano come le ha scritte il file. Una vista
+  con interruzioni di pagina o con parti sconosciute non si tiene. Le loro zone
+  non seguono le righe inserite.
 
 ### Le patch per tipo
 
@@ -211,12 +292,23 @@ Ogni patch ha un tipo, che dice quando può uscire dalla pila:
 | `0010-modifica-di-note-e-commenti` | UPSTREAM-BUGFIX | `commands.rs`: `modificare_un_commento_tiene_le_risposte` | da proporre | quando «Modifica commento» tiene il thread |
 | `0011-cache-liberabili` | UPSTREAM-API | la pressione di memoria di Fub: `fub-format-xlsx/src/motore.rs` chiama `release_spelling_dictionary` e `clear_number_format_cache`, e `fub-format-xlsx/tests/motore.rs` lo prova; poi i test della patch in `spelling.rs` e `display.rs` | da proporre: il testo qui sotto | quando l'upstream ha un modo di liberare le due cache |
 | `0012-formule-come-testo` | UPSTREAM-BUGFIX | `commands.rs`: `negli_appunti_un_testo_che_sembra_una_formula_resta_testo` (`fub.copyHtml`); il salvataggio CSV non è servito da Fub | da proporre | quando l'upstream scrive come testo i campi che sembrano formule |
+| `0013-sostituire-una-sola-cella` | UPSTREAM-BUGFIX | `commands.rs`: `sostituire_una_volta_nella_cartella_tocca_solo_la_cella_attiva` | da proporre | quando `all: false` si ferma alla cella attiva |
+| `0015-stili-delle-tabelle` | UPSTREAM-BUGFIX | `corpus.rs`: `ogni_cartella_del_corpus_ha_la_sua_classe` (la cartella `stili-di-tabella-e-tavolozza`, che senza la patch diventa preservabile) | da proporre | quando lo scrittore tiene `<tableStyles>` e `<colors>` |
+| `0016-un-colore-di-altro-tipo` | UPSTREAM-BUGFIX | `formato_testo.rs`: `formato_celle_tiene_cio_che_non_cambia_e_sostituisce_i_colori` | da proporre | quando «Formato celle» accetta un colore a mano al posto di uno del tema |
+| `0017-valori-che-il-motore-non-sa-calcolare` | UPSTREAM-BUGFIX | `formula_provata.rs`: `una_riga_inserita_altrove_non_toglie_i_valori_che_il_motore_non_sa_calcolare` | da proporre | quando il ricalcolo di tutto tiene i valori che non sa calcolare |
+| `0018-formati-delle-tabelle` | UPSTREAM-BUGFIX | `corpus.rs`: `ogni_cartella_del_corpus_ha_la_sua_classe` (la cartella `tabella-con-formati`, che senza la patch diventa preservabile) | da proporre | quando lo scrittore tiene i formati delle tabelle |
+| `0019-valori-che-restano-con-la-loro-formula` | UPSTREAM-BUGFIX | `formula_provata.rs`: `una_matrice_che_il_motore_non_sa_calcolare_tiene_cio_che_versa` | da proporre | quando il ricalcolo di tutto tiene anche i valori versati |
+| `0020-formati-numerici-negli-stili-di-tabella` | UPSTREAM-BUGFIX | `inventory/tests.rs`: `uno_stile_di_tabella_tiene_i_suoi_formati_numerici` | da proporre | quando lo scrittore tiene i `numFmt` degli stili di tabella |
+| `0021-calcolo-manuale-e-struttura` | UPSTREAM-BUGFIX | `formula_provata.rs`: `col_calcolo_manuale_una_riga_inserita_tiene_i_valori` | da proporre | quando un comando di struttura non ricalcola col calcolo manuale |
+| `0022-piu-aree-di-stampa` | UPSTREAM-BUGFIX | `aree_di_stampa.rs`: `un_formato_non_toglie_la_seconda_area_di_stampa` | da proporre | quando il modello tiene tutte le aree di `_xlnm.Print_Area` |
+| `0023-riscritture-senza-perdite` | UPSTREAM-BUGFIX | `riscritture_ammesse.rs`: `i_nomi_e_il_calcolo_restano_come_li_ha_scritti_il_file` | da proporre | quando l'upstream riscrive queste parti senza perderle |
+| `0024-viste-salvate` | UPSTREAM-BUGFIX | `file_di_altri.rs`: `le_viste_filtro_di_fogli_google_restano` | da proporre | quando l'upstream tiene le viste salvate |
 
 Senza `0005` o `0009` `fub-format-xlsx` non compila, e senza `0008` o
 `0010` il test della tabella fallisce: lo si è provato togliendo ciascuna
 dalla pila. `0003`, `0004`, `0006` e `0007` non si tolgono da sole, perché
 le patch che le seguono ne hanno il contesto: `0006` chiede `0004` (soltanto
-nei test), `0007` chiede `0003` e `0006`, `0008` chiede `0007`. Le altre si
+nei test), `0007` chiede `0003` e `0006`, `0008` e `0015` chiedono `0007`, `0018` chiede `0015`, `0019` chiede `0017` e `0018`, `0020` chiede `0015` e `0018`, `0021` chiede `0019`, `0023` chiede `0022`, `0024` chiede `0023`. Le altre si
 applicano da sole su `v0.11.1`.
 
 Le patch da proporre non sono ancora issue né PR dell'upstream: aprirle è
@@ -297,7 +389,7 @@ aggiornamento va così:
    rifà a mano.
 3. `gate` esegue le prove di `tools/vendor-craft/motori.mjs` e le riassume:
    `check`, i test di GridCraft, quelli di `fub-format-xlsx` e di `fub-host`
-   (`xlsx_workbooks`), il confine del motore, gli invarianti di dipendenza e
+   (il modulo `xlsx_workbooks` di `tests/tutti.rs`), il confine del motore, gli invarianti di dipendenza e
    `cargo deny check`. Con `FUB_XLSX_CORPUS=<cartella>` i test di
    `fub-format-xlsx` classificano anche un corpus esterno.
 

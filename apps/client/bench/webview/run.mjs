@@ -39,7 +39,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { editDrawing, openSession, waitForDriver } from "./driver.mjs";
 import { BIG_SHEET, GESTURE_FOLDER, INK_BOARD, SWITCH_SHEET, INK_STROKES, SHEET_BOARD, SHEET_CARDS, noteMark, noteName, writeFixtures } from "./fixtures.mjs";
-import { GC_ENV, buildCollector, collect, cpuPercent, cpuTicks, descendants, pageCount, quiet, r1Rounds, roundValues, settled } from "./memory.mjs";
+import { GC_ENV, buildCollector, collect, cpuPercent, cpuTicks, descendants, pageCount, quiet, r1Rounds, roundValues, held, residueOver, settled } from "./memory.mjs";
 import { drag } from "./gesture.mjs";
 import { displayRate, engineCap, hasPeriodLimits, resolveLimit } from "./refresh.mjs";
 import { FINE_RECORDER_SCRIPT, IDLE_RAF_SCRIPT, blockedOf, blockedText, RAF_COUNTER_SCRIPT, RECORDER_SCRIPT, RENDERER_SCRIPT, SWITCH_SCRIPT, TIMER_GAP_MS, blockedPerRepetition, medianMs, switchBlocked, frameStats, glLibraries, renderPath, webkitGpu } from "./frames.mjs";
@@ -140,7 +140,7 @@ const R1_LATE_MS = 60_000;
 /// raccolta forzata prima di ogni lettura (#284) la pendenza di quindici giri
 /// sul runner è andata da 3,8 a 9,5 MiB per giro in dieci corse di `main`
 /// (dal 18 al 20 novembre 2026), quella di trenta da 3,4 a 11,0: quindici
-/// giri lasciano alla soglia di 20 lo stesso margine, in metà tempo.
+/// giri danno la stessa forbice in metà tempo.
 /// `--rounds=N` ne chiede altri (`r1Rounds` in `memory.mjs`).
 const R1_ROUNDS = r1Rounds(args.rounds);
 /// La quiete di un giro dopo la chiusura (`quiet` in `memory.mjs`): la prima
@@ -1494,7 +1494,7 @@ const SCENARIOS = {
   /// l'attesa lunga, meno «vuota», per processo e in tutto.
   /// La **pendenza** dei giri è la mediana delle pendenze fra ogni coppia di
   /// giri (`pendenza` in `memory.mjs`), in MiB per giro: vicina a zero se la
-  /// memoria torna, positiva se ogni giro ne lascia un po'.
+  /// memoria torna, positiva se ogni giro ne lascia un po'; `pendenzaSenzaGradini` senza i salti.
   ///
   /// Prima di ogni lettura a schede chiuse (vuota, chiuse, giri, tardi) il
   /// banco chiede alla WebView una raccolta forzata e aspetta che finisca
@@ -1602,15 +1602,14 @@ const SCENARIOS = {
     // partenza divisa per processo quanto il residuo.
     const groups = [...new Set([empty, opened, closed, late, ...rounds.map((r) => r.closed)].flatMap((mem) => Object.keys(mem?.groups ?? {})))].sort();
     const put = (key, mem) => {
-      values[`R1.${key}.MiB`] = mem?.pss ?? null;
-      for (const group of groups) values[`R1.${key}.${group}.MiB`] = mem?.groups[group]?.pss ?? null;
+      values[`R1.${key}.MiB`] = held(mem);
+      for (const group of groups) values[`R1.${key}.${group}.MiB`] = held(mem?.groups[group]);
     };
     put("vuota", empty);
     put("aperte", opened);
     put("chiuse", closed);
     put("chiuse.tardi", late);
-    const minus = (a, b) => (a === null || b === null ? null : Math.round((a - b) * 10) / 10);
-    const residue = (mem, group, field = "pss") => minus(group ? mem?.groups[group]?.[field] ?? null : mem?.[field] ?? null, group ? empty?.groups[group]?.[field] ?? null : empty?.[field] ?? null);
+    const residue = residueOver(empty);
     values["R1.residuo.MiB"] = residue(late);
     for (const group of groups) values[`R1.residuo.${group}.MiB`] = residue(late, group);
     // I residui dei giri e gli elementi della pagina, con le loro pendenze.
@@ -1806,8 +1805,8 @@ const SCENARIOS = {
     // di release ha dentro.
     const { url } = builtModule(args.dist ? resolve(args.dist) : undefined);
     // `L1_ROUNDS` giri nella stessa pagina, ognuno col modulo compilato da
-    // capo: l'istanza e i p95 sono la mediana dei giri (`l1Values`, #388,
-    // #434).
+    // capo: l'istanza è il più veloce, i p95 la mediana dei giri
+    // (`l1Values`, #388, #864).
     const rounds = [];
     for (let round = 0; round < L1_ROUNDS; round++) {
       const report = await session.executeAsync(CANVAS_SCRIPT, [url, SIZES, OPENS, COMMITS]);

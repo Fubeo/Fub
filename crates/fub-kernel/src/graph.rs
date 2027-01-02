@@ -138,6 +138,7 @@ impl GraphSource for DocumentModel {
 /// metadati correnti invece di coprire la scrittura con una fotografia vecchia.
 pub struct GraphSources {
     docs: Vec<GraphDoc>,
+    files: Vec<DocId>,
     epoch: u64,
     prose: ProseFormats,
 }
@@ -178,6 +179,7 @@ pub struct BuiltGraph {
 impl GraphSources {
     pub(crate) fn from_docs<'a, S: GraphSource + 'a>(
         docs: impl IntoIterator<Item = &'a S>,
+        files: impl IntoIterator<Item = &'a DocId>,
         epoch: u64,
         prose: ProseFormats,
     ) -> Self {
@@ -191,6 +193,7 @@ impl GraphSources {
                     property_links: d.graph_property_links(),
                 })
                 .collect(),
+            files: files.into_iter().cloned().collect(),
             epoch,
             prose,
         }
@@ -201,7 +204,7 @@ impl GraphSources {
     pub fn build(self) -> BuiltGraph {
         let _phase = tracing::info_span!(target: "fub.apertura", "rebuild_graph").entered();
         BuiltGraph {
-            graph: LinkGraph::build_with(self.docs.iter(), self.prose),
+            graph: LinkGraph::build_with_files(self.docs.iter(), &self.files, self.prose),
             epoch: self.epoch,
         }
     }
@@ -316,6 +319,10 @@ pub struct LinkGraph {
     watchers: HashMap<String, HashSet<String>>,
     /// chiave di link → documenti che la usano.
     refs_by_key: HashMap<String, BTreeSet<DocId>>,
+    /// nome con l'estensione (minuscolo) → file che non sono documenti. Il
+    /// grafo non li risolve: gli basta sapere che ci sono, per non dare a una
+    /// nota il link che nomina il file accanto ([`LinkGraph::set_file`]).
+    files: HashMap<String, BTreeSet<DocId>>,
 }
 
 /// Le chiavi il cui indice cambia passando da `before` ad `after`, per ruolo:
@@ -346,8 +353,10 @@ fn changed_keys(before: &DocKeys, after: &DocKeys) -> HashSet<String> {
 /// (intero e senza estensione): è la voce di `name_index` da cui
 /// `resolve_path_suffix` prende i candidati del percorso parziale, e un
 /// documento che arriva o se ne va in una cartella qualunque tocca proprio
-/// quel nome. Per un link markdown è una dipendenza in più che non cambia la
-/// risposta: costa una rilettura, non un errore.
+/// quel nome. Un file che non è un documento tocca solo il suo nome con
+/// l'estensione, che è fra queste voci per ogni percorso che può nominarlo. Per
+/// un link markdown è una dipendenza in più che non cambia la risposta: costa
+/// una rilettura, non un errore.
 fn dep_keys(key: &str) -> Vec<String> {
     let stripped = strip_ext(key);
     let mut deps = vec![key.to_string()];
@@ -439,6 +448,11 @@ fn stem_of(path: &str) -> &str {
 /// intero (`[[acqua.svg]]` con `acqua.svg`) si raggiunge come prima, dal suo
 /// nome di file. La risoluzione di una chiave guarda al più le voci di prima,
 /// quindi i `watchers` restano giusti.
+///
+/// La tabella non conosce tutte le estensioni, e non serve allargarla: di un
+/// percorso il grafo sa se quel file c'è davvero ([`LinkGraph::set_file`]), e
+/// allora l'estensione, qualunque sia, nomina lui. La tabella resta per i nomi
+/// nudi e per l'allegato che manca, che non diventa la nota accanto.
 fn names_an_attachment(key: &str) -> bool {
     mime_of(&DocId::new(key)).is_some()
 }

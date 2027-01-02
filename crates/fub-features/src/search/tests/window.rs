@@ -112,6 +112,33 @@ fn moving_a_notes_reindexes_it_even_with_the_same_content() {
     assert_ne!(fingerprint(&a), fingerprint(&b));
 }
 
+/// Due note diverse non danno la stessa impronta, o la seconda resta
+/// indicizzata com'era la prima.
+#[test]
+fn a_value_that_changes_place_changes_the_fingerprint() {
+    let with = |tags: serde_json::Value, aliases: serde_json::Value| {
+        let mut m = doc("n.md", "corpo");
+        m.frontmatter.0.insert("tags".into(), tags);
+        m.frontmatter.0.insert("aliases".into(), aliases);
+        m
+    };
+    let tag = with(serde_json::json!(["uno", "due"]), serde_json::json!([]));
+    let alias = with(serde_json::json!(["uno"]), serde_json::json!(["due"]));
+    assert_ne!(fingerprint(&tag), fingerprint(&alias));
+
+    // `Spesa` → `# Spesa`: stesso testo piatto, ma adesso è un titolo.
+    let line = doc("n.md", "Spesa");
+    let mut heading = line.clone();
+    heading.outline = vec![fub_abi::model::Heading {
+        level: 1,
+        text: "Spesa".into(),
+        slug: "spesa".into(),
+        span: Span::EMPTY,
+        explicit_anchor: None,
+    }];
+    assert_ne!(fingerprint(&line), fingerprint(&heading));
+}
+
 /// Ciò che ha già una fonte di verità nel kernel non si duplica qui. Prima
 /// questo indice doveva **dirlo** con un `BadArgs` per ogni famiglia,
 /// perché era così che il dispatch scopriva chi servisse cosa; adesso le

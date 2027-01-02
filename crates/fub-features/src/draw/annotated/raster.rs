@@ -12,21 +12,25 @@
 //! vista di pdf.js come `MediaBox`, la rotazione già ridotta, niente
 //! `UserUnit` (la scala la mette chi disegna), le annotazioni del PDF già nel
 //! contenuto come le mostra l'editor ([`super::redact::body`]) e i livelli
-//! già decisi ([`Layers`]): un livello spento entra nell'elenco `/OFF`, che
-//! `hayro` rispetta, e uno XObject con un `/OC` spento, che `hayro` non
+//! già decisi ([`Layers`]): al posto di ogni livello e di ogni regola su più
+//! livelli che un contenuto nomina c'è uno di due livelli semplici, uno
+//! acceso e uno spento, e uno XObject con un `/OC` spento, che `hayro` non
 //! guarda, diventa un disegno vuoto.
+//!
+//! La copia porta la pagina con tutto ciò che raggiunge, e serve solo a
+//! disegnarla: non esce mai da qui.
 
-use std::collections::BTreeMap;
-use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 
 use flate2::write::ZlibEncoder;
 use flate2::Compression;
-use lopdf::{dictionary, Document, Object, ObjectId, Stream};
+use lopdf::{dictionary, Dictionary, Document, Object, ObjectId, Stream};
 use resvg::tiny_skia::{IntSize, Pixmap, Transform};
 use resvg::usvg::Tree;
 
 use super::copy::{Copier, DOCUMENT};
+use super::drawable::{self, Budget, Parts, Prepared};
 use super::geometry::Geometry;
 use super::layers::Layers;
 use super::page::real;
@@ -80,6 +84,19 @@ pub(super) struct Rendered {
     pub(super) unshown: usize,
 }
 
+/// Perché una pagina non è diventata un'immagine.
+pub(super) enum Unrendered {
+    /// Disegnarla non finirebbe, o fermerebbe Fub: [`drawable`].
+    Unsafe(String),
+    Failed(String),
+}
+
+impl From<String> for Unrendered {
+    fn from(reason: String) -> Self {
+        Self::Failed(reason)
+    }
+}
+
 /// Disegna la pagina `page` di `doc` a `dpi` punti per pollice, con i livelli
 /// `layers` e le annotazioni di `overlay` sopra.
 pub(super) fn render(
@@ -89,7 +106,8 @@ pub(super) fn render(
     layers: &Layers,
     overlay: Option<&Tree>,
     dpi: f64,
-) -> Result<Rendered, String> {
+    budget: &mut Budget,
+) -> Result<Rendered, Unrendered> {
     let (width, height) = geometry.size();
     let scale = fitting(width, height, dpi / 72.0);
     let (pixels_w, pixels_h) = (
@@ -97,14 +115,16 @@ pub(super) fn render(
         (height * scale).round().max(1.0) as u32,
     );
 
-    let (single, flattened, unshown) = single_page(doc, page, geometry, layers)?;
+    let (single, prepared, flattened, unshown) = single_page(doc, page, geometry, layers, budget)?;
     let incomplete = Arc::new(Mutex::new(false));
     let drawn = {
         let incomplete = Arc::clone(&incomplete);
-        catch_unwind(AssertUnwindSafe(move || {
-            draw_page(single, pixels_w, pixels_h, incomplete)
-        }))
-        .map_err(|_| "the page could not be rendered".to_string())??
+        std::thread::Builder::new()
+            .stack_size(prepared.stack)
+            .spawn(move || draw_page(single, pixels_w, pixels_h, &prepared.parts, incomplete))
+            .map_err(|error| format!("the page could not be rendered: {error}"))?
+            .join()
+            .map_err(|_| "the page could not be rendered".to_string())??
     };
     let mut pixmap = Pixmap::from_vec(
         drawn,
@@ -152,13 +172,15 @@ fn fitting(width: f64, height: f64, asked: f64) -> f64 {
 }
 
 /// Il PDF di una pagina sola che `hayro` disegna come pdf.js la mostra, con
-/// quante annotazioni del PDF ha dentro e quante mancano.
+/// ciò che serve per disegnarlo, quante annotazioni del PDF ha dentro e
+/// quante mancano.
 fn single_page(
     doc: &Document,
     page: ObjectId,
     geometry: &Geometry,
     layers: &Layers,
-) -> Result<(Vec<u8>, usize, usize), String> {
+    budget: &mut Budget,
+) -> Result<(Vec<u8>, Prepared, usize, usize), Unrendered> {
     let mut single = Document::with_version("1.7");
     let pages = single.new_object_id();
     let new_page = single.new_object_id();
@@ -182,10 +204,6 @@ fn single_page(
     copier.finish(&mut single);
 
     let copied: BTreeMap<ObjectId, ObjectId> = copier.copied().collect();
-    let hidden: Vec<Object> = layers
-        .hidden(doc, copied.keys().copied())
-        .map(|old| Object::Reference(copied[&old]))
-        .collect();
     for (old, new) in &copied {
         let Ok(Object::Stream(stream)) = doc.get_object(*old) else {
             continue;
@@ -220,20 +238,109 @@ fn single_page(
             dictionary! { "Type" => "Pages", "Kids" => vec![new_page.into()], "Count" => 1 },
         ),
     );
+    let states = settle_layers(&mut single, &layers.translated(&copied));
     let mut catalog = dictionary! { "Type" => "Catalog", "Pages" => pages };
-    if !hidden.is_empty() {
+    if let Some([shown, hidden]) = states {
         catalog.set(
             "OCProperties",
-            dictionary! { "OCGs" => hidden.clone(), "D" => dictionary! { "OFF" => hidden } },
+            dictionary! {
+                "OCGs" => vec![shown.into(), hidden.into()],
+                "D" => dictionary! { "OFF" => vec![Object::Reference(hidden)] },
+            },
         );
     }
     let catalog = single.add_object(catalog);
     single.trailer.set("Root", catalog);
+    let parts = drawable::prepare(&mut single, new_page, budget).map_err(Unrendered::Unsafe)?;
     let mut out = Vec::new();
     single
         .save_to(&mut out)
         .map_err(|error| format!("the page could not be prepared for rendering: {error}"))?;
-    Ok((out, flattened, unshown))
+    Ok((out, parts, flattened, unshown))
+}
+
+/// Mette al posto di ogni livello e di ogni regola su più livelli, fra le
+/// `/Properties` di ogni contenuto di `doc`, il livello acceso o quello
+/// spento, secondo `layers`: chi disegna non ha più regole da sapere. I due
+/// livelli, se ce n'è bisogno.
+fn settle_layers(doc: &mut Document, layers: &Layers) -> Option<[ObjectId; 2]> {
+    // Ogni dizionario `/Properties` è di un altro oggetto, scritto sul posto,
+    // o un oggetto a sé.
+    fn find(object: &Object, apart: &mut BTreeSet<ObjectId>, any: &mut bool) {
+        let dict = match object {
+            Object::Array(items) => return items.iter().for_each(|item| find(item, apart, any)),
+            Object::Dictionary(dict) => dict,
+            Object::Stream(stream) => &stream.dict,
+            _ => return,
+        };
+        for (key, value) in dict.iter() {
+            if key == b"Properties" {
+                *any = true;
+                if let Object::Reference(id) = value {
+                    apart.insert(*id);
+                }
+            }
+            find(value, apart, any);
+        }
+    }
+    fn replace(object: &mut Object, settle: &dyn Fn(&mut Dictionary)) {
+        let dict = match object {
+            Object::Array(items) => {
+                return items.iter_mut().for_each(|item| replace(item, settle));
+            }
+            Object::Dictionary(dict) => dict,
+            Object::Stream(stream) => &mut stream.dict,
+            _ => return,
+        };
+        for (key, value) in dict.iter_mut() {
+            match value {
+                Object::Dictionary(properties) if key == b"Properties" => settle(properties),
+                _ => replace(value, settle),
+            }
+        }
+    }
+    let mut apart = BTreeSet::new();
+    let mut any = false;
+    for object in doc.objects.values() {
+        find(object, &mut apart, &mut any);
+    }
+    if !any {
+        return None;
+    }
+    let group =
+        |name: &str| dictionary! { "Type" => "OCG", "Name" => Object::string_literal(name) };
+    let states = [
+        doc.add_object(group("shown")),
+        doc.add_object(group("hidden")),
+    ];
+    let ids: Vec<ObjectId> = doc.objects.keys().copied().collect();
+    for id in ids {
+        let Some(object) = doc.objects.get_mut(&id) else {
+            continue;
+        };
+        // L'oggetto esce dal documento mentre cambia, perché per decidere si
+        // leggono gli altri.
+        let mut object = std::mem::replace(object, Object::Null);
+        let settle = |properties: &mut Dictionary| {
+            for (_, value) in properties.iter_mut() {
+                let kind = doc
+                    .dereference(value)
+                    .ok()
+                    .and_then(|(_, value)| value.as_dict().ok())
+                    .and_then(|dict| dict.get(b"Type").and_then(Object::as_name).ok());
+                if matches!(kind, Some(b"OCG" | b"OCMD")) {
+                    let state = states[usize::from(!layers.visible(doc, value))];
+                    *value = Object::Reference(state);
+                }
+            }
+        };
+        match &mut object {
+            Object::Dictionary(properties) if apart.contains(&id) => settle(properties),
+            object => replace(object, &settle),
+        }
+        doc.objects.insert(id, object);
+    }
+    Some(states)
 }
 
 /// Disegna la prima pagina di `pdf` in una pixmap premoltiplicata di
@@ -242,8 +349,9 @@ fn draw_page(
     pdf: Vec<u8>,
     width: u32,
     height: u32,
+    parts: &Parts,
     incomplete: Arc<Mutex<bool>>,
-) -> Result<Vec<u8>, String> {
+) -> Result<Vec<u8>, Unrendered> {
     use hayro::hayro_interpret::InterpreterSettings;
     use hayro::hayro_syntax::Pdf;
 
@@ -253,6 +361,10 @@ fn draw_page(
     let page = pages
         .first()
         .ok_or_else(|| "the page could not be read for rendering".to_string())?;
+    let checked = drawable::check(page, width, height, parts).map_err(Unrendered::Unsafe)?;
+    *incomplete
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner()) |= checked.missing;
     let (rendered_w, rendered_h) = page.render_dimensions();
     let settings = InterpreterSettings {
         warning_sink: Arc::new(move |_| {

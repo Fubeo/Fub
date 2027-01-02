@@ -103,7 +103,7 @@ export const TESTI: Readonly<Record<string, { readonly it: string; readonly en: 
   "campo:rows": { it: "Righe", en: "Rows" },
   "campo:columns": { it: "Colonne", en: "Columns" },
   "campo:gutter": { it: "Spaziatura", en: "Gutter" },
-  "unita:gutter": { it: "pt", en: "pt" },
+  "unita:gutter": { it: "px", en: "px" },
 
   // Media e Media e unisci (giro 6): l'asse e il punto che l'unione lascia.
   "descrizione:path.average": {

@@ -6,8 +6,8 @@
 
 ## Importare note
 
-«Importa note…» sta nel menu File, nel menu di una cartella dell'explorer
-(«Importa note qui…») e nella palette, dove il comando `import.prepare` apre la
+«Importa note…» sta nel menu del vault, nel menu di una cartella
+dell'explorer (**Importa ▸ Note da un'altra app…**) e nella palette, dove il comando `import.prepare` apre la
 stessa finestra. L'import ha tre tappe, e solo la seconda scrive nel vault.
 
 1. **Anteprima.** Si sceglie un file, la cartella del vault dove atterra e che
@@ -19,7 +19,11 @@ stessa finestra. L'import ha tre tappe, e solo la seconda scrive nel vault.
    niente.
 2. **Import.** «Importa N note» esegue il piano. Prima di scrivere il comando
    ricontrolla che la sorgente depositata sia quella dell'anteprima e che i file
-   di destinazione non siano cambiati intanto.
+   di destinazione non siano cambiati intanto. Se la scrittura si ferma a metà
+   (il disco pieno, una nota apparsa col nome del piano), l'import torna
+   indietro da solo e toglie anche una nota entrata con un nome che il piano
+   non aveva; una nota che qualcuno ha creato dopo l'anteprima non si
+   sostituisce mai.
 3. **Annullamento.** Dopo l'import la finestra offre «Annulla l'import», che
    rimette i file come erano. Se un file importato è stato modificato dopo, il
    rollback non lo tocca e lo dice.
@@ -43,13 +47,13 @@ titolo, descrizione e campi nella lingua dell'interfaccia (catalogo
 `crates/fub-importers/src/command_strings.rs`). L'importazione su cui agire si
 **sceglie da un elenco**, non si scrive l'id: l'host riempie il campo `job` con
 le importazioni che quel comando accetta, ognuna col nome della sorgente, lo
-stato e la data («Diario.enex — in anteprima, 2026-11-29 10:14»). Completare o
-scartare offre solo quelle in anteprima, annullare solo quelle importate o
+stato e la data («Diario.enex — in anteprima, 2026-11-29 10:14»). Completare
+offre solo quelle in anteprima, scartare anche quelle che non ci sono arrivate, annullare solo quelle importate o
 interrotte. Il valore resta l'id del job; una shell che non conosce la scelta da
 elenco mostra il campo di testo di prima.
 
 Anche risposte ed errori dei comandi sono frasi del catalogo, mai JSON:
-`import.status` riporta sorgente, stato, note e problemi (perdite più avvisi);
+`import.status` riporta sorgente, stato, note e problemi (ogni avviso una volta);
 `import.sample` indica conteggio e prime note. I dati interi viaggiano negli
 effetti `custom` (`fub.import.status` e `fub.import.sample`). I comandi che
 scrivono o scartano mostrano prima un **piano** e partono con «Applica», con
@@ -59,13 +63,45 @@ compreso il blocco del rollback automatico su una nota modificata; restano
 tecnici solo i guasti d'integrità (registro illeggibile o tetto superato). Il
 banco usa le stesse frasi (`?importazioni=1`, `apps/client/src/host/fake-import.ts`
 con `import-commands.generated.json`); lo stesso vale per `import.normalize`,
-`import.convert_legacy` e `import.dedupe` (piano, esito, falliti e «Annulla»).
+`import.convert_legacy` e `import.dedupe` (piano, esito e falliti; le prime due
+anche «Annulla», mentre `import.dedupe` elenca le ripetizioni e non cambia niente).
 
-Ogni tappa è un lavoro del centro attività col nome della sorgente; gli errori
+`import.normalize` toglie gli spazi in coda e uniforma la fine delle righe
+dove il parser del formato legge testo: ciò che la nota dice resta uguale.
+Restano byte per byte gli a capo voluti (due o più spazi in fondo alla riga),
+codice, HTML, formule, commenti e definizioni di riferimento, il testo del
+frontmatter (tranne la fine delle righe) e un paragrafo in cui un codice o un
+tag va a capo. Nel dubbio si lascia tutto com'è: le righe vuote dentro elenchi e
+citazioni tengono i loro spazi, le righe subito dopo un blocco di codice la loro
+fine, e non si toccano le note con dei ritorni a capo `\r` da soli o con un
+paragrafo rientrato sotto una nota a piè di pagina.
+
+`import.convert_legacy` mette un segno (`[bear-link]`, `[craft-link]`) accanto ai
+link `bear://` e `craftdocs://`, che nel vault non portano a niente: l'indirizzo
+resta nel link, il link resta valido, e un secondo giro non aggiunge un altro
+segno. Non tocca codice, blocchi e commenti HTML (un link `<a href>` nel testo sì), frontmatter e definizioni di riferimento, e
+nemmeno i titoli, perché altre note li citano col loro testo. Dove il link non si
+riconosce per intero, per esempio dopo una tabulazione in una cella di tabella, o
+dove una quadra è rimasta aperta, il segno manca e la nota resta com'è.
+
+I due comandi chiedono al parser che cosa c'è nella nota: se la nota non si può
+leggere, o cambia nel frattempo, resta com'era e compare fra i falliti.
+
+Ogni tappa della finestra è un lavoro del centro attività col nome della
+sorgente; dalla palette il lavoro si chiama «Importazione o esportazione». Gli errori
 degli importer e gli avvisi del rapporto arrivano nella lingua dell'interfaccia
 come chiavi con argomenti e ripiego inglese (`TransferNote::text` e `message`).
-Le frasi stanno in `crates/fub-importers/src/notes.rs`, nei singoli importer e
-in `crates/fub-format-markdown`, e la finestra le compone con
+Lo stesso vale per gli avvisi degli export di note, fogli, disegni e annotazioni
+dei PDF, che si leggono nel centro attività; quelli dei documenti Word e ODT
+restano in inglese. Un file che non si importa dice il suo nome, il motivo e che
+cosa fare, con la stessa frase nell'errore del lavoro, nel rapporto e accanto
+alla voce rimasta fuori; ogni voce rimasta fuori da un archivio ha il suo avviso.
+Restano com'erano i dettagli che vengono da fuori (un guasto del disco, la
+risposta di un servizio) e gli errori di chi chiama i comandi con una richiesta
+scritta male. Le frasi stanno accanto a chi le dice
+(`crates/fub-importers/src/notes.rs`, `source_errors.rs` e i singoli importer,
+`crates/fub-format-markdown`, `crates/fub-format-xlsx/src/export/phrases.rs`,
+`crates/fub-features/src/draw/phrases.rs`), e il client le compone con
 `apps/client/src/ui/transfer-notes.generated.json` (ripiego inglese se una
 chiave manca).
 
@@ -85,75 +121,102 @@ sono. Ogni parte è un import con la sua anteprima e la sua ricevuta:
 
 L'importer degli archivi tratta ogni voce da sola, e il nome nel vault viene
 dal suo path: dividere non cambia ciò che entra. L'eccezione è l'export di
-Notion, che si legge per intero (vedi sotto). Due voci che diventano lo
+[Notion](notion-import.md), che si legge per intero. Due voci che diventano lo
 stesso nome in parti diverse seguono la scelta sui conflitti, come una nota
 che c'è già. Una voce più grande di una parte (oltre 32 MiB decompressa) non
 entra e compare fra le perdite del piano. Un file che non è uno ZIP oltre i
 64 MiB non parte.
 
-### Un export di Notion
+Una voce rovinata di un archivio compare fra le perdite e le altre entrano. Il
+limite dei byte decompressi di un archivio (256 MiB) conta tutto ciò che si è
+decompresso, voci rovinate comprese.
 
-Lo ZIP che Notion scrive con «Export → Markdown & CSV» si importa come ogni
-archivio, e l'importer lo riconosce dai nomi: pagine e database con l'id di
-Notion (32 cifre esadecimali) in fondo. Diventa un vault ordinato, in
-Markdown nativo:
+Un XML generico diventa una nota con una riga per testo, preceduta dal suo
+percorso. L'elenco arriva a 32 MiB, contati sulle righe intere; oltre, il resto
+non entra e il rapporto lo dice.
 
-- l'id si toglie dai nomi di file e cartelle, e la cartella `Export-…` che
-  Notion mette sopra a tutto sparisce. Sparisce anche una cartella con un
-  altro nome che contiene tutto, come quella che nasce quando l'export si
-  estrae e si ricomprime; la cartella di una pagina, col suo id, resta col
-  titolo della pagina. Due pagine nella stessa cartella con lo
-  stesso titolo diventano `Titolo` e `Titolo 2`. I link fra le pagine, alle
-  immagini e al database seguono il nome nuovo;
-- un database arriva da Notion due volte, il `.csv` e la cartella con una
-  pagina per riga. Il `.csv` entra così com'è, col nome pulito, e si apre
-  come foglio dal link che lo chiama. Ogni riga diventa **una** nota nella
-  cartella del database: la pagina della riga, col suo testo, e le colonne
-  del CSV come proprietà. Le righe `Chiave: valore` che la pagina ripeteva
-  lasciano il corpo; una riga che dice altro resta. Una riga senza pagina
-  diventa una nota con le sole proprietà e il titolo nell'H1;
-- una colonna in cui ogni valore è un numero diventa numeri; una di soli
-  `Yes` e `No` diventa vero o falso; una in cui ogni valore è una data come
-  la scrive Notion diventa date ISO, che la Base, il calendario e la linea
-  del tempo leggono:
+Ciò che segue vale anche per un file dentro un archivio.
 
-  | Notion scrive | Diventa |
-  |---|---|
-  | `October 2, 2026` | `2026-10-02` |
-  | `October 2, 2026 3:30 PM` | `2026-10-02T15:30` |
-  | `October 2, 2026 3:30 PM (GMT+2)` | `2026-10-02T15:30+02:00` |
-  | `October 2, 2026 → October 5, 2026` | `2026-10-02` e, nella proprietà `«colonna» fine`, `2026-10-05` |
-  | `October 2, 2026 3:30 PM → 5:00 PM` | `2026-10-02T15:30` e `2026-10-02T17:00` |
+Un OPML (un `.opml`, o un `.xml` che comincia con `<opml>`) diventa una nota
+con un titolo per voce. Sotto il titolo stanno la nota della voce (`_note`) e
+gli altri suoi dati, uno per riga; un indirizzo diventa il collegamento del
+titolo. Il titolo e le date dell'intestazione vanno nelle proprietà, e il
+rapporto nomina i dati dell'intestazione che restano fuori.
 
-  L'ora resta quella scritta e il fuso, se Notion lo scrive come `GMT±ore`,
-  diventa l'offset: nessun fuso si inventa. Un fuso col nome (`CET`) non ha
-  un offset certo, e il valore non si legge. Un intervallo dà due proprietà
-  perché la linea del tempo legge l'inizio e la fine da due proprietà; se il
-  CSV ha già una colonna `«colonna» fine`, la fine prende `«colonna» fine 2`.
-  Si leggono solo le forme della tabella, coi mesi in inglese come li
-  scrive l'export; una data in un'altra lingua o in un formato con le barre
-  (`10/02/2026`, che può voler dire due giorni diversi) resta testo. Il
-  testo di una pagina («14 novembre 2026» scritto a mano) non è una
-  proprietà e resta com'è.
+Una nota di Tomboy tiene gli elenchi dentro gli elenchi, i collegamenti al web
+e la data dell'ultima modifica. Un segno scritto a mano nel testo (`*`, `[x]`,
+`# `) resta un segno e non diventa formato. Il testo a larghezza fissa diventa
+codice, in un blocco quando prende più righe. La prima riga che ripete il titolo
+non si riscrive: il titolo sta nelle proprietà e nel nome del file, anche quando
+ha una barra (`Uno/Due` diventa `Uno-Due`, e i collegamenti lo trovano). Gli stili
+che il Markdown non ha, come la grandezza del testo, restano testo e il rapporto
+li nomina.
 
-  Basta un valore che non si legge e la colonna resta testo, intera: nessun
-  valore cambia di nascosto. Se la colonna aveva date di Notion, il rapporto
-  lo avvisa col conto e col primo valore che non si legge. La prima colonna
-  è il titolo, che sta nel nome del file e nell'H1;
-- un callout (`<aside>`) diventa il richiamo `> [!note]`, con l'icona in
-  testa al testo.
+Da un file `.enex` di Evernote ogni nota tiene date, autore, indirizzo della
+pagina ed etichette. Un allegato sta dove il testo lo mostra: un'immagine si
+vede, un altro file è un link col suo nome; in fondo alla nota resta solo quello
+che il testo non cita. Le attività diventano caselle, con la scadenza, al posto
+del loro gruppo; i blocchi di codice restano codice. Un testo cifrato entra
+cifrato, e il rapporto lo dice.
 
-Il rapporto dice quanti nomi hanno perso l'id, quante righe di ogni database
-si sono unite a una pagina e quante vengono dal solo CSV, e quali colonne
-sono diventate numeri, date o vero/falso, e dove va la fine degli intervalli. Un CSV che non si legge resta un
-file, e il rapporto dice perché le sue righe non sono diventate note. Se un
-database supera il tetto di 10 000 note di un import, il CSV entra lo stesso
-intero e l'avviso dice quante righe restano solo nel CSV.
+Da Google Keep conviene importare lo zip intero di Google Takeout: le immagini
+entrano nella nota che le ha. Ogni nota vi sta due volte, in JSON e in HTML, e
+Fub ne fa una sola dal JSON, con date, etichette, elenchi e link; l'indice
+dell'archivio resta fuori. Il testo di
+Keep non ha formato, quindi i suoi segni restano segni. Una nota senza titolo
+prende il nome dalle sue prime parole, o dal giorno in cui è nata.
 
-Un archivio diviso in parti si importa una parte alla volta: un database il
-cui `.csv` e le cui pagine cadono in parti diverse non si unisce, e i link a
-un file di un'altra parte perdono l'id con la stessa regola, senza sapere se
-il nome ha preso un numero.
+Da un JSON di Roam o di Logseq ogni pagina è una nota, coi blocchi come elenco:
+un blocco di più righe resta una voce sola e il codice resta codice. Un
+riferimento a un blocco dello stesso file diventa un link a quel blocco con le
+sue prime parole; gli altri restano come sono scritti, e il rapporto lo dice.
+Compiti, scadenze e ricorrenze diventano quelli di Fub; un compito annullato di
+Logseq resta barrato. Una funzione senza equivalente, come una ricerca, resta
+scritta come codice. Se un titolo ha segni che il nome di un file o un link non
+può avere, la nota ha un alias che la fa trovare. Il JSON di Logseq non contiene
+gli allegati: la cartella `assets` va copiata accanto alle note.
+
+Le etichette di Evernote, Keep, Bear e Tomboy diventano tag. Un tag non ha
+spazi: «Lista spesa» diventa `Lista-spesa`, e il rapporto lo dice.
+
+In un TextBundle un allegato che prende un nome nuovo, perché il suo c'è già nel
+vault, porta con sé i collegamenti della nota, anche scritti con gli spazi
+codificati o con un titolo.
+
+La copia di sicurezza di Bear (`.bear2bk`, o il suo ZIP) dà una nota per nota,
+col nome che ha in Bear, le date e i segni «in evidenza», «archiviata» e
+«cestinata» nelle proprietà. I suoi allegati vanno in `assets/<nota>/`. Il
+sottolineato, i tag con gli spazi, la larghezza delle immagini e i collegamenti ad
+altre note, anche a un capitolo, diventano quelli di Fub; un collegamento a una
+nota che non è nel file apre ancora Bear, e il rapporto lo dice. Lo stesso vale
+per un TextBundle o un TextPack con più note. Un allegato che non può entrare è
+nominato nel rapporto e la nota entra lo stesso.
+
+I nomi delle voci di uno ZIP si leggono dal campo Unicode della voce, quando c'è
+ed è di quel nome; altrimenti come UTF-8 e, se non lo sono, con la pagina codici
+850 di Windows, così «Attività» resta «Attività».
+
+Il testo di un file (note, CSV, HTML, XML, JSON) si legge come UTF-8; se non lo
+è, con la codifica che il file dichiara (il segno iniziale di UTF-16, il
+`charset` di una pagina, l'intestazione XML). Se non ne dichiara nessuna, come il
+«CSV» semplice di Excel, si legge come Windows-1252, e l'anteprima avvisa di
+controllare gli accenti. Un file che non è testo si rifiuta.
+
+Una pagina web salvata diventa una nota; il titolo della sua linguetta
+(`<title>`) è la proprietà `title`, non una riga di testo.
+
+### Da Notion e da Airtable
+
+Lo ZIP dell'export di Notion si riconosce da solo e diventa un vault ordinato;
+Notion e Airtable si leggono anche dal loro collegamento, con un token. Che cosa
+diventano pagine, database, date e proprietà:
+[Importare da Notion e da Airtable](notion-import.md).
+
+### Le colonne di un CSV
+
+Il separatore (virgola, punto e virgola, tabulazione o `|`) si riconosce da
+solo, senza farsi ingannare da quelli dentro le virgolette; se la prima riga è
+il `sep=;` di Excel, vale quello.
 
 In ogni CSV, anche fuori da Notion, una colonna con spazi o accenti nel nome
 («Stato di lettura», «Città») è una proprietà come le altre; solo le celle
@@ -165,94 +228,6 @@ celle vuote restano vuote. Basta un valore che non lo è (`n/d`, `1,500`) o
 uno con uno zero in testa (`007`, il CAP `00184`) e la colonna resta testo,
 intera, perché un codice non perda i suoi zeri. Una barra nel titolo di una riga
 cambia solo il nome del file (`Fattura 2026-031.md`); il titolo resta intero.
-
-### Da Notion o da Airtable
-
-Nella stessa finestra la «Sorgente» può essere Notion o Airtable invece di un
-file. Si scrive il link o l'id di una pagina o di un database Notion, oppure
-di una base Airtable con, se serve, le tabelle separate da virgole (vuoto vuol
-dire tutte). Le tappe restano le stesse: anteprima, import, annullamento.
-
-Una pagina di Notion arriva con le forme che l'editor scrive da sé (vedi
-[I blocchi dell'editor](editor-blocks.md)):
-
-- il testo tiene grassetto, corsivo, barrato, codice, sottolineato, link e i
-  nove colori, di testo e di fondo; i caratteri che in Markdown sarebbero
-  sintassi restano testo;
-- il codice tiene la sua lingua; ripiegabili, callout, colonne, indice,
-  formule e tabelle tengono la loro forma; un segnalibro, un embed o
-  un'anteprima di link diventano l'URL sulla sua riga; un blocco sincronizzato
-  diventa il suo contenuto;
-- le menzioni di una persona portano alla sua nota in `Persone/`, quelle di
-  una data alla giornaliera di quel giorno, quelle di una pagina alla pagina;
-- una sottopagina è una nota nella cartella della pagina, che diventa
-  `Pagina/_index.md`, e al suo posto resta il link;
-- immagini, file, PDF, video e audio caricati su Notion si scaricano nella
-  cartella degli allegati del vault, con un link relativo. Il link di Notion
-  scade dopo un'ora: un file che non si scarica tiene l'URL, e il rapporto
-  dice perché. Gli URL esterni restano come sono;
-- un database dentro la pagina non entra con lei: al suo posto c'è un avviso
-  col link, e lo si importa a parte con il suo id. Ciò che non ha una forma
-  in Fub compare nel rapporto.
-
-Un database importato con il suo id dà una nota per riga, con le proprietà
-nel front matter. Le date diventano date ISO con la stessa regola dello ZIP:
-le proprietà Date, le formule e i rollup che danno una data, la data di
-creazione e quella dell'ultima modifica.
-
-| L'API dà | Diventa |
-|---|---|
-| `2026-10-02` | `2026-10-02` |
-| `2026-10-02T15:30:00.000+02:00` | `2026-10-02T15:30+02:00` |
-| `2026-10-02T15:30:00.000` col fuso `Europe/Rome` | `2026-10-02T15:30+02:00` |
-| inizio `2026-10-02`, fine `2026-10-05` | `2026-10-02` e, nella proprietà `«proprietà» fine`, `2026-10-05` |
-
-L'offset che l'API scrive si tiene com'è. Se l'ora non ha offset e l'API
-nomina il fuso, il fuso diventa l'offset di quel giorno, ora legale compresa.
-Una data senza ora resta una data. La fine di un intervallo prende
-`«proprietà» fine 2` se il database ha già una proprietà con quel nome. Una
-data che non si legge, per esempio con un fuso sconosciuto o nell'ora che il
-cambio all'ora legale salta, resta testo intera, col fuso tra parentesi. Il
-rapporto dice dove va la fine degli intervalli e quante date di ogni
-proprietà sono rimaste testo.
-
-Le altre proprietà prendono la forma più vicina fra quelle che la Base legge
-(vedi [I tipi delle proprietà](../reference/property-types.md)):
-
-| L'API dà | Diventa |
-|---|---|
-| un numero, anche di una formula o di un rollup | il numero, `8` |
-| una casella, o una formula vero/falso | `true` o `false` |
-| uno Stato o una Selezione | il nome dell'opzione, `In corso` |
-| un testo | il testo; con un `#` tra virgolette, così resta intero |
-| Persone | la lista dei nomi; l'email solo se il nome manca |
-| «Creato da», «Modificato da» | il nome, o l'email se il nome manca |
-| File | la lista dei link Markdown, col nome del file e il suo URL |
-| un rollup che mostra una lista | la lista dei suoi valori |
-| un id unico | `TASK-42`, o il solo numero senza prefisso |
-
-Numeri, caselle e testi seguono la stessa regola dello ZIP. I file non si
-scaricano: un file caricato su Notion ha un link che scade dopo un'ora, uno
-esterno tiene il suo URL. Nelle voci di un rollup una data è ISO come le
-altre, ma un intervallo non ha una seconda proprietà dove andare e resta su
-una riga, `2026-10-02/2026-10-05`; anche qui una data che non si legge
-resta testo e il rapporto la conta. Le persone di più righe di un rollup
-diventano una lista sola.
-
-Una forma che Fub non sa leggere resta il JSON di Notion, come testo: un
-pulsante, un rollup che Notion non ha finito di calcolare, una persona di cui
-l'API dà solo l'id (l'integrazione non ha il permesso di leggere le persone).
-Il rapporto dice per ogni proprietà quante volte è successo e la forma, mai
-il valore: nomi ed email delle persone stanno nella nota e non nel rapporto.
-
-Il connettore ha bisogno di un token. Lo si incolla una volta nel riquadro
-«Token» e si salva su questa macchina, nella cartella di configurazione,
-leggibile dal solo proprietario. La finestra dice soltanto se un token c'è e
-permette di sostituirlo o di toglierlo; non lo mostra mai. Il token non
-viaggia con la richiesta d'import: il connettore lo legge quando il job parte.
-Dalla palette gli stessi passi sono `connector.token` e `connector.tokens`.
-Dettagli del file in
-[Layout su disco](../reference/on-disk-layout.md).
 
 Un trascinamento di file dal sistema nell'explorer non è un import: copia i
 file così come sono (vedi [Explorer e cartelle](explorer-and-folders.md)).
@@ -266,7 +241,7 @@ scrive le scelte che Fub sa esprimere:
 
 - da `app.json`: cartella degli allegati (anche `./` e `./sotto`), posizione
   delle note nuove (radice, accanto alla nota aperta, una cartella), stile e
-  formato dei link, conferma e cestino, cartelle escluse, e gli interruttori
+  formato dei link, conferma e cestino, e gli interruttori
   dell'editor (modalità, rientro, numeri di riga, ortografia, Vim, parentesi,
   elenchi, guide di rientro, HTML incollato, destra a sinistra, piegatura,
   proprietà, interruzioni di riga rigorose);
@@ -284,12 +259,16 @@ scrive le scelte che Fub sa esprimere:
 
 Ogni impostazione va al suo livello, del vault o della macchina, con la stessa
 porta del pannello. Una chiave che Fub non sa dire (la larghezza leggibile, un
-tema di Obsidian, un filtro con un'espressione regolare, la radice come
-cartella degli allegati) torna nell'esito per nome, e così una chiave di una
-feature spenta e una scorciatoia che Fub non sa prendere: di un comando senza
+tema di Obsidian, la radice come cartella degli allegati) torna nell'esito per
+nome, e così i «File esclusi»: in Obsidian quelle note restano nel vault, in
+fondo a ricerca e suggerimenti, mentre le cartelle escluse di Fub ne escono.
+Tornano per nome anche un valore di un tipo diverso da quello che scrive
+Obsidian (la scelta di Fub resta com'era), una chiave di una feature spenta e
+una scorciatoia che Fub non sa prendere: di un comando senza
 gemello, con Ctrl distinto da Cmd, la seconda di un comando. I file di
 Obsidian si leggono soltanto, dentro la radice: un collegamento che porta fuori
-dal vault non si segue. Un file guasto ferma l'import prima di scrivere.
+dal vault non si segue. Un file guasto si
+nomina e gli altri si importano; se non c'è altro, l'esito è il suo errore.
 
 I segnalibri sono della shell, non impostazioni: l'host li consegna nell'esito
 così come Obsidian li scrive, e la shell li porta nei suoi
@@ -327,6 +306,9 @@ destinazione **nuova**, fuori dal vault, col dialogo di sistema.
   (il documento unico Markdown) lo mette dentro quella cartella.
 - Una cartella che esiste già non si sovrascrive mai, e una destinazione dentro
   il vault si rifiuta.
+- Si scrive in `<nome>.part`, accanto, che prende il nome scelto solo a export
+  finito. Se Fub si ferma di colpo resta quella cartella, riconoscibile come
+  incompleta: si può cancellare, e non impedisce di rifare l'export.
 - La cartella scelta si apre una volta e ogni file si crea, si rinomina e si
   toglie attraverso le sue sottocartelle aperte (`fub_kernel::transfer::DirectorySink`):
   un collegamento che porta fuori dalla cartella scelta si rifiuta, anche se
@@ -334,11 +316,13 @@ destinazione **nuova**, fuori dal vault, col dialogo di sistema.
   cap-std ricostruisce il percorso dall'handle per rinominare e togliere: lì
   resta una finestra stretta fino all'operazione.
 - Una cartella del vault che non c'è, o che non contiene niente che il formato
-  sappia scrivere, è un errore e non un export vuoto riuscito. Se l'export
+  sappia scrivere, è un errore e non un export vuoto riuscito, anche per il
+  documento unico Markdown. Se l'export
   fallisce a metà, la cartella creata per lui si toglie.
 - Prima di partire si salvano i documenti in coda: l'host esporta ciò che è sul
   disco.
-- **CSV, una riga per nota** (`importers.csv`): le colonne sono `doc`, `body`,
+- **CSV, una riga per nota** (`importers.csv`): in UTF-8 con il segno iniziale,
+  così Excel legge gli accenti. Le colonne sono `doc`, `body`,
   una per proprietà e `source_json` col sorgente intero. Le proprietà sono
   quelle che legge il formato della nota, con lo stesso parser YAML: una
   chiave con spazi o accenti («Stato di lettura», «Città») o tra virgolette è
@@ -347,7 +331,8 @@ destinazione **nuova**, fuori dal vault, col dialogo di sistema.
   testo su più righe non sta in una cella: l'avviso lo nomina e resta in
   `source_json`. Un frontmatter che il formato non sa leggere resta nel corpo,
   intero. Una cella che comincia con `=`, `+`, `-` o `@` prende un apostrofo
-  davanti, così un foglio di calcolo non la esegue.
+  davanti, così un foglio di calcolo non la esegue. «Con il testo originale di
+  ogni nota», spenta, toglie `source_json` e il rapporto dice cosa manca.
 
 L'esito resta nella finestra: quanti file, dove, e gli avvisi dell'exporter uno
 per riga. L'export di una nota sola dal suo riquadro arriva invece al centro
@@ -356,7 +341,7 @@ attività (vedi sotto).
 ## Esportare una nota
 
 Il menu ⋯ del riquadro di una nota ha «Esporta in PDF…» e «Esporta…», che
-chiede il formato fra gli altri (l'HTML). «Esporta…» della palette
+chiede il formato fra gli altri (l'HTML, con o senza commenti). «Esporta…» della palette
 chiede il formato fra gli stessi del menu, PDF compreso: anche con un formato
 solo si sceglie, e la scelta parte dall'ultimo formato usato in questa
 sessione (la prima volta dal PDF). Il PDF apre lo spazio «Esporta in PDF»
@@ -364,17 +349,28 @@ sessione (la prima volta dal PDF). Il PDF apre lo spazio «Esporta in PDF»
 «Esporta» (un disegno) apre quella, senza un'altra scelta prima. «Esporta in
 PDF…» della palette resta diretto. Per gli altri formati prima si salva la
 coda della nota; poi il core esegue l'export sul documento salvato e il file
-arriva al centro attività, da cui lo si salva dove si vuole.
+arriva al centro attività, da cui lo si salva dove si vuole. Il centro tiene
+le ultime due esportazioni: alla terza va via prima quella già salvata, e se
+un file non era stato salvato un avviso dice quale.
 
 - **HTML** (`importers.html`): un file per nota, che si apre da solo in un
   browser. Il corpo è la resa di stampa della nota. Le immagini del vault
-  entrano nel file come `data:` URI (fino a 16 MiB l'una, 64 MiB per file), e
+  entrano nel file come `data:` URI (fino a 16 MiB l'una, 64 MiB per file; da
+  «Esporta…», che consegna al centro attività, il file intero sta in 32 MiB e
+  l'immagine che non vi entra resta il suo nome), e
   le note incorporate entrano con la loro resa, fino a quattro livelli e senza
   giri. Il file porta una Content-Security-Policy che non esegue script e non
   carica niente da fuori. I messaggi dei commenti
-  (`{==passo==}{>>messaggio<<}`) non entrano; con l'opzione
-  `{"comments": true}` ogni discussione diventa un rimando numerato dopo il
-  passo e una nota in fondo alla pagina.
+  (`{==passo==}{>>messaggio<<}`) non entrano; con «HTML con i commenti», o
+  l'opzione «Con i commenti» di «Esporta il vault…» (`{"comments": true}`),
+  ogni discussione diventa un rimando numerato dopo il passo e una nota in
+  fondo alla pagina, anche nelle note incorporate intere. Di un brano
+  incorporato i commenti non entrano, e il rapporto lo dice. Un link a un
+  titolo o a un blocco della nota porta lì, uno a una nota esportata insieme
+  porta al suo file, ogni altro link interno resta testo; un richiamo e la
+  sua nota a piè di pagina portano l'uno all'altra. Riquadri, colonne,
+  evidenziati e la misura delle immagini si vedono come nella nota, e la
+  stampa apre i ripiegabili.
 - **PDF**: «PDF…» apre lo spazio [«Esporta in PDF»](pdf-export.md), con le
   pagine vere, diagrammi, formule e immagini. Il vecchio PDF di solo testo
   non c'è più: i suoi id (`importers.pdf.single`, `importers.pdf`) restano
@@ -385,18 +381,22 @@ arriva al centro attività, da cui lo si salva dove si vuole.
 Ciò che non entra lo dice il rapporto, con la nota a cui si riferisce: una
 parte che solo Fub disegna (un diagramma, una query, una vista), che
 nell'HTML resta un riquadro col suo nome; un'immagine remota, che resta un
-collegamento; un riferimento che non si risolve, un'immagine oltre il tetto,
+collegamento; le formule, che restano scritte in LaTeX; un riferimento che
+non si risolve, un'immagine oltre il tetto,
 una nota incorporata troppo in profondità o in un giro.
 
 ## Stampare una cartella di Excel
 
 Una cartella di Excel si stampa in PDF dal menu del riquadro («PDF
-stampato»), dalla scheda Layout di pagina della barra dei fogli o con il
+stampato»), dal menu «Comandi» della barra dei fogli (Layout di pagina →
+Stampa) o con il
 comando `xlsx.export-pdf` della palette, che sceglie anche fra tutti i fogli
 visibili e il foglio attivo del file. Come per una nota, prima si salva, e il
 PDF arriva al centro attività: è la cartella salvata, impaginata con le
 impostazioni di pagina di ogni foglio (carta, orientamento, margini,
-proporzioni, area di stampa, titoli, intestazione e piè di pagina).
+proporzioni, area di stampa, titoli, intestazione e piè di pagina). Se le aree
+di stampa sono più d'una, ognuna comincia da una pagina nuova; in «Imposta
+pagina» si scrivono separate da una virgola (`A1:B5,D1:E5`).
 
 Una formula che il file ha salvato senza valore (lo fa più di un programma)
 si stampa con il valore che le dà il motore di ricalcolo di Fub, nel formato

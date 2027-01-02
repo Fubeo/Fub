@@ -66,7 +66,9 @@ radice della sua sessione e la passa a `EventSink::emit` con ogni notice;
 l'app la manda alla shell nel campo `vault`
 ([contratto IPC](../reference/ipc-contract.md#eventi)).
 
-La shell mostra un vault alla volta. Cambiando vault, `vault-session.ts`:
+La shell mostra un vault alla volta. Aperture, chiusure e demo sono in una fila
+(`vault-queue.ts`): vale l'ultima scelta, che aspetta quella in corso 10 secondi
+al massimo. Un'apertura fallita lascia il vault di prima. Cambiando vault:
 
 1. scrive ciò che è in sospeso nel vault che lascia, prima e dopo
    `open_vault` del nuovo (ogni sessione scrive nel vault in cui è nata);
@@ -74,17 +76,15 @@ La shell mostra un vault alla volta. Cambiando vault, `vault-session.ts`:
 3. segna il vault come **lasciato** (`leaveVault` in `state/kernel.ts`):
    da qui il router scarta i suoi eventi;
 4. chiude il vault lasciato nell'host (`close_vault`): watcher, job, indici e
-   lock di scrittura. La demo è l'eccezione: lascia aperto il vault di prima,
-   a cui `close_demo` torna;
+   lock. La demo invece lascia aperto quello di prima, a cui `close_demo` torna;
 5. rende corrente il vault nuovo.
 
 Rientrare in un vault (tornare ad A, chiudere la demo) lo toglie dai lasciati
-**prima** di chiedere `open_vault`, perché i primi fatti dell'apertura (il job
-dell'indice) partono prima della risposta. `vault_opened` e `vault_closed`
-passano sempre: nominano la loro radice, e chi segue un lavoro di un vault che
-se ne va (un import, un controllo) li aspetta. Chi li ascolta confronta
-`root` con il vault a cui tiene. Un evento senza `vault` è della macchina e
-arriva sempre.
+**prima** di chiedere `open_vault`: i primi fatti dell'apertura precedono la
+risposta. `vault_opened` e `vault_closed` passano sempre, perché chi segue un
+lavoro di un vault che se ne va (un import, un controllo) li aspetta: chi ascolta
+confronta `root` con il suo vault. Un evento senza `vault` è della macchina e
+passa sempre.
 
 ### Lotto e piano su più documenti
 
@@ -118,14 +118,14 @@ turno come loro, non tiene il workspace fra un passo e l'altro, e non aggiunge
 niente alla WIT né all'IPC. Le scritture e i ritorni escono come fatti in coda,
 una volta, alla chiusura del lotto del comando.
 
-L'annullamento di un piano è una voce sola (`AppliedPlan::undo`): per ogni
-file l'inverso della modifica, o una richiesta senza edit che fa da guardia
-per un file creato o rinominato, poi i passi strutturali. Prima del primo
-passo il kernel controlla le revisioni di tutte le `UndoStep::Edit` in testa
-alla voce (una per documento, fino al primo passo di comando): se un file è
-cambiato dopo l'operazione, l'annullamento non tocca niente, risponde
-`conflict` con i file cambiati e la voce resta in pila. Vale per ogni voce, non
-solo per i piani.
+L'annullamento di un piano è una voce sola (`AppliedPlan::undo`): per ogni file
+l'inverso della modifica, o una richiesta senza edit che fa da guardia per un
+file creato o rinominato, poi i passi strutturali. Per ogni voce, non solo per
+i piani, il kernel controlla prima le revisioni di tutte le `UndoStep::Edit` in
+testa (una per documento, fino al primo comando): se un file è cambiato dopo,
+non tocca niente, risponde `conflict` con i file cambiati e la voce resta in
+pila. Se poi un passo fallisce e nessuno, guardie escluse, aveva disfatto
+qualcosa, è un errore e la voce resta; altrimenti è a metà e la voce si consuma.
 
 ## Job
 
@@ -152,9 +152,9 @@ stateDiagram-v2
     Cancelled --> [*]
 ```
 
-Il progresso è informativo e può essere compattato. Il risultato finale non
-deve essere ricostruito da una sequenza di eventi che potrebbe essere stata
-limitata da un budget.
+Il progresso è informativo e può essere compattato: il risultato finale non si ricostruisce da una sequenza di eventi che un budget può aver tagliato.
+L'errore con cui un job finisce, in `JobDone` e a chi lo aspetta, è già una frase nella lingua dell'app: il runner risolve le chiavi del proprietario e le proprie (`host.job.*`).
+Il motivo di un arresto lo dice l'host, non il testo del filo di rete.
 
 ## Apertura del vault
 
@@ -268,7 +268,7 @@ il testo, quindi non aspetta la scrittura del file che deve coprire (#485).
   (`saving`, SHA-256 come `Revision::of`), base se il file ce l'ha
   (`Drafts::base_on_disk`); una bozza con un altro testo si riscrive prima del
   file, col testo più nuovo della sessione (con più superfici, il buffer che le contiene). Al
-  recupero `withoutSuperseded` scarta la bozza uguale al file byte per byte (non con una lettura fallita o una sessione aperta).
+  recupero `withoutSuperseded` scarta la bozza uguale al file byte per byte (non con una lettura fallita o una sessione aperta). Un documento di testo cambiato a sessione chiusa si riapre dalla bozza, sulla sua base: il primo salvataggio trova il conflitto (se non si scrive, la bozza resta da parte).
 - **Bozza di un documento non aperto.** La sessione che nasce da una bozza
   sa che file salva prima del primo salvataggio: `rejoin` la descrive con la
   sorgente che `withoutSuperseded` ha già letto, e se manca la legge il
@@ -283,7 +283,7 @@ il testo, quindi non aspetta la scrittura del file che deve coprire (#485).
   prestito condiviso breve e scrivono dopo averlo lasciato. Le bozze non
   toccano anagrafe, indici né eventi; un lucchetto interno a
   `fub-kernel/src/drafts.rs` le tiene in fila con le migrazioni della
-  rinomina. Chiudendo o ricaricando: [Quando la pagina se ne va](page-leaving.md).
+  rinomina. Chiudendo (anche mentre scrive) o ricaricando: [Quando la pagina se ne va](page-leaving.md).
 
 ### Chi prende il turno per un comando
 

@@ -9,7 +9,7 @@ import { setTooltip } from "../ui/tooltip";
 import { marcuzzoElement } from "../ui/marcuzzo";
 import { SOURCE_URL, checkMessage } from "./about";
 import { vaultNameEditor } from "./vault-rename";
-import { close, render, sectionBlock, settingsHooks, updateChecker } from "./settings";
+import { close, openedLifetime, render, sectionBlock, settingsHooks, updateChecker } from "./settings";
 
 // --- la scheda dei vault conosciuti -----------------------------------------
 
@@ -106,8 +106,13 @@ function renderVaultRow(vault: KnownVault, index: number): HTMLElement {
   // Il nome vuoto è il nome della cartella, e lo ricava chi disegna: tenerlo
   // scritto vorrebbe dire mostrare il nome vecchio dopo una rinomina.
   const { label, rename } = vaultNameEditor(vault, nameFolder(vault.root), `vault-name-${index}`, (name) => {
-    void writeVault(() => api.setVaultLook(vault.root, vault.icon ?? null, name));
-  });
+    void writeVault(async () => {
+      // L'aspetto si scrive intero: l'icona è quella di adesso, che un'altra
+      // finestra può avere cambiato da quando la riga è disegnata.
+      const now = (await api.knownVaults()).find((known) => known.root === vault.root) ?? vault;
+      await api.setVaultLook(vault.root, now.icon ?? null, name);
+    });
+  }, openedLifetime);
   const path = row("muted setting-path", vault.root);
   text.append(label, path);
 
@@ -130,8 +135,9 @@ function renderVaultRow(vault: KnownVault, index: number): HTMLElement {
         // stato iniziale si ricostruisce da `FUB_VAULT` — che quasi sempre
         // non c'è. Il backend avrebbe il vault aperto e la finestra sarebbe
         // vuota, senza nemmeno un modo di dirlo.
-        await settingsHooks.openVault(vault.root);
-        close();
+        // Superata da un'altra scelta, o ferma su un testo da salvare: il vault
+        // chiesto non c'è, e le Impostazioni restano davanti.
+        if (await settingsHooks.openVault(vault.root) === "opened") close();
       } catch (e) {
         notify(t("settings.open_failed", { reason: errorText(e) }), "guasto");
       }

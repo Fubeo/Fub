@@ -78,6 +78,7 @@ import type { Lifetime, Teardown } from "./lifetime";
 import { composingKey } from "../kit/ime";
 import { jsonEqual } from "../kit/json-equal";
 import { asDateTime, dateSkeleton, drawingDateTime, isDateField, readDate, writeDate } from "./date-field";
+import { isTab } from "../kit/sign-key";
 
 /// Cosa fa la shell quando un'azione scatta: la manda al provider con le due
 /// metà — il payload che il provider aveva attaccato al nodo, e i campi che
@@ -176,12 +177,11 @@ function contextOf(port: Port): CustomRenderContext {
 /// Un frame sposta il fuoco nel suo documento figlio: Chromium non emette un
 /// evento di fuoco sul documento ospite quando ci si entra col Tab, né gli
 /// applica `:focus-visible`. Il monitor marca l'involucro solo per quella
-/// navigazione, così la pelle può disegnare l'indicatore senza rendere il
-/// frame meno interattivo. Vita della finestra (I08): montato una volta dal
+/// navigazione, per l'indicatore della pelle. Vive con la finestra (I08).
 export function mountWebviewFocusMonitor(lifetime: Lifetime): void {
   let keyboardTab = false;
   lifetime.listen(window, "keydown", (event) => {
-    keyboardTab = event.key === "Tab";
+    keyboardTab = isTab(event);
   }, { capture: true });
   lifetime.listen(window, "blur", () => {
     const active = document.activeElement;

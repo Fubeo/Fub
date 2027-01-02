@@ -7,6 +7,7 @@ pub mod draw;
 pub mod edit;
 pub mod extra;
 pub mod file;
+pub(crate) mod filter_columns;
 pub mod forecast;
 pub mod format;
 pub mod formulas;
@@ -302,7 +303,7 @@ pub(crate) fn cell_param_on(s: &Session, p: &Json, key: &str, sheet: usize) -> R
 
 /// Applies an edit to a copy of the active workbook, then recalculates and commits it.
 /// `changed` collects cells whose content changed; set `structural` for row/column/sheet edits
-/// (full recalc).
+/// (full recalc, unless calculation is manual).
 pub struct Ctx<'a> {
     pub wb: Workbook,
     pub changed: Vec<Key>,
@@ -345,7 +346,9 @@ pub(crate) fn commit<R>(d: &mut DocState, f: impl FnOnce(&mut Ctx) -> Result<R>)
     if let Some(t0) = t0 {
         eprintln!("commit: edit {:?}, {} changed", t0.elapsed(), changed.len());
     }
-    if structural {
+    if structural && wb.calc.mode == gridcraft_model::CalcMode::Manual {
+        d.calc.structure_changed(&mut wb, &changed);
+    } else if structural {
         d.calc.recalc_all(&mut wb);
     } else if !changed.is_empty() {
         d.calc.cells_changed(&mut wb, &changed);

@@ -223,6 +223,14 @@ fn un_valore_mancante_e_un_errore_e_la_nota_resta() {
             "--title vuole un valore",
         ),
         (
+            &["create", "b.md", "--title", "B", "--text", "x"],
+            "--title vale soltanto con --template",
+        ),
+        (
+            &["create", "b.md", "--title", "B", "--template", "a"],
+            "il nome o --title",
+        ),
+        (
             &["capture", "--note", "b.md", "--title", "B", "--text"],
             "--text vuole un valore",
         ),
@@ -974,4 +982,60 @@ fn sync_status_and_once_reach_the_service_for_the_open_vault() {
             "{action} never reached the service: {requests:?} / {stderr}"
         );
     }
+}
+
+/// `--dry-run` di una cattura non scrive e quindi non chiede conferma: apre il
+/// vault e nomina la nota, come `fub://new`, o dice perché non si può.
+#[test]
+fn la_prova_di_una_cattura_nomina_la_nota_e_non_chiede() {
+    let tmp = tempfile::tempdir().unwrap();
+    let vault = tmp.path().join("vault");
+    let config = tmp.path().join("config");
+    std::fs::create_dir(&vault).unwrap();
+    let run = |args: &[&str]| {
+        let mut all = vec![
+            "--vault",
+            vault.to_str().unwrap(),
+            "--config-dir",
+            config.to_str().unwrap(),
+            "--format",
+            "json",
+            "--no-input",
+            "--dry-run",
+        ];
+        all.extend_from_slice(args);
+        cli(&all)
+    };
+    let answered = |args: &[&str]| {
+        let output = run(args);
+        assert!(
+            output.status.success(),
+            "{args:?}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        serde_json::from_slice::<serde_json::Value>(&output.stdout).unwrap()
+    };
+
+    let clip = answered(&["capture", "--title", "Idee: marzo", "--text", "testo"]);
+    assert_eq!(clip["data"]["doc"], "Idee marzo.md");
+    let link = answered(&[
+        "uri",
+        "fub://capture?title=Idee%3A%20marzo&markdown=testo",
+        "--execute",
+    ]);
+    assert_eq!(link["data"]["result"]["doc"], "Idee marzo.md");
+    let unique = answered(&["uri", "fub://unique?prefix=Idea.markdown", "--execute"]);
+    let doc = unique["data"]["doc"].as_str().unwrap_or_default();
+    assert!(doc.ends_with(" Idea.markdown"), "{unique}");
+
+    let refused = run(&[
+        "capture", "--title", "x", "--text", "y", "--mode", "append", "--note", "Manca.md",
+    ]);
+    assert!(!refused.status.success(), "la nota da allungare non esiste");
+    let written: Vec<_> = std::fs::read_dir(&vault)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .filter(|name| !name.starts_with('.'))
+        .collect();
+    assert!(written.is_empty(), "{written:?}");
 }

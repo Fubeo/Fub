@@ -20,11 +20,12 @@ export function tableAt(tables: readonly GridTable[], at: { readonly row: number
 /// La vista di adesso, letta dal motore.
 export function readView(engine: TrayEngine): RibbonView {
   const book = engine.book();
+  const { active, anchor, focus } = engine.selection();
   return {
     style: engine.activeStyle(),
     sheet: engine.sheetView(),
     book,
-    table: tableAt(engine.tables(), engine.selection().focus),
+    table: tableAt(engine.tables(), active ?? anchor ?? focus),
     object: engine.selectedObject(),
     theme: themeColors(book?.theme_colors),
     hidden: engine.hiddenSheets(),

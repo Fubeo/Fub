@@ -17,7 +17,7 @@ import type { CellReading, CellValuePort } from "./cell-value";
 import type { CellsOrigin } from "./cells-clipboard";
 import { liveStrings } from "./strings";
 import { shownCellText } from "./table-grid";
-import { parseTsv, serializeTable, type TableAlign } from "./table-model";
+import { columnName, parseTsv, serializeTable, type TableAlign } from "./table-model";
 
 /// Oltre queste righe (senza l'intestazione) o colonne la tabella si legge
 /// meglio in un foglio, e la nota lo propone.
@@ -70,12 +70,28 @@ function separatorsOf(locale: string): { readonly group: string; readonly decima
   };
 }
 
+/// Le cifre che un foglio tiene esatte: oltre, le ultime diventerebbero zeri.
+const MAX_EXACT_DIGITS = 15;
+/// Dopo un «+», tante cifre di fila sono un numero di telefono.
+const PHONE_DIGITS = 8;
+
+/// `text`, che si legge come numero, è un codice fatto di cifre: un CAP o una
+/// matricola che comincia per zero («00184»), un telefono («+393331234567»),
+/// un numero di carta. Da numero perderebbe lo zero, il «+» o le ultime cifre.
+function isDigitCode(text: string, decimals: number): boolean {
+  const digits = text.replace(/\D/gu, "");
+  const significant = digits.replace(/^0+/u, "");
+  if (significant.length > MAX_EXACT_DIGITS) return true;
+  return decimals === 0 && (/^[-−+]?0\d+$/u.test(text) || (/^\+\d+$/u.test(text) && digits.length >= PHONE_DIGITS));
+}
+
 /// Il numero che `text` scrive nella lingua `locale`, con il suo aspetto;
-/// `null` se è testo.
+/// `null` se è testo, o un codice da tenere cifra per cifra.
 export function readNumberLook(text: string, locale: string): SheetNumber | null {
   const read = readShownNumber(text, locale);
   if (read === null) return null;
   const body = text.trim();
+  if (isDigitCode(body, read.decimals)) return null;
   const digits = body.replace(/[€$£¥%()+\-−\s]/gu, "");
   const { group, decimal } = separatorsOf(locale);
   // Le migliaia ci sono se il separatore sta fra le cifre intere: con lo
@@ -88,7 +104,7 @@ export function readNumberLook(text: string, locale: string): SheetNumber | null
     decimals: read.percent ? read.decimals - 2 : read.decimals,
     grouped,
     percent: read.percent,
-    parens: body.startsWith("(") && body.endsWith(")"),
+    parens: /^\(.*\)$/u.test(body.replace(CURRENCY, "").trim()),
   };
   const symbol = CURRENCY.exec(body);
   if (symbol) {
@@ -167,11 +183,6 @@ export function rangeCells(range: string): string[][] | null {
   const match = /^\$?([A-Z]{1,3})\$?(\d{1,7})(?::\$?([A-Z]{1,3})\$?(\d{1,7}))?$/u.exec(range.trim().toUpperCase());
   if (!match) return null;
   const column = (letters: string) => [...letters].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1;
-  const letters = (index: number): string => {
-    let out = "";
-    for (let n = index + 1; n > 0; n = Math.floor((n - 1) / 26)) out = String.fromCharCode(65 + ((n - 1) % 26)) + out;
-    return out;
-  };
   const c1 = column(match[1]!);
   const r1 = Number(match[2]) - 1;
   const c2 = match[3] ? column(match[3]) : c1;
@@ -182,7 +193,7 @@ export function rangeCells(range: string): string[][] | null {
   const rows: string[][] = [];
   for (let row = top; row <= bottom; row++) {
     const cells: string[] = [];
-    for (let col = left; col <= right; col++) cells.push(`${letters(col)}${row + 1}`);
+    for (let col = left; col <= right; col++) cells.push(`${columnName(col)}${row + 1}`);
     rows.push(cells);
   }
   return rows;
@@ -252,11 +263,12 @@ export async function detachedTable(
   const cells = split ? rangeCells(split.range) : null;
   if (!split || !cells) return { failed: liveStrings.t("table_sheet.detach.range") };
   const [path, reader] = await Promise.all([
-    port.resolve(page, from).catch(() => null),
+    // `undefined`: l'indice non risponde, e il foglio può esserci.
+    port.resolve(page, from).catch(() => undefined),
     port.load().catch(() => null),
   ]);
   if (path === null) return { failed: liveStrings.t("table_sheet.detach.missing", { page }) };
-  if (reader === null) return { failed: liveStrings.t("table_sheet.detach.unavailable") };
+  if (path === undefined || reader === null) return { failed: liveStrings.t("table_sheet.detach.unavailable") };
   const prefix = split.sheet === null ? "" : `${quotedSheet(split.sheet)}!`;
   let readings: ReadonlyMap<string, CellReading>;
   try {

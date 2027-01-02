@@ -59,21 +59,28 @@ function median(xs) {
   return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
 }
 
+/// Il più piccolo di numeri già validi; `null` se non ce n'è nessuno.
+function least(xs) {
+  const s = xs.filter((x) => typeof x === "number" && Number.isFinite(x));
+  return s.length === 0 ? null : Math.min(...s);
+}
+
 /// I valori di L1 dai referti dei giri (`measureCanvasCore`, uno per giro,
 /// nell'ordine). La prima istanza, la prima apertura e il primo commit sono
 /// del primo giro, il solo a freddo, come li trova chi apre la prima lavagna:
-/// stanno nel referto senza soglia. L'istanza (`L1.istanza`) e i p95 di
-/// `open` e `commit` sono la mediana dei giri (`L1_ROUNDS`). Ogni giro
-/// compila davvero il modulo da capo (sul runner i giri dopo il primo costano
-/// ancora 13 ms di mediana: WebKit non riusa il codice già compilato), quindi
-/// la mediana dice quanto costa compilarlo; non dice la coda della prima
-/// compilazione nella pagina, che sul runner arriva a 90 ms in un job dove
-/// gli altri quattro giri stanno fra 13 e 24 (#434).
+/// stanno nel referto senza soglia. I p95 di `open` e `commit` sono la
+/// mediana dei giri (`L1_ROUNDS`). L'istanza (`L1.istanza`) è il giro **più
+/// veloce**: ogni giro compila da capo lo stesso modulo (sul runner i giri
+/// dopo il primo costano ancora 13 ms di mediana: WebKit non riusa il codice
+/// già compilato), un lavoro sempre uguale a cui il runner può solo
+/// aggiungere tempo. Un modulo più pesante alza anche il giro più veloce; un
+/// intoppo in tre giri su cinque alzava la mediana (#864), e la prima
+/// compilazione arriva a 90 ms dove gli altri giri stanno fra 13 e 24 (#434).
 export function l1Values(reports) {
   if (reports.length === 0) throw new Error("L1 senza giri");
   const [first] = reports;
   const values = {
-    "L1.istanza": median(reports.map((r) => r.instanceMs)),
+    "L1.istanza": least(reports.map((r) => r.instanceMs)),
     "L1.istanza.prima": first.instanceMs,
   };
   for (const board of first.boards) {

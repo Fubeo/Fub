@@ -19,8 +19,8 @@
             "parent": "l1a2b3c4d",
             "pos": { "after": "oa1a1a1a1" },
             "elem": {
-              "tag": "path",
-              "attrs": { "d": "M100 100 L200 100 L200 150 L100 150 Z", "fill": "#000000", "id": "oc3c3c3c3" }
+              "tag": "rect",
+              "attrs": { "x": "100", "y": "100", "width": "100", "height": "50", "fill": "#000000", "id": "oc3c3c3c3" }
             }
           }
         ]

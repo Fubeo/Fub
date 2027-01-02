@@ -29,6 +29,7 @@ export const DRAW_RADIALE: PartAnatomy = {
         "draw-radial-plus",
         "draw-radial-fs",
         "draw-radial-center",
+        "draw-radial-center-dot",
         "draw-radial-caption",
         "draw-radial-warn",
         "draw-radial-keep",

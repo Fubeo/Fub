@@ -1,3 +1,4 @@
+import { inStateTurn } from "../../state/store";
 import type { CrashDeposit } from "./recorder";
 
 /** Existing machine view-state port, injected by composition (never webview localStorage). */
@@ -49,24 +50,27 @@ function encode(bytes: Uint8Array): string {
  * Stages every recorder chunk through the machine's fsynced view-state port.
  * Index is committed before data so a crash never leaves an undiscoverable
  * recording. The schema is explicit; unknown future values are never rewritten.
+ * The index is one per vault: every pane's deposit takes turns on it, and a
+ * refused write does not stop the ones after it.
  */
-export function createViewStateCrashDeposit(port: RecordingStatePort): CrashDeposit {
-  let queue: Promise<void> = Promise.resolve();
-  function serialized<T>(work: () => Promise<T>): Promise<T> {
-    const result = queue.then(work);
-    queue = result.then(() => {}, () => {});
-    return result;
-  }
+export function createViewStateCrashDeposit(port: RecordingStatePort, vault?: string): CrashDeposit {
+  const serialized = <T>(work: () => Promise<T>): Promise<T> => inStateTurn(INDEX, vault, work);
+  /// L'ultima registrazione scritta da qui, per non rileggerla a ogni pezzo:
+  /// finché va, nessun altro la tocca.
+  let held: { readonly key: string; readonly record: RecordValue } | null = null;
   return {
     append(key, chunk) {
       return serialized(async () => {
         if (!validKey(key)) throw new Error("invalid recording key");
         const index = decodeIndex(await port.get(INDEX));
-        const record = decode(await port.get(key)) ?? { schema: 1 as const, chunks: [] };
+        const record = held?.key === key ? held.record : decode(await port.get(key)) ?? { schema: 1 as const, chunks: [] };
+        held = null;
         const previous = record.chunks.reduce((sum, part) => sum + Math.floor(part.length * 3 / 4), 0);
         if (previous + chunk.byteLength > LIMIT) throw new Error(`recording exceeds ${LIMIT}-byte staging limit`);
         if (!index.keys.includes(key)) await port.set(INDEX, { schema: 1, keys: [...index.keys, key] });
-        await port.set(key, { schema: 1, chunks: [...record.chunks, encode(chunk)] });
+        const next: RecordValue = { schema: 1, chunks: [...record.chunks, encode(chunk)] };
+        await port.set(key, next);
+        held = { key, record: next };
       });
     },
     read(key) {
@@ -88,6 +92,7 @@ export function createViewStateCrashDeposit(port: RecordingStatePort): CrashDepo
     remove(key) {
       return serialized(async () => {
         if (!validKey(key)) throw new Error("invalid recording key");
+        held = null;
         const index = decodeIndex(await port.get(INDEX));
         decode(await port.get(key)); // refuse to erase unknown future schemas
         await port.set(key, null);

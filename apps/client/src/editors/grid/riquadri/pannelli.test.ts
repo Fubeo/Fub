@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const notify = vi.hoisted(() => vi.fn());
 vi.mock("../../../ui/notify", () => ({ notify }));
 
-import type { GridEngine } from "../engine";
+import type { GridEngine, GridRun } from "../engine";
 import { createGridSidePanels, GRID_SIDE_CELL, GRID_SIDE_COMMENTS, GRID_SIDE_PROPERTIES } from "./pannelli";
 
 /// L'osservatore di happy-dom non richiama mai: questo lo comanda la prova.
@@ -39,13 +39,14 @@ function setup(readOnly = false) {
     query: vi.fn(async (id: string): Promise<string | null> =>
       id === "fub.comments" ? comments : id === "fub.cellSide" ? cell("680") : JSON.stringify({ sheets: ["Conti"] })),
     command: vi.fn(() => true),
-    run: vi.fn(async () => {}),
+    run: vi.fn(async (): Promise<GridRun> => ({ ok: true, result: null })),
     sheets: () => [{ id: "s1", name: "Conti" }, { id: "s2", name: "Altro" }],
     hiddenSheets: () => [{ id: "s3", name: "Segreto" }],
     activeSheetId: () => "s1",
     readOnly: () => readOnly,
     offers: () => true,
     selectionRefs: () => ({ active: "B4" }),
+    dragging: vi.fn(() => false),
     focus: vi.fn(),
   };
   const side = createGridSidePanels(engine as unknown as GridEngine, "Dati/Conti.xlsx");
@@ -107,6 +108,20 @@ describe("editors/grid/riquadri/pannelli", () => {
     expect(engine.query.mock.calls).toEqual([["fub.cellSide"], ["fub.bookFacts"]]);
   });
 
+  it("durante un trascinamento non legge, e finito legge una volta", async () => {
+    const { engine, side, mount } = setup();
+    mount(GRID_SIDE_CELL).seen.show(true);
+    await settle();
+    engine.query.mockClear();
+    engine.dragging.mockReturnValue(true);
+    side.refresh();
+    await settle(3000);
+    expect(engine.query).not.toHaveBeenCalled();
+    engine.dragging.mockReturnValue(false);
+    await settle(3000);
+    expect(engine.query).toHaveBeenCalledTimes(1);
+  });
+
   it("una risposta vecchia non si disegna, e le letture non si accavallano", async () => {
     const { engine, side, mount } = setup();
     const answers: ((json: string) => void)[] = [];
@@ -146,6 +161,18 @@ describe("editors/grid/riquadri/pannelli", () => {
     expect(notify).toHaveBeenCalledWith(expect.stringContaining("«Segreto»"));
   });
 
+  it("un foglio eliminato intanto non porta sulle celle di quello aperto", async () => {
+    const { engine, mount } = setup();
+    engine.query.mockResolvedValue(cell("680", {
+      precedents: [{ sheet: "s9", label: "Tolto!A1", range: "A1", cells: 1, text: "3" }], precedentsTotal: 1,
+    }));
+    const { host, seen } = mount(GRID_SIDE_CELL);
+    seen.show(true);
+    await settle();
+    host.querySelector<HTMLElement>(".xl-go")!.click();
+    expect(engine.command).not.toHaveBeenCalled();
+  });
+
   it("dei commenti mostra quelli del foglio aperto col testo della cella, e il cestino solo se si scrive", async () => {
     for (const readOnly of [false, true]) {
       const { engine, mount } = setup(readOnly);
@@ -162,6 +189,62 @@ describe("editors/grid/riquadri/pannelli", () => {
         expect(engine.run).toHaveBeenCalledWith("review.deleteComment", JSON.stringify({ cell: "B4" }));
       }
     }
+  });
+
+  it("un commento che non si elimina dice perché, nella lingua di chi guarda", async () => {
+    const { engine, mount } = setup();
+    engine.run.mockResolvedValue({ ok: false, error: "there are no comments in this workbook" });
+    const { host, seen } = mount(GRID_SIDE_COMMENTS);
+    seen.show(true);
+    await settle();
+    host.querySelector<HTMLElement>(".dx-ca")!.click();
+    await settle();
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(notify.mock.calls[0]![0]).toContain("In questa cartella non ci sono commenti.");
+  });
+
+  it("eliminato un commento dal cestino, il fuoco va alla scheda rimasta, e senza schede al foglio", async () => {
+    const { engine, side, mount } = setup();
+    const note = (at: string) => ({ sheet: "s1", cell: at, display: "", author: "Anna", text: at, when: null, replies: [], resolved: false });
+    let left = [note("A1"), note("B4")];
+    engine.query.mockImplementation(async () => JSON.stringify({ comments: left }));
+    const { host, seen } = mount(GRID_SIDE_COMMENTS);
+    seen.show(true);
+    await settle();
+    host.querySelector<HTMLElement>(".dx-ca")!.focus();
+    left = [note("B4")];
+    side.refresh();
+    await settle(200);
+    expect(document.activeElement).toBe(host.querySelector(".note-card"));
+    expect(engine.focus).not.toHaveBeenCalled();
+    left = [];
+    side.refresh();
+    await settle(200);
+    expect(engine.focus).toHaveBeenCalledTimes(1);
+  });
+
+  it("dal riquadro «Cella» si arriva al commento anche se i commenti erano fuori vista", async () => {
+    const { engine, side, mount } = setup();
+    const note = (at: string) => ({ sheet: "s1", cell: at, display: "", author: "Anna", text: at, when: null, replies: [], resolved: false });
+    engine.query.mockImplementation(async (id) =>
+      id === "fub.comments" ? JSON.stringify({ comments: [note("A1"), note("B4")] }) : cell("680", { comment: { author: "Anna", replies: 0 } }));
+    const side1 = mount(GRID_SIDE_CELL);
+    side1.seen.show(true);
+    const side2 = mount(GRID_SIDE_COMMENTS);
+    side2.seen.show(false);
+    await settle();
+    const open = () => [...side1.host.querySelectorAll<HTMLElement>(".xl-go")].pop()!.click();
+    open();
+    await settle();
+    expect(document.activeElement).toBe(side2.host.querySelector('[aria-current="true"]'));
+    expect(document.activeElement?.textContent).toContain("B4");
+    // Cambiata la cella, i commenti fuori vista sono ancora quelli di prima.
+    engine.selectionRefs = () => ({ active: "A1" });
+    side.refresh();
+    await settle(200);
+    open();
+    await settle();
+    expect(document.activeElement?.textContent).toContain("A1");
   });
 
   it("smontati o distrutti non leggono, non disegnano e non osservano più", async () => {

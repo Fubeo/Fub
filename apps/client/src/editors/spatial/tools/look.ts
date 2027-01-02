@@ -87,27 +87,17 @@
 //   sola, finché un'operazione non li cambia.
 //
 // Il codice sta in `look/`: leggere l'aspetto della selezione (`read.ts`),
-// scriverlo (`write.ts`), copiare e incollare lo stile e gli stili del
-// disegno (`style.ts`). Questo file ne ri-esporta i nomi pubblici.
+// scriverlo (`write.ts`), copiare e incollare lo stile (`style.ts`). Questo
+// file ne ri-esporta i nomi pubblici.
 
-export { ANCHORS, FILLED, OUTLINED, INKED, initialText, paintText, textNodesOf, opacityOf, lookOf, type Anchor, type Shared, type Look } from "./look/read";
-export { weightText, boxFit, lookOps, paintBothOps, paintParts, paintEachOps, textRich, type LookChange, type Restyled, type PaintPart } from "./look/write";
+export { ANCHORS, FILLED, OUTLINED, INKED, initialText, paintText, opacityOf, lookOf, type Anchor, type Shared, type Look } from "./look/read";
+export { weightText, boxFit, lookOps, paintBothOps, paintParts, textRich, type LookChange, type Restyled, type PaintPart } from "./look/write";
 export {
   styleOf,
   styleOps,
-  STYLE_FIELDS,
-  STYLE_BOX,
-  protoOf,
-  styleSource,
-  followOps,
-  styleDifferences,
-  styleChanges,
   type StyleOutline,
   type StyleFont,
   type Style,
   type StyleField,
   type StyleKind,
-  type StyleLook,
-  type StyleSource,
-  type Follow,
 } from "./look/style";

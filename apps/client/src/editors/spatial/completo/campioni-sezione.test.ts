@@ -29,6 +29,8 @@ function motoreFinto() {
   return { motore, comando };
 }
 
+const annuncia = vi.fn();
+
 /// Il Completo con l'indice vero; Campioni (e Colore, per il lato attivo) disegnate una volta.
 function completo(scelti: number, elenco: readonly CampioneDocumento[] = [BLU, ARANCIO], nonUsati: readonly string[] = [ARANCIO.id]) {
   const { motore, comando } = motoreFinto();
@@ -38,7 +40,7 @@ function completo(scelti: number, elenco: readonly CampioneDocumento[] = [BLU, A
       indice: () => Promise.resolve(indiceDi(indiceGenerato as never)),
       prepara: () => Promise.resolve("pronta"),
       moduli: { "./famiglie/colore/index.ts": () => import("./famiglie/colore/index") },
-      tasti: { selezione: () => (scelti === 0 ? [] : ["oa1a1a1a1"]), annuncia: vi.fn() } as never,
+      tasti: { selezione: () => (scelti === 0 ? [] : ["oa1a1a1a1"]), annuncia } as never,
     } as never,
   );
   const sezione = c.sezioni.di("risorse").find((una) => una.id === "swatches")!;
@@ -81,6 +83,7 @@ const premi = (id: string): void => finestra()!.querySelector<HTMLButtonElement>
 
 afterEach(() => {
   document.body.replaceChildren();
+  annuncia.mockClear();
 });
 
 describe("Risorse › Campioni (swatches)", () => {
@@ -231,6 +234,16 @@ describe("Risorse › Campioni (swatches)", () => {
     c.chiudi();
   });
 
+  it("«Togli i non usati» lascia un nome che porta anche un campione usato: il comando elimina per nome", async () => {
+    const DOPPIO: CampioneDocumento = { id: "r3c3c3c3c", name: "Blu", color: "#111111" };
+    const { c, corpo, comando, disegna } = completo(0, [BLU, ARANCIO, DOPPIO], [ARANCIO.id, DOPPIO.id]);
+    azione(corpo, "togli").click();
+    expect(await arrivati(comando, 1)).toEqual([["disegno.swatch.delete", { names: ["Arancio"] }]]);
+    disegna(0, [BLU, DOPPIO], [DOPPIO.id]);
+    expect(azione(corpo, "togli").disabled).toBe(true);
+    c.chiudi();
+  });
+
   it("Duplica manda swatch.duplicate col nome del campione scelto; Ordina per nome manda swatch.sortByName", async () => {
     const { c, corpo, comando } = completo(1);
     voci(corpo)[1]!.click();
@@ -280,6 +293,60 @@ describe("Risorse › Campioni (swatches)", () => {
     expect(document.activeElement).toBe(viola);
     viola!.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true }));
     expect(document.activeElement).toBe(blu);
+    c.chiudi();
+  });
+
+  it("un secondo campione con lo stesso nome, o un nome riservato, si sceglie ma non manda niente e dice perché", async () => {
+    const doppio: CampioneDocumento = { id: "r3c3c3c3c", name: "Blu", color: "#123456" };
+    const riservato: CampioneDocumento = { id: "r4d4d4d4d", name: "[None]", color: "#654321" };
+    const { c, corpo, comando } = completo(1, [BLU, doppio, riservato], []);
+    for (const [i, frase] of [
+      [1, t("draw.resources.swatches.omonimo", { nome: "Blu" })],
+      [2, t("draw.resources.swatches.riservato", { nome: "[None]" })],
+    ] as const) {
+      voci(corpo)[i]!.click();
+      expect(voci(corpo)[i]!.getAttribute("aria-pressed")).toBe("true");
+      expect(annuncia).toHaveBeenLastCalledWith(frase);
+      for (const id of ["opzioni", "duplica", "elimina"]) {
+        expect(azione(corpo, id).disabled).toBe(true);
+        expect(azione(corpo, id).title).toBe(frase);
+      }
+    }
+    await new Promise((risolto) => setTimeout(risolto, 0));
+    expect(comando).not.toHaveBeenCalled();
+    voci(corpo)[0]!.click();
+    expect(await arrivati(comando, 1)).toEqual([["disegno.paint.setFill", { swatch: "Blu" }]]);
+    c.chiudi();
+  });
+
+  it("«Nuovo campione» rifiuta un colore, un nome riservato e uno preso con altre maiuscole; il nome parte pulito", async () => {
+    const { c, corpo, comando } = completo(0);
+    azione(corpo, "nuovo").click();
+    for (const [nome, frase] of [
+      ["#ff0000", t("draw.resources.swatches.nome.colore")],
+      ["[None]", t("draw.resources.swatches.nome.riservato")],
+      ["bLU", t("draw.resources.swatches.nome.doppio")],
+    ] as const) {
+      scriviNome(nome);
+      premi("ok");
+      expect(finestra()?.textContent).toContain(frase);
+    }
+    scriviNome("  Verde   mare ");
+    premi("ok");
+    const [[id, valori]] = (await arrivati(comando, 1)) as [[string, { name: string }]];
+    expect([id, valori.name]).toEqual(["disegno.swatch.new", "Verde mare"]);
+    c.chiudi();
+  });
+
+  it("le finestre del menu guardano i campioni di adesso, anche se la scheda è rimasta indietro", async () => {
+    const { c, corpo, sezione, comando } = completo(0);
+    const adesso = [BLU, { id: "r5e5e5e5e", name: "Verde", color: "#009e73" }];
+    sezione.disegna({ corpo, sel: { numero: 0, punti: [] }, motore: null, misure: {}, colori: {}, campioni: { elenco: [BLU], adesso: () => adesso, nonUsati: () => [] }, aggiorna: () => undefined, rileggi: () => undefined, vita: openLifetime() });
+    azione(corpo, "nuovo").click();
+    scriviNome("Verde");
+    premi("ok");
+    expect(finestra()?.textContent).toContain(t("draw.resources.swatches.nome.doppio"));
+    expect(comando).not.toHaveBeenCalled();
     c.chiudi();
   });
 });

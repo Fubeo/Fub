@@ -14,8 +14,8 @@ use fub_abi::{DrawingRefusal, PluginError};
 use serde_json::Value;
 use vectorcraft_doc::NodeKind;
 
-use crate::famiglie::trasforma::scelto_nascosto;
 use crate::apertura::Copia;
+use crate::famiglie::trasforma::scelto_nascosto;
 
 /// I tre tagli dei tracciati.
 pub(crate) const TAGLI: [&str; 3] = ["path.lineCut", "path.rectCut", "path.mirrorCut"];
@@ -36,9 +36,9 @@ fn punto(v: &Value) -> Option<[f64; 2]> {
 fn punto_del_valore(valore: &Value, chiave: &str) -> Result<Option<[f64; 2]>, PluginError> {
     match valore.get(chiave).filter(|v| !v.is_null()) {
         None => Ok(None),
-        Some(v) => punto(v)
-            .map(Some)
-            .ok_or_else(|| PluginError::BadArgs(format!("«{chiave}» è un punto: due numeri, [x, y].").into())),
+        Some(v) => punto(v).map(Some).ok_or_else(|| {
+            PluginError::BadArgs(format!("«{chiave}» è un punto: due numeri, [x, y].").into())
+        }),
     }
 }
 
@@ -49,11 +49,13 @@ pub(super) fn argomenti(id: &str, valore: &Value) -> Result<Value, PluginError> 
             let da = punto_del_valore(valore, "from")?;
             let a = punto_del_valore(valore, "to")?;
             match (da, a) {
-                (Some(da), Some(a)) if da == a => {
-                    Err(PluginError::BadArgs("I due punti della linea sono lo stesso punto: serve una linea.".into()))
-                }
+                (Some(da), Some(a)) if da == a => Err(PluginError::BadArgs(
+                    "I due punti della linea sono lo stesso punto: serve una linea.".into(),
+                )),
                 (Some(_), Some(_)) => Ok(valore.clone()),
-                _ => Err(PluginError::BadArgs("Scegli i due punti della linea di taglio.".into())),
+                _ => Err(PluginError::BadArgs(
+                    "Scegli i due punti della linea di taglio.".into(),
+                )),
             }
         }
         "path.rectCut" => {
@@ -62,12 +64,16 @@ pub(super) fn argomenti(id: &str, valore: &Value) -> Result<Value, PluginError> 
                     lista.len() == 4 && lista.iter().all(|n| n.as_f64().is_some_and(f64::is_finite))
                 });
                 if !ok {
-                    return Err(PluginError::BadArgs("Il rettangolo di taglio è [x, y, larghezza, altezza].".into()));
+                    return Err(PluginError::BadArgs(
+                        "Il rettangolo di taglio è [x, y, larghezza, altezza].".into(),
+                    ));
                 }
                 let larghezza = rettangolo[2].as_f64().unwrap_or(0.0);
                 let altezza = rettangolo[3].as_f64().unwrap_or(0.0);
                 if larghezza <= 0.0 || altezza <= 0.0 {
-                    return Err(PluginError::BadArgs("Il rettangolo di taglio ha larghezza e altezza positive.".into()));
+                    return Err(PluginError::BadArgs(
+                        "Il rettangolo di taglio ha larghezza e altezza positive.".into(),
+                    ));
                 }
                 return Ok(valore.clone());
             }
@@ -75,15 +81,23 @@ pub(super) fn argomenti(id: &str, valore: &Value) -> Result<Value, PluginError> 
             let a = punto_del_valore(valore, "to")?;
             match (da, a) {
                 (Some(da), Some(a)) if da != a => Ok(valore.clone()),
-                (Some(_), Some(_)) => Err(PluginError::BadArgs("I due angoli del rettangolo sono lo stesso punto.".into())),
-                _ => Err(PluginError::BadArgs("Scegli i due angoli opposti del rettangolo di taglio.".into())),
+                (Some(_), Some(_)) => Err(PluginError::BadArgs(
+                    "I due angoli del rettangolo sono lo stesso punto.".into(),
+                )),
+                _ => Err(PluginError::BadArgs(
+                    "Scegli i due angoli opposti del rettangolo di taglio.".into(),
+                )),
             }
         }
         "path.mirrorCut" => {
             if let Some(asse) = valore.get("axis").filter(|v| !v.is_null()) {
-                let ammesso = asse.as_str().is_some_and(|a| ["vertical", "horizontal", "free"].contains(&a));
+                let ammesso = asse
+                    .as_str()
+                    .is_some_and(|a| ["vertical", "horizontal", "free"].contains(&a));
                 if !ammesso {
-                    return Err(PluginError::BadArgs("L'asse è «vertical», «horizontal» o «free».".into()));
+                    return Err(PluginError::BadArgs(
+                        "L'asse è «vertical», «horizontal» o «free».".into(),
+                    ));
                 }
             }
             let da = punto_del_valore(valore, "from")?;
@@ -108,7 +122,13 @@ pub(super) fn argomenti(id: &str, valore: &Value) -> Result<Value, PluginError> 
 fn contiene_testo(copia: &Copia, selezione: &[String]) -> bool {
     selezione.iter().any(|id| {
         let mut testo = false;
-        if let Some(nodo) = copia.mappa.dell_id(id).and_then(|i| copia.mappa.elemento(i)).and_then(|e| e.nodo).and_then(|n| copia.documento.node(n)) {
+        if let Some(nodo) = copia
+            .mappa
+            .dell_id(id)
+            .and_then(|i| copia.mappa.elemento(i))
+            .and_then(|e| e.nodo)
+            .and_then(|n| copia.documento.node(n))
+        {
             nodo.walk(&mut |c| testo |= matches!(c.kind, NodeKind::Text(_)));
         }
         testo

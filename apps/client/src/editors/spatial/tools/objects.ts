@@ -202,9 +202,10 @@ export interface ObjectTreeOptions {
   onMove?(keys: readonly string[], drop: TreeDrop): readonly string[] | null;
   /// La voce di cui si scriveva il nome non c'è più, e `name` è rimasto fuori.
   onNameLost?(name: string): void;
-  /// Alt e una freccia non hanno dove portare la voce `key`: è già davanti a
-  /// tutto (`front`), o dietro.
+  /// Alt e una freccia non spostano la voce `key`, già davanti a tutto (`front`) o dietro.
   onEdge?(key: string, front: boolean): void;
+  /// Vero se il disegno mostra qualcosa anche senza voci: parti che Fub non modifica.
+  hasInk?(): boolean;
 }
 
 export interface ObjectTree {
@@ -688,6 +689,7 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
     const said = !filtering() ? "" : found === 0 ? t("draw.objects.found.none") : plural(found, "draw.objects.found.one", "draw.objects.found.other");
     if (status.textContent !== said) status.textContent = said;
     empty.hidden = entries.length > 0;
+    if (!empty.hidden) empty.textContent = t(options.hasInk?.() === true ? "draw.objects.foreign" : "draw.objects.empty");
     scroller.hidden = rows.length === 0;
     if (indexOf(active) < 0) active = rows[0]?.entry.key ?? null;
     const virtual = rows.length > VIRTUAL_AFTER;
@@ -888,6 +890,19 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
     render();
   };
 
+  const clearFilter = (): void => {
+    [search.value, kindSelect.value] = ["", "all"];
+    applyFilter();
+  };
+
+  /// Porta la voce `key` fra le righe, svuotando un filtro che la nasconde. Vero se c'è.
+  const show = (key: string): boolean => {
+    if (!unfold(key)) return false;
+    flatten();
+    if (indexOf(key) < 0) clearFilter();
+    return true;
+  };
+
   /// Col disegno grande, la ricerca aspetta che si smetta di scrivere.
   const scheduleFilter = (): void => {
     clearTimeout(searchTimer);
@@ -976,8 +991,8 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
     };
     const at = spot.list.findIndex((other) => other.key === entry.key);
     if (entry.layer) {
-      const other = next(spot.list, at, (each) => each.layer);
-      return other === null ? null : { key: other.key, place: near };
+      const key = next(spot.list, at, (each) => each.layer)?.key ?? spot.parent?.key;
+      return key === undefined ? null : { key, place: near };
     }
     const other = next(spot.list, at, () => true);
     if (other !== null) {
@@ -989,9 +1004,10 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
     }
     const { parent } = spot;
     if (parent === null) return null;
-    if (!parent.layer) return { key: parent.key, place: near };
-    // Al bordo di un livello, nel livello accanto: dal suo bordo vicino.
+    // Da un gruppo e da un sottolivello si esce; al bordo di un livello si va
+    // nel livello accanto, dal suo bordo vicino.
     const around = locate(parent.key);
+    if (!parent.layer || (around !== null && around.parent !== null)) return { key: parent.key, place: near };
     const beside = around === null ? null : next(around.list, around.list.findIndex((each) => each.key === parent.key), (each) => each.layer);
     return beside === null ? null : { key: beside.key, place: up ? "bottom" : "top" };
   };
@@ -1041,7 +1057,6 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
     return end;
   };
 
-  /// La riga in cima che contiene la riga `index`, o lei.
   /// La riga del livello più vicino che contiene la riga `index`; la riga in
   /// cima se nessuno la contiene.
   const layerOf = (index: number): number => {
@@ -1050,6 +1065,7 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
     return at >= 0 ? at : topOf(index);
   };
 
+  /// La riga in cima che contiene la riga `index`, o lei.
   const topOf = (index: number): number => {
     let at = index;
     while (rows[at]!.parent >= 0) at = rows[at]!.parent;
@@ -1066,11 +1082,11 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
   };
 
   /// Le righe dietro cui va ciò che cade sotto la riga `index`: lei, e ogni
-  /// contenitore di cui è l'ultima riga, fino al livello escluso.
+  /// contenitore di cui è l'ultima riga, fino al livello in cima escluso.
   const afterChain = (index: number): number[] => {
     const chain = [index];
     const below = rows[index + 1]?.level ?? 0;
-    for (let at = rows[index]!.parent; at >= 0 && !rows[at]!.entry.layer && below <= rows[at]!.level; at = rows[at]!.parent) chain.push(at);
+    for (let at = rows[index]!.parent; at >= 0 && (!rows[at]!.entry.layer || rows[at]!.parent >= 0) && below <= rows[at]!.level; at = rows[at]!.parent) chain.push(at);
     return chain;
   };
 
@@ -1124,7 +1140,7 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
         ? offer({ key, place: "before" }, { index: top, place: "before", depth })
         : offer({ key, place: "after" }, { index: end, place: "after", depth });
     }
-    if (row.entry.layer) {
+    if (row.entry.layer && row.parent < 0) {
       // Sul bordo alto di un livello, in fondo a ciò che sta sopra.
       if (part < 0.25 && index > 0) {
         const above = topOf(index - 1);
@@ -1134,7 +1150,7 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
       }
       return into(index, "top");
     }
-    if (row.branch) {
+    if (row.branch || row.entry.layer) {
       if (part < 0.25) return before(index);
       if (part <= 0.75 || lastOf(index) > index) return into(index, "top");
     } else if (part < 0.5) {
@@ -1471,7 +1487,6 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
 
   const relabel = (): void => {
     heading.textContent = t("draw.objects");
-    empty.textContent = t("draw.objects.empty");
     search.placeholder = t("draw.objects.search");
     search.setAttribute("aria-label", t("draw.objects.search.label"));
     kindSelect.setAttribute("aria-label", t("draw.objects.kind"));
@@ -1550,8 +1565,7 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
       tree.focus({ preventScroll: true });
     },
     locate(key) {
-      if (!unfold(key)) return false;
-      flatten();
+      if (!show(key)) return false;
       active = key;
       render();
       reveal();
@@ -1560,23 +1574,10 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
     setFiltering(on) {
       if (filterBar.hidden === !on) return;
       filterBar.hidden = !on;
-      if (on) return;
-      search.value = "";
-      kindSelect.value = "all";
-      applyFilter();
+      if (!on) clearFilter();
     },
     rename(key) {
-      if (indexOf(key) < 0) {
-        unfold(key);
-        flatten();
-        // Una voce che il filtro non mostra lo svuota.
-        if (indexOf(key) < 0 && filtering()) {
-          search.value = "";
-          kindSelect.value = "all";
-          applyFilter();
-        }
-        render();
-      }
+      if (indexOf(key) < 0 && show(key)) render();
       return startRename(key);
     },
     relabel,

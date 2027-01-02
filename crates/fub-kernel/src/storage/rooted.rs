@@ -12,6 +12,11 @@ use super::{
     DirEntry, EntryKind, FileIdentity, FileWitness, Merge, Stat, VaultStorage, WriteBits,
 };
 
+mod append;
+#[cfg(test)]
+mod case_only_tests;
+mod listing;
+
 /// Filesystem di produzione ancorato alla directory aperta al mount.
 ///
 /// `root` resta soltanto il namespace logico usato dal kernel. Le operazioni
@@ -239,29 +244,13 @@ impl RootedFsStorage {
         }
         #[cfg(windows)]
         {
-            use std::mem::MaybeUninit;
-            use std::os::windows::io::AsRawHandle;
-            use windows_sys::Win32::Storage::FileSystem::{
-                GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION, FILE_FLAG_BACKUP_SEMANTICS,
-            };
+            use windows_sys::Win32::Storage::FileSystem::FILE_FLAG_BACKUP_SEMANTICS;
             // Anche una cartella ha un'identità (lo spazio per-documento che
             // cambia solo le maiuscole): senza il flag si apre solo un file.
             let mut options = OpenOptions::new();
             options.read(true).custom_flags(FILE_FLAG_BACKUP_SEMANTICS);
             let file = self.dir.open_with(self.rel(path)?, &options)?;
-            let mut info = MaybeUninit::<BY_HANDLE_FILE_INFORMATION>::zeroed();
-            // SAFETY: l'handle resta vivo e il puntatore indica storage valido.
-            let ok =
-                unsafe { GetFileInformationByHandle(file.as_raw_handle() as _, info.as_mut_ptr()) };
-            if ok == 0 {
-                return Err(io::Error::last_os_error());
-            }
-            // SAFETY: un ritorno non-zero inizializza la struttura.
-            let info = unsafe { info.assume_init() };
-            Ok(FileIdentity {
-                volume: info.dwVolumeSerialNumber as u64,
-                file: ((info.nFileIndexHigh as u64) << 32) | info.nFileIndexLow as u64,
-            })
+            Self::handle_identity(&file.into_std())
         }
     }
 
@@ -322,6 +311,13 @@ impl RootedFsStorage {
             },
             mtime,
         }
+    }
+
+    fn stat_entry(entry: &cap_std::fs::DirEntry) -> io::Result<Stat> {
+        let file_type = entry.file_type()?;
+        super::stat_listed(file_type.is_dir(), file_type.is_file(), |kind| {
+            Ok(Self::stat_metadata(&entry.metadata()?, kind))
+        })
     }
 
     fn stat_following(&self, path: &Utf8Path) -> io::Result<Stat> {
@@ -493,14 +489,12 @@ impl RootedFsStorage {
         }
         let permissions = existing.map(|m| m.permissions());
 
-        let mut options = OpenOptions::new();
-        options.write(true).create_new(true);
         let (tmp, mut file) = {
             let mut opened = None;
             for _ in 0..64 {
                 let tmp_abs = parent.join(temp_name(name));
                 let tmp = self.rel_buf(&tmp_abs)?;
-                match self.dir.open_with(&tmp, &options) {
+                match super::create_temporary(&self.dir, tmp.as_ref(), permissions.as_ref()) {
                     Ok(file) => {
                         opened = Some((tmp, file));
                         break;
@@ -565,7 +559,7 @@ impl RootedFsStorage {
         }
         let parent = path.parent().unwrap_or(&self.root);
         let name = path.file_name().unwrap_or("senza-nome");
-        let lock_abs = parent.join(format!(".{name}.lock"));
+        let lock_abs = parent.join(super::lock_name(name));
         let lock_rel = self.rel_buf(&lock_abs)?;
         let mut options = OpenOptions::new();
         options.write(true).create_new(true);
@@ -916,8 +910,14 @@ struct HeldLock<'a> {
 
 impl Drop for HeldLock<'_> {
     fn drop(&mut self) {
-        for name in &self.names {
-            self.storage.remove_held_lock(name, &self.file);
+        for (index, name) in self.names.iter().enumerate() {
+            // Due nomi dello stesso lock (`nota` e `Nota` dove il caso non
+            // conta) sono una voce sola: tolto il primo, sotto il secondo può
+            // esserci già il lock nuovo di un altro writer, che non si tocca.
+            let ours = index == 0 || matches!(self.storage.still_names(name, &self.file), Ok(true));
+            if ours {
+                self.storage.remove_held_lock(name, &self.file);
+            }
         }
         // `file` si chiude dopo questo corpo, e con lui si rilascia il lock.
     }
@@ -992,40 +992,12 @@ impl VaultStorage for RootedFsStorage {
         })
     }
 
-    /// La stessa regola della scrittura ([`Self::unsafe_write_target`]): un
-    /// symlink, un hardlink o un target non regolare dentro il vault non si
-    /// appende, perché le righe finirebbero nel file a cui il collegamento
-    /// porta (un registro `.fub/journal.jsonl` che punta a una nota la
-    /// riempirebbe di JSON). Si guarda prima di aprire e di nuovo sul file
-    /// aperto, prima di scrivere un byte: un collegamento messo al posto del
-    /// file fra le due cose ha un'altra identità e si rifiuta.
     fn append(&self, path: &Utf8Path, bytes: &[u8]) -> io::Result<()> {
-        self.create_parent(path)?;
-        let refuse =
-            |why: &str| io::Error::new(io::ErrorKind::InvalidInput, format!("{why}: {path}"));
-        if self.unsafe_write_target(path)? {
-            return Err(refuse(
-                "append rifiutato su symlink, hardlink o target non regolare",
-            ));
-        }
-        let mut options = OpenOptions::new();
-        options.append(true).create(true);
-        let mut file = self.dir.open_with(self.rel(path)?, &options)?;
-        let opened = file.metadata()?;
-        if !opened.is_file() || Self::handle_link_count(&file, &opened)? != 1 {
-            return Err(refuse("append rifiutato su un target non regolare"));
-        }
-        #[cfg(unix)]
-        {
-            use cap_std::fs::MetadataExt;
-            let named = self.dir.symlink_metadata(self.rel(path)?)?;
-            if named.file_type().is_symlink()
-                || (named.dev(), named.ino()) != (opened.dev(), opened.ino())
-            {
-                return Err(refuse("target cambiato durante l'append"));
-            }
-        }
-        file.write_all(bytes)
+        self.append_to(path, bytes).map(|_| ())
+    }
+
+    fn append_synced(&self, path: &Utf8Path, bytes: &[u8]) -> io::Result<()> {
+        self.append_to(path, bytes)?.sync_data()
     }
 
     fn rename(&self, from: &Utf8Path, to: &Utf8Path) -> io::Result<()> {
@@ -1113,38 +1085,7 @@ impl VaultStorage for RootedFsStorage {
     }
 
     fn list(&self, dir: &Utf8Path) -> io::Result<Vec<DirEntry>> {
-        let read = if dir == self.root {
-            self.dir.entries()?
-        } else {
-            self.dir.read_dir(self.rel(dir)?)?
-        };
-        let mut out = Vec::new();
-        for entry in read {
-            let entry = entry?;
-            let Some(path) = super::utf8_entry_path(dir, &entry.file_name()) else {
-                continue;
-            };
-            let file_type = entry.file_type()?;
-            let kind = if file_type.is_dir() {
-                EntryKind::Dir
-            } else if file_type.is_file() {
-                EntryKind::File
-            } else {
-                EntryKind::Other
-            };
-            let stat = if kind == EntryKind::Other {
-                Stat {
-                    kind,
-                    size: 0,
-                    mtime: 0,
-                }
-            } else {
-                Self::stat_metadata(&entry.metadata()?, kind)
-            };
-            out.push(DirEntry { path, stat });
-        }
-        out.sort_by(|a, b| a.path.cmp(&b.path));
-        Ok(out)
+        self.list_entries(dir)
     }
 
     fn stat(&self, path: &Utf8Path) -> io::Result<Stat> {
@@ -1367,7 +1308,7 @@ mod tests {
     /// Esegue `operation` su un altro thread e rende il suo esito se è tornata
     /// entro `patience`: serve a provare che un'operazione **aspetta** un lock.
     /// Il ricevitore resta a chi deve raccogliere l'esito più tardi.
-    fn finishes_within<T: Send + 'static>(
+    pub(super) fn finishes_within<T: Send + 'static>(
         patience: std::time::Duration,
         operation: impl FnOnce() -> T + Send + 'static,
     ) -> (std::sync::mpsc::Receiver<T>, Option<T>) {
@@ -1514,38 +1455,6 @@ mod tests {
             .recv_timeout(std::time::Duration::from_secs(30))
             .expect("due spostamenti incrociati si aspettano a vicenda");
         assert!(a.exists(&left) != a.exists(&right));
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn move_between_aliases_of_one_lock_takes_it_once() {
-        let temp = tempfile::tempdir().unwrap();
-        let root = Utf8PathBuf::from_path_buf(temp.path().to_owned()).unwrap();
-        let storage = RootedFsStorage::open(&root).unwrap();
-        let from = root.join("nota.md");
-        let to = root.join("Nota.md");
-        storage.write(&from, b"testo").unwrap();
-        // Dove il caso non conta (APFS di default) i due compagni di lock sono
-        // già lo stesso file; dove il caso conta lo diventano con un hardlink.
-        std::fs::write(root.join(".nota.md.lock"), b"").unwrap();
-        if let Err(error) =
-            std::fs::hard_link(root.join(".nota.md.lock"), root.join(".Nota.md.lock"))
-        {
-            assert_eq!(error.kind(), io::ErrorKind::AlreadyExists, "{error}");
-        }
-        {
-            use std::os::unix::fs::MetadataExt;
-            let inode = |name: &str| std::fs::metadata(root.join(name)).unwrap().ino();
-            assert_eq!(inode(".nota.md.lock"), inode(".Nota.md.lock"));
-        }
-
-        let (_, moved) = finishes_within(std::time::Duration::from_secs(5), move || {
-            storage.rename_no_replace(&from, &to)
-        });
-        moved
-            .expect("un lock preso due volte dallo stesso processo aspetta sé stesso")
-            .unwrap();
-        assert_eq!(std::fs::read(root.join("Nota.md")).unwrap(), b"testo");
     }
 
     #[cfg(unix)]

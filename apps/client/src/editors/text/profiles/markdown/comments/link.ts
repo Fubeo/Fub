@@ -16,15 +16,15 @@ export interface CommentLink {
   readonly changes: BlockAnchor["changes"];
 }
 
-/// Il link al blocco che contiene `pos`, nella nota `page`; `null` senza il
+/// Il link al blocco che contiene `pos`, nella nota `page` (`doc` è il suo file); `null` senza il
 /// modello dei blocchi (Sorgente semplice) o fuori da ogni blocco.
-export function commentLink(state: EditorState, pos: number, page: string | null): CommentLink | null {
+export function commentLink(state: EditorState, pos: number, page: string | null, doc: string | null = null): CommentLink | null {
   const model = state.field(blockModel, false);
   if (!model) return null;
   const index = innermostAt(model.blocks, pos);
   if (index < 0) return null;
   const anchor = blockAnchor(state, model.blocks, index);
-  return { link: blockLink(page, anchor.fragment), fragment: anchor.fragment, changes: anchor.changes };
+  return { link: blockLink(page, anchor.fragment, doc), fragment: anchor.fragment, changes: anchor.changes };
 }
 
 /// La nota ha di che fare il link: il modello dei blocchi.

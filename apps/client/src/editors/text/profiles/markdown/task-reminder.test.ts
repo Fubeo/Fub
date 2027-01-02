@@ -131,6 +131,12 @@ describe("la scrittura del promemoria", () => {
     expect(written("- [ ] Chiama\n", null)).toBe("- [ ] Chiama\n");
   });
 
+  it("dentro un codice o un evidenziato cambia lì, e si toglie intero", () => {
+    const when = { date: "2026-11-20", time: "08:00" };
+    expect(written("- [ ] Chiama ⏰ `2026-11-13 09:00` poi", when)).toBe("- [ ] Chiama ⏰ `2026-11-20 08:00` poi");
+    expect(written("- [ ] Chiama ⏰ ==2026-11-13 09:00== poi", null)).toBe("- [ ] Chiama poi");
+  });
+
   it("il compito si riconosce anche in una citazione e in una sottovoce", () => {
     expect(written("> - [ ] Chiama\n", { date: "2026-11-20", time: "09:00" })).toBe("> - [ ] Chiama ⏰ 2026-11-20 09:00\n");
     expect(written("- voce\n  - [ ] Chiama\n", { date: "2026-11-20", time: "09:00" }, 2))

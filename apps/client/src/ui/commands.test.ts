@@ -596,6 +596,13 @@ describe("la sintassi di una scorciatoia", () => {
     expect(parseChords("  Mod-k   d  ")).toHaveLength(2);
   });
 
+  it("gli spazi sono quelli di Rust: U+0085 separa, U+FEFF no", () => {
+    expect(parseChords("\u0085Mod-k\u0085d")).toHaveLength(2);
+    expect(parseChords("\ufeffMod-k")).toBeNull();
+    expect(validateKeybinding("Mod-k ||\u0085Mod-j")).toMatchObject({ valid: true });
+    expect(validateKeybinding("\u0085")).toEqual({ valid: true, normalized: null });
+  });
+
   it("il primo tasto porta un modificatore, il secondo no", () => {
     // La regola in due metà: il primo perché ruberebbe una lettera a chi
     // scrive, il secondo perché il primo ha aperto una modalità che dura quanto

@@ -8,6 +8,12 @@ import { createTextEngine } from "../../engine";
 import { markdownCompletions, newNoteCompletion } from "./completions";
 import { markdownGrammar } from "./grammar";
 
+const notices = vi.hoisted(() => [] as { message: string; tone: string | undefined }[]);
+vi.mock("../../../../ui/notify", async (actual) => ({
+  ...(await actual<typeof import("../../../../ui/notify")>()),
+  notify: (message: string, tone?: string) => void notices.push({ message, tone }),
+}));
+
 // Invio dentro un link appena scritto non lo spezza (gesti-editor scrittura
 // #92, #95; prototipo 3174, `openLinkAc`): sceglie una nota, crea il link a
 // una nota nuova, o chiude il link; mai un a capo fra `[[` e `]]`.
@@ -111,6 +117,19 @@ describe("Invio dentro un link appena scritto", () => {
     }
   });
 
+  it("«Crea» sul nome di un link con l'alias cambia il nome e tiene l'alias", async () => {
+    const { engine, view } = editor(["Alfa.md"]);
+    try {
+      type(view, String.raw`vedi [[Zeta\|al]] e poi`, "vedi [[Zeta".length);
+      expect(await menu(view)).toEqual(["Crea «Zeta»"]);
+      expect(enter(view)).toBe(true);
+      expect(engine.getDoc()).toBe(String.raw`vedi [[Zeta\|al]] e poi`);
+      expect(view.state.selection.main.head).toBe(String.raw`vedi [[Zeta\|al]]`.length);
+    } finally {
+      engine.destroy();
+    }
+  });
+
   it("con la nota che c'è, Invio sceglie lei e «Crea» non c'è", async () => {
     const { engine, view } = editor(["Zeta.md", "Zetaplus.md"]);
     try {
@@ -146,6 +165,20 @@ describe("Invio dentro un link appena scritto", () => {
     }
   });
 
+  it("in una formula `[[` sono parentesi: Invio non scrive `]]`", () => {
+    const { engine, view } = editor();
+    try {
+      for (const [before, after] of [["vale $[[a", ",b]$ qui"], ["$$\n[[a", ",b]\n$$"]] as const) {
+        engine.setDoc(before + after);
+        view.dispatch({ selection: EditorSelection.cursor(before.length) });
+        enter(view);
+        expect(engine.getDoc()).not.toContain("]]");
+      }
+    } finally {
+      engine.destroy();
+    }
+  });
+
   it("dentro un blocco di codice Invio va a capo", () => {
     const { engine, view } = editor();
     try {
@@ -171,8 +204,9 @@ describe("«Crea» fra le proposte", () => {
     expect(newNoteCompletion([], "Aree/")).toEqual([]);
   });
 
-  it("la scelta scrive il link chiuso e crea la nota; una creazione che fallisce lascia il link", async () => {
+  it("la scelta scrive il link chiuso e crea la nota; una creazione che fallisce lascia il link e lo dice", async () => {
     for (const outcome of ["ok", "guasto"] as const) {
+      notices.length = 0;
       const created: string[] = [];
       const create = async (path: string) => {
         created.push(path);
@@ -198,6 +232,7 @@ describe("«Crea» fra le proposte", () => {
         expect(created).toEqual(["Zeta"]);
         await new Promise((done) => setTimeout(done, 0));
         expect(engine.getDoc()).toBe("vedi [[Zeta]]");
+        expect(notices).toEqual(outcome === "ok" ? [] : [{ message: expect.stringContaining("«Zeta»"), tone: "guasto" }]);
       } finally {
         engine.destroy();
       }

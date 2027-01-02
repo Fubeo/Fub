@@ -204,10 +204,15 @@ export function readNumber(text: string, decimal: "," | "."): number | null {
 }
 
 /// Un numero nella forma della lingua, senza separatore delle migliaia: si
-/// rilegge uguale con `readNumber`.
+/// rilegge uguale con `readNumber`, che non conosce gli esponenti: `1e+21` e
+/// `1e-7` si scrivono per intero.
 export function formatNumber(value: number, decimal: "," | "."): string {
-  const text = String(value);
-  return /e/i.test(text) ? text : text.replace(".", decimal);
+  const parts = /^(-?)(\d)(?:\.(\d+))?e([+-]\d+)$/.exec(String(value));
+  if (!parts) return String(value).replace(".", decimal);
+  const digits = parts[2]! + (parts[3] ?? "");
+  const point = Number(parts[4]) + 1;
+  if (point <= 0) return `${parts[1]}0${decimal}${"0".repeat(-point)}${digits}`;
+  return `${parts[1]}${digits.padEnd(point, "0")}`;
 }
 
 /// Una data scritta come `2026-03-18`, controllata sul calendario, o `null`.
@@ -264,7 +269,7 @@ export function propertyKind(raws: Iterable<unknown>): ValueKind {
 /// per una data si scrive la data ISO, che il modello confronta con le date.
 /// Senza specie nota vale la regola di `scalar` della ricerca: un numero o un
 /// booleano scritti nella forma canonica diventano numero e booleano, il resto
-/// testo. Un valore che non si legge nella sua specie resta testo:
+/// testo, anche un numero che riscritto cambierebbe (`007`). Un valore che non si legge nella sua specie resta testo:
 /// `valueProblem` lo dice prima che si scriva.
 export function typedValue(text: string, kind: ValueKind = "other", decimal: "," | "." = "."): string | number | boolean {
   const value = text.trim();
@@ -274,14 +279,18 @@ export function typedValue(text: string, kind: ValueKind = "other", decimal: ","
   if (value === "false") return false;
   if (/^[+-]?(\d+\.?\d*|\.\d+)$/.test(value)) {
     const number = Number(value);
-    if (Number.isFinite(number)) return number;
+    // «007» e «1.10» da numeri cambierebbero: restano testo, che il modello
+    // confronta come numero con un numero.
+    if (String(number) === value) return number;
   }
   return value;
 }
 
 /// Perché il valore di una condizione a vista non si può scrivere: non è un
-/// numero per una proprietà numero, o non è una data per una data.
-export function valueProblem(condition: VisualCondition, typing: ValueTyping): "number" | "date" | null {
+/// numero per una proprietà numero, o non è una data per una data. Una
+/// condizione che il file (`origin`) ha già così non è un problema: resta com'è.
+export function valueProblem(condition: VisualCondition, typing: ValueTyping, origin: FilterDef = "all"): "number" | "date" | null {
+  if (writtenPart(condition, typing, origin) !== null) return null;
   if (condition.subject === null || VALUELESS.has(condition.op) || condition.value.trim() === "") return null;
   const kind = typing.kind(condition.subject.trim());
   if (kind === "number" && readNumber(condition.value, typing.decimal) === null) return "number";
@@ -355,9 +364,24 @@ export function conditionDef(condition: VisualCondition, typing: ValueTyping = C
   return { condition: { property, op: condition.op as FilterOp, value: typedValue(condition.value, typing.kind(property), typing.decimal) } };
 }
 
-/// Le condizioni a vista nel modello; quelle incomplete non contano.
-export function filterOfVisual(conditions: readonly VisualCondition[], typing: ValueTyping = CANONICAL): FilterDef {
-  return allOf(conditions.filter(completeCondition).map((condition) => conditionDef(condition, typing)));
+/// La condizione di `origin`, il filtro scritto nel file, che la forma a vista
+/// mostra proprio così, o `null`. Una data con l'orario, un valore vuoto o una
+/// chiave col prefisso `prop.` la forma a vista li direbbe in altro modo: una
+/// condizione che nessuno ha cambiato si riscrive com'era.
+function writtenPart(condition: VisualCondition, typing: ValueTyping, origin: FilterDef): FilterDef | null {
+  return conjuncts(origin).find((part) => {
+    const shown = visualCondition(part, typing.decimal);
+    return shown !== null && shown.subject === condition.subject && shown.op === condition.op && shown.value === condition.value;
+  }) ?? null;
+}
+
+/// Le condizioni a vista nel modello; quelle incomplete non contano. Quelle
+/// che `origin` ha già restano com'erano.
+export function filterOfVisual(conditions: readonly VisualCondition[], typing: ValueTyping = CANONICAL, origin: FilterDef = "all"): FilterDef {
+  return allOf(conditions.flatMap((condition) => {
+    const written = writtenPart(condition, typing, origin);
+    return written !== null ? [written] : completeCondition(condition) ? [conditionDef(condition, typing)] : [];
+  }));
 }
 
 const folderPath = (value: string): string => value.trim().replace(/^\/+|\/+$/g, "");

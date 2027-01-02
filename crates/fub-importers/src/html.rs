@@ -17,8 +17,26 @@ use fub_abi::traits::HostApi;
 use fub_abi::transfer::{ImportProvider, ImportReport, ImportRequest, ImportSource, NoteLevel};
 use fub_abi::PluginError;
 
-use crate::common::{bad_args, content_hash_hex, is_cancelled, resolve_destination, write_doc};
+use crate::common::{content_hash_hex, resolve_destination, write_doc};
 use crate::notes;
+use crate::source_errors::{self as errors, bad, bad_file, limit_mib};
+
+mod blocks;
+mod entities;
+mod inline;
+mod style;
+mod tokens;
+
+use blocks::Blocks;
+use entities::decode_entities;
+use inline::InlineState;
+use style::{
+    code_language, emphasis, formula, formula_ends, has_class, raised, span, styled_index, MARKERS,
+};
+use tokens::{
+    attr, dropped_index, is_self_closing, page_title, parse_attrs, tag_name, tokenize, Token,
+    DROPPED_TAGS,
+};
 
 /// Il tetto di immagini di un import è pieno: le altre restano come indirizzi.
 const ASSET_LIMIT: &str = "transfer.html.asset_limit";
@@ -200,112 +218,54 @@ fn suggested_name(url: &str) -> String {
     }
 }
 
+/// Vero se ciò che segue una `&` la fa leggere come riferimento a carattere:
+/// `#` e cifre, `#x` e cifre esadecimali, o un nome, chiusi da `;`.
+fn starts_reference(rest: &str) -> bool {
+    let Some(end) = rest.bytes().take(33).position(|b| b == b';') else {
+        return false;
+    };
+    let body = &rest.as_bytes()[..end];
+    let all = |digits: &[u8], ok: fn(&u8) -> bool| !digits.is_empty() && digits.iter().all(ok);
+    match body {
+        [b'#', b'x' | b'X', hex @ ..] => all(hex, u8::is_ascii_hexdigit),
+        [b'#', digits @ ..] => all(digits, u8::is_ascii_digit),
+        [first, ..] => first.is_ascii_alphabetic() && all(body, u8::is_ascii_alphanumeric),
+        [] => false,
+    }
+}
+
+/// Una pagina che mostra `&lt;b&gt;` porta qui quel testo già sciolto: senza
+/// la barra davanti alla `&` il Markdown lo leggerebbe `<b>`. Una `&` che non
+/// comincia un riferimento a carattere resta com'è.
 fn esc_text(s: &str) -> String {
-    // Escape Markdown (`\*_`[`) + `<` come sequenza `&lt;` senza scriverla
+    // Escape Markdown (`\*_`[]`) + `<` come sequenza `&lt;` senza scriverla
     // come literal contabile dal presidio `one_escape_table` (che cerca
     // entità nel codice di produzione): la sequenza è costruita per char.
     let lt: String = ['&', 'l', 't', ';'].iter().collect();
     let mut out = String::with_capacity(s.len());
-    for c in s.chars() {
+    for (at, c) in s.char_indices() {
         match c {
+            '&' if starts_reference(&s[at + 1..]) => out.push_str("\\&"),
             '\\' => out.push_str("\\\\"),
             '*' => out.push_str("\\*"),
             '_' => out.push_str("\\_"),
             '`' => out.push_str("\\`"),
             '[' => out.push_str("\\["),
+            ']' => out.push_str("\\]"),
             '<' => out.push_str(&lt),
+            // Evidenziato, barrato e commento, e le formule: come li scioglie
+            // chi scrive il Markdown di Fub.
+            '=' | '~' | '%' if s[at + 1..].starts_with(c) => {
+                out.push('\\');
+                out.push(c);
+            }
+            '$' if s[at + 1..].starts_with(|next: char| !next.is_whitespace()) => {
+                out.push_str("\\$");
+            }
             _ => out.push(c),
         }
     }
     out
-}
-
-fn parse_attrs(tag: &str) -> Vec<(String, String)> {
-    let mut attrs = Vec::new();
-    let b = tag.as_bytes();
-    let mut i = 0;
-    // Skip `<` or `</` + tag name.
-    if i < b.len() && b[i] == b'<' {
-        i += 1;
-    }
-    if i < b.len() && b[i] == b'/' {
-        i += 1;
-    }
-    while i < b.len() && !b[i].is_ascii_whitespace() && b[i] != b'>' && b[i] != b'/' {
-        i += 1;
-    }
-    while i < b.len() {
-        while i < b.len() && (b[i].is_ascii_whitespace() || b[i] == b'/') {
-            if b[i] == b'>' {
-                break;
-            }
-            i += 1;
-        }
-        if i >= b.len() || b[i] == b'>' {
-            break;
-        }
-        let ns = i;
-        while i < b.len()
-            && (b[i].is_ascii_alphanumeric() || matches!(b[i], b':' | b'_' | b'-' | b'.'))
-        {
-            i += 1;
-        }
-        if ns == i {
-            i += 1;
-            continue;
-        }
-        let name: String = tag[ns..i].to_ascii_lowercase();
-        while i < b.len() && b[i].is_ascii_whitespace() {
-            i += 1;
-        }
-        if i >= b.len() || b[i] != b'=' {
-            continue;
-        }
-        i += 1;
-        while i < b.len() && b[i].is_ascii_whitespace() {
-            i += 1;
-        }
-        if i >= b.len() {
-            break;
-        }
-        let (val, next) = if b[i] == b'"' || b[i] == b'\'' {
-            let q = b[i];
-            let vs = i + 1;
-            let mut ve = vs;
-            while ve < b.len() && b[ve] != q {
-                ve += 1;
-            }
-            (tag[vs..ve.min(b.len())].to_string(), ve.min(b.len()) + 1)
-        } else {
-            let vs = i;
-            let mut ve = vs;
-            while ve < b.len() && !b[ve].is_ascii_whitespace() && b[ve] != b'>' {
-                ve += 1;
-            }
-            (tag[vs..ve].to_string(), ve)
-        };
-        attrs.push((name, val));
-        i = next.min(b.len() + 1);
-        if i > b.len() {
-            break;
-        }
-    }
-    attrs
-}
-
-fn attr<'a>(attrs: &'a [(String, String)], name: &str) -> Option<&'a str> {
-    attrs
-        .iter()
-        .find(|(k, _)| k == name)
-        .map(|(_, v)| v.as_str())
-}
-
-fn tag_name(tag: &str) -> String {
-    let t = tag.trim_start_matches('<').trim_start_matches('/');
-    t.chars()
-        .take_while(|c| c.is_ascii_alphanumeric())
-        .collect::<String>()
-        .to_ascii_lowercase()
 }
 
 fn is_http_img(src: &str) -> bool {
@@ -313,7 +273,10 @@ fn is_http_img(src: &str) -> bool {
         return false;
     }
     let lower = src.to_ascii_lowercase();
-    (lower.starts_with("http://") || lower.starts_with("https://"))
+    let rest = lower
+        .strip_prefix("http://")
+        .or_else(|| lower.strip_prefix("https://"));
+    rest.is_some_and(|r| !r.is_empty())
         && !src
             .chars()
             .any(|c| c.is_whitespace() || c == '"' || c == '<' || c == '>')
@@ -329,26 +292,31 @@ fn browser_href(raw: &str) -> String {
         .collect()
 }
 
-/// Le entità nominate che una destinazione risolve per vedere il suo schema:
-/// quelle che scrivono punteggiatura ASCII o un tab.
-const DEST_ENTITIES: [(&str, &str); 11] = [
-    ("amp", "&"),
-    ("colon", ":"),
-    ("sol", "/"),
-    ("quest", "?"),
-    ("num", "#"),
-    ("lt", "<"),
-    ("gt", ">"),
-    ("quot", "\""),
-    ("apos", "'"),
-    ("Tab", "\t"),
-    ("NewLine", "\n"),
-];
+/// Un indirizzo come destinazione: gli spazi e i segni che la chiuderebbero
+/// diventano la loro codifica percentuale, come nella barra del browser.
+/// Gemella di `linkAddress` in `convert.js`.
+fn link_address(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    for c in browser_href(raw).chars() {
+        match c {
+            ' ' => out.push_str("%20"),
+            '"' => out.push_str("%22"),
+            '<' => out.push_str("%3C"),
+            '>' => out.push_str("%3E"),
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
+fn attr_text(value: &str) -> String {
+    decode_entities(value)
+}
 
 /// Gli escape e le entità che il Markdown risolve in una destinazione,
 /// quanto basta per vedere lo schema che porterà: gli escape di
-/// punteggiatura, i riferimenti numerici e i nomi di [`DEST_ENTITIES`]; un
-/// nome sconosciuto resta com'è. Gemella di `markdownDestination` in
+/// punteggiatura, i riferimenti numerici e i nomi dell'HTML; un nome
+/// sconosciuto resta com'è. Gemella di `markdownDestination` in
 /// `convert.js`.
 fn markdown_destination(dest: &str) -> String {
     let mut unescaped = String::with_capacity(dest.len());
@@ -363,63 +331,7 @@ fn markdown_destination(dest: &str) -> String {
         }
         unescaped.push(c);
     }
-    let mut out = String::with_capacity(unescaped.len());
-    let mut rest = unescaped.as_str();
-    while let Some(c) = rest.chars().next() {
-        if c == '&' {
-            if let Some((decoded, len)) = entity_at(rest) {
-                out.push_str(&decoded);
-                rest = &rest[len..];
-                continue;
-            }
-        }
-        out.push(c);
-        rest = &rest[c.len_utf8()..];
-    }
-    out
-}
-
-/// Il riferimento a carattere all'inizio di `s` (che comincia con `&`) e la
-/// sua lunghezza: `&#x` e da uno a sei esadecimali, `&#` e da una a sette
-/// cifre, o un nome di 2..=32 lettere e cifre, sempre chiusi da `;`.
-fn entity_at(s: &str) -> Option<(String, usize)> {
-    let b = s.as_bytes();
-    let run = |from: usize, max: usize, ok: fn(&u8) -> bool| {
-        b.get(from..).map_or(0, |tail| {
-            tail.iter().take(max).take_while(|c| ok(c)).count()
-        })
-    };
-    let closed = |end: usize| b.get(end) == Some(&b';');
-    let numeric = |digits: &str, radix: u32| {
-        let code = u32::from_str_radix(digits, radix).unwrap_or(0);
-        let valid = code != 0 && !(0xd800..=0xdfff).contains(&code);
-        char::from_u32(code)
-            .filter(|_| valid)
-            .unwrap_or('\u{fffd}')
-            .to_string()
-    };
-    match (b.get(1), b.get(2)) {
-        (Some(b'#'), Some(b'x' | b'X')) => {
-            let n = run(3, 6, u8::is_ascii_hexdigit);
-            (n > 0 && closed(3 + n)).then(|| (numeric(&s[3..3 + n], 16), 4 + n))
-        }
-        (Some(b'#'), _) => {
-            let n = run(2, 7, u8::is_ascii_digit);
-            (n > 0 && closed(2 + n)).then(|| (numeric(&s[2..2 + n], 10), 3 + n))
-        }
-        (Some(first), _) if first.is_ascii_alphabetic() => {
-            let n = run(2, 31, u8::is_ascii_alphanumeric);
-            (n > 0 && closed(2 + n)).then(|| {
-                let name = &s[1..2 + n];
-                let decoded = DEST_ENTITIES
-                    .iter()
-                    .find(|(known, _)| *known == name)
-                    .map_or(&s[..3 + n], |(_, value)| value);
-                (decoded.to_string(), 3 + n)
-            })
-        }
-        _ => None,
-    }
+    decode_entities(&unescaped)
 }
 
 /// Una destinazione non http che il Markdown può portare così com'è. Lo
@@ -454,56 +366,74 @@ fn md_url(u: &str) -> String {
     }
 }
 
-fn tokenize(html: &str) -> Vec<&str> {
-    // Split into tags / text / comments; comments dropped silently.
-    let mut out = Vec::new();
-    let b = html.as_bytes();
-    let mut i = 0;
-    while i < b.len() {
-        if html[i..].starts_with("<!--") {
-            if let Some(end) = html[i..].find("-->") {
-                i += end + 3;
-            } else {
-                break;
-            }
-            continue;
-        }
-        if b[i] == b'<' {
-            if let Some(end) = html[i..].find('>') {
-                out.push(&html[i..i + end + 1]);
-                i += end + 1;
-            } else {
-                out.push(&html[i..]);
-                break;
-            }
-        } else if let Some(next) = html[i..].find('<') {
-            out.push(&html[i..i + next]);
-            i += next;
-        } else {
-            out.push(&html[i..]);
-            break;
-        }
-    }
-    out
-}
+/// Tetto di `start` su `<ol>`: il Markdown accetta al più nove cifre
+/// (`1234567890.` non è una voce di elenco). Gemella di `MAX_LIST_START` in
+/// `convert.js`.
+const MAX_LIST_START: u64 = 999_999_999;
 
-/// The everyday HTML subset → Markdown. Unknown tags degrade to their text;
-/// hostile constructs are dropped with a note (same policy as the clipper).
+/// Tetto di colonne o righe che una cella dice di occupare.
+const MAX_SPAN: usize = 1000;
+
+/// Converte il sottoinsieme HTML comune in Markdown (gemella di
+/// `htmlToMarkdown` in `apps/clipper/src/convert.js`): i tag sconosciuti
+/// lasciano il loro testo, i costrutti ostili vengono scartati con una nota.
+/// Nei blocchi di codice (`<pre>`) porta solo `\r\n` e `\r` isolati a `\n`
+/// senza toccare altro; la pulizia finale (spazi e tab in fondo a ogni riga,
+/// al più una riga vuota di seguito, nessuna riga vuota ai bordi) passa solo
+/// sui tratti fra un blocco di codice e l'altro, che vengono poi uniti ai
+/// blocchi di codice con una riga vuota. Voci di elenco, tabelle e citazioni
+/// stanno in `blocks`.
 pub fn html_to_markdown(html: &str, opts: &ClipOptions) -> (String, Vec<ClipAsset>, Vec<ClipNote>) {
     let mut assets: Vec<ClipAsset> = Vec::new();
     let mut notes: Vec<ClipNote> = Vec::new();
     let mut out: Vec<String> = Vec::new();
-    let mut list_stack: Vec<(bool, u64)> = Vec::new(); // (ordered, next)
-    let mut link_stack: Vec<Option<(String, usize)>> = Vec::new();
+    let mut blocks = Blocks::new();
+    let mut state = InlineState::new();
+    // Per ogni tag che porta enfasi, i segni aperti dai suoi elementi.
+    let mut styled: [Vec<[bool; 4]>; 10] = Default::default();
+    let mut pre_language: Option<String> = None;
+    // I pezzi prima di questo posto sono già letti.
+    let mut resume = 0usize;
+    // Dopo una formula, il suo doppione disegnato si salta.
+    let mut formula_seen = false;
+    // Una formula senza TeX, già guardata per intero, finisce qui.
+    let mut no_formula = 0usize;
     let mut pre_depth = 0usize;
-    let mut skip_depth = 0usize;
-    let mut blockquote_depth = 0usize;
+    let mut pre_text: Vec<String> = Vec::new();
+    let mut skip: Option<(usize, usize)> = None;
     let mut flattened = false;
 
-    let need_blank = |out: &mut Vec<String>| {
-        if out.last().is_some_and(|s| s != "\n\n") {
-            out.push("\n\n".to_string());
+    // Chiude un blocco `<pre>`: porta `\r\n` e `\r` isolati a `\n` senza
+    // toccare altro del corpo, e consegna il blocco recinto a `blocks`, che
+    // lo lascia intatto fino alla fine.
+    let close_pre = |state: &mut InlineState,
+                     pre_text: &mut Vec<String>,
+                     out: &mut Vec<String>,
+                     blocks: &mut Blocks,
+                     language: &mut Option<String>| {
+        state.block(out);
+        let language = language.take().unwrap_or_default();
+        let joined = pre_text.concat();
+        pre_text.clear();
+        let normalized = if joined.contains('\r') {
+            joined.replace("\r\n", "\n").replace('\r', "\n")
+        } else {
+            joined
+        };
+        let body = normalized
+            .strip_prefix('\n')
+            .unwrap_or(&normalized)
+            .trim_end_matches('\n');
+        if body.trim().is_empty() {
+            return;
         }
+        let (mut fence_len, mut run) = (3usize, 0usize);
+        for b in body.bytes() {
+            run = if b == b'`' { run + 1 } else { 0 };
+            fence_len = fence_len.max(run + 1);
+        }
+        let fence = "`".repeat(fence_len);
+        blocks.code_block(out, format!("{fence}{language}\n{body}\n{fence}"));
     };
     let push_asset = |url: &str, assets: &mut Vec<ClipAsset>, notes: &mut Vec<ClipNote>| {
         if assets.len() >= MAX_ASSETS {
@@ -517,53 +447,121 @@ pub fn html_to_markdown(html: &str, opts: &ClipOptions) -> (String, Vec<ClipAsse
     };
 
     let tokens = tokenize(html);
-    for tok in tokens {
-        if !tok.starts_with('<') {
-            if skip_depth > 0 {
-                continue;
+    let mut last_close = [None; DROPPED_TAGS.len()];
+    for (ti, token) in tokens.iter().enumerate() {
+        if let Token::Tag(tok) = *token {
+            if tok.starts_with("</") {
+                let name = tag_name(tok);
+                if let Some(slot) = dropped_index(&name) {
+                    last_close[slot] = Some(ti);
+                }
             }
-            // Unescape HTML→testo con decoder reale (niente catene `replace`
-            // ordinate a mano: `&amp;lt;` deve restare `&lt;`, non diventare `<`).
-            let decoded = quick_xml::escape::unescape(tok)
-                .map(|s| s.into_owned())
-                .unwrap_or_else(|_| tok.to_string());
-            if pre_depth > 0 {
-                out.push(decoded);
-                continue;
-            }
-            if decoded.trim().is_empty() {
-                out.push(" ".to_string());
-                continue;
-            }
-            let collapsed = decoded.split_whitespace().collect::<Vec<_>>().join(" ");
-            out.push(esc_text(&collapsed));
+        }
+    }
+    let ends = formula_ends(&tokens);
+    for (ti, token) in tokens.iter().enumerate() {
+        if ti < resume {
             continue;
         }
+        let tok = match *token {
+            Token::Text(tok) => {
+                if skip.is_some() {
+                    continue;
+                }
+                // Unescape HTML→testo in un solo passaggio (niente catene `replace`
+                // ordinate a mano: `&amp;lt;` deve restare `&lt;`, non diventare `<`).
+                let decoded = decode_entities(tok);
+                if pre_depth > 0 {
+                    pre_text.push(decoded.replace('\u{00a0}', " "));
+                    continue;
+                }
+                if !decoded.trim().is_empty() {
+                    blocks.before_text(&mut out);
+                }
+                state.text(&mut out, &decoded);
+                continue;
+            }
+            Token::Tag(tok) => tok,
+        };
         let name = tag_name(tok);
         let closing = tok.starts_with("</");
+        if let Some((skip_slot, depth)) = skip {
+            if dropped_index(&name) == Some(skip_slot) {
+                if !closing {
+                    if !is_self_closing(tok) {
+                        skip = Some((skip_slot, depth + 1));
+                    }
+                } else {
+                    let next_depth = depth.saturating_sub(1);
+                    skip = if next_depth == 0 || last_close[skip_slot] == Some(ti) {
+                        None
+                    } else {
+                        Some((skip_slot, next_depth))
+                    };
+                }
+            }
+            continue;
+        }
+        if let Some(slot) = dropped_index(&name) {
+            if !closing {
+                // Il titolo della pagina non è testo della pagina: non manca
+                // niente.
+                if name != "title" {
+                    notes.push(ClipNote::said(
+                        "info",
+                        name.clone(),
+                        ELEMENT_DROPPED,
+                        vec![Arg::text("tag", name.as_str())],
+                    ));
+                }
+                if name != "embed"
+                    && !is_self_closing(tok)
+                    && last_close[slot].is_some_and(|end| end > ti)
+                {
+                    skip = Some((slot, 1));
+                }
+            }
+            continue;
+        }
         let attrs = if !closing && !name.is_empty() {
             parse_attrs(tok)
         } else {
             Vec::new()
         };
-        if matches!(
-            name.as_str(),
-            "script" | "style" | "noscript" | "template" | "iframe" | "object" | "embed"
-        ) {
-            if !closing {
-                skip_depth += 1;
-                notes.push(ClipNote::said(
-                    "info",
-                    name.clone(),
-                    ELEMENT_DROPPED,
-                    vec![Arg::text("tag", name.as_str())],
-                ));
-            } else if skip_depth > 0 {
-                skip_depth = skip_depth.saturating_sub(1);
+        if pre_depth > 0 {
+            if name == "pre" {
+                if !closing {
+                    pre_depth += 1;
+                } else {
+                    pre_depth -= 1;
+                    if pre_depth == 0 {
+                        close_pre(
+                            &mut state,
+                            &mut pre_text,
+                            &mut out,
+                            &mut blocks,
+                            &mut pre_language,
+                        );
+                    }
+                }
+            } else if name == "code" && !closing {
+                if pre_language.is_none() && pre_text.iter().all(|text| text.trim().is_empty()) {
+                    pre_language = code_language(&attrs);
+                }
+            } else if name == "br" {
+                pre_text.push("\n".to_string());
+            } else if closing && matches!(name.as_str(), "div" | "p" | "li" | "tr") {
+                if pre_text
+                    .last()
+                    .is_some_and(|t| !t.is_empty() && !t.ends_with('\n'))
+                {
+                    pre_text.push("\n".to_string());
+                }
+            } else if !closing && name == "img" {
+                if let Some(alt) = attr(&attrs, "alt").filter(|s| !s.is_empty()) {
+                    pre_text.push(attr_text(alt));
+                }
             }
-            continue;
-        }
-        if skip_depth > 0 {
             continue;
         }
         if attrs
@@ -589,212 +587,276 @@ pub fn html_to_markdown(html: &str, opts: &ClipOptions) -> (String, Vec<ClipAsse
                 JAVASCRIPT_URL_DROPPED,
                 Vec::new(),
             ));
-            if name == "a" {
-                if !closing {
-                    link_stack.push(None);
-                } else {
-                    link_stack.pop();
+            if name == "a" && state.code_depth == 0 {
+                state.link_close(&mut out);
+            }
+            continue;
+        }
+        if let Some(slot) = styled_index(&name) {
+            if !closing {
+                if formula_seen && has_class(&attrs, "katex-html") {
+                    if let Some(end) = ends.get(&ti) {
+                        resume = end + 1;
+                        continue;
+                    }
+                }
+                let on = emphasis(slot, &attrs);
+                for (marker, _) in MARKERS.iter().zip(on).filter(|(_, on)| *on) {
+                    state.open(&mut out, marker);
+                }
+                styled[slot].push(on);
+            } else if let Some(on) = styled[slot].pop() {
+                for (marker, _) in MARKERS.iter().zip(on).rev().filter(|(_, on)| *on) {
+                    state.close(&mut out, marker);
                 }
             }
             continue;
         }
         match name.as_str() {
             "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => {
-                let level = name[1..2].parse::<usize>().unwrap_or(1);
+                state.block(&mut out);
                 if !closing {
-                    need_blank(&mut out);
-                    out.push(format!("{} ", "#".repeat(level)));
+                    let level = name[1..2].parse::<usize>().unwrap_or(1);
+                    blocks.heading_open(&mut out, level);
                 } else {
-                    out.push("\n\n".to_string());
+                    blocks.heading_close(&mut out);
                 }
             }
             "p" | "div" | "section" | "article" | "header" | "footer" | "main" => {
+                if blocks.in_heading() {
+                    // Un titolo sta su una riga: i suoi pezzi si staccano con
+                    // uno spazio.
+                    state.emit_code(&mut out);
+                    state.pending_space = true;
+                    continue;
+                }
+                state.block(&mut out);
                 if !closing {
-                    need_blank(&mut out);
+                    blocks.open(&mut out);
                 } else {
-                    out.push("\n\n".to_string());
+                    blocks.close(&mut out);
                 }
             }
-            "br" => out.push("  \n".to_string()),
+            "br" => {
+                if state.code_depth > 0 {
+                    state.text(&mut out, " ");
+                } else if blocks.in_heading() {
+                    state.emit_code(&mut out);
+                    state.pending_space = true;
+                } else {
+                    state.emit_code(&mut out);
+                    if out.last().is_some_and(|s| s == "  \n") {
+                        state.block(&mut out);
+                    }
+                    state.pending_space = false;
+                    out.push("  \n".to_string());
+                }
+            }
             "hr" => {
-                need_blank(&mut out);
+                state.block(&mut out);
+                blocks.standalone(&mut out);
                 out.push("---\n\n".to_string());
             }
-            "strong" | "b" => out.push("**".to_string()),
-            "em" | "i" => out.push("_".to_string()),
-            "s" | "strike" | "del" => out.push("~~".to_string()),
             "code" => {
-                if pre_depth == 0 {
-                    out.push("`".to_string());
+                if !closing {
+                    state.code_depth += 1;
                 } else {
-                    out.push(tok.to_string());
+                    state.code_depth = state.code_depth.saturating_sub(1);
                 }
             }
             "pre" => {
+                state.block(&mut out);
                 if !closing {
-                    need_blank(&mut out);
-                    out.push("```\n".to_string());
-                    pre_depth += 1;
-                } else {
-                    pre_depth = pre_depth.saturating_sub(1);
-                    out.push("\n```\n\n".to_string());
+                    blocks.not_a_cell();
+                    blocks.open(&mut out);
+                    pre_language = code_language(&attrs);
+                    pre_text.clear();
+                    pre_depth = 1;
                 }
             }
             "blockquote" => {
+                state.block(&mut out);
                 if !closing {
-                    need_blank(&mut out);
-                    blockquote_depth += 1;
+                    blocks.quote_open(&mut out);
                 } else {
-                    blockquote_depth = blockquote_depth.saturating_sub(1);
-                    out.push("\n\n".to_string());
+                    blocks.quote_close(&mut out);
                 }
             }
-            "a" => {
-                if !closing {
-                    let dest = browser_href(attr(&attrs, "href").unwrap_or(""));
-                    link_stack.push(Some((dest, out.len())));
-                    out.push("[".to_string());
+            "a" if closing => state.link_close(&mut out),
+            "a" if state.code_depth == 0 => {
+                // Un link con destinazione non usabile non apre nemmeno la `[`:
+                // il testo resta testo semplice, senza quadre che una
+                // definizione `[etichetta]: …` farebbe tornare link.
+                let dest = link_address(attr(&attrs, "href").unwrap_or(""));
+                if is_http_img(&dest) || (!dest.is_empty() && safe_destination(&dest)) {
+                    state.link_open(&mut out, &dest);
                 } else {
-                    // Un link che cade lascia l'etichetta come testo semplice,
-                    // senza le quadre che una definizione `[etichetta]: …`
-                    // farebbe tornare link. Un link `javascript:` scartato non
-                    // ha scritto nemmeno la `[`.
-                    match link_stack.pop() {
-                        Some(None) => {}
-                        None => out.push("]".to_string()),
-                        Some(Some((dest, at))) => {
-                            if is_http_img(&dest) {
-                                out.push(format!("]({})", md_url(&dest)));
-                            } else {
-                                if !dest.is_empty() && safe_destination(&dest) {
-                                    out.push(format!("]({})", md_url(&dest)));
-                                } else {
-                                    out[at].clear();
-                                }
-                                if !dest.is_empty() {
-                                    notes.push(ClipNote::said(
-                                        "info",
-                                        "a",
-                                        LINK_KEPT_AS_TEXT,
-                                        Vec::new(),
-                                    ));
-                                }
-                            }
+                    state.link_close(&mut out);
+                    if !dest.is_empty() {
+                        notes.push(ClipNote::said("info", "a", LINK_KEPT_AS_TEXT, Vec::new()));
+                    }
+                }
+            }
+            "sup" | "sub" if !closing && state.code_depth == 0 => {
+                if let Some(piece) = raised(&tokens, ti, &name) {
+                    blocks.before_text(&mut out);
+                    state.inline(&mut out, piece);
+                    resume = ti + 3;
+                }
+            }
+            "math" if !closing && state.code_depth == 0 && ti >= no_formula => {
+                if let Some(&end) = ends.get(&ti) {
+                    no_formula = end;
+                    if let Some(piece) = formula(&tokens[ti..end], &attrs) {
+                        blocks.before_text(&mut out);
+                        state.inline(&mut out, piece);
+                        resume = end + 1;
+                        formula_seen = true;
+                    }
+                }
+            }
+            "input" if !closing && blocks.in_fresh_item(&out) => {
+                let kind = attr(&attrs, "type").unwrap_or("");
+                if kind.eq_ignore_ascii_case("checkbox") {
+                    let checked = attr(&attrs, "checked").is_some();
+                    blocks.checkbox(&mut state, &mut out, checked);
+                }
+            }
+            "img"
+                if formula_seen
+                    && attr(&attrs, "class").is_some_and(|c| c.contains("mwe-math-fallback")) => {}
+            "img" => {
+                if state.code_depth > 0 {
+                    if !closing {
+                        if let Some(alt) = attr(&attrs, "alt").filter(|s| !s.is_empty()) {
+                            state.text(&mut out, &attr_text(alt));
                         }
                     }
-                }
-            }
-            "img" => {
-                let src = attr(&attrs, "src").unwrap_or("");
-                let alt = attr(&attrs, "alt").unwrap_or("image");
-                if is_http_img(src) {
-                    push_asset(src, &mut assets, &mut notes);
-                    out.push(format!(
-                        "![{}]({})",
-                        esc_text(&alt.chars().take(120).collect::<String>()),
-                        md_url(src)
-                    ));
-                } else if !src.is_empty() {
-                    notes.push(ClipNote::said("info", "img", IMAGE_KEPT_AS_ALT, Vec::new()));
-                    out.push(esc_text(alt));
-                }
-            }
-            "ul" => {
-                if !closing {
-                    need_blank(&mut out);
-                    list_stack.push((false, 0));
                 } else {
-                    list_stack.pop();
-                    out.push("\n".to_string());
-                }
-            }
-            "ol" => {
-                if !closing {
-                    need_blank(&mut out);
-                    let start = attr(&attrs, "start")
-                        .and_then(|s| s.parse::<u64>().ok())
-                        .unwrap_or(1);
-                    list_stack.push((true, start));
-                } else {
-                    list_stack.pop();
-                    out.push("\n".to_string());
-                }
-            }
-            "li" if !closing => {
-                let depth = list_stack.len().saturating_sub(1);
-                if depth > MAX_LIST_INDENT && !flattened {
-                    flattened = true;
-                    notes.push(ClipNote::said(
-                        "warn",
-                        "li",
-                        LIST_TOO_DEEP,
-                        vec![notes::count("limit", MAX_LIST_INDENT)],
-                    ));
-                }
-                let indent = "  ".repeat(depth.min(MAX_LIST_INDENT));
-                let marker = match list_stack.last_mut() {
-                    Some((true, n)) => {
-                        let m = format!("{n}. ");
-                        *n += 1;
-                        m
+                    let src = link_address(attr(&attrs, "src").unwrap_or(""));
+                    let decoded_src = link_address(&attr_text(&src));
+                    let cleaned = attr_text(attr(&attrs, "alt").unwrap_or(""))
+                        .split_ascii_whitespace()
+                        .collect::<Vec<_>>()
+                        .join(" ");
+                    let alt = if cleaned.is_empty() {
+                        "image".to_string()
+                    } else {
+                        cleaned
+                    };
+                    if !src.is_empty() {
+                        blocks.before_text(&mut out);
                     }
-                    _ => "- ".to_string(),
-                };
-                out.push(format!("\n{indent}{marker}"));
-            }
-            "mark" => out.push("==".to_string()),
-            "table" => {
-                if !closing {
-                    need_blank(&mut out);
-                } else {
-                    out.push("\n\n".to_string());
+                    if is_http_img(&decoded_src) {
+                        push_asset(&decoded_src, &mut assets, &mut notes);
+                        let short: String = alt.chars().take(120).collect();
+                        state.inline(
+                            &mut out,
+                            format!("![{}]({})", esc_text(&short), md_url(&src)),
+                        );
+                    } else if !src.is_empty() {
+                        notes.push(ClipNote::said("info", "img", IMAGE_KEPT_AS_ALT, Vec::new()));
+                        state.inline(&mut out, esc_text(&alt));
+                    }
                 }
             }
-            "tr" if !closing => {
-                out.push("\n| ".to_string());
+            "ul" | "ol" | "dl" => {
+                state.block(&mut out);
+                if !closing {
+                    let start = (name == "ol").then(|| {
+                        attr(&attrs, "start")
+                            .filter(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()))
+                            .and_then(|s| s.parse::<u64>().ok())
+                            .filter(|&n| n <= MAX_LIST_START)
+                            .unwrap_or(1)
+                    });
+                    blocks.list_open(&mut out, start);
+                } else {
+                    blocks.list_close(&mut out);
+                }
             }
-            "th" | "td"
-                if !closing
-                    // Cell separator: leading `| ` came from `tr`.
-                    && !out.last().is_some_and(|s| s.ends_with("| ")) =>
-            {
-                out.push(" | ".to_string());
+            "li" => {
+                state.block(&mut out);
+                if !closing {
+                    if blocks.list_item(&mut out) && !flattened {
+                        flattened = true;
+                        notes.push(ClipNote::said(
+                            "warn",
+                            "li",
+                            LIST_TOO_DEEP,
+                            vec![notes::count("limit", MAX_LIST_INDENT)],
+                        ));
+                    }
+                    // Le liste di cose da fare di Evernote dopo la 10.
+                    let style = attr(&attrs, "style").unwrap_or("");
+                    if let Some((_, checked)) = style.split_once("--en-checked:") {
+                        let checked = checked.trim_start().starts_with("true");
+                        blocks.checkbox(&mut state, &mut out, checked);
+                    }
+                } else {
+                    blocks.list_item_close(&out);
+                }
+            }
+            "dt" | "dd" => {
+                state.block(&mut out);
+                if closing {
+                    blocks.definition_close(&mut out);
+                } else if name == "dt" {
+                    blocks.term_open(&mut out);
+                } else {
+                    blocks.definition_open(&mut out);
+                }
+            }
+            "en-todo" if !closing && state.code_depth == 0 => {
+                state.emit_code(&mut out);
+                let checked = attr(&attrs, "checked").is_some_and(|v| v == "true");
+                blocks.checkbox(&mut state, &mut out, checked);
+            }
+            "table" => {
+                state.block(&mut out);
+                if !closing {
+                    blocks.table_open(&mut out);
+                } else {
+                    blocks.table_close(&mut state, &mut out);
+                }
+            }
+            "tr" => {
+                state.block(&mut out);
+                if !closing {
+                    blocks.row(&mut out);
+                } else {
+                    blocks.cell_close(&mut out);
+                }
+            }
+            "th" | "td" => {
+                state.block(&mut out);
+                if !closing {
+                    let (across, down) = (span(&attrs, "colspan"), span(&attrs, "rowspan"));
+                    blocks.cell_open(&mut out, across, down);
+                } else {
+                    blocks.cell_close(&mut out);
+                }
             }
             _ => {}
         }
         let _ = opts;
     }
-    let mut md = out.concat();
-    // Normalize blank runs without touching code spans' insides beyond
-    // whitespace runs (same normalization as the clipper).
-    let mut norm = String::with_capacity(md.len());
-    let mut blanks = 0usize;
-    for line in md.split_inclusive('\n') {
-        if line.trim().is_empty() {
-            blanks += 1;
-            if blanks <= 2 {
-                norm.push('\n');
-            }
-        } else {
-            blanks = 0;
-            norm.push_str(line.trim_end());
-            norm.push('\n');
-        }
+    if pre_depth > 0 {
+        close_pre(
+            &mut state,
+            &mut pre_text,
+            &mut out,
+            &mut blocks,
+            &mut pre_language,
+        );
     }
-    md = norm.trim().to_string();
-    if blockquote_depth > 0 {
-        md = md
-            .split('\n')
-            .map(|l| format!("> {l}"))
-            .collect::<Vec<_>>()
-            .join("\n");
-    }
-    (md, assets, notes)
+    state.block(&mut out);
+    (blocks.finish(&mut state, out), assets, notes)
 }
 
 pub fn clip_html(html: &str, opts: &ClipOptions) -> Result<ClipResult, PluginError> {
     if html.len() > MAX_INPUT {
-        return Err(bad_args("html exceeds 2 MiB"));
+        return Err(bad(errors::PAGE_TOO_BIG, vec![limit_mib(MAX_INPUT as u64)]));
     }
     let (body, mut assets, mut notes) = html_to_markdown(html, opts);
     let _ = &mut assets;
@@ -826,19 +888,20 @@ pub fn clip_html(html: &str, opts: &ClipOptions) -> Result<ClipResult, PluginErr
     ));
     // 1 MiB capture ceiling on the body, never the frontmatter; truncation
     // is a visible note, not silent.
+    let marker = "\n\n…[truncated to fit the 1 MiB capture limit]";
     let room = CAPTURE_LIMIT.saturating_sub(head.len());
+    if room < marker.len() {
+        return Err(bad(errors::PAGE_ADDRESS, Vec::new()));
+    }
     let mut tail = if body.is_empty() {
         "(empty capture)".to_string()
     } else {
         body
     };
     if tail.len() > room {
-        let mut cut = tail.clone();
-        while cut.len() > room.saturating_sub(64) && cut.len() > 4096 {
-            cut.truncate(cut.len().saturating_sub(4096));
-        }
-        cut.truncate(room.saturating_sub(64));
-        tail = format!("{cut}\n\n…[truncated to fit the 1 MiB capture limit]");
+        let cut = tail.floor_char_boundary(room - marker.len());
+        tail.truncate(cut);
+        tail.push_str(marker);
         notes.push(ClipNote::said("warn", "clip", BODY_TRUNCATED, Vec::new()));
     }
     Ok(ClipResult {
@@ -890,18 +953,25 @@ impl ImportProvider for HtmlImport {
         request: &ImportRequest,
         host: &mut dyn HostApi,
     ) -> Result<ImportReport, PluginError> {
-        let html = source.text(host)?;
+        let big = || {
+            let limit = limit_mib(MAX_INPUT as u64);
+            bad(
+                errors::FILE_TOO_BIG,
+                vec![errors::file(&source.name), limit],
+            )
+        };
+        if source.len() > MAX_INPUT as u64 {
+            return Err(big());
+        }
+        let (html, encoding) = crate::text::read(source, host, true)?;
         if html.len() > MAX_INPUT {
-            return Err(bad_args(format!(
-                "`{}` is {} bytes (max 2 MiB of HTML)",
-                source.name,
-                html.len()
-            )));
+            return Err(big());
         }
         let stem = source
             .stem()
-            .ok_or_else(|| bad_args(format!("`{}` gives no usable document name", source.name)))?;
+            .ok_or_else(|| bad_file(errors::NAME_UNUSABLE, &source.name))?;
         let mut report = ImportReport::new(request.mode);
+        report.log.extend(encoding);
         let wanted = request.destination(&format!("{stem}.md"));
         let (doc, outcome) =
             resolve_destination(host, request, wanted, &source.name, &mut report.log);
@@ -936,10 +1006,10 @@ impl ImportProvider for HtmlImport {
             .unwrap_or(clipped.markdown.clone());
         let text = format!(
             "---\ntitle: {}\nsource_file: {}\nsource_sha: {sha}\n---\n\n{body}",
-            yaml_scalar(stem),
+            yaml_scalar(page_title(&html).as_deref().unwrap_or(stem)),
             yaml_scalar(&source.name),
         );
-        if let Err(e) = write_doc(
+        write_doc(
             host,
             request,
             &doc,
@@ -947,14 +1017,7 @@ impl ImportProvider for HtmlImport {
             outcome,
             &source.name,
             &mut report,
-        ) {
-            if is_cancelled(&e) {
-                return Err(e);
-            }
-            report
-                .log
-                .push(notes::failed(&e).about(source.name.clone()));
-        }
+        )?;
         Ok(report)
     }
 }
@@ -968,6 +1031,53 @@ pub fn convert_fragment(html: &str) -> Result<ClipResult, PluginError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Un testo con le parentesi quadre dentro un link resta il suo testo: una
+    /// `]` nuda lo chiuderebbe lì, e la nota «[1]» di un'enciclopedia non
+    /// sarebbe più un link. Lo stesso ingresso e la stessa uscita di
+    /// `apps/clipper/tests/security-limits.test.mjs`.
+    #[test]
+    fn the_named_entities_of_a_page_become_their_characters() {
+        let md = |html: &str| html_to_markdown(html, &ClipOptions::default()).0;
+        let cases = [
+            (
+                "<p>&copy; Caff&egrave; &mdash; 5&nbsp;&euro; &hellip;</p>",
+                "© Caffè — 5 € …",
+            ),
+            (
+                "<pre>caff&egrave; &rarr; t&egrave;</pre>",
+                "```\ncaffè → tè\n```",
+            ),
+            (
+                "<p><a href=\"caff&egrave;.html\">t&egrave;</a></p>",
+                "[tè](caff&egrave;.html)",
+            ),
+            ("<p>a&ast;b&ast; &lbrack;c&rbrack;</p>", "a\\*b\\* \\[c\\]"),
+            (
+                "<p><img src=\"https://a.it/x.png\" alt=\"t&egrave;\"></p>",
+                "![tè](https://a.it/x.png)",
+            ),
+            // Mostrate come testo, o sconosciute: si vedono uguali nella nota.
+            (
+                "<p>&amp;egrave; &nonesiste;</p>",
+                "\\&egrave; \\&nonesiste;",
+            ),
+            ("<p><a href=\"javascript&colon;alert(1)\">x</a></p>", "x"),
+        ];
+        for (html, want) in cases {
+            assert_eq!(md(html).replace('\u{a0}', " ").trim(), want, "{html}");
+        }
+    }
+
+    #[test]
+    fn square_brackets_stay_inside_the_link_text() {
+        let html = "<p><a href=\"#n1\">[1]</a> <a href=\"https://a.it\">x](https://b.it) y</a> <img src=\"https://a.it/i.png\" alt=\"a]b\"></p>";
+        let (md, _, _) = html_to_markdown(html, &ClipOptions::default());
+        assert_eq!(
+            md,
+            "[\\[1\\]](#n1) [x\\](https://b.it) y](https://a.it) ![a\\]b](https://a.it/i.png)"
+        );
+    }
 
     /// Un `href` si legge come lo legge il browser, e diventa destinazione
     /// solo se è sicura: niente schemi attivi né mascherati. Lo
@@ -1009,5 +1119,373 @@ mod tests {
         let (md, _, notes) = html_to_markdown(shallow, &ClipOptions::default());
         assert!(md.contains("\n  - b"), "{md:?}");
         assert!(notes.is_empty());
+    }
+
+    /// I casi condivisi con `apps/clipper/src/convert.js`: un elemento
+    /// scartato, non chiuso o malformato non trascina via il resto della pagina.
+    #[test]
+    fn the_twin_converters_keep_the_rest_of_the_page() {
+        #[derive(serde::Deserialize)]
+        struct Case {
+            name: String,
+            html: String,
+            #[serde(default)]
+            contains: Vec<String>,
+            #[serde(default)]
+            absent: Vec<String>,
+            #[serde(default)]
+            markdown: Option<String>,
+            #[serde(default)]
+            assets: Option<Vec<String>>,
+            #[serde(default)]
+            notes: Option<usize>,
+        }
+        let raw = include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../apps/clipper/tests/fixtures/convert-parity.json"
+        ));
+        let cases: Vec<Case> = serde_json::from_str(raw).expect("fixture JSON valido");
+        for case in cases {
+            let (md, assets, notes) = html_to_markdown(&case.html, &ClipOptions::default());
+            if let Some(expected) = &case.assets {
+                let found: Vec<&str> = assets.iter().map(|a| a.orig_url.as_str()).collect();
+                assert_eq!(&found, expected, "caso `{}`: indirizzi", case.name);
+            }
+            if let Some(expected) = case.notes {
+                assert_eq!(notes.len(), expected, "caso `{}`: avvisi", case.name);
+            }
+            for expected in &case.contains {
+                assert!(
+                    md.contains(expected),
+                    "caso `{}`: mancava `{expected}` in {md:?}",
+                    case.name
+                );
+            }
+            for forbidden in &case.absent {
+                assert!(
+                    !md.contains(forbidden),
+                    "caso `{}`: compariva `{forbidden}` in {md:?}",
+                    case.name
+                );
+            }
+            if let Some(expected) = &case.markdown {
+                assert_eq!(
+                    md.trim(),
+                    expected.trim(),
+                    "caso `{}`: risultato diverso",
+                    case.name
+                );
+            }
+        }
+    }
+
+    /// Markup rotto ripetuto resta lineare: niente scansioni quadratiche su
+    /// commenti, virgolette, elementi scartati o enfasi senza chiusura.
+    #[test]
+    fn broken_markup_stays_linear() {
+        for (piece, has_quote) in [
+            ("<iframe>", false),
+            ("<!--", false),
+            ("<a b=\"", true),
+            ("<object><p>", false),
+        ] {
+            let mut html = piece.repeat(100_000);
+            html.push_str("<p>fine</p>");
+            let (md, _, _) = html_to_markdown(&html, &ClipOptions::default());
+            if !has_quote {
+                assert!(
+                    md.contains("fine"),
+                    "caso `{piece}`: mancava `fine` in {md:?}"
+                );
+            }
+        }
+        let html = format!("{}{}fine", "<b>".repeat(100_000), "</i>".repeat(100_000));
+        let (md, _, _) = html_to_markdown(&html, &ClipOptions::default());
+        assert_eq!(md, "**fine**");
+        let spaces = " ".repeat(200_000);
+        let pre = format!("<pre>{spaces}a</pre>");
+        let (md, _, _) = html_to_markdown(&pre, &ClipOptions::default());
+        assert_eq!(md, format!("```\n{spaces}a\n```"));
+        let para = format!("<p>{spaces}a</p>");
+        let (md, _, _) = html_to_markdown(&para, &ClipOptions::default());
+        assert_eq!(md, "a");
+    }
+
+    /// L'enfasi non lascia segni rotti né dopo a capo forzati, né attraverso
+    /// celle di tabella, né alla fine della pagina.
+    #[test]
+    fn emphasis_closes_cleanly_at_breaks_cells_and_end() {
+        for (html, expected) in [
+            ("<p><b>uno<br></b>due</p>", "**uno**\ndue"),
+            ("<p><b>uno<br><br></b>due</p>", "**uno**\n\ndue"),
+            ("<p><b>uno<br>due</b></p>", "**uno\ndue**"),
+            ("<p><b>a <i>b<br></b>c</i></p>", "**a _b_**\n_c_"),
+            (
+                "<table><tr><td><b>a</td><td>b</b></td></tr></table>",
+                "| **a** | **b** |\n| --- | --- |",
+            ),
+            (
+                "<table><tr><td><b>a</td><td></td></tr></table>",
+                "| **a** |  |\n| --- | --- |",
+            ),
+            ("<b>a", "**a**"),
+            ("a <b>", "a"),
+            ("<b><i>a", "**_a_**"),
+            ("<b>a<i><p>b</p></i></b>", "**a**\n\n**_b_**"),
+            ("<b>a<i>b<s></b>c</s></i>", "**a*b***_~~c~~_"),
+            (
+                "<p><s><s>a</s></s> <mark><mark>b</mark></mark></p>",
+                "~~a~~ ==b==",
+            ),
+        ] {
+            let (md, _, _) = html_to_markdown(html, &ClipOptions::default());
+            assert_eq!(md, expected, "input: {html}");
+        }
+    }
+
+    /// Il codice in linea tiene il testo grezzo (senza escape Markdown), sposta
+    /// gli spazi ai bordi, adatta il recinto ai backtick e si chiude bene con
+    /// enfasi, link, a capo, celle e blocchi.
+    #[test]
+    fn inline_code_keeps_raw_text_fences_and_boundaries() {
+        for (html, expected) in [
+            (
+                "<p><code>a &lt; b &amp; c\n\t  d&nbsp;&nbsp;e</code></p>",
+                "`a < b & c d e`",
+            ),
+            (r"<p><code>\a_b*c[d]&lt;e</code></p>", r"`\a_b*c[d]<e`"),
+            (
+                "<p><code><b>a</b> <i>b</i> <s>c</s> <mark>d</mark></code></p>",
+                "`a b c d`",
+            ),
+            ("<p><code><a href=\"https://a.it\">link</a></code></p>", "`link`"),
+            ("<p><code>a<br>b</code></p>", "`a b`"),
+            ("<p><code><code>x</code></code></p>", "`x`"),
+            (
+                "<p><a href=\"https://a.it\"><code><a href=\"https://b.it\">x</a></code></a></p>",
+                "[`x`](https://a.it)",
+            ),
+            (
+                "<p><a href=\"https://a.it\"><code><a href=\"javascript:alert(1)\">x</a></code></a></p>",
+                "[`x`](https://a.it)",
+            ),
+            ("<p>a</code> b</p>", "a b"),
+            ("<p><code>a</code></code>b</p>", "`a`b"),
+            ("<p>a<code></code>b</p>", "ab"),
+            ("<p>a <code></code>b</p>", "a b"),
+            ("<p>a<code> </code>b</p>", "a b"),
+            ("<p>a<code>&nbsp;  \n</code>b</p>", "a b"),
+            ("<p><b><code> </code></b></p>", ""),
+            ("<p>a<b><code> </code>b</b></p>", "a **b**"),
+            ("<p><code>a`</code></p>", "`` a` ``"),
+            ("<p><code>`</code></p>", "`` ` ``"),
+            ("<p><code>a``b</code></p>", "```a``b```"),
+            ("<p><code>``a``</code></p>", "``` ``a`` ```"),
+            ("<p><code>a </code><code> b</code></p>", "`a b`"),
+            ("<p><code>a</code> <code>b</code></p>", "`a` `b`"),
+            ("<p><code>a</code><code>b</code><code>c</code></p>", "`abc`"),
+            ("<p>a<b><code> x </code></b>b</p>", "a **`x`** b"),
+            ("<p><code>x</code><b>y</b></p>", "`x`**y**"),
+            ("<p><code>x </code><b>y</b></p>", "`x` **y**"),
+            ("<p><b><code>x</code></b>y</p>", "**`x`**y"),
+            ("<p><b>a <i><code>x</code></b> y</i></p>", "**a _`x`_** _y_"),
+            (
+                "<p><a href=\"https://a.it\"><code>x</code></a></p>",
+                "[`x`](https://a.it)",
+            ),
+            (
+                "<p><a href=\"https://a.it\"><code>x </code></a>y</p>",
+                "[`x`](https://a.it) y",
+            ),
+            (
+                "<p><code>x </code><a href=\"https://a.it\">y</a></p>",
+                "`x` [y](https://a.it)",
+            ),
+            ("<p><code>a</code><br>b</p>", "`a`\nb"),
+            ("<p><b><code>a</code><br></b>b</p>", "**`a`**\nb"),
+            (
+                "<table><tr><td><code>a</code></td><td><code>b</code></td></tr></table>",
+                "| `a` | `b` |\n| --- | --- |",
+            ),
+            ("<code>unclosed", "`unclosed`"),
+            ("<p>uno <code>due</p><p>tre</p>", "uno `due`\n\n`tre`"),
+            ("<p>uno<code>x</code> due</p>", "uno`x` due"),
+            ("<p><code>a</code><pre>b_c*</pre></p>", "`a`\n\n```\nb_c*\n```"),
+        ] {
+            let (md, _, _) = html_to_markdown(html, &ClipOptions::default());
+            assert_eq!(md, expected, "input: {html}");
+        }
+        let (md, assets, notes) = html_to_markdown(
+            "<p><code>a<img src=\"https://a.it/x.png\" alt=\"p\">b</code></p>",
+            &ClipOptions::default(),
+        );
+        assert_eq!(md, "`apb`");
+        assert!(assets.is_empty());
+        assert!(notes.is_empty());
+    }
+
+    /// Un link con destinazione non usabile si scarta già all'apertura: non
+    /// scrive `[`, non spezza spazi, enfasi o codice, tiene lo stack allineato
+    /// per la chiusura e conserva le stesse note.
+    #[test]
+    fn unusable_links_never_open_brackets_and_keep_stack_and_notes() {
+        for (html, expected) in [
+            ("<p>a <a href=\"data:text/html,x\">b</p>", "a b"),
+            ("<p>a <a>b</p>", "a b"),
+            ("<p>a <a href=\"&#106;avascript:alert(1)\">b</p>", "a b"),
+            ("<p><b><a href=\"data:text/html,x\"></a></b></p>", ""),
+            ("<p>a<b><a href=\"\"></a></b>b</p>", "ab"),
+            ("<p>a <a href=\"data:text/html,x\"> b</a> c</p>", "a b c"),
+            (
+                "<p><code>a</code><a href=\"data:text/html,x\"><code>b</code></a></p>",
+                "`ab`",
+            ),
+            (
+                "<p><a href=\"https://a.it\">uno <a href=\"data:text/html,x\">due</a> tre</a></p>",
+                "[uno](https://a.it) due tre",
+            ),
+            (
+                "<p><a href=\"data:text/html,x\">uno <a href=\"https://a.it\">due</a> tre</a></p>",
+                "uno [due](https://a.it) tre",
+            ),
+        ] {
+            let (md, _, _) = html_to_markdown(html, &ClipOptions::default());
+            assert_eq!(md, expected, "input: {html}");
+        }
+
+        let (md, _, notes) = html_to_markdown(
+            "<p><a href=\"data:text/html,x\">b</p>",
+            &ClipOptions::default(),
+        );
+        assert_eq!(md, "b");
+        assert_eq!(notes.len(), 1);
+        assert_eq!(notes[0].text.key, LINK_KEPT_AS_TEXT);
+        assert_eq!(notes[0].level, "info");
+        assert_eq!(notes[0].entry, "a");
+
+        let (md, _, notes) = html_to_markdown(
+            "<p><a href=\"data:text/html,x\">b</a></p>",
+            &ClipOptions::default(),
+        );
+        assert_eq!(md, "b");
+        assert_eq!(notes.len(), 1);
+        assert_eq!(notes[0].text.key, LINK_KEPT_AS_TEXT);
+
+        let (md, _, notes) = html_to_markdown("<p><a>b</a></p>", &ClipOptions::default());
+        assert_eq!(md, "b");
+        assert!(notes.is_empty());
+
+        let (md, _, notes) = html_to_markdown(
+            "<p><a href=\"javascript:x\">b</a></p>",
+            &ClipOptions::default(),
+        );
+        assert_eq!(md, "b");
+        assert_eq!(notes.len(), 1);
+        assert_eq!(notes[0].text.key, JAVASCRIPT_URL_DROPPED);
+    }
+
+    #[test]
+    fn a_long_page_is_cut_between_two_characters() {
+        let marker = "\n\n…[truncated to fit the 1 MiB capture limit]";
+        for (ch, count) in [("€", 360_000), ("è", 600_000), ("😀", 300_000)] {
+            let repeated = ch.repeat(count);
+            for lead in 0..=3 {
+                let whole = format!("{}{repeated}", "a".repeat(lead));
+                let res = clip_html(&format!("<p>{whole}</p>"), &ClipOptions::default()).unwrap();
+                assert!(res.markdown.len() <= CAPTURE_LIMIT, "{ch} lead={lead}");
+                assert!(res.notes.iter().any(|n| n.text.key == BODY_TRUNCATED));
+                let (_, body) = res.markdown.split_once("\n---\n\n").expect("frontmatter");
+                let before = body.strip_suffix(marker).expect("marcatore in coda");
+                assert!(!before.is_empty() && whole.starts_with(before));
+            }
+        }
+        let opts = ClipOptions {
+            url: Some("a".repeat(CAPTURE_LIMIT)),
+            ..ClipOptions::default()
+        };
+        let err = clip_html("<p>ciao</p>", &opts).unwrap_err();
+        assert!(err.to_string().contains(errors::PAGE_ADDRESS));
+    }
+
+    #[test]
+    fn a_huge_list_start_does_not_overflow() {
+        let html = "<ol start=\"18446744073709551615\"><li>a</li><li>b</li></ol>";
+        assert_eq!(
+            html_to_markdown(html, &ClipOptions::default()).0,
+            "1. a\n2. b"
+        );
+        let html = "<ol start=\"999999999\"><li>a</li><li>b</li><li>c</li></ol>";
+        assert_eq!(
+            html_to_markdown(html, &ClipOptions::default()).0,
+            "999999999. a\n999999999. b\n999999999. c"
+        );
+    }
+
+    #[test]
+    fn a_huge_file_is_refused_before_reading() {
+        use fub_abi::transfer::{SourceContent, SourceHandle, StreamedSource};
+        use fub_sdk::testing::MemoryHost;
+        let mut host = MemoryHost::new();
+        let source = ImportSource {
+            name: "enorme.html".to_string(),
+            media_type: Some("text/html".to_string()),
+            content: SourceContent::Streamed(StreamedSource {
+                handle: SourceHandle(99),
+                len: (MAX_INPUT as u64) + 1,
+                prologue: Vec::new(),
+            }),
+        };
+        let err = HtmlImport
+            .import(&source, &ImportRequest::apply(), &mut host)
+            .expect_err("rifiutato oltre MAX_INPUT");
+        assert!(matches!(err, PluginError::BadArgs(_)));
+        assert!(crate::notes::failed(&err).message.contains("max 2 MiB"));
+    }
+
+    #[test]
+    fn an_image_address_is_decoded_for_the_download() {
+        let html = "<p><img src=\"https://a.it/x?a=1&amp;b=2\" alt=\"R&amp;D\"></p>";
+        let (_, assets, _) = html_to_markdown(html, &ClipOptions::default());
+        assert_eq!(assets.len(), 1);
+        assert_eq!(assets[0].orig_url, "https://a.it/x?a=1&b=2");
+    }
+
+    /// I blocchi di codice entrano così come sono (con solo `\r\n` e `\r`
+    /// portati a `\n`), mentre i tratti fuori dai blocchi si puliscono con al
+    /// più una riga vuota e tengono intatti elenchi e citazioni.
+    #[test]
+    fn code_blocks_stay_verbatim_and_stretches_collapse_to_one_blank_line() {
+        for (html, expected) in [
+            ("<pre>a\n\n\n\nb</pre>", "```\na\n\n\n\nb\n```"),
+            ("<pre>a\rb</pre>", "```\na\nb\n```"),
+            ("<pre>\r\na\r\n\r\nb\r\n</pre>", "```\na\n\nb\n```"),
+            ("<pre>a  \t\nb  </pre>", "```\na  \t\nb  \n```"),
+            ("<pre>x</pre> due", "```\nx\n```\n\ndue"),
+            ("<pre>a</pre><pre>b</pre>", "```\na\n```\n\n```\nb\n```"),
+            (
+                "<ul><li>uno<pre>a  \n\n\nb</pre></li><li>due</li></ul>",
+                "- uno\n\n  ```\n  a  \n\n\n  b\n  ```\n\n- due",
+            ),
+            ("<ul><li><pre>x</pre></li></ul>", "- ```\n  x\n  ```"),
+            (
+                "<ul><li>uno<ul><li><pre>x</pre></li><li>due</li></ul></li></ul>",
+                "- uno\n\n  - ```\n    x\n    ```\n\n  - due",
+            ),
+            (
+                "<blockquote><pre>a  \n\n\nb</pre></blockquote>",
+                "> ```\n> a  \n> \n> \n> b\n> ```",
+            ),
+            (
+                "<blockquote><p>uno</p><pre>a  \n\n\nb</pre>",
+                "> uno\n> \n> ```\n> a  \n> \n> \n> b\n> ```",
+            ),
+            (
+                "<p>```</p><p>a</p><div></div><div><br></div><p>b</p><p>```</p>",
+                "\\`\\`\\`\n\na\n\nb\n\n\\`\\`\\`",
+            ),
+        ] {
+            let (md, _, _) = html_to_markdown(html, &ClipOptions::default());
+            assert_eq!(md, expected, "input: {html:?}");
+        }
     }
 }

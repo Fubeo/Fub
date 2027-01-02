@@ -1,0 +1,463 @@
+Fub: il modello di WordCraft ha gli stessi campi di craft-libs (patch 0016 di quella copia) per i
+colori del tema nei bordi, l'allineamento di una riga e lo spazio fra le celle. I comandi dei bordi
+tolgono il legame dei soli lati che cambiano; allineare la tabella allinea anche le righe che hanno
+un allineamento proprio, che altrimenti in Word resterebbero dov'erano.
+
+diff --git a/crates/doc/src/props.rs b/crates/doc/src/props.rs
+--- a/crates/doc/src/props.rs
++++ b/crates/doc/src/props.rs
+@@ -44,8 +44,8 @@ pub use char_props::{
+ };
+ pub use color::{Rgb, TextColor, ThemeColor, ThemeColorChange, ThemeColorName};
+ pub use para_props::{
+-    Align, Border, BorderStyle, Borders, LineSpacing, NumRef, ParaProps, ParagraphTextDirection, TAB_POS_EPS, TabAlign, TabLeader, TabStop,
+-    TextAlignment, TextFrame,
++    Align, Border, BorderStyle, Borders, BordersTheme, LineSpacing, NumRef, ParaProps, ParagraphTextDirection, TAB_POS_EPS, TabAlign, TabLeader,
++    TabStop, TextAlignment, TextFrame,
+ };
+ pub use table_props::{
+     CellMergeChange, CellPicture, CellProps, Cnf, HeightRule, MergeMark, PictureRepeat, RowProps, TableFloat, TableLook, TableProps, TextDirection,
+diff --git a/crates/doc/src/props/char_props.rs b/crates/doc/src/props/char_props.rs
+--- a/crates/doc/src/props/char_props.rs
++++ b/crates/doc/src/props/char_props.rs
+@@ -409,6 +409,9 @@ pub struct CharProps {
+     /// Which of the fonts sets the characters more than one script uses.
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub font_hint: Option<FontHint>,
++    /// The theme colour of `border`.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub border_theme: Option<ThemeColor>,
+ }
+ 
+ /// East Asian typography settings of a run (ISO/IEC 29500-1 §17.3.2.10, `w:eastAsianLayout`):
+@@ -678,8 +681,8 @@ impl CharProps {
+ 
+     fn minus_text_style(&mut self, base: &CharProps) {
+         drop_same_fields!(self, base; style, font, sym_font, size, bold, italic, underline, strike, double_strike, highlight,
+-            border, vert_align, caps, small_caps, hidden, spacing, scale, position, kern, outline, shadow, emboss, engrave, lang, no_proof, rtl);
+-        drop_same_themed!(self, base; underline_color underline_color_theme, color color_theme, shading shading_theme);
++            vert_align, caps, small_caps, hidden, spacing, scale, position, kern, outline, shadow, emboss, engrave, lang, no_proof, rtl);
++        drop_same_themed!(self, base; underline_color underline_color_theme, color color_theme, shading shading_theme, border border_theme);
+     }
+ 
+     fn minus_run_visibility(&mut self, base: &CharProps) {
+@@ -742,8 +745,8 @@ impl CharProps {
+ 
+     fn overlay_text_style(&mut self, patch: &CharProps) {
+         overlay_fields!(self, patch; style, font, sym_font, size, bold, italic, underline, strike, double_strike, highlight,
+-            border, vert_align, caps, small_caps, hidden, spacing, scale, position, kern, outline, shadow, emboss, engrave, lang, no_proof, rtl);
+-        overlay_themed!(self, patch; underline_color underline_color_theme, color color_theme, shading shading_theme);
++            vert_align, caps, small_caps, hidden, spacing, scale, position, kern, outline, shadow, emboss, engrave, lang, no_proof, rtl);
++        overlay_themed!(self, patch; underline_color underline_color_theme, color color_theme, shading shading_theme, border border_theme);
+     }
+ 
+     fn overlay_run_visibility(&mut self, patch: &CharProps) {
+diff --git a/crates/doc/src/props/para_props.rs b/crates/doc/src/props/para_props.rs
+--- a/crates/doc/src/props/para_props.rs
++++ b/crates/doc/src/props/para_props.rs
+@@ -337,6 +337,49 @@ impl Borders {
+     }
+ }
+ 
++/// The theme colours the lines of a [`Borders`] come from, side by side with them.
++#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
++#[serde(default, rename_all = "camelCase")]
++pub struct BordersTheme {
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub top: Option<ThemeColor>,
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub left: Option<ThemeColor>,
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub bottom: Option<ThemeColor>,
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub right: Option<ThemeColor>,
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub between: Option<ThemeColor>,
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub inside_v: Option<ThemeColor>,
++}
++
++impl BordersTheme {
++    /// `None` when no side has one.
++    pub fn boxed(self) -> Option<Box<BordersTheme>> {
++        (self != BordersTheme::default()).then(|| Box::new(self))
++    }
++
++    /// What is left of `theme` when the borders `old` become `new`: a side keeps its link while
++    /// its colour stays the same.
++    pub fn kept(theme: Option<Box<BordersTheme>>, old: Option<&Borders>, new: Option<&Borders>) -> Option<Box<BordersTheme>> {
++        let (theme, old, new) = (theme?, old?, new?);
++        let side = |link: Option<ThemeColor>, old: Option<Border>, new: Option<Border>| {
++            link.filter(|_| new.is_some_and(|n| n.color.is_some() && Some(n.color) == old.map(|o| o.color)))
++        };
++        BordersTheme {
++            top: side(theme.top, old.top, new.top),
++            left: side(theme.left, old.left, new.left),
++            bottom: side(theme.bottom, old.bottom, new.bottom),
++            right: side(theme.right, old.right, new.right),
++            between: side(theme.between, old.between, new.between),
++            inside_v: side(theme.inside_v, old.inside_v, new.inside_v),
++        }
++        .boxed()
++    }
++}
++
+ /// A reference to a numbering definition and level.
+ #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+ pub struct NumRef {
+@@ -519,6 +562,9 @@ pub struct ParaProps {
+     /// never by a style.
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub cnf: Option<Cnf>,
++    /// The theme colours `borders` come from.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub borders_theme: Option<Box<BordersTheme>>,
+ }
+ 
+ impl ParaProps {
+@@ -530,8 +576,11 @@ impl ParaProps {
+ 
+     fn overlay_layout(&mut self, patch: &ParaProps) {
+         overlay_fields!(self, patch; style, align, indent_left, indent_right, indent_first, indent_left_chars, indent_right_chars, indent_first_chars,
+-            space_before, space_after, space_before_auto, space_after_auto, line_spacing, contextual_spacing, mirror_indents, adjust_right_indent, tabs, borders);
++            space_before, space_after, space_before_auto, space_after_auto, line_spacing, contextual_spacing, mirror_indents, adjust_right_indent, tabs);
+         overlay_themed!(self, patch; shading shading_theme);
++        if patch.borders.is_some() {
++            (self.borders, self.borders_theme) = (patch.borders, patch.borders_theme.clone());
++        }
+     }
+ 
+     fn overlay_pagination(&mut self, patch: &ParaProps) {
+@@ -550,6 +599,11 @@ impl ParaProps {
+     pub fn is_empty(&self) -> bool {
+         *self == ParaProps::default()
+     }
++    /// Sets the borders; each side's theme colour stays while its colour does.
++    pub fn set_borders(&mut self, borders: Option<Borders>) {
++        self.borders_theme = BordersTheme::kept(self.borders_theme.take(), self.borders.as_ref(), borders.as_ref());
++        self.borders = borders;
++    }
+     /// After setting indents in points: keep the indents in characters (left, right, first line)
+     /// an inherited style may set from winning over them, as Word does (`w:firstLineChars="0"`).
+     pub fn cancel_char_indents(&mut self, left: bool, right: bool, first: bool) {
+diff --git a/crates/doc/src/props/table_props.rs b/crates/doc/src/props/table_props.rs
+--- a/crates/doc/src/props/table_props.rs
++++ b/crates/doc/src/props/table_props.rs
+@@ -1,6 +1,6 @@
+ use super::char_props::PropChange;
+ use super::color::{Rgb, ThemeColor};
+-use super::para_props::{Align, Borders};
++use super::para_props::{Align, Borders, BordersTheme};
+ use super::{Deserialize, Serialize};
+ 
+ #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
+@@ -167,6 +167,12 @@ pub struct TableProps {
+     /// The theme colour `shading` comes from.
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub shading_theme: Option<ThemeColor>,
++    /// The theme colours `borders` come from.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub borders_theme: Option<Box<BordersTheme>>,
++    /// Space between the cells, points (`w:tblCellSpacing`).
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub cell_spacing: Option<f32>,
+ }
+ 
+ /// Where a floating table sits; the text after it wraps around it.
+@@ -322,6 +328,12 @@ pub struct RowProps {
+     /// The table style's parts it is marked with (`w:cnfStyle`).
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub cnf: Option<Cnf>,
++    /// The row's own alignment (`w:jc`): Word writes the table's on every row.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub align: Option<Align>,
++    /// Space between the cells, points (`w:tblCellSpacing`).
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub cell_spacing: Option<f32>,
+ }
+ 
+ fn is_zero(v: &u32) -> bool {
+@@ -387,6 +399,9 @@ pub struct CellProps {
+     /// The table style's parts it is marked with (`w:cnfStyle`).
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub cnf: Option<Cnf>,
++    /// The theme colours `borders` come from.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub borders_theme: Option<Box<BordersTheme>>,
+ }
+ 
+ /// A tracked vertical merge or split of a table cell (ECMA-376 §17.13.5.3, `w:cellMerge`): the
+@@ -460,7 +475,21 @@ pub enum PictureRepeat {
+     Stretch,
+ }
+ 
++impl TableProps {
++    /// Sets the borders; each side's theme colour stays while its colour does.
++    pub fn set_borders(&mut self, borders: Option<Borders>) {
++        self.borders_theme = BordersTheme::kept(self.borders_theme.take(), self.borders.as_ref(), borders.as_ref());
++        self.borders = borders;
++    }
++}
++
+ impl CellProps {
++    /// Sets the borders; each side's theme colour stays while its colour does.
++    pub fn set_borders(&mut self, borders: Option<Borders>) {
++        self.borders_theme = BordersTheme::kept(self.borders_theme.take(), self.borders.as_ref(), borders.as_ref());
++        self.borders = borders;
++    }
++
+     /// Resolve top, left, bottom and right margins against the current table defaults.
+     /// A complete override takes precedence over per-side overrides.
+     pub fn resolved_margins(&self, defaults: [f32; 4]) -> [f32; 4] {
+diff --git a/crates/docx/tests/it/roundtrip.rs b/crates/docx/tests/it/roundtrip.rs
+--- a/crates/docx/tests/it/roundtrip.rs
++++ b/crates/docx/tests/it/roundtrip.rs
+@@ -89,6 +89,12 @@ fn every_char_prop_round_trips() {
+         highlight: Some(Highlight::Turquoise),
+         shading: Some(Rgb(0xEE, 0xEE, 0x00)),
+         border: Some(Border { style: BorderStyle::Double, width: 1.5, color: Some(Rgb(0xC0, 0, 0)), space: 2.0 }),
++        border_theme: Some(wordcraft_doc::props::ThemeColor {
++            name: wordcraft_doc::props::ThemeColorName::Accent3,
++            slot: 6,
++            change: Some(wordcraft_doc::props::ThemeColorChange::Tint(255)),
++            fixed: Some(Rgb(0xC0, 0, 0)),
++        }),
+         vert_align: Some(VertAlign::Superscript),
+         caps: Some(true),
+         small_caps: Some(false),
+@@ -184,6 +190,7 @@ fn every_char_prop_round_trips() {
+     d.settings.theme_colors[4] = Rgb(0xAA, 0x10, 0x20);
+     d.settings.theme_colors[2] = Rgb(1, 2, 3);
+     d.settings.theme_colors[5] = Rgb(0xEE, 0xEE, 0x00);
++    d.settings.theme_colors[6] = Rgb(0xC0, 0, 0);
+     let r = rt(&d);
+     let p = paras(&r)[0];
+     assert_eq!(p.text, "plain everything auto");
+@@ -285,6 +292,16 @@ fn every_para_prop_round_trips() {
+             fixed: Some(Rgb(0xDD, 0xEE, 0xFF)),
+         }),
+         cnf: None, // only in a table: see its own test
++        borders_theme: wordcraft_doc::props::BordersTheme {
++            bottom: Some(wordcraft_doc::props::ThemeColor {
++                name: wordcraft_doc::props::ThemeColorName::Accent2,
++                slot: 5,
++                change: Some(wordcraft_doc::props::ThemeColorChange::Tint(255)),
++                fixed: Some(Rgb(9, 8, 7)),
++            }),
++            ..Default::default()
++        }
++        .boxed(),
+     };
+     let variants = [
+         ParaProps { line_spacing: Some(LineSpacing::AtLeast(14.0)), indent_first: Some(24.0), align: Some(Align::Center), ..Default::default() },
+@@ -302,6 +319,7 @@ fn every_para_prop_round_trips() {
+         ps.push(p);
+     }
+     let mut d = doc_with(ps);
++    d.settings.theme_colors[5] = Rgb(9, 8, 7);
+     d.settings.theme_colors[6] = Rgb(0xDD, 0xEE, 0xFF);
+     let r = rt(&d);
+     let got = paras(&r);
+@@ -420,7 +438,15 @@ fn tables_with_merges_round_trip() {
+     t.props.look = TableLook { header_row: true, total_row: true, banded_rows: false, first_column: false, last_column: true, banded_columns: true };
+     t.props.shading = Some(Rgb(1, 1, 1));
+     t.props.caption = Some("Sales".into());
+-    t.rows[0].props = RowProps { height: Some(20.0), height_rule: HeightRule::Exact, header: true, cant_split: true, ..Default::default() };
++    t.rows[0].props = RowProps {
++        height: Some(20.0),
++        height_rule: HeightRule::Exact,
++        header: true,
++        cant_split: true,
++        align: Some(Align::Center),
++        cell_spacing: Some(1.0),
++        ..Default::default()
++    };
+     t.rows[1].props = RowProps { height: Some(15.0), height_rule: HeightRule::AtLeast, ..Default::default() };
+     t.merge(0, 0, 0, 1); // horizontal
+     t.merge(1, 2, 2, 2); // vertical
+diff --git a/crates/engine/src/cmd/format.rs b/crates/engine/src/cmd/format.rs
+--- a/crates/engine/src/cmd/format.rs
++++ b/crates/engine/src/cmd/format.rs
+@@ -98,7 +98,7 @@ pub fn specs() -> Vec<CommandSpec> {
+             .params(r#"{"value"?: bool}"#),
+         // Note: off clears the direct property only; a border inherited from a character style stays on.
+         CommandSpec::new("format.border", "Character Border", "Home › Font", |s, v| {
+-            toggle(s, v, |r| r.border.is_some(), |c, on| c.border = on.then(|| Border::single(0.5)))
++            toggle(s, v, |r| r.border.is_some(), |c, on| (c.border, c.border_theme) = (on.then(|| Border::single(0.5)), None))
+         })
+         .params(r#"{"value"?: bool}"#),
+         CommandSpec::new("format.doubleStrikethrough", "Double Strikethrough", "Home › Font › Font", |s, v| {
+diff --git a/crates/engine/src/cmd/insert.rs b/crates/engine/src/cmd/insert.rs
+--- a/crates/engine/src/cmd/insert.rs
++++ b/crates/engine/src/cmd/insert.rs
+@@ -149,7 +149,7 @@ pub fn specs() -> Vec<CommandSpec> {
+             .when(drop_cap_off),
+         CommandSpec::new("insert.horizontalLine", "Horizontal Line", "Home › Paragraph › Borders", |s, _| {
+             super::para::fmt(s, &|p| {
+-                p.borders = Some(wordcraft_doc::props::Borders { bottom: Some(wordcraft_doc::props::Border::single(1.5)), ..Default::default() })
++                p.set_borders(Some(wordcraft_doc::props::Borders { bottom: Some(wordcraft_doc::props::Border::single(1.5)), ..Default::default() }))
+             })
+         }),
+         CommandSpec::new("insert.textFromFile", "Text from File", "Insert › Text › Object", |s, v| {
+diff --git a/crates/engine/src/cmd/para/tabs_borders.rs b/crates/engine/src/cmd/para/tabs_borders.rs
+--- a/crates/engine/src/cmd/para/tabs_borders.rs
++++ b/crates/engine/src/cmd/para/tabs_borders.rs
+@@ -91,7 +91,7 @@ pub(super) fn borders(s: &mut Session, v: &Value) -> CmdResult {
+     if let Some(sides) = v.get("sides") {
+         let b = border_sides(sides, 1.0, 4.0)?;
+         // An explicit empty set keeps a style's borders off.
+-        return fmt(s, &|p| p.borders = Some(b));
++        return fmt(s, &|p| p.set_borders(Some(b)));
+     }
+     let kind = p::str(v, "kind").unwrap_or("bottom");
+     let width = p::f32(v, "width").unwrap_or(0.5).clamp(0.25, 6.0);
+@@ -100,7 +100,7 @@ pub(super) fn borders(s: &mut Session, v: &Value) -> CmdResult {
+     let b = Border { style, width, color, space: if kind == "left" || kind == "right" { 4.0 } else { 1.0 } };
+     if kind == "horizontalLine" {
+         // A paragraph with a bottom border, like Word's Horizontal Line.
+-        return fmt(s, &|p| p.borders = Some(Borders { bottom: Some(Border { width: 1.5, ..b }), ..Default::default() }));
++        return fmt(s, &|p| p.set_borders(Some(Borders { bottom: Some(Border { width: 1.5, ..b }), ..Default::default() })));
+     }
+     // Whole table cells selected: the border goes on the cells, not their paragraphs (#7874).
+     if let Some(range) = s.cell_range().cloned() {
+@@ -124,6 +124,6 @@ pub(super) fn borders(s: &mut Session, v: &Value) -> CmdResult {
+             "right" => cur.right = if cur.right.is_some_and(|x| x.is_visible()) { None } else { Some(b) },
+             _ => {}
+         }
+-        p.borders = if cur.any_visible() { Some(cur) } else { Some(Borders::default()) };
++        p.set_borders(Some(if cur.any_visible() { cur } else { Borders::default() }));
+     })
+ }
+diff --git a/crates/engine/src/cmd/table/layout.rs b/crates/engine/src/cmd/table/layout.rs
+--- a/crates/engine/src/cmd/table/layout.rs
++++ b/crates/engine/src/cmd/table/layout.rs
+@@ -189,6 +189,10 @@ pub(super) fn properties(s: &mut Session, v: &Value) -> CmdResult {
+     with_table(s, |t| {
+         if let Some(a) = align {
+             t.props.align = Some(a);
++            // Word writes the table's alignment on its rows too, where it wins.
++            for r in &mut t.rows {
++                r.props.align = r.props.align.map(|_| a);
++            }
+         }
+         if let Some(on) = rtl {
+             t.props.bidi_visual = on;
+@@ -341,10 +345,10 @@ pub(super) fn borders(s: &mut Session, v: &Value) -> CmdResult {
+             "right" => cur.right = Some(b),
+             _ => {}
+         }
+-        t.props.borders = Some(cur);
++        t.props.set_borders(Some(cur));
+         for r in &mut t.rows {
+             for c in &mut r.cells {
+-                c.props.borders = None;
++                c.props.set_borders(None);
+             }
+         }
+     })
+@@ -441,7 +445,7 @@ pub(crate) fn cell_block_borders(s: &mut Session, range: &crate::CellRange, kind
+         let Some(cl) = t.rows.get_mut(r).and_then(|row| row.cells.get_mut(c)) else { continue };
+         let mut cur = cl.props.borders.unwrap_or_default();
+         *side_mut(&mut cur, i) = Some(new);
+-        cl.props.borders = Some(cur);
++        cl.props.set_borders(Some(cur));
+     }
+     touch_cells(s, &range.table)?;
+     sel_result(s)
+diff --git a/crates/engine/src/cmd/table_draw.rs b/crates/engine/src/cmd/table_draw.rs
+--- a/crates/engine/src/cmd/table_draw.rs
++++ b/crates/engine/src/cmd/table_draw.rs
+@@ -235,22 +235,24 @@ fn hide_edge(t: &mut Table, vertical: bool, line: usize, (lo, hi): (usize, usize
+         let start = t.grid_col(r, ci);
+         let Some(cell) = t.rows.get_mut(r).and_then(|row| row.cells.get_mut(ci)) else { return };
+         let end = start + cell.span();
+-        let b = cell.props.borders.get_or_insert_with(Default::default);
++        let mut b = cell.props.borders.unwrap_or_default();
+         if before && end == line {
+             b.right = Some(nil);
+         } else if !before && start == line {
+             b.left = Some(nil);
+         }
++        cell.props.set_borders(Some(b));
+     };
+     let set_h = |t: &mut Table, r: usize, g: usize, above: bool| {
+         let Some(ci) = t.cell_at_grid(r, g) else { return };
+         let Some(cell) = t.rows.get_mut(r).and_then(|row| row.cells.get_mut(ci)) else { return };
+-        let b = cell.props.borders.get_or_insert_with(Default::default);
++        let mut b = cell.props.borders.unwrap_or_default();
+         if above {
+             b.bottom = Some(nil);
+         } else {
+             b.top = Some(nil);
+         }
++        cell.props.set_borders(Some(b));
+     };
+     if vertical {
+         for r in lo..=hi.min(t.rows.len().saturating_sub(1)) {
+diff --git a/crates/engine/src/cmd/text/autoformat.rs b/crates/engine/src/cmd/text/autoformat.rs
+--- a/crates/engine/src/cmd/text/autoformat.rs
++++ b/crates/engine/src/cmd/text/autoformat.rs
+@@ -379,7 +379,7 @@ pub(super) fn apply_border_line(s: &mut Session, at: &Pos, line: Border) -> Resu
+     let set_bottom = |p: &mut wordcraft_doc::Paragraph| {
+         let mut b = p.props.borders.unwrap_or_default();
+         b.bottom = Some(line);
+-        p.props.borders = Some(b);
++        p.props.set_borders(Some(b));
+         p.touch();
+     };
+     let i = at.path.last();
+@@ -396,7 +396,7 @@ pub(super) fn apply_border_line(s: &mut Session, at: &Pos, line: Border) -> Resu
+             set_bottom(s.doc.para_mut(at.story, &at.path)?);
+             let new = split_para(s, &end)?;
+             let p = s.doc.para_mut(new.story, &new.path)?;
+-            p.props.borders = None;
++            p.props.set_borders(None);
+             p.touch();
+             // The split changes the block count, and the formatting comparison after the command
+             // skips a container whose block count changed, so the border is recorded here.
+diff --git a/crates/engine/src/tests/home_borders_cells.rs b/crates/engine/src/tests/home_borders_cells.rs
+--- a/crates/engine/src/tests/home_borders_cells.rs
++++ b/crates/engine/src/tests/home_borders_cells.rs
+@@ -257,3 +257,42 @@ fn one_side_completes_a_line_over_a_row_that_skips_columns() {
+     borders(&mut s, "bottom");
+     assert!(drawn(&s, 0, 0)[2], "the selected cell's bottom gets the line all along it");
+ }
++
++/// The accent-1 link a border read from a file keeps beside its colour.
++fn accent() -> wordcraft_doc::props::ThemeColor {
++    wordcraft_doc::props::ThemeColor { name: wordcraft_doc::props::ThemeColorName::Accent1, slot: 4, change: None, fixed: None }
++}
++
++#[test]
++fn a_changed_side_leaves_the_theme_and_the_others_stay_linked() {
++    use wordcraft_doc::props::{BordersTheme, Rgb};
++    let line = Border { color: Some(Rgb(0x44, 0x72, 0xC4)), ..Border::single(0.5) };
++    let mut p = Paragraph::with_text("text", Default::default());
++    p.props.borders = Some(Borders { top: Some(line), bottom: Some(line), ..Default::default() });
++    p.props.borders_theme = BordersTheme { top: Some(accent()), bottom: Some(accent()), ..Default::default() }.boxed();
++    let mut d = Document::new();
++    d.body = vec![para_block(p)];
++    let mut s = Session::new(d);
++    let theme = |s: &Session| s.doc.body[0].as_para().unwrap().props.borders_theme.as_deref().copied();
++    s.run("para.borders", &json!({"kind": "left", "color": "#FF0000"})).unwrap();
++    assert_eq!(theme(&s), Some(BordersTheme { top: Some(accent()), bottom: Some(accent()), ..Default::default() }));
++    // The visible top line goes, and its link with it.
++    s.run("para.borders", &json!({"kind": "top"})).unwrap();
++    assert_eq!(theme(&s), Some(BordersTheme { bottom: Some(accent()), ..Default::default() }));
++    s.run("para.borders", &json!({"kind": "all", "color": "#FF0000"})).unwrap();
++    assert_eq!(theme(&s), None);
++}
++
++#[test]
++fn aligning_a_table_moves_the_rows_that_have_their_own_alignment() {
++    use wordcraft_doc::props::Align;
++    let mut s = doc();
++    let mut t = table(&s).clone();
++    t.props.align = Some(Align::Center);
++    t.rows[0].props.align = Some(Align::Center);
++    s.doc.body[0] = Arc::new(Block::Table(t));
++    s.run("table.properties", &json!({"align": "right"})).unwrap();
++    assert_eq!(table(&s).props.align, Some(Align::Right));
++    let rows: Vec<_> = table(&s).rows.iter().map(|r| r.props.align).collect();
++    assert_eq!(rows, [Some(Align::Right), None, None]);
++}

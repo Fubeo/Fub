@@ -122,6 +122,7 @@ fn s005_active_content() {
         r#"<image xlink:href="java&#9;script:x"/>"#,
         r#"<a href="note.md"><set attributeName="href" to="javascript:alert(1)"/></a>"#,
         r#"<animate attributeName="xlink:href" values="a.md;javascript:x"/>"#,
+        r#"<set xmlns:l="http://www.w3.org/1999/xlink" attributeName="l:href" to="javascript:x"/>"#,
         r#"<foreignObject><p xmlns="http://www.w3.org/1999/xhtml" onmouseover="x()">"#,
         r#"<script>x()</script></p></foreignObject>"#,
     ));
@@ -137,6 +138,7 @@ fn s005_active_content() {
             "xlink:href",
             "to",
             "values",
+            "to",
             "onmouseover",
             "script"
         ]
@@ -151,6 +153,7 @@ fn s005_active_content() {
         r#"<a href="javascript.md"><rect fub:onclick="x" width="1" height="1"/></a>"#,
         r#"<x:script xmlns:x="https://example.org">x()</x:script>"#,
         r#"<set attributeName="fill" to="javascript:x"/>"#,
+        r#"<set attributeName="fub:nohref" to="javascript:x"/>"#,
         r#"<text x="0" y="0"><tspan x="0" dy="0">javascript:alert(1)</tspan></text>"#,
     )));
     assert!(of(&scene, Code::S005).is_empty());
@@ -278,6 +281,63 @@ fn s009_a_pen_stroke_that_fades_into_the_paper() {
 /// Un testo di una riga, con gli attributi dati sul `text`.
 fn label(attributes: &str, line: &str) -> String {
     format!(r#"<text x="20" y="50" {attributes}><tspan x="20" dy="0">{line}</tspan></text>"#)
+}
+
+#[test]
+fn s009_and_s017_look_at_the_paper_of_their_own_board() {
+    // Due tavole, una con la carta bianca e una nera: il nero si legge sulla
+    // prima e sparisce sulla seconda, dovunque stiano nel file.
+    let boards = |white: &str, black: &str, body: &str| {
+        load(&titled(&format!(
+            r##"<view id="a" viewBox="0 0 100 100"/><view id="b" viewBox="200 0 100 100"/>{white}{black}<g fub:layer="A">{body}</g>"##
+        )))
+    };
+    let white =
+        r##"<rect fub:role="paper" fub:board="a" x="0" width="100" height="100" fill="#ffffff"/>"##;
+    let black = r##"<rect fub:role="paper" fub:board="b" x="200" width="100" height="100" fill="#000000"/>"##;
+    let here = |x: u32, fill: &str| {
+        format!(r#"<text x="{x}" y="50" fill="{fill}"><tspan x="{x}" dy="0">Qui</tspan></text>"#)
+    };
+    for (first, second) in [(white, black), (black, white)] {
+        let of_both = |body: &str| {
+            let scene = boards(first, second, body);
+            let found = details(&scene, Code::S009);
+            found.into_iter().map(String::from).collect::<Vec<_>>()
+        };
+        assert_eq!(of_both(&here(20, "#000000")), Vec::<String>::new());
+        assert_eq!(of_both(&here(220, "#000000")), ["1.00"]);
+        assert_eq!(of_both(&here(20, "#ffffff")), ["1.00"]);
+        assert_eq!(of_both(&here(220, "#ffffff")), Vec::<String>::new());
+    }
+}
+
+#[test]
+fn s009_knows_what_paints_nothing_and_what_blends() {
+    let yellow = label(r##"fill="#f0e442""##, "Sole");
+    let cover = |attributes: &str| {
+        let shape = format!(r#"<rect x="0" y="0" width="100" height="100" {attributes}/>"#);
+        // La sfumatura c'è davvero: senza, la forma sarebbe un elemento
+        // estraneo e il suo riempimento non si guarderebbe.
+        let known = r##"<defs><linearGradient id="x"><stop offset="0" stop-color="#000000"/></linearGradient></defs>"##;
+        let paper =
+            r##"<rect id="fub-paper" fub:role="paper" width="100" height="100" fill="#ffffff"/>"##;
+        let scene = load(&titled(&format!(
+            r#"{known}{paper}<g fub:layer="A">{shape}{yellow}</g>"#
+        )));
+        let found = details(&scene, Code::S009);
+        found.into_iter().map(String::from).collect::<Vec<_>>()
+    };
+    // Un colore che non si sa rende ignoto il fondo, ma se è trasparente non
+    // lo copre.
+    assert!(cover(r##"fill="url(#x) none""##).is_empty());
+    assert_eq!(cover(r##"fill="url(#x) none" opacity="0""##), ["1.32"]);
+    assert_eq!(cover(r##"fill="url(#x) none" fill-opacity="0""##), ["1.32"]);
+    // Fuso col fondo, il colore che si vede non è quello scritto.
+    assert!(cover(r##"fill="#ffffff" style="mix-blend-mode: difference""##).is_empty());
+    assert_eq!(
+        cover(r##"fill="#ffffff" style="mix-blend-mode: normal""##),
+        ["1.32"]
+    );
 }
 
 #[test]

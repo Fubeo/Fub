@@ -288,7 +288,7 @@ fn insert_table(s: &mut Session, p: &Json) -> Result<Json> {
             if sh.cells.iter_range(last).any(|(_, x)| x.formula.is_some() || !x.value.is_empty()) {
                 return Err(EngineError::Other("To prevent possible loss of data, cells can't be pushed off the end of the worksheet.".into()));
             }
-            sh.cells.shift_rows_in_cols(r.start.col, r.end.col, r.start.row, 1);
+            sh.shift_rows_in_cols(r.start.col, r.end.col, r.start.row, 1);
             // Like Insert Cells > Shift down: move merges, conditional formats, notes, links and pictures, and re-point every formula
             // reference (on any sheet) at the cells that moved.
             let e = Edit::InsertCells { axis: Axis::Rows, range: RangeRef::new(r.start, CellRef::new(r.start.row, r.end.col)) };
@@ -334,7 +334,15 @@ fn insert_table(s: &mut Session, p: &Json) -> Result<Json> {
             totals_row: false,
             columns: names
                 .into_iter()
-                .map(|n| TableColumn { name: n, totals: TotalsFn::None, totals_label: None, formula: None, unique_name: None, xml: None })
+                .map(|n| TableColumn {
+                    name: n,
+                    totals: TotalsFn::None,
+                    totals_label: None,
+                    formula: None,
+                    unique_name: None,
+                    xml: None,
+                    formats: Default::default(),
+                })
                 .collect(),
             style,
             banded_rows: true,
@@ -345,6 +353,8 @@ fn insert_table(s: &mut Session, p: &Json) -> Result<Json> {
             filter: vec![],
             table_type: None,
             connection_id: None,
+            formats: Default::default(),
+            description: Default::default(),
         });
         cx.structural = true;
         Ok(json!({"table": name, "range": r.a1()}))
@@ -1625,6 +1635,7 @@ fn add_cf(s: &mut Session, p: &Json) -> Result<Json> {
         "iconSet" => CfRule::IconSet {
             set: g("set").unwrap_or_else(|| "3TrafficLights1".into()),
             thresholds: vec![],
+            above: vec![],
             reverse: rule.get("reverse").and_then(Json::as_bool).unwrap_or(false),
             show_value: true,
         },

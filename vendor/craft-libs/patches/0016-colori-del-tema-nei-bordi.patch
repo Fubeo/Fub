@@ -1,0 +1,643 @@
+Fub: ogni lato di un bordo di testo, paragrafo, tabella o cella tiene accanto il colore del tema da
+cui viene (`BordersTheme`, `CharProps::border_theme`); lo scrittore lo rimette finché il colore è
+ancora quello. Una riga tiene il suo allineamento (`w:trPr/w:jc`) e, come la tabella, lo spazio fra
+le celle (`w:tblCellSpacing`): prima la riscrittura li perdeva.
+
+diff --git a/crates/docx/src/read/props.rs b/crates/docx/src/read/props.rs
+--- a/crates/docx/src/read/props.rs
++++ b/crates/docx/src/read/props.rs
+@@ -4,8 +4,8 @@ use std::collections::HashMap;
+ 
+ use craft_wordmodel::para::cap_alt;
+ use craft_wordmodel::props::{
+-    Align, Border, BorderStyle, Borders, CellProps, CharProps, Cnf, CombineBrackets, EastAsianLayout, FontHint, HeightRule, Highlight, Kashida,
+-    LineSpacing, NumRef, ParaProps, ParagraphTextDirection, Rgb, RowProps, TabAlign, TabLeader, TabStop, TableFloat, TableLook, TableProps,
++    Align, Border, BorderStyle, Borders, BordersTheme, CellProps, CharProps, Cnf, CombineBrackets, EastAsianLayout, FontHint, HeightRule, Highlight,
++    Kashida, LineSpacing, NumRef, ParaProps, ParagraphTextDirection, Rgb, RowProps, TabAlign, TabLeader, TabStop, TableFloat, TableLook, TableProps,
+     TextAlignment, TextColor, TextDirection, ThemeColor, ThemeColorChange, ThemeColorName, ThemeFont, Underline, VAlign, VMerge, VertAlign,
+ };
+ use craft_wordmodel::section::{
+@@ -345,7 +345,10 @@ impl PropCtx {
+                     c.underline_color_theme = link.and_then(|(_, t)| t);
+                     c.underline_color = link.map(|(c, _)| c).or_else(|| k.attr("w:color").and_then(Rgb::parse));
+                 }
+-                "w:bdr" => c.border = Some(self.border(k)),
++                "w:bdr" => {
++                    let (b, link) = self.border(k);
++                    (c.border, c.border_theme) = (Some(b), link);
++                }
+                 "w:shd" => (c.shading, c.shading_theme) = self.shd(k),
+                 "w:vertAlign" => {
+                     c.vert_align = k.attr("w:val").map(|v| match v {
+@@ -411,7 +414,7 @@ impl PropCtx {
+                         p.drop_cap_distance =
+                             tw(k, "w:hSpace").filter(|d| d.is_finite() && *d > 0.0).map(|d| d.min(craft_wordmodel::resolve::MAX_DROP_CAP_DISTANCE));
+                     } else {
+-                        p.frame = Some(text_frame(k));
++                        p.frame = Some(Box::new(text_frame(k)));
+                     }
+                 }
+                 "w:numPr" => {
+@@ -434,7 +437,10 @@ impl PropCtx {
+                         }
+                     }
+                 }
+-                "w:pBdr" => p.borders = Some(self.borders(k)),
++                "w:pBdr" => {
++                    let (b, links) = self.borders(k);
++                    (p.borders, p.borders_theme) = (Some(b), links);
++                }
+                 "w:shd" => (p.shading, p.shading_theme) = self.shd(k),
+                 "w:tabs" => {
+                     let tabs: Vec<TabStop> = k.children("w:tab").take(64).filter_map(tab_stop).collect();
+@@ -561,21 +567,22 @@ impl PropCtx {
+     /// One border (`CT_Border`); its theme colour supersedes `w:color`, as for text. One without
+     /// `w:sz` is width 0, as `w:sz="0"`: Word draws both at its thinnest line and gives them no
+     /// room, for paragraph, character and page borders (storytold/wordcraft#5065).
+-    pub fn border(&self, e: &El) -> Border {
++    pub fn border(&self, e: &El) -> (Border, Option<ThemeColor>) {
+         self.border_or(e, 0.0)
+     }
+ 
+     /// One border, `missing` points wide when it gives no `w:sz`.
+-    fn border_or(&self, e: &El, missing: f32) -> Border {
++    fn border_or(&self, e: &El, missing: f32) -> (Border, Option<ThemeColor>) {
+         let style = BorderStyle::from_ooxml(e.attr("w:val").unwrap_or("single"));
+         let width = e.attr("w:sz").and_then(|v| measure(v, 8.0)).unwrap_or(missing).clamp(0.0, 12.0);
+-        let color = self.theme_color(e, "w:themeColor", "w:themeTint", "w:themeShade").or_else(|| e.attr("w:color").and_then(Rgb::parse));
++        let link = self.theme_link(e, "w:themeColor", "w:themeTint", "w:themeShade", "w:color");
++        let color = link.map(|(c, _)| c).or_else(|| e.attr("w:color").and_then(Rgb::parse));
+         let space = e.attr("w:space").and_then(|v| measure(v, 1.0)).unwrap_or(0.0).clamp(0.0, 31.0);
+-        Border { style, width, color, space }
++        (Border { style, width, color, space }, link.and_then(|(_, t)| t))
+     }
+ 
+     /// `w:pBdr`, `w:pgBorders`.
+-    pub fn borders(&self, e: &El) -> Borders {
++    pub fn borders(&self, e: &El) -> (Borders, Option<Box<BordersTheme>>) {
+         self.borders_or(e, 0.0)
+     }
+ 
+@@ -583,24 +590,26 @@ impl PropCtx {
+     /// too, as `w:sz="0"`: Word gives neither any room, where `w:sz="1"` takes an eighth of a
+     /// point (storytold/wordcraft#5764). Read as half a point, every row below a pandoc table's
+     /// header rule moved down half a point.
+-    pub fn table_borders(&self, e: &El) -> Borders {
++    pub fn table_borders(&self, e: &El) -> (Borders, Option<Box<BordersTheme>>) {
+         self.borders_or(e, 0.0)
+     }
+ 
+-    fn borders_or(&self, e: &El, missing: f32) -> Borders {
+-        let mut b = Borders::default();
++    fn borders_or(&self, e: &El, missing: f32) -> (Borders, Option<Box<BordersTheme>>) {
++        let (mut b, mut t) = (Borders::default(), BordersTheme::default());
+         for k in e.els() {
+-            match k.local() {
+-                "top" => b.top = Some(self.border_or(k, missing)),
+-                "left" | "start" => b.left = Some(self.border_or(k, missing)),
+-                "bottom" => b.bottom = Some(self.border_or(k, missing)),
+-                "right" | "end" => b.right = Some(self.border_or(k, missing)),
+-                "between" | "insideH" => b.between = Some(self.border_or(k, missing)),
+-                "insideV" => b.inside_v = Some(self.border_or(k, missing)),
+-                _ => {}
+-            }
++            let (side, link) = match k.local() {
++                "top" => (&mut b.top, &mut t.top),
++                "left" | "start" => (&mut b.left, &mut t.left),
++                "bottom" => (&mut b.bottom, &mut t.bottom),
++                "right" | "end" => (&mut b.right, &mut t.right),
++                "between" | "insideH" => (&mut b.between, &mut t.between),
++                "insideV" => (&mut b.inside_v, &mut t.inside_v),
++                _ => continue,
++            };
++            let (line, theme) = self.border_or(k, missing);
++            (*side, *link) = (Some(line), theme);
+         }
+-        b
++        (b, t.boxed())
+     }
+ }
+ 
+@@ -646,7 +655,11 @@ impl PropCtx {
+                 }
+                 "w:jc" => t.align = k.attr("w:val").map(align),
+                 "w:tblInd" => t.indent = tw(k, "w:w"),
+-                "w:tblBorders" => t.borders = Some(self.table_borders(k)),
++                "w:tblBorders" => {
++                    let (b, links) = self.table_borders(k);
++                    (t.borders, t.borders_theme) = (Some(b), links);
++                }
++                "w:tblCellSpacing" => t.cell_spacing = gap_width(k),
+                 "w:shd" => (t.shading, t.shading_theme) = self.shd(k),
+                 "w:tblLayout" => t.fixed = k.attr("w:type") == Some("fixed"),
+                 "w:bidiVisual" => t.bidi_visual = on_off(k),
+@@ -751,13 +764,15 @@ pub fn trpr(e: &El) -> RowProps {
+             "w:gridAfter" => r.grid_after = k.attr("w:val").and_then(u32_of).unwrap_or(0).min(63),
+             "w:wBefore" => r.w_before = gap_width(k),
+             "w:wAfter" => r.w_after = gap_width(k),
++            "w:jc" => r.align = k.attr("w:val").map(align),
++            "w:tblCellSpacing" => r.cell_spacing = gap_width(k),
+             _ => {}
+         }
+     }
+     r
+ }
+ 
+-/// `w:wBefore`/`w:wAfter` in points: only a width in twips (`dxa`) is kept.
++/// `w:wBefore`/`w:wAfter`/`w:tblCellSpacing` in points: only a width in twips (`dxa`) is kept.
+ fn gap_width(k: &El) -> Option<f32> {
+     match k.attr("w:type") {
+         None | Some("dxa") => tw(k, "w:w").filter(|v| *v >= 0.0).map(|v| v.min(crate::units::MAX_LEN_PT)),
+@@ -785,7 +800,10 @@ pub fn tcpr(pc: &PropCtx, e: &El) -> (CellProps, bool) {
+             "w:gridSpan" => c.span = k.attr("w:val").and_then(u32_of).unwrap_or(1).clamp(1, 63),
+             "w:hMerge" => hcont = k.attr("w:val") != Some("restart"),
+             "w:vMerge" => c.vmerge = if k.attr("w:val") == Some("restart") { VMerge::Restart } else { VMerge::Continue },
+-            "w:tcBorders" => c.borders = Some(pc.table_borders(k)),
++            "w:tcBorders" => {
++                let (b, links) = pc.table_borders(k);
++                (c.borders, c.borders_theme) = (Some(b), links);
++            }
+             "w:shd" => (c.shading, c.shading_theme) = pc.shd(k),
+             "w:noWrap" => c.no_wrap = on_off(k),
+             "w:hideMark" => c.hide_mark = on_off(k),
+@@ -946,7 +964,7 @@ pub fn sectpr(pc: &PropCtx, e: &El) -> (SectionProps, Vec<HfRef>) {
+                     _ => PageVAlign::Top,
+                 }
+             }
+-            "w:pgBorders" => s.page_borders = Some(pc.borders(k)),
++            "w:pgBorders" => s.page_borders = Some(pc.borders(k).0),
+             "w:docGrid" => {
+                 let mut g = DocGrid::default();
+                 if let Some(t) = k.attr("w:type").and_then(DocGridType::from_ooxml) {
+diff --git a/crates/docx/src/read/styles.rs b/crates/docx/src/read/styles.rs
+--- a/crates/docx/src/read/styles.rs
++++ b/crates/docx/src/read/styles.rs
+@@ -279,7 +279,7 @@ impl Reader<'_> {
+         let mut t = TableStyleParts::default();
+         if let Some(tp) = s.child("w:tblPr") {
+             if let Some(b) = tp.child("w:tblBorders") {
+-                t.borders = Some(self.pc.table_borders(b));
++                t.borders = Some(self.pc.table_borders(b).0);
+             }
+             t.fill = tp.child("w:shd").and_then(|e| self.pc.shd_fill(e));
+             t.cell_margins = tp.child("w:tblCellMar").map(props::margins);
+@@ -302,7 +302,7 @@ impl Reader<'_> {
+             let f = PartFormat {
+                 chr: c.child("w:rPr").map(|r| self.pc.rpr(r)).unwrap_or_default(),
+                 fill: tc.and_then(|p| p.child("w:shd")).and_then(|e| self.pc.shd_fill(e)),
+-                borders: tc.and_then(|p| p.child("w:tcBorders")).map(|b| self.pc.table_borders(b)),
++                borders: tc.and_then(|p| p.child("w:tcBorders")).map(|b| self.pc.table_borders(b).0),
+                 align: ppr.as_ref().and_then(|p| p.align),
+                 v_align: tc.and_then(|p| p.child_val("w:vAlign")).map(|v| match v {
+                     "center" => VAlign::Center,
+@@ -321,7 +321,7 @@ impl Reader<'_> {
+                     t.fill = f.fill;
+                 }
+                 if let Some(b) = c.child("w:tblPr").and_then(|p| p.child("w:tblBorders")) {
+-                    t.borders = Some(self.pc.table_borders(b));
++                    t.borders = Some(self.pc.table_borders(b).0);
+                 }
+                 if f.v_align.is_some() {
+                     t.regions.insert(part, PartFormat { v_align: f.v_align, ..PartFormat::default() });
+diff --git a/crates/docx/src/write/props.rs b/crates/docx/src/write/props.rs
+--- a/crates/docx/src/write/props.rs
++++ b/crates/docx/src/write/props.rs
+@@ -1,8 +1,9 @@
+ //! Property writers, in ECMA-376 schema element order.
+ 
+ use craft_wordmodel::props::{
+-    Align, Border, BorderStyle, Borders, CellProps, CharProps, Cnf, EastAsianLayout, HeightRule, Highlight, Kashida, LineSpacing, ParaProps, Rgb,
+-    RowProps, TabAlign, TabLeader, TableFloat, TableLook, TableProps, TextColor, ThemeColor, ThemeColorChange, ThemeFont, VAlign, VMerge, VertAlign,
++    Align, Border, BorderStyle, Borders, BordersTheme, CellProps, CharProps, Cnf, EastAsianLayout, HeightRule, Highlight, Kashida, LineSpacing,
++    ParaProps, Rgb, RowProps, TabAlign, TabLeader, TableFloat, TableLook, TableProps, TextColor, ThemeColor, ThemeColorChange, ThemeFont, VAlign,
++    VMerge, VertAlign,
+ };
+ 
+ use crate::units::{n, twips};
+@@ -199,7 +200,7 @@ pub fn rpr_inner(w: &mut W, c: &CharProps) {
+         (None, None) => {}
+     }
+     if let Some(b) = &c.border {
+-        border_el(w, "w:bdr", b);
++        border_el(w, "w:bdr", b, c.border_theme);
+     }
+     shd(w, c.shading, c.shading_theme);
+     if let Some(v) = c.vert_align {
+@@ -329,38 +330,42 @@ pub fn tab_leader(l: TabLeader) -> &'static str {
+     }
+ }
+ 
+-fn border_el(w: &mut W, name: &str, b: &Border) {
++fn border_el(w: &mut W, name: &str, b: &Border, theme: Option<ThemeColor>) {
+     let sz = n(round(b.width.clamp(0.0, 12.0) * 8.0));
+     let space = n(round(b.space.clamp(0.0, 31.0)));
+-    let color = b.color.map(|c| c.hex()).unwrap_or_else(|| "auto".into());
+     let style = if b.style == BorderStyle::None { "nil" } else { b.style.ooxml() };
+-    w.empty(name, &[("w:val", style), ("w:sz", &sz), ("w:space", &space), ("w:color", &color)]);
++    let line = [("w:val", style), ("w:sz", sz.as_str()), ("w:space", space.as_str())];
++    match b.color {
++        Some(color) => colored(w, name, &line, "w:color", THEME_COLOR, color, theme),
++        None => w.empty(name, &[&line[..], &[("w:color", "auto")]].concat()),
++    }
+ }
+ 
+ /// Borders element. `inner` names the between/insideH element (`w:between` for paragraphs,
+ /// `w:insideH` for tables/cells; `None` for page borders).
+-pub fn borders(w: &mut W, tag: &str, b: &Borders, inner: Option<&str>, extra: &[(&str, &str)]) {
++pub fn borders(w: &mut W, tag: &str, b: &Borders, theme: Option<&BordersTheme>, inner: Option<&str>, extra: &[(&str, &str)]) {
++    let theme = theme.copied().unwrap_or_default();
+     w.open(tag, extra);
+     if let Some(x) = &b.top {
+-        border_el(w, "w:top", x);
++        border_el(w, "w:top", x, theme.top);
+     }
+     if let Some(x) = &b.left {
+-        border_el(w, "w:left", x);
++        border_el(w, "w:left", x, theme.left);
+     }
+     if let Some(x) = &b.bottom {
+-        border_el(w, "w:bottom", x);
++        border_el(w, "w:bottom", x, theme.bottom);
+     }
+     if let Some(x) = &b.right {
+-        border_el(w, "w:right", x);
++        border_el(w, "w:right", x, theme.right);
+     }
+     if let Some(name) = inner {
+         if let Some(x) = &b.between {
+-            border_el(w, name, x);
++            border_el(w, name, x, theme.between);
+         }
+         if name == "w:insideH"
+             && let Some(x) = &b.inside_v
+         {
+-            border_el(w, "w:insideV", x);
++            border_el(w, "w:insideV", x, theme.inside_v);
+         }
+     }
+     w.close(tag);
+@@ -392,7 +397,7 @@ pub fn ppr_inner(w: &mut W, p: &ParaProps, framed: bool, num_change: Option<&Cha
+     }
+     toggle(w, "w:suppressLineNumbers", p.suppress_line_numbers);
+     if let Some(b) = &p.borders {
+-        borders(w, "w:pBdr", b, Some("w:between"), &[]);
++        borders(w, "w:pBdr", b, p.borders_theme.as_deref(), Some("w:between"), &[]);
+     }
+     shd(w, p.shading, p.shading_theme);
+     write_tabs(w, p);
+@@ -644,11 +649,14 @@ fn tblpr_inner(w: &mut W, t: &TableProps) {
+     if let Some(a) = t.align {
+         w.val("w:jc", align_val(if a == Align::Justify || a == Align::Distribute { Align::Left } else { a }));
+     }
++    if let Some(v) = t.cell_spacing {
++        w.empty("w:tblCellSpacing", &[("w:w", &twips(v)), ("w:type", "dxa")]);
++    }
+     if let Some(i) = t.indent {
+         w.empty("w:tblInd", &[("w:w", &twips(i)), ("w:type", "dxa")]);
+     }
+     if let Some(b) = &t.borders {
+-        borders(w, "w:tblBorders", b, Some("w:insideH"), &[]);
++        borders(w, "w:tblBorders", b, t.borders_theme.as_deref(), Some("w:insideH"), &[]);
+     }
+     shd(w, t.shading, t.shading_theme);
+     if t.fixed {
+@@ -690,7 +698,8 @@ pub fn trpr(w: &mut W, r: &RowProps, change: Option<&ChangeAttrs>) {
+     }
+     let change = change.zip(r.fmt_change.as_ref());
+     let gaps = r.grid_before > 0 || r.grid_after > 0 || r.w_before.is_some() || r.w_after.is_some();
+-    if r.height.is_none() && !r.header && !r.cant_split && !gaps && r.cnf.is_none() && change.is_none() {
++    let placed = r.align.is_some() || r.cell_spacing.is_some();
++    if r.height.is_none() && !r.header && !r.cant_split && !gaps && !placed && r.cnf.is_none() && change.is_none() {
+         return;
+     }
+     w.open("w:trPr", &[]);
+@@ -712,11 +721,14 @@ fn tblprex(w: &mut W, t: &TableProps) {
+     if let Some(a) = t.align {
+         w.val("w:jc", align_val(if a == Align::Justify || a == Align::Distribute { Align::Left } else { a }));
+     }
++    if let Some(v) = t.cell_spacing {
++        w.empty("w:tblCellSpacing", &[("w:w", &twips(v)), ("w:type", "dxa")]);
++    }
+     if let Some(i) = t.indent {
+         w.empty("w:tblInd", &[("w:w", &twips(i)), ("w:type", "dxa")]);
+     }
+     if let Some(b) = &t.borders {
+-        borders(w, "w:tblBorders", b, Some("w:insideH"), &[]);
++        borders(w, "w:tblBorders", b, t.borders_theme.as_deref(), Some("w:insideH"), &[]);
+     }
+     shd(w, t.shading, t.shading_theme);
+     if t.fixed {
+@@ -756,6 +768,12 @@ fn trpr_inner(w: &mut W, r: &RowProps) {
+     if r.header {
+         w.empty("w:tblHeader", &[]);
+     }
++    if let Some(v) = r.cell_spacing {
++        w.empty("w:tblCellSpacing", &[("w:w", &twips(v)), ("w:type", "dxa")]);
++    }
++    if let Some(a) = r.align {
++        w.val("w:jc", align_val(if a == Align::Justify || a == Align::Distribute { Align::Left } else { a }));
++    }
+ }
+ 
+ /// `w:tcPr`, with a tracked change last as for [`tblpr`].
+@@ -784,7 +802,7 @@ fn tcpr_inner(w: &mut W, c: &CellProps) {
+         VMerge::None => {}
+     }
+     if let Some(b) = &c.borders {
+-        borders(w, "w:tcBorders", b, Some("w:insideH"), &[]);
++        borders(w, "w:tcBorders", b, c.borders_theme.as_deref(), Some("w:insideH"), &[]);
+     }
+     shd(w, c.shading, c.shading_theme);
+     if c.no_wrap {
+diff --git a/crates/docx/src/write/story/section.rs b/crates/docx/src/write/story/section.rs
+--- a/crates/docx/src/write/story/section.rs
++++ b/crates/docx/src/write/story/section.rs
+@@ -89,7 +89,7 @@ fn sectpr_body(w: &mut W, s: &SectionProps) {
+         );
+         paper_source(w, s);
+         if let Some(b) = &s.page_borders {
+-            borders(w, "w:pgBorders", b, None, &[("w:offsetFrom", "text")]);
++            borders(w, "w:pgBorders", b, None, None, &[("w:offsetFrom", "text")]);
+         }
+         if let Some(l) = &s.line_numbers {
+             let restart = match l.restart {
+diff --git a/crates/docx/src/write/styles.rs b/crates/docx/src/write/styles.rs
+--- a/crates/docx/src/write/styles.rs
++++ b/crates/docx/src/write/styles.rs
+@@ -79,7 +79,7 @@ fn table_style_tblpr(w: &mut W, t: &TableStyleParts) {
+         w.empty("w:tblInd", &[("w:w", &crate::units::twips(i)), ("w:type", "dxa")]);
+     }
+     if let Some(b) = &t.borders {
+-        props::borders(w, "w:tblBorders", b, Some("w:insideH"), &[]);
++        props::borders(w, "w:tblBorders", b, None, Some("w:insideH"), &[]);
+     }
+     if let Some(m) = &t.cell_margins {
+         props::margins(w, "w:tblCellMar", m);
+@@ -168,7 +168,7 @@ fn style_xml(wr: &mut Writer<'_>, w: &mut W, st: &Style, flagged: &[StyleKind])
+             if has_tc {
+                 w.open("w:tcPr", &[]);
+                 if let Some(bs) = borders {
+-                    props::borders(w, "w:tcBorders", &bs, Some("w:insideH"), &[]);
++                    props::borders(w, "w:tcBorders", &bs, None, Some("w:insideH"), &[]);
+                 }
+                 if let Some(c) = f.fill {
+                     w.empty("w:shd", &[("w:val", "clear"), ("w:color", "auto"), ("w:fill", &c.hex())]);
+diff --git a/crates/docx/tests/it/roundtrip.rs b/crates/docx/tests/it/roundtrip.rs
+--- a/crates/docx/tests/it/roundtrip.rs
++++ b/crates/docx/tests/it/roundtrip.rs
+@@ -84,6 +84,12 @@ fn every_char_prop_round_trips() {
+         highlight: Some(Highlight::Turquoise),
+         shading: Some(Rgb(0xEE, 0xEE, 0x00)),
+         border: Some(Border { style: BorderStyle::Double, width: 1.5, color: Some(Rgb(0xC0, 0, 0)), space: 2.0 }),
++        border_theme: Some(craft_wordmodel::props::ThemeColor {
++            name: craft_wordmodel::props::ThemeColorName::Accent3,
++            slot: 6,
++            change: Some(craft_wordmodel::props::ThemeColorChange::Tint(255)),
++            fixed: Some(Rgb(0xC0, 0, 0)),
++        }),
+         vert_align: Some(VertAlign::Superscript),
+         caps: Some(true),
+         small_caps: Some(false),
+@@ -175,6 +181,7 @@ fn every_char_prop_round_trips() {
+     d.settings.theme_colors[4] = Rgb(0xAA, 0x10, 0x20);
+     d.settings.theme_colors[2] = Rgb(1, 2, 3);
+     d.settings.theme_colors[5] = Rgb(0xEE, 0xEE, 0x00);
++    d.settings.theme_colors[6] = Rgb(0xC0, 0, 0);
+     let r = rt(&d);
+     let p = paras(&r)[0];
+     assert_eq!(p.text, "plain everything auto");
+@@ -260,7 +267,7 @@ fn every_para_prop_round_trips() {
+         drop_cap_margin: None,
+         drop_cap_distance: None,
+         drop_cap_font: None,
+-        frame: Some(craft_wordmodel::props::TextFrame {
++        frame: Some(Box::new(craft_wordmodel::props::TextFrame {
+             w: Some(144.0),
+             h: Some(36.0),
+             h_exact: true,
+@@ -274,7 +281,7 @@ fn every_para_prop_round_trips() {
+             anchor_lock: Some(true),
+             h_space: 9.0,
+             v_space: 0.0,
+-        }),
++        })),
+         kinsoku: Some(false),
+         word_wrap: Some(false),
+         overflow_punct: Some(false),
+@@ -294,6 +301,16 @@ fn every_para_prop_round_trips() {
+             fixed: Some(Rgb(0xDD, 0xEE, 0xFF)),
+         }),
+         cnf: None, // only in a table: see its own test
++        borders_theme: craft_wordmodel::props::BordersTheme {
++            bottom: Some(craft_wordmodel::props::ThemeColor {
++                name: craft_wordmodel::props::ThemeColorName::Accent2,
++                slot: 5,
++                change: Some(craft_wordmodel::props::ThemeColorChange::Tint(255)),
++                fixed: Some(Rgb(9, 8, 7)),
++            }),
++            ..Default::default()
++        }
++        .boxed(),
+     };
+     let variants = [
+         ParaProps { line_spacing: Some(LineSpacing::AtLeast(14.0)), indent_first: Some(24.0), align: Some(Align::Center), ..Default::default() },
+@@ -311,6 +328,7 @@ fn every_para_prop_round_trips() {
+         ps.push(p);
+     }
+     let mut d = doc_with(ps);
++    d.settings.theme_colors[5] = Rgb(9, 8, 7);
+     d.settings.theme_colors[6] = Rgb(0xDD, 0xEE, 0xFF);
+     let r = rt(&d);
+     let got = paras(&r);
+@@ -388,7 +406,15 @@ fn tables_with_merges_round_trip() {
+     t.props.look = TableLook { header_row: true, total_row: true, banded_rows: false, first_column: false, last_column: true, banded_columns: true };
+     t.props.shading = Some(Rgb(1, 1, 1));
+     t.props.caption = Some("Sales".into());
+-    t.rows[0].props = RowProps { height: Some(20.0), height_rule: HeightRule::Exact, header: true, cant_split: true, ..Default::default() };
++    t.rows[0].props = RowProps {
++        height: Some(20.0),
++        height_rule: HeightRule::Exact,
++        header: true,
++        cant_split: true,
++        align: Some(Align::Center),
++        cell_spacing: Some(1.0),
++        ..Default::default()
++    };
+     t.rows[1].props = RowProps { height: Some(15.0), height_rule: HeightRule::AtLeast, ..Default::default() };
+     t.merge(0, 0, 0, 1); // horizontal
+     t.merge(1, 2, 2, 2); // vertical
+diff --git a/crates/wordmodel/src/props.rs b/crates/wordmodel/src/props.rs
+--- a/crates/wordmodel/src/props.rs
++++ b/crates/wordmodel/src/props.rs
+@@ -44,8 +44,8 @@ pub use char_props::{
+ };
+ pub use color::{Rgb, TextColor, ThemeColor, ThemeColorChange, ThemeColorName};
+ pub use para_props::{
+-    Align, Border, BorderStyle, Borders, Kashida, LineSpacing, NumRef, ParaProps, ParagraphTextDirection, TAB_POS_EPS, TabAlign, TabLeader, TabStop,
+-    TextAlignment, TextFrame,
++    Align, Border, BorderStyle, Borders, BordersTheme, Kashida, LineSpacing, NumRef, ParaProps, ParagraphTextDirection, TAB_POS_EPS, TabAlign,
++    TabLeader, TabStop, TextAlignment, TextFrame,
+ };
+ pub use table_props::{
+     CellPicture, CellProps, Cnf, HeightRule, PictureRepeat, RowProps, TableFloat, TableLook, TableProps, TextDirection, TextVert, VAlign, VMerge,
+diff --git a/crates/wordmodel/src/props/char_props.rs b/crates/wordmodel/src/props/char_props.rs
+--- a/crates/wordmodel/src/props/char_props.rs
++++ b/crates/wordmodel/src/props/char_props.rs
+@@ -500,6 +500,9 @@ pub struct CharProps {
+     /// Which of the fonts sets the characters more than one script uses.
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub font_hint: Option<FontHint>,
++    /// The theme colour of `border`.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub border_theme: Option<ThemeColor>,
+ }
+ 
+ /// East Asian typography settings of a run (ISO/IEC 29500-1 §17.3.2.10, `w:eastAsianLayout`):
+@@ -661,8 +664,8 @@ impl CharProps {
+ 
+     fn minus_text_style(&mut self, base: &CharProps) {
+         drop_same_fields!(self, base; style, font, sym_font, size, bold, italic, underline, strike, double_strike, highlight,
+-            border, vert_align, caps, small_caps, hidden, spacing, scale, position, kern, outline, shadow, emboss, engrave, lang, no_proof, rtl);
+-        drop_same_themed!(self, base; underline_color underline_color_theme, color color_theme, shading shading_theme);
++            vert_align, caps, small_caps, hidden, spacing, scale, position, kern, outline, shadow, emboss, engrave, lang, no_proof, rtl);
++        drop_same_themed!(self, base; underline_color underline_color_theme, color color_theme, shading shading_theme, border border_theme);
+     }
+ 
+     fn minus_run_visibility(&mut self, base: &CharProps) {
+@@ -725,8 +728,8 @@ impl CharProps {
+ 
+     fn overlay_text_style(&mut self, patch: &CharProps) {
+         overlay_fields!(self, patch; style, font, sym_font, size, bold, italic, underline, strike, double_strike, highlight,
+-            border, vert_align, caps, small_caps, hidden, spacing, scale, position, kern, outline, shadow, emboss, engrave, lang, no_proof, rtl);
+-        overlay_themed!(self, patch; underline_color underline_color_theme, color color_theme, shading shading_theme);
++            vert_align, caps, small_caps, hidden, spacing, scale, position, kern, outline, shadow, emboss, engrave, lang, no_proof, rtl);
++        overlay_themed!(self, patch; underline_color underline_color_theme, color color_theme, shading shading_theme, border border_theme);
+     }
+ 
+     fn overlay_run_visibility(&mut self, patch: &CharProps) {
+diff --git a/crates/wordmodel/src/props/para_props.rs b/crates/wordmodel/src/props/para_props.rs
+--- a/crates/wordmodel/src/props/para_props.rs
++++ b/crates/wordmodel/src/props/para_props.rs
+@@ -407,6 +407,31 @@ impl Borders {
+     }
+ }
+ 
++/// The theme colours the lines of a [`Borders`] come from, side by side with them.
++#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
++#[serde(default, rename_all = "camelCase")]
++pub struct BordersTheme {
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub top: Option<ThemeColor>,
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub left: Option<ThemeColor>,
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub bottom: Option<ThemeColor>,
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub right: Option<ThemeColor>,
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub between: Option<ThemeColor>,
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub inside_v: Option<ThemeColor>,
++}
++
++impl BordersTheme {
++    /// `None` when no side has one.
++    pub fn boxed(self) -> Option<Box<BordersTheme>> {
++        (self != BordersTheme::default()).then(|| Box::new(self))
++    }
++}
++
+ /// A reference to a numbering definition and level.
+ #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+ pub struct NumRef {
+@@ -546,7 +571,7 @@ pub struct ParaProps {
+     /// A text frame (`w:framePr` other than a drop cap): the paragraph is placed apart from the
+     /// text, which may wrap around it — a footer's page number in a frame, for instance.
+     #[serde(skip_serializing_if = "Option::is_none")]
+-    pub frame: Option<TextFrame>,
++    pub frame: Option<Box<TextFrame>>,
+     /// Asian typography (`w:kinsoku`): East Asian line-breaking rules — no line starts with
+     /// closing punctuation such as 、。」 or ends with opening punctuation such as 「（.
+     /// Unset = on.
+@@ -593,6 +618,9 @@ pub struct ParaProps {
+     /// never by a style.
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub cnf: Option<Cnf>,
++    /// The theme colours `borders` come from.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub borders_theme: Option<Box<BordersTheme>>,
+ }
+ 
+ impl ParaProps {
+@@ -604,8 +632,11 @@ impl ParaProps {
+ 
+     fn overlay_layout(&mut self, patch: &ParaProps) {
+         overlay_fields!(self, patch; style, align, kashida, indent_left, indent_right, indent_first, indent_left_chars, indent_right_chars, indent_first_chars,
+-            space_before, space_after, space_before_auto, space_after_auto, line_spacing, contextual_spacing, mirror_indents, adjust_right_indent, tabs, borders);
++            space_before, space_after, space_before_auto, space_after_auto, line_spacing, contextual_spacing, mirror_indents, adjust_right_indent, tabs);
+         overlay_themed!(self, patch; shading shading_theme);
++        if patch.borders.is_some() {
++            (self.borders, self.borders_theme) = (patch.borders, patch.borders_theme.clone());
++        }
+     }
+ 
+     fn overlay_pagination(&mut self, patch: &ParaProps) {
+diff --git a/crates/wordmodel/src/props/table_props.rs b/crates/wordmodel/src/props/table_props.rs
+--- a/crates/wordmodel/src/props/table_props.rs
++++ b/crates/wordmodel/src/props/table_props.rs
+@@ -1,6 +1,6 @@
+ use super::char_props::PropChange;
+ use super::color::{Rgb, ThemeColor};
+-use super::para_props::{Align, Borders};
++use super::para_props::{Align, Borders, BordersTheme};
+ use super::{Deserialize, Serialize};
+ 
+ #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
+@@ -167,6 +167,12 @@ pub struct TableProps {
+     /// The theme colour `shading` comes from.
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub shading_theme: Option<ThemeColor>,
++    /// The theme colours `borders` come from.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub borders_theme: Option<Box<BordersTheme>>,
++    /// Space between the cells, points (`w:tblCellSpacing`).
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub cell_spacing: Option<f32>,
+ }
+ 
+ /// Where a floating table sits; the text after it wraps around it.
+@@ -322,6 +328,12 @@ pub struct RowProps {
+     /// The table style's parts it is marked with (`w:cnfStyle`).
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub cnf: Option<Cnf>,
++    /// The row's own alignment (`w:jc`): Word writes the table's on every row.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub align: Option<Align>,
++    /// Space between the cells, points (`w:tblCellSpacing`).
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub cell_spacing: Option<f32>,
+ }
+ 
+ fn is_zero(v: &u32) -> bool {
+@@ -384,6 +396,9 @@ pub struct CellProps {
+     /// The table style's parts it is marked with (`w:cnfStyle`).
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub cnf: Option<Cnf>,
++    /// The theme colours `borders` come from.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub borders_theme: Option<Box<BordersTheme>>,
+ }
+ 
+ /// A cell's background picture: drawn at its own size where `align` puts it, tiled, or stretched
+diff --git a/crates/wordmodel/src/resolve.rs b/crates/wordmodel/src/resolve.rs
+--- a/crates/wordmodel/src/resolve.rs
++++ b/crates/wordmodel/src/resolve.rs
+@@ -306,7 +306,7 @@ impl ResolvedPara {
+             drop_cap_distance: p.drop_cap_distance.filter(|d| d.is_finite()).unwrap_or(0.0).clamp(0.0, MAX_DROP_CAP_DISTANCE),
+             drop_cap_font: p.drop_cap_font.clone().filter(|f| !f.trim().is_empty()),
+             // Explicit zero dimensions cancel a frame; omitted dimensions still fit its text.
+-            frame: p.frame.clone().filter(|f| p.drop_cap.unwrap_or(0) == 0 && (f.w != Some(0.0) || f.h != Some(0.0))).map(|mut f| {
++            frame: p.frame.as_deref().cloned().filter(|f| p.drop_cap.unwrap_or(0) == 0 && (f.w != Some(0.0) || f.h != Some(0.0))).map(|mut f| {
+                 f.w = f.w.filter(|v| *v != 0.0);
+                 f.h = f.h.filter(|v| *v != 0.0);
+                 f

@@ -25,6 +25,7 @@ import {
   type ParsedTable,
   type TableData,
 } from "./table-model";
+import { hideable } from "./comments/hide";
 
 function parsed(source: string): ParsedTable {
   const table = parseTable(source);
@@ -130,6 +131,111 @@ describe("la scrittura", () => {
     expect(apply(one, insertRows(parsed(one), 1))).toBe("| x   |\n| --- |\n|     |");
   });
 
+  it("una riga senza pipe ai bordi tiene le sue colonne quando una cella di bordo si svuota", () => {
+    const source = "a | b | c\n- | - | -\n1 | 2 | 3\n   4 | 5 | 6";
+    const cell = (row: number, col: number, text: string) => apply(source, setCell(parsed(source), row, col, text));
+    for (const row of [0, 1, 2]) {
+      for (const col of [0, 2]) {
+        for (const text of ["", "- x", "# x", "> x", "nuova"]) {
+          const want = parsed(source).rows.map((cells, r) => cells.map((old, c) => (r === row && c === col ? text : old)));
+          expect(parsed(cell(row, col, text)).rows, `${row},${col} ${text}`).toEqual(want);
+        }
+      }
+    }
+    expect(cell(1, 0, "")).toBe("a | b | c\n- | - | -\n|  | 2 | 3 |\n   4 | 5 | 6");
+    // Quattro spazi sarebbero codice, e una lista chiuderebbe la tabella.
+    expect(cell(2, 0, "x").split("\n")[3]).toBe("   x | 5 | 6");
+    expect(cell(1, 0, "- x").split("\n")[2]).toBe("| - x | 2 | 3 |");
+  });
+
+  it("una riga senza pipe prende le sue pipe quando la prima cella sembra HTML", () => {
+    const source = "a | b\n- | -\n1 | 2";
+    for (const text of ["<p", "<div>x", "</div>", "<!-- x", "<?x"]) {
+      const result = apply(source, setCell(parsed(source), 1, 0, text));
+      expect(result.split("\n")[2], text).toBe(`| ${text} | 2 |`);
+      expect(parsed(result).rows, text).toEqual([["a", "b"], [text, "2"]]);
+    }
+  });
+
+  it("anche l'intestazione senza pipe prende le sue pipe quando la prima cella sembra HTML", () => {
+    const source = "a | b\n- | -\n1 | 2";
+    const result = apply(source, setCell(parsed(source), 0, 0, "<p"));
+    expect(result.split("\n")[0]).toBe("| <p | b |");
+    expect(parsed(result).rows).toEqual([["<p", "b"], ["1", "2"]]);
+  });
+
+  it("una prima cella con < che non apre HTML lascia la riga senza pipe", () => {
+    const source = "a | b\n- | -\n1 | 2";
+    for (const text of ["<3", "< 3", "<", "a <b"]) {
+      const result = apply(source, setCell(parsed(source), 1, 0, text));
+      expect(result.split("\n")[2], text).toBe(`${text} | 2`);
+    }
+  });
+
+  it("una cella che sembra HTML ma non è la prima lascia la riga senza pipe", () => {
+    const source = "a | b\n- | -\n1 | 2";
+    const result = apply(source, setCell(parsed(source), 1, 1, "<p"));
+    expect(result.split("\n")[2]).toBe("1 | <p");
+  });
+
+  it("una riga senza pipe prende le sue pipe con quattro spazi o una tabulazione in testa", () => {
+    const source = "a | b\n- | -\n1 | 2\n3 | 4";
+    for (const text of ["    codice", "     codice", "\tcodice", " \tcodice"]) {
+      const result = apply(source, setCell(parsed(source), 1, 0, text));
+      const lines = result.split("\n");
+      expect(lines[0]).toBe("a | b");
+      expect(lines[1]).toBe("- | -");
+      expect(lines[2], text).toBe(`| ${text} | 2 |`);
+      expect(lines[3]).toBe("3 | 4");
+      expect(parsed(result).rows, text).toEqual([["a", "b"], [text.trim(), "2"], ["3", "4"]]);
+    }
+    const indented = "a | b\n- | -\n   1 | 2\n3 | 4";
+    const result = apply(indented, setCell(parsed(indented), 1, 0, " codice"));
+    expect(result.split("\n")).toEqual(["a | b", "- | -", "   |  codice | 2 |", "3 | 4"]);
+    expect(parsed(result).rows).toEqual([["a", "b"], ["codice", "2"], ["3", "4"]]);
+  });
+
+  it("una riga di una sola cella senza pipe prende le sue pipe per separatori e sottolineature setext", () => {
+    const source = "a | b\n- | -\n1\n3 | 4";
+    for (const text of ["---", "***", "___", "- - -", "* * *", "_ _ _", "===", "==", "--"]) {
+      const result = apply(source, setCell(parsed(source), 1, 0, text));
+      const lines = result.split("\n");
+      expect(lines[0]).toBe("a | b");
+      expect(lines[1]).toBe("- | -");
+      expect(lines[2], text).toBe(`| ${text} |`);
+      expect(lines[3]).toBe("3 | 4");
+      expect(parsed(result).rows, text).toEqual([["a", "b"], [text, ""], ["3", "4"]]);
+    }
+    const two = "a | b\n- | -\n1 | 2";
+    for (const text of ["---", "***", "___", "==="]) {
+      expect(apply(two, setCell(parsed(two), 1, 0, text)).split("\n")[2], text).toBe(`${text} | 2`);
+    }
+  });
+
+  it("pipe e barre rovesciate in una cella non cambiano quante celle ha la riga", () => {
+    const texts = [""];
+    for (let length = 0, from = 0; length < 5; length++) {
+      const to = texts.length;
+      for (; from < to; from++) for (const char of ["\\", "|", "a"]) texts.push(texts[from]! + char);
+    }
+    for (const source of ["| a | b | c |\n| - | - | - |\n| 1 | 2 | 3 |", "|a|b|c|\n|-|-|-|\n|1|2|3|", "a|b|c\n-|-|-\n1|2|3"]) {
+      for (const text of texts) {
+        for (const col of [0, 1, 2]) {
+          const next = setCell(parsed(source), 1, col, text);
+          for (const written of [apply(source, next), serializeTable(next)]) {
+            const row = parseTable(written)?.rows[1];
+            if (row?.length !== 3 || row.some((cell, c) => c !== col && cell !== ["1", "2", "3"][c])) expect.fail(`${text} in ${col}:\n${written}`);
+          }
+        }
+      }
+    }
+  });
+
+  it("scrivere l'intestazione di una colonna che c'è soltanto nel corpo allarga anche il delimitatore", () => {
+    const source = "| a |\n| :-- |\n| 1 | 2 |";
+    expect(apply(source, setCell(parsed(source), 0, 1, "b"))).toBe("| a | b |\n| :-- | --- |\n| 1 | 2 |");
+  });
+
   it("nessuna modifica, nessun cambiamento", () => {
     const source = "| a |\n| --- |\n| 1 |";
     expect(tableChanges(parsed(source), parsed(source))).toEqual([]);
@@ -193,15 +299,20 @@ describe("righe e colonne", () => {
 
   it("l'ordinamento legge i numeri come numeri e tiene l'intestazione", () => {
     const numbers: TableData = { rows: [["n"], ["10"], ["9"], ["1"]], aligns: [null] };
-    expect(sortRows(numbers, 0, 1).rows).toEqual([["n"], ["1"], ["9"], ["10"]]);
-    expect(sortRows(numbers, 0, -1).rows).toEqual([["n"], ["10"], ["9"], ["1"]]);
+    expect(sortRows(numbers, 0, 1, "it").rows).toEqual([["n"], ["1"], ["9"], ["10"]]);
+    expect(sortRows(numbers, 0, -1, "it").rows).toEqual([["n"], ["10"], ["9"], ["1"]]);
     const column = (values: string[]): TableData => ({ rows: [["n"], ...values.map((value) => [value])], aligns: [null] });
-    const sorted = (values: string[], direction: 1 | -1 = 1) => sortRows(column(values), 0, direction).rows.slice(1).map((row) => row[0]);
+    const sorted = (values: string[], direction: 1 | -1 = 1, language = "it") => sortRows(column(values), 0, direction, language).rows.slice(1).map((row) => row[0]);
     expect(sorted(["1.2", "1.11", "2"])).toEqual(["1.11", "1.2", "2"]);
     expect(sorted(["-1", "-10", "-2"])).toEqual(["-10", "-2", "-1"]);
     expect(sorted(["1,2", "1,11", "2"])).toEqual(["1,11", "1,2", "2"]);
     expect(sorted(["b", "", "3", "a10", "a9", "-0.5"])).toEqual(["-0.5", "3", "a9", "a10", "b", ""]);
     expect(sorted(["b", "", "3", "a10", "a9", "-0.5"], -1)).toEqual(["b", "a10", "a9", "3", "-0.5", ""]);
+    // «1.234» è milleduecentotrentaquattro all'italiana, uno e poco all'inglese.
+    expect(sorted(["1.234", "5"], 1, "it")).toEqual(["5", "1.234"]);
+    expect(sorted(["1.234", "5"], 1, "en")).toEqual(["1.234", "5"]);
+    // L'enfasi attorno al numero non lo cambia; il barrato resta un testo.
+    expect(sorted(["10", "**9**", "", "~~a~~", "`2`"])).toEqual(["`2`", "**9**", "10", "~~a~~", ""]);
   });
 });
 
@@ -242,9 +353,9 @@ describe("la formattazione delle celle", () => {
   it("avvolge le celle che non lo sono, e le libera quando lo sono tutte", () => {
     const data: TableData = { rows: [["a", "**b**", ""]], aligns: [null, null, null] };
     const range = { top: 0, left: 0, bottom: 0, right: 2 };
-    const bold = toggleWrap(data, range, "**");
+    const bold = toggleWrap(data, [range], "**");
     expect(bold.rows).toEqual([["**a**", "**b**", ""]]);
-    expect(toggleWrap(bold, range, "**").rows).toEqual([["a", "b", ""]]);
+    expect(toggleWrap(bold, [range], "**").rows).toEqual([["a", "b", ""]]);
   });
 
   it("più tratti formattati nella cella non sono un tratto solo (D04)", () => {
@@ -257,29 +368,46 @@ describe("la formattazione delle celle", () => {
     expect(isWrapped("**a `**` b**", "**", "**")).toBe(true);
     const data: TableData = { rows: [["**uno** e **due**", "*uno* e *due*"]], aligns: [null, null] };
     const range = { top: 0, left: 0, bottom: 0, right: 1 };
-    expect(clearFormatting(data, range).rows).toEqual(data.rows);
-    expect(toggleWrap(data, { ...range, right: 0 }, "**").rows[0]![0]).toBe("****uno** e **due****");
+    expect(clearFormatting(data, [range]).rows).toEqual(data.rows);
+    expect(toggleWrap(data, [{ ...range, right: 0 }], "**").rows[0]![0]).toBe("****uno** e **due****");
+  });
+
+  it("una cella di soli segni non è un testo formattato: cancellare la formattazione non la svuota", () => {
+    for (const text of ["====", "~~~~", "== ==", "****", "***"]) {
+      const data: TableData = { rows: [[text]], aligns: [null] };
+      const range = { top: 0, left: 0, bottom: 0, right: 0 };
+      expect(clearFormatting(data, [range]).rows).toEqual([[text]]);
+      expect(isWrapped(text, text.slice(0, 2), text.slice(0, 2))).toBe(false);
+    }
   });
 
   it("il codice nella cella usa i backtick che servono al contenuto (D05)", () => {
     const data: TableData = { rows: [["a`b", "`x", "a ``b`` c", " y "]], aligns: [null, null, null, null] };
     const range = { top: 0, left: 0, bottom: 0, right: 3 };
-    const code = toggleWrap(data, range, "`");
+    const code = toggleWrap(data, [range], "`");
     expect(code.rows).toEqual([["``a`b``", "`` `x ``", "```a ``b`` c```", "`  y  `"]]);
     expect(code.rows[0]!.every((cell) => isWrapped(cell, "`", "`"))).toBe(true);
-    expect(toggleWrap(code, range, "`").rows).toEqual(data.rows);
-    expect(clearFormatting(code, range).rows).toEqual(data.rows);
+    expect(toggleWrap(code, [range], "`").rows).toEqual(data.rows);
+    expect(clearFormatting(code, [range]).rows).toEqual(data.rows);
     expect(isWrapped("`a` e `b`", "`", "`")).toBe(false);
   });
 
   it("cancellare la formattazione toglie i marcatori che avvolgono la cella", () => {
     const data: TableData = { rows: [["**_a_**", "`x`", "a **b**"]], aligns: [null, null, null] };
-    expect(clearFormatting(data, { top: 0, left: 0, bottom: 0, right: 2 }).rows).toEqual([["a", "x", "a **b**"]]);
+    expect(clearFormatting(data, [{ top: 0, left: 0, bottom: 0, right: 2 }]).rows).toEqual([["a", "x", "a **b**"]]);
   });
 });
 
 describe("i nomi delle colonne", () => {
   it("sono quelli di un foglio di calcolo", () => {
     expect([0, 25, 26, 27, 701, 702].map(columnName)).toEqual(["A", "Z", "AA", "AB", "ZZ", "AAA"]);
+  });
+});
+
+describe("il commento in una cella", () => {
+  it("nasconde anche un testo con una barra in fondo o un commento dentro", () => {
+    const data: TableData = { rows: [["C:\\foto\\", "a %%b%% c", "x"]], aligns: [null, null, null] };
+    const range = { top: 0, left: 0, bottom: 0, right: 2 };
+    expect(toggleWrap(data, [range], "%%", "%%", hideable).rows[0]).toEqual(["%%C:\\foto\\ %%", "%%a b c%%", "%%x%%"]);
   });
 });

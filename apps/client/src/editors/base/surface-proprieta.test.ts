@@ -134,6 +134,13 @@ const mount = (views: View[], registry = REGISTRY) => {
         }));
       return { kind: "custom", value: { rows, summaries: {} } };
     }
+    if (query.op === "mutate") {
+      const { edits } = query as unknown as { edits: { doc: string; key: string; expected: unknown; value: string }[] };
+      return { kind: "custom", value: { mutations: edits.map((edit) => ({
+        doc: edit.doc, key: edit.key, command: "note.property.set",
+        args: { doc: edit.doc, key: edit.key, expected: JSON.stringify(edit.expected), value: edit.value },
+      })) } };
+    }
     throw new Error("unexpected Base operation");
   };
   const written = () => {
@@ -195,6 +202,40 @@ describe("una Base nuova vede le proprietà delle note della sua cartella", () =
       expect(derivedProps[0]).toEqual([]);
       expect(derivedProps[derivedProps.length - 1]).toEqual(["stato"]);
     } finally { done(); }
+  });
+
+  it("una data si corregge nella cella: nel campo è ISO, e un testo che non è una data non si scrive", async () => {
+    // Nell'anno della data la cella non scrive l'anno: il giorno è fermo,
+    // perché la larghezza del campo non dipenda da quando gira la prova.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 30, 12) });
+    const { host, invokeCommand, done } = mount([{ name: "Tabella", type: "table", keys: { order: ["uscita"] } }]);
+    try {
+      await vi.waitFor(() => expect(rowsShown(host)).toHaveLength(3));
+      await settled(host);
+      const field = () => host.querySelector<HTMLInputElement>('.base-table tr[data-doc="Redazione/Il pane della nonna.md"] .base-cell[data-column="uscita"] input')!;
+      const writes = () => invokeCommand.mock.calls.filter(([command]) => command === "note.property.set").map(([, args]) => args!.value);
+      const shown = field().value;
+      expect(shown).not.toBe("2026-11-28");
+      // Largo quanto la data intera, che col fuoco non si taglia.
+      expect(field().size).toBe(11);
+      // Aperto e lasciato com'era: niente da scrivere.
+      field().focus();
+      expect(field().value).toBe("2026-11-28");
+      field().blur();
+      expect(field().value).toBe(shown);
+      expect(writes()).toEqual([]);
+      const type = (value: string) => {
+        field().focus();
+        field().value = value;
+        field().dispatchEvent(new Event("input", { bubbles: true }));
+        field().dispatchEvent(new Event("change", { bubbles: true }));
+      };
+      type("domani");
+      await vi.waitFor(() => expect(host.textContent).toContain("Non è una data"));
+      expect(writes()).toEqual([]);
+      type("2026-11-30");
+      await vi.waitFor(() => expect(writes()).toEqual([JSON.stringify("2026-11-30")]));
+    } finally { done(); vi.useRealTimers(); }
   });
 
   it("il filtro propone la data e «minore di» una data tiene le note giuste", async () => {

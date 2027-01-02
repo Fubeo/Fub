@@ -172,6 +172,40 @@ fn clearing_empties_every_history_and_leaves_no_content_behind() {
     assert_eq!(store.list(&id("a.md")).len(), 1);
 }
 
+/// Una cartella col `meta.json` rotto o sparito, a indice perso, non è di
+/// nessuno: la ricostruzione la salta. Chi svuota la cronologia toglie anche i
+/// testi che ci stanno dentro, e il piano glielo dice prima.
+#[test]
+fn clearing_also_removes_the_histories_no_index_can_name() {
+    let mut host = MemoryHost::new();
+    let store = VersionStore::open(&mut host).unwrap();
+    for (name, text) in [("a.md", "uno"), ("b.md", "due"), ("c.md", "tre")] {
+        store
+            .snapshot(&id(name), text.as_bytes(), &mut host)
+            .unwrap();
+    }
+    let meta = |name: &str| blob(&store.inner.lock().unwrap().docs[name].dir, METADATA_FILE);
+    host.data_write(&meta("b.md"), b"{rotto").unwrap();
+    host.data_remove(&meta("c.md")).unwrap();
+    host.data_remove(INDEX_FILE).unwrap();
+    let store = VersionStore::open(&mut host).unwrap();
+    assert_eq!(store.census(), (1, 1), "b e c non si sanno più di chi sono");
+
+    let plan = VersioningCommands::over(store.clone())
+        .invoke(
+            VERSION_CLEAR,
+            serde_json::json!({}),
+            InvokeMode::DryRun,
+            &mut host,
+        )
+        .unwrap();
+    let plan = serde_json::to_value(&plan.effect).unwrap().to_string();
+    assert_eq!(plan.matches("\"value\":3").count(), 2, "{plan}");
+
+    assert_eq!(store.clear(&mut host).unwrap(), (3, 3));
+    assert_eq!(host.data_list("").unwrap(), vec![INDEX_FILE.to_string()]);
+}
+
 #[test]
 fn a_clear_whose_index_cannot_be_written_rebuilds_from_what_is_left() {
     let mut host = MemoryHost::new();

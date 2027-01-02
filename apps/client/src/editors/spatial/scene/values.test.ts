@@ -30,6 +30,7 @@ import {
   transform,
   urlIds,
   viewBox,
+  withoutDeclarations,
   wrapWidth,
 } from "./values";
 
@@ -92,8 +93,10 @@ describe("i valori degli attributi (values.rs)", () => {
       isolate: true,
     });
     expect(blendStyle("isolation: auto", true)).toEqual({ blend: null, isolate: false });
-    // Soltanto un contenitore isola.
-    expect(blendStyle("isolation: isolate", false)).toBeNull();
+    expect(blendStyle("opacity:.5;display:none;mix-blend-mode:screen", true)).toEqual({ blend: "screen", isolate: null, opacity: ".5", display: "none" });
+    expect(blendStyle("display: inline;", true)).toEqual({ blend: null, isolate: null, display: "inline" });
+    // Soltanto un contenitore isola, e dice così opacità e `display`.
+    for (const own of ["isolation: isolate", "opacity: 0.5", "display: none"]) expect(blendStyle(own, false), own).toBeNull();
     for (const wrong of [
       "",
       ";",
@@ -107,9 +110,24 @@ describe("i valori degli attributi (values.rs)", () => {
       "mix-blend-mode: /* x */ multiply",
       "fill: red",
       "mix-blend-mode: multiply; fill: red",
+      "opacity: 50%",
+      "opacity: 1.5",
+      "opacity: 0.5 !important",
+      "opacity: 0.5; opacity: 1",
+      "display: block",
+      "display: none !important",
+      "display: none; display: inline",
+      "visibility: hidden",
+      "opacity: 0.5; visibility: hidden",
     ]) {
       expect(blendStyle(wrong, true), wrong).toBeNull();
     }
+  });
+
+  it("toglie una dichiarazione e lascia le altre com'erano", () => {
+    expect(withoutDeclarations("mix-blend-mode:multiply ;opacity:.5; isolation : isolate;", ["opacity"])).toBe("mix-blend-mode:multiply ; isolation : isolate;");
+    expect(withoutDeclarations(" opacity:.5; ", ["opacity", "display"])).toBeNull();
+    expect(withoutDeclarations(" isolation:isolate ", ["opacity"])).toBe(" isolation:isolate ");
   });
 
   it("parole chiave e liste", () => {

@@ -13,6 +13,7 @@ import { catalog, t } from "../../i18n/strings";
 import { colIndexToLetters, createFilterStateStore, lettersToColIndex, type FilterColumnDetail, type FilterStateResponse, type FilterStateStore } from "./filtro";
 import { FILTER_STATE, parseJson } from "./engine-parts";
 import type { GridPosition } from "./model";
+import { perche } from "./motivi";
 import type { GridEngine } from "./engine";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -54,10 +55,13 @@ export interface FilterTracking {
   /// La colonna col riquadro aperto.
   open: string | null;
   /// La colonna appena filtrata, finché le righe nuove non sono arrivate.
-  hiding: number | null;
+  /// `params` dice di quale comando è, se ne parte un altro prima.
+  hiding: { readonly column: number; readonly params: string } | null;
   /// La colonna col riquadro chiuso dalla pressione in corso: premere di
   /// nuovo il suo pulsante lo chiude e basta.
   shut: string | null;
+  /// Finita la pressione in corso, `shut` si dimentica.
+  shutTimer?: ReturnType<typeof setTimeout>;
 }
 
 /// Il pulsante del filtro premuto: la sua colonna, e se la pressione ha
@@ -102,6 +106,12 @@ export const filtroMethods = {
     void tracking.store.refresh();
   },
 
+  /// Il filtro del foglio mostrato: `null` finché ciò che si è letto è di un
+  /// altro foglio.
+  _shownFilter(this: GridEngine): FilterTracking | null {
+    return this._filter && this._filter.sheet === this._sheet().id ? this._filter : null;
+  },
+
   _trackFilter(this: GridEngine): FilterTracking {
     const store = createFilterStateStore({
       readState: async (column) => {
@@ -114,7 +124,9 @@ export const filtroMethods = {
       this._redrawFilter();
       this._options.onFilter?.();
     }));
-    return { store, sheet: null, open: null, hiding: null, shut: null };
+    const tracking: FilterTracking = { store, sheet: null, open: null, hiding: null, shut: null };
+    this._life.add(() => clearTimeout(tracking.shutTimer));
+    return tracking;
   },
 
   _redrawFilter(this: GridEngine): void {
@@ -125,9 +137,9 @@ export const filtroMethods = {
   /// Che pulsante ha la cella in `position`: niente fuori dalle intestazioni
   /// del filtro, o come si mostra.
   _filterButton(this: GridEngine, position: GridPosition): "" | "off" | "on" | "off open" | "on open" {
-    const tracking = this._filter;
+    const tracking = this._shownFilter();
     const bounds = tracking?.store.snapshot().bounds;
-    if (!tracking || !bounds || tracking.sheet !== this._sheet().id) return "";
+    if (!tracking || !bounds) return "";
     if (position.row !== bounds.r1 || position.column < bounds.c1 || position.column > bounds.c2) return "";
     const column = colIndexToLetters(position.column);
     const state = tracking.store.isColumnFiltered(column) ? "on" : "off";
@@ -179,7 +191,7 @@ export const filtroMethods = {
   /// Un pulsante premuto: sceglie l'intestazione e apre il suo riquadro, o
   /// lo lascia chiuso se era già aperto.
   _pressFilterButton(this: GridEngine, press: FilterPress): void {
-    const bounds = this._filter?.store.snapshot().bounds;
+    const bounds = this._shownFilter()?.store.snapshot().bounds;
     if (!bounds) return;
     if (this._selectedObject !== null) this._selectObject(null);
     this._others = [];
@@ -190,7 +202,7 @@ export const filtroMethods = {
   },
 
   _openFilter(this: GridEngine, column: number): boolean {
-    const tracking = this._filter;
+    const tracking = this._shownFilter();
     const bounds = tracking?.store.snapshot().bounds;
     if (!tracking || !bounds || !this._options.onColumnFilter) return false;
     const at = { row: bounds.r1, column };
@@ -220,7 +232,7 @@ export const filtroMethods = {
   openActiveFilter(this: GridEngine): boolean {
     if (this._afterLeap(this._closed(() => { this.openActiveFilter(); }), { moves: true })) return true;
     const active = this._active();
-    if (!this._filter?.store.containsCell(active.row, active.column)) return false;
+    if (!this._shownFilter()?.store.containsCell(active.row, active.column)) return false;
     if (this._triedFirst(() => { this.openActiveFilter(); }, { moves: true })) return true;
     this._closeWriting();
     return this._openFilter(active.column);
@@ -234,49 +246,58 @@ export const filtroMethods = {
     // Chi preme fuori chiude il riquadro prima che la pressione arrivi alla
     // griglia, nello stesso evento.
     tracking.shut = column;
-    const timer = setTimeout(() => {
-      if (tracking.shut === column) tracking.shut = null;
+    clearTimeout(tracking.shutTimer);
+    tracking.shutTimer = setTimeout(() => {
+      tracking.shut = null;
     }, 0);
-    this._life.add(() => clearTimeout(timer));
     this._redrawFilter();
   },
 
   /// Vero se il foglio mostrato ha il filtro automatico.
   filtering(this: GridEngine): boolean {
-    return Boolean(this._filter?.store.snapshot().bounds);
+    return Boolean(this._shownFilter()?.store.snapshot().bounds);
   },
 
   /// Quante righe del filtro si vedono, se una colonna ne nasconde.
   filteredRows(this: GridEngine): { readonly shown: number; readonly total: number } | null {
-    const state = this._filter?.store.snapshot();
+    const state = this._shownFilter()?.store.snapshot();
     return state?.rows && state.active.length > 0 && state.rows.shown < state.rows.total ? state.rows : null;
   },
 
   /// I valori della colonna `column` e se ha un criterio, per il suo riquadro.
   async readColumnFilter(this: GridEngine, column: string): Promise<{ readonly detail: FilterColumnDetail; readonly filtered: boolean } | null> {
-    const store = this._filter?.store;
+    const store = this._shownFilter()?.store;
     const detail = await store?.readColumn(column);
     return store && detail && !this._destroyed ? { detail, filtered: store.isColumnFiltered(column) } : null;
   },
 
   /// Filtra la colonna `column`. Se le righe nascoste portano via la cella
-  /// attiva, la selezione va sulla sua intestazione (`_filteredSelection`).
+  /// attiva, la selezione va sulla sua intestazione (`_selectFilteredHeader`).
   filterColumn(this: GridEngine, column: string, filter: ColumnFilter): void {
     const tracking = this._filter;
-    if (tracking) tracking.hiding = lettersToColIndex(column);
-    void this.run("data.filterBy", JSON.stringify({ column, ...filter })).then((run) => {
-      if (tracking) tracking.hiding = null;
-      if (!run.ok && run.error && !this._destroyed) this._refuse(t("grid.workbook.command_failed", { error: run.error }));
+    const params = JSON.stringify({ column, ...filter });
+    if (tracking) tracking.hiding = { column: lettersToColIndex(column), params };
+    void this.run("data.filterBy", params).then((run) => {
+      // Preso, si aspettano le righe rilette (`_filterRead`): solo allora si sa
+      // se la cella attiva è fra quelle nascoste.
+      if (!run.ok) this._filterRead(params);
+      if (!run.ok && run.error && !this._destroyed) this._refuse(t("grid.workbook.command_failed", { error: perche(run) ?? run.error }));
     });
+  },
+
+  /// Le righe del filtro dato con `params` sono arrivate, o non è cambiato
+  /// niente. Un filtro dato dopo aspetta ancora le sue.
+  _filterRead(this: GridEngine, params: string): void {
+    if (this._filter?.hiding?.params === params) this._filter.hiding = null;
   },
 
   /// La cella attiva che il filtro ha appena nascosto passa sull'intestazione
   /// della colonna filtrata, come nel simulatore (`xlRowOK`).
   _selectFilteredHeader(this: GridEngine): void {
     const tracking = this._filter;
-    const column = tracking?.hiding;
+    const column = tracking?.hiding?.column;
     const bounds = tracking?.store.snapshot().bounds;
-    if (tracking == null || column == null || !bounds) return;
+    if (tracking == null || column == null || !bounds || tracking.sheet !== this._sheet().id) return;
     if (this._rows.sizes[this._active().row] !== 0) return;
     const header = { row: bounds.r1, column };
     this._others = [];

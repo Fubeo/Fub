@@ -213,6 +213,8 @@ pub const UNDO_STALE_MANY: &str = "vault.undo.stale_many";
 pub struct UndoReplay {
     pub(super) entry: crate::undo::Entry,
     pub(super) next: usize,
+    /// I passi riusciti che hanno disfatto qualcosa: le guardie non contano
+    /// ([`undoes_something`]).
     pub(super) done: usize,
     pub(super) failure: Option<Failure>,
     /// Com'era la bandiera prima: un annullamento annidato non spegne quello di
@@ -227,6 +229,14 @@ pub struct DeferredUndo {
     pub(super) done: usize,
     pub(super) failure: Option<Failure>,
     pub(super) before_replay: bool,
+}
+
+/// Il passo disfa qualcosa, o è solo una guardia? Una modifica senza edit
+/// ([`AppliedPlan::undo`](fub_abi::command::AppliedPlan::undo)) controlla la
+/// revisione e non scrive: contarla fra i passi fatti direbbe «a metà» un
+/// annullamento che non ha cambiato niente, e toglierebbe la voce dalla pila.
+fn undoes_something(step: &UndoStep) -> bool {
+    !matches!(step, UndoStep::Edit(planned) if planned.edit.edits.is_empty())
 }
 
 impl UndoReplay {
@@ -247,7 +257,8 @@ impl UndoReplay {
         );
         match outcome {
             Ok(()) => {
-                self.done += 1;
+                let step = self.entry.undo.steps.get(self.next);
+                self.done += usize::from(step.is_some_and(undoes_something));
                 self.next += 1;
             }
             Err(failure) => self.failure = Some(failure),
@@ -1132,6 +1143,9 @@ impl Workspace {
     /// vuota che fa solo da guardia. Dopo il primo comando la regola si ferma:
     /// che cosa un comando tocca lo sa lui, e la base di un passo dopo di lui
     /// può essere quella che lui stesso produrrà.
+    ///
+    /// Vedi anche [`last_undo_is`](Self::last_undo_is), per chi vuole disfare
+    /// un'operazione precisa.
     pub fn prepare_undo_replay(&mut self) -> Option<UndoReplay> {
         let entry = self.undo.pop()?;
         let failure = self.stale_undo_guards(&entry.undo.steps);
@@ -1146,6 +1160,15 @@ impl Workspace {
             // un ridisegno.
             owns_batch: self.dispatch.open_batch(),
         })
+    }
+
+    /// L'ultima operazione annullabile è quella che dichiarò `steps`?
+    ///
+    /// È la domanda dell'«Annulla» accanto a un esito, che vale per *quel*
+    /// gesto: l'avviso resta sullo schermo mentre altre operazioni finiscono, e
+    /// [`prepare_undo_replay`](Self::prepare_undo_replay) disferebbe l'ultima.
+    pub fn last_undo_is(&self, steps: &[UndoStep]) -> bool {
+        self.undo.last_is(steps)
     }
 
     /// Le guardie in testa a una voce di annullamento che non tengono più: il
@@ -1235,7 +1258,8 @@ impl Workspace {
             failure,
             before_replay,
         } = deferred;
-        let count = entry.undo.steps.len();
+        let steps = entry.undo.steps.iter();
+        let count = steps.filter(|step| undoes_something(step)).count();
         self.undo.end_replay(before_replay);
 
         match failure {

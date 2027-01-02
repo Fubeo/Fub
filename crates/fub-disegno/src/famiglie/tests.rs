@@ -204,6 +204,119 @@ fn l_esito_di_un_giro_passato_si_butta() {
     }
 }
 
+/// Spente e richieste di nuovo mentre il lavoro di prima gira: la nascita è del
+/// giro nuovo e resta, senza un secondo lavoro.
+#[test]
+fn una_richiesta_dopo_lo_spegnimento_tiene_il_lavoro_in_corso() {
+    let servizi = Servizi::nuovi(Config {
+        fili: Some(1),
+        tetto: Tetto::fisso(u64::MAX / 2),
+    });
+    let famiglie = Famiglie::nuove(Arc::clone(&servizi));
+    // L'unico filo aspetta: il lavoro della famiglia resta in fila.
+    let barriera = Arc::new(Barrier::new(2));
+    let ferma = Arc::clone(&barriera);
+    servizi.lavori().in_sottofondo(move || {
+        ferma.wait();
+    });
+    famiglie.prepara(Famiglia::Livelli).unwrap();
+    famiglie.spegni();
+    assert_eq!(
+        famiglie.prepara(Famiglia::Livelli).unwrap(),
+        Preparazione::InCorso
+    );
+    barriera.wait();
+    assert!(famiglie.aspetta_i_lavori(ATTESA));
+    assert_eq!(famiglie.nate(), [Famiglia::Livelli]);
+    assert_eq!(famiglie.lavori_avviati(), 1);
+}
+
+/// Un lavoro di prima dello spegnimento ha acceso la casella e non ha ancora
+/// guardato il giro: chi la trova pronta la tiene, e il lavoro non la butta.
+#[test]
+fn una_famiglia_data_come_pronta_non_si_butta() {
+    type Chiede = fn(&Arc<Famiglie>);
+    let chiede: [Chiede; 2] = [
+        |f| assert_eq!(f.prepara(Famiglia::Nucleo).unwrap(), Preparazione::Pronta),
+        |f| assert!(f.per_un_comando(Famiglia::Nucleo).unwrap().is_some()),
+    ];
+    for chiedi in chiede {
+        let servizi = servizi();
+        let famiglie = Famiglie::nuove(Arc::clone(&servizi));
+        famiglie.preparazioni().in_corso[Famiglia::Nucleo.indice()] = Some(0);
+        famiglie.spegni();
+        let presa = famiglie.casella(Famiglia::Nucleo).prendi(&servizi);
+        chiedi(&famiglie);
+        fine(&famiglie, Famiglia::Nucleo).con_esito(presa);
+        assert_eq!(famiglie.nate(), [Famiglia::Nucleo]);
+        assert_eq!(famiglie.nascite(Famiglia::Nucleo), 1, "iscritta");
+    }
+}
+
+/// Il lavoro ha deciso e non è ancora caduto: chi chiede adesso non si unisce
+/// a un lavoro finito, ma ne avvia uno o riceve l'errore.
+#[test]
+fn un_lavoro_finito_non_risulta_in_corso() {
+    let servizi = servizi();
+    let famiglie = Famiglie::nuove(Arc::clone(&servizi));
+    let guasto = || Err(ErroreMotore::MotoreSconosciuto("guasto".into()));
+    let in_corso = |giro| {
+        famiglie.preparazioni().in_corso[Famiglia::Nucleo.indice()] = Some(giro);
+    };
+
+    in_corso(0);
+    let mut fallito = fine(&famiglie, Famiglia::Nucleo);
+    fallito.con_esito(guasto());
+    assert!(famiglie.prepara(Famiglia::Nucleo).is_err());
+
+    in_corso(0);
+    let mut riuscito = fine(&famiglie, Famiglia::Nucleo);
+    riuscito.con_esito(famiglie.casella(Famiglia::Nucleo).prendi(&servizi));
+    famiglie.spegni();
+    assert_eq!(
+        famiglie.prepara(Famiglia::Nucleo).unwrap(),
+        Preparazione::InCorso
+    );
+    assert!(famiglie.aspetta_i_lavori(ATTESA));
+    assert_eq!(famiglie.nate(), [Famiglia::Nucleo]);
+}
+
+fn fine(famiglie: &Arc<Famiglie>, famiglia: Famiglia) -> FineDelLavoro {
+    FineDelLavoro {
+        famiglie: Arc::clone(famiglie),
+        famiglia,
+        tolta: false,
+    }
+}
+
+/// L'errore di un lavoro di prima dello spegnimento non arriva dopo.
+#[test]
+fn l_errore_di_un_giro_passato_non_si_da() {
+    let famiglie = Famiglie::nuove(servizi());
+    let fallisci = |giro| {
+        famiglie.preparazioni().fallite[Famiglia::Livelli.indice()] = Some((giro, "guasto".into()));
+    };
+    fallisci(0);
+    assert!(famiglie.prepara(Famiglia::Livelli).is_err());
+    fallisci(0);
+    famiglie.spegni();
+    assert_eq!(
+        famiglie.prepara(Famiglia::Livelli).unwrap(),
+        Preparazione::InCorso
+    );
+}
+
+/// Lo spegnimento arriva fra la nascita e l'iscrizione nel `Budget`: la
+/// famiglia torna da nascere lo stesso.
+#[test]
+fn spegnere_vuota_anche_una_famiglia_non_ancora_iscritta() {
+    let servizi = servizi();
+    let famiglie = Famiglie::nuove(Arc::clone(&servizi));
+    famiglie.casella(Famiglia::Nucleo).prendi(&servizi).unwrap();
+    famiglie.spegni();
+    assert!(famiglie.nate().is_empty(), "{:?}", famiglie.nate());
+}
+
 /// Una cache che pesa e non si libera: il budget resta sopra il tetto.
 struct Piena;
 

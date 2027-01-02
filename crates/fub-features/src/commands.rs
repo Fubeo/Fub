@@ -41,7 +41,7 @@
 //! un messaggio e un effetto, non dati). Chi deve mostrare il cestino lo legge
 //! dal canale di lettura — la shell dal suo IPC, una view da `list_trash`.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use fub_abi::command::{
     Args, CommandEffect, CommandOutcome, CommandPlan, CommandReach, CommandScope, CommandSpec,
@@ -57,6 +57,10 @@ use fub_abi::traits::{
     BacklinkRef, CommandProvider, FolderScope, HostApi, IndexQuery, IndexResult, RenameReport,
 };
 use serde::{Deserialize, Serialize};
+
+use crate::property_links::{
+    E_RELINK_CHANGED, E_RELINK_FORM, E_RELINK_INDEX, E_RELINK_UNREACHABLE, E_RELINK_UNWRITABLE,
+};
 
 pub(crate) mod recurrence;
 
@@ -195,16 +199,22 @@ fn archive(key: &str, n: usize, folder: &str, failed: Option<String>) -> Text {
 /// L'esito di un'archiviazione: le note non spostate e le note i cui
 /// collegamenti nelle proprietà sono rimasti col nome vecchio, ognuna detta
 /// per nome; nessuna delle due tace.
-fn archive_done(n: usize, folder: &str, failed: &[Failure], links: &[Failure]) -> Text {
+fn archive_done(
+    host: &dyn HostApi,
+    n: usize,
+    folder: &str,
+    failed: &[Failure],
+    links: &[Failure],
+) -> Text {
     match (failed.is_empty(), links.is_empty()) {
         (true, true) => archive(D_ARCHIVE, n, folder, None),
-        (false, true) => archive(D_ARCHIVE_PARTIAL, n, folder, Some(why(failed))),
+        (false, true) => archive(D_ARCHIVE_PARTIAL, n, folder, Some(why(host, failed))),
         (true, false) => Text::message(
             D_ARCHIVE_RELINK,
             vec![
                 Arg::int(A_COUNT, n as i64),
                 Arg::text(A_FOLDER, folder),
-                Arg::text(A_LINKS, why(links)),
+                Arg::text(A_LINKS, why(host, links)),
             ],
         ),
         (false, false) => Text::message(
@@ -212,8 +222,8 @@ fn archive_done(n: usize, folder: &str, failed: &[Failure], links: &[Failure]) -
             vec![
                 Arg::int(A_COUNT, n as i64),
                 Arg::text(A_FOLDER, folder),
-                Arg::text(A_FAILED, why(failed)),
-                Arg::text(A_LINKS, why(links)),
+                Arg::text(A_FAILED, why(host, failed)),
+                Arg::text(A_LINKS, why(host, links)),
             ],
         ),
     }
@@ -256,18 +266,31 @@ const AND_NOT_A_NUMBER: &str = "err.not_a_number";
 const E_EMPTY_FOLDER: &str = "err.empty_folder";
 const E_FOLDER_INTO_ITSELF: &str = "err.folder_into_itself";
 const E_FOLDER_ROLLBACK: &str = "err.folder_rollback";
-const E_RELINK_CHANGED: &str = "err.relink_changed";
-const E_RELINK_UNREACHABLE: &str = "err.relink_unreachable";
-const E_RELINK_UNWRITABLE: &str = "err.relink_unwritable";
-const E_RELINK_INDEX: &str = "err.relink_index";
 const E_UNDECLARED_KEY: &str = "err.undeclared_key";
 const E_NOT_PROGRAM_WRITABLE: &str = "err.not_program_writable";
 const E_NOT_JSON: &str = "err.not_json";
 const E_NOT_AN_OBJECT: &str = "err.not_an_object";
+const E_SETTING_REFUSED: &str = "err.setting_refused";
+const E_SETTING_UNKNOWN: &str = "err.setting_unknown";
+const E_SETTING_PROTECTED: &str = "err.setting_protected";
+const E_SETTING_UNREADABLE: &str = "err.setting_unreadable";
+const E_SETTING_KIND: &str = "err.setting_kind";
+const E_SETTING_RANGE: &str = "err.setting_range";
+const E_SETTING_MIN: &str = "err.setting_min";
+const E_SETTING_MAX: &str = "err.setting_max";
+const E_SETTING_CHOICE: &str = "err.setting_choice";
+const E_LINKS_LEFT: &str = "err.links_left";
+const E_LINKS_LEFT_IN: &str = "err.links_left_in";
+const E_FOLDER_KEPT: &str = "err.folder_kept";
+const E_ARCHIVE_CHANGED: &str = "err.archive_changed";
+const E_ARCHIVE_TWICE: &str = "err.archive_twice";
+const E_ARCHIVE_ALREADY: &str = "err.archive_already";
+const E_ARCHIVE_SAME_NAME: &str = "err.archive_same_name";
 
 const P_WIKILINK: &str = "plan.wikilink";
 const P_WIKILINK_MANY: &str = "plan.wikilink.many";
 const P_REPLACE: &str = "plan.replace";
+const P_REPLACE_PARTIAL: &str = "plan.replace_partial";
 const P_CREATE: &str = "plan.create";
 const P_RENAME: &str = "plan.rename";
 /// «Nuova sottopagina» che sposta la nota: da dove a dove, e la nota che nasce.
@@ -276,6 +299,8 @@ const P_TRASH: &str = "plan.trash";
 const P_RESTORE: &str = "plan.restore";
 const P_EMPTY_TRASH: &str = "plan.empty_trash";
 const P_ARCHIVE: &str = "plan.archive";
+/// Una simulazione che trova note che non si possono spostare.
+const P_ARCHIVE_PARTIAL: &str = "plan.archive_partial";
 const P_FOLDER_RENAME: &str = "plan.folder_rename";
 const P_FOLDER_TRASH: &str = "plan.folder_trash";
 const P_TASK_DONE: &str = "plan.task_done";
@@ -300,8 +325,12 @@ const D_MOVE: &str = "done.move";
 const D_TRASH: &str = "done.trash";
 const D_RESTORE: &str = "done.restore";
 const D_EMPTY_TRASH: &str = "done.empty_trash";
+const D_EMPTY_TRASH_KEPT: &str = "done.empty_trash.kept";
 const D_ARCHIVE: &str = "done.archive";
 const D_ARCHIVE_PARTIAL: &str = "done.archive_partial";
+/// Il lotto di prima, interrotto, è finito adesso con note rimaste indietro:
+/// quelle chieste ora non si sono toccate.
+const D_ARCHIVE_EARLIER: &str = "done.archive_earlier";
 /// Archiviate tutte, con dei collegamenti nelle proprietà rimasti vecchi.
 const D_ARCHIVE_RELINK: &str = "done.archive_relink";
 /// Qualcuna non spostata, e dei collegamenti nelle proprietà rimasti vecchi.
@@ -351,6 +380,7 @@ const A_FROM: &str = "from";
 const A_REASON: &str = "reason";
 const A_REASONS: &str = "reasons";
 const A_COUNT: &str = "count";
+const A_KEPT: &str = "kept";
 const A_SKIPPED: &str = "skipped";
 const A_OCCURRENCES: &str = "occurrences";
 const A_NOTES: &str = "notes";
@@ -387,7 +417,7 @@ use move_block::notes_block_move;
 use move_notes::notes_move;
 use notes::{
     notes_create, notes_duplicate, notes_folder_page, notes_rename, notes_subpage, notes_trash,
-    plan, skipped_key, trash_empty, trash_restore, vault_undo, why,
+    plan, skipped_key, trash_empty, trash_restore, vault_undo,
 };
 pub use provider::CoreCommands;
 use rewrite::{selection_wikilink, vault_replace};
@@ -421,6 +451,10 @@ struct ArchiveItem {
     to: DocId,
     preimage: Revision,
     status: ArchiveStatus,
+    /// Arrivata, ma con un testo che non si è potuto attribuire allo
+    /// spostamento: archiviata, e l'annullamento non la riporta indietro.
+    #[serde(default)]
+    unproved: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -441,6 +475,13 @@ pub struct ArchiveRecovery {
     /// tutti: la nota è archiviata, il link nomina ancora il posto vecchio.
     #[serde(default)]
     pub link_failures: Vec<Failure>,
+    /// La cartella in cui il lotto archiviava.
+    #[serde(default)]
+    pub folder: String,
+    /// Da dove a dove, per le note che ha spostato il lotto: solo queste
+    /// l'annullamento riporta indietro.
+    #[serde(default)]
+    pub moved: Vec<(DocId, DocId)>,
 }
 
 fn archive_store(host: &mut dyn HostApi, batch: &ArchiveBatch) -> Result<(), PluginError> {
@@ -469,6 +510,32 @@ fn renamed_anyway(host: &dyn HostApi, from: &DocId, to: &DocId, free_before: boo
         && matches!(archive_revision(host, to), Ok(Some(_)))
 }
 
+/// L'errore di una rinomina riuscita ([`renamed_anyway`]) che non ha riscritto
+/// tutti i collegamenti, detto in parole e con le note da guardare. Il kernel
+/// le nomina solo nella sua riga («…: Nota.md: il motivo; …»): vale come nome
+/// un pezzo che è un documento del vault, e se non se ne trova nessuno la frase
+/// resta senza.
+fn links_left(host: &dyn HostApi, mut error: PluginError) -> PluginError {
+    tracing::warn!(%error, "rinomina riuscita, collegamenti rimasti col nome vecchio");
+    let line = error.message().to_string();
+    let named: Vec<String> = line
+        .split("; ")
+        .filter_map(|failure| {
+            failure
+                .split(": ")
+                .map(DocId::new)
+                .find(|doc| matches!(archive_revision(host, doc), Ok(Some(_))))
+        })
+        .map(|doc| format!("«{doc}»"))
+        .collect();
+    *error.message_mut() = if named.is_empty() {
+        Text::key(E_LINKS_LEFT)
+    } else {
+        one(E_LINKS_LEFT_IN, "docs", &named.join(", "))
+    };
+    error
+}
+
 fn archive_revision(host: &dyn HostApi, doc: &DocId) -> Result<Option<Revision>, PluginError> {
     match host.document_revision(doc) {
         Ok(revision) => Ok(Some(revision)),
@@ -479,6 +546,10 @@ fn archive_revision(host: &dyn HostApi, doc: &DocId) -> Result<Option<Revision>,
 
 enum ArchivePosition {
     Moved,
+    /// La sorgente non c'è più e la destinazione, libera quando il registro è
+    /// nato, c'è con un altro testo: la rinomina riscrive i link relativi della
+    /// nota stessa, e un crollo subito dopo lascia questo.
+    Rewritten,
     Ready,
     Conflict,
 }
@@ -491,19 +562,92 @@ fn archive_position(
     let destination = archive_revision(host, &item.to)?;
     Ok(match (source, destination) {
         (None, Some(revision)) if revision == item.preimage => ArchivePosition::Moved,
+        (None, Some(_)) => ArchivePosition::Rewritten,
         (Some(revision), None) if revision == item.preimage => ArchivePosition::Ready,
         _ => ArchivePosition::Conflict,
     })
 }
 
+/// Le voci ancora da spostare, dopo `index`, che la rinomina di `index`
+/// riscrive perché ne nominano la nota (nel testo o, `found`, nelle proprietà):
+/// solo quelle che adesso sono come il registro le ha viste. Cambieranno per
+/// mano nostra e non di altri, quindi dopo si rileggono (`archive_refresh`). Un
+/// indice che non risponde non ne nomina nessuna: resta il conflitto, che non
+/// sposta niente.
+fn archive_rewritten_by(
+    host: &dyn HostApi,
+    batch: &ArchiveBatch,
+    index: usize,
+    found: &BTreeMap<DocId, Vec<crate::property_links::PropertyLink>>,
+) -> Vec<usize> {
+    let mut sources =
+        crate::carried::backlinkers(host, &batch.items[index].from).unwrap_or_default();
+    sources.extend(relink::property_link_sources(found));
+    batch
+        .items
+        .iter()
+        .enumerate()
+        .skip(index + 1)
+        .filter(|(_, item)| {
+            matches!(item.status, ArchiveStatus::Pending)
+                && sources.contains(&item.from)
+                && archive_unchanged(host, item)
+        })
+        .map(|(later, _)| later)
+        .collect()
+}
+
+/// Se la sorgente è ancora come il registro la aspetta.
+fn archive_unchanged(host: &dyn HostApi, item: &ArchiveItem) -> bool {
+    matches!(archive_revision(host, &item.from), Ok(Some(revision)) if revision == item.preimage)
+}
+
+/// Subito dopo una nostra scrittura riuscita: le voci che ha riscritto si
+/// aspettano nei byte di adesso. Dopo una scrittura fallita non si chiama: la
+/// sorgente può essere rimasta indietro proprio perché altri l'hanno cambiata.
+/// La porta non dice quale revisione ha scritto, quindi un cambio di altri nel
+/// mezzo fra la scrittura e questa lettura passa per nostro.
+fn archive_refresh(host: &dyn HostApi, batch: &mut ArchiveBatch, rewritten: &[usize]) {
+    for &later in rewritten {
+        let item = &mut batch.items[later];
+        if let Ok(Some(revision)) = archive_revision(host, &item.from) {
+            item.preimage = revision;
+        }
+    }
+}
+
 fn archive_conflict(item: &ArchiveItem) -> PluginError {
-    PluginError::Conflict(
-        format!(
-            "archiviazione di {} in {}: origine o destinazione cambiata",
-            item.from, item.to
-        )
-        .into(),
-    )
+    PluginError::Conflict(Text::message(
+        E_ARCHIVE_CHANGED,
+        vec![
+            Arg::text(A_DOC, item.from.as_str()),
+            Arg::text(A_TO, item.to.as_str()),
+        ],
+    ))
+}
+
+/// Riscrive i link delle proprietà verso la nota appena spostata, e rilegge le
+/// voci di `rewritten` che ha cambiato lei: quelle ancora come il registro le
+/// aspettava prima, e scritte.
+fn archive_property_links(
+    host: &mut dyn HostApi,
+    batch: &mut ArchiveBatch,
+    rewritten: &[usize],
+    found: &BTreeMap<DocId, Vec<crate::property_links::PropertyLink>>,
+    moved: &[(DocId, DocId)],
+) -> Vec<Failure> {
+    let sources = relink::property_link_sources(found);
+    let mut ours: Vec<usize> = rewritten.to_vec();
+    ours.retain(|&later| {
+        let item = &batch.items[later];
+        sources.contains(&item.from) && archive_unchanged(&*host, item)
+    });
+    let relinked = relink::rewrite_property_links(host, found, moved);
+    // Anche una nota con un link rimasto indietro, se gli altri si sono
+    // scritti: il cambiamento è nostro, non un conflitto.
+    ours.retain(|&later| relinked.written.contains(&batch.items[later].from));
+    archive_refresh(&*host, batch, &ours);
+    relinked.failures
 }
 
 /// Resume one authoritative archive batch. Only an unchanged source with an
@@ -525,12 +669,22 @@ pub fn recover_archive_batch(host: &mut dyn HostApi) -> Result<ArchiveRecovery, 
         ));
     }
 
-    let mut report = ArchiveRecovery::default();
+    let mut report = ArchiveRecovery {
+        folder: batch
+            .items
+            .first()
+            .and_then(|item| item.to.as_str().rsplit_once('/'))
+            .map_or_else(String::new, |(folder, _)| folder.to_string()),
+        ..Default::default()
+    };
     for index in 0..batch.items.len() {
-        let item = &batch.items[index];
+        let item = &batch.items[index].clone();
         let status = match &item.status {
             ArchiveStatus::Done => {
                 report.done.push(item.from.clone());
+                if !item.unproved {
+                    report.moved.push((item.from.clone(), item.to.clone()));
+                }
                 continue;
             }
             ArchiveStatus::Failed(error) => {
@@ -540,7 +694,7 @@ pub fn recover_archive_batch(host: &mut dyn HostApi) -> Result<ArchiveRecovery, 
                 continue;
             }
             ArchiveStatus::Pending => match archive_position(host, item)? {
-                ArchivePosition::Moved => {
+                position @ (ArchivePosition::Moved | ArchivePosition::Rewritten) => {
                     // Spostata prima del crollo, e lo stato non si era scritto:
                     // i link delle proprietà possono essere rimasti al posto
                     // vecchio. Il nome vecchio non si risolve più, quindi si
@@ -551,10 +705,15 @@ pub fn recover_archive_batch(host: &mut dyn HostApi) -> Result<ArchiveRecovery, 
                     match relink::property_links_left_behind(&*host, &item.from, &item.to) {
                         Ok(found) => report
                             .link_failures
-                            .extend(relink::rewrite_property_links(host, &found, &moved)),
+                            .extend(relink::rewrite_property_links(host, &found, &moved).failures),
                         Err(error) => report
                             .link_failures
                             .push(Failure::of(item.from.clone(), error)),
+                    }
+                    if matches!(position, ArchivePosition::Moved) {
+                        report.moved.push((item.from.clone(), item.to.clone()));
+                    } else {
+                        batch.items[index].unproved = true;
                     }
                     ArchiveStatus::Done
                 }
@@ -575,16 +734,36 @@ pub fn recover_archive_batch(host: &mut dyn HostApi) -> Result<ArchiveRecovery, 
                                 Default::default()
                             }
                         };
+                    let rewritten = archive_rewritten_by(&*host, &batch, index, &found);
                     let result = host.rename_document(&item.from, &item.to);
+                    if result.is_ok() {
+                        archive_refresh(&*host, &mut batch, &rewritten);
+                    }
                     // A backlink update may fail *after* the underlying rename.
                     // Reclassification, not the returned error, decides whether
-                    // this move belongs to the completed batch.
-                    match archive_position(host, item)? {
-                        ArchivePosition::Moved => {
+                    // this move belongs to the completed batch. La destinazione
+                    // era libera, e la rinomina può aver riscritto i link
+                    // relativi della nota stessa: i suoi byte non si confrontano.
+                    let position = if renamed_anyway(&*host, &item.from, &item.to, true) {
+                        ArchivePosition::Moved
+                    } else {
+                        archive_position(host, item)?
+                    };
+                    match position {
+                        ArchivePosition::Moved | ArchivePosition::Rewritten => {
+                            report.moved.push((item.from.clone(), item.to.clone()));
+                            // La nota è archiviata, ma qualche link nel testo
+                            // può essere rimasto al nome vecchio: si dice.
+                            if let Err(error) = result {
+                                let left = links_left(&*host, error);
+                                report
+                                    .link_failures
+                                    .push(Failure::of(item.from.clone(), left));
+                            }
                             let moved = [(item.from.clone(), item.to.clone())];
-                            report
-                                .link_failures
-                                .extend(relink::rewrite_property_links(host, &found, &moved));
+                            report.link_failures.extend(archive_property_links(
+                                host, &mut batch, &rewritten, &found, &moved,
+                            ));
                             ArchiveStatus::Done
                         }
                         ArchivePosition::Conflict => ArchiveStatus::Failed(archive_conflict(item)),
@@ -609,6 +788,114 @@ pub fn recover_archive_batch(host: &mut dyn HostApi) -> Result<ArchiveRecovery, 
     Ok(report)
 }
 
+/// I documenti che un'archiviazione interrotta deve ancora toccare: la prossima
+/// la finisce prima di cominciare, e il suo piano li nomina. Un registro che non
+/// si legge ferma l'esecuzione, che lo dice da sé.
+fn archive_left_docs(host: &mut dyn HostApi) -> Vec<DocId> {
+    let batch = host.data_read(ARCHIVE_RECOVERY).ok().flatten();
+    let batch = batch.and_then(|bytes| serde_json::from_slice::<ArchiveBatch>(&bytes).ok());
+    let mut docs = Vec::new();
+    for item in batch.into_iter().flat_map(|batch| batch.items) {
+        if !matches!(item.status, ArchiveStatus::Pending) {
+            continue;
+        }
+        if let Ok(ArchivePosition::Moved | ArchivePosition::Rewritten) =
+            archive_position(host, &item)
+        {
+            let left = relink::property_links_left_behind(&*host, &item.from, &item.to);
+            let left = left.unwrap_or_default().into_values().flatten();
+            docs.extend(left.map(|link| link.source));
+        } else {
+            let args = serde_json::json!({ "doc": item.from.as_str(), "to": item.to.as_str() });
+            let renamed = host.run_command(NOTES_RENAME, args).map(|done| done.effect);
+            if let Ok(CommandEffect::Plan(plan)) = renamed {
+                docs.extend(plan.docs);
+            }
+        }
+        docs.extend([item.from, item.to]);
+    }
+    docs
+}
+
+/// The moves of a fresh batch, and why each note that cannot move does not:
+/// one of those stops the whole batch, in the dry run as in the real one.
+fn archive_items(
+    host: &dyn HostApi,
+    docs: &[DocId],
+    folder: &str,
+) -> (Vec<ArchiveItem>, Vec<Failure>) {
+    let mut items = Vec::new();
+    let mut failed = Vec::new();
+    let mut candidates = Vec::new();
+    let mut sources = HashMap::<DocId, usize>::new();
+    let mut destinations = HashMap::<DocId, usize>::new();
+    for doc in docs {
+        let name = doc.as_str().rsplit('/').next().unwrap_or(doc.as_str());
+        let path = format!("{folder}/{name}");
+        if path == doc.as_str() {
+            continue;
+        }
+        let to = DocId::new(path);
+        *sources.entry(doc.clone()).or_default() += 1;
+        *destinations.entry(to.clone()).or_default() += 1;
+        candidates.push((doc.clone(), to));
+    }
+    for (doc, to) in candidates {
+        // Inspect *both* paths of *every* candidate before writing an intent.
+        // In particular an occupied destination cannot be silently replaced.
+        let source = archive_revision(host, &doc);
+        let destination = archive_revision(host, &to);
+        let repeated_source = sources[&doc] > 1;
+        let repeated_destination = destinations[&to] > 1;
+        let ambiguous = if repeated_source {
+            Some(E_ARCHIVE_TWICE)
+        } else if to == doc {
+            Some(E_ARCHIVE_ALREADY)
+        } else if repeated_destination {
+            Some(E_ARCHIVE_SAME_NAME)
+        } else {
+            None
+        };
+        let error = if let Some(key) = ambiguous {
+            Some(PluginError::Conflict(one(key, A_TO, to.as_str())))
+        } else {
+            match (
+                source.as_ref().map(Option::as_ref),
+                destination.as_ref().map(Option::as_ref),
+            ) {
+                (Err(error), _) | (_, Err(error)) => Some(error.clone()),
+                (Ok(None), _) => Some(PluginError::NotFound(doc.to_string().into())),
+                (_, Ok(Some(_))) => Some(PluginError::AlreadyExists(to.to_string().into())),
+                (Ok(Some(_)), Ok(None)) => None,
+            }
+        };
+        if let Some(error) = error {
+            failed.push(Failure::of(doc.clone(), error));
+        } else if let Ok(Some(preimage)) = source {
+            items.push(ArchiveItem {
+                from: doc.clone(),
+                to,
+                preimage,
+                status: ArchiveStatus::Pending,
+                unproved: false,
+            });
+        }
+    }
+    (items, failed)
+}
+
+/// The steps that take the moved notes back, the last one first.
+fn archive_back(moved: Vec<(DocId, DocId)>) -> Vec<UndoStep> {
+    moved
+        .into_iter()
+        .rev()
+        .map(|(from, to)| UndoStep::Command {
+            command: NOTES_RENAME.into(),
+            args: serde_json::json!({ "doc": to.as_str(), "to": from.as_str() }),
+        })
+        .collect()
+}
+
 /// Dry-run composes nested rename plans; apply first records every revision and
 /// destination, then drives the same recovery path used after a restart.
 fn vault_archive(
@@ -628,22 +915,21 @@ fn vault_archive(
         .to_string();
 
     if mode.is_dry_run() {
+        let (items, mut failed) = archive_items(host, &docs, &folder);
         let mut plans: Vec<CommandPlan> = Vec::new();
-        for doc in &docs {
-            let name = doc.as_str().rsplit('/').next().unwrap_or(doc.as_str());
-            let to = format!("{folder}/{name}");
-            if to == doc.as_str() {
-                continue;
-            }
-            let args = serde_json::json!({ "doc": doc.as_str(), "to": to });
-            if let Ok(CommandOutcome {
-                effect: CommandEffect::Plan(plan),
-                ..
-            }) = host.run_command(NOTES_RENAME, args)
-            {
-                plans.push(plan);
+        let ready = if failed.is_empty() { items } else { Vec::new() };
+        for ArchiveItem { from, to, .. } in ready {
+            let args = serde_json::json!({ "doc": from.as_str(), "to": to.as_str() });
+            match host.run_command(NOTES_RENAME, args) {
+                Ok(CommandOutcome {
+                    effect: CommandEffect::Plan(plan),
+                    ..
+                }) => plans.push(plan),
+                Ok(_) => {}
+                Err(error) => failed.push(Failure::of(from, error)),
             }
         }
+        let made = plans.len();
         // The host propagates dry-run to the nested renames; combine their
         // plans, preserving the first appearance of each affected document.
         let mut touched_docs: Vec<DocId> = Vec::new();
@@ -657,12 +943,23 @@ fn vault_archive(
             }
             edits.extend(plan.edits);
         }
-        let summary = archive(P_ARCHIVE, docs.len(), &folder, None);
+        for d in archive_left_docs(host) {
+            if seen.insert(d.clone()) {
+                touched_docs.push(d);
+            }
+        }
+        let summary = if failed.is_empty() {
+            archive(P_ARCHIVE, made, &folder, None)
+        } else {
+            archive(P_ARCHIVE_PARTIAL, made, &folder, Some(why(host, &failed)))
+        };
         let mut plan = CommandPlan::of_edits(summary, edits);
         for d in touched_docs {
             plan = plan.with_doc(d);
         }
-        return Ok(CommandOutcome::done().with_effect(CommandEffect::Plan(plan)));
+        return Ok(CommandOutcome::done()
+            .with_effect(CommandEffect::Plan(plan))
+            .partially(Partial::of(docs.len(), made, failed)));
     }
     // An earlier invocation owns the single intent slot until recovery has
     // classified every item. Never replace that record with the new batch, and
@@ -671,66 +968,24 @@ fn vault_archive(
     if !previous.failures.is_empty() {
         let made = previous.done.len();
         let total = made + previous.failures.len();
-        let notify = archive_done(made, &folder, &previous.failures, &previous.link_failures);
-        return Ok(CommandOutcome::notify(notify).partially(Partial::of(
-            total,
+        let mut look = previous.failures.clone();
+        look.extend(previous.link_failures);
+        let notify = archive(
+            D_ARCHIVE_EARLIER,
             made,
-            previous.failures,
-        )));
+            &previous.folder,
+            Some(why(host, &look)),
+        );
+        let count = Partial::of(total, made, previous.failures);
+        let outcome = CommandOutcome::notify(notify).partially(count);
+        return Ok(archive_undoable(outcome, previous.moved, &previous.folder));
     }
 
-    let mut batch = ArchiveBatch {
+    let (items, mut failed) = archive_items(host, &docs, &folder);
+    let batch = ArchiveBatch {
         schema_version: ARCHIVE_SCHEMA,
-        items: Vec::new(),
+        items,
     };
-    let mut failed = Vec::new();
-    let mut candidates = Vec::new();
-    let mut sources = HashMap::<DocId, usize>::new();
-    let mut destinations = HashMap::<DocId, usize>::new();
-    for doc in &docs {
-        let name = doc.as_str().rsplit('/').next().unwrap_or(doc.as_str());
-        let path = format!("{folder}/{name}");
-        if path == doc.as_str() {
-            continue;
-        }
-        let to = DocId::new(path);
-        *sources.entry(doc.clone()).or_default() += 1;
-        *destinations.entry(to.clone()).or_default() += 1;
-        candidates.push((doc.clone(), to));
-    }
-    for (doc, to) in candidates {
-        // Inspect *both* paths of *every* candidate before writing an intent.
-        // In particular an occupied destination cannot be silently replaced.
-        let source = archive_revision(host, &doc);
-        let destination = archive_revision(host, &to);
-        let repeated_source = sources[&doc] > 1;
-        let repeated_destination = destinations[&to] > 1;
-        let error = if repeated_source || repeated_destination || to == doc {
-            Some(PluginError::Conflict(
-                format!("archiviazione ambigua: {} → {}", doc, to).into(),
-            ))
-        } else {
-            match (
-                source.as_ref().map(Option::as_ref),
-                destination.as_ref().map(Option::as_ref),
-            ) {
-                (Err(error), _) | (_, Err(error)) => Some(error.clone()),
-                (Ok(None), _) => Some(PluginError::NotFound(doc.to_string().into())),
-                (_, Ok(Some(_))) => Some(PluginError::AlreadyExists(to.to_string().into())),
-                (Ok(Some(_)), Ok(None)) => None,
-            }
-        };
-        if let Some(error) = error {
-            failed.push(Failure::of(doc.clone(), error));
-        } else if let Ok(Some(preimage)) = source {
-            batch.items.push(ArchiveItem {
-                from: doc.clone(),
-                to,
-                preimage,
-                status: ArchiveStatus::Pending,
-            });
-        }
-    }
 
     // A bad member rejects the *entire* fresh batch; the failures still name
     // every invalid member, while successful members remain untouched.
@@ -745,23 +1000,25 @@ fn vault_archive(
     report.link_failures.splice(0..0, previous.link_failures);
     let made = report.done.len();
     failed.extend(report.failures);
-    let mut back = Vec::with_capacity(made);
-    for doc in report.done.into_iter().rev() {
-        let name = doc.as_str().rsplit('/').next().unwrap_or(doc.as_str());
-        let to = format!("{folder}/{name}");
-        back.push(UndoStep::Command {
-            command: NOTES_RENAME.into(),
-            args: serde_json::json!({ "doc": to, "to": doc.as_str() }),
-        });
-    }
-    let notify = archive_done(made, &folder, &failed, &report.link_failures);
+    let notify = archive_done(host, made, &folder, &failed, &report.link_failures);
     let count = Partial::of(docs.len(), made, failed);
-    Ok(CommandOutcome::notify(notify)
-        .undoable(Undo {
-            label: archive(U_ARCHIVE, made, &folder, None),
-            steps: back,
-        })
-        .partially(count))
+    let outcome = CommandOutcome::notify(notify).partially(count);
+    Ok(archive_undoable(outcome, report.moved, &folder))
+}
+
+/// Offre l'annullamento solo se il lotto ha spostato qualcosa.
+fn archive_undoable(
+    outcome: CommandOutcome,
+    moved: Vec<(DocId, DocId)>,
+    folder: &str,
+) -> CommandOutcome {
+    if moved.is_empty() {
+        return outcome;
+    }
+    outcome.undoable(Undo {
+        label: archive(U_ARCHIVE, moved.len(), folder, None),
+        steps: archive_back(moved),
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -831,6 +1088,48 @@ fn parse_value(kind: &SettingKind, raw: &str) -> Result<SettingValue, PluginErro
     }
 }
 
+/// Perché `value` non va a una chiave di specie `kind`, in parole. Chi decide
+/// è [`SettingKind::rejects`], che sta nel contratto e scrive per il log.
+fn refused_value(key: &str, kind: &SettingKind, value: &SettingValue) -> Option<Text> {
+    let detail = kind.rejects(value)?;
+    tracing::warn!(key, detail, "valore di un'impostazione rifiutato");
+    Some(match (kind, value) {
+        (SettingKind::Number { min, max, .. }, SettingValue::Number(_)) => {
+            let bound = |name: &str, bound: f64| Arg::text(name, bound.to_string());
+            match (*min, *max) {
+                (Some(min), Some(max)) => {
+                    Text::message(E_SETTING_RANGE, vec![bound("min", min), bound("max", max)])
+                }
+                (Some(min), None) => Text::message(E_SETTING_MIN, vec![bound("min", min)]),
+                (None, Some(max)) => Text::message(E_SETTING_MAX, vec![bound("max", max)]),
+                (None, None) => Text::key(E_SETTING_KIND),
+            }
+        }
+        (SettingKind::Choice { options, .. }, SettingValue::Text(_)) => {
+            let options: Vec<_> = options.iter().map(|option| &*option.value).collect();
+            one(E_SETTING_CHOICE, "choices", &options.join(", "))
+        }
+        _ => Text::key(E_SETTING_KIND),
+    })
+}
+
+/// Un testo che non è JSON: dove guardare, e al log la prosa del parser.
+fn not_json(error: &serde_json::Error) -> Text {
+    tracing::warn!(%error, "JSON che non si legge");
+    Text::message(
+        E_NOT_JSON,
+        vec![
+            Arg::int("line", error.line() as i64),
+            Arg::int("column", error.column() as i64),
+        ],
+    )
+}
+
+/// I perché dei guasti di un comando, in una riga ([`crate::refusal::why`]).
+fn why(host: &dyn HostApi, failures: &[Failure]) -> String {
+    crate::refusal::why(failures, &catalog(), host)
+}
+
 /// La riga di una chiave, o l'errore che dice che non esiste.
 fn entry_of(host: &dyn HostApi, key: &str) -> Result<SettingEntry, PluginError> {
     declared(host)?
@@ -871,8 +1170,12 @@ fn settings_set(
     let value = parse_value(&entry.spec.kind, raw)?;
     // Il piano deve attraversare lo stesso cancello dell'applicazione: il kernel
     // lo ripeterà in `set_setting`, ma il dry-run non arriva fin lì.
-    if let Some(why) = entry.spec.kind.rejects(&value) {
-        return Err(PluginError::BadArgs(format!("`{key}`: {why}").into()));
+    if let Some(text) = refused_value(key, &entry.spec.kind, &value) {
+        let reason = crate::refusal::reason(&PluginError::BadArgs(text), &catalog(), &*host);
+        return Err(PluginError::BadArgs(Text::message(
+            E_SETTING_REFUSED,
+            vec![Arg::text(A_KEY, key), Arg::text(A_REASON, reason)],
+        )));
     }
 
     // La simulazione dice cosa cambierebbe **e da cosa**: un piano senza
@@ -965,13 +1268,13 @@ fn settings_import(
     host: &mut dyn HostApi,
 ) -> Result<CommandOutcome, PluginError> {
     let raw = args.text("json").expect("parametro obbligatorio");
-    let parsed: serde_json::Value = serde_json::from_str(raw)
-        .map_err(|and| PluginError::BadArgs(one(E_NOT_JSON, A_REASON, &and.to_string())))?;
+    let parsed: serde_json::Value =
+        serde_json::from_str(raw).map_err(|error| PluginError::BadArgs(not_json(&error)))?;
     let object = parsed
         .as_object()
         .ok_or_else(|| PluginError::BadArgs(Text::key(E_NOT_AN_OBJECT)))?;
 
-    let declared: std::collections::BTreeMap<String, SettingEntry> = declared(host)?
+    let declared: BTreeMap<String, SettingEntry> = declared(host)?
         .into_iter()
         .map(|and| (and.spec.key.clone(), and))
         .collect();
@@ -980,24 +1283,20 @@ fn settings_import(
     let (mut applied, mut skipped): (usize, Vec<Failure>) = (0, Vec::new());
     for (key, raw_value) in object {
         let Some(entry) = declared.get(key) else {
-            skipped.push(skipped_key(
-                key,
-                PluginError::BadArgs("nessuno la declare".into()),
-            ));
+            let error = PluginError::BadArgs(Text::key(E_SETTING_UNKNOWN));
+            skipped.push(skipped_key(host, key, error));
             continue;
         };
         let value: SettingValue = match serde_json::from_value(raw_value.clone()) {
             Ok(value) => value,
             Err(_) => {
-                skipped.push(skipped_key(
-                    key,
-                    PluginError::BadArgs("valore illeggibile".into()),
-                ));
+                let error = PluginError::BadArgs(Text::key(E_SETTING_UNREADABLE));
+                skipped.push(skipped_key(host, key, error));
                 continue;
             }
         };
-        if let Some(why) = entry.spec.kind.rejects(&value) {
-            skipped.push(skipped_key(key, PluginError::BadArgs(why.into())));
+        if let Some(text) = refused_value(key, &entry.spec.kind, &value) {
+            skipped.push(skipped_key(host, key, PluginError::BadArgs(text)));
             continue;
         }
         // Il cancello della chiave si applica **anche in simulazione**, o il
@@ -1006,8 +1305,9 @@ fn settings_import(
         // risponde «2 applicate», e l'apply subito dopo «1 applicata, 1
         // saltata». Un piano che non è ciò che succederebbe non è un piano
         // (decisione 0010).
-        if let Err(and) = deny_if_not_writable(entry) {
-            skipped.push(skipped_key(key, and));
+        if deny_if_not_writable(entry).is_err() {
+            let error = PluginError::PermissionDenied(Text::key(E_SETTING_PROTECTED));
+            skipped.push(skipped_key(host, key, error));
             continue;
         }
         if mode.is_dry_run() {
@@ -1019,7 +1319,7 @@ fn settings_import(
             // Il rifiuto più importante è questo, e va **detto**: un file di
             // impostazioni che passa di mano non sposta le chiavi che un
             // programma non può scrivere.
-            Err(and) => skipped.push(skipped_key(key, and)),
+            Err(and) => skipped.push(skipped_key(host, key, and)),
         }
     }
 
@@ -1031,16 +1331,15 @@ fn settings_import(
             vec![
                 Arg::int(A_COUNT, applied as i64),
                 Arg::int(A_SKIPPED, skipped.len() as i64),
-                // Le ragioni per cui una chiave è saltata attraversano come
-                // **dato**, non come prosa da tradurre, e restano in italiano.
-                // Non è pigrizia: metà di quelle ragioni non sono di questo
-                // file — vengono da `SettingKind::rejects`, che sta nel
-                // **contratto** e scrive italiano cablato. Finché quel buco non
-                // ha un proprietario (nessun catalogo appartiene all'ABI),
-                // tradurre le due righe di qui lascerebbe una frase mezza in
-                // una lingua e mezza nell'altra, che è peggio di una
-                // dichiaratamente in una sola.
-                Arg::text(A_REASONS, why(&skipped)),
+                // Ogni riga è già una frase intera, col nome della chiave.
+                Arg::text(
+                    A_REASONS,
+                    skipped
+                        .iter()
+                        .map(|failure| failure.error.message().to_string())
+                        .collect::<Vec<_>>()
+                        .join("; "),
+                ),
             ],
         )
     };
@@ -1077,5 +1376,7 @@ fn display(value: &SettingValue) -> String {
     }
 }
 
+#[cfg(test)]
+mod refusal_tests;
 #[cfg(test)]
 mod tests;

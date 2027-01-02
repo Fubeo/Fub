@@ -207,21 +207,22 @@ export function apriRicolora(dipendenze: DipendenzeComando): Promise<boolean> {
       programma();
     };
 
-    /// Un'anteprima: parte dopo una breve attesa, e l'ultima scelta vince.
-    const programma = (): void => {
+    /// Un'anteprima: parte dopo una breve attesa, e l'ultima scelta vince. Con `tieniErrore` rimette sul
+    /// foglio ciò che dicono le righe dopo una richiesta non riuscita, e il suo perché resta scritto.
+    const programma = (tieniErrore = false): void => {
       fermaTimer();
       timer = setTimeout(() => {
         timer = null;
-        void anteprimaOra();
+        void anteprimaOra(tieniErrore);
       }, INTERVALLO_ANTEPRIMA_MS);
     };
-    const anteprimaOra = async (): Promise<void> => {
+    const anteprimaOra = async (tieniErrore: boolean): Promise<void> => {
       if (chiusa) return;
       const questa = ++versione;
       const mappa = mappaDeiGruppi(gruppi);
       if (mappa.length === 0) {
         dipendenze.anteprima(null);
-        mostraErrore(null);
+        if (!tieniErrore) mostraErrore(null);
         return;
       }
       const esito = await chiamaConArgomenti(dipendenze, APPLICA, { map: mappa, method: metodo }, true).catch(() => null);
@@ -241,7 +242,7 @@ export function apriRicolora(dipendenze: DipendenzeComando): Promise<boolean> {
         mostraErrore(messaggioDelRifiuto(esito.refused));
         return;
       }
-      mostraErrore(null);
+      if (!tieniErrore) mostraErrore(null);
       dipendenze.anteprima(esito.preview);
     };
 
@@ -268,6 +269,7 @@ export function apriRicolora(dipendenze: DipendenzeComando): Promise<boolean> {
     };
 
     const ricarica = async (): Promise<void> => {
+      if (occupato || chiusa) return;
       mostraErrore(null);
       // Senza scelta il menu tiene la voce spenta; se la finestra si apre lo stesso (un tasto), lo
       // dice e non legge niente: il motore sceglierebbe da sé, e Ricolora no.
@@ -283,8 +285,11 @@ export function apriRicolora(dipendenze: DipendenzeComando): Promise<boolean> {
         mostraNota("");
         mostraErrore(t("draw.recolor.errore.lettura"));
         aggiornaStato();
+        programma(true);
         return;
       }
+      // Le righe tornano ai colori del disegno: anche il foglio.
+      if (gruppi.length > 0) dipendenze.anteprima(null);
       gruppi = letti;
       mostraNota(letti.length === 0 ? t("draw.recolor.vuoto") : "");
       disegnaRighe();
@@ -298,6 +303,7 @@ export function apriRicolora(dipendenze: DipendenzeComando): Promise<boolean> {
       if (nuovi === null) {
         mostraErrore(t("draw.recolor.errore.proposta"));
         aggiornaStato();
+        programma(true);
         return;
       }
       gruppi = nuovi;
@@ -314,7 +320,9 @@ export function apriRicolora(dipendenze: DipendenzeComando): Promise<boolean> {
     const riduciColori = async (): Promise<void> => {
       if (occupato || chiusa || gruppi.length === 0 || !quanti.valid()) return;
       const lettura = await attendi(RIDUCI, { colors: quanti.value() });
-      if (lettura !== null && !chiusa) applicaProposta(lettura, true);
+      if (chiusa) return;
+      if (lettura === null) programma(true);
+      else applicaProposta(lettura, true);
     };
 
     const coloriCasuali = async (): Promise<void> => {
@@ -325,7 +333,9 @@ export function apriRicolora(dipendenze: DipendenzeComando): Promise<boolean> {
         saturationBrightness: saturazione.checked(),
         seed: seme.value(),
       });
-      if (lettura !== null && !chiusa) applicaProposta(lettura, false);
+      if (chiusa) return;
+      if (lettura === null) programma(true);
+      else applicaProposta(lettura, false);
     };
 
     const quanti = campoNumero(t("draw.recolor.riduci.quanti"), 3, 1, 999, () => undefined, own);

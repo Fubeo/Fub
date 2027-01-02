@@ -740,12 +740,16 @@ export async function workbookMounted(
 /// La selezione che il finto provider lascia dopo un comando: quella che
 /// aveva, tranne `edit.autoFill`, che come GridCraft seleziona il
 /// riempimento con la cella attiva al primo angolo della sorgente, e
-/// `selection.set` sul foglio di adesso, che sceglie l'intervallo dato.
+/// `selection.set`, che sceglie l'intervallo dato, anche su un altro foglio.
 function answeredSelection(command: GridCommand): GridCommandOutcome["selection"] {
   if (command.id === "selection.set") {
     try {
       const { range, active } = JSON.parse(command.params) as { range?: string; active?: string };
       if (range && !range.includes("!")) return { sheet: command.sheet, selection: range, active: active ?? range.split(":")[0]! };
+      // `'Note'!B2`: l'altro foglio, per nome.
+      const [, name, cells] = /^'(.+)'!(.+)$/.exec(range ?? "") ?? [];
+      const sheet = xlsx.session.sheets.find((candidate) => candidate.name === name);
+      if (sheet && cells) return { sheet: sheet.id, selection: cells, active: cells.split(":")[0]! };
     } catch {
       // Parametri che non si leggono: la selezione resta.
     }

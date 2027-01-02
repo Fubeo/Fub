@@ -1591,7 +1591,8 @@ fn replace(s: &mut Session, p: &Json) -> Result<Json> {
     let workbook = str_param(p, "within") == Some("workbook");
     let active = s.doc()?.selection.active;
     let n = edit(s, |cx| {
-        let sheets: Vec<usize> = if workbook { (0..cx.wb.sheets.len()).collect() } else { vec![cx.wb.active_sheet] };
+        // One replacement is the active cell's: the other sheets have a cell with its address too.
+        let sheets: Vec<usize> = if all && workbook { (0..cx.wb.sheets.len()).collect() } else { vec![cx.wb.active_sheet] };
         let mut n = 0;
         for si in sheets {
             let cells: Vec<(CellRef, String)> =

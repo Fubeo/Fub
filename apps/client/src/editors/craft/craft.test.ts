@@ -295,7 +295,9 @@ describe("la scheda di un XMP", () => {
   });
 
   it("con ogni campo assente dice che cosa manca, e le copie non hanno una riga", async () => {
-    const { parent } = await xmp(null);
+    // Un XMP che si legge e non dice niente: il bundle dà i campi vuoti, non
+    // `null`, che è l'XMP rotto del caso dopo.
+    const { parent } = await xmp({ rating: null, label: null, flag: null, keywords: [] });
     await until(() => parent.querySelector(".craft-xmp") !== null);
     expect([...parent.querySelectorAll(".craft-xmp-absent")].map((each) => each.textContent)).toEqual([
       "Nessun voto",
@@ -308,6 +310,15 @@ describe("la scheda di un XMP", () => {
     expect(parent.querySelector(".craft-xmp-note")).not.toBeNull();
   });
 
+  it("un XMP rotto dice che i dati non si leggono, non che mancano, e la foto resta un link", async () => {
+    const { parent, opened } = await xmp(null, "Foto/IMG_0001.CR3");
+    await until(() => parent.querySelector(".craft-xmp") !== null);
+    expect([...parent.querySelectorAll(".craft-xmp-absent")].map((each) => each.textContent)).toEqual(["I dati dell'XMP non si leggono"]);
+    expect(parent.querySelector(".craft-xmp")!.textContent).not.toContain("Nessun voto");
+    parent.querySelector<HTMLButtonElement>(".craft-xmp-link")!.click();
+    expect(opened).toEqual(["Foto/IMG_0001.CR3"]);
+  });
+
   it("-1 è «Scartata», un'etichetta che LightCraft non scrive resta senza colore", async () => {
     const { parent } = await xmp({ rating: -1, label: "Da rivedere", flag: "reject", keywords: [] });
     await until(() => parent.querySelector(".craft-xmp") !== null);
@@ -318,6 +329,20 @@ describe("la scheda di un XMP", () => {
     const label = parent.querySelector(".craft-xmp-label")!;
     expect(label.hasAttribute("data-color")).toBe(false);
     expect(label.textContent).toBe("Da rivedere");
+  });
+
+  it("una parola che non può essere un tag resta testo; la virgola separa, come nell'indice", async () => {
+    const { parent } = await xmp({ rating: null, label: null, flag: null, keywords: ["1990", "R&D", "mare,sole", "New York"] });
+    await until(() => parent.querySelector(".craft-xmp") !== null);
+    expect([...parent.querySelectorAll(".craft-xmp-tags li")].map((li) => li.textContent)).toEqual(["1990", "R&D", "#mare", "#sole", "#New-York"]);
+    expect([...parent.querySelectorAll(".craft-xmp-tag")].map((tag) => tag.textContent)).toEqual(["#mare", "#sole", "#New-York"]);
+  });
+
+  it("un XMP oltre il peso massimo dice il limite, non dati che mancano", async () => {
+    const { parent } = await mount(XMP, { docs: { [XMP]: { missing: "over_limit", limit_bytes: 8 * 1024 * 1024, info: { xmp: null, photo: null, edits: [] } } } });
+    await until(() => parent.querySelector(".craft-empty") !== null);
+    expect(text(parent, ".craft-empty-state")).toBe("Il file pesa più del massimo da leggere per un'anteprima (8\u00a0MiB)");
+    expect(parent.querySelector(".craft-xmp")).toBeNull();
   });
 
   it("500 parole chiave stanno in una lista che va a capo", async () => {

@@ -10,18 +10,22 @@
 //   di nuovo la disposizione.
 import { t } from "../../../i18n/strings";
 import { layout, persistableLayout, type Layout } from "../../../state/layout";
-import { on } from "../../../state/store";
+import { restoreShellGeometry } from "../../../state/shell-geometry";
+import { on, vaultVisit } from "../../../state/store";
+import { currentWorkspaceId, setCurrentWorkspace } from "../../../state/workspace-current";
+import {
+  applySurroundings,
+  captureSurroundings,
+  type WorkspaceSurroundings,
+} from "../../../state/workspace-surroundings";
 import {
   applyWorkspace,
   getWorkspace,
-  renameWorkspace,
   workspaceLoadSnapshot,
   type WorkspaceEntry,
 } from "../../../state/workspaces";
-import { notify } from "../../../ui/notify";
+import { notify, type NoticeHandle } from "../../../ui/notify";
 import { layoutRects } from "../tab-switcher/pane-map";
-
-let activeWorkspaceId: string | null = null;
 
 export type WorkspaceRow =
   | { readonly kind: "workspace-save"; readonly key: string }
@@ -41,61 +45,107 @@ export interface WorkspaceLoadResult {
   readonly undeclaredViews: readonly string[];
 }
 
-let undoSnapshot: Layout | null = null;
+interface UndoSnapshot {
+  readonly layout: Layout;
+  readonly surroundings: WorkspaceSurroundings;
+  readonly previousId: string | null;
+  readonly visit: number | null;
+}
+
+let undoSnapshot: UndoSnapshot | null = null;
 let undoStop: (() => void) | null = null;
+let undoNotice: NoticeHandle | null = null;
 
 function clearUndo(): void {
   undoSnapshot = null;
   undoStop?.();
   undoStop = null;
+  const notice = undoNotice;
+  undoNotice = null;
+  notice?.withdraw();
 }
 
-/// Ripristina la disposizione salvata prima dell'ultimo caricamento workspace,
-/// se l'utente non l'ha già cambiata di nuovo.
+/// Ripristina disposizione, cartelle, spazio, geometria e id precedente
+/// prima dell'ultimo caricamento workspace, nello stesso vault.
 export async function undoLastWorkspaceLoad(): Promise<boolean> {
   const saved = undoSnapshot;
   if (!saved) return false;
+  if (saved.visit === null || vaultVisit() !== saved.visit) {
+    clearUndo();
+    return false;
+  }
   const { applyShellLayout } = await import("../../../state/shell-layout");
   // Se una scheda resta per il suo testo l'annullo vale ancora.
-  if (!await applyShellLayout(saved)) return false;
+  if (!await applyShellLayout(saved.layout)) return false;
+  if (vaultVisit() !== saved.visit) {
+    clearUndo();
+    return false;
+  }
   clearUndo();
-  activeWorkspaceId = null;
-  const ui = await import("../../../state/workspaces-ui");
-  ui.setCurrentWorkspace(null);
+  applySurroundings(saved.surroundings);
+  setCurrentWorkspace(saved.previousId);
   return true;
 }
 
-/// Carica il workspace `id`, memorizza la disposizione corrente (`persistableLayout`)
-/// e mostra l'avviso con l'azione «Annulla» (T13). Se il workspace ha file
-/// mancanti, apre il resto e lo dice nell'avviso.
+/// Carica il workspace `id`, applica cartelle, spazio e geometria, memorizza
+/// lo stato precedente e mostra l'avviso con l'azione «Annulla» (T13). Se
+/// intanto si apre un altro vault, il workspace non è suo e non ne tocca niente.
 export async function loadWorkspaceWithUndo(id: string): Promise<WorkspaceLoadResult> {
   const before = structuredClone(persistableLayout(layout));
+  const beforeSurroundings = captureSurroundings();
+  const visit = vaultVisit();
+  const unloaded = { ok: false, missingDocs: [], undeclaredViews: [] };
   const { primaryView } = await import("../../../ui/views");
   const computed = await applyWorkspace(id, layout, (view) => primaryView(view) !== undefined);
+  if (vaultVisit() !== visit) return unloaded;
   if (!computed) {
     notify(t("workspaces.missing"), "guasto");
-    return { ok: false, missingDocs: [], undeclaredViews: [] };
+    return unloaded;
   }
   const { applyShellLayout } = await import("../../../state/shell-layout");
-  if (!await applyShellLayout(computed.layout)) return { ok: false, missingDocs: [], undeclaredViews: [] };
+  if (!await applyShellLayout(computed.layout) || vaultVisit() !== visit) return unloaded;
   clearUndo();
-  activeWorkspaceId = id;
-  const ui = await import("../../../state/workspaces-ui");
-  ui.setCurrentWorkspace(id);
-
-  undoSnapshot = before;
-  // L'annullo vale finché l'utente non cambia di nuovo la disposizione.
-  undoStop = on("layout", () => clearUndo());
-
   const entry = getWorkspace(id);
+  if (entry) {
+    applySurroundings({
+      expanded: entry.expanded,
+      activeSpace: entry.activeSpace,
+      ...(computed.geometry ? { geometry: computed.geometry } : {}),
+    });
+  } else if (computed.geometry) {
+    restoreShellGeometry(computed.geometry);
+  }
+  const previousId = currentWorkspaceId();
+  setCurrentWorkspace(id);
+
+  undoSnapshot = {
+    layout: before,
+    surroundings: beforeSurroundings,
+    previousId,
+    visit,
+  };
+  // L'annullo vale finché la disposizione e il vault restano quelli.
+  const stopLayout = on("layout", () => clearUndo());
+  const stopVault = on("vault", () => clearUndo());
+  undoStop = () => {
+    stopLayout();
+    stopVault();
+  };
+
   const name = entry?.name ?? id;
   const missing = computed.report.missingDocs;
+  const views = computed.report.undeclaredViews;
   const message =
-    missing.length > 0
-      ? t("finestra.workspaces.loaded_missing", { name, count: String(missing.length) })
-      : t("finestra.workspaces.loaded", { name });
+    views.length > 0
+      ? t("workspaces.applied_partial", {
+          missing: missing.join(", ") || "—",
+          views: views.join(", ") || "—",
+        })
+      : missing.length > 0
+        ? t("finestra.workspaces.loaded_missing", { name, count: String(missing.length) })
+        : t("finestra.workspaces.loaded", { name });
 
-  notify(message, "info", {
+  undoNotice = notify(message, views.length > 0 ? "guasto" : "info", {
     label: t("finestra.workspaces.undo"),
     run: () => void undoLastWorkspaceLoad(),
   });
@@ -103,15 +153,8 @@ export async function loadWorkspaceWithUndo(id: string): Promise<WorkspaceLoadRe
   return {
     ok: true,
     missingDocs: missing,
-    undeclaredViews: computed.report.undeclaredViews,
+    undeclaredViews: views,
   };
-}
-
-/// Rinomina un workspace sul posto.
-export function renameWorkspaceById(id: string, nextName: string): boolean {
-  const clean = nextName.trim();
-  if (!clean) return false;
-  return renameWorkspace(id, clean);
 }
 
 /// Righe del modo `|` nel lanciatore: «Salva la disposizione di adesso» per prima,
@@ -121,7 +164,7 @@ export function workspaceRows(query: string): WorkspaceRow[] {
   const snap = workspaceLoadSnapshot();
   if (snap.kind !== "ok") return rows;
   const q = query.trim().toLowerCase();
-  const curId = activeWorkspaceId;
+  const curId = currentWorkspaceId();
   const list = snap.store.workspaces;
   for (const w of list) {
     if (q && !w.name.toLowerCase().includes(q)) continue;
@@ -142,8 +185,7 @@ export function workspaceRows(query: string): WorkspaceRow[] {
 export async function runWorkspaceRow(row: WorkspaceRow): Promise<void> {
   if (row.kind === "workspace-save") {
     const ui = await import("../../../state/workspaces-ui");
-    const entry = await ui.saveWorkspaceFlow();
-    if (entry) activeWorkspaceId = entry.id;
+    await ui.saveWorkspaceFlow();
     return;
   }
   await loadWorkspaceWithUndo(row.id);

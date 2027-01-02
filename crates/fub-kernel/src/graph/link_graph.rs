@@ -9,10 +9,23 @@ use fub_abi::traits::{BacklinkRef, LinkDirection, NeighborRef};
 use fub_abi::rules::path::{exact_key, resolution_key, resolve_against, strip_ext};
 
 use super::{
-    changed_keys, dep_keys, file_name, first_of, insert_sorted, names_an_attachment, precedence,
-    remove_sorted, DocKeys, GraphSource, LinkGraph, LinkRef, PropertyRef, ProseFormats, RefKind,
-    ResolvedDoc,
+    changed_keys, dep_keys, file_name, first_of, insert_sorted, names_an_attachment, remove_sorted,
+    DocKeys, GraphSource, LinkGraph, LinkRef, PropertyRef, ProseFormats, RefKind, ResolvedDoc,
 };
+
+/// Che cosa nomina la coda di un percorso.
+enum Suffix {
+    Document(DocId),
+    /// Un file che non è un documento: il grafo non lo risolve, e nessuna nota
+    /// ne prende il posto.
+    File,
+    Nothing,
+}
+
+/// La voce di [`LinkGraph::files`] di un file.
+fn file_key(id: &DocId) -> String {
+    resolution_key(file_name(id.as_str()))
+}
 
 impl LinkGraph {
     /// Ricostruisce l'intero grafo da tutti i modelli del vault.
@@ -45,6 +58,19 @@ impl LinkGraph {
     where
         S: GraphSource + 'a,
     {
+        Self::build_with_files(docs, [], prose)
+    }
+
+    /// Come [`build_with`](Self::build_with), con i file del vault che non sono
+    /// documenti ([`set_file`](Self::set_file)).
+    pub fn build_with_files<'a, S>(
+        docs: impl IntoIterator<Item = &'a S>,
+        files: impl IntoIterator<Item = &'a DocId>,
+        prose: ProseFormats,
+    ) -> Self
+    where
+        S: GraphSource + 'a,
+    {
         let docs: Vec<&S> = docs.into_iter().collect();
         let mut graph = LinkGraph {
             prose,
@@ -60,7 +86,15 @@ impl LinkGraph {
             keys: HashMap::with_capacity(docs.len()),
             watchers: HashMap::with_capacity(docs.len()),
             refs_by_key: HashMap::with_capacity(docs.len()),
+            files: HashMap::new(),
         };
+        for file in files {
+            graph
+                .files
+                .entry(file_key(file))
+                .or_default()
+                .insert(file.clone());
+        }
 
         // Fase 1: indici di nome/alias/path e registrazione dei link (serve
         // conoscere tutti i doc prima di poter risolvere qualsiasi link).
@@ -187,6 +221,55 @@ impl LinkGraph {
 
         let dirty = self.dependents(&touched);
         self.relink_all(dirty);
+    }
+
+    /// Un file che non è un documento c'è: i percorsi che lo nominano sono
+    /// suoi, e non della nota con lo stesso nome senza estensione. Ritorna
+    /// `true` se il grafo non lo sapeva.
+    pub fn set_file(&mut self, id: &DocId) -> bool {
+        let key = file_key(id);
+        let fresh = self
+            .files
+            .entry(key.clone())
+            .or_default()
+            .insert(id.clone());
+        if fresh {
+            self.relink_all(self.dependents(&HashSet::from([key])));
+        }
+        fresh
+    }
+
+    /// Il file non c'è più, o è diventato un documento. Ritorna `true` se il
+    /// grafo lo aveva.
+    pub fn unset_file(&mut self, id: &DocId) -> bool {
+        let key = file_key(id);
+        let Some(files) = self.files.get_mut(&key) else {
+            return false;
+        };
+        if !files.remove(id) {
+            return false;
+        }
+        if files.is_empty() {
+            self.files.remove(&key);
+        }
+        self.relink_all(self.dependents(&HashSet::from([key])));
+        true
+    }
+
+    /// C'è un file, che non è un documento, col percorso `key`?
+    fn has_file(&self, key: &str) -> bool {
+        self.files
+            .get(file_name(key))
+            .is_some_and(|files| files.iter().any(|id| resolution_key(id.as_str()) == key))
+    }
+
+    /// C'è un file, che non è un documento, il cui percorso finisce con `tail`?
+    fn has_file_ending(&self, tail: &str) -> bool {
+        self.files.get(file_name(tail)).is_some_and(|files| {
+            files
+                .iter()
+                .any(|id| resolution_key(id.as_str()).ends_with(tail))
+        })
     }
 
     /// Risolve il nome/pagina di un wikilink a un [`DocId`], regole Obsidian:
@@ -407,24 +490,43 @@ impl LinkGraph {
             // in sua assenza la chiave senza estensione, che è quella dei
             // wikilink nudi. È la stessa regola del lato markdown
             // (`resolve_path_key`): l'estensione esplicita nomina un file e
-            // non va strippata via prima di guardare chi c'è.
+            // non va strippata via prima di guardare chi c'è, a meno del caso
+            // compreso. Con l'estensione di un allegato, o di un file che c'è
+            // davvero, il ripiego non c'è: `[[atti/Bando.pdf]]` è il PDF, e
+            // non la nota `atti/Bando.md`.
             if let Some(ids) = self.path_index.get(&strip_ext(key)) {
-                if let Some(id) = ids.iter().find(|id| exact_key(id.as_str()) == exact) {
+                if let Some(id) = ids
+                    .iter()
+                    .find(|id| exact_key(id.as_str()) == exact)
+                    .or_else(|| ids.iter().find(|id| resolution_key(id.as_str()) == key))
+                {
                     return Some(id.clone());
                 }
             }
-            if let Some(id) =
-                self.pick(&self.path_index, &strip_ext(key), &strip_ext(exact), |id| {
-                    exact_key(&strip_ext(id.as_str()))
-                })
-            {
-                return Some(id);
+            // Prima la chiave intera come nome senza estensione, poi quella
+            // accorciata: `[[x/v1.2]]` è `x/v1.2.md`, non `x/v1.md`.
+            let stem = strip_ext(key);
+            if stem != key && self.has_file(key) {
+                return None;
+            }
+            if !names_an_attachment(key) {
+                let whole = Some((key, exact.to_string()));
+                let short = (stem != key).then(|| (stem.as_str(), strip_ext(exact)));
+                for (key, exact) in whole.into_iter().chain(short) {
+                    if let Some(id) = self.pick(&self.path_index, key, &exact, |id| {
+                        exact_key(&strip_ext(id.as_str()))
+                    }) {
+                        return Some(id);
+                    }
+                }
             }
             // Il percorso parziale, come in Obsidian: `[[Progetti/Alpha]]`
             // raggiunge `Note/Progetti/Alpha.md` quando dalla radice non c'è
             // niente. Viene dopo il percorso dalla radice, che resta il primo.
-            if let Some(id) = self.resolve_path_suffix(key, exact) {
-                return Some(id);
+            match self.resolve_path_suffix(key, exact) {
+                Suffix::Document(id) => return Some(id),
+                Suffix::File => return None,
+                Suffix::Nothing => {}
             }
         }
         // Il nome pagina è il nome senza estensione, e una chiave che finisce
@@ -473,45 +575,42 @@ impl LinkGraph {
     /// `note/progetti/alpha`, non di `note/xprogetti/alpha`.
     ///
     /// I candidati sono i documenti col nome dell'ultimo segmento, quindi il
-    /// costo è quello degli omonimi, non del vault. Fra più code vince la
-    /// stessa priorità degli omonimi per nome — il più vicino alla radice, poi
-    /// l'ordine dei path — e prima ancora, come dalla radice, chi combacia
-    /// esattamente (estensione e caso), poi chi combacia nel caso.
-    ///
-    /// La chiave si prova intera e senza estensione, come fa il percorso dalla
-    /// radice: `progetti/v1.2` è la coda di `note/progetti/v1.2.md`, e
-    /// `progetti/alpha.md` quella di `note/progetti/alpha.md`.
-    fn resolve_path_suffix(&self, key: &str, exact: &str) -> Option<DocId> {
+    /// costo è quello degli omonimi, non del vault. L'ordine è quello del
+    /// percorso dalla radice: chi porta l'estensione scritta, documento o file;
+    /// poi la chiave intera come nome senza estensione (`progetti/v1.2` è la
+    /// coda di `note/progetti/v1.2.md`); poi quella accorciata. In ogni passo
+    /// vince chi combacia nel caso, poi la stessa priorità degli omonimi per
+    /// nome — il più vicino alla radice, poi l'ordine dei path. Con l'estensione
+    /// di un allegato conta solo il path con l'estensione.
+    fn resolve_path_suffix(&self, key: &str, exact: &str) -> Suffix {
         let stem = strip_ext(key);
-        let path_of = |id: &DocId| resolution_key(&strip_ext(id.as_str()));
-        let mut candidates: Vec<&DocId> = Vec::new();
-        for form in [key, stem.as_str()] {
-            let tail = format!("/{form}");
-            let Some(ids) = self.name_index.get(file_name(form)) else {
-                continue;
+        let find = |name: &str, tail: &str, exact: &str, form: &dyn Fn(&DocId) -> String| {
+            // `name_index` è già in ordine di priorità.
+            let ids = self.name_index.get(name)?;
+            let (tail, exact) = (format!("/{tail}"), format!("/{exact}"));
+            let named = || {
+                ids.iter()
+                    .filter(|id| resolution_key(&form(id)).ends_with(&tail))
             };
-            for id in ids {
-                if path_of(id).ends_with(&tail) && !candidates.contains(&id) {
-                    candidates.push(id);
-                }
-            }
+            let id = named()
+                .find(|id| exact_key(&form(id)).ends_with(&exact))
+                .or_else(|| named().next())?;
+            Some(Suffix::Document(id.clone()))
+        };
+        let whole = |id: &DocId| id.as_str().to_string();
+        let page = |id: &DocId| strip_ext(id.as_str());
+        if let Some(found) = find(file_name(&stem), key, exact, &whole) {
+            return found;
         }
-        if candidates.is_empty() {
-            return None;
+        if stem != key && self.has_file_ending(&format!("/{key}")) {
+            return Suffix::File;
         }
-        candidates.sort_by(|a, b| precedence(&self.prose, a, b));
-        let exact_tail = format!("/{exact}");
-        let exact_stem_tail = format!("/{}", strip_ext(exact));
-        candidates
-            .iter()
-            .find(|id| exact_key(id.as_str()).ends_with(&exact_tail))
-            .or_else(|| {
-                candidates
-                    .iter()
-                    .find(|id| exact_key(&strip_ext(id.as_str())).ends_with(&exact_stem_tail))
-            })
-            .or_else(|| candidates.first())
-            .map(|id| (*id).clone())
+        if names_an_attachment(key) {
+            return Suffix::Nothing;
+        }
+        find(file_name(key), key, exact, &page)
+            .or_else(|| find(file_name(&stem), &stem, &strip_ext(exact), &page))
+            .unwrap_or(Suffix::Nothing)
     }
 
     /// Fra i candidati di una chiave vince chi **combacia esattamente** con ciò
@@ -534,6 +633,18 @@ impl LinkGraph {
             .find(|id| form(id) == exact)
             .or_else(|| ids.first())
             .cloned()
+    }
+
+    /// I documenti che una chiave di percorso già risolta può nominare, anche se
+    /// a distinguerli è solo l'estensione.
+    pub(crate) fn sharing_path(&self, key: &str) -> impl Iterator<Item = &DocId> {
+        let stem = strip_ext(key);
+        let whole = (stem != key).then(|| self.path_index.get(key)).flatten();
+        self.path_index
+            .get(&stem)
+            .into_iter()
+            .chain(whole)
+            .flatten()
     }
 
     /// Risoluzione di una chiave di **path** (già normalizzata e già assoluta
@@ -573,9 +684,9 @@ impl LinkGraph {
         // `note/v1.2`, e `[t](note/v1.2)` lo raggiunge qui: `strip_ext` taglia
         // `v1.2` in `v1`, il blocco sopra guarda la chiave sbagliata, e questo
         // `pick` trova quella giusta. Una chiave che finisce con l'estensione
-        // di un allegato non è un path senza estensione
-        // (`names_an_attachment`).
-        if names_an_attachment(key) {
+        // di un allegato, o che è il path di un file che c'è, non è un path
+        // senza estensione (`names_an_attachment`).
+        if names_an_attachment(key) || self.has_file(key) {
             return None;
         }
         self.pick(&self.path_index, key, exact, |id| {

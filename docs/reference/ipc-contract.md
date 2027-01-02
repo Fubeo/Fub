@@ -7,10 +7,8 @@
 ## Principio
 
 L'IPC adatta il contratto dell'host alla webview. Non è un secondo dominio e non
-contiene policy.
-
-Il frontend usa un'interfaccia host; l'implementazione reale chiama Tauri e i
-test usano un fake.
+contiene policy. Il frontend usa un'interfaccia host; l'implementazione reale
+chiama Tauri e i test usano un fake.
 
 ## Famiglie di porte
 
@@ -28,6 +26,7 @@ test usano un fake.
 | eventi | ascolto del canale tipizzato |
 | sessione live | avviare, interrogare e fermare la sessione di un disegno, rispondere allo scrittore |
 | componenti | leggere la mappa dei componenti di un vault e applicare una scelta |
+| finestre di documento | aprirne una, chiuderla, elencare quelle rimaste (`list_document_windows`, senza argomenti: `[{ label, request }]`); solo dalla pagina principale |
 
 Le operazioni offerte da provider passano da porte generiche. Una feature non
 aggiunge una porta soltanto per evitare di usare il proprio registro.
@@ -45,13 +44,13 @@ thread principale, in corsie fisse fuori dalle 16, nell'ordine d'arrivo:
 vede), `contesto` (`set_active_context`: vince l'ultima), `comandi`, `stato`
 (`view_state`, `set_view_state`, il recupero di `view-state.json`) e `risorse`
 (`resource_*`: un pezzo chiesto prima della chiusura del prestito si legge).
-La corsia dell'indice, perché la domanda dopo li veda, scrive i dati che legge
-(impostazioni e profili, scorciatoie, organizzazione, vault aperto, corrente o
-conosciuto, demo) e serve la schermata di supporto (`support_preview`,
-`support_export`, `config_health`, gli altri `recover_config`). Le letture senza ordine (`list_views`,
-`list_commands`, `components_map`, `list_bundles`, i temi), `cancel_job` e `log_client_fault`
-(un guasto della pagina per il log della macchina) escono senza corsia; un comando sincrono
-resta solo nell'elenco motivato di `lean_ipc.rs`. La shell tiene l'ultima risposta di ogni pannello (`Race`).
+La corsia dell'indice, perché la domanda dopo li veda, scrive i dati che legge (impostazioni e profili,
+scorciatoie, organizzazione, vault aperto, corrente o conosciuto, demo) e serve la schermata di supporto
+(`support_preview`, `support_export`, `config_health`, gli altri `recover_config`). Un `open_vault` fermo su un disco muto
+o un altro scrittore lascia la corsia dopo 8 secondi e rientra appena può; superato da un'altra scelta
+risponde `cancelled`. Le letture senza ordine (`list_views`, `list_commands`, `components_map`,
+`list_bundles`, i temi), `cancel_job` e `log_client_fault` (un guasto della pagina) escono senza corsia;
+un comando sincrono resta solo nell'elenco motivato di `lean_ipc.rs`. La shell tiene l'ultima risposta di ogni pannello (`Race`).
 
 ## La griglia
 
@@ -144,7 +143,7 @@ fuori dal thread principale e localizza l'errore.
 |---|---|---|
 | `external_editors` | `vault?`, `doc?` | `ExternalEditor[]`: `id`, `name`, `opens`, `installed`, `running` |
 | `open_with` | `vault?`, `path`, `editor`, `page?` | `OpenedWith`: `editor`, `how` (`forwarded`, `in_running`, `new_process`) |
-| `craft_render` | `vault?`, `doc`, `size` (`small`, `large`) | `CraftPreview`, con `queued: true` quando il job `craft.render` è in coda |
+| `craft_render` | `vault?`, `doc`, `size` (`small`, `large`) | `CraftPreview`, con `queued: true` e il suo `job` quando il job `craft.render` è in coda |
 
 Senza `doc`, `external_editors` elenca tutte le app che Fub conosce. `page`
 è un `u32`: un numero negativo o oltre quel limite lo rifiuta la
@@ -508,7 +507,7 @@ finestre è di `crates/fub-format-xlsx/src/grid.rs`; la fixture
 
 `resource_write` deposita byte grezzi, coi parametri nella testata
 `x-fub-resource-write`; il contratto intero (campi, `reuse: "same-content"`,
-ricevuta, errori e limiti) sta in [Depositare un file](resource-write.md). I byte di una tessera della vista Mappa (`map_tile`): [Le tessere delle mappe](map-tiles.md). Il pacchetto dei documenti (`.docx`, `.odt`, `.rtf`, `.doc`) scambiato fra host e worker: [Il pacchetto dei documenti](document-package.md).
+ricevuta, errori e limiti) sta in [Depositare un file](resource-write.md). Un artefatto da salvare o stampare (`save_artifact`, `print_artifact`) viaggia allo stesso modo: i byte come corpo, al più 64 MiB, e nella testata `x-fub-artifact` `{ suggested_name, media_type }`. I byte di una tessera della vista Mappa (`map_tile`): [Le tessere delle mappe](map-tiles.md). Il pacchetto dei documenti (`.docx`, `.odt`, `.rtf`, `.doc`) scambiato fra host e worker: [Il pacchetto dei documenti](document-package.md).
 
 ## Percorsi
 

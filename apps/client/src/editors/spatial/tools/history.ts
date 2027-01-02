@@ -179,6 +179,7 @@ export class History {
   private serials = 0;
   private first = 0;
   private lost = false;
+  private emptied = false;
   private signs: Mark[] = [];
   private marksMade = 0;
   private changes = 0;
@@ -201,10 +202,16 @@ export class History {
     return this.first;
   }
 
-  /// Vero se la pila ha dimenticato i passi più vecchi: il punto di partenza
-  /// non è più il disegno com'era quando si è aperto.
+  /// Vero se la pila ha dimenticato i passi più vecchi.
   get trimmed(): boolean {
     return this.lost;
+  }
+
+  /// Vero se il punto di partenza è ancora il disegno com'era quando si è
+  /// aperto: non lo è più quando la pila ha dimenticato dei passi, o quando la
+  /// cronologia è stata cancellata.
+  get fromOpening(): boolean {
+    return !this.lost && !this.emptied;
   }
 
   /// Il punto dove si è adesso.
@@ -344,8 +351,10 @@ export class History {
   }
 
   /// Dimentica tutto, per un altro disegno: i passi, i segni e la loro
-  /// numerazione.
-  clear(): void {
+  /// numerazione. Con `sameDrawing` il disegno è ancora quello, cambiato
+  /// («Cancella cronologia»): il punto di partenza non è la sua apertura.
+  clear(sameDrawing = false): void {
+    this.emptied = sameDrawing && (this.emptied || this.lost || this.past.length > 0);
     this.past.length = 0;
     this.future.length = 0;
     this.first = this.serials;

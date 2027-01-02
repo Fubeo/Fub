@@ -29,7 +29,6 @@ export type DxInk = "light" | "dark";
 export type DxPaper = "white" | "adapt";
 export type DxCursor = "text" | "pointer" | "move" | "default";
 export type DxBandKind = "kept" | "readonly";
-export type DxDockSide = "basso" | "sinistra" | "destra";
 
 /**
  * Lo spazio fra una pagina e l'altra, in punti. Sta qui e non in `surface.ts`: il puntatore

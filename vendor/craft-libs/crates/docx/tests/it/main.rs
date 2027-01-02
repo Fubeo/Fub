@@ -63,3 +63,4 @@ mod wps_fallback;
 mod application_name;
 mod matrix_save_size;
 mod protection;
+mod table_style_marks;

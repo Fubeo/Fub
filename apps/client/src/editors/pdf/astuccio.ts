@@ -5,13 +5,12 @@ import type { Lifetime } from "../../ui/lifetime";
 import type { PdfNoteColorIt } from "./annotations";
 import {
   loadPdfHand,
-  notifyHandChange,
+  chooseHand,
   onHandChange,
   PDF_HAND,
   setHandSide,
   setHandTool,
   toolStyleGroup,
-  type PdfToolId,
 } from "./hand";
 import type { PdfModeId, PdfViewState } from "./state";
 import { tintColor } from "./marks";
@@ -22,6 +21,7 @@ import { clearSelection, deleteSelection, disposeSelection, escapeSelection, dow
 import { down as shapesDown } from "./tools/shapes";
 import { closeNote, installNoteClicks, leaveNotes, noteIsOpen, down as noteDown } from "./notes";
 import { goToPage } from "./pages";
+import { toolOfKey } from "./tool-keys";
 import { zoomTo } from "./zoom";
 import { readSavedPens } from "../../state/saved-pens";
 import { saveHandPen, savedForHand, unsavePen, useSavedPen } from "./saved-pens";
@@ -119,25 +119,15 @@ export function wireAstuccio(state: PdfViewState, life: Lifetime): void {
     },
     onTool: (tool) => setHandTool(tool),
     onSide: (side) => setHandSide(side),
-    onPenKind: (pen) => {
-      PDF_HAND.penKind = pen;
-      notifyHandChange();
-    },
+    onPenKind: (pen) => chooseHand({ penKind: pen }),
     onColor: (color) => {
       const g = toolStyleGroup(PDF_HAND.tool);
-      if (g === "pen") PDF_HAND.style.pen.c = color;
-      else if (g === "hi") PDF_HAND.style.hi.c = color;
-      else if (g === "shape") PDF_HAND.style.shape.c = color;
-      else if (g === "note") PDF_HAND.style.note.c = color as PdfNoteColorIt;
-      else if (g === "cover") PDF_HAND.style.cover.c = color;
-      notifyHandChange();
+      if (g === "note") chooseHand({ style: { note: { c: color as PdfNoteColorIt } } });
+      else if (g !== null) chooseHand({ style: { [g]: { c: color } } });
     },
     onWidth: (width) => {
       const g = toolStyleGroup(PDF_HAND.tool);
-      if (g === "pen") PDF_HAND.style.pen.s = width;
-      else if (g === "hi") PDF_HAND.style.hi.s = width;
-      else if (g === "shape") PDF_HAND.style.shape.s = width;
-      notifyHandChange();
+      if (g === "pen" || g === "hi" || g === "shape") chooseHand({ style: { [g]: { s: width } } });
     },
     onUndo: () => {
       void stepHistory(state, "undo");
@@ -175,6 +165,7 @@ export function wireAstuccio(state: PdfViewState, life: Lifetime): void {
   if (state.annotations) life.add(state.annotations.onHistory(() => penCase.paint()));
   // Di notte il segno sotto la punta schiarisce con l'inchiostro sulla carta.
   life.add(state.onEvent("tone", () => penCase.paint()));
+  life.add(state.onEvent("words", () => penCase.setText(penCaseText())));
 
   // Gesti sulle pagine in modalità Modifica
   const onPointerDown = (e: PointerEvent): void => {
@@ -219,24 +210,6 @@ export function wireAstuccio(state: PdfViewState, life: Lifetime): void {
   life.add(() => state.els.scroll.removeEventListener("pointerdown", onPointerDown));
 
   // Scorciatoie tastiera in modalità Modifica (`pdkKey`)
-  const KEY_TO_TOOL: Readonly<Record<string, PdfToolId>> = {
-    v: "select",
-    h: "hand",
-    z: "zoom",
-    p: "pen",
-    e: "eraser",
-    r: "rect",
-    o: "ellipse",
-    l: "line",
-    n: "note",
-    c: "cover",
-  };
-  const SHIFT_KEY_TO_TOOL: Readonly<Record<string, PdfToolId>> = {
-    p: "hi",
-    v: "lasso",
-    l: "arrow",
-  };
-
   const onKeyDown = (e: KeyboardEvent): void => {
     if (state.doc.state !== "ready") return;
     if (e.key === "Escape" && noteIsOpen(state)) {
@@ -273,7 +246,7 @@ export function wireAstuccio(state: PdfViewState, life: Lifetime): void {
       if (deleteSelection(state)) e.preventDefault();
       return;
     }
-    const mapped = e.shiftKey ? SHIFT_KEY_TO_TOOL[low] : KEY_TO_TOOL[low];
+    const mapped = toolOfKey(e.key, e.shiftKey);
     if (mapped) {
       e.preventDefault();
       setHandTool(mapped);

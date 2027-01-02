@@ -168,6 +168,21 @@ describe("la terza modalità", () => {
     expect(loader.calls).toBe(1);
   });
 
+  it("uscendo non lascia la selezione di testo nella sorgente nascosta, dove andrebbe l'incolla", async () => {
+    const surface = mount();
+    surface.buffer!.setDoc("<svg>uno</svg>");
+    surface.setMode("svg-source");
+    await arrive();
+    document.getSelection()!.selectAllChildren(parent.querySelector(".vector-source")!);
+    surface.setMode("draw");
+    expect(document.getSelection()!.rangeCount).toBe(0);
+    // Una selezione altrove nella pagina resta.
+    surface.setMode("svg-source");
+    document.getSelection()!.selectAllChildren(document.body);
+    surface.setMode("draw");
+    expect(document.getSelection()!.rangeCount).toBe(1);
+  });
+
   it("un testo buono arriva al disegno dopo la pausa, uno rotto no", async () => {
     vi.useFakeTimers();
     try {
@@ -476,7 +491,7 @@ describe("byteOfLine", () => {
 
 describe("la cronologia del disegno in Sorgente", () => {
   /// Un disegno finto con la sua pila: ciò che si scrive è un passo.
-  const link = (editable = true) => {
+  const link = (editable = true, keeps = false) => {
     const calls: string[] = [];
     const past: string[] = [];
     const future: string[] = [];
@@ -498,6 +513,7 @@ describe("la cronologia del disegno in Sorgente", () => {
         return true;
       },
       good: () => inner.text,
+      keeps: () => keeps,
       editable: () => editable,
     };
     return { calls, drawing };
@@ -548,6 +564,17 @@ describe("la cronologia del disegno in Sorgente", () => {
     expect(source!.text).toBe("A");
     sourceOptions!.history!("redo");
     expect(source!.text).toBe("B");
+  });
+
+  it("entrando col testo già rotto, dice che il disegno resta all'ultima versione buona solo se ne tiene una", async () => {
+    vi.useFakeTimers();
+    for (const [keeps, said] of [[true, "Riga 2: x. Il disegno resta all'ultima versione buona."], [false, "Riga 2: x."]] as const) {
+      const surface = mount(link(true, keeps).drawing);
+      surface.buffer!.setDoc("<svg/>\nROTTO\n</svg>");
+      surface.setMode("svg-source");
+      await arrive();
+      expect([...parent.querySelectorAll(".vector-source-error-text")].pop()!.textContent).toBe(said);
+    }
   });
 
   it("con un testo rotto Ctrl Z riporta l'ultima versione buona, Ctrl Shift Z il testo rotto", async () => {

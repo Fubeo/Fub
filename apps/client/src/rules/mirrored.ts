@@ -61,6 +61,19 @@ function stemOf(base: string): string {
   return dot > 0 ? base.slice(0, dot) : base;
 }
 
+/// Il testo senza spazi ai bordi, con gli spazi di Unicode come `str::trim` di
+/// Rust. Il `trim()` di JavaScript toglie anche U+FEFF e lascia U+0085: lo
+/// stesso nome avrebbe due chiavi, una per parte.
+export function trimmed(s: string): string {
+  let from = 0;
+  let to = s.length;
+  while (from < to && SPACE.test(s[from]!)) from += 1;
+  while (to > from && SPACE.test(s[to - 1]!)) to -= 1;
+  return s.slice(from, to);
+}
+
+const SPACE = /\p{White_Space}/u;
+
 /// La chiave con cui due nomi si scoprono lo stesso nome: trim, NFC, minuscolo.
 ///
 /// Gemella di `fub_abi::rules::path::resolution_key`, ed è **l'unico** modo in
@@ -71,7 +84,7 @@ function stemOf(base: string): string {
 /// il nome ambiguo non si riconosce — su un vault Linux tutto sembra a posto,
 /// che è il modo peggiore di sbagliare.
 export function resolutionKey(s: string): string {
-  return s.trim().normalize("NFC").toLowerCase();
+  return trimmed(s).normalize("NFC").toLowerCase();
 }
 
 /// Il testo senza accenti, come lo confronta chi **cerca**: chi digita `perche`
@@ -87,7 +100,7 @@ export function unaccented(s: string): string {
 
 /// La chiave con cui la ricerca confronta due testi: senza accenti né maiuscole.
 export function searchKey(s: string): string {
-  return unaccented(s).trim().toLowerCase();
+  return trimmed(unaccented(s)).toLowerCase();
 }
 
 /// I caratteri ASCII che restano nudi in un riferimento: il set «path» di RFC
@@ -116,7 +129,9 @@ export function relativeRef(from: string, to: string): string {
     const code = char.codePointAt(0)!;
     out += code > 0x7f || PATH_SAFE.test(char) ? char : `%${code.toString(16).toUpperCase().padStart(2, "0")}`;
   }
-  return out;
+  // Un primo segmento che si leggerebbe come lo schema di un indirizzo
+  // (`nota:1.png`) resta un path con `./` davanti.
+  return /^[A-Za-z][A-Za-z0-9+.-]+:/.test(out) ? `./${out}` : out;
 }
 
 /// Gli spazi che Rust toglie da un `str::trim`: la proprietà Unicode
@@ -218,15 +233,16 @@ const RESERVED_CHARS = new Set(["<", ">", ":", '"', "|", "?", "*", "\\", "/"]);
 
 /// I device DOS, che su Windows non sono nomi di file a nessuna estensione.
 const DOS_DEVICES = new Set([
-  "CON", "PRN", "AUX", "NUL",
-  "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
-  "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+  "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$",
+  "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "COM¹", "COM²", "COM³",
+  "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9", "LPT¹", "LPT²", "LPT³",
 ]);
 
 /// Le cartelle che sono lo **spazio macchina** del vault e non il suo
 /// contenuto. Gemella di `MACHINE_DIRS`: di là la politica di esclusione dice
-/// che la scansione non le guarda, qui che nessun nome le nomina.
-const MACHINE_DIRS = new Set([".fub", ".trash"]);
+/// che la scansione non le guarda, qui che nessun nome le nomina. In maiuscolo:
+/// su un disco che non distingue le maiuscole `.Fub` è `.fub`.
+const MACHINE_DIRS = new Set([".FUB", ".TRASH"]);
 
 /// Il massimo per **segmento**, in byte. Gemella di `MAX_SEGMENT_BYTES`.
 const MAX_SEGMENT_BYTES = 255;
@@ -241,10 +257,11 @@ const utf8Bytes = (s: string): number => new TextEncoder().encode(s).length;
 
 /// Il nome è un device DOS? Si guarda il pezzo fino al primo punto, senza
 /// distinzione di caso. Non è uno `startsWith`: `CONtratto` e `COM10` cominciano
-/// come un device e non lo sono.
+/// come un device e non lo sono. Gli spazi in coda al pezzo Windows li toglie, e
+/// si piegano solo le lettere ASCII: una `ı` non è una `I`.
 function isDosDevice(segment: string): boolean {
-  const stem = segment.split(".")[0] ?? segment;
-  return DOS_DEVICES.has(stem.toUpperCase());
+  const stem = (segment.split(".")[0] ?? segment).replace(/ +$/, "");
+  return DOS_DEVICES.has(stem.replace(/[a-z]/g, (letter) => letter.toUpperCase()));
 }
 
 /// Perché questo path non si può usare, o `null` se si può.
@@ -263,7 +280,7 @@ function isDosDevice(segment: string): boolean {
 /// eredita.
 export function nameFault(path: string, naming: Naming): NameFault | null {
   const judgedPath = naming === "new" ? normalizedName(path) : path;
-  if (judgedPath.trim() === "") return "empty";
+  if (trimmed(judgedPath) === "") return "empty";
   const segments = judgedPath.split("/");
   for (const [i, segment] of segments.entries()) {
     if (segment === "" || segment === "." || segment === "..") return "traversal";
@@ -271,7 +288,7 @@ export function nameFault(path: string, naming: Naming): NameFault | null {
     // stanno dentro il vault e non sono il vault. Arriva prima di `hidden`
     // perché a chi legge serve la frase giusta — quella cartella non è «un nome
     // che la scansione salterebbe», è la cartella di Fub.
-    if (MACHINE_DIRS.has(segment)) return "machine";
+    if (MACHINE_DIRS.has(segment.toUpperCase())) return "machine";
     if (naming === "existing") {
       // L'altra metà del recinto: un primo segmento che comincia con una
       // lettera di drive non nomina un posto **dentro** il vault, lo nomina al
@@ -316,7 +333,7 @@ export function nameFault(path: string, naming: Naming): NameFault | null {
 export function normalizedName(path: string): string {
   return path
     .split("/")
-    .map((segment) => segment.trim().normalize("NFC"))
+    .map((segment) => trimmed(segment).normalize("NFC"))
     .join("/");
 }
 
@@ -543,9 +560,9 @@ export function topicMatches(prefix: string, topic: string): boolean {
 /// `fub_abi::rules::folders::for_note`: `./` comincia dalla cartella
 /// della nota, ogni altra cartella è del vault. `""` è la radice.
 export function folderForNote(declared: string, source: string): string {
-  const trimmed = declared.trim();
-  const rest = trimmed === "." ? "" : trimmed.startsWith("./") ? trimmed.slice(2) : null;
-  if (rest === null) return trimmed.replace(/^\/+|\/+$/g, "");
+  const folder = trimmed(declared);
+  const rest = folder === "." ? "" : folder.startsWith("./") ? folder.slice(2) : null;
+  if (rest === null) return folder.replace(/^\/+|\/+$/g, "");
   const own = source.includes("/") ? source.slice(0, source.lastIndexOf("/")) : "";
   const inner = rest.replace(/^\/+|\/+$/g, "");
   if (!own) return inner;
@@ -564,7 +581,7 @@ export const DAILY_FOLDERS: readonly (readonly [string, string])[] = [["en", "Da
 ///
 /// Gemella di `fub_abi::rules::folders::daily`.
 export function dailyFolderOf(written: string, language: string, hasNotes: (folder: string) => boolean): string {
-  const chosen = written.trim().replace(/^\/+|\/+$/g, "");
+  const chosen = trimmed(written).replace(/^\/+|\/+$/g, "");
   if (chosen) return chosen;
   const existing = DAILY_FOLDERS.find(([, name]) => hasNotes(name));
   if (existing) return existing[1];

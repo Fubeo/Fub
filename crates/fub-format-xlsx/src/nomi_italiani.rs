@@ -182,18 +182,13 @@ pub fn formula_canonica<'a>(input: &'a str, nome_proprio: impl Fn(&str) -> bool)
     let Ok(tokens) = tokenize(corpo) else {
         return Cow::Borrowed(input);
     };
-    // I nomi che la formula usa come nomi propri: quelli di `LET` e di
-    // `LAMBDA` compaiono anche come parole.
-    let parole: Vec<String> = tokens
-        .iter()
-        .filter_map(|token| match &token.tok {
-            Tok::Word(word) => Some(word.to_uppercase()),
-            _ => None,
-        })
-        .collect();
+    // I nomi propri della formula sono quelli che lega lei, con `LET` e
+    // `LAMBDA`. Una parola che si chiama come una funzione può essere altro: la
+    // colonna di un intervallo (`E:E`), una tabella, un valore (`VERO`).
+    let legati = nomi_legati(&tokens);
     let proprio = |nome: &str| {
         let alto = nome.to_uppercase();
-        parole.contains(&alto) || nome_proprio(nome)
+        legati.contains(&alto) || nome_proprio(nome)
     };
     let traduci = |nome: &str| -> Option<&'static str> {
         let canonico = canonico(nome)?;
@@ -216,18 +211,18 @@ pub fn formula_canonica<'a>(input: &'a str, nome_proprio: impl Fn(&str) -> bool)
                     cambi.push((token.start, token.start + nome.len(), canonico));
                 }
             }
-            Tok::Word(parola) if matrici == 0 => {
+            Tok::Word(parola) => {
                 // `VERO` e `FALSO` sono valori, non chiamate: si traducono se
-                // la formula non è un `LET` o un `LAMBDA` e la cartella non ha
-                // un nome che si chiama così. Una parola dopo un foglio
-                // (`Foglio!VERO`) è un nome di quel foglio.
+                // né un `LET` o un `LAMBDA` della formula né la cartella hanno
+                // un nome che si chiama così. Dentro una matrice ci sono solo
+                // valori. Una parola dopo un foglio (`Foglio!VERO`) è un nome
+                // di quel foglio.
                 let dopo_un_foglio = indice > 0
                     && matches!(tokens.get(indice - 1).map(|t| &t.tok), Some(Tok::Sheet(..)));
                 let alto = parola.to_uppercase();
                 if !dopo_un_foglio
                     && (alto == "VERO" || alto == "FALSO")
-                    && !nome_proprio(parola)
-                    && !ha_legami(&tokens)
+                    && (matrici > 0 || !(nome_proprio(parola) || legati.contains(&alto)))
                 {
                     let canonico = if alto == "VERO" { "TRUE" } else { "FALSE" };
                     cambi.push((token.start, token.start + parola.len(), canonico));
@@ -255,14 +250,80 @@ pub fn formula_canonica<'a>(input: &'a str, nome_proprio: impl Fn(&str) -> bool)
     Cow::Owned(out)
 }
 
-/// Se la formula lega nomi suoi (`LET`, `LAMBDA`).
-fn ha_legami(tokens: &[Token]) -> bool {
-    tokens.iter().any(|token| {
-        matches!(&token.tok, Tok::Func(nome)
-            if nome.eq_ignore_ascii_case("LET") || nome.eq_ignore_ascii_case("LAMBDA")
-                || nome.to_ascii_uppercase().ends_with(".LET")
-                || nome.to_ascii_uppercase().ends_with(".LAMBDA"))
-    })
+/// I nomi che la formula lega da sé, in maiuscolo: quelli che un `LET` alterna
+/// ai valori e i parametri di un `LAMBDA`. L'ultimo argomento non lega: è ciò
+/// che si calcola.
+fn nomi_legati(tokens: &[Token]) -> Vec<String> {
+    /// Una parentesi aperta: se è di `LET` o `LAMBDA`, e a che argomento è.
+    struct Aperta {
+        lega: Option<Lega>,
+        argomento: usize,
+    }
+    #[derive(Clone, Copy)]
+    enum Lega {
+        Let,
+        Lambda,
+    }
+    let pieni: Vec<&Tok> = tokens
+        .iter()
+        .map(|token| &token.tok)
+        .filter(|tok| !matches!(tok, Tok::Space))
+        .collect();
+    let mut aperte: Vec<Aperta> = Vec::new();
+    let mut matrici = 0usize;
+    let mut nomi = Vec::new();
+    for (indice, tok) in pieni.iter().enumerate() {
+        match tok {
+            Tok::LBrace => matrici += 1,
+            Tok::RBrace => matrici = matrici.saturating_sub(1),
+            Tok::Func(nome) => {
+                let nome = nome.to_ascii_uppercase();
+                // `_xlfn.LET` è la stessa funzione, com'è scritta nel file.
+                let lega = match nome.rsplit('.').next() {
+                    Some("LET") => Some(Lega::Let),
+                    Some("LAMBDA") => Some(Lega::Lambda),
+                    _ => None,
+                };
+                aperte.push(Aperta { lega, argomento: 0 });
+            }
+            Tok::LParen => aperte.push(Aperta {
+                lega: None,
+                argomento: 0,
+            }),
+            Tok::RParen => {
+                aperte.pop();
+            }
+            Tok::Comma | Tok::Semicolon if matrici == 0 => {
+                if let Some(aperta) = aperte.last_mut() {
+                    aperta.argomento += 1;
+                }
+            }
+            Tok::Word(parola) => {
+                let da_solo = indice > 0
+                    && matches!(
+                        pieni[indice - 1],
+                        Tok::Func(_) | Tok::Comma | Tok::Semicolon
+                    )
+                    && matches!(pieni.get(indice + 1), Some(Tok::Comma | Tok::Semicolon));
+                let nome = match aperte.last() {
+                    Some(Aperta {
+                        lega: Some(Lega::Let),
+                        argomento,
+                    }) => argomento % 2 == 0,
+                    Some(Aperta {
+                        lega: Some(Lega::Lambda),
+                        ..
+                    }) => true,
+                    _ => false,
+                };
+                if da_solo && nome && matrici == 0 {
+                    nomi.push(parola.to_uppercase());
+                }
+            }
+            _ => {}
+        }
+    }
+    nomi
 }
 
 #[cfg(test)]
@@ -339,6 +400,41 @@ mod tests {
             "=LET(MEDIA,LAMBDA(x,x*2),MEDIA(3))"
         );
         assert_eq!(canonica("=LET(VERO,1,VERO+1)"), "=LET(VERO,1,VERO+1)");
+        assert_eq!(
+            canonica("=LAMBDA( vero , vero+1)(2)"),
+            "=LAMBDA( vero , vero+1)(2)"
+        );
+    }
+
+    #[test]
+    fn i_valori_italiani_si_traducono_accanto_a_un_let_e_in_una_matrice() {
+        assert_eq!(
+            canonica("=LET(x;A1;SE(x>0;VERO;FALSO))"),
+            "=LET(x,A1,IF(x>0,TRUE,FALSE))"
+        );
+        assert_eq!(
+            canonica("=LET(VERO,FALSO,SE(VERO,1,FALSO))"),
+            "=LET(VERO,FALSE,IF(VERO,1,FALSE))"
+        );
+        assert_eq!(canonica("={VERO;FALSO}"), "={TRUE;FALSE}");
+        assert_eq!(canonica("=SOMMA({VERO,1})"), "=SUM({TRUE,1})");
+    }
+
+    #[test]
+    fn una_colonna_di_un_intervallo_non_e_un_nome_proprio() {
+        assert_eq!(canonica("=E(A1;SOMMA(E:E)>0)"), "=AND(A1,SUM(E:E)>0)");
+        assert_eq!(canonica("=O(O:O)"), "=OR(O:O)");
+        assert_eq!(canonica("=E(A1;SOMMA(E : E)>0)"), "=AND(A1,SUM(E : E)>0)");
+        assert_eq!(canonica("=E(A1;SOMMA(E:.E)>0)"), "=AND(A1,SUM(E:.E)>0)");
+    }
+
+    #[test]
+    fn un_valore_o_una_tabella_non_fermano_la_funzione_che_si_chiama_cosi() {
+        assert_eq!(canonica("=E(VERO;VERO())"), "=AND(TRUE,TRUE())");
+        assert_eq!(
+            canonica("=MEDIA(Media[Importo])"),
+            "=AVERAGE(Media[Importo])"
+        );
     }
 
     #[test]

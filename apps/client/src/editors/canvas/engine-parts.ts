@@ -376,6 +376,8 @@ export interface PendingText {
   text: string;
   /** La misura a cui la scheda di testo è cresciuta col testo (T44): va nello stesso commit. */
   size?: { readonly width: number; readonly height: number };
+  /** Un altro ha cambiato lo stesso campo mentre si scriveva: il commit lo dice. */
+  overrode?: boolean;
 }
 
 /**

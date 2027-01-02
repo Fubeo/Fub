@@ -58,6 +58,81 @@ test("un sito dietro #[cfg(test)] non conta", () => {
   assert.deepEqual(r.siti, []);
 });
 
+/// I siti di un sorgente come `funzione · primitiva`.
+function trovati(src) {
+  return siti(src).siti.map((x) => `${x.funzione} · ${x.primitiva}`);
+}
+
+test("un nome importato è un sito come il suo cammino intero", () => {
+  assert.deepEqual(trovati("use std::fs::read;\nfn a(p: &str) { read(p); }\n"), ["a · std::fs"]);
+  assert.deepEqual(trovati("use std::{fs::{self as f, File as Archivio}, io};\nfn a() { f::write(p, b); }\nfn b() { Archivio::open(p); }\n"), ["a · std::fs", "b · File::open"]);
+  assert.deepEqual(trovati("use crate::byte::read;\nfn a(p: &str) { read(p); }\nfn b(r: R) { r.read(p); }\n"), []);
+});
+
+test("un nome importato due volte tiene tutti i suoi cammini", () => {
+  const src = "use std::fs::write;\nfn a(p: &str, b: &[u8]) { let _ = write(p, b); }\n#[cfg(test)]\nmod t { use std::fmt::write; }\n";
+  assert.deepEqual(trovati(src), ["a · std::fs"]);
+});
+
+test("un modulo con un altro nome si segue fino in fondo, e una volta sola", () => {
+  assert.deepEqual(trovati("use std::fs as f;\nfn a(p: &str) { let _ = f::File::open(p); }\n"), ["a · File::open"]);
+  assert.deepEqual(trovati("use std::fs as f;\nfn a(p: &str) { let _ = f::read_dir(p); }\n"), ["a · read_dir"]);
+  assert.deepEqual(trovati("use std as s;\nfn a(p: &str) { let _ = s::fs::read(p); }\n"), ["a · std::fs"]);
+  assert.deepEqual(trovati("use std as s;\nfn a(p: &str) { let _ = s::fs::File::open(p); }\n"), ["a · File::open"]);
+});
+
+test("creare una cartella e chiedere di un percorso con una funzione sono siti", () => {
+  assert.deepEqual(trovati("fn a(d: &Path) { std::fs::DirBuilder::new().create(d); }\n"), ["a · DirBuilder"]);
+  assert.deepEqual(trovati("fn a(p: &Path) -> bool { Path::exists(p) }\nfn b(ps: &[&Path]) -> bool { ps.iter().copied().any(Path::is_dir) }\n"), [
+    "a · Path::exists",
+    "b · Path::exists",
+  ]);
+});
+
+test("creare un file nuovo e chiedere se un percorso c'è sono siti", () => {
+  assert.deepEqual(trovati("fn a() { File::create_new(p); }\nfn b(p: &Path) -> bool { p.exists() }\nfn c(p: &Path) -> bool { p.is_dir() }\n"), ["a · File::create_new", "b · Path::exists", "c · Path::exists"]);
+});
+
+test("un array o un tipo fn nella firma non stacca il corpo dalla funzione", () => {
+  assert.deepEqual(trovati("fn a(x: [u8; 4]) -> [u8; 2] { std::fs::read(p); }\nfn b(f: fn(&str) -> bool) { std::fs::read(p); }\n"), ["a · std::fs", "b · std::fs"]);
+});
+
+test("unconfined con i generici apre lo stesso la sua chiamata", () => {
+  const r = siti("fn a() { unconfined::<Option<u8>>(|| std::fs::read(p)); }\nfn b() { std::fs::read(p); }\n").siti;
+  assert.equal(r.find((x) => x.funzione === "a" && x.primitiva === "std::fs").libero, true);
+  assert.equal(r.find((x) => x.funzione === "b").libero, false);
+});
+
+test("any(…) spegne un elemento solo se tutte le sue strade sono spente", () => {
+  const spento = (cfg) => siti(`#[cfg(${cfg})]\nfn a() { std::fs::read(p); }\n`).siti.map((x) => x.feature.length > 0);
+  assert.deepEqual(spento('feature = "pdf"'), [true]);
+  assert.deepEqual(spento('all(unix, feature = "pdf")'), [true]);
+  assert.deepEqual(spento('any(feature = "pdf", feature = "metafile")'), [true]);
+  assert.deepEqual(spento('any(feature = "pdf", unix)'), [false]);
+  assert.deepEqual(spento('not(feature = "pdf")'), [false]);
+  assert.deepEqual(spento("any(test, unix)"), [false]);
+  assert.deepEqual(spento('any(test, feature = "pdf")'), [true]);
+});
+
+test("un elenco che non si legge non si riscrive: le note a mano restano", (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "disegno-disco-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const disco = path.join(dir, "disco.tsv");
+  const vero = fs.readFileSync(DISCO, "utf8").trimEnd();
+  const righe = vero.split("\n");
+  for (const guasto of [`${vero}\ntronca\tqui\n`, `${vero}\n${righe.at(-1)}\n`]) {
+    fs.writeFileSync(disco, guasto);
+    const r = spawnSync(process.execPath, [SCRIPT, "--disco", disco], { encoding: "utf8" });
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /non si riscrive/);
+    assert.equal(fs.readFileSync(disco, "utf8"), guasto);
+  }
+  fs.writeFileSync(disco, `${vero}\n`);
+  assert.equal(spawnSync(process.execPath, [SCRIPT, "--disco", disco]).status, 0);
+  assert.equal(fs.readFileSync(disco, "utf8"), fs.readFileSync(DISCO, "utf8"));
+  assert.deepEqual(fs.readdirSync(dir), ["disco.tsv"]);
+});
+
 // --- le regole su righe scritte qui ----------------------------------------------
 
 const REV = "0".repeat(40);

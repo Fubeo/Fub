@@ -32,7 +32,6 @@ const BARRETTA_ICON_FALLBACK: Readonly<Record<BarrettaButtonId, string>> = {
   dup: "draw-duplicate",
   rot: "draw-rotate",
   lock: "draw-lock",
-  unlock: "draw-lock",
   del: "trash",
   more: "draw-more",
   smooth: "draw-point-smooth",
@@ -90,7 +89,6 @@ export function createBarretta(host: HTMLElement, ctx: EditorContext, lifetime: 
         ctx.rotateSelection(90);
         return;
       case "lock":
-      case "unlock":
         ctx.flagSelection("locked");
         return;
       case "del":
@@ -100,7 +98,9 @@ export function createBarretta(host: HTMLElement, ctx: EditorContext, lifetime: 
         ctx.sceltaMotore?.("directSelection");
         return;
       case "text":
-        ctx.setTool("text");
+        // Come `svkTextEdit`: si scrive il testo scelto. Lo strumento «Testo»
+        // da solo ne aspetterebbe uno nuovo.
+        ctx.focusWords();
         return;
       case "done":
         ctx.setTool("select");
@@ -152,7 +152,6 @@ export function createBarretta(host: HTMLElement, ctx: EditorContext, lifetime: 
       selectionCount: units.length,
       singleEditableShape: single !== null && single.role !== "text" && single.role !== "group" && single.role !== "image",
       singleText: single !== null && single.role === "text",
-      locked: units.length > 0 && units.every((u) => u.node.details?.locked === true),
       readOnly: !ctx.editable(),
       nodesMode: ctx.motoreTool === "directSelection",
       selectedNodesCount: puntiScelti(ctx).length,
@@ -249,7 +248,6 @@ export type BarrettaButtonId =
   | "dup"
   | "rot"
   | "lock"
-  | "unlock"
   | "del"
   | "more"
   | "smooth"
@@ -279,7 +277,6 @@ export interface BarrettaInput {
   readonly selectionCount: number;
   readonly singleEditableShape: boolean;
   readonly singleText: boolean;
-  readonly locked: boolean;
   readonly readOnly: boolean;
   readonly nodesMode: boolean;
   readonly selectedNodesCount?: number;
@@ -330,23 +327,20 @@ export function barrettaEntries(input: BarrettaInput): readonly BarrettaEntry[] 
 
   const out: BarrettaEntry[] = [];
   const readOnlyWhy = input.readOnly ? t("draw.cornice.barretta.why.read_only") : undefined;
-  const mutDisabled = input.readOnly || input.locked;
-  const mutReason = readOnlyWhy ?? (input.locked ? t("draw.cornice.barretta.why.locked") : undefined);
 
-  if (input.selectionCount === 1 && input.singleEditableShape && !input.locked) {
+  if (input.selectionCount === 1 && input.singleEditableShape) {
     out.push({ id: "nodes", icon: "svx-direct", label: t("draw.cornice.barretta.nodes"), disabled: input.readOnly, disabledReason: readOnlyWhy });
   }
-  if (input.selectionCount === 1 && input.singleText && !input.locked) {
+  if (input.selectionCount === 1 && input.singleText) {
     out.push({ id: "text", icon: "text", label: t("draw.cornice.barretta.text"), disabled: input.readOnly, disabledReason: readOnlyWhy });
   }
 
   out.push(
-    { id: "dup", icon: "svx-dup", label: t("draw.cornice.barretta.duplicate"), disabled: mutDisabled, disabledReason: mutReason },
-    { id: "rot", icon: "svx-rot", label: t("draw.cornice.barretta.rotate90"), disabled: mutDisabled, disabledReason: mutReason },
-    input.locked
-      ? { id: "unlock", icon: "unlock", label: t("draw.cornice.barretta.unlock"), disabled: input.readOnly, disabledReason: readOnlyWhy }
-      : { id: "lock", icon: "lock", label: t("draw.cornice.barretta.lock"), disabled: input.readOnly, disabledReason: readOnlyWhy },
-    { id: "del", icon: "trash", label: t("draw.cornice.barretta.delete"), disabled: mutDisabled, disabledReason: mutReason },
+    { id: "dup", icon: "svx-dup", label: t("draw.cornice.barretta.duplicate"), disabled: input.readOnly, disabledReason: readOnlyWhy },
+    { id: "rot", icon: "svx-rot", label: t("draw.cornice.barretta.rotate90"), disabled: input.readOnly, disabledReason: readOnlyWhy },
+    // Un oggetto bloccato non si sceglie: «Sblocca» qui non servirebbe mai.
+    { id: "lock", icon: "lock", label: t("draw.cornice.barretta.lock"), disabled: input.readOnly, disabledReason: readOnlyWhy },
+    { id: "del", icon: "trash", label: t("draw.cornice.barretta.delete"), disabled: input.readOnly, disabledReason: readOnlyWhy },
     "|",
     { id: "more", icon: "more", label: t("draw.cornice.barretta.more"), hasMenu: true },
   );

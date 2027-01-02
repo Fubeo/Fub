@@ -17,7 +17,7 @@
 //! 0077 — is still in place.
 
 use camino::Utf8PathBuf;
-use fub_abi::settings::{SettingSource, SettingValue};
+use fub_abi::settings::{SettingScope, SettingSource, SettingValue};
 use fub_host::{Host, NoWatcher};
 
 const CREATE: &str = "keys.note.create";
@@ -287,4 +287,107 @@ fn vault_without_keys_asks_no_questions() {
         host.known_vaults()[0].keys_seen.is_empty(),
         "nothing to look at, nothing to remember"
     );
+}
+
+/// Spegnere un componente che nessuno conosce è un errore, come accenderlo: se
+/// no il file del vault tiene uno spento che non esiste.
+#[test]
+fn turning_off_an_unknown_component_writes_nothing() {
+    let (_c, config) = config();
+    let v = Vault::new();
+    let host = installed(&config);
+    host.open(&v.root).expect("opens");
+    let file = v.root.join(".fub").join("settings.json");
+    let before = std::fs::read_to_string(&file).ok();
+    let error = host
+        .set_plugin_enabled(None, "com.acme.mai-visto", false)
+        .expect_err("nobody knows it");
+    assert!(
+        matches!(error, fub_abi::PluginError::NotFound(_)),
+        "{error}"
+    );
+    assert_eq!(std::fs::read_to_string(&file).ok(), before);
+}
+
+/// Un profilo arrivato con la cartella porta i suoi tasti, e passare a lui non
+/// è averli guardati: restano sospesi finché qualcuno risponde, anche alla
+/// riapertura.
+#[test]
+fn a_profile_from_outside_does_not_apply_its_keys() {
+    let (_c, config) = config();
+    let v = Vault::new();
+    let dir = v.root.join(".fub");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("settings.json"),
+        r#"{"version":1,"values":{},"active_profile":"Default","profiles":{
+            "Loro":{"version":1,"name":"Loro","values":{"keys.trash.empty":"Mod-s"}}}}"#,
+    )
+    .unwrap();
+
+    let host = installed(&config);
+    host.open(&v.root).expect("opens");
+    host.switch_settings_profile(None, SettingScope::Vault, "Loro")
+        .expect("switches");
+    let pending = |host: &Host| host.pending_keybindings(None).expect("open");
+    assert_eq!(effective_binding(&host, EMPTY).1, SettingSource::Default);
+    assert_eq!(pending(&host).get(EMPTY).map(String::as_str), Some("Mod-s"));
+    drop(host);
+
+    let host = installed(&config);
+    host.open(&v.root).expect("opens");
+    assert_eq!(effective_binding(&host, EMPTY).1, SettingSource::Default);
+    assert_eq!(pending(&host).len(), 1);
+}
+
+/// Andare e tornare fra due profili propri non fa domande: ciò che si è
+/// guardato in un profilo, e nella sua copia, resta guardato.
+#[test]
+fn own_profiles_do_not_ask_again() {
+    let (_c, config) = config();
+    let v = Vault::new();
+    let host = installed(&config);
+    host.open(&v.root).expect("opens");
+    let text = |chord: &str| SettingValue::Text(chord.into());
+    let switch = |name: &str| {
+        host.switch_settings_profile(None, SettingScope::Vault, name)
+            .expect("switches");
+    };
+    host.set_setting_for_user(None, CREATE, text("Mod-Alt-k"))
+        .expect("writes");
+    host.duplicate_settings_profile(None, SettingScope::Vault, "Default", "Copia")
+        .expect("duplicates");
+    host.set_setting_for_user(None, CREATE, text("Mod-Alt-j"))
+        .expect("writes");
+
+    for (name, chord) in [
+        ("Copia", "Mod-Alt-k"),
+        ("Default", "Mod-Alt-j"),
+        ("Copia", "Mod-Alt-k"),
+    ] {
+        switch(name);
+        assert_eq!(effective_binding(&host, CREATE).0, text(chord), "{name}");
+        assert!(host.pending_keybindings(None).expect("open").is_empty());
+    }
+}
+
+/// Un tasto arrivato nel file a vault aperto entra in memoria con la prima
+/// scrittura di un'altra chiave: resta sospeso, e non risulta guardato.
+#[test]
+fn a_key_arrived_while_open_waits_for_an_answer() {
+    let (_c, config) = config();
+    let v = Vault::new().with_settings(&[]);
+    let host = installed(&config);
+    host.open(&v.root).expect("opens");
+    let v = v.with_settings(&[(EMPTY, "Mod-s")]);
+    host.set_setting_for_user(None, CREATE, SettingValue::Text("Mod-Alt-k".into()))
+        .expect("writes");
+
+    assert_eq!(effective_binding(&host, EMPTY).1, SettingSource::Default);
+    assert_eq!(effective_binding(&host, CREATE).1, SettingSource::Vault);
+    let pending = host.pending_keybindings(None).expect("open");
+    assert_eq!(pending.keys().collect::<Vec<_>>(), [EMPTY]);
+    let seen = &host.known_vaults()[0].keys_seen;
+    assert_eq!(seen.keys().collect::<Vec<_>>(), [CREATE]);
+    drop(v);
 }

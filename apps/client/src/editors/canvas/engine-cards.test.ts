@@ -7,6 +7,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { SurfaceMenuItem } from "../core/editor-menu";
 import { CARD_PAUSE_MS, WHEEL_SETTLE_MS } from "./engine";
+import { t } from "../../i18n/strings";
 import { LIVE_ZOOM_MIN, MAX_LIVE_CARDS, type CardRenderer } from "../core/cards/contract";
 import { canvasCoreReady } from "./wasm/core";
 import structure from "../../theme/scrittoio/structure.css?raw";
@@ -263,6 +264,45 @@ describe("la tela tiene le schede", () => {
     expect(files.count("img/foto.png")).toBe(0);
   });
 
+  it("una scheda che nessun renderer mostra chiede se il file c'è: mancante se no, e torna da sé", async () => {
+    const files = fakeFiles();
+    const { renderer, mounts } = fakeRenderer();
+    const present = new Set<string>();
+    const exists = vi.fn(async (path: string) => present.has(path));
+    const nodes = [{ id: "z", type: "file", x: 0, y: 0, width: 240, height: 160, file: "dati/archivio.zip" }];
+    const { engine, host } = mounted(boardSource(nodes), {
+      cards: { ...cardsWith(files, renderer), exists }, onPickFile: () => null,
+    });
+    await settle();
+    expect(card(host, "z").dataset.cardMissing).toBe("true");
+    expect(actionOf(host, "z", "relink")).not.toBeNull();
+    // Un altro giro della tela non la rimette com'era senza chiedere.
+    engine.setReadOnly(true);
+    engine.setReadOnly(false);
+    await settle();
+    expect(card(host, "z").dataset.cardMissing).toBe("true");
+    present.add("dati/archivio.zip");
+    files.fire("dati/archivio.zip");
+    await settle();
+    expect(card(host, "z").dataset.cardMissing).toBeUndefined();
+    expect(bodyOf(host, "z").querySelector(".canvas-file-link")).not.toBeNull();
+    // Sparisce mentre la lavagna è aperta.
+    present.clear();
+    files.fire("dati/archivio.zip");
+    await settle();
+    expect(card(host, "z").dataset.cardMissing).toBe("true");
+    // Nel dubbio resta com'è.
+    exists.mockRejectedValueOnce(new Error("disco"));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    files.fire("dati/archivio.zip");
+    await settle();
+    expect(warn).toHaveBeenCalled();
+    expect(card(host, "z").dataset.cardMissing).toBeUndefined();
+    expect(mounts).toHaveLength(0);
+    engine.destroy();
+    expect(files.count("dati/archivio.zip")).toBe(0);
+  });
+
   it("il file che torna rimonta la vista da sé; se manca ancora, la scheda torna mancante", () => {
     const files = fakeFiles();
     const { renderer, mounts } = fakeRenderer();
@@ -342,6 +382,8 @@ describe("la tela tiene le schede", () => {
     answer("Archivio/altra.png");
     await settle();
     expect(changes).toHaveLength(0);
+    // Chi ha scelto lo viene a sapere.
+    expect(host.querySelector("[role=alert]")?.textContent).toBe(t("canvas.replace_file.stale"));
     expect(readNodes(engine.getDoc()).find((node) => node.id === "i")!.file).toBe("img/foto.png");
     engine.destroy();
   });

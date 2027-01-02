@@ -12,6 +12,7 @@ vi.mock("../../../../../ui/dialogs", () => dialogs);
 
 import { parsed } from "../test-support";
 import { buildBlocks } from "./model";
+import { blockBytes } from "./move-to";
 import { stateOfSource, syncCandidates, syncedBlockHere, syncReference, syncWithQuestions, type SyncBlockPort } from "./sync-to";
 
 const OTHER = "---\ntitolo: Riunione\n---\n# Riunione\n\nLe chiavi le tiene Sara.\n\n- Prima voce ^voce\n- Seconda voce\n\n```\ncodice\n```\n";
@@ -53,8 +54,22 @@ describe("i blocchi che si sincronizzano", () => {
     const state = parsed(stateOfSource(OTHER));
     const labels = syncCandidates(state, buildBlocks(state).blocks).map((candidate) => candidate.label);
     expect(labels).toEqual(["Le chiavi le tiene Sara.", "Prima voce", "Seconda voce", "```"]);
+    const tasks = parsed(stateOfSource("- [/] in corso\n- [x] fatto\n"));
+    expect(syncCandidates(tasks, buildBlocks(tasks).blocks).map((candidate) => candidate.label)).toEqual(["in corso", "fatto"]);
     expect(syncReference("Riunioni/Riunione.md")).toBe("Riunioni/Riunione");
     expect(syncReference("Diario.markdown")).toBe("Diario");
+  });
+});
+
+describe("i byte di un blocco di un'altra nota", () => {
+  it.each([["LF", "\n", "\n"], ["CRLF", "\r\n", "\r\n"], ["misti", "\r\n", "\n"]])("a capo %s", (_name, first, second) => {
+    const text = `È così.${first}${first}Uno${second}due${first}${second}Tre${second}`;
+    const state = parsed(stateOfSource(text));
+    const blocks = buildBlocks(state).blocks;
+    expect(blocks).toHaveLength(3);
+    const at = new TextEncoder().encode(text.slice(0, text.indexOf("Uno"))).length;
+    const words = `Uno${second}due`;
+    expect(blockBytes(state, blocks, { first: 1, last: 1 })).toEqual({ at: [at, at + words.length], text: words });
   });
 });
 

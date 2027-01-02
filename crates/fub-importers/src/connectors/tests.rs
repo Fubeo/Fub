@@ -1,10 +1,15 @@
 //! Le prove dei connettori: Notion e Airtable su un host di memoria, con
 //! risposte HTTP finte.
 
+use std::collections::BTreeSet;
+
 use super::*;
+use crate::airtable::AirtableApiImport;
 use fub_abi::net::HttpResponse;
 use fub_abi::traits::VaultRead;
 use fub_sdk::testing::MemoryHost;
+
+mod rows;
 
 fn notion_request() -> ImportRequest {
     let mut request = ImportRequest::apply();
@@ -29,7 +34,10 @@ fn only_the_404_status_falls_back_to_the_database() {
     let error = NotionApiImport::default()
         .import(&source, &notion_request(), &mut host)
         .unwrap_err();
-    assert!(error.to_string().contains("HTTP 502"), "{error}");
+    assert!(
+        notes::failed(&error).message.contains("HTTP 502"),
+        "{error}"
+    );
     assert_eq!(host.network_requests().len(), 1, "no second call");
 
     let mut host = MemoryHost::new()
@@ -260,7 +268,7 @@ fn the_saved_token_reaches_the_header_and_its_absence_fails_closed() {
         .import(&source, &request, &mut host)
         .unwrap_err();
     assert!(matches!(error, PluginError::BadArgs(_)), "{error}");
-    assert!(error.to_string().contains("save a token"), "{error}");
+    assert!(error.to_string().contains(errors::API_NO_TOKEN), "{error}");
     assert!(
         host.network_requests().is_empty(),
         "nessuna chiamata senza token"
@@ -275,7 +283,192 @@ fn the_saved_token_reaches_the_header_and_its_absence_fails_closed() {
     .import(&source, &request, &mut MemoryHost::new())
     .unwrap_err();
     assert!(
-        error.to_string().contains("airtable"),
+        error.to_string().contains("service=Airtable"),
         "il token di Notion non vale per Airtable: {error}"
     );
+}
+
+fn saved_notion() -> NotionApiImport {
+    NotionApiImport {
+        secrets: std::sync::Arc::new(Saved),
+    }
+}
+
+// Un file che non si scarica più non costa le note: l'import resta, il rapporto
+// dice quale manca, e tornare indietro toglie solo ciò che è entrato.
+#[test]
+fn an_expired_file_does_not_undo_the_whole_import() {
+    use crate::migration;
+    use crate::template::StagingManifest;
+
+    let source = ImportSource::from_bytes("notion://abc", b"notion".to_vec());
+    let mut request = ImportRequest::preview();
+    request.options = serde_json::json!({ "page_id": "abc" });
+    let gone = format!("{S3}/due.png?X-Amz-Signature=vecchia");
+    let body = children(serde_json::json!([
+        hosted_image(&gone),
+        hosted_image(&format!("{S3}/uno.png")),
+    ]));
+    let mut host = MemoryHost::new();
+    // L'anteprima, il ricontrollo del commit e l'import chiedono la pagina.
+    for _ in 0..3 {
+        host = host
+            .with_response(json_answer(page("Mare")))
+            .with_response(json_answer(body.clone()));
+    }
+    host = host
+        .with_response(bytes(403, b"expired", None))
+        .with_response(bytes(200, b"PNG1", Some(4)));
+    let mut notion = saved_notion();
+    StagingManifest::prepare("job", &source, &request, &mut notion, &mut host, 42).unwrap();
+    let report = migration::commit("job", &mut notion, &mut host).unwrap();
+
+    let due = DocId::new("attachments/due.png");
+    let uno = DocId::new("attachments/uno.png");
+    let note = DocId::new("Mare.md");
+    let text = host.read_document(&note).unwrap();
+    assert!(text.contains(&format!("![]({gone})")), "{text}");
+    assert!(text.contains("![](attachments/uno.png)"), "{text}");
+    assert_eq!(host.read_document_bytes(&uno).unwrap(), b"PNG1");
+    assert!(host.read_document_bytes(&due).is_err());
+    assert!(!report.changed().contains(&&due), "{report:?}");
+    // Ripetere il commit rende il rapporto registrato, che lo dice ancora.
+    for report in [
+        report,
+        migration::commit("job", &mut notion, &mut host).unwrap(),
+    ] {
+        assert!(
+            report.log.iter().any(|n| n.message.contains("due.png")),
+            "{:?}",
+            report.log
+        );
+    }
+
+    migration::rollback("job", &mut host).unwrap();
+    assert!(host.read_document(&note).is_err());
+    assert!(host.read_document_bytes(&uno).is_err());
+}
+
+fn row(id: &str, title: serde_json::Value) -> serde_json::Value {
+    serde_json::json!({"object": "page", "id": id, "properties": {
+        "Name": {"type": "title", "title": title}
+    }})
+}
+
+fn database(title: serde_json::Value) -> MemoryHost {
+    MemoryHost::new()
+        .with_response(answer(404, "{}"))
+        .with_response(json_answer(
+            serde_json::json!({"object": "database", "id": "abc", "title": title}),
+        ))
+}
+
+// Due voci con lo stesso titolo sono due note, dall'anteprima in poi, e un
+// titolo scritto a pezzi (una parola in grassetto) è intero.
+#[test]
+fn database_rows_keep_their_whole_title_and_their_own_file() {
+    let source = ImportSource::from_bytes("notion://abc", Vec::new());
+    let piece = |text: &str| serde_json::json!({"plain_text": text});
+    for apply in [false, true] {
+        let mut host = database(serde_json::json!([piece("Le mie "), piece("spese")]))
+            .with_response(json_answer(children(serde_json::json!([
+                row("r1", serde_json::json!([piece("Cena "), piece("da Ada")])),
+                row("r2", serde_json::json!([piece("cena da Ada")])),
+                row("r3", serde_json::json!([])),
+            ]))));
+        for _ in 0..3 {
+            host = host.with_response(json_answer(children(serde_json::json!([]))));
+        }
+        let mut request = notion_request();
+        if !apply {
+            request.mode = fub_abi::transfer::ImportMode::Preview;
+        }
+        let report = NotionApiImport::default()
+            .import(&source, &request, &mut host)
+            .unwrap();
+        let docs: Vec<&str> = report.documents.iter().map(|d| d.doc.as_str()).collect();
+        assert_eq!(docs.len(), 3, "{docs:?}");
+        assert!(docs[0].ends_with("Cena da Ada.md"), "{docs:?}");
+        assert!(docs[1].ends_with("cena da Ada-2.md"), "{docs:?}");
+        assert!(
+            !docs[2].ends_with("/.md") && !docs[2].ends_with("-.md"),
+            "{docs:?}"
+        );
+        assert!(
+            docs.iter().all(|d| d.contains("Le mie spese"))
+                || report
+                    .log
+                    .iter()
+                    .any(|n| n.message.contains("Le mie spese")),
+            "{docs:?} {:?}",
+            report.log
+        );
+    }
+}
+
+// I nomi delle tabelle e il segno di pagina entrano nell'indirizzo per intero,
+// e due record con lo stesso nome sono due note.
+#[test]
+fn airtable_names_reach_the_address_whole() {
+    let source = ImportSource::from_bytes("airtable://base", Vec::new());
+    let mut request = ImportRequest::apply();
+    request.options =
+        serde_json::json!({ "token": "t", "base_id": "app1", "tables": ["Entrate/Uscite?"] });
+    let record = |id: &str| serde_json::json!({"id": id, "fields": {"Name": "Affitto"}});
+    let mut host = MemoryHost::new()
+        .with_response(json_answer(serde_json::json!({"tables": []})))
+        .with_response(json_answer(
+            serde_json::json!({"records": [record("r1")], "offset": "itr/a&b"}),
+        ))
+        .with_response(json_answer(serde_json::json!({"records": [record("r2")]})));
+    let report = AirtableApiImport::default()
+        .import(&source, &request, &mut host)
+        .unwrap();
+    let sent = host.network_requests();
+    assert!(
+        sent[1]
+            .url
+            .ends_with("/app1/Entrate%2FUscite%3F?pageSize=100"),
+        "{}",
+        sent[1].url
+    );
+    assert!(
+        sent[2].url.ends_with("&offset=itr%2Fa%26b"),
+        "{}",
+        sent[2].url
+    );
+    let docs: BTreeSet<&str> = report.documents.iter().map(|d| d.doc.as_str()).collect();
+    assert_eq!(docs.len(), 2, "{docs:?}");
+}
+
+// Oltre il tetto delle note l'import si ferma, lo dice, e non chiede più righe
+// che non entrerebbero.
+#[test]
+fn the_note_ceiling_is_said_and_stops_the_requests() {
+    let source = ImportSource::from_bytes("airtable://base", Vec::new());
+    let mut request = ImportRequest::preview();
+    request.options =
+        serde_json::json!({ "token": "t", "base_id": "app1", "tables": ["Uno", "Due"] });
+    let limit = crate::common::MAX_DOCS_PER_IMPORT;
+    let records: Vec<serde_json::Value> = (0..=limit)
+        .map(|n| serde_json::json!({"id": format!("r{n}"), "fields": {"Name": format!("n{n}")}}))
+        .collect();
+    let mut host = MemoryHost::new()
+        .with_response(json_answer(serde_json::json!({"tables": []})))
+        .with_response(json_answer(
+            serde_json::json!({"records": records, "offset": "altri"}),
+        ))
+        .with_response(json_answer(serde_json::json!({"records": []})))
+        .with_response(json_answer(serde_json::json!({"records": []})));
+    let report = AirtableApiImport::default()
+        .import(&source, &request, &mut host)
+        .unwrap();
+    assert_eq!(report.documents.len(), limit);
+    assert_eq!(host.network_requests().len(), 2, "lo schema e una pagina");
+    let said = report
+        .log
+        .iter()
+        .filter(|n| n.message.contains(&limit.to_string()))
+        .count();
+    assert_eq!(said, 1, "{:?}", report.log);
 }

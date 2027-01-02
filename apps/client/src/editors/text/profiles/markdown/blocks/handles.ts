@@ -11,13 +11,14 @@
 // presa e di nuovo soltanto se cambia la parte montata da CodeMirror; per
 // fotogramma si scrivono soltanto `transform` e `opacity`; il documento cambia
 // al rilascio, in una transazione.
-import { EditorSelection, type EditorState, type Extension, StateEffect, StateField } from "@codemirror/state";
+import { EditorSelection, type EditorState, type Extension, StateEffect, StateField, type Transaction } from "@codemirror/state";
 import { BlockType, EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 import { closeContextMenu, menuKeyFoot, showContextMenu, type MenuItem } from "../../../../../ui/menu";
 import { displayBinding } from "../../../../../ui/commands";
 import { writeClipboardText } from "../../../../../platform/clipboard";
 import { errorText } from "../../../../../host/errors";
 import { type Lifetime, type Teardown, openLifetime } from "../../../../../ui/lifetime";
+import { shortText } from "../../../../../rules/short-text";
 import { iconEl } from "../../../../../ui/icons";
 import { attachTooltip } from "../../../../../ui/tooltip";
 import { withCode } from "../../../../../ui/notify";
@@ -35,12 +36,12 @@ import { commentable, commentBlock, commentItem, showAs, showAsItem } from "./me
 import { blockModel, blockStartingAt, innermostAt, kindName, type Block } from "./model";
 import { type BlockRun, dropGaps, isListItem, moveRun, moveSiblings, nestRun, outdentRun, sectionAt, siblingsOf } from "./move";
 import { isHiddenHeaderBlock, overPageHeader, pinnedHeadCount } from "./header-guard";
-import { blockSelection, cursorBlock, deleteRun, duplicateRun, runOfSelection, setBlockSelection } from "./selection";
+import { blockSelection, cursorBlock, deleteRun, duplicateRun, heldSpan, runOfSelection, setBlockSelection } from "./selection";
 import { canTransform, targetOf, transformTo, type TransformTarget, unwrap } from "./transform";
 import {
   announceGesture, dragPose, type DragPose, isPageHeader, LIFT_SCALE, ownsRow, partedShift, type PartedRun, samePose, setDragPose, SETTLE_EASING, SETTLE_MS,
 } from "./motion";
-import { dropSlots } from "./slots";
+import { blankLinePx, dropSlots } from "./slots";
 import {
   besideSide, heldHeight, type Lean, leanOf, magnet, NEST_PX, neighbourAt, nextPlace, type PlaceGeometry, shiftOf,
   shownTop, sideways, slotTop, tailShift,
@@ -49,7 +50,8 @@ import { animate, halt, liveState, type Motion, motionLevel, onFrame } from "../
 import { markPresence } from "../../../../core/presence";
 import { dropOffers, watchDropOffers } from "../../../../core/registry";
 import { boardTargets, type DropTarget, noteTargets, placeTargets, targetAt } from "./drop-targets";
-import { blockBytes, moveWithQuestions, registerMoveIcon } from "./move-to";
+import { moveRunTo, syncBlockTo } from "./cursor-gestures";
+import { blockBytes, inOnePiece, registerMoveIcon } from "./move-to";
 import { type BoardPort, hasCard, registerBoardIcon } from "./to-board";
 import { edgeDepth, edgeScroll, type EdgeScroll } from "./autoscroll";
 import { blocksOptions, type BlocksOptions } from "./options";
@@ -98,13 +100,12 @@ export const TARGETS: readonly TransformTarget[] = [
 /// Quanto del testo del blocco dice la maniglia.
 const EXCERPT = 40;
 
-/// Il testo con cui il blocco si fa riconoscere: la prima riga non vuota,
-/// accorciata; vuoto per un blocco che non ne ha.
+/// Il testo con cui il blocco si fa riconoscere: la prima riga non vuota, accorciata; può essere vuoto.
 function gripExcerpt(state: EditorState, blocks: readonly Block[], index: number): string {
   const block = blocks[index]!;
   const parts = canTransform(block) ? unwrap(state, blocks, index) : null;
   const raw = (parts?.own.find((line) => line.trim() !== "") ?? (block.kind === "paragraph" ? state.doc.lineAt(block.from).text : "")).trim();
-  return raw.length > EXCERPT ? `${raw.slice(0, EXCERPT - 1)}…` : raw;
+  return shortText(raw, EXCERPT);
 }
 
 /// I gruppi di voci in fila, con una riga fra l'uno e l'altro; un gruppo
@@ -841,7 +842,7 @@ class HandlesView {
         hint: displayBinding("Mod-d"),
         run: act(() => this.withRun(key, (state, all, found) => view.dispatch(duplicateRun(state, all, found)))),
       },
-      view.state.facet(blocksOptions).move !== undefined && registerMoveIcon() && { label: liveStrings.t("blocks.menu.move"), icon: "move", run: act(() => this.moveTo(key)) },
+      view.state.facet(blocksOptions).move !== undefined && inOnePiece(view.state, blocks, run) && registerMoveIcon() && { label: liveStrings.t("blocks.menu.move"), icon: "move", run: act(() => this.moveTo(key)) },
       // Il link e la trasclusione sono del blocco della maniglia, anche dentro
       // una selezione di più blocchi (prototipo 2895–2896); mai le proprietà.
       { label: liveStrings.t("blocks.menu.link"), icon: "fmt-link", run: act(() => this.copyLink(key)) },
@@ -951,9 +952,11 @@ class HandlesView {
           checked: current === color,
           ...(color ? { swatches: [kind === "text" ? `var(--doc-color-${color})` : `var(--doc-tint-${color})`] } : {}),
           run: act(() => {
-            for (const range of this.colorRanges(key)) {
-              setContentColor(kind, color, range)({ state: view.state, dispatch: (tr) => view.dispatch(tr) });
-            }
+            // Una modifica sola: un Annulla riprende tutti i blocchi.
+            const done: Transaction[] = [];
+            for (const range of this.colorRanges(key)) setContentColor(kind, color, range)({ state: view.state, dispatch: (tr) => done.push(tr) });
+            const gesture = done[done.length - 1]?.annotation(blockGesture);
+            if (gesture) view.dispatch({ changes: done.map((tr) => tr.changes), userEvent: "input.format", scrollIntoView: true, annotations: blockGesture.of(gesture) });
           }),
         })),
       };
@@ -968,15 +971,7 @@ class HandlesView {
     const port = options.move;
     const doc = options.document?.()?.documentId;
     if (!port || !doc) return;
-    this.withRun(key, (state, blocks, run) => {
-      // La tratta si legge adesso, col menu: aprendo le finestre la selezione
-      // dei blocchi si spegne. Se intanto il testo cambia, i byte di prima
-      // non dicono più quel blocco: non si sposta niente.
-      const taken = state.doc;
-      const bytes = blockBytes(state, blocks, run);
-      const now = () => (this.view.state.doc === taken ? bytes : null);
-      void moveWithQuestions(port, doc, run.first === run.last, now, (message, tone) => options.notify?.(message, tone));
-    });
+    this.withRun(key, (_state, blocks, run) => moveRunTo(this.view, blocks, run, port, doc, (message, tone) => options.notify?.(message, tone)));
   }
 
   /// «Sincronizza in un'altra nota»: la nota, poi il comando del nucleo. Il
@@ -987,18 +982,9 @@ class HandlesView {
     const port = options.sync;
     const doc = options.document?.()?.documentId;
     if (!port || !doc) return;
-    const say = (message: string, tone: "info" | "guasto") => options.notify?.(message, tone);
     // Il blocco della maniglia, anche dentro una selezione di più blocchi:
     // la trasclusione porta un blocco solo.
-    this.withRun(key, (state, blocks, _run, index) => {
-      const taken = state.doc;
-      const bytes = blockBytes(state, blocks, { first: index, last: index });
-      const now = () => (this.view.state.doc === taken ? bytes : null);
-      void import("./sync-to").then(
-        (sync) => sync.syncWithQuestions(port, doc, now, say),
-        (error: unknown) => say(liveStrings.t("blocks.sync.failed", { reason: errorText(error, "specie") }), "guasto"),
-      );
-    });
+    this.withRun(key, (_state, blocks, _run, index) => syncBlockTo(this.view, blocks, index, port, doc, (message, tone) => options.notify?.(message, tone)));
   }
 
   /// Scrive l'id se manca e copia il link; lo dice col link come codice (e
@@ -1009,7 +995,7 @@ class HandlesView {
     this.withRun(key, (state, blocks, _run, index) => {
       const anchor = blockAnchor(state, blocks, index);
       if (anchor.changes) view.dispatch({ changes: anchor.changes, userEvent: "input" });
-      const link = blockLink(options.page?.() ?? null, anchor.fragment);
+      const link = blockLink(options.page?.() ?? null, anchor.fragment, options.document?.()?.documentId ?? null);
       writeClipboardText(link).then(
         () => options.notify?.(withCode((m) => liveStrings.t(anchor.changes ? "blocks.link.copied_new" : "blocks.link.copied", m), { link, id: anchor.fragment }), "info"),
         (error: unknown) => options.notify?.(liveStrings.t("blocks.link.failed", { reason: errorText(error, "specie") }), "guasto"),
@@ -1066,11 +1052,16 @@ class HandlesView {
       this.track();
     });
     life.listen(this.grip, "pointerup", (up) => {
-      if (up.pointerId === drag.pointer) drag.copy = up.ctrlKey || up.metaKey;
+      // Un secondo dito appoggiato sulla presa e alzato non posa il blocco.
+      if (up.pointerId !== drag.pointer) return;
+      drag.copy = up.ctrlKey || up.metaKey;
       this.endDrag(true);
     });
-    life.listen(this.grip, "pointercancel", () => this.endDrag(false));
-    life.listen(this.grip, "lostpointercapture", () => this.endDrag(false));
+    const lost = (event: PointerEvent): void => {
+      if (event.pointerId === drag.pointer) this.endDrag(false);
+    };
+    life.listen(this.grip, "pointercancel", lost);
+    life.listen(this.grip, "lostpointercapture", lost);
     // Una finestra che perde il fuoco interrompe il gesto: il blocco torna.
     life.listen(window, "blur", () => this.endDrag(false));
     life.listen(window, "keydown", (key) => {
@@ -1101,7 +1092,7 @@ class HandlesView {
     const at = (k: number) => sibs[k]!;
     const { gap, slots } = dropSlots({
       count: sibs.length, a, b, top: (k) => top(at(k)), bottom: (k) => bottom(at(k)),
-      blankPx: view.defaultLineHeight, between: drops.between, hole: drops.hole, at: drops.at,
+      blankPx: blankLinePx(view), between: drops.between, hole: drops.hole, at: drops.at,
     });
     const neighbours = sibs.flatMap((i, k) => {
       if (k >= a && k <= b) return [];
@@ -1442,12 +1433,13 @@ class HandlesView {
     const doc = this.view.state.facet(blocksOptions).document?.() ?? null;
     const state = this.view.state;
     const offers = doc === null ? [] : dropOffers(doc);
+    const whole = inOnePiece(state, state.field(blockModel).blocks, hold.run);
     hold.targets = [
       ...placeTargets(state, state.field(blockModel).blocks, hold.run, offers),
       // Le note del cassetto, se c'è chi sposta fra le note.
-      ...(state.facet(blocksOptions).move ? noteTargets(offers) : []),
+      ...(whole && state.facet(blocksOptions).move ? noteTargets(offers) : []),
       // Le lavagne aperte a lato, se c'è chi porta i blocchi su una lavagna.
-      ...(state.facet(blocksOptions).board ? boardTargets(offers) : []),
+      ...(whole && state.facet(blocksOptions).board ? boardTargets(offers) : []),
     ];
     // Il bersaglio di prima appartiene a misure vecchie: si spegne sempre, e
     // si riaccende quello nuovo sotto il puntatore (anche la stessa riga).
@@ -1734,8 +1726,7 @@ class HandlesView {
     if (!hold) return;
     const view = this.view;
     const pose = view.state.field(dragPose);
-    const lifted = { from: view.state.field(blockModel).blocks[hold.run.first]!.from, to: view.state.field(blockModel).blocks[hold.run.last]!.to };
-    const next: DragPose = { lifted, parted };
+    const next: DragPose = { lifted: heldSpan(view.state.field(blockModel).blocks, hold.run), parted };
     if (samePose(pose, next)) return;
     const was = pose.parted;
     const rows: { el: Element; pos: number; y: number }[] = [];
@@ -1822,6 +1813,8 @@ class HandlesView {
     const drag = this.drag;
     if (!drag) return false;
     this.drag = null;
+    // Diventata sola lettura a gesto cominciato: il blocco torna a casa.
+    if (this.view.state.readOnly) commit = false;
     const hold = drag.hold;
     // Il cartellino: sul bersaglio è il bersaglio a dire dove va il blocco;
     // altrimenti torna nel testo, piccolo com'è, e da lì vola a casa.

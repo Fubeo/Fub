@@ -14,6 +14,8 @@ import { toolForKey, type Feature, type ToolSpec } from "../registry";
 import { ROTATE_STEP, ZOOM_STEP } from "./constants";
 import type { Edge } from "../arrange";
 import type { EditorContext } from "./context";
+import { apostropheKey, isTab, writesSign } from "../../../../kit/sign-key";
+import { tastoDelControllo } from "./tasti-del-controllo";
 import { adattaTavola } from "./chrome/zoom-menu";
 import { cambiaUnita } from "./chrome/unita";
 import { uscitaDalFoglio } from "./chrome/pannelli-tab";
@@ -121,7 +123,7 @@ export function installVaultImages(ctx: EditorContext): void {
     if (model === null) return;
     const linked = linkedImages(model, ctx.selectedUnits());
     if (linked.length === 0) {
-      announce(t("draw.embed.none"));
+      ctx.refuse(t("draw.embed.none"));
       return;
     }
     if (port === undefined) {
@@ -131,6 +133,7 @@ export function installVaultImages(ctx: EditorContext): void {
     ctx.asking = true;
     cancelGesture();
     const loaded = ctx.loads;
+    const before = ctx.engine.text;
     try {
       const gone = (): boolean => ctx.disposed || ctx.loads !== loaded || !editable();
       const blobs: Blob[] = [];
@@ -147,8 +150,30 @@ export function installVaultImages(ctx: EditorContext): void {
       if (placed === null || gone()) return;
       const now = ctx.engine.model;
       if (now === null) return;
-      if (ctx.arrange("draw.action.embed", embedOps(now, linked, placed.map((one) => one.href), ctx.newIds())) !== null) {
-        announce(t(linked.length === 1 ? "draw.embed.one" : "draw.embed.other", { count: linked.length }));
+      // Mentre i file si leggevano il disegno può essere cambiato: si incorporano solo le immagini ancora uguali.
+      const same = stillLinked(now, linked, (key) => ctx.currentIndex().get(key), ctx.engine.text !== before);
+      // Un file che non è un'immagine non ha byte da dare: la sua resta collegata.
+      const hrefs = new Map(placed.map(({ of, href }) => [of, href]));
+      const kept = same.filter(({ at }) => hrefs.has(at));
+      const left = [
+        ...(same.length < linked.length ? [t("draw.embed.changed")] : []),
+        ...(kept.length < same.length
+          ? [t("draw.embed.unreadable", { files: [...new Set(same.filter(({ at }) => !hrefs.has(at)).map(({ image }) => image.href))].join(", ") })]
+          : []),
+      ];
+      if (kept.length === 0) {
+        announce(left.join(" "));
+        return;
+      }
+      const arranged = embedOps(
+        now,
+        kept.map(({ image }) => image),
+        kept.map(({ at }) => hrefs.get(at)!),
+        ctx.newIds(),
+      );
+      if (ctx.arrange("draw.action.embed", arranged) !== null) {
+        if (left.length > 0) announce(left.join(" "));
+        else announce(t(linked.length === 1 ? "draw.embed.one" : "draw.embed.other", { count: linked.length }));
       }
     } finally {
       ctx.asking = false;
@@ -200,7 +225,7 @@ export function installVaultImages(ctx: EditorContext): void {
       ctx.setOutline(!ctx.outline);
       return true;
     }
-    if (event.code === "Quote" && !alt && has("grid")) {
+    if (apostropheKey(event) && !alt && has("grid")) {
       if (event.shiftKey) changeGrid({ ...ctx.grid, snap: !ctx.grid.snap });
       else changeGrid({ ...ctx.grid, shown: !ctx.grid.shown });
       return true;
@@ -222,11 +247,11 @@ export function installVaultImages(ctx: EditorContext): void {
       zoomBy(1 / ctx.camera.scale);
       return true;
     }
-    if ((event.code === "Equal" || event.key === "+" || event.key === "=") && !alt) {
+    if ((event.key === "+" || writesSign(event, "=", "Equal")) && !alt) {
       zoomBy(ZOOM_STEP);
       return true;
     }
-    if ((event.code === "Minus" || event.key === "-") && !alt && !event.shiftKey) {
+    if (writesSign(event, "-", "Minus") && !alt && !event.shiftKey) {
       zoomBy(1 / ZOOM_STEP);
       return true;
     }
@@ -259,7 +284,8 @@ export function installVaultImages(ctx: EditorContext): void {
   life.listen(root, "keyup", onModifiers);
   life.listen(root, "keydown", (event) => {
     onModifiers(event);
-    const tabOFine = uscita(event.key);
+    const eTab = isTab(event);
+    const tabOFine = uscita(eTab ? "Tab" : event.key);
     if (event.defaultPrevented || event.target === titleInput || event.target === opacityInput) return;
     // I campi del foglio, come il numero della pagina, tengono i loro tasti.
     if (event.target instanceof HTMLInputElement && folio?.controls?.contains(event.target) === true) return;
@@ -284,6 +310,17 @@ export function installVaultImages(ctx: EditorContext): void {
       const field = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement;
       if (!(mod && !field && (key === "z" || key === "g" || (key === "y" && !event.shiftKey)))) return;
     }
+    // Ogni altro campo in cui si scrive (le opzioni dello strumento, la ricerca,
+    // «Altro») tiene i suoi tasti: passano solo Esc, Alt+F10 e i tasti che
+    // cercano fra i comandi (`searchKeys`). La casella che scrive sul foglio si chiude da sé
+    // su una scorciatoia dell'app, e quel tasto passa.
+    if (isWritingField(event.target) && event.target instanceof Node && root.contains(event.target)) {
+      const escape = event.key === "Escape";
+      const arrange = event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.key === "F10";
+      if (!escape && !arrange && !searchKeys(event, ctx.completoMotore?.()?.conMotore?.() === true)) return;
+    }
+    // Un elenco a discesa e un cursore a scorrimento tengono i tasti che li cambiano.
+    if (tastoDelControllo(event)) return;
     const onSurface = event.target === surface;
     const inTree = event.target instanceof Node && tree.element.contains(event.target);
     const completo = ctx.completoMotore?.() ?? null;
@@ -295,20 +332,20 @@ export function installVaultImages(ctx: EditorContext): void {
     // Durante il trascinamento di uno strumento del motore vanno a lui, come in
     // VectorCraft (la Forma parametrica ne cambia i numeri).
     const freccia = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
-    if (freccia !== undefined && ctx.current?.kind === "motore" && !scriveTesto && !isWritingField(event.target)) {
+    if (freccia !== undefined && ctx.current?.kind === "motore" && !scriveTesto) {
       event.preventDefault();
       ctx.motoreFreccia?.({ kind: "key", key: event.key, code: event.code, mods: { shift: event.shiftKey, alt: event.altKey, cmd: event.ctrlKey || event.metaKey }, pressed: true });
       return;
     }
     // Le guide scelte prendono Canc e le frecce, come in VectorCraft.
-    if (comeVectorCraft && !scriveTesto && ctx.current === null && !isWritingField(event.target) && ctx.guideKey(event)) {
+    if (comeVectorCraft && !scriveTesto && ctx.current === null && ctx.guideKey(event)) {
       event.preventDefault();
       return;
     }
-    if (comeVectorCraft && !scriveTesto && freccia !== undefined && !isWritingField(event.target)) {
+    if (comeVectorCraft && !scriveTesto && freccia !== undefined) {
       event.preventDefault();
       if (ctx.current === null && ctx.selection.length > 0 && editable()) {
-        completo?.eseguiComando?.("object.nudge", { dx: freccia[0], dy: freccia[1], big: event.shiftKey, copy: event.altKey });
+        completo?.eseguiComando?.("object.nudge", { dx: freccia[0], dy: freccia[1], big: event.shiftKey, copy: event.altKey }, event.repeat);
       }
       return;
     }
@@ -413,8 +450,12 @@ export function installVaultImages(ctx: EditorContext): void {
       } else if (key === "enter" && !event.shiftKey && has("selection") && ctx.selection.length > 0) {
         if (ctx.pressed !== null || ctx.current !== null) return;
         isolateSelection();
-      } else if ((key === "l" || key === "h") && event.shiftKey && arranges("selection") && !inTree) {
+      } else if ((key === "l" || key === "h") && event.shiftKey && arranges("flags") && !inTree) {
         flagSelection(key === "l" ? "locked" : "hidden");
+      } else if ((key === "l" || key === "h") && event.shiftKey && onSurface && ctx.selection.length === 0 && ctx.flaggedCounts()[key === "l" ? "locked" : "hidden"] > 0) {
+        // Senza niente di scelto lo stesso tasto torna indietro, come dice il
+        // menu del foglio accanto a «Sblocca tutto» e «Mostra tutto».
+        ctx.unflagAll(key === "l" ? "locked" : "hidden");
       } else if (key === "0" && !event.shiftKey && onSurface) {
         // Col foglio a fuoco Ctrl+0 è il 100% del disegno, come «0»; col
         // fuoco altrove resta lo zoom dello Scrittoio.
@@ -432,7 +473,7 @@ export function installVaultImages(ctx: EditorContext): void {
     if (event.altKey) {
       if (onSurface && event.key === "Enter" && !event.shiftKey && options.links !== undefined) {
         if (ctx.pressed !== null) return;
-        if (!openSelectedLink()) announce(t("draw.link.open.none"));
+        if (!openSelectedLink()) ctx.refuse(t("draw.link.open.none"));
       } else if (onSurface && !event.shiftKey && ALIGN_KEYS[event.code] !== undefined && arranges("arrange")) {
         // Alt con A, D, W e S allinea, per posizione come le frecce di un
         // gioco; Alt con H e V centra, e con Maiusc distribuisce.
@@ -485,6 +526,9 @@ export function installVaultImages(ctx: EditorContext): void {
           // Il tracciato aperto si chiude; senza, lo strumento torna alla Selezione.
         } else if (scriveTesto) {
           return;
+        } else if (leaveIsolation(false)) {
+          // Fuori di un gruppo o di un simbolo, scelto quello da cui si è usciti:
+          // l'isolamento è di Fub anche col motore.
         } else if (ctx.selection.length > 0) {
           select([]);
           announceSelection();
@@ -497,7 +541,7 @@ export function installVaultImages(ctx: EditorContext): void {
       } else if (onSurface && tabOFine === "esce") {
         // Esce dal foglio: il Tab è del browser.
         return;
-      } else if (onSurface && event.key === "Tab") {
+      } else if (onSurface && eTab) {
         // Dal foglio Tab nasconde e rimostra barra, colonna e pannelli, Maiusc+Tab i
         // pannelli (`window.dock`, `window.panels`). Fuori dal foglio Tab va avanti fra i comandi.
         ctx.pannelliTab(event.shiftKey);
@@ -513,7 +557,7 @@ export function installVaultImages(ctx: EditorContext): void {
       event.preventDefault();
       return;
     }
-    if (onSurface && event.key === "Tab") {
+    if (onSurface && eTab) {
       if (!walk(event.shiftKey ? -1 : 1)) return;
     } else if (onSurface && (event.key === "PageUp" || event.key === "PageDown") && !event.shiftKey && folio !== undefined) {
       if (ctx.pressed !== null || ctx.current !== null) return;
@@ -621,6 +665,30 @@ export function linkedImages(model: DocumentModel, units: readonly Unit[]): Link
     const href = hrefOf(nodeOf(model, unit))?.trim() ?? "";
     return href === "" || href.startsWith("data:") ? [] : [{ unit, href }];
   });
+}
+
+/// I tasti che cercano fra i comandi, validi anche da un campo in cui si scrive:
+/// Ctrl+/, e col motore del Disegno completo Ctrl+Maiusc+/ per posizione, come in
+/// VectorCraft.
+export function searchKeys(event: Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey">, conMotore: boolean): boolean {
+  if (!(event.ctrlKey || event.metaKey) || event.altKey) return false;
+  if (conMotore) return event.code === "Slash" && event.shiftKey;
+  return event.key === "/" || (event.code === "Slash" && !event.shiftKey);
+}
+
+/// Le immagini di `linked` che nel modello di adesso portano ancora allo stesso file, ognuna col suo posto in `linked`.
+/// Un'immagine senza id si riconosce dal suo posto nel disegno: se il disegno è cambiato
+/// (`moved`) lì può esserci una sua gemella, quindi non si tiene.
+export function stillLinked(model: DocumentModel, linked: readonly LinkedImage[], unitOf: (key: string) => Unit | null, moved: boolean): { readonly at: number; readonly image: LinkedImage }[] {
+  const kept: { readonly at: number; readonly image: LinkedImage }[] = [];
+  linked.forEach((image, at) => {
+    if (moved && image.unit.key.startsWith("@")) return;
+    const unit = unitOf(image.unit.key);
+    if (unit === null || unit.role !== "image") return;
+    if (hrefOf(nodeOf(model, unit))?.trim() !== image.href) return;
+    kept.push({ at, image: { unit, href: image.href } });
+  });
+  return kept;
 }
 
 /// Le operazioni di Incorpora: ogni immagine di `linked` riceve il suo `data:` di `hrefs`

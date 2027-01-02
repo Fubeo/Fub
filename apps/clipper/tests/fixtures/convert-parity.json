@@ -1,0 +1,491 @@
+[
+  {
+    "name": "embed",
+    "html": "<p>uno</p><embed src=\"x\"><p>due</p>",
+    "contains": ["uno", "due"],
+    "absent": []
+  },
+  {
+    "name": "iframe self-closing",
+    "html": "<p>uno</p><iframe src=\"x\"/><p>due</p>",
+    "contains": ["uno", "due"],
+    "absent": []
+  },
+  {
+    "name": "object self-closing",
+    "html": "<p>uno</p><object data=\"x\" /><p>due</p>",
+    "contains": ["uno", "due"],
+    "absent": []
+  },
+  {
+    "name": "slash of an unquoted value",
+    "html": "<p>uno</p><iframe src=http://a.it/>dentro</iframe><p>due</p>",
+    "contains": ["uno", "due"],
+    "absent": ["dentro"]
+  },
+  {
+    "name": "iframe never closed",
+    "html": "<p>uno</p><iframe src=\"x\"><p>due</p>",
+    "contains": ["uno", "due"],
+    "absent": []
+  },
+  {
+    "name": "object inside object",
+    "html": "<object><object>a</object>b</object><p>due</p>",
+    "contains": ["due"],
+    "absent": ["a", "b"]
+  },
+  {
+    "name": "inner object never closed",
+    "html": "<object><object>dentro</object><p>due</p>",
+    "contains": ["due"],
+    "absent": ["dentro"]
+  },
+  {
+    "name": "embed inside object",
+    "html": "<object>dentro<embed src=\"x\"></object><p>due</p>",
+    "contains": ["due"],
+    "absent": ["dentro"]
+  },
+  {
+    "name": "less-than in a script",
+    "html": "<p>uno</p><script>for(i=0;i<3;i++){}</script><p>due</p>",
+    "contains": ["uno", "due"],
+    "absent": ["i++"]
+  },
+  {
+    "name": "tag in a script string",
+    "html": "<p>uno</p><script>w(\"<iframe src=x>\")</script><p>due</p>",
+    "contains": ["uno", "due"],
+    "absent": ["w("]
+  },
+  {
+    "name": "script closed in capitals",
+    "html": "<SCRIPT>if(a<b){}</SCRIPT ><p>due</p>",
+    "contains": ["due"],
+    "absent": ["if("]
+  },
+  {
+    "name": "comment opened in a script",
+    "html": "<script><!-- x</script><p>due</p>",
+    "contains": ["due"],
+    "absent": ["x"]
+  },
+  {
+    "name": "style with a child selector",
+    "html": "<style>a>b{color:red}</style><p>due</p>",
+    "contains": ["due"],
+    "absent": ["color"]
+  },
+  {
+    "name": "greater-than in an attribute",
+    "html": "<a href=\"https://a.it\" title=\"a > b\">voce</a>",
+    "contains": ["[voce](https://a.it)"],
+    "absent": ["b\""]
+  },
+  {
+    "name": "apostrophe outside a value",
+    "html": "<p class=a'b>uno</p><p>l'altra</p>",
+    "contains": ["uno", "l'altra"],
+    "absent": []
+  },
+  {
+    "name": "quote never closed",
+    "html": "<p title=\"x>uno</p><p>due</p>",
+    "contains": ["uno", "due"],
+    "absent": []
+  },
+  {
+    "name": "less-than in the text",
+    "html": "<p>a < b e poi</p><p>due</p>",
+    "contains": ["b e poi", "due"],
+    "absent": []
+  },
+  {
+    "name": "comment never closed",
+    "html": "<p>uno</p><!-- x > <p>due</p>",
+    "contains": ["uno", "due"],
+    "absent": []
+  },
+  {
+    "name": "tag never closed",
+    "html": "<p>uno</p><p>due <b",
+    "contains": ["uno", "due"],
+    "absent": []
+  },
+  {
+    "name": "spaces around bold",
+    "html": "<p>ciao <b>bel</b> mondo</p>",
+    "markdown": "ciao **bel** mondo"
+  },
+  {
+    "name": "space inside the end of bold",
+    "html": "<p><b>ciao </b>mondo</p>",
+    "markdown": "**ciao** mondo"
+  },
+  {
+    "name": "space inside the start of bold",
+    "html": "<p>ciao<b> mondo</b></p>",
+    "markdown": "ciao **mondo**"
+  },
+  {
+    "name": "nested emphasis",
+    "html": "<p>a<b><i> b </i></b>c</p>",
+    "markdown": "a **_b_** c"
+  },
+  {
+    "name": "empty emphasis",
+    "html": "<p>a<b></b>b</p>",
+    "markdown": "ab"
+  },
+  {
+    "name": "emphasis of a space",
+    "html": "<p>a<b> </b>b</p>",
+    "markdown": "a b"
+  },
+  {
+    "name": "no space, no invention",
+    "html": "<p>foto<b>grafia</b></p>",
+    "markdown": "foto**grafia**"
+  },
+  {
+    "name": "link in a sentence",
+    "html": "<p>vedi <a href=\"https://a.it\">qui</a> e là</p>",
+    "markdown": "vedi [qui](https://a.it) e là"
+  },
+  {
+    "name": "space inside a link",
+    "html": "<p>vedi <a href=\"https://a.it\">qui </a>e là</p>",
+    "markdown": "vedi [qui](https://a.it) e là"
+  },
+  {
+    "name": "code in a sentence",
+    "html": "<p>usa <code>ls</code> ora</p>",
+    "markdown": "usa `ls` ora"
+  },
+  {
+    "name": "spans on their own lines",
+    "html": "<div>\n  <span> </span>\n  <span> </span>\n  <span>testo</span>\n</div>",
+    "markdown": "testo"
+  },
+  {
+    "name": "words on two lines",
+    "html": "<p>uno\n   due</p>",
+    "markdown": "uno due"
+  },
+  {
+    "name": "highlight",
+    "html": "<p>una <mark>parola </mark>sola</p>",
+    "markdown": "una ==parola== sola"
+  },
+  {
+    "name": "line break",
+    "html": "<p>uno <br> due</p>",
+    "markdown": "uno\ndue"
+  },
+  {
+    "name": "code block with inner code tag",
+    "html": "<pre><code>a &lt; b\n  c</code></pre>",
+    "markdown": "```\na < b\n  c\n```"
+  },
+  {
+    "name": "code block containing three backticks",
+    "html": "<pre>x ``` y</pre>",
+    "markdown": "````\nx ``` y\n````"
+  },
+  {
+    "name": "code block with br",
+    "html": "<pre>a<br>b</pre>",
+    "markdown": "```\na\nb\n```"
+  },
+  {
+    "name": "whitespace-only code block",
+    "html": "<pre> \n </pre><p>due</p>",
+    "markdown": "due"
+  },
+  {
+    "name": "code block with nbsp and entities",
+    "html": "<pre>a&nbsp;b &lt;c&gt;</pre>",
+    "markdown": "```\na b <c>\n```"
+  },
+  {
+    "name": "unclosed code block",
+    "html": "<pre>mai chiuso",
+    "markdown": "```\nmai chiuso\n```"
+  },
+  {
+    "name": "ordered list with huge start",
+    "html": "<ol start=\"18446744073709551615\"><li>a</li><li>b</li></ol>",
+    "markdown": "1. a\n2. b"
+  },
+  {
+    "name": "badly nested emphasis",
+    "html": "<p><b><i></b>testo</i></p>",
+    "markdown": "_testo_"
+  },
+  {
+    "name": "image with entities in src and alt",
+    "html": "<p><img src=\"https://a.it/x?a=1&amp;b=2\" alt=\"R&amp;D\"></p>",
+    "markdown": "![R&D](https://a.it/x?a=1&amp;b=2)"
+  },
+  {
+    "name": "custom element named like a script",
+    "html": "<p>uno</p><script-loader></script-loader><p>due</p>",
+    "markdown": "uno\n\ndue"
+  },
+  {
+    "name": "custom element named like a style",
+    "html": "<style-guide>uno</style-guide><p>due</p>",
+    "markdown": "uno\n\ndue"
+  },
+  {
+    "name": "custom element named like an object",
+    "html": "<object-card>uno</object-card><p>due</p>",
+    "markdown": "uno\n\ndue"
+  },
+  {
+    "name": "entity written as text",
+    "html": "<p>x &amp;quot; y&nbsp;z &apos; &#8364;</p>",
+    "markdown": "x \\&quot; y z ' €"
+  },
+  {
+    "name": "apostrophe in an image",
+    "html": "<p><img src=\"https://a.it/a.png\" alt=\"l&apos;isola\"></p>",
+    "markdown": "![l'isola](https://a.it/a.png)"
+  },
+  {
+    "name": "repeated attribute",
+    "html": "<p><a href=\"https://a.it\" href=\"https://b.it\">x</a></p>",
+    "markdown": "[x](https://a.it)"
+  },
+  {
+    "name": "line break in a description",
+    "html": "<p><img src=\"https://a.it/a.png\" alt=\"a\n\n b\"></p>",
+    "markdown": "![a b](https://a.it/a.png)"
+  },
+  {
+    "name": "non-breaking space in a description",
+    "html": "<p><img src=\"https://a.it/x.png\" alt=\" a&nbsp;b\n c \"></p>",
+    "markdown": "![a\u00a0b c](https://a.it/x.png)"
+  },
+  {
+    "name": "first cell empty",
+    "html": "<table><tr><td></td><td>b</td></tr></table>",
+    "markdown": "|  | b |\n| --- | --- |"
+  },
+  {
+    "name": "list starting beyond nine digits",
+    "html": "<ol start=\"1000000000\"><li>a</li></ol>",
+    "markdown": "1. a"
+  },
+  {
+    "name": "orphan closing tag",
+    "html": "<p>a</b> b</p>",
+    "markdown": "a b"
+  },
+  {
+    "name": "bold never closed",
+    "html": "<p>uno <b>due</p><p>tre</p>",
+    "markdown": "uno **due**\n\n**tre**"
+  },
+  {
+    "name": "bold around two paragraphs",
+    "html": "<b><p>x</p><p>y</p></b>",
+    "markdown": "**x**\n\n**y**"
+  },
+  {
+    "name": "bold inside bold",
+    "html": "<p><b><b>x</b></b> y</p>",
+    "markdown": "**x** y"
+  },
+  {
+    "name": "crossed tags",
+    "html": "<p><b>a <i>b</b> c</i> d</p>",
+    "markdown": "**a _b_** _c_ d"
+  },
+  {
+    "name": "empty bold",
+    "html": "<p>a<b></b>b</p>",
+    "markdown": "ab"
+  },
+  {
+    "name": "code keeps its signs",
+    "html": "<p><code>foo_bar*</code></p>",
+    "markdown": "`foo_bar*`"
+  },
+  {
+    "name": "spaces around code",
+    "html": "<p>uno<code> x </code>due</p>",
+    "markdown": "uno `x` due"
+  },
+  {
+    "name": "code with a backtick",
+    "html": "<p><code>a`b</code></p>",
+    "markdown": "``a`b``"
+  },
+  {
+    "name": "code that starts with a backtick",
+    "html": "<p><code>`a</code></p>",
+    "markdown": "`` `a ``"
+  },
+  {
+    "name": "two codes together",
+    "html": "<p><code>a</code><code>b</code></p>",
+    "markdown": "`ab`"
+  },
+  {
+    "name": "bold code",
+    "html": "<p><b><code>x</code></b></p>",
+    "markdown": "**`x`**"
+  },
+  {
+    "name": "link that can't be used",
+    "html": "<p>a <a href=\"javascript:x\">b</a> c</p>",
+    "markdown": "a b c"
+  },
+  {
+    "name": "blank lines inside code",
+    "html": "<pre>a\n\n\nb</pre>",
+    "markdown": "```\na\n\n\nb\n```"
+  },
+  {
+    "name": "spaces at the end inside code",
+    "html": "<pre>a  \nb</pre>",
+    "markdown": "```\na  \nb\n```"
+  },
+  {
+    "name": "Windows line ends inside code",
+    "html": "<pre>a\r\nb</pre>",
+    "markdown": "```\na\nb\n```"
+  },
+  {
+    "name": "code between two paragraphs",
+    "html": "<p>uno</p><pre>x</pre><p>due</p>",
+    "markdown": "uno\n\n```\nx\n```\n\ndue"
+  },
+  {
+    "name": "many empty blocks",
+    "html": "<p>uno</p><div></div><div><br></div><p>due</p>",
+    "markdown": "uno\n\ndue"
+  },
+  {
+    "name": "line break inside inline code",
+    "html": "<p><code>a<br>b</code></p>",
+    "markdown": "`a b`"
+  },
+  {
+    "name": "image alt inside inline code",
+    "html": "<p><code>a <img src=\"https://a.it/x.png\" alt=\"icona\"> b</code></p>",
+    "markdown": "`a icona b`"
+  },
+  {
+    "name": "two code spans separated by empty emphasis",
+    "html": "<p><code>a</code><b></b><code>b</code></p>",
+    "markdown": "`ab`"
+  },
+  {
+    "name": "bold code spans separated by empty emphasis",
+    "html": "<p><b><code>a</code><i></i><code>b</code></b></p>",
+    "markdown": "**`ab`**"
+  },
+  {
+    "name": "two code spans separated by a space",
+    "html": "<p><code>a</code> <code>b</code></p>",
+    "markdown": "`a` `b`"
+  },
+  {
+    "name": "double line break inside bold",
+    "html": "<p><b>uno<br><br>due</b></p>",
+    "markdown": "**uno**\n\n**due**"
+  },
+  {
+    "name": "touching bold spans",
+    "html": "<p><b>a</b><b>b</b></p>",
+    "markdown": "**ab**"
+  },
+  {
+    "name": "bold spans separated by a space",
+    "html": "<p><b>a</b> <b>b</b></p>",
+    "markdown": "**a** **b**"
+  },
+  {
+    "name": "touching nested emphasis",
+    "html": "<p><b><i>a</i></b><b><i>b</i></b></p>",
+    "markdown": "**_ab_**"
+  },
+  {
+    "name": "touching bold code spans",
+    "html": "<p><b><code>a</code></b><b><code>b</code></b></p>",
+    "markdown": "**`ab`**"
+  },
+  {
+    "name": "different touching emphasis",
+    "html": "<p><b>a</b><i>b</i></p>",
+    "markdown": "**a**_b_"
+  },
+  {
+    "name": "orphan closing link",
+    "html": "<p>uno</a> due</p>",
+    "markdown": "uno due"
+  },
+  {
+    "name": "bare https image",
+    "html": "<p><img src=\"https://\" alt=\"x\"></p>",
+    "markdown": "x"
+  },
+  {"name": "table with header and pipes", "html": "<table><caption>Prezzi</caption><thead><tr><th>Voce</th><th>A|B</th></tr></thead><tbody><tr><td><p>uno</p><p>due</p></td><td><code>x|y</code></td></tr></tbody></table><p>dopo</p>", "markdown": "Prezzi\n\n| Voce | A\\|B |\n| --- | --- |\n| uno<br />due | `x\\|y` |\n\ndopo"},
+  {"name": "table as wide as its longest row", "html": "<table><tr><td>a</td></tr><tr><td>b</td><td>c</td></tr></table>", "markdown": "| a |  |\n| --- | --- |\n| b | c |"},
+  {"name": "unclosed table", "html": "<table><tr><td>a<td>b<tr><td>c<td>d", "markdown": "| a | b |\n| --- | --- |\n| c | d |"},
+  {"name": "list in a table cell", "html": "<table><tr><th>k</th><th>v</th></tr><tr><td>a</td><td><ul><li>x</li><li>y</li></ul></td></tr></table>", "markdown": "| k | v |\n| --- | --- |\n| a | - x<br />- y |"},
+  {"name": "layout table stays a page", "html": "<table><tr><td><h2>Titolo</h2><p>uno</p></td><td><table><tr><td>a</td><td>b</td></tr></table></td></tr></table><p>dopo</p>", "markdown": "## Titolo\n\nuno\n\n| a | b |\n| --- | --- |\n\ndopo"},
+  {"name": "table with a single cell is text", "html": "<table><tr><td><p>uno</p><p>due</p></td></tr></table>", "markdown": "uno\n\ndue"},
+  {"name": "cells outside a table", "html": "<tr><td>a</td><td>b</td></tr>", "markdown": "a\n\nb"},
+  {"name": "closed quote", "html": "<p>prima</p><blockquote><p>uno</p><p>due</p></blockquote><p>dopo</p>", "markdown": "prima\n\n> uno\n> \n> due\n\ndopo"},
+  {"name": "unclosed quote starts where it opens", "html": "<p>prima</p><blockquote>uno", "markdown": "prima\n\n> uno"},
+  {"name": "nested and neighbouring quotes", "html": "<blockquote>a<blockquote>b</blockquote>c</blockquote><blockquote>d</blockquote>e", "markdown": "> a\n> \n> > b\n> \n> c\n\n> d\n\ne"},
+  {"name": "table in a quote", "html": "<blockquote><table><tr><td>a</td><td>b</td></tr></table></blockquote>", "markdown": "> | a | b |\n> | --- | --- |"},
+  {"name": "list items holding paragraphs", "html": "<ul><li><p>uno</p></li><li><div>due</div></li><li><p></p><p>tre</p></li></ul>", "markdown": "- uno\n\n- due\n\n- tre"},
+  {"name": "evernote check boxes", "html": "<div><en-todo checked=\"true\"/>fatto</div><div><en-todo/>da <b>fare</b></div><ul><li><div><en-todo checked=\"false\"/>voce</div></li></ul><p>nota <en-todo checked=\"true\"/> fine</p>", "markdown": "- [x] fatto\n\n- [ ] da **fare**\n\n- [ ] voce\n\nnota [x] fine"},
+  {"name": "evernote empty check box", "html": "<div><en-todo checked=\"true\"/></div><div><en-todo/>latte</div>", "markdown": "- [x]\n\n- [ ] latte"},
+  {"name": "evernote empty check box before text", "html": "<div><en-todo checked=\"true\"/></div><div>latte</div>", "markdown": "- [x]\n\nlatte"},
+  {"name": "evernote empty check box before a title", "html": "<div><en-todo checked=\"true\"/></div><h1>Titolo</h1>", "markdown": "- [x]\n\n# Titolo"},
+  {"name": "evernote check box outside its text", "html": "<en-todo/><div>testo</div>", "markdown": "- [ ] testo"},
+  {"name": "empty list item before a paragraph", "html": "<ul><li></li></ul><p>dopo</p>", "markdown": "-\n\ndopo"},
+  {"name": "evernote check lists", "html": "<ul style=\"--en-todo:true;\"><li style=\"--en-checked:true;\"><div>uno</div></li><li style=\"--en-checked:false;\"><div>due</div></li></ul>", "markdown": "- [x] uno\n\n- [ ] due"},
+  {"name": "image address with spaces around", "html": "<p><img src=\" https://a.it/i.png?x=1&amp;y=2\n\" alt=\"L\"></p>", "markdown": "![L](https://a.it/i.png?x=1&amp;y=2)", "assets": ["https://a.it/i.png?x=1&y=2"], "notes": 0},
+  {"name": "link kept with its address", "html": "<p><a href=\"mailto:a@b.it\">posta</a> <a href=\"altra.html\">pagina</a></p>", "markdown": "[posta](mailto:a@b.it) [pagina](altra.html)", "assets": [], "notes": 0},
+  {"name": "link that loses its address", "html": "<p><a href=\"data:text/html,x\">solo testo</a></p>", "markdown": "solo testo", "assets": [], "notes": 1},
+  {"name": "references shown by the page", "html": "<p>&amp;lt;b&amp;gt; &amp;#60; &amp;#x3C; AT&amp;T a &amp; b; &amp;;</p>", "markdown": "\\&lt;b\\&gt; \\&#60; \\&#x3C; AT&T a & b; &;"},
+  {"name": "addresses with spaces and brackets", "html": "<p><a href=\"https://a.it/un file (1).pdf\">file</a> e <img src=\"https://a.it/una foto.png\" alt=\"foto\"></p>", "markdown": "[file](<https://a.it/un%20file%20(1).pdf>) e ![foto](https://a.it/una%20foto.png)"},
+  {"name": "link around blocks", "html": "<a href=\"https://a.it\"><h3>Titolo</h3><p>Testo</p></a>", "markdown": "### [Titolo](https://a.it)\n\n[Testo](https://a.it)"},
+  {"name": "link left open", "html": "<p>uno <a href=\"https://a.it\">due</p><p>tre</p>", "markdown": "uno [due](https://a.it)\n\n[tre](https://a.it)"},
+  {"name": "merged table cells", "html": "<table><tr><th colspan=\"2\">A</th><th>B</th></tr><tr><td rowspan=\"2\">1</td><td>2</td><td>3</td></tr><tr><td>4</td><td>5</td></tr></table>", "markdown": "| A |  | B |\n| --- | --- | --- |\n| 1 | 2 | 3 |\n|  | 4 | 5 |"},
+  {"name": "line starts in a table cell", "html": "<table><tr><th>A</th><th>B</th></tr><tr><td><ul><li>uno</li><li>due</li></ul></td><td># x</td></tr></table>", "markdown": "| A | B |\n| --- | --- |\n| - uno<br />- due | # x |"},
+  {"name": "table in a list item", "html": "<ul><li>uno<table><tr><th>A</th></tr><tr><td>1</td></tr></table></li><li>due</li></ul>", "markdown": "- uno\n\n  | A |\n  | --- |\n  | 1 |\n\n- due"},
+  {"name": "paragraphs and a quote in a list item", "html": "<ol start=\"9\"><li><p>uno</p><p>due</p><blockquote><p>tre</p></blockquote></li><li>quattro</li></ol>", "markdown": "9. uno\n\n   due\n\n   > tre\n\n10. quattro"},
+  {"name": "neighbouring quotes stay two", "html": "<blockquote><p>uno</p><p>due</p></blockquote><blockquote><ul><li>tre</li></ul></blockquote>", "markdown": "> uno\n> \n> due\n\n> - tre"},
+  {"name": "code in a quote", "html": "<blockquote><pre><code class=\"language-rust\">fn a() {\n\n}</code></pre></blockquote>", "markdown": "> ```rust\n> fn a() {\n> \n> }\n> ```"},
+  {"name": "text right after a list", "html": "<ul><li>uno</li></ul>dopo", "markdown": "- uno\n\ndopo"},
+  {"name": "list between two items", "html": "<ul><li>uno</li><ul><li>due</li></ul><li>tre</li></ul>", "markdown": "- uno\n\n  - due\n\n- tre"},
+  {"name": "definition list", "html": "<dl><dt>Termine</dt><dd>Prima</dd><dd>Seconda</dd></dl>", "markdown": "Termine\n\n: Prima\n\n: Seconda"},
+  {"name": "page check boxes", "html": "<ul><li><input type=\"checkbox\" checked> fatto</li><li><input type=\"checkbox\"> da fare</li></ul>", "markdown": "- [x] fatto\n- [ ] da fare"},
+  {"name": "line starts that would open a block", "html": "<p># no</p><p>1. no</p><p>- no</p><p>+ no</p><p>&gt; no</p><p>---</p><p>| no</p><p>2026. Fine</p><p>=</p><p>===</p><p>~~~</p><p><b>12</b>. x</p>", "markdown": "\\# no\n\n1\\. no\n\n\\- no\n\n\\+ no\n\n\\> no\n\n\\---\n\n\\| no\n\n2026\\. Fine\n\n\\=\n\n\\=\\==\n\n\\~\\~~\n\n**12**. x"},
+  {"name": "marks that only Fub reads", "html": "<p>a ==b== c ~~d~~ %%e%% costa $5 e $6, 5 $ e x=1</p>", "markdown": "a \\==b\\== c \\~~d\\~~ \\%%e\\%% costa \\$5 e \\$6, 5 $ e x=1"},
+  {"name": "heading made of blocks", "html": "<h2><div>Uno</div><div>Due</div><br>Tre</h2><p>x</p><h3></h3><p>y</p>", "markdown": "## Uno Due Tre\n\nx\n\ny"},
+  {"name": "emphasis given by the style", "html": "<p><span style=\"font-weight:700\">a</span> <span style=\"font-style:italic\">b</span> <span style=\"text-decoration:line-through\">c</span></p><b style=\"font-weight:normal\"><p>d</p></b>", "markdown": "**a** _b_ ~~c~~\n\nd"},
+  {"name": "superscripts and subscripts", "html": "<p>m<sup>2</sup> H<sub>2</sub>O nota<sup><a href=\"https://a.it\">[1]</a></sup></p>", "markdown": "m^2^ H~2~O nota[\\[1\\]](https://a.it)"},
+  {"name": "KaTeX formula", "html": "<p>Sia <span class=\"katex\"><span class=\"katex-mathml\"><math><semantics><mrow><mi>x</mi></mrow><annotation encoding=\"application/x-tex\">x^2 &lt; 1</annotation></semantics></math></span><span class=\"katex-html\"><span>x</span>2</span></span> vera</p>", "markdown": "Sia $x^2 < 1$ vera"},
+  {"name": "Wikipedia formula", "html": "<p><math display=\"block\" alttext=\"{\\frac {a}{b}}\"><mi>a</mi></math><img class=\"mwe-math-fallback-image-inline\" src=\"https://w.org/a.svg\" alt=\"x\"></p>", "markdown": "$${\\frac {a}{b}}$$"},
+  {"name": "formula without its source", "html": "<p>a <math><mi>x</mi><mo>+</mo><mn>1</mn></math> b</p>", "markdown": "a x+1 b"},
+  {"name": "image right after a list", "html": "<ul><li>uno</li></ul><img src=\"https://a.it/a.png\" alt=\"a\">", "markdown": "- uno\n\n![a](https://a.it/a.png)"},
+  {"name": "heading and quote opening an item", "html": "<ul><li><h3>Capo</h3><p>testo</p></li><li><blockquote>cit</blockquote></li></ul>", "markdown": "- ### Capo\n\n  testo\n\n- > cit"},
+  {"name": "link inside inline code", "html": "<p><a href=\"https://a.it\"><code><a href=\"javascript:x\">x</a></code></a></p>", "markdown": "[`x`](https://a.it)"},
+  {"name": "link inside a link", "html": "<p><a href=\"https://a.it\">uno <a href=\"https://b.it\">due</a> tre</a></p>", "markdown": "[uno](https://a.it) [due](https://b.it) tre"},
+  {"name": "list in a definition", "html": "<p>x</p><dl><dt>T</dt><dd><p>uno</p><ul><li>due</li></ul></dd><dt>V</dt><dd>tre</dd></dl><p>y</p>", "markdown": "x\n\nT\n\n: uno\n\n  - due\n\nV\n\n: tre\n\ny"},
+  {"name": "unusable cell spans", "html": "<table><tr><td colspan=\"0\">a</td><td rowspan=\"x\">b</td></tr><tr><td colspan=\"-2\">c</td></tr></table>", "markdown": "| a | b |\n| --- | --- |\n| c |"},
+  {"name": "the page title is not text", "html": "<html><head><title>Pagina &amp; prova</title></head><body><h1>Capo</h1><p>testo</p></body></html>", "markdown": "# Capo\n\ntesto"},
+  {"name": "an icon title is not text", "html": "<p>prima <svg><title>icona</title><path d=\"M0 0\"/></svg>dopo</p>", "markdown": "prima dopo"},
+  {"name": "italic inside a word", "html": "<p>in<em>felice</em>, <em>auto</em>mobile e <i>solo</i> <b>in<i>de</i>ciso</b></p>", "markdown": "in*felice*, *auto*mobile e _solo_ **in*de*ciso**"},
+  {"name": "bold italic against a word", "html": "<p>a<b><i>b</i></b>c <i><b>d</b></i>è <i>l</i>’altro</p>", "markdown": "a***b***c ***d***è _l_’altro"},
+  {"name": "italic inside a word of a cell", "html": "<table><tr><td>re<i>tro</i></td><td><i>b</i></td></tr></table>", "markdown": "| re*tro* | _b_ |\n| --- | --- |"}
+]

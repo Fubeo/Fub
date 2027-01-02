@@ -20,8 +20,12 @@
 //! `vectorcraft_engine::guard::catch_panic`: il gesto è `unsupported`, la
 //! sessione si ricarica dalla copia e l'istanza resta viva.
 
+mod difese;
 /// Disegnare le forme.
 pub mod forme;
+mod misure;
+/// I punti scelti dagli strumenti del motore fra un gesto e il successivo.
+pub mod scelti;
 /// Selezionare, spostare, ridimensionare e ruotare.
 pub mod selezione;
 /// Gli strumenti del motore come sono (`DrawingTool::Engine`).
@@ -198,11 +202,14 @@ pub(crate) struct Banco {
     /// I punti che lo strumento del motore aveva scelti alla fine dell'ultimo
     /// commit, col suo id (i punti di larghezza della Larghezza, i punti della
     /// Maglia): `ripristina` rimette lo strumento a capo, e il gesto dopo li
-    /// sceglie di nuovo con dei clic ([`strumento::rimetti_i_scelti`]), come
-    /// i comandi che li leggono ([`strumento::scelti_per_il_comando`]). Resta
+    /// sceglie di nuovo con dei clic ([`scelti::rimetti_i_scelti`]), come
+    /// i comandi che li leggono ([`scelti::scelti_per_il_comando`]). Resta
     /// fra una revisione e l'altra, perché è il commit stesso a cambiare la
     /// revisione.
-    pub(crate) scelti_dello_strumento: Option<strumento::Scelti>,
+    pub(crate) scelti_dello_strumento: Option<scelti::Scelti>,
+    /// Ciò che Copia o Taglia ha preso: resta fra una revisione e l'altra,
+    /// come gli appunti del motore.
+    pub(crate) appunti: Option<differenza::Appunti>,
 }
 
 impl Banco {
@@ -235,6 +242,7 @@ impl Banco {
                 ponte: strumento::Ponte::default(),
                 ultimo_di_selezione: None,
                 scelti_dello_strumento: None,
+                appunti: None,
             })
         })
     }
@@ -268,9 +276,13 @@ impl Banco {
             // Anche la sostituzione è andata in panico: una sessione nuova,
             // con le preferenze del disegno e non quelle di serie (che
             // altrimenti si salverebbero in `draw.motore` come un cambio).
-            if let Ok(mut s) = vectorcraft_engine::guard::catch_panic(Session::new) {
-                s.prefs = self.prefs.clone();
+            let prefs = &self.prefs;
+            if let Ok(s) = vectorcraft_engine::guard::catch_panic(|| {
+                let mut s = Session::new();
+                s.prefs = prefs.clone();
                 s.add_document((*copia.documento).clone(), None);
+                s
+            }) {
                 self.sessione = s;
             }
         }
@@ -301,8 +313,30 @@ impl Banco {
         esito
     }
 
-    /// Esegue un pezzo del gesto `gesto` sulla copia `copia`.
+    /// Rimette nella sessione le preferenze del disegno, senza ciò che uno strumento ha cambiato
+    /// per il suo gesto (le calamite spente, il testo segnaposto). Le opzioni tenute degli
+    /// strumenti restano: sono del motore, non del gesto.
+    pub fn preferenze_del_disegno(&mut self) {
+        let sessione = &mut self.sessione;
+        let tenute = std::mem::take(&mut sessione.prefs.tool_settings);
+        let raggio = sessione.prefs.corner_radius;
+        sessione.prefs = self.prefs.clone();
+        sessione.prefs.tool_settings = tenute;
+        sessione.prefs.corner_radius = raggio;
+    }
+
+    /// Esegue un pezzo del gesto `gesto` sulla copia `copia`. Quando il gesto finisce, comunque
+    /// finisca (commit, annullato, rifiutato), la sessione torna alle preferenze del disegno: i
+    /// comandi che vengono dopo non vedono quelle del gesto.
     pub fn gesto(&mut self, copia: &Copia, gesto: &DrawingGesture) -> DrawingOutcome {
+        let esito = self.pezzo_di_gesto(copia, gesto);
+        if self.in_corso.is_none() {
+            self.preferenze_del_disegno();
+        }
+        esito
+    }
+
+    fn pezzo_di_gesto(&mut self, copia: &Copia, gesto: &DrawingGesture) -> DrawingOutcome {
         let mut esito = esito_vuoto(gesto.revision);
         if gesto.phase == DrawingPhase::Cancel {
             let del_motore = matches!(
@@ -459,6 +493,7 @@ pub(crate) fn selezione_di_fub(
     selezione: &[NodeId],
 ) -> Vec<String> {
     let mut fuori: Vec<String> = Vec::new();
+    let mut visti: std::collections::HashSet<String> = std::collections::HashSet::new();
     for n in selezione {
         // Il tracciato che ritaglia si sceglie con la forma del suo
         // `clipPath` quando il file le dà un id (`Mappa::lega_i_ritagli`);
@@ -474,15 +509,13 @@ pub(crate) fn selezione_di_fub(
             maschera_del_ritaglio(&copia.documento, *n).unwrap_or(*n)
         };
         let id = differenza.ids.get(n).cloned().or_else(|| {
-            copia
-                .mappa
-                .del_nodo(*n)
-                .and_then(|i| copia.mappa.elemento(i))
+            let suo = copia.mappa.del_nodo(*n);
+            suo.and_then(|i| copia.mappa.elemento(i))
                 .filter(|e| e.ruolo != fub_scene::Role::Paper)
                 .and_then(|e| e.id.clone())
         });
         if let Some(id) = id {
-            if !fuori.contains(&id) {
+            if visti.insert(id.clone()) {
                 fuori.push(id);
             }
         }

@@ -273,7 +273,7 @@ Tutti i comandi girano da `apps/client/`; gli script sorgente sono in
 | `npm run bench:ink` | l'inchiostro in TypeScript e in WebAssembly, fianco a fianco |
 | `npm run bench:fidelity` | la fedeltà pixel dei disegni (foglio, PNG, Lettura) |
 | `npm run bench:grid` | i gesti della griglia con mouse e tastiera veri |
-| `npm run bench:cursore` | in Scrittura, elemento per elemento a 1280 e 700 px, un clic vero su una lettera: il cursore è su quella lettera, il testo e la cornice non si sono mossi più di 2 px, ciò che si batte compare lì (`-- --only=riquadro`, `-- --larga=700`; i casi in `bench/cursore-fermo-casi.mjs`) |
+| `npm run bench:cursore` | in Scrittura, elemento per elemento a 1280 e 700 px, un clic vero su una lettera: il cursore è su quella lettera, il testo e la cornice non si sono mossi più di 2 px, ciò che si batte compare lì (`-- --only=riquadro`, `-- --larga=700`; i casi in `bench/cursore-fermo-casi.mjs`); `npm run bench:forma` fa lo stesso fuori dalle note, a 1280 e 700 px, il doppio clic su un testo che si scrive sul posto (nome nella testata, cella e linguetta di un foglio, gruppo e scheda della lavagna): il testo e i vicini non si muovono più di 2 px, il carattere resta lo stesso, con Esc torna tutto com'era; nella scheda della lavagna anche ogni parola di elenchi, compiti, citazioni e codice, e dei compiti di una scheda di nota (`-- --only=lavagna`, `-- --larga=700`; `bench/forma-ferma.mjs`) |
 | `npm run bench:graph-scale` | il grafo a 2k/10k nodi: tempi, heap, soak |
 | `npm run bench:large` | i disegni grandi (da 200 a 49 900 elementi) nell'app vera |
 | `npm run bench:tree` | l'albero di un vault da 5.000 file: primo disegno, apertura, scorrimento, ricerca, a velocità normale e con la pagina quattro volte più lenta |
@@ -339,7 +339,7 @@ appena qualcuno inserisce un item nel mezzo.
   `main`: tutto tranne le foto. Un push nuovo su una PR annulla la corsa di prima.
 - Su una PR `cosa cambia` salta ciò che il diff non può rompere (regole e motivi in `ci.yml`): un
   job saltato così è verde. Se cambiano solo client, documenti, `.claude/` e script (`nativo` falso)
-  girano soltanto i test Rust che leggono quei file, e non girano varianti di feature e LibreOffice; i banchi del browser guardano solo le aree toccate ([quali](visual-bench.md)). Il resto lo prova `main`.
+  girano soltanto i test Rust che leggono quei file, e non girano varianti di feature e LibreOffice; i banchi del browser guardano solo le aree toccate ([quali](visual-bench.md)), e conformità al prototipo e movimento girano solo se la PR tocca il loro banco. Il resto lo prova `main`.
 - **Le foto** (`banco visivo`) si rifanno una volta sola, a fine area, sulla PR di un ramo
   `foto/<area>`, con tutte le scene (riga «Foto di fine area» di `docs/TODO.md`). Fino ad allora possono essere indietro.
 - Un cambio che può rompersi solo su Windows (percorsi, file bloccati, processi) si prova prima di unirlo con `ci.yml` a mano sul ramo.
@@ -368,15 +368,16 @@ appena qualcuno inserisce un item nel mezzo.
 - I workspace di `vendor/` hanno un job per motore in parallelo, `motori in
   vendor (motore)` (in fila erano 34 minuti): su una PR solo se tocca
   `vendor/`, `.cargo/`, una `rust-toolchain` o `ci.yml`; su `main` sempre.
-- In tre job girano anche i test del client (`vitest --shard`, accanto a
-  `client`: tipi, tema, build e confini) e le varianti di feature.
+- Accanto a `client` (tipi, tema, build, confini) girano le varianti di feature e, in tre job di pari peso, i test
+  del client: se la PR non lo tocca, solo [quelli che leggono i file cambiati](../../.github/scripts/test-del-client-toccati.mjs).
 - La WebView vera gira in due job con la stessa app, compilata una volta da `l'app per la WebView vera`:
   R1 (la memoria, quindici giri) da sola, e gli altri scenari insieme. Non gira su una PR in bozza, né su
   una pronta che non tocca il codice nativo, le dipendenze o la build del client (`webview` di `cosa cambia`).
 - La cache Rust salva solo da `main` (budget di 10 GB); gli altri job leggono
   la test cache di Linux (`shared-key: test`) senza risalvarla. Il motore dei documenti si compila una volta, in `invarianti`, e ha una cache sua ([le scene dei documenti](../architecture/documenti-nel-client.md#le-scene-del-banco)).
-- Il job supply chain scrive la SBOM Rust con `.github/scripts/sbom.mjs`, da
-  `cargo metadata`, e fallisce se non corrisponde a `Cargo.lock`.
+- I pacchetti apt passano da [`pacchetti-di-sistema.sh`](../../.github/scripts/pacchetti-di-sistema.sh): scarico a tempo, poi si riprova
+  da `archive.ubuntu.com` tenendo ciò che è arrivato. Un rosso «Specchio di Ubuntu lento o guasto» non è di Fub: rilancia il job.
+- Il job supply chain scrive la SBOM Rust con `.github/scripts/sbom.mjs`, da `cargo metadata`, e fallisce se non corrisponde a `Cargo.lock`.
 - `motori-provenienza.yml` riscarica ogni copia di `vendor/` ogni settimana e
   sulle PR che toccano `vendor/` o `tools/vendor-craft/`, con strumento e
   upstream della base (motori: `vendor.mjs verify-upstream`; dati: sha256
@@ -386,8 +387,7 @@ appena qualcuno inserisce un item nel mezzo.
   base salvo l'aggiunta; upstream e mirror restano quelli della base.
 - Il gate di release (`.github/scripts/check-release-gate.mjs`) vuole verdi ogni
   job di un push su `main` e le foto, quindi una corsa a mano sul commit del tag: aggiungere o rinominare un job richiede di aggiornarlo.
-- Un test noto come instabile ha un'issue aperta: rilancia una volta i job
-  falliti; se un job resta rosso, indaga prima di dirlo instabile.
+- Un test noto come instabile ha un'issue aperta: rilancia una volta i job falliti; se un job resta rosso, indaga prima di dirlo instabile.
 - Una corsa: `gh run view <corsa> --json jobs`; il log di un job: `gh api repos/Fubeo/Fub/actions/jobs/<job>/logs`;
   un artefatto: `gh api repos/Fubeo/Fub/actions/artifacts/<id>/zip` (`gh run download` ne rifiuta alcuni).
 
@@ -395,7 +395,7 @@ appena qualcuno inserisce un item nel mezzo.
 
 Quando la CI di una PR `foto/<area>` cade **soltanto** sul banco visivo,
 [`baseline.yml`](../../.github/workflows/baseline.yml) committa sul ramo, come
-`github-actions[bot]`, le foto del runner nuove e cambiate (mai cancellazioni),
+`github-actions[bot]`, le foto nuove, cambiate o diverse sotto la soglia (mai cancellazioni),
 poi rilancia `npm-supply-chain.yml` e `ci.yml` con `riuso_di=<corsa>` (senza,
 se il ramo è partito prima di questo input). Non agisce su un fork, sul ramo
 predefinito, se il ramo è andato avanti o se la PR ha l'etichetta

@@ -11,7 +11,7 @@
 //
 // Ogni prova è costruita, non aspettata: si emette l'evento e si guarda chi
 // risponde. Un ascoltatore che non c'è più non si dimostra col tempo.
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { openLifetime } from "./lifetime";
 
 describe("Lifetime", () => {
@@ -115,5 +115,23 @@ describe("Lifetime", () => {
     lifetime.close();
     document.dispatchEvent(new MouseEvent("click"));
     expect(hits).toBe(0);
+  });
+
+  it("una vita figlia finisce con la madre, e chiusa prima non le lascia niente", () => {
+    const parent = openLifetime();
+    const done: string[] = [];
+    parent.add(() => done.push("madre"));
+    const early = parent.child();
+    early.add(() => done.push("prima"));
+    parent.child().add(() => done.push("dopo"));
+    early.close();
+    expect(done).toEqual(["prima"]);
+    // Dimenticata: la madre non richiude la figlia già chiusa.
+    const close = vi.spyOn(early, "close");
+    parent.close();
+    expect(close).not.toHaveBeenCalled();
+    expect(done).toEqual(["prima", "dopo", "madre"]);
+    // Da una madre chiusa nasce già chiusa.
+    expect(parent.child().closed).toBe(true);
   });
 });

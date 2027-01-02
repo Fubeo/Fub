@@ -264,12 +264,18 @@ nome nuovo è ambiguo; cambia soltanto la pagina dentro `[[…]]` (titolo,
 blocco, testo mostrato, virgolette e resto dello YAML restano). Si riscrive
 esattamente ciò che l'indice conta come link: un `[[…]]` dentro altro testo,
 in un commento YAML o in una chiave resta com'è, e un `[[` letterale non
-chiuso non nasconde il link che lo segue. Ogni nota
-si scrive con la sua revisione, nello stesso annullamento della rinomina.
-Una nota cambiata nel frattempo, o un nome nuovo con caratteri che in una
-proprietà cambierebbero il link (`"`, `|`, `#`, `[`…), lascia il link col
-nome vecchio: la rinomina riesce, e l'esito nomina quelle note
-(`partial`), che l'app mostra come un avviso di guasto. Un'archiviazione
+chiuso non nasconde il link che lo segue. Vale
+anche per un link sulla riga sotto la chiave, e per uno scritto con gli escape
+dello YAML (`''` fra apici, `\"` o `\u00e0` fra virgolette): la pagina si legge e
+si riscrive come la vuole quella scrittura. Ogni nota si scrive con la sua
+revisione, nello stesso annullamento della rinomina. Un link che non si può
+scrivere resta col nome vecchio senza trattenere gli altri della stessa nota:
+succede se la nota è cambiata nel frattempo, se il nome nuovo ha caratteri che
+in una proprietà cambierebbero il link (`|`, `#`, `[`…), o se il link sta in una
+forma che Fub non riscrive (una pagina spezzata su due righe). La rinomina
+riesce, e l'esito nomina ogni nota così una volta, col motivo (in `partial`, o
+nell'avviso di `folder.rename`), che
+l'app mostra come un avviso di guasto. Un'archiviazione
 interrotta dopo lo spostamento, ripresa al lancio seguente, cerca i link
 di proprietà rimasti al percorso vecchio e li riscrive allo stesso modo
 (una nota già riscritta non cambia due volte).
@@ -333,7 +339,7 @@ stessa compare, un link rotto no, un payload diverso è `bad_args`. Il costo
 cresce coi link che arrivano ai bersagli, non col vault. È custom e non un
 caso nuovo di `query-predicate` perché da `0.2.0` la WIT non prende casi
 nuovi (ADR 0238), e così la foglia arriva anche ai plugin già compilati.
-«Collegata da» è questa foglia, una domanda per ogni Relazione dichiarata,
+«Collegata da» è questa foglia, una domanda per ogni chiave dichiarata Relazione o Persone,
 sia in `fub_features::properties::linked_from` sia nella riga della testata
 (`state/relation-linkers.ts`). La colonna `linked_from.<chiave>` di una Base
 dà la stessa risposta senza la foglia: `derive` rovescia le note legate che
@@ -406,7 +412,7 @@ com'è, e il Fub nuovo lo rilegge intero.
 | `property.key.rename` | rinomina la chiave nelle note; il tipo, le opzioni e il bersaglio passano alla chiave nuova, se non ne ha già |
 | `property.option.set` | aggiunge, rinomina, colora e raggruppa un'opzione |
 | `property.target.set` | dice o toglie il bersaglio di una Relazione |
-| `property.types.restore` | rimette il registro a un testo di prima: è l'annullo delle opzioni e del bersaglio |
+| `property.types.restore` | rimette il registro a un testo di prima: è l'annullo delle opzioni e del bersaglio, e con `key` quello di una rinomina |
 
 `property.option.set` prende:
 
@@ -432,8 +438,10 @@ Lo stesso gesto due volte non scrive la seconda volta e non ha annullo. Ogni
 scrittura ha un annullo: `property.types.restore` col testo di prima e il
 testo che la scrittura ha lasciato. Rimette il testo di prima byte per byte,
 e solo se il registro vale ancora il testo lasciato: un registro cambiato nel
-frattempo non si sovrascrive (`conflict`). Un testo illeggibile non entra nel
-registro da qui.
+frattempo non si sovrascrive (`conflict`). Con `key`, di un registro cambiato
+rimette la sola voce di quella chiave (tipo, opzioni, bersaglio), se è ancora
+quella lasciata; se no non tocca niente, e non è un errore. Un testo illeggibile
+non entra nel registro da qui.
 
 ## Il mirror
 

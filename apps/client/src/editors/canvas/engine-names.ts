@@ -1,6 +1,7 @@
 // Il motore della lavagna: gli aiuti dopo la classe (le toppe, i nomi delle
 // schede e delle note nuove, i link delle schede). Tolti da `engine.ts`.
 
+import { cutText } from "../../rules/short-text";
 import { t } from "../../i18n/strings";
 import { lineFeeds, operationFromText, type TextOperation } from "../core/text-operation";
 import { searchedName } from "../../rules/searched-name";
@@ -15,7 +16,7 @@ import { type CanvasNode } from "./model";
 import { CanvasCoreError, type CanvasIntentOp, type CanvasSourceEdit } from "./wasm/core";
 import { composingKey } from "../../kit/ime";
 import { CardLinkRef } from "./engine-options";
-import { CanvasStep, PendingText } from "./engine-parts";
+import { type CardField, CanvasStep, PendingText } from "./engine-parts";
 import { externalUrl } from "./engine-geometry";
 
 /**
@@ -35,6 +36,11 @@ export function setOp<T extends { readonly id: string }>(before: T, after: T): C
     if (!(key in now) && key !== "id") fields[key] = null;
   }
   return Object.keys(fields).length > 0 ? { op: "set", id: before.id, fields } : null;
+}
+
+/** Il campo che si scrive in una scheda della specie di `node`. */
+export function fieldOf(node: CanvasNode): CardField {
+  return node.type === "text" ? "text" : node.type === "group" ? "label" : node.type === "link" ? "url" : "file";
 }
 
 /**
@@ -242,7 +248,7 @@ export function nodeTitle(node: CanvasNode): string {
   let title = "";
   switch (node.type) {
     case "text":
-      title = textCardName(typeof node.text === "string" ? node.text : "").slice(0, TITLE_TEXT_MAX);
+      title = cutText(textCardName(typeof node.text === "string" ? node.text : ""), TITLE_TEXT_MAX);
       break;
     case "file":
       title = node.file ?? "";

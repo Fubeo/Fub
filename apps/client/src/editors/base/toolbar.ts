@@ -277,12 +277,10 @@ export function mountBaseToolbar(actions: BaseToolbarActions): BaseToolbar {
     const plan = model.plan;
     if (!plan) return;
     const content = element("div", "base-filter");
-    const titleId = identifier("base-filter-title");
     const title = element("p", "base-pop-title", t("base.filter.title", { name: plan.view }));
-    title.id = titleId;
     const rowsBox = element("div", "base-filter-rows");
     const visualNote = element("p", "base-pop-note");
-    const addButton = textButton({ label: t("base.filter.add"), onPress: () => { mode = "visual"; draft = [...(draft ?? []), { subject: subjects(plan, [], true)[0] ?? "", op: "is", value: "" }]; drawRows(); syncSearch(); } });
+    const addButton = textButton({ label: t("base.filter.add"), onPress: () => { mode = "visual"; touched = true; draft = [...(draft ?? []), { subject: subjects(plan, [], true)[0] ?? "", op: "is", value: "" }]; drawRows(); syncSearch(); } });
     addButton.classList.add("base-filter-add");
     const searchTitle = element("label", "base-pop-title", t("base.filter.search"));
     const searchField = document.createElement("input");
@@ -326,7 +324,6 @@ export function mountBaseToolbar(actions: BaseToolbarActions): BaseToolbar {
     let stale = false;
     const opaque = isOpaque(plan.filters) || (draft === null && initialSearch === null);
     searchField.value = initialSearch ?? (draft ? nearestSearch(draft, typed) ?? "" : "");
-    const datalists: HTMLDataListElement[] = [];
 
     const conditionRow = (condition: VisualCondition, index: number): HTMLElement => {
       const row = element("div", "base-filter-row");
@@ -356,7 +353,6 @@ export function mountBaseToolbar(actions: BaseToolbarActions): BaseToolbar {
         const list = document.createElement("datalist");
         list.id = identifier("base-filter-values");
         for (const each of suggestions) list.append(option(each));
-        datalists.push(list);
         value.setAttribute("list", list.id);
         row.append(list);
       }
@@ -394,7 +390,6 @@ export function mountBaseToolbar(actions: BaseToolbarActions): BaseToolbar {
       return row;
     };
     const drawRows = (): void => {
-      datalists.length = 0;
       rowsBox.replaceChildren(...(draft ?? []).map(conditionRow));
       addButton.hidden = opaque;
       showValueProblem();
@@ -408,7 +403,7 @@ export function mountBaseToolbar(actions: BaseToolbarActions): BaseToolbar {
     // Un valore che non si legge nella specie della sua proprietà: la nota lo
     // dice, e «Applica» aspetta.
     const showValueProblem = (): void => {
-      const wrong = mode === "visual" ? (draft ?? []).map((condition) => [condition, valueProblem(condition, typed)] as const).find(([, kind]) => kind !== null) : undefined;
+      const wrong = mode === "visual" ? (draft ?? []).map((condition) => [condition, valueProblem(condition, typed, plan.filters)] as const).find(([, kind]) => kind !== null) : undefined;
       // Un numero scritto nella lingua per una proprietà che non ha solo
       // numeri si cerca come testo: la nota lo dice, «Applica» resta.
       const asText = wrong || mode !== "visual" ? undefined : (draft ?? []).map((condition) => [condition, numberAsText(condition, typed)] as const).find(([, number]) => number !== null);
@@ -422,9 +417,9 @@ export function mountBaseToolbar(actions: BaseToolbarActions): BaseToolbar {
     // La forma a vista è cambiata: la ricerca la ridice, o dice la più vicina.
     const syncSearch = (): void => {
       const current = draft ?? [];
-      const exact = searchOf(filterOfVisual(current, typed));
+      const exact = searchOf(filterOfVisual(current, typed, plan.filters));
       problem = null;
-      parsed = filterOfVisual(current, typed);
+      parsed = filterOfVisual(current, typed, plan.filters);
       if (exact !== null) {
         searchField.value = exact;
         searchNote.textContent = "";
@@ -456,8 +451,8 @@ export function mountBaseToolbar(actions: BaseToolbarActions): BaseToolbar {
       draft = visualOf(result.ok, typed);
       drawRows();
     };
-    const finalFilter = (): FilterDef | null => mode === "visual" ? filterOfVisual(draft ?? [], typed) : parsed;
-    const blocked = (): boolean => mode === "visual" && (draft ?? []).some((condition) => valueProblem(condition, typed) !== null);
+    const finalFilter = (): FilterDef | null => mode === "visual" ? filterOfVisual(draft ?? [], typed, plan.filters) : parsed;
+    const blocked = (): boolean => mode === "visual" && (draft ?? []).some((condition) => valueProblem(condition, typed, plan.filters) !== null);
     const updateApply = (): void => {
       const next = finalFilter();
       apply.disabled = stale || opaque || !writable() || next === null || problem !== null || blocked() || sameFilter(next, plan.filters);
@@ -509,7 +504,7 @@ export function mountBaseToolbar(actions: BaseToolbarActions): BaseToolbar {
   const openSort = (): void => {
     const plan = model.plan;
     if (!plan) return;
-    const keys = [...plan.columns.filter((key) => !key.startsWith("formula.")), ...subjects(plan, []).filter((key) => !plan.columns.some((column) => sameKey(column, key)))];
+    const keys = [...plan.columns, ...subjects(plan, []).filter((key) => !plan.columns.some((column) => sameKey(column, key)))];
     const items = sortMenuItems({
       sort: plan.sort, keys, label: (key) => labelOf(plan, key), icon: sortKeyIcon, writable: writable(),
       write: (value) => { if (writable()) actions.write("sort", value); },
@@ -645,6 +640,8 @@ export function mountBaseToolbar(actions: BaseToolbarActions): BaseToolbar {
 
   // ---- Nuova --------------------------------------------------------------
   const openTemplates = async (): Promise<void> => {
+    if (closeOpened(templateButton)) return;
+    const turn = ++menuTurn;
     let items: MenuItem[];
     try {
       const templates = await actions.templates();
@@ -654,7 +651,10 @@ export function mountBaseToolbar(actions: BaseToolbarActions): BaseToolbar {
     } catch (failure) {
       items = [{ label: t("base.new.templates_failed", { reason: errorText(failure, "specie") }), disabled: true }];
     }
-    if (!lifetime.closed && templateButton.isConnected) showContextMenu(templateButton, items, { label: t("base.new.template") });
+    // Mentre l'elenco arrivava la vista può essere cambiata, un altro menu
+    // essersi aperto, la Base essere passata in sola lettura: non si apre più.
+    if (turn !== menuTurn || lifetime.closed || !templateButton.isConnected || templateButton.disabled || !writable()) return;
+    openMenu(templateButton, items, t("base.new.template"));
   };
 
   lifetime.listen(filterButton, "click", openFilter);
@@ -675,17 +675,32 @@ export function mountBaseToolbar(actions: BaseToolbarActions): BaseToolbar {
     search.value = "";
     actions.search();
   });
-  lifetime.listen(moreButton, "click", () => showContextMenu(moreButton, actions.more(), { label: t("base.tool.more") }));
+  lifetime.listen(moreButton, "click", () => openMenu(moreButton, actions.more(), t("base.tool.more")));
   // Il menu aperto da un pulsante della barra, se c'è: la superficie lo
   // chiude quando la vista cambia.
   let menuOpen = false;
+  // Cresce a ogni menu aperto o chiuso: chi aspettava per aprirne uno vede
+  // che il suo momento è passato.
+  let menuTurn = 0;
   const closeMenu = (): void => {
+    menuTurn++;
     if (!menuOpen) return;
     menuOpen = false;
     closeContextMenu();
   };
   lifetime.add(closeMenu);
+  // Il secondo clic sul pulsante di un menu aperto lo chiude.
+  const closeOpened = (anchor: HTMLButtonElement): boolean => {
+    if (!menuOpen || anchor.getAttribute("aria-expanded") !== "true") return false;
+    closeMenu();
+    return true;
+  };
   const openMenu = (anchor: HTMLButtonElement, items: MenuItem[], label: string, header?: { icon: string; kind: string }, title?: string): void => {
+    if (closeOpened(anchor)) return;
+    // Quello di prima si chiude adesso: il suo `onClose`, arrivando dopo,
+    // direbbe chiuso il menu nuovo, che resterebbe aperto a Base chiusa.
+    closeContextMenu();
+    menuTurn++;
     anchor.setAttribute("aria-expanded", "true");
     menuOpen = true;
     showContextMenu(anchor, items, {
@@ -744,6 +759,8 @@ export function mountBaseToolbar(actions: BaseToolbarActions): BaseToolbar {
       hiddenViews.unshift(tab.dataset.view!);
       labelMore();
     }
+    // Con la sola vista scelta non c'è niente da elencare.
+    moreTabs.hidden = hiddenViews.length === 0;
     return !overflowing();
   };
   // Se nemmeno la vista scelta e «Altre N viste» stanno accanto agli

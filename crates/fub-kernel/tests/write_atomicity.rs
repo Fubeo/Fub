@@ -257,3 +257,64 @@ fn opaque_bytes_change_an_entry_not_an_invented_document() {
         fub_abi::Event::DocumentChanged { id: changed, .. } if changed == &id
     )));
 }
+
+/// I ganci di scrittura girano dopo la preparazione: un nome già preso, anche
+/// scritto in un'altra forma Unicode, si rifiuta prima.
+#[test]
+fn a_new_file_whose_normalized_name_is_taken_is_refused_before_the_hooks() {
+    let mut ws = vault();
+    ws.write_document_bytes(&DocId::new("caff\u{e8}.fal"), b"uno\n", None)
+        .unwrap();
+
+    let refused = ws.prepare_document_bytes_write(&DocId::new("caffe\u{300}.fal"), None);
+
+    assert!(matches!(
+        refused.err(),
+        Some(fub_kernel::KernelError::AlreadyExists(_))
+    ));
+}
+
+/// Depositare byte è riportare un file com'era: una copia di sicurezza che ne
+/// rimette uno illeggibile non può fermarsi lì. Nasce senza modello, come
+/// all'apertura del vault.
+#[test]
+fn a_new_file_its_format_cannot_read_is_still_born_byte_for_byte() {
+    let mut ws = vault();
+    for (name, bytes) in [
+        ("latino.fal", b"caff\xe8".as_slice()),
+        ("rifiutata.fal", b"BOOM".as_slice()),
+    ] {
+        let id = DocId::new(name);
+        let born = ws
+            .write_document_bytes(&id, bytes, None)
+            .unwrap_or_else(|error| panic!("{name} nasce: {error}"));
+        assert_eq!(std::fs::read(ws.root().join(name)).unwrap(), bytes);
+        assert_eq!(born, fub_abi::Revision::of_bytes(bytes));
+
+        // Una riscrittura illeggibile resta un rifiuto, e non tocca il disco.
+        assert!(ws
+            .write_document_bytes(&id, b"BOOM \xff", Some(born))
+            .is_err());
+        assert_eq!(std::fs::read(ws.root().join(name)).unwrap(), bytes);
+    }
+}
+
+/// Lo stesso file, cestinato, torna com'era andato: il suo formato non lo
+/// legge, ma resta un file del vault.
+#[test]
+fn a_file_its_format_cannot_read_comes_back_from_the_trash() {
+    let mut ws = vault();
+    for (name, bytes) in [
+        ("latino.fal", b"caff\xe8".as_slice()),
+        ("rifiutata.fal", b"BOOM".as_slice()),
+    ] {
+        let id = DocId::new(name);
+        ws.write_document_bytes(&id, bytes, None).expect("nasce");
+        let trashed = ws.delete_document(&id).expect("si cestina");
+        assert!(!ws.root().join(name).exists());
+        let back = fub_testkit::restore_document(&mut ws, &trashed, None)
+            .unwrap_or_else(|error| panic!("{name} torna: {error}"));
+        assert_eq!(back, id);
+        assert_eq!(std::fs::read(ws.root().join(name)).unwrap(), bytes);
+    }
+}

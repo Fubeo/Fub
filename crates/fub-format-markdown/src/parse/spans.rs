@@ -4,7 +4,7 @@
 use super::*;
 
 /// Un paragrafo che è **soltanto** un'ancora: `^abc` su una riga sua.
-pub(super) fn lone_anchor(block: &Block) -> Option<String> {
+fn lone_anchor(block: &Block) -> Option<String> {
     match block {
         Block::Paragraph {
             inlines,
@@ -15,7 +15,7 @@ pub(super) fn lone_anchor(block: &Block) -> Option<String> {
     }
 }
 
-pub(super) fn set_anchor(block: &mut Block, id: String) {
+fn set_anchor(block: &mut Block, id: String) {
     match block {
         Block::Heading { anchor, .. }
         | Block::Paragraph { anchor, .. }
@@ -29,8 +29,63 @@ pub(super) fn set_anchor(block: &mut Block, id: String) {
     }
 }
 
+/// Aggiunge un blocco appena convertito ai suoi fratelli, di primo livello o
+/// dentro un contenitore.
+///
+/// L'ancora su riga propria (`^abc` da solo, subito dopo un blocco) è la sola
+/// forma con cui si indirizza un contenitore — una lista, una tabella, una
+/// citazione — perché lì dentro non c'è una coda di testo dove scriverla. Non è
+/// un blocco: appartiene a quello che la precede.
+pub(super) fn push_block(siblings: &mut Vec<Block>, block: Block, acc: &mut Acc) {
+    if let Some(id) = lone_anchor(&block) {
+        if let Some(prev) = siblings.last_mut().filter(|p| p.anchor().is_none()) {
+            set_anchor(prev, id);
+            if let Some(a) = acc.anchors.last_mut() {
+                a.span = prev.span();
+            }
+            return;
+        }
+    }
+    siblings.push(block);
+}
+
 pub(super) fn span_of<'a>(node: &'a AstNode<'a>, offsets: &Offsets<'_>) -> Span {
-    sourcepos_span(node.data.borrow().sourcepos, offsets)
+    let ast = node.data.borrow();
+    let span = sourcepos_span(ast.sourcepos, offsets);
+    // Il paragrafo staccato da sopra una tabella: con le righe a `\r\n` comrak
+    // gli dà per fine l'inizio della sua ultima riga. Finisce dove finisce lei.
+    let above_a_table = matches!(ast.value, NodeValue::Paragraph)
+        && node
+            .next_sibling()
+            .is_some_and(|next| matches!(next.data.borrow().value, NodeValue::Table(_)));
+    if above_a_table {
+        let end = offsets.line_end(ast.sourcepos.end.line);
+        return Span::new(span.start, end.max(span.start));
+    }
+    // Una tabella tiene per intero la sua ultima riga, e con lei chi finisce con
+    // lei: comrak la chiude prima quando la riga è rientrata più del contenitore.
+    if ast.value.block() {
+        let mut last = Some(node);
+        while let Some(at) = last {
+            let ast = at.data.borrow();
+            if matches!(ast.value, NodeValue::Table(_)) {
+                let line = offsets.line_text_end(ast.sourcepos.end.line);
+                return Span::new(span.start, span.end.max(line));
+            }
+            last = at
+                .last_child()
+                .filter(|child| child.data.borrow().value.block());
+        }
+    }
+    // Un blocco finisce al più tardi con la sua ultima riga. Quello di HTML
+    // dentro una voce rientrata con un tab per comrak va oltre: del tab
+    // consumato a metà conta anche gli spazi che ha messo al suo posto, e le
+    // righe vuote che seguono finirebbero nel blocco, nella voce e nell'elenco.
+    if ast.value.block() {
+        let end = offsets.line_end(ast.sourcepos.end.line).max(span.start);
+        return Span::new(span.start, span.end.min(end));
+    }
+    span
 }
 
 /// Lo span di un figlio, ritagliato su quello del padre.
@@ -101,7 +156,28 @@ pub(super) struct FoundAnchor {
 /// quello del solo marcatore. Il `^` deve essere preceduto da spazio: senza
 /// quella condizione `2^10` in fondo a un paragrafo diventerebbe un'ancora.
 pub(super) fn trailing_anchor(source: &str, span: Span, acc: &mut Acc) -> Option<FoundAnchor> {
-    let slice = source.get(span.start..span.end)?;
+    anchor_before(source, span, span.end, acc)
+}
+
+/// L'ancora in coda al testo di un titolo: in uno sottolineato con `===` o
+/// `---` sta sulla riga sopra la sottolineatura, che non è testo.
+pub(super) fn heading_anchor(
+    source: &str,
+    span: Span,
+    setext: bool,
+    acc: &mut Acc,
+) -> Option<FoundAnchor> {
+    let mut end = span.end;
+    if setext {
+        let written = source.get(span.start..span.end)?.trim_end();
+        end = span.start + written.rfind(['\n', '\r'])?;
+    }
+    anchor_before(source, span, end, acc)
+}
+
+/// L'ancora con cui finisce il testo di `span`, che arriva a `end`.
+fn anchor_before(source: &str, span: Span, end: usize, acc: &mut Acc) -> Option<FoundAnchor> {
+    let slice = source.get(span.start..end)?;
     let trimmed = slice.trim_end();
     let at = trimmed.rfind('^')?;
     let written = &trimmed[at..];

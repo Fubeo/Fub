@@ -118,6 +118,13 @@ export function motivo(frase: string | null | undefined): string | null {
   return translate(text, 0);
 }
 
+/// Perché un comando dato con `run` non è entrato, nella lingua della shell, o
+/// `null` se non è arrivato. Un rifiuto col codice (`refusals.ts`) porta già la
+/// sua frase; gli altri portano quella del motore.
+export function perche(run: { readonly error?: string | null; readonly refusal?: unknown }): string | null {
+  return run.refusal ? run.error ?? null : motivo(run.error);
+}
+
 function translate(text: string, depth: number): string {
   const direct = known(text, depth);
   if (direct !== null) return direct;

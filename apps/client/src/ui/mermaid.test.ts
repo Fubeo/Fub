@@ -24,16 +24,18 @@ import { renderMarkdown } from "../editors/text/profiles/markdown/render";
 import { mountTree, unmountTree } from "./node";
 import type { UiNode } from "../host/contract";
 import { closeContextMenu } from "./menu";
+import { KEPT_HISTORY, pressFieldHistory } from "./field-history-test-support";
 import { closeLightbox } from "./lightbox";
 import { setReducedMotionPreference } from "../theme/reduced-motion";
 import { paletteFor } from "./mermaid-styles";
 import { diagramStylePreference, setDiagramStylePreference } from "../theme/diagram-style";
+import { commitFields } from "../state/open-fields";
 
 const renderer = vi.hoisted(() => ({ render: vi.fn(), initialize: vi.fn() }));
 vi.mock("mermaid", () => ({ default: renderer }));
 const ipc = vi.hoisted(() => ({
   setSetting: vi.fn(async (_key: string, _value: unknown) => {}),
-  saveArtifact: vi.fn(async (_name: string, _type: string, _bytes: readonly number[]) =>
+  saveArtifact: vi.fn(async (_name: string, _type: string, _bytes: Uint8Array) =>
     ({ status: "saved" as const, path: "/esportati/diagramma.svg" })),
 }));
 vi.mock("../host/ipc", () => ({ api: ipc }));
@@ -526,6 +528,7 @@ describe("il menu del tasto destro (E26)", () => {
     expect(renderer.render.mock.calls[renderer.render.mock.calls.length - 1]![1]).not.toContain("title");
     expect(caption.getAttribute("role")).toBe("textbox");
     caption.focus();
+    expect(pressFieldHistory(caption)).toEqual(KEPT_HISTORY);
     caption.textContent = "Altro";
     caption.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
     expect(caption.textContent).toBe("Il flusso");
@@ -648,7 +651,7 @@ describe("il menu del tasto destro (E26)", () => {
     const [name, type, bytes] = ipc.saveArtifact.mock.calls[0]!;
     expect(name).toBe("diagramma-flowchart.svg");
     expect(type).toBe("image/svg+xml");
-    const saved = new TextDecoder().decode(new Uint8Array(bytes));
+    const saved = new TextDecoder().decode(bytes);
     expect(saved).toContain('width="100"');
     expect(saved).toContain('height="40"');
     setReducedMotionPreference(false);
@@ -779,5 +782,73 @@ describe("la larghezza naturale del diagramma", () => {
     expect(naturalWidth(svg('width="100%" style="max-width: 188.5px;" viewBox="0 0 188.5 70"'))).toBe(189);
     expect(naturalWidth(svg('viewBox="-8 -8 320 90"'))).toBe(320);
     expect(naturalWidth(svg('width="100%"'))).toBeNull();
+  });
+});
+
+describe("la didascalia come campo aperto", () => {
+  it("chi lascia la pagina scrive la didascalia in corso e il blur successivo non la riscrive", async () => {
+    renderer.render.mockResolvedValue({ svg });
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:didascalia-campo");
+    const edits: unknown[] = [];
+    const source = "---\ntitle: Il flusso\n---\nflowchart LR; A-->B";
+    const diagram = mountedView(source, { editSource: (edit) => edits.push(edit) });
+    await vi.waitFor(() => expect(diagram.element.dataset.state).toBe("ready"));
+    const caption = diagram.caption.querySelector<HTMLElement>(".mermaid-diagram-caption-text")!;
+    caption.focus();
+    caption.textContent = "Altro";
+    expect(await commitFields()).toEqual([]);
+    expect(edits).toEqual([{ from: 4, to: 20, insert: "title: Altro" }]);
+    caption.dispatchEvent(new FocusEvent("blur"));
+    expect(edits).toHaveLength(1);
+  });
+
+  it("senza testo digitato o dopo lo smontaggio commitFields non scrive niente", async () => {
+    renderer.render.mockResolvedValue({ svg });
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:didascalia-ferma");
+    const edits: unknown[] = [];
+    const source = "---\ntitle: Il flusso\n---\nflowchart LR; A-->B";
+    const diagram = mountedView(source, { editSource: (edit) => edits.push(edit) });
+    await vi.waitFor(() => expect(diagram.element.dataset.state).toBe("ready"));
+    expect(await commitFields()).toEqual([]);
+    expect(edits).toEqual([]);
+    const caption = diagram.caption.querySelector<HTMLElement>(".mermaid-diagram-caption-text")!;
+    caption.textContent = "Altro";
+    diagram.destroy();
+    expect(await commitFields()).toEqual([]);
+    expect(edits).toEqual([]);
+  });
+});
+
+describe("il titolo nel frontmatter: rientri e scalari a blocco", () => {
+  const apply = (source: string, title: string) => {
+    const edit = titleEdit(source, title);
+    return edit ? source.slice(0, edit.from) + edit.insert + source.slice(edit.to) : source;
+  };
+
+  it("ignora un title annidato dentro un'altra chiave e scrive il titolo in cima", () => {
+    const source = "---\nconfig:\n  gantt:\n    title: x\n---\ngantt";
+    expect(diagramTitle(source)).toBeNull();
+    expect(apply(source, "T")).toBe("---\ntitle: T\nconfig:\n  gantt:\n    title: x\n---\ngantt");
+  });
+
+  it("uno scalare a blocco con righe vuote interne viene letto e sostituito o tolto per intero", () => {
+    const source = "---\ntitle: |\n  Uno\n\n  Due\n---\ngraph TD";
+    expect(diagramTitle(source)).toBe("Uno Due");
+    expect(apply(source, "T")).toBe("---\ntitle: T\n---\ngraph TD");
+    expect(apply(source, "")).toBe("graph TD");
+  });
+
+  it("le righe vuote dopo l'ultima riga rientrata di uno scalare a blocco restano fuori", () => {
+    const source = "---\ntitle: |\n  Uno\n\nconfig: {}\n---\ngraph TD";
+    expect(apply(source, "T")).toBe("---\ntitle: T\n\nconfig: {}\n---\ngraph TD");
+  });
+
+  it("riconosce gli indicatori di rientro e ritaglio degli scalari a blocco", () => {
+    expect(diagramTitle("---\ntitle: >-2\n  Uno\n---\ngraph TD")).toBe("Uno");
+    expect(diagramTitle("---\ntitle: |2+ # nota\n  Uno\n\n  Due\n---\ngraph TD")).toBe("Uno Due");
+  });
+
+  it("legge il titolo quando l'intero frontmatter è rientrato", () => {
+    expect(diagramTitle("---\n  title: T\n  config: {}\n---\ngraph TD")).toBe("T");
   });
 });

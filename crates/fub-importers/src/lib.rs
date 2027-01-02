@@ -13,9 +13,8 @@
 //! Ownership: Markdown stays `fub-format-markdown`; `.base` stays
 //! `fub-format-base` (DataViewsOwner); `.canvas` stays `fub-format-canvas`
 //! (CanvasOwner); print/clipboard/media plumbing stays MediaOwner. This crate
-//! never writes `*.base` / `*.canvas` itself: CSV rows that
-//! look tabular arrive as notes plus a `convertible_to_base` manifest flag,
-//! and archives containing those formats keep them verbatim. No new ABI/WIT
+//! never writes `*.base` / `*.canvas` itself: CSV rows
+//! arrive as notes, and archives containing those formats keep them verbatim. No new ABI/WIT
 //! families, no new shell families, no new format ids.
 //!
 //! Mount (for Main — exact snippet, applied serially by Main):
@@ -43,8 +42,10 @@
 //! markdown dispatch is unaffected. The two synthetic network providers only
 //! claim `notion://` / `airtable://` source names and never a file extension.
 
+pub mod airtable;
 pub mod apple;
 pub mod archive;
+mod bundle;
 pub mod clipper;
 pub mod command_strings;
 pub mod common;
@@ -56,6 +57,7 @@ pub mod export_html;
 pub mod export_pdf;
 pub mod html;
 pub mod json_import;
+mod keep;
 pub mod migration;
 pub mod normalize;
 pub mod notes;
@@ -64,10 +66,14 @@ mod notion_api_properties;
 mod notion_dates;
 mod notion_export;
 pub mod onenote;
+mod outline;
 pub mod pipeline;
+mod prose;
 pub mod receipts;
+mod source_errors;
 mod tar;
 pub mod template;
+mod text;
 pub mod textpack;
 pub mod tomboy;
 pub mod transfer_commands;
@@ -75,6 +81,7 @@ pub mod xml_generic;
 mod xml_helper;
 pub mod zip;
 
+pub use airtable::AirtableApiImport;
 pub use apple::AppleImport;
 pub use archive::ArchiveImport;
 pub use clipper::{
@@ -82,7 +89,7 @@ pub use clipper::{
     ClipResult, MAX_ASSETS, MAX_INPUT,
 };
 pub use common::TextImport;
-pub use connectors::{AirtableApiImport, ConnectorSecrets, NoSecrets, NotionApiImport};
+pub use connectors::{ConnectorSecrets, NoSecrets, NotionApiImport};
 pub use csv::CsvImport;
 pub use enex::EnexImport;
 pub use export_csv::{CsvExport, TARGET_CSV};
@@ -92,6 +99,7 @@ pub use html::HtmlImport;
 pub use json_import::JsonImport;
 pub use normalize::{ImportCommands, IMPORT_CONVERT_LEGACY, IMPORT_DEDUPE, IMPORT_NORMALIZE};
 pub use onenote::OneNoteImport;
+pub use text::page_text;
 pub use textpack::TextpackImport;
 pub use tomboy::TomboyImport;
 pub use xml_generic::GenericXmlImport;
@@ -110,7 +118,8 @@ pub const PLUGIN_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// The official manifest for Main's bundle table: vault read/write plus
 /// network restricted to the two documented API hosts and to the hosts where
-/// Notion keeps the files of a page (L3), which the import downloads.
+/// Notion and Airtable keep the files of a page or a record (L3), which the
+/// import downloads.
 pub fn manifest() -> PluginManifest {
     let mut granted = PluginPermissions::core().granted;
     granted.set(
@@ -120,7 +129,8 @@ pub fn manifest() -> PluginManifest {
             "api.airtable.com",
             "prod-files-secure.s3.us-west-2.amazonaws.com",
             "s3.us-west-2.amazonaws.com",
-            "file.notion.so"
+            "file.notion.so",
+            "v5.airtableusercontent.com"
         ]),
     );
     PluginManifest {

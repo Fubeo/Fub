@@ -21,6 +21,7 @@
 import { numberField, type NumberField } from "../../../kit/number-field";
 import { formCheck } from "../../../kit/form";
 import { referencePoint } from "../../../kit/reference-point";
+import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 import { t, type DrawKey } from "../strings";
 import { formaDa, righeForma, type FormaViva } from "./forma-viva";
 import { nomiDelPerno } from "./oggetti-sul-tracciato-sezione";
@@ -141,11 +142,14 @@ function passaggio(misura: MisuraSelezione | undefined, unita: string): Passaggi
 }
 
 /// Lo stato di una sezione disegnata: il riquadro del motore (`undefined` finché non è letto), la
-/// forma viva scelta e le preferenze.
+/// forma viva scelta e le preferenze. È uno solo per tutta la sezione, così un giro nuovo parte da
+/// ciò che c'è adesso.
 interface Stato {
-  readonly riquadro: RiquadroTrasforma | null | undefined;
-  readonly forma: FormaViva | null;
-  readonly preferenze: PreferenzeTrasforma;
+  riquadro: RiquadroTrasforma | null | undefined;
+  forma: FormaViva | null;
+  preferenze: PreferenzeTrasforma;
+  /// Le preferenze cambiate da qui: vincono su una lettura partita prima.
+  cambiate: Partial<PreferenzeTrasforma>;
 }
 
 /// I tasti che accompagnano l'Invio che conferma un campo: Ctrl (o Cmd) tiene le proporzioni,
@@ -155,13 +159,17 @@ interface Tasti {
   alt: boolean;
 }
 
-function disegnaCorpo(contesto: ContestoSezione, azioni: AzioniTrasforma, riferimento: RiferimentoTrasforma, stato: Stato): void {
-  const { corpo, vita } = contesto;
+/// Un giro della sezione: `vita` è la sua, e `rifai` la chiude e ne disegna un altro.
+function disegnaCorpo(contesto: ContestoSezione, azioni: AzioniTrasforma, riferimento: RiferimentoTrasforma, stato: Stato, vita: Lifetime, rifai: () => void): void {
+  const { corpo } = contesto;
   const misure: MisureSelezione = contesto.misure ?? {};
   const spenta = contesto.sel.numero === 0;
   const esegui = azioni.esegui;
   const riquadro = stato.riquadro ?? null;
-  let preferenze = stato.preferenze;
+  const cambia = (nuova: Partial<PreferenzeTrasforma>): void => {
+    stato.preferenze = { ...stato.preferenze, ...nuova };
+    stato.cambiate = { ...stato.cambiate, ...nuova };
+  };
   const tasti: Tasti = { ctrl: false, alt: false };
   const px = passaggio(misure.x, "px");
   const py = passaggio(misure.y, "px");
@@ -225,14 +233,14 @@ function disegnaCorpo(contesto: ContestoSezione, azioni: AzioniTrasforma, riferi
   const w = campo("draw.trasforma.width", valoreW, pw, (v) =>
     esegui(
       "object.setBounds",
-      { width: lato(pw, v), reference: riferimento.indice, proportional: preferenze.proporzioni || tasti.ctrl, copy: copia() },
+      { width: lato(pw, v), reference: riferimento.indice, proportional: stato.preferenze.proporzioni || tasti.ctrl, copy: copia() },
       { senzaFinestra: true },
     ),
   );
   const h = campo("draw.trasforma.height", valoreH, ph, (v) =>
     esegui(
       "object.setBounds",
-      { height: lato(ph, v), reference: riferimento.indice, proportional: preferenze.proporzioni || tasti.ctrl, copy: copia() },
+      { height: lato(ph, v), reference: riferimento.indice, proportional: stato.preferenze.proporzioni || tasti.ctrl, copy: copia() },
       { senzaFinestra: true },
     ),
   );
@@ -256,8 +264,7 @@ function disegnaCorpo(contesto: ContestoSezione, azioni: AzioniTrasforma, riferi
     value: riferimento.indice,
     onChange: (indice) => {
       riferimento.indice = indice;
-      corpo.replaceChildren();
-      disegnaCorpo(contesto, azioni, riferimento, { riquadro: stato.riquadro, forma: stato.forma, preferenze });
+      rifai();
       corpo.querySelector<HTMLElement>(".kit-reference-point [aria-checked='true']")?.focus();
     },
     lifetime: vita,
@@ -271,13 +278,15 @@ function disegnaCorpo(contesto: ContestoSezione, azioni: AzioniTrasforma, riferi
   lucchetto.textContent = "🔗";
   lucchetto.title = t("draw.trasforma.proporzioni");
   lucchetto.setAttribute("aria-label", t("draw.trasforma.proporzioni"));
-  lucchetto.setAttribute("aria-pressed", String(preferenze.proporzioni));
+  lucchetto.setAttribute("aria-pressed", String(stato.preferenze.proporzioni));
   lucchetto.disabled = azioni.imposta === undefined;
   vita.listen(lucchetto, "click", () => {
     if (azioni.imposta === undefined) return;
-    preferenze = { ...preferenze, proporzioni: !preferenze.proporzioni };
-    lucchetto.setAttribute("aria-pressed", String(preferenze.proporzioni));
-    azioni.imposta("constrainProportions", preferenze.proporzioni);
+    // Il contrario di ciò che si vede: la preferenza letta può essere arrivata
+    // senza che la sezione si sia ancora rifatta.
+    cambia({ proporzioni: lucchetto.getAttribute("aria-pressed") !== "true" });
+    lucchetto.setAttribute("aria-pressed", String(stato.preferenze.proporzioni));
+    azioni.imposta("constrainProportions", stato.preferenze.proporzioni);
   });
 
   const griglia = document.createElement("div");
@@ -295,10 +304,14 @@ function disegnaCorpo(contesto: ContestoSezione, azioni: AzioniTrasforma, riferi
     },
     { capture: true },
   );
-  vita.listen(corpo, "focusout", () => {
+  // Valgono per quell'Invio soltanto: se il campo non ha confermato (un valore uguale o
+  // sbagliato), la conferma dopo, con le frecce o uscendo, non fa una copia.
+  const dimentica = (): void => {
     tasti.ctrl = false;
     tasti.alt = false;
-  });
+  };
+  vita.listen(corpo, "keydown", dimentica);
+  vita.listen(corpo, "focusout", dimentica);
   const misureRiga = document.createElement("div");
   misureRiga.className = "draw-transform-size";
   misureRiga.append(locatore.element, griglia, lucchetto);
@@ -364,18 +377,18 @@ function disegnaCorpo(contesto: ContestoSezione, azioni: AzioniTrasforma, riferi
     opzioni.append(
       formCheck({
         label: t("draw.trasforma.scalaAngoli"),
-        checked: preferenze.scalaAngoli,
+        checked: stato.preferenze.scalaAngoli,
         onChange: (si) => {
-          preferenze = { ...preferenze, scalaAngoli: si };
+          cambia({ scalaAngoli: si });
           imposta("scaleCorners", si);
         },
         lifetime: vita,
       }).element,
       formCheck({
         label: t("draw.trasforma.scalaTratti"),
-        checked: preferenze.scalaTratti,
+        checked: stato.preferenze.scalaTratti,
         onChange: (si) => {
-          preferenze = { ...preferenze, scalaTratti: si };
+          cambia({ scalaTratti: si });
           imposta("scaleStrokes", si);
         },
         lifetime: vita,
@@ -398,12 +411,11 @@ function disegnaCorpo(contesto: ContestoSezione, azioni: AzioniTrasforma, riferi
             ? {}
             : {
                 angoloUnico: {
-                  acceso: preferenze.angoloUnico,
+                  acceso: stato.preferenze.angoloUnico,
                   cambia: (acceso: boolean) => {
-                    preferenze = { ...preferenze, angoloUnico: acceso };
+                    cambia({ angoloUnico: acceso });
                     imposta("singleCornerRadius", acceso);
-                    corpo.replaceChildren();
-                    disegnaCorpo(contesto, azioni, riferimento, { riquadro: stato.riquadro, forma: stato.forma, preferenze });
+                    rifai();
                     corpo.querySelector<HTMLElement>(".draw-shape-link")?.focus();
                   },
                 },
@@ -418,26 +430,43 @@ function disegnaCorpo(contesto: ContestoSezione, azioni: AzioniTrasforma, riferi
 /// il fuoco esce.
 function disegnaTrasforma(contesto: ContestoSezione, azioni: AzioniTrasforma, riferimento: RiferimentoTrasforma): () => void {
   const { corpo, vita } = contesto;
-  disegnaCorpo(contesto, azioni, riferimento, { riquadro: undefined, forma: null, preferenze: PREFERENZE_DI_SERIE });
+  const stato: Stato = { riquadro: undefined, forma: null, preferenze: PREFERENZE_DI_SERIE, cambiate: {} };
+  let giro = openLifetime();
+  /// Chi aspetta che il fuoco esca per rifare la sezione con la lettura del motore.
+  let attesa = openLifetime();
+  vita.add(() => {
+    attesa.close();
+    giro.close();
+  });
+  const disegna = (): void => disegnaCorpo(contesto, azioni, riferimento, stato, giro, rifai);
+  const rifai = (): void => {
+    if (vita.closed) return;
+    // Un giro nuovo ha già tutto: l'attesa non serve più.
+    attesa.close();
+    giro.close();
+    giro = openLifetime();
+    corpo.replaceChildren();
+    disegna();
+  };
+  disegna();
   if (contesto.motore !== null && (azioni.leggi !== undefined || azioni.preferenze !== undefined)) {
     const lettura = contesto.sel.numero === 0 || azioni.leggi === undefined ? Promise.resolve(undefined) : azioni.leggi().catch(() => undefined);
     const preferenze = azioni.preferenze === undefined ? Promise.resolve(null) : azioni.preferenze().then(preferenzeDa, () => null);
     void Promise.all([lettura, preferenze]).then(([l, p]) => {
       const r = l === undefined ? undefined : riquadroDa(l);
-      const forma = l === undefined ? null : formaDa(l);
       // Una risposta di un giro passato si butta.
       if (vita.closed || (r === undefined && p === null)) return;
-      const rifai = (): void => {
-        corpo.replaceChildren();
-        disegnaCorpo(contesto, azioni, riferimento, { riquadro: r, forma, preferenze: p ?? PREFERENZE_DI_SERIE });
-      };
+      stato.riquadro = r;
+      stato.forma = l === undefined ? null : formaDa(l);
+      if (p !== null) stato.preferenze = { ...p, ...stato.cambiate };
       if (!corpo.contains(document.activeElement)) {
         rifai();
         return;
       }
-      vita.listen(corpo, "focusout", (evento) => {
+      attesa = openLifetime();
+      attesa.listen(corpo, "focusout", (evento) => {
         const verso = (evento as FocusEvent).relatedTarget;
-        if (!vita.closed && !(verso instanceof Node && corpo.contains(verso)) && corpo.isConnected) rifai();
+        if (!(verso instanceof Node && corpo.contains(verso)) && corpo.isConnected) rifai();
       });
     });
   }

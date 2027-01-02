@@ -48,7 +48,6 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use camino::Utf8PathBuf;
-use fub_abi::rules::tasks::civil_minute;
 use fub_abi::Locale;
 use fub_host::reminders::{
     notification_more, notification_words, NotificationWords, ReminderEntry, ReminderList,
@@ -73,13 +72,31 @@ const OPEN_ACTION: &str = "default";
 /// Avvia il notificatore, su un filo suo. Una volta per processo.
 pub(crate) fn start(app: &AppHandle) {
     prepare_platform(app);
+    let app_of_thread = app;
     let app = app.clone();
     let waiting = Arc::new(AtomicUsize::new(0));
     let started = std::thread::Builder::new()
         .name("fub-promemoria".into())
         .spawn(move || watch_forever(&app, &waiting));
-    if let Err(error) = started {
-        tracing::warn!(target: "fub.app", %error, "notificatore dei promemoria non avviato");
+    match started {
+        Ok(thread) => {
+            app_of_thread.manage(Watcher(thread.thread().clone()));
+        }
+        Err(error) => {
+            tracing::warn!(target: "fub.app", %error, "notificatore dei promemoria non avviato");
+        }
+    }
+}
+
+/// Il filo del notificatore, per svegliarlo prima del minuto.
+struct Watcher(std::thread::Thread);
+
+/// Un vault si è appena aperto: il suo primo sguardo è adesso. Al minuto dopo
+/// sarebbe tardi: un promemoria delle 9:00 in un vault aperto alle 8:59 non
+/// starebbe né nell'elenco dei passati né fra le notifiche.
+pub(crate) fn vault_opened(app: &AppHandle) {
+    if let Some(watcher) = app.try_state::<Watcher>() {
+        watcher.0.unpark();
     }
 }
 
@@ -114,7 +131,9 @@ fn watch_forever(app: &AppHandle, waiting: &Arc<AtomicUsize>) {
             let watch = watches.entry(root.clone()).or_default();
             look(app, &host, &root, watch, waiting);
         }
-        std::thread::sleep(until_next_minute());
+        // Un vault che si apre lo sveglia prima ([`vault_opened`]); uno
+        // sguardo in più nello stesso minuto non chiede niente.
+        std::thread::park_timeout(until_next_minute());
     }
 }
 
@@ -138,11 +157,10 @@ fn look(
     waiting: &Arc<AtomicUsize>,
 ) {
     let vault = Some(root.as_str());
-    let Ok((now, locale)) = host.vault_clock(vault) else {
+    let Ok((now, locale)) = host.wall_minute(vault) else {
         return;
     };
-    let WatchStep::Ask { after, until } = watch.look(civil_minute(locale.utc_offset_minutes, now))
-    else {
+    let WatchStep::Ask { after, until } = watch.look(now) else {
         return;
     };
     match host.component_allows(vault, TASKS_ID, Capability::Notifications) {

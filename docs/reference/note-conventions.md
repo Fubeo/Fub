@@ -48,8 +48,8 @@ Il messaggio comincia con chi l'ha scritto e quando, poi `: ` e il testo:
 | `2026-11-08 17:40: testo` | nessuno | `2026-11-08 17:40` |
 | `testo` | nessuno | nessuna |
 
-L'autore va da `@` fino alla data o ai due punti; la data è `AAAA-MM-GG`, con
-` HH:MM` se c'è. Un messaggio che non segue nessuna di queste forme (scritto
+L'autore va da `@` fino alla data o ai primi due punti: una data più avanti è
+del testo. La data è `AAAA-MM-GG`, con ` HH:MM` se c'è. Un messaggio che non segue nessuna di queste forme (scritto
 a mano, o da un'app che non conosce la convenzione) è tutto testo, senza
 autore né data. Il file conserva i byte come sono: l'intestazione si legge,
 non si normalizza.
@@ -103,13 +103,62 @@ riga, com'era scritto.
 - Le righe dell'archivio stanno in un paragrafo solo in fondo alla nota,
   staccato dal testo da una riga vuota; una discussione risolta dopo si
   aggiunge in coda.
-- Dentro una riga `%%` si scrive `%\%`, un `%` in fondo `%\`, e `{==`, `{>>`
-  hanno la barra davanti: niente chiude il commento prima né apre un commento
+- Dentro una riga `%%` si scrive `%\%` (`%%%` è `%\%\%`), un `%` in fondo `%\`, e `{==`, `{>>`
+  hanno la barra davanti; una barra in fondo (`C:\foto\`) ha uno spazio dopo:
+  niente chiude il commento prima, né lo lascia aperto, né apre un commento
   vivo. Un messaggio va su una riga sola: un a capo diventa uno spazio.
 - Una riga `%%> …%%` senza una testa prima non è archivio: resta un commento
   `%%` come gli altri.
-- Obsidian e la Lettura di Fub non mostrano i commenti `%%`, e l'export li
-  toglie: l'archivio resta nel file, per chi lo vuole rileggere.
+- Obsidian e la Lettura di Fub non mostrano i commenti `%%`, e l'export e la
+  pubblicazione li tolgono: l'archivio resta nel file, per chi lo vuole
+  rileggere.
+
+### I commenti `%%…%%`
+
+Ciò che sta fra due `%%` è per chi scrive: resta nel file e non si vede in
+Lettura, anteprima, stampa, export HTML e pagine pubblicate, qualunque cosa
+contenga (tag, link, enfasi, codice, formule, un a capo).
+
+- I due segni stanno nello stesso paragrafo, titolo o cella, e allo stesso
+  livello: uno dentro un'enfasi e uno fuori non si accoppiano. Il titolo di un
+  riquadro, una nota in riga e un testo alternativo sono testi a sé.
+- `%%` dentro codice, formule o l'indirizzo di un link è testo. Un `%` scritto
+  `\%` o con un'entità (`&#37;`) non fa mai parte di un segno. Un `%%` senza
+  compagno resta com'è scritto e non nasconde niente («100%%»); `%%%%` anche.
+- Il comando Commento nasconde tutta la scelta: ogni paragrafo, voce o cella ha
+  i suoi segni, un commento già dentro si fonde in quello nuovo, un `%%` solo
+  diventa `%\%`.
+- I tag e i link dentro un commento restano della nota per la ricerca e il
+  grafo, come prima.
+- L'indirizzo di un titolo, dentro Fub, tiene il testo dei suoi commenti: i link
+  già scritti a `#quel-titolo` continuano a funzionare. Nell'anteprima, nella
+  stampa, nell'export e sul sito l'indirizzo si calcola senza, e i link fra le
+  pagine pubblicate lo seguono.
+
+### Ciò che la pubblicazione trattiene
+
+- Una nota va sul sito solo con `publish: true`. `private` e `draft` la
+  trattengono, comunque siano le maiuscole (`Private: true`), e vincono su
+  `publish`.
+- Se in una nota o in una scheda di lavagna resta un `%%` nel testo, fuori dal
+  codice, il sito non si pubblica e il messaggio dice in quale. Vale anche per
+  un `%%` solo: un commento che attraversa due paragrafi è fatto di due segni
+  senza compagno, e Fub non può distinguerlo da «100%%». Si chiude il commento
+  nel suo paragrafo, o si scrivono i due segni come codice, fra apici inversi.
+- Il sito si ferma anche se fra due segni c'è un'enfasi, un link o una nota in
+  riga con un `%%` solo dentro (`%%a **b%%** c%%`): i segni si accoppierebbero
+  in un altro ordine, e una parola nascosta si vedrebbe.
+- Lo stesso vale per un `%%` in una formula, nell'indirizzo di un link o di
+  un'immagine, in un blocco HTML e, se è solo, nel titolo di un link: lì il
+  commento si vedrebbe nella pagina o nella sua sorgente, o sposterebbe gli
+  altri. Si toglie da lì, e il sito si pubblica.
+- Una nota a piè di pagina richiamata solo da un commento non si pubblica.
+- Un link a una nota che non è pubblica ferma il sito, e così un'immagine che la
+  nota non nomina in `publish_assets` e il nome di un file non pubblico scritto
+  nel testo: il messaggio dice in quale nota e che cosa. Un link a una sezione
+  che non c'è porta alla pagina.
+- Un'attività si pubblica con la sua casella come segno, ☐ o ☑: dal sito non si
+  spunta.
 
 Le modifiche suggerite di CriticMarkup (`{++ ++}`, `{-- --}`, `{~~ ~> ~~}`)
 non sono una convenzione di Fub: restano testo.
@@ -138,9 +187,9 @@ Note di lettura.
 ```
 
 - `properties`: le proprietà del tipo, una per riga col tipo di proprietà
-  (in italiano, `testo`, `numero`, `casella`, `data`, `data e ora`, `elenco`,
-  `etichette`, `selezione`, `stato`, `url`, o con l'id del registro, `number`,
-  `checkbox`, `date_time`); anche soltanto i nomi, `properties: [autore, anno]`.
+  (il nome che Fub mostra, in italiano o in inglese: `testo`, `numero`,
+  `casella`, `data`, `data e ora`, `elenco`, `etichette`, `selezione`, `stato`,
+  `persone`, `relazione`, `url`; o l'id del registro, `date_time`); anche soltanto i nomi, `properties: [autore, anno]`.
   Una parola che Fub non conosce lascia la proprietà senza tipo.
 - `featured`: le proprietà da tenere in vista; `icon`: l'icona del tipo, un'emoji
   o una figura (`book` o `fub:book`), letta come l'icona di una pagina;
@@ -179,8 +228,8 @@ generi: []
 - Due tipi con lo stesso nome in sottocartelle diverse vanno nominati col
   percorso: il nome solo non sceglie, e la nota lo dice.
 - «Nuova nota di un tipo» (`note.from_type`) scrive `tipo`, poi le proprietà
-  del tipo vuote (`false` una casella, `[]` un elenco o le etichette, niente
-  le altre), poi il modello; la nota nasce nella cartella chiesta, se no in
+  del tipo vuote (`false` una casella, `[]` un elenco, le etichette, le
+  persone o una relazione, niente le altre), poi il modello; la nota nasce nella cartella chiesta, se no in
   quella del tipo, se no alla radice.
 - «Cambia il tipo della nota» (`note.type.set`) riscrive `tipo` e aggiunge in
   fondo al frontmatter le proprietà del tipo che mancano. Non toglie niente,
@@ -189,10 +238,10 @@ generi: []
 - Un tipo che non c'è, che è di più o che non si legge (frontmatter rotto, un
   campo della forma sbagliata) lascia la nota com'è: il pannello delle
   proprietà dice che cosa non va, e i due comandi non scrivono niente.
-- Rinominare o spostare un tipo non aggiorna i `tipo` delle note: i link
-  del frontmatter non sono nel grafo dei link, e la nota scritta col link
-  dice che il tipo non c'è finché `tipo` non lo nomina di nuovo; quella
-  scritta in testo semplice torna una nota senza tipo.
+- Rinominare o spostare un tipo da Fub aggiorna il `tipo` delle note scritto
+  come link, come [ogni link di una proprietà](property-types.md#collegata-da).
+  Quello in testo semplice (`tipo: Libro`) non è un link e resta com'è: la nota
+  torna senza tipo finché `tipo` non nomina quello nuovo.
 
 ## Il promemoria di un compito
 
@@ -260,8 +309,11 @@ $$
 - Valgono le righe `\newcommand`, `\renewcommand`, `\providecommand`,
   `\DeclareMathOperator` (anche `*`), `\def`, `\gdef`, `\edef`, `\xdef` e
   `\let`, dovunque stiano nella nota; metterle in un blocco `$$` le fa vedere
-  anche lì. Il resto del testo non conta.
+  anche lì. Il resto del testo non conta, e nemmeno una dichiarazione dopo un
+  `%` sulla sua riga.
 - Un nome che KaTeX conosce già (`\R`) si ridefinisce senza `\renewcommand`.
+  Un `\renewcommand` di un nome che KaTeX non ha vale come `\newcommand`, e la
+  forma con l'asterisco (`\newcommand*`) come quella senza.
   Gli argomenti facoltativi (`[2][a]`) non si leggono.
 - Una dichiarazione che non si legge, scritta a metà o che chiama sé stessa
   senza fine si salta, con un avviso che dice la riga; le altre valgono. Oltre

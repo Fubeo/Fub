@@ -9,6 +9,7 @@ import type { DrawingCommandRequest, DrawingOutcome } from "../../../host/contra
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 import type { DipendenzeComando } from "./esegui";
 import { apriFinestraDatiGrafico, creaPortaDatiGrafico, csvDi, datiDi, numeroDi, type DatiGrafico, type PortaDatiGrafico } from "./grafico-dati-finestra";
+import { TESTI } from "./famiglie/grafici/testi";
 
 const DATI: DatiGrafico = { serie: ["Mele", "Pere"], categorie: ["2024", "2025"], righe: [[3, 2], [null, 5.5]] };
 
@@ -120,6 +121,21 @@ describe("la finestra Dati del grafico", () => {
     expect(tasto("removeColumn").disabled).toBe(true);
   });
 
+  it("il pulsante che si spegne lascia il fuoco a quello accanto, non alla pagina", async () => {
+    apriFinestraDatiGrafico(portaFinta(), parola, vita());
+    await attesa();
+    for (const [togli, aggiungi] of [["removeRow", "addRow"], ["removeColumn", "addColumn"]] as const) {
+      tasto(togli).focus();
+      tasto(togli).click();
+      expect(tasto(togli).disabled).toBe(true);
+      expect(document.activeElement).toBe(tasto(aggiungi));
+    }
+  });
+
+  it("la descrizione non promette le virgolette: nella tabella sono testo", () => {
+    for (const testo of Object.values(TESTI["dati:descrizione"]!)) expect(testo).not.toMatch(/virgolett|quoted/i);
+  });
+
   it("Scambia righe e colonne parte coi dati scritti; Scambia x e y solo per la dispersione", async () => {
     const porta = portaFinta();
     apriFinestraDatiGrafico(porta, parola, vita());
@@ -148,6 +164,47 @@ describe("la finestra Dati del grafico", () => {
     await attesa();
     expect(finestra()!.textContent).toContain("dati:errore motivo=troppe serie");
     expect(porta.leggi).toHaveBeenCalledTimes(1);
+  });
+
+  it("mentre Applica lavora, e finché i dati non arrivano, le celle non si scrivono", async () => {
+    let letti!: (v: { dati: DatiGrafico; tipo: string | null }) => void;
+    let presi!: (v: { rifiuto: string | null }) => void;
+    const porta = portaFinta({
+      leggi: vi.fn(() => new Promise<{ dati: DatiGrafico; tipo: string | null }>((r) => (letti = r))),
+      manda: vi.fn(() => new Promise<{ rifiuto: string | null }>((r) => (presi = r))),
+    });
+    const ferme = (): boolean[] => [...new Set(celle().map((c) => c.readOnly))];
+    apriFinestraDatiGrafico(porta, parola, vita());
+    expect(ferme()).toEqual([]);
+    expect(tasto("addRow").disabled).toBe(true);
+    letti({ dati: DATI, tipo: "column" });
+    await attesa();
+    expect(ferme()).toEqual([false]);
+    scrivi(celle()[3]!, "9");
+    tasto("apply").focus();
+    tasto("apply").click();
+    expect(ferme()).toEqual([true]);
+    expect(tasto("revert").disabled).toBe(true);
+    presi({ rifiuto: null });
+    await attesa();
+    expect(ferme()).toEqual([true]);
+    letti({ dati: DATI, tipo: "column" });
+    await attesa();
+    expect(ferme()).toEqual([false]);
+    expect(document.activeElement).toBe(tasto("apply"));
+  });
+
+  it("un motore che cade durante Applica lo dice e lascia riprovare con ciò che si è scritto", async () => {
+    const porta = portaFinta({ manda: vi.fn(() => Promise.reject(new Error("caduto"))) });
+    apriFinestraDatiGrafico(porta, parola, vita());
+    await attesa();
+    scrivi(celle()[3]!, "9");
+    tasto("apply").click();
+    await attesa();
+    expect(finestra()!.textContent).toContain("dati:errore");
+    expect(tasto("apply").disabled).toBe(false);
+    expect(celle()[3]!.value).toBe("9");
+    expect(celle()[3]!.readOnly).toBe(false);
   });
 
   it("senza un grafico scelto lo dice; Ripristina rilegge e la risposta vecchia non vince", async () => {

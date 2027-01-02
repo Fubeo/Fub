@@ -77,6 +77,19 @@ describe("i profili salvati, coi comandi del core (T79)", () => {
     expect(shelf).toMatchObject({ vaultDefault: "relazione", typeDefault: null, noteType: { doc: "Tipi/Libro.md", name: "Libro" }, effective: "relazione" });
   });
 
+  it("dice quali predefiniti non si leggono, e se la nota ne ha perso uno", async () => {
+    const listed = (from: string, unreadable?: unknown) =>
+      commandProfileStore(vi.fn(async () =>
+        outcome("fub.pdf.profiles", { profiles: [], vault_default: null, type_default: null, note_type: null, effective: { id: "", from }, ...(unreadable === undefined ? {} : { default_unreadable: unreadable }) }),
+      )).list("Dune.md");
+    expect(await listed("default")).toMatchObject({ unreadableDefaults: [], defaultSkipped: false });
+    expect(await listed("default", ["vault"])).toMatchObject({ unreadableDefaults: ["vault"], defaultSkipped: true });
+    expect(await listed("vault", ["type"])).toMatchObject({ unreadableDefaults: ["type"], defaultSkipped: true });
+    // Quello del tipo vale prima: il vault rotto non cambia niente per la nota.
+    expect(await listed("type", ["vault"])).toMatchObject({ unreadableDefaults: ["vault"], defaultSkipped: false });
+    expect(await listed("default", "altro")).toMatchObject({ unreadableDefaults: [], defaultSkipped: false });
+  });
+
   it("un profilo nuovo non porta la versione di quello da cui nasce; uno salvato sopra sì", async () => {
     const invoke = vi.fn(async (_command: string, _args: Record<string, unknown>) => outcome("fub.pdf.profile", { id: "mio" }));
     const store = commandProfileStore(invoke);

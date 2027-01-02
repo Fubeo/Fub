@@ -95,6 +95,10 @@ impl VaultRead for JobHost {
     fn list_trash(&self) -> Result<Vec<TrashEntry>, PluginError> {
         self.read_result(|h| h.list_trash())
     }
+
+    fn list_emptiable_trash(&self) -> Result<Vec<TrashEntry>, PluginError> {
+        self.read_result(|h| h.list_emptiable_trash())
+    }
 }
 
 impl VaultWrite for JobHost {
@@ -194,27 +198,37 @@ impl JobHost {
         doing: &str,
         apply: impl FnOnce(&mut Workspace) -> fub_kernel::Result<()>,
     ) -> Result<(), PluginError> {
+        self.folders_structure(&[(folder, doing)], apply)
+    }
+
+    /// Come [`JobHost::folder_structure`] su più cartelle: ognuna, con ciò che
+    /// le si fa, dev'essere permessa.
+    fn folders_structure(
+        &mut self,
+        folders: &[(&str, &str)],
+        apply: impl FnOnce(&mut Workspace) -> fub_kernel::Result<()>,
+    ) -> Result<(), PluginError> {
         self.stopped()?;
         let workspace = self.workspace.clone();
         let _turn = self.turn(&workspace)?;
         {
             let ws = workspace.read()?;
-            if self.mode == InvokeMode::DryRun {
-                authorize_path(
-                    &ReadOnly {
-                        why: "simulazione del comando",
-                    },
-                    Capability::VaultStructure,
-                    folder,
-                    || format!("{doing} `{folder}`"),
-                )?;
+            let policy = ws.granted_policy(&self.plugin);
+            for (folder, doing) in folders {
+                if self.mode == InvokeMode::DryRun {
+                    authorize_path(
+                        &ReadOnly {
+                            why: "simulazione del comando",
+                        },
+                        Capability::VaultStructure,
+                        folder,
+                        || format!("{doing} `{folder}`"),
+                    )?;
+                }
+                authorize_path(&policy, Capability::VaultStructure, folder, || {
+                    format!("{doing} `{folder}`")
+                })?;
             }
-            authorize_path(
-                &ws.granted_policy(&self.plugin),
-                Capability::VaultStructure,
-                folder,
-                || format!("{doing} `{folder}`"),
-            )?;
         }
         with_event_drain(&workspace, apply)?.map_err(PluginError::from)
     }
@@ -253,10 +267,14 @@ impl JobHost {
             let id = fenced_doc_id(id)?;
             if let Some(expected) = expected {
                 if ws.document_revision(&id).map_err(PluginError::from)? != *expected {
-                    return Err(PluginError::Conflict(Text::message(
+                    // La frase è dell'host: si risolve qui, perché chi riceve
+                    // l'errore lo cerca nelle stringhe del componente.
+                    let mut moved = PluginError::Conflict(Text::message(
                         "host.vault.moved",
                         vec![Arg::text("doc", id.as_str())],
-                    )));
+                    ));
+                    ws.localize_as(crate::settings::CORE_ID, &mut moved);
+                    return Err(moved);
                 }
             }
             ws.prepare_document_deletion(&id)
@@ -507,10 +525,9 @@ impl VaultStructure for JobHost {
     }
 
     fn migrate_folder_organization(&mut self, from: &str, to: &str) -> Result<(), PluginError> {
-        self.folder_structure(to, "moving folder to", |ws| {
+        self.folders_structure(&[(from, "moving folder"), (to, "moving folder to")], |ws| {
             ws.migrate_folder_organization(from, to)
-        })?;
-        Ok(())
+        })
     }
 
     fn empty_trash(&mut self) -> Result<u64, PluginError> {

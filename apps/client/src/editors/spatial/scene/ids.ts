@@ -20,6 +20,21 @@ export const PAPER_ID = "fub-paper";
 /// scena, risorse).
 export const DEFS_ID = "fub-defs";
 
+const NUMBERED_DEFS = /^fub-defs-(?:[2-9]|[1-9]\d+)$/;
+
+/// Vero se `id` è quello di una `defs` che FubDraw crea: `fub-defs`, o
+/// `fub-defs-2`, `-3`… quando un altro elemento ha già quell'id.
+export function isDefsId(id: string): boolean {
+  return id === DEFS_ID || NUMBERED_DEFS.test(id);
+}
+
+/// Il primo id libero per una `defs` nuova.
+export function newDefsId(taken: (id: string) => boolean): string {
+  let id = DEFS_ID;
+  for (let n = 2; taken(id); n++) id = `${DEFS_ID}-${n}`;
+  return id;
+}
+
 /// L'id del gruppo di una pagina annotata: `p` e il numero su almeno quattro
 /// cifre, `p0003` (`annotation-format.md`, §3). Non è casuale, perché una
 /// pagina ha un gruppo solo.

@@ -58,7 +58,8 @@ search = [
 versioning = []
 backlinks = []
 outline = []
-tags = []
+# Dopo aver riscritto i tag del frontmatter lo rilegge, prima di salvarlo.
+tags = ["dep:serde_yaml_ng"]
 properties = ["dep:serde_yaml_ng"]
 # Il template fonde le proprietà del proprio frontmatter nella nota con
 # `note.property.set`, che è un comando di `properties`: come per il cestino è
@@ -117,6 +118,7 @@ draw = [
     "dep:fub-format-svg",
     "dep:fub-scene",
     "dep:resvg",
+    "dep:simplecss",
     "dep:svg2pdf",
     "dep:png",
     "dep:image",
@@ -187,7 +189,8 @@ fub-format-xlsx = { workspace = true, optional = true }
 # disegni, e l'id del formato è il suo. Come `fub-format-base` per `base`, il
 # formato è una libreria del contratto e non porta il kernel.
 fub-format-svg = { workspace = true, optional = true }
-serde_json = { workspace = true }
+# `raw_value`: le posizioni dei testi di una lavagna dentro il suo file.
+serde_json = { workspace = true, features = ["raw_value"] }
 # Dietro `lavagna`: il modello, le operazioni e il commit di una `.canvas`.
 # Come i formati qui sopra è una libreria pura, e non porta il kernel.
 fub-canvas-core = { workspace = true, optional = true }
@@ -220,6 +223,9 @@ regex-syntax = { workspace = true, optional = true }
 # garantisce il codice, che costruisce il database dai soli byte incorporati, e
 # lo prova un test.
 resvg = { workspace = true, features = ["text", "raster-images"], optional = true }
+# Le regole di `<style>` per id nell'export (`draw/interop/ids.rs`), lette come
+# le legge `usvg`: la stessa versione che porta già, nessun crate nuovo.
+simplecss = { version = "0.2.2", optional = true }
 svg2pdf = { version = "0.13.0", optional = true }
 # Dietro `draw`, per `pdf_export`: lo scrittore dei PDF e il sotto-insieme dei caratteri,
 # alle stesse versioni che `svg2pdf` porta già.
@@ -273,7 +279,8 @@ sha2 = { workspace = true, optional = true }
 # `kurbo` porta i contorni dall'uno all'altro. Sono le stesse versioni che
 # `subsetter`, sotto `svg2pdf`, usa già per istanziare i caratteri nel PDF:
 # nessun crate nuovo.
-skrifa = { version = "0.42.1", optional = true }
+# `traversal` conta le parti di una tabella prima di copiarla.
+skrifa = { version = "0.42.1", optional = true, features = ["traversal"] }
 write-fonts = { version = "0.48.1", optional = true }
 kurbo = { workspace = true, optional = true }
 # Il WOFF e il WOFF2, scritti in Rust senza `unsafe`. È il solo crate nuovo dei

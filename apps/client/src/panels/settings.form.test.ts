@@ -87,7 +87,7 @@ async function openPanel(entries: SettingEntry[]): Promise<void> {
       <button id="settings-close"></button>
       <div id="settings-body"></div>
     </section>`;
-  mountSettings({ openVault: async () => {}, reloadProvider: async () => {} });
+  mountSettings({ openVault: async () => "opened", reloadProvider: async () => {} });
   document.querySelector<HTMLButtonElement>("#open-settings")!.click();
   if (entries[0]) {
     const pageId = pageIdForEntry(entries[0]);
@@ -114,7 +114,7 @@ async function openFullPanel(entries: SettingEntry[]): Promise<void> {
       <span id="settings-count" role="status"></span>
       <div id="settings-scroll"><div id="settings-body"></div></div>
     </section>`;
-  mountSettings({ openVault: async () => {}, reloadProvider: async () => {} });
+  mountSettings({ openVault: async () => "opened", reloadProvider: async () => {} });
   document.querySelector<HTMLButtonElement>("#open-settings")!.click();
   if (entries[0]) {
     const pageId = pageIdForEntry(entries[0]);
@@ -217,6 +217,24 @@ describe("il form generico", () => {
     await vi.waitFor(() => expect(fake.resetSetting).toHaveBeenCalledTimes(1));
     expect(fake.resetSetting.mock.calls.map(([key]) => key)).toEqual(["editor.spellcheck"]);
     await vi.waitFor(() => expect(document.querySelector("#settings-body .settings-section-head button")).toBeNull());
+  });
+
+  it("«Ripristina gruppo»: una voce che non si azzera non ferma le altre", async () => {
+    await openPanel([
+      toggle("editor.line-wrap", true, "machine"),
+      toggle("editor.typewriter", true, "machine"),
+    ]);
+    const chiave = (key: string) => fake.resetSetting.mock.calls.filter(([each]) => each === key).length;
+    const buono = fake.resetSetting.getMockImplementation()!;
+    let prima = "";
+    fake.resetSetting.mockImplementation(async (key: string) => {
+      prima ||= key;
+      if (key === prima) throw new Error("disco pieno");
+      return buono(key);
+    });
+    document.querySelector<HTMLButtonElement>("#settings-body .settings-section-head button")!.click();
+    await vi.waitFor(() => expect(fake.resetSetting).toHaveBeenCalledTimes(2));
+    expect([chiave("editor.line-wrap"), chiave("editor.typewriter")]).toEqual([1, 1]);
   });
 
   it("in una sezione senza titolo «Ripristina gruppo» resta raggiungibile, e la testata sparisce quando non serve", async () => {
@@ -1033,5 +1051,101 @@ describe("un numero si scrive com'è, o la riga dice perché no (IMP-019…022)"
     await vi.waitFor(() => expect(rowOf().querySelector(".setting-error")).not.toBeNull());
     expect(rowOf().querySelector(".setting-error-message")?.textContent).toContain("non è un numero");
     expect(rowOf().querySelector(".setting-error-message")?.textContent).not.toContain("più piccolo");
+  });
+});
+
+describe("righe dipendenti (item.dep) nell'aggiornamento per riga e nella ricerca", () => {
+  const rowOf = (key: string) => document.querySelector<HTMLElement>(`#settings-body [data-setting-key="${key}"]`)!;
+  const stored = (key: string) => fake.entries.find((candidate) => candidate.spec.key === key)!;
+  const copieRows = (enabled: boolean) => [
+    entry("versioning.enabled", { kind: "toggle", default: false }, enabled, "default", "Copie"),
+    entry("versioning.interval", { kind: "number", default: 10, min: 1, max: 60 }, 10, "default", "Copie"),
+    entry("versioning.retention", { kind: "number", default: 30, min: 1, max: 365 }, 30, "default", "Copie"),
+  ];
+  const controlsOf = (row: HTMLElement) =>
+    [...row.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLButtonElement>("input, select, button")];
+
+  it("in Copie le righe dipendenti si accendono e spengono col solo refresh della riga genitore", async () => {
+    await openFullPanel(copieRows(false));
+    const section = document.querySelector("#settings-body > .settings-section");
+    const intervalBefore = rowOf("versioning.interval");
+    const retentionBefore = rowOf("versioning.retention");
+
+    // Con versioning.enabled spento, le due righe dipendenti sono spente con la nota.
+    for (const key of ["versioning.interval", "versioning.retention"]) {
+      const row = rowOf(key);
+      expect(row.dataset.depOff).toBe("true");
+      expect(row.querySelector(".setting-dep-note")?.textContent).toContain("etichetta versioning.enabled");
+      expect(controlsOf(row).length).toBeGreaterThan(0);
+      expect(controlsOf(row).every((ctrl) => ctrl.disabled)).toBe(true);
+    }
+
+    // Accendendo versioning.enabled tramite aggiornamento di quella sola riga, si accendono.
+    stored("versioning.enabled").value = true;
+    stored("versioning.enabled").source = "machine";
+    settingChanged("versioning.enabled");
+    await vi.waitFor(() => expect((document.getElementById("setting-versioning.enabled") as HTMLInputElement).checked).toBe(true));
+    expect(document.querySelector("#settings-body > .settings-section")).toBe(section);
+    expect(rowOf("versioning.interval")).toBe(intervalBefore);
+    expect(rowOf("versioning.retention")).toBe(retentionBefore);
+    for (const key of ["versioning.interval", "versioning.retention"]) {
+      const row = rowOf(key);
+      expect(row.dataset.depOff).toBeUndefined();
+      expect(row.querySelector(".setting-dep-note")).toBeNull();
+      expect(controlsOf(row).every((ctrl) => !ctrl.disabled)).toBe(true);
+    }
+
+    // Tornando a false, le righe dipendenti tornano spente con la nota.
+    stored("versioning.enabled").value = false;
+    stored("versioning.enabled").source = "default";
+    settingChanged("versioning.enabled");
+    await vi.waitFor(() => expect((document.getElementById("setting-versioning.enabled") as HTMLInputElement).checked).toBe(false));
+    expect(document.querySelector("#settings-body > .settings-section")).toBe(section);
+    for (const key of ["versioning.interval", "versioning.retention"]) {
+      const row = rowOf(key);
+      expect(row.dataset.depOff).toBe("true");
+      expect(row.querySelector(".setting-dep-note")?.textContent).toContain("etichetta versioning.enabled");
+      expect(controlsOf(row).every((ctrl) => ctrl.disabled)).toBe(true);
+    }
+  });
+
+  it("una riga dipendente si spegne anche mentre ci si scrive, e il testo battuto resta", async () => {
+    await openFullPanel(copieRows(true));
+    const field = () => rowOf("versioning.interval").querySelector<HTMLInputElement>(".setting-step-input")!;
+    field().focus();
+    field().value = "25";
+    field().dispatchEvent(new Event("input", { bubbles: true }));
+    stored("versioning.enabled").value = false;
+    settingChanged("versioning.enabled");
+    await vi.waitFor(() => expect(rowOf("versioning.interval").dataset.depOff).toBe("true"));
+    expect(rowOf("versioning.interval").querySelector(".setting-dep-note")).not.toBeNull();
+    expect(controlsOf(rowOf("versioning.interval")).every((ctrl) => ctrl.disabled)).toBe(true);
+    expect(field().value).toBe("25");
+  });
+
+  it("una riga dipendente che cambia valore mentre il genitore è spento resta spenta", async () => {
+    await openFullPanel(copieRows(false));
+    const intervalBefore = rowOf("versioning.interval");
+    stored("versioning.interval").value = 15;
+    stored("versioning.interval").source = "machine";
+    settingChanged("versioning.interval");
+    await vi.waitFor(() =>
+      expect(rowOf("versioning.interval").querySelector<HTMLInputElement>(".setting-step-input")!.value).toBe("15"),
+    );
+    const row = rowOf("versioning.interval");
+    expect(row).toBe(intervalBefore);
+    expect(row.dataset.depOff).toBe("true");
+    expect(row.querySelector(".setting-dep-note")?.textContent).toContain("etichetta versioning.enabled");
+    expect(controlsOf(row).every((ctrl) => ctrl.disabled)).toBe(true);
+  });
+
+  it("nei risultati di ricerca la riga dipendente è spenta con la nota anche se il genitore non è nei risultati", async () => {
+    await openFullPanel(copieRows(false));
+    search("versioning.interval");
+    expect(visibleKeys()).toEqual(["versioning.interval"]);
+    const row = rowOf("versioning.interval");
+    expect(row.dataset.depOff).toBe("true");
+    expect(row.querySelector(".setting-dep-note")?.textContent).toContain("etichetta versioning.enabled");
+    expect(controlsOf(row).every((ctrl) => ctrl.disabled)).toBe(true);
   });
 });

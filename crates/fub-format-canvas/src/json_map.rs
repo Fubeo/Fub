@@ -245,6 +245,16 @@ impl<'a> Lexer<'a> {
         }
     }
 
+    /// Consuma `null` se inizia qui (R7 per `nodes` ed `edges`); altrimenti non si muove.
+    fn eat_null(&mut self) -> Result<bool, String> {
+        if self.bytes.get(self.pos) == Some(&b'n') {
+            self.literal("null")?;
+            Ok(true)
+        } else {
+            Ok(false)
+        }
+    }
+
     fn skip_number(&mut self) -> Result<(), String> {
         let start = self.pos;
         if self.eat(b'-') {
@@ -373,6 +383,10 @@ impl<'a> Lexer<'a> {
 /// Il vettore è in ordine di sorgente e gli intervalli dei contenuti sono
 /// disgiunti (il lexer va solo avanti): [`literal_containing`] ci conta.
 pub(crate) fn canvas_literals(source: &str) -> Result<Vec<MappedLiteral>, String> {
+    // Lavagna vuota (R1): stessa regola del nucleo, nessun literale.
+    if fub_canvas_core::read::is_blank(source) {
+        return Ok(Vec::new());
+    }
     let mut lx = Lexer {
         source,
         bytes: source.as_bytes(),
@@ -406,25 +420,27 @@ pub(crate) fn canvas_literals(source: &str) -> Result<Vec<MappedLiteral>, String
                 }
                 seen_nodes = true;
                 lx.ws();
-                if !lx.eat(b'[') {
-                    return Err("\"nodes\" must be an array".to_string());
-                }
-                let mut index = 0;
-                loop {
-                    lx.ws();
-                    if lx.eat(b']') {
-                        break;
+                if !lx.eat_null()? {
+                    if !lx.eat(b'[') {
+                        return Err("\"nodes\" must be an array".to_string());
                     }
-                    parse_node(&mut lx, &mut out, index)?;
-                    index += 1;
-                    lx.ws();
-                    if lx.eat(b',') {
-                        continue;
+                    let mut index = 0;
+                    loop {
+                        lx.ws();
+                        if lx.eat(b']') {
+                            break;
+                        }
+                        parse_node(&mut lx, &mut out, index)?;
+                        index += 1;
+                        lx.ws();
+                        if lx.eat(b',') {
+                            continue;
+                        }
+                        if lx.eat(b']') {
+                            break;
+                        }
+                        return Err("expected ',' or ']' in nodes array".to_string());
                     }
-                    if lx.eat(b']') {
-                        break;
-                    }
-                    return Err("expected ',' or ']' in nodes array".to_string());
                 }
             }
             "edges" => {
@@ -433,25 +449,27 @@ pub(crate) fn canvas_literals(source: &str) -> Result<Vec<MappedLiteral>, String
                 }
                 seen_edges = true;
                 lx.ws();
-                if !lx.eat(b'[') {
-                    return Err("\"edges\" must be an array".to_string());
-                }
-                let mut index = 0;
-                loop {
-                    lx.ws();
-                    if lx.eat(b']') {
-                        break;
+                if !lx.eat_null()? {
+                    if !lx.eat(b'[') {
+                        return Err("\"edges\" must be an array".to_string());
                     }
-                    parse_edge(&mut lx, &mut out, index)?;
-                    index += 1;
-                    lx.ws();
-                    if lx.eat(b',') {
-                        continue;
+                    let mut index = 0;
+                    loop {
+                        lx.ws();
+                        if lx.eat(b']') {
+                            break;
+                        }
+                        parse_edge(&mut lx, &mut out, index)?;
+                        index += 1;
+                        lx.ws();
+                        if lx.eat(b',') {
+                            continue;
+                        }
+                        if lx.eat(b']') {
+                            break;
+                        }
+                        return Err("expected ',' or ']' in edges array".to_string());
                     }
-                    if lx.eat(b']') {
-                        break;
-                    }
-                    return Err("expected ',' or ']' in edges array".to_string());
                 }
             }
             _ => {

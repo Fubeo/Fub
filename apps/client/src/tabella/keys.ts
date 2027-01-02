@@ -17,6 +17,9 @@
 // Qui c'è soltanto la decisione: un tasto diventa un'intenzione, e chi la
 // esegue è la cornice o l'adattatore.
 
+import { composingKey } from "../kit/ime";
+import { writesSign } from "../kit/sign-key";
+
 /// Ciò che serve di un evento di tastiera.
 export interface KeyLike {
   readonly key: string;
@@ -27,6 +30,38 @@ export interface KeyLike {
   /// Il tasto fisico, quando l'evento lo dice: le scorciatoie dei fogli di
   /// calcolo lo leggono come Excel.
   readonly code?: string;
+}
+
+/// I tasti con nome che WebKitGTK può dare come `Unidentified`: Maiusc+Tab
+/// arriva da GTK come `ISO_Left_Tab`, e la WebView lo passa con
+/// `key === "Unidentified"` e `code === "Tab"` (IMP-029). Per questi il tasto
+/// fisico dice quale è.
+const NAMED_BY_CODE: Readonly<Record<string, string>> = {
+  Tab: "Tab",
+  Enter: "Enter",
+  NumpadEnter: "Enter",
+  Escape: "Escape",
+};
+
+/// Il nome del tasto di `event`, con `Unidentified` riletto dal tasto
+/// fisico quando è uno di quelli con nome che la tabella usa.
+export function namedKey(event: Pick<KeyLike, "key" | "code">): string {
+  if (event.key !== "Unidentified" || !event.code) return event.key;
+  return NAMED_BY_CODE[event.code] ?? event.key;
+}
+
+/// Che cosa fa una battuta su una cella scelta. Un tasto vero (`isTrusted`)
+/// stampabile, morto o di composizione (`Process`, `composingKey`) apre la
+/// cella e lascia che il browser ci scriva: così passano tasti morti e IME.
+/// Un evento sintetico non scrive niente da sé, e la cella si apre col suo
+/// carattere. Le scorciatoie (Ctrl, Cmd, Alt senza AltGr) non aprono.
+export function typingOpens(event: KeyboardEvent): "browser" | "seed" | null {
+  const altGraph = event.getModifierState?.("AltGraph") ?? false;
+  if (event.ctrlKey && !altGraph) return null;
+  if (event.metaKey || (event.altKey && !altGraph)) return null;
+  const composing = composingKey(event) || event.key === "Process" || event.key === "Dead";
+  if (event.isTrusted && (composing || event.key.length === 1)) return "browser";
+  return !composing && event.key.length === 1 ? "seed" : null;
 }
 
 export type TableIntent =
@@ -86,14 +121,15 @@ export function fillKey(event: KeyLike): FillDirection | null {
   return null;
 }
 
-/// Ctrl+«+» inserisce, Ctrl+«−» toglie. Come Excel conta il tasto fisico
-/// (Maiusc+«=» e il «+» del tastierino); conta anche il carattere, perché su
-/// una tastiera italiana «+» ha un tasto suo.
+/// Ctrl+«+» inserisce, Ctrl+«−» toglie. Conta il segno, non il posto: dove la
+/// tastiera americana ha «-» quella italiana ha «'», che non deve togliere
+/// righe. Il posto decide solo per il tastierino e per un tasto che non dice
+/// che cosa scrive; Maiusc+«=» è il «+» americano.
 export function structureKey(event: KeyLike): StructureChange | null {
   if (!(event.ctrlKey || event.metaKey) || event.altKey) return null;
   const code = event.code ?? "";
-  if (code === "NumpadAdd" || (event.shiftKey && code === "Equal") || event.key === "+") return "insert";
-  if (code === "NumpadSubtract" || (!event.shiftKey && code === "Minus") || (!event.shiftKey && event.key === "-")) return "delete";
+  if (code === "NumpadAdd" || event.key === "+" || (event.shiftKey && code === "Equal" && writesSign(event, "=", "Equal"))) return "insert";
+  if (code === "NumpadSubtract" || (!event.shiftKey && writesSign(event, "-", "Minus"))) return "delete";
   return null;
 }
 
@@ -138,7 +174,8 @@ export type TableFormat = "bold" | "italic" | "strike";
 /// `null` quando il tasto non è della Tabella.
 export function sheetIntent(event: KeyLike): TableIntent | null {
   const mod = event.ctrlKey || event.metaKey;
-  const { key, shiftKey: extend } = event;
+  const key = namedKey(event);
+  const extend = event.shiftKey;
   const lower = key.toLowerCase();
   const whole = wholeKey(event);
   if (whole) return { kind: "whole", which: whole };
@@ -167,6 +204,7 @@ export function sheetIntent(event: KeyLike): TableIntent | null {
     // Ctrl+C, X e V diventano gli eventi degli appunti.
     return null;
   }
+  if (mod || event.altKey) return null;
   switch (key) {
     case "ArrowUp": return { kind: "move", rows: -1, columns: 0, extend };
     case "ArrowDown": return { kind: "move", rows: 1, columns: 0, extend };
@@ -187,7 +225,7 @@ export function sheetIntent(event: KeyLike): TableIntent | null {
     case "ContextMenu": return { kind: "menu" };
     case "F10": return extend ? { kind: "menu" } : null;
     default:
-      if (key.length === 1 && !event.altKey) return { kind: "type", text: key };
+      if (key.length === 1) return { kind: "type", text: key };
       return null;
   }
 }
@@ -205,16 +243,17 @@ export type EditingIntent =
 
 /// Dentro la cella aperta Alt+Invio fa come Invio (conferma e scende): il
 /// campo è di una riga sola, e l'a capo in una cella resta del testo
-/// Markdown (`<br>`).
+/// Markdown (`<br>`). Ogni altro tasto con Ctrl, Cmd o Alt resta del campo o
+/// del sistema: Ctrl+freccia va di parola in parola, Alt+Tab cambia finestra.
 export function editingIntent(event: KeyLike, mode: "replace" | "edit"): EditingIntent | null {
   const mod = event.ctrlKey || event.metaKey;
-  const lower = event.key.toLowerCase();
+  const key = namedKey(event);
+  const lower = key.toLowerCase();
   if (todayKey(event)) return { kind: "today" };
-  if (mod && !event.shiftKey && (lower === "b" || lower === "i")) return { kind: "format", which: lower === "b" ? "bold" : "italic" };
-  // Alt con una freccia resta del campo, come ogni tasto che la cella non
-  // usa: non conferma, non esce e non sposta righe o colonne.
-  if (event.altKey && event.key.startsWith("Arrow")) return null;
-  switch (event.key) {
+  if (mod && !event.altKey && !event.shiftKey && (lower === "b" || lower === "i")) return { kind: "format", which: lower === "b" ? "bold" : "italic" };
+  if (mod && event.shiftKey && !event.altKey && lower === "x") return { kind: "format", which: "strike" };
+  if ((mod || event.altKey) && key !== "Enter") return null;
+  switch (key) {
     case "Enter": return { kind: "commit", rows: event.shiftKey ? -1 : 1, columns: 0 };
     case "Tab": return { kind: "commit-tab", step: event.shiftKey ? -1 : 1 };
     case "Escape": return { kind: "cancel" };
@@ -222,69 +261,7 @@ export function editingIntent(event: KeyLike, mode: "replace" | "edit"): Editing
     case "ArrowDown": return { kind: "commit", rows: 1, columns: 0 };
     case "ArrowLeft":
     case "ArrowRight":
-      return mode === "replace" ? { kind: "commit", rows: 0, columns: event.key === "ArrowLeft" ? -1 : 1 } : null;
+      return mode === "replace" ? { kind: "commit", rows: 0, columns: key === "ArrowLeft" ? -1 : 1 } : null;
     default: return null;
   }
 }
-
-/// Che cosa sa il modo documento della tabella di adesso: se ci sono celle
-/// scelte (`cells`) e se si stanno aggiungendo intervalli con Maiusc+F8
-/// (`adding`).
-export interface DocumentCells {
-  readonly cells: boolean;
-  readonly adding: boolean;
-}
-
-/// Nel modo documento: Tab e Maiusc+Tab di cella in cella, Maiusc con una
-/// freccia verso fuori della cella per scegliere celle. `atEdge` dice se il
-/// cursore è all'inizio (`start`) o alla fine (`end`) del testo della cella.
-///
-/// I gesti del foglio che nel testo non scrivono niente valgono sempre dentro
-/// una tabella: Ctrl+Spazio la colonna, Ctrl+Maiusc+Spazio la tabella,
-/// Maiusc+F8, Ctrl+; (la data di oggi). Quelli che nel testo hanno già un
-/// senso valgono soltanto con celle scelte, perché il testo li tiene:
-/// Maiusc+Spazio (uno spazio scritto tenendo Maiusc), Invio, Ctrl+D, Ctrl+R
-/// (allinea a destra), Ctrl+«+» (apice), Ctrl+«−» e Alt con le frecce (su
-/// macOS salta di parola e di paragrafo). Mentre si aggiungono intervalli le frecce muovono la cella.
-/// Ctrl con una freccia resta del testo (salta di parola): nel documento non
-/// va al bordo dei dati.
-export function documentIntent(
-  event: KeyLike,
-  atEdge: { readonly start: boolean; readonly end: boolean },
-  table: DocumentCells = { cells: false, adding: false },
-): TableIntent | null {
-  const whole = wholeKey(event);
-  if (whole && (whole !== "row" || table.cells)) return { kind: "whole", which: whole };
-  if (addRangesKey(event)) return { kind: "add-ranges" };
-  if (todayKey(event)) return { kind: "today" };
-  if (table.cells) {
-    const fill = fillKey(event);
-    if (fill) return { kind: "fill", direction: fill };
-    const structure = structureKey(event);
-    if (structure) return { kind: "structure", change: structure };
-    const shift = shiftLinesKey(event);
-    if (shift) return { kind: "shift-lines", ...shift };
-  }
-  if (event.ctrlKey || event.metaKey || event.altKey) return null;
-  if (event.key === "Escape") return { kind: "leave" };
-  if (event.key === "Tab") return { kind: "tab", step: event.shiftKey ? -1 : 1 };
-  if (event.key === "Enter" && table.cells) return { kind: "enter", step: event.shiftKey ? -1 : 1 };
-  const step = ARROWS[event.key];
-  if (!step) return null;
-  if (table.adding && !event.shiftKey) return { kind: "move", rows: step[0], columns: step[1], extend: false };
-  if (!event.shiftKey) return null;
-  if ((event.key === "ArrowRight" || event.key === "ArrowDown") && atEdge.end) {
-    return { kind: "move", rows: step[0], columns: step[1], extend: true };
-  }
-  if ((event.key === "ArrowLeft" || event.key === "ArrowUp") && atEdge.start) {
-    return { kind: "move", rows: step[0], columns: step[1], extend: true };
-  }
-  return null;
-}
-
-const ARROWS: Readonly<Record<string, readonly [number, number]>> = {
-  ArrowUp: [-1, 0],
-  ArrowDown: [1, 0],
-  ArrowLeft: [0, -1],
-  ArrowRight: [0, 1],
-};

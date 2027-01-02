@@ -23,11 +23,12 @@ import { RICH_FAMILY, RICH_PROFILE } from "../core/component-surfaces";
 import { RICH_MODES, RICH_PAGE_MODE, RICH_READING_MODE, RICH_WRITING_MODE } from "./modes";
 import type { PackageMeta } from "../../host/contract-documents";
 import type { PackageLease, PackageSessionEvent } from "../../state/document-session-package";
-import { t } from "../../i18n/strings";
+import { onLanguage, t } from "../../i18n/strings";
 import { shownLook, type Look } from "../../theme/content-look";
 import { placeLost, DocCommandSkipped, DocWorkerCallError, type DocCaretState, type DocCommandOutcome, type DocPageList, type LostPlace } from "./engine/client";
 import type { DocPageSize, DocPos, DocSelection } from "./engine/protocol";
 import type { DocChange, DocEngine } from "./engine/shared";
+import { unplaced } from "./engine/typed";
 import { DX_GAP, DX_PX } from "./attrs";
 import { revealCaret } from "./geometry";
 import { animate } from "../../moto/animate";
@@ -214,7 +215,13 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
   const loadPage = el("div", "dx-load-pg");
   for (let i = 0; i < 6; i++) loadPage.append(document.createElement("i"));
   const loadText = document.createElement("span");
-  writeNamed(loadText, (n) => dxText("opening", { name: n! }), name);
+  /** Che cosa dice la scatola d'attesa: l'apertura, o che non è riuscita. */
+  let loadSays: "opening" | "failed" = "opening";
+  const sayLoad = (key: "opening" | "failed", of: string): void => {
+    loadSays = key;
+    writeNamed(loadText, (n) => dxText(key, { name: n! }), of);
+  };
+  sayLoad("opening", name);
   load.append(loadPage, loadText);
   body.append(scroll, inkLive, flow, load);
   root.append(bands, body);
@@ -474,7 +481,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     revealing = false;
     root.setAttribute("data-loading", "");
     load.setAttribute("aria-busy", "true");
-    writeNamed(loadText, (n) => dxText("opening", { name: n! }), nameOf(lease.id()));
+    sayLoad("opening", nameOf(lease.id()));
     parts.context.state.set({ broken: false });
     changed();
     fileChanged();
@@ -501,7 +508,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     revealing = false;
     root.setAttribute("data-loading", "");
     load.setAttribute("aria-busy", "false");
-    writeNamed(loadText, (n) => dxText("failed", { name: n! }), nameOf(lease.id()));
+    sayLoad("failed", nameOf(lease.id()));
     parts.context.state.set({ broken: true });
     changed();
     fileChanged();
@@ -549,6 +556,12 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     // testo fra due angoli, o le celle di un altro.
     if (selection?.cells !== undefined) {
       selection = { anchor: selection.anchor, focus: selection.anchor };
+      caretState = null;
+    }
+    // Anche il nome del posto è di quel motore: col cursore da richiedere, quello
+    // nuovo ne prende uno suo, e da fermo segue ciò che scrive un altro riquadro.
+    else if (selection !== null) {
+      selection = unplaced(selection);
       caretState = null;
     }
     const meta = lease.meta();
@@ -626,7 +639,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
   };
   // Dopo una modifica, di questo riquadro o di un altro: quando ci si ferma.
   let recount: ReturnType<typeof setTimeout> | undefined;
-  /** Un altro riquadro ha scritto: le celle scelte qui possono essersi spostate o perse, e la casella o la nota del cursore non esserci più. */
+  /** Un altro riquadro ha scritto: il cursore e le celle scelte qui possono essersi spostati o persi, e la casella o la nota non esserci più. */
   let elsewhere = false;
   docListeners.add((fresh) => {
     clearTimeout(recount);
@@ -641,7 +654,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       void countWords();
       // Un altro riquadro può aver cambiato il testo scelto qui.
       countChosen();
-      if (elsewhere && (selection?.cells !== undefined || inPart(selection))) {
+      if (elsewhere && selection !== null) {
         doc.caret().catch((error: unknown) => console.warn("documenti: il posto del cursore non si ritrova", error));
       }
       elsewhere = false;
@@ -754,7 +767,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     notify(dxText(what === "cells" ? "cellsLost" : "storyLost"), "guasto");
     droppedFor = what;
     if (sent !== null && sameSelection(selection, sent)) {
-      const state = await (async () => engine.client.caret(whenOpen(), sent, pageHint().page))().catch(() => null);
+      const state = await (async () => engine.client.caret(whenOpen(), sent, pageHint().page, context.paneId))().catch(() => null);
       if (sameSelection(selection, sent)) {
         selection = state?.selection ?? { anchor: sent.anchor, focus: sent.anchor };
         caretState = state;
@@ -879,7 +892,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       // Il cursore di una scelta appena messa, che aspetta ancora il suo turno.
       if (choosing > 0) await queue;
       const asked = selection;
-      const state = await engine.client.caret(whenOpen(), asked, pageHint().page);
+      const state = await engine.client.caret(whenOpen(), asked, pageHint().page, context.paneId);
       // Una selezione cambiata nel frattempo vuole il suo cursore, non questo.
       if (!closed && selection === asked) {
         // Le celle scelte si ritrovano altrove, o non più, e la casella del cursore può non esserci: lo dice il motore.
@@ -887,8 +900,8 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
         if (what || (asked?.cells !== undefined && !sameSelection(state.selection, asked))) {
           selection = state.selection;
           lost = what;
-        } else if (asked && inPart(asked) && asked.storyName === undefined && sameSelection(state.selection, asked)) {
-          // Una scelta fatta qui non ha ancora il nome della sua storia.
+        } else if (asked && (state.selection.place !== asked.place || (inPart(asked) && asked.storyName === undefined && sameSelection(state.selection, asked)))) {
+          // Il testo l'ha portata altrove, o è una scelta fatta qui, che non ha ancora i nomi del motore.
           selection = state.selection;
         }
         caretState = state;
@@ -1093,6 +1106,14 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
   const looks = new MutationObserver(() => parts.context.state.set({ look: shownLook(parent) }));
   looks.observe(parent, { attributes: true, attributeFilter: ["class"] });
 
+  // Le parole scritte qui una volta sola: quelle delle parti le seguono loro.
+  const stopLanguage = onLanguage(() => {
+    const now = nameOf(lease.id());
+    ime.setAttribute("aria-roledescription", dxText("document"));
+    flow.setAttribute("aria-label", dxText("flow", { name: now }));
+    sayLoad(loadSays, now);
+  });
+
   void open().catch(fail);
 
   // Revisioni, Commenti e Proprietà nell'ispettore, dalle parti (`side/`).
@@ -1192,6 +1213,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       looks.disconnect();
       stopOffers();
       selected.close();
+      stopLanguage();
       life.abort();
       parts.close();
       stopState();

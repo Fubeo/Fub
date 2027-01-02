@@ -3,7 +3,7 @@
   "sha256": "73b19d01d64d5c64ef6a6cfa79dd2e8f44492d2535cd65b28659a8e5b081d910",
   "open": {
     "readonly": "import",
-    "projection": "2dceba46e8907535d12eb173a23c3fa35b6a4ae1a981eff63da6ee2439de9586",
+    "projection": "50f1408d22a8346b08fca27ddf5146a4762e1ac6280274bc99d345722a1ea916",
     "blocks": 3,
     "comments": 0
   },
@@ -15,24 +15,25 @@
   },
   "export": {
     "html": [
-      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia"
+      "Fub reads only part of this format: what it does not read (notes, comments, text boxes, shapes, most styles) does not reach the copy"
     ],
     "txt": [
-      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
-      "la copia Testo semplice non porta: 23 caratteri in grassetto, 7 caratteri in corsivo"
+      "Fub reads only part of this format: what it does not read (notes, comments, text boxes, shapes, most styles) does not reach the copy",
+      "characters that lose bold in the TXT copy: 23 of 23",
+      "characters that lose italics in the TXT copy: 7 of 7"
     ],
     "latex": [
-      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
-      "la copia LaTeX non porta: 1 parola su 16"
+      "Fub reads only part of this format: what it does not read (notes, comments, text boxes, shapes, most styles) does not reach the copy",
+      "words missing from the LaTeX copy: 1 of 16"
     ],
     "rtf": {
       "error": "invalid arguments: nothing to export as RTF: no selected document is a word-processing document in another format"
     },
     "odt": [
-      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia"
+      "Fub reads only part of this format: what it does not read (notes, comments, text boxes, shapes, most styles) does not reach the copy"
     ],
     "wordxml": [
-      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia"
+      "Fub reads only part of this format: what it does not read (notes, comments, text boxes, shapes, most styles) does not reach the copy"
     ]
   },
   "edits": {

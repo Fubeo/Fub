@@ -13,6 +13,7 @@ import type { Op } from "../scene/ops";
 import type { OpzioniTastiCompleto } from "./index";
 import { apri } from "./index";
 import { indiceDi, type VoceIndice } from "./indice";
+import { apriModoDisegno } from "./modo-disegno";
 
 const vite: Lifetime[] = [];
 afterEach(() => {
@@ -143,6 +144,24 @@ describe("Modalità di disegno nel menu Visualizza (K6 T11)", () => {
     const dentro = scelta()?.querySelector<HTMLButtonElement>('[data-action="inside"]');
     expect(dentro?.disabled).toBe(true);
     expect(scelta()?.textContent).toContain("gruppo di ritaglio");
+  });
+
+  it("chiusa con Annulla, la scelta non lascia niente nella vita del disegno, che dura molto di più", async () => {
+    const life = vita();
+    const figlia = vi.spyOn(life, "child");
+    const chiusa = apriModoDisegno({ leggi: () => "normal", imposta: () => Promise.resolve(true) }, life);
+    pulsante("cancel").click();
+    await chiusa;
+    expect(figlia.mock.results.map((r) => (r.value as Lifetime).closed)).toEqual([true]);
+  });
+
+  it("chiuso il disegno, la scelta si chiude con lui e non manda niente", async () => {
+    const { motore, comando } = motoreFinto();
+    await apriDalMenu(completoCon(motore));
+    vite.splice(0).forEach((life) => life.close());
+    await giro();
+    expect(scelta()).toBeNull();
+    expect(comando).not.toHaveBeenCalled();
   });
 
   it("dalla ricerca e dal menu la voce «Modalità di disegno» c'è ed è accesa", async () => {

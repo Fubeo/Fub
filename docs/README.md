@@ -56,7 +56,7 @@ flowchart LR
 | [La lavagna](product/lavagna.md) | schede, fili, inchiostro ed estratti nei file `.canvas` |
 | [Ricerca, link e grafo](product/search-links-and-graph.md), [spazio comandi (Ctrl O)](product/command-space.md) | trovare, seguire e comandare dalla tastiera |
 | [Compiti](product/tasks-and-reminders.md) e [Calendario](product/calendar.md) | i compiti del vault per scadenza, la Scrivania e il mese di foglietti |
-| [Importare ed esportare](product/import-and-export.md) ed [Esporta in PDF](product/pdf-export.md) | dentro e fuori dal vault; le pagine vere di una nota e la stampa |
+| [Importare ed esportare](product/import-and-export.md), [da Notion e Airtable](product/notion-import.md) ed [Esporta in PDF](product/pdf-export.md) | dentro e fuori dal vault; che cosa diventano pagine e database di Notion; le pagine vere di una nota e la stampa |
 | [Plugin ed estensioni](product/plugins-and-extensions.md) | come Fub cresce |
 | [Budget prestazionali](product/performance-budget.md) | i numeri e i gate della CI |
 | [Criteri di accettazione](product/acceptance.md) | quando una modifica è accettabile |
@@ -97,7 +97,7 @@ dalla penna alle tavole, dall'import all'export, fino ai disegni grandi.
 
 - [ABI e WIT](reference/abi-and-wit.md), [contratto IPC](reference/ipc-contract.md)
   (con il [contratto dei componenti](reference/components-contract.md)),
-  [layout su disco](reference/on-disk-layout.md) e
+  [layout su disco](reference/on-disk-layout.md), [snapshot globale](reference/vault-snapshot.md) e
   [permessi e sicurezza](reference/permissions-and-security.md) (con [gli stili e la CSP](reference/styles-and-csp.md))
 - [Il formato della scena](reference/scene-format.md) con le sue
   pagine di dettaglio, fra cui [la ricetta di un oggetto](reference/scene-format-recipe.md), e le

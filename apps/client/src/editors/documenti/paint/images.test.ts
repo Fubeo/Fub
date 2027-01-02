@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createDocImages, sniffImage, type DecodedImage, type ImageFormat } from "./images";
+import { createDocImages, KEEP_MS, MAX_DECODED_BYTES, sniffImage, type DecodedImage, type ImageFormat } from "./images";
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const emf = (): Uint8Array => {
@@ -87,6 +87,124 @@ describe("le immagini delle pagine (T19)", () => {
     await settled();
     expect(wrong.images.get("a.emf")).toEqual({ kind: "broken" });
     expect(wrong.decode).not.toHaveBeenCalled();
+  });
+
+  it("riaperto il documento, rilegge ogni parte e intanto tiene a vista quella di prima", async () => {
+    const parts: Record<string, Uint8Array | null | Error> = { "a.png": PNG, rotta: new Error("il motore è caduto") };
+    const { images, onReady, bytes, closed } = setup(parts);
+    images.get("a.png");
+    images.get("rotta");
+    await settled();
+    const old = images.get("a.png");
+    parts["a.png"] = text("GIF89a");
+    parts.rotta = PNG;
+    onReady.mockClear();
+    images.renew();
+    expect(onReady).toHaveBeenCalledTimes(1);
+    expect(images.get("a.png")).toBe(old);
+    expect(images.get("a.png")).toBe(old);
+    images.get("rotta");
+    await settled();
+    expect(images.get("a.png")).toEqual({ kind: "ready", image: { format: "gif" } });
+    expect(images.get("rotta")).toMatchObject({ kind: "ready" });
+    expect(bytes).toHaveBeenCalledTimes(4);
+    expect(closed).toEqual(["png"]);
+  });
+
+  it("una lettura chiesta prima della riapertura non passa per quella nuova", async () => {
+    const { images, closed, bytes, onReady } = setup({ "a.png": text("GIF89a") });
+    // La prima lettura finisce dopo quella della riapertura: è l'ordine in cui
+    // la vecchia immagine coprirebbe la nuova.
+    let late!: (value: Uint8Array) => void;
+    bytes.mockImplementationOnce(() => new Promise((resolve) => { late = resolve; }));
+    images.get("a.png");
+    images.renew();
+    images.get("a.png");
+    await settled();
+    expect(images.get("a.png")).toEqual({ kind: "ready", image: { format: "gif" } });
+    onReady.mockClear();
+    late(PNG);
+    await settled();
+    expect(images.get("a.png")).toEqual({ kind: "ready", image: { format: "gif" } });
+    expect(closed).toEqual(["png"]);
+    expect(onReady).not.toHaveBeenCalled();
+  });
+
+  it("oltre il tetto di memoria lascia le immagini non chieste da più tempo, e le rilegge quando tornano", async () => {
+    let now = 0;
+    const closed: string[] = [];
+    const onReady = vi.fn();
+    const images = createDocImages({
+      bytes: async (part) => (part === "rotta" ? null : new Uint8Array([...PNG, part.charCodeAt(0)])),
+      onReady,
+      now: () => now,
+      decode: async (bytes) => {
+        const part = String.fromCharCode(bytes[8]!);
+        return { image: { part } as unknown as CanvasImageSource, bytes: MAX_DECODED_BYTES / 2, close: () => closed.push(part) };
+      },
+    });
+    const ask = async (part: string): Promise<void> => {
+      images.get(part);
+      await settled();
+    };
+    await ask("rotta");
+    await ask("a");
+    await ask("b");
+    // La pagina di «b» non si vede più, quella di «a» si ridipinge.
+    now += KEEP_MS + 1;
+    images.get("a");
+    expect(closed).toEqual([]);
+    await ask("c");
+    expect(closed).toEqual(["b"]);
+    expect(images.get("a")).toMatchObject({ kind: "ready" });
+    expect(images.get("rotta")).toEqual({ kind: "broken" });
+    // Tornata in vista: si rilegge. Le altre sono appena state chieste: restano, anche oltre il tetto.
+    expect(images.get("b")).toEqual({ kind: "pending" });
+    await settled();
+    expect(images.get("b")).toMatchObject({ kind: "ready" });
+    expect(closed).toEqual(["b"]);
+    images.dispose();
+    expect(closed.sort()).toEqual(["a", "b", "b", "c"]);
+  });
+
+  it("un'immagine lasciata mentre si rilegge non rientra quando la lettura arriva", async () => {
+    const closed: string[] = [];
+    let now = 0;
+    let slow: Promise<void> | null = null;
+    const images = createDocImages({
+      bytes: async (part) => {
+        if (part === "a") await slow;
+        return new Uint8Array([...PNG, part.charCodeAt(0)]);
+      },
+      onReady: () => {},
+      now: () => now,
+      decode: async (bytes) => {
+        const part = String.fromCharCode(bytes[8]!);
+        return { image: { part } as unknown as CanvasImageSource, bytes: MAX_DECODED_BYTES / 2, close: () => closed.push(part) };
+      },
+    });
+    const ask = async (part: string): Promise<void> => {
+      images.get(part);
+      await settled();
+    };
+    await ask("a");
+    images.renew();
+    let arrive!: () => void;
+    slow = new Promise((resolve) => { arrive = resolve; });
+    await ask("a");
+    // La pagina di «a» esce di vista mentre la rilettura è in corso.
+    now += KEEP_MS + 1;
+    await ask("b");
+    await ask("c");
+    expect(closed).toEqual(["a"]);
+    arrive();
+    await settled();
+    expect(closed).toEqual(["a", "a"]);
+    expect(images.size()).toBe(2);
+    expect(images.get("a")).toEqual({ kind: "pending" });
+    await settled();
+    expect(images.get("a")).toMatchObject({ kind: "ready" });
+    images.dispose();
   });
 
   it("chiuso prima che arrivi, libera l'immagine e non ridipinge; chiuso dopo, libera tutto", async () => {

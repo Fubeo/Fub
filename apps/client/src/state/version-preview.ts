@@ -6,7 +6,7 @@ import type { HistoryTreePreview } from "../host/contract-history";
 import { resolvedLanguage, t } from "../i18n/strings";
 import { composingKey } from "../kit/ime";
 import { animate, DURATION, enter } from "../moto";
-import { alignSequences, MAX_CELLS } from "../ui/compare";
+import { alignSequences, diffLines, MAX_CELLS, type DiffLine } from "../ui/compare";
 import type { OnAction } from "../ui/custom";
 import { iconEl } from "../ui/icons";
 import { openLifetime, type Lifetime } from "../ui/lifetime";
@@ -120,6 +120,62 @@ function wrapRemovedBlock(docObj: Document, removed: HTMLElement, asListItem: bo
   }
   outer.append(gone);
   return outer;
+}
+
+/// Il confronto di un testo che non è una nota: il testo di adesso riga per
+/// riga, con le righe aggiunte segnate e quelle sparite barrate al loro posto.
+/// Capo e coda uguali restano fuori dal confronto, che costa il prodotto delle
+/// righe: un registro lungo con una riga in più si confronta lo stesso.
+export function fillLineDiff(pre: HTMLElement, thenText: string, nowText: string): void {
+  const docObj = pre.ownerDocument;
+  const then = thenText.split("\n");
+  const now = nowText.split("\n");
+  const shortest = Math.min(then.length, now.length);
+  let head = 0;
+  while (head < shortest && then[head] === now[head]) head += 1;
+  let tail = 0;
+  while (tail < shortest - head && then[then.length - 1 - tail] === now[now.length - 1 - tail]) tail += 1;
+
+  const middle = changedLines(then.slice(head, then.length - tail), now.slice(head, now.length - tail));
+  const lines = [
+    ...now.slice(0, head).map((text) => ({ kind: "same" as const, text })),
+    ...middle,
+    ...now.slice(now.length - tail, now.length).map((text) => ({ kind: "same" as const, text })),
+  ];
+
+  pre.replaceChildren();
+  let i = 0;
+  while (i < lines.length) {
+    const kind = lines[i]!.kind;
+    let text = "";
+    while (i < lines.length && lines[i]!.kind === kind) {
+      text += i < lines.length - 1 ? `${lines[i]!.text}\n` : lines[i]!.text;
+      i += 1;
+    }
+    if (kind === "same") {
+      pre.append(text);
+      continue;
+    }
+    const mark = docObj.createElement("span");
+    mark.className = kind === "mine" ? "dif-add" : "dif-del";
+    if (kind === "mine") {
+      mark.textContent = text;
+    } else {
+      const gone = docObj.createElement("span");
+      gone.className = "dif-gone";
+      gone.textContent = text;
+      mark.append(gone);
+    }
+    pre.append(mark);
+  }
+}
+
+/// Le righe di mezzo, dove i due testi si separano. Un lato vuoto non è una
+/// riga vuota: `"".split` ne darebbe una che nessuno ha scritto.
+function changedLines(then: readonly string[], now: readonly string[]): DiffLine[] {
+  if (then.length === 0) return now.map((text) => ({ kind: "mine", text }));
+  if (now.length === 0) return then.map((text) => ({ kind: "theirs", text }));
+  return diffLines(then.join("\n"), now.join("\n"));
 }
 
 /// Applica i segni `.dif-add`, `.dif-chg` e `.dif-del` (con contenuto dentro
@@ -360,7 +416,11 @@ export function createVersionPreview(deps: VersionPreviewDeps): VersionPreviewHa
     const parts: string[] = [];
     if (preview.note) parts.push(preview.note);
     if (preview.compare) {
-      parts.push(formatSinceThen(preview.added ?? 0, preview.removed ?? 0));
+      // Senza i conti il confronto non si è potuto fare: dire «niente di
+      // diverso» sarebbe falso, e il perché sta nella pagina sotto.
+      if (preview.added !== undefined && preview.removed !== undefined) {
+        parts.push(formatSinceThen(preview.added, preview.removed));
+      }
     } else if (preview.words !== undefined) {
       parts.push(t("history.wordsReadOnly", { n: String(preview.words) }));
     }
@@ -450,7 +510,11 @@ export function createVersionPreview(deps: VersionPreviewDeps): VersionPreviewHa
       page.append(notice);
     } else if (!isNote(doc)) {
       const pre = docObj.createElement("pre");
-      pre.textContent = preview.compare && preview.current !== undefined ? preview.current : (preview.text ?? "");
+      if (preview.compare && preview.current !== undefined && preview.text !== undefined) {
+        fillLineDiff(pre, preview.text, preview.current);
+      } else {
+        pre.textContent = preview.text ?? "";
+      }
       page.append(pre);
     } else {
       page.classList.add("markdown-rendered");

@@ -8,7 +8,8 @@ import { textButton } from "../../../kit";
 import type { DialogBuilder } from "./host";
 import { formHandle } from "./form";
 import type { Choice, FieldSpec, Values } from "./fields";
-import { cellName, columnIndex, columnLetters, parseArea } from "./refs";
+import { columnLabel, headerNames } from "./data";
+import { columnIndex, columnLetters, parseArea } from "./refs";
 import { t } from "./strings";
 
 interface Level {
@@ -23,28 +24,17 @@ const LEVEL_KEY = /^(column|by|order)(\d+)$/;
 const sort: DialogBuilder = async (context) => {
   const asked = typeof context.params.range === "string" ? context.params.range : context.engine.selectionRefs().range;
   const area = parseArea(asked.replace(/^.*!/, ""));
-  const columns: Choice[] = [];
-  if (area) {
-    const count = Math.min(64, area.lastColumn - area.column + 1);
-    const names = await Promise.all(
-      Array.from({ length: count }, async (_, offset) => {
-        const info = await context.read("cell.get", { cell: cellName(area.row, area.column + offset) });
-        const text = info && typeof info === "object" ? (info as { text?: unknown }).text : undefined;
-        return typeof text === "string" ? text.slice(0, 24) : "";
-      }),
-    );
-    names.forEach((name, offset) => {
-      const column = columnLetters(area.column + offset);
-      columns.push({
-        value: column,
-        label: name ? t("grid.dialog.column.named", { column, name }) : t("grid.dialog.column", { column }),
-      });
-    });
-  }
-  const first = columns[0]?.value ?? columnLetters(context.engine.selection().focus.column);
+  const names = area ? await headerNames(context, area) : [];
+  const first = columnLetters(area?.column ?? context.engine.selection().focus.column);
   const levels: Level[] = [{ column: first, by: "values", order: "asc" }];
   let current = 0;
   const values: Values = { header: context.params.header !== false };
+  // Senza intestazioni la prima riga è un dato, e non dà nomi alle colonne.
+  const columns = (): Choice[] =>
+    names.map((name, offset) => ({
+      value: columnLetters(area!.column + offset),
+      label: columnLabel(area!.column + offset, values.header === true ? name.slice(0, 24) : ""),
+    }));
 
   // I valori dei campi stanno nei livelli; `values` ne tiene una copia per
   // i campi, rifatta a ogni ridisegno.
@@ -62,8 +52,8 @@ const sort: DialogBuilder = async (context) => {
     kind: "section",
     label: t(index === 0 ? "grid.dialog.sort.sort_by" : "grid.dialog.sort.then_by"),
     fields: [
-      columns.length
-        ? { kind: "select", key: `column${index}`, label: t("grid.dialog.sort.column"), options: columns }
+      names.length
+        ? { kind: "select", key: `column${index}`, label: t("grid.dialog.sort.column"), options: columns() }
         : { kind: "text", key: `column${index}`, label: t("grid.dialog.sort.column") },
       {
         kind: "select",
@@ -94,6 +84,7 @@ const sort: DialogBuilder = async (context) => {
     className: "grid-dialog-wide",
     fields: () => [{ kind: "check", key: "header", label: t("grid.dialog.sort.header") }, ...levels.map((_, index) => levelFields(index))],
     change: (key, changed) => {
+      if (key === "header") return true;
       const match = LEVEL_KEY.exec(key);
       if (!match) return false;
       const level = levels[Number(match[2])];
@@ -127,7 +118,8 @@ const sort: DialogBuilder = async (context) => {
     lifetime: context.life,
     onPress: () => {
       const used = new Set(levels.map((level) => level.column));
-      const column = columns.find((choice) => !used.has(choice.value))?.value ?? columns[columns.length - 1]?.value ?? first;
+      const all = names.map((_, offset) => columnLetters(area!.column + offset));
+      const column = all.find((column) => !used.has(column)) ?? all[all.length - 1] ?? first;
       levels.splice(current + 1, 0, { column, by: "values", order: "asc" });
       current += 1;
       redraw("column");

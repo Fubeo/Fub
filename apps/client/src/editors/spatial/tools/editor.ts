@@ -601,7 +601,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
   adottaLivello(ctx);
   const {
     has, following, style, history, root, surface, labelSurface, suggestions, panel, cursorMark, boardsNow, editable, newIds, showGrid,
-    fit, selectedUnits, showHandles, closeDescriptions, showPanel, syncProperties, refresh, commit, undo, redo, deleteSelection, select,
+    fit, selectedUnits, showHandles, showPanel, syncProperties, refresh, commit, undo, redo, deleteSelection, select,
     reveal, adopt, setReadOnly, setTool, sceltaMotore, setColor, setWidth, cancelGesture, undoable, redoable,
     visibleBoundsOf, dispose
   } = ctx;
@@ -731,8 +731,8 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
       const follow = textFollower(from, ctx.engine);
       ctx.tree.follow(follow);
       ctx.accessPanel.follow(follow);
+      ctx.followDescriptions(follow);
       ctx.loads++;
-      closeDescriptions();
       history.clear();
       ctx.selection = [];
       // Il livello corrente resta (è del disegno, non dell'editor): il testo

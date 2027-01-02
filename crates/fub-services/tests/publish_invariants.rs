@@ -221,6 +221,13 @@ fn commit_rejects_outside_allowlist_and_missing_assertion() {
     let (mut manifest, pages) = manifest_v1();
     manifest.no_private_leak = false;
     assert!(validate_manifest_for_commit(&manifest, &pages, &[]).is_err());
+    let (manifest, mut pages) = manifest_v1();
+    assert!(validate_manifest_for_commit(&manifest, &pages, &[]).is_ok());
+    pages.push(pages[0].clone());
+    assert!(
+        validate_manifest_for_commit(&manifest, &pages, &[]).is_err(),
+        "un corpo ripetuto"
+    );
     assert!(check_site_id("Blog!").is_err());
     assert!(check_publish_path("../escape.html").is_err());
     assert!(check_publish_path("/absolute.html").is_err());
@@ -403,6 +410,57 @@ fn redirects_never_loop_and_never_shadow_a_published_page() {
         .insert("y.html".to_string(), "x.html".to_string());
     fub_services::publish::site::save_record(&data, &record).unwrap();
     assert!(body("x.html").is_err());
+}
+
+/// Un server che ha pubblicato un sito riparte, e lo serve ancora.
+#[test]
+fn the_service_starts_again_with_a_published_site() {
+    let data = temp_data_dir("restart");
+    let (mut state, auth, _) = authed_state(&data);
+    let (manifest, pages) = manifest_v1();
+    let request = CommitRequest {
+        protocol: "fub-publish/1".to_string(),
+        site_id: "blog".to_string(),
+        manifest,
+        pages,
+        assets: vec![],
+        excluded_private: vec![],
+    };
+    let body = serde_json::to_vec(&request).unwrap();
+    let commit = fub_services::publish::handle(&mut state, "POST", COMMIT_PATH, Some(&auth), &body);
+    assert_eq!(commit.status, 200);
+    drop(state);
+    let mut again = ServiceState::open(Some(data)).unwrap();
+    let page = fub_services::publish::handle(&mut again, "GET", "/s/blog/index.html", None, &[]);
+    assert_eq!(page.status, 200);
+}
+
+/// Una pagina spostata arriva con il tipo della pagina servita, non con quello
+/// dell'indirizzo vecchio, che il browser scaricherebbe invece di mostrare.
+#[test]
+fn a_moved_page_answers_with_the_type_of_the_page_it_leads_to() {
+    let data = temp_data_dir("moved-type");
+    create_site(&data, "blog", "alice", None).unwrap();
+    let (manifest, pages) = manifest_v1();
+    let request = CommitRequest {
+        protocol: "fub-publish/1".to_string(),
+        site_id: "blog".to_string(),
+        manifest,
+        pages,
+        assets: vec![],
+        excluded_private: vec![],
+    };
+    commit_site(&data, &request, &[], quota(), 16, 1, false).unwrap();
+    let mut record = load_record(&data, "blog").unwrap();
+    record
+        .redirects
+        .insert("vecchia.txt".to_string(), "index.html".to_string());
+    fub_services::publish::site::save_record(&data, &record).unwrap();
+    let mut state = ServiceState::open(Some(data)).unwrap();
+    let response =
+        fub_services::publish::handle(&mut state, "GET", "/s/blog/vecchia.txt", None, &[]);
+    assert_eq!(response.status, 200);
+    assert_eq!(response.content_type, "text/html; charset=utf-8");
 }
 
 /// Un'allowlist costa al più un budget fisso di passi, qualunque glob scriva

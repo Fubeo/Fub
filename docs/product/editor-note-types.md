@@ -56,7 +56,9 @@ nota:
 
 «Scegli il tipo» apre l'elenco dei tipi e scrive nel testo della nota, in un
 solo passo d'annullamento, il link nuovo e le proprietà del tipo che mancano,
-vuote; non toglie niente. In sola lettura l'avviso resta e il pulsante no.
+vuote; non toglie niente. Se `tipo` è scritto in una forma che perderebbe
+qualcosa a riscriverla (un commento, una mappa, un testo su più righe), apre lo
+YAML sulla sua riga. In sola lettura l'avviso resta e il pulsante no.
 
 ## «In evidenza» scrive nel tipo
 
@@ -82,7 +84,8 @@ note di quel tipo, per nome, con i valori delle sue proprietà in evidenza
 («Frank Herbert · letto»); il titolo dice quante sono («Note di tipo Libro ·
 2»). Un clic apre la nota. Oltre le 50 righe una riga dice quante ne restano;
 senza note dice che «Nuova nota» le crea. Valgono tutte le forme di `tipo`
-che valgono per la testata; un tipo che non si legge non ha la pagina.
+che valgono per la testata; un tipo che non si legge elenca le sue note col
+solo nome.
 
 La pagina non è testo: non si scrive nel file, quindi nemmeno nel modello delle
 note nuove, e copiare o esportare il tipo non la porta. La disegna il

@@ -1,9 +1,24 @@
 import { describe, expect, it, vi } from "vitest";
 import type { IndexQuery, IndexResult } from "../../host/contract";
 import {
-  allowedBaseTileUrl, baseRowsToCsv, baseTileUrl, cellText, deriveBaseRows, expectedProperty, fetchAllDocuments, linkedNotes,
-  parseBaseEmbed, parseBaseViews, planBaseView, prepareBaseMutations,
-  persistBaseView, restoreBaseView, setBaseViewKey, writtenLines, type BaseSurfaceDeps,
+  allowedBaseTileUrl,
+  baseRowsToCsv,
+  baseTileUrl,
+  cellText,
+  deriveBaseRows,
+  fitsOneField,
+  expectedProperty,
+  fetchAllDocuments,
+  linkedNotes,
+  listBaseViews,
+  parseBaseEmbed,
+  planBaseView,
+  prepareBaseMutations,
+  persistBaseView,
+  restoreBaseView,
+  setBaseViewKey,
+  writtenLines,
+  type BaseSurfaceDeps,
 } from "./data";
 import { linkedFromKey, linkedFromLabel } from "./linked-from";
 import { readOnlyColumn } from "./sort";
@@ -23,9 +38,9 @@ const source = "views:\n  - {name: Board, type: kanban, order: [status]}\n";
 describe("Base contract", () => {
   it("rejects malformed and future definitions instead of inventing empty views", async () => {
     const bridge = deps(async () => custom({ views: ["A", 12] }));
-    await expect(parseBaseViews(bridge, source)).rejects.toThrow("viste");
+    await expect(listBaseViews(bridge, source)).rejects.toThrow("viste");
     const future = deps(async () => { throw { kind: "bad_args", message: "unsupported version" }; });
-    await expect(parseBaseViews(future, "version: 999\n")).rejects.toMatchObject({ kind: "bad_args" });
+    await expect(listBaseViews(future, "version: 999\n")).rejects.toMatchObject({ kind: "bad_args" });
   });
 
   it("reads the calendar and the timeline, and refuses a kind the surface does not draw", async () => {
@@ -203,6 +218,17 @@ describe("Base contract", () => {
     expect(parseBaseEmbed({ node: "custom", ns: "fub:base", payload: { base: "Opere.base" }, fallback: [] }))
       .toEqual({ base: "Opere.base", view: null, container: null });
     expect(cellText({ kind: "file", value: { path: "a.png", label: null } })).toBe("a.png");
+  });
+  it("un oggetto si legge come nella nota, non come lo tiene Fub", () => {
+    const one = { kind: "number", value: 1 } as const, word = { kind: "text", value: "b" } as const;
+    expect(cellText({ kind: "object", value: { a: one, c: word } })).toBe("a: 1, c: b");
+    expect(cellText({ kind: "object", value: { a: { kind: "object", value: { b: one } }, c: { kind: "list", value: [one, word] } } })).toBe("a: {b: 1}, c: [1, b]");
+  });
+  it("un testo su più righe non sta in un campo, uno su una riga sì", () => {
+    for (const value of ["una\ndue", "una\r\ndue\n"]) expect(fitsOneField({ kind: "text", value })).toBe(false);
+    for (const value of ["", "una", "una sola\n"]) expect(fitsOneField({ kind: "text", value })).toBe(true);
+    expect(fitsOneField(undefined)).toBe(true);
+    expect(fitsOneField({ kind: "list", value: [] })).toBe(false);
   });
   it("threads the containing document through derivation without confusing it with a member", async () => {
     const seen: unknown[] = [];

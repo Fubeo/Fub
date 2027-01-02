@@ -11,6 +11,16 @@
 come ciò che si è scritto, in fondo c'è «Crea «Nome»»: scrive `[[Nome]]` e crea
 la nota nella cartella delle note nuove; una barra nel nome è una cartella,
 come nel lanciatore. Se la nota non si crea, il link resta e non si risolve.
+In un link ancora aperto la scelta sostituisce ciò che sta fra `[[` e il
+cursore, e il testo dopo il cursore resta. Dopo `|` si scrive l'alias, e non
+si propone niente.
+
+Un nome con `#`, `^`, `|` o una quadra non si può scrivere fra `[[` e `]]`: il
+link porterebbe altrove. La nota (`C #`) resta fra le proposte anche scritto il
+`#`, e non si propongono tag. Scelta una nota così, al posto del `[[` Fub
+scrive un link Markdown a `/Corsi/C%20%23.md`. Lo stesso fanno le voci che
+copiano un link o un'immagine da incorporare, da note, basi, PDF, immagini e
+lavagne (`editors/media/vault-link.ts`).
 
 Un link senza estensione trova anche un allegato, come in Obsidian:
 `[[Capitolo 3 - Analisi della letteratura]]` apre
@@ -81,7 +91,15 @@ celle delle tabelle e sulle schede (`link-gesture.ts`):
   il clic semplice;
 - in un blocco reso della Scrittura (una tabella, un embed) il clic semplice
   entra nel blocco e Ctrl/Cmd col clic segue il link, come sul testo;
-- Alt col clic sbircia sempre; «Apri» del menu del link apre sempre.
+- Alt col clic sbircia sempre; «Apri» del menu del link apre sempre;
+- anche un indirizzo web, un link a un titolo della nota (`#titolo`) e un
+  tag si seguono, sul testo che si scrive, con Ctrl/Cmd col clic; non hanno
+  una sbirciata, e Alt col clic resta del cursore. Un indirizzo scritto da
+  solo tiene le parentesi che apre e chiude (`…/wiki/Roma_(nome)`); quelle
+  della frase restano fuori. Il menu di un link a un
+  titolo della nota offre di andarci; un indirizzo senza protocollo
+  (`//sito.it`) non si apre, e il menu offre soltanto di copiarlo, cambiarlo o
+  toglierlo.
 
 ### La scheda al passaggio
 
@@ -89,16 +107,26 @@ In Lettura il puntatore che sosta su un link apre la scheda della nota
 (`shells/scrittoio/sheets/link-card.ts`). In Scrittura, come nel prototipo,
 la scheda si apre solo con Ctrl (Cmd sul Mac) tenuto sopra il link, o premuto
 quando il puntatore ci sta già sopra: sul testo che si scrive una scheda a
-ogni passaggio starebbe in mezzo. Esc la chiude.
+ogni passaggio starebbe in mezzo. Esc la chiude. Un link a una sezione o a un
+blocco, wikilink o Markdown con `#Sezione` nel percorso, mostra quel tratto;
+se il tratto non c'è, la scheda mostra la nota intera.
 
 Il menu del tasto destro su un link a una nota ha l'ordine del prototipo:
 Apri, Apri a lato, Sbircia, poi Copia il link e Togli il link; Anteprima e
-«Modifica il link…» sono in più.
+«Modifica il link…» sono in più. «Togli il link» lascia il testo che si
+leggeva: il nome dato al link, o la nota col titolo o il blocco
+(`[[Nota#Titolo]]` diventa `Nota#Titolo`). Su una nota che non c'è ancora
+«Cerca nel vault» cerca il nome intero, anche con un punto dentro
+(«Rapporto 1.5»).
 
 In Scrittura un wikilink a una nota che non c'è ancora ha il filo a tratti,
 nello stesso inchiostro; al passaggio la scheda del collegamento dice «Questa
 nota non esiste ancora.» con **Crea la nota**, e Ctrl col clic (Cmd sul Mac)
-lo segue: la nota nasce e si apre. Lo dice
+lo segue: la nota nasce e si apre. Se il link dice una cartella
+(`[[Progetti/Nuova]]`) la nota nasce in quella. Un file che manca
+(`[[foto.png]]`) non diventa mai una nota: la scheda e la sbirciata dicono che
+cosa manca («Immagine che manca»), e il clic dice che il documento non esiste.
+Che la nota manchi lo dice
 l'indice, con una risoluzione per link nuovo raccolta in un giro solo
 (`state/link-targets.ts`): finché non ha risposto, o se non risponde, il link
 si mostra come gli altri. Il link che si sta scrivendo, con la sorgente in
@@ -114,6 +142,12 @@ ha risposto conta il nome scritto: un nome che finisce con l'estensione di un
 file noto nomina quel file, ogni altro nome è una nota. Il menu di un link
 che manca non offre di aprirlo: per una nota offre di crearla, per un file di
 cercarne il nome nel vault o di correggere il link.
+
+Vale anche per un link scritto come percorso:
+l'indice lo cerca quando il puntatore ci arriva sopra, e il menu ha le stesse
+voci, «Apri a lato» compresa. Un percorso che manca non crea niente, nemmeno
+quando nomina una nota: si cerca o si corregge. Se «Apri» non riesce, lo dice
+l'avviso del clic. Un `mailto:` si apre, senza dire «nel browser».
 
 ## La scheda della nota
 
@@ -146,6 +180,10 @@ al verde della pagina, con la sagoma di un foglio.
 Una sezione o un blocco di un'altra nota riportati con `![[Nota#Sezione]]` si scrivono
 dove stanno, con **Modifica qui**; lo stesso blocco in più note (`![[Nota#^id]]`) è il
 blocco sincronizzato: [La trasclusione viva](editor-transclusion.md).
+
+Il blocco si trova anche dentro un elenco, una citazione o un riquadro. L'id di una voce
+d'elenco riporta la voce intera, con la casella, il numero e le voci sotto; quello di un
+paragrafo in una citazione riporta solo il paragrafo.
 
 `[[^^parole` cerca un blocco in tutto il vault (la foglia `block:` dell'indice, dopo una pausa
 breve) e ne propone al più 50, col testo e la nota. La scelta scrive `[[Nota#^id]]` e dà l'id al
@@ -208,6 +246,16 @@ Non tutto diventa un link:
 - «Incolla senza formattazione» (Ctrl Maiusc V) incolla il testo così com'è,
   senza link e senza scelta;
 - durante una composizione (IME) l'incolla entra come testo.
+
+## Modificare un link
+
+In Scrittura, col cursore su un link, «Link» (Ctrl K) apre il riquadro coi suoi
+valori. Ciò che non si tocca resta com'è nella nota: cambiando solo il testo
+restano l'indirizzo, anche relativo, e il titolo del link (`"…"`); cambiando
+solo l'indirizzo restano il testo, con un'immagine o un a capo che contiene, e
+il titolo. Scegliere una nota al posto dell'indirizzo ne fa un wikilink. Un
+testo su più righe si vede nel campo su una riga sola, con gli spazi al posto
+degli a capo (`link-dialog.ts`).
 
 ## I segnalibri web
 

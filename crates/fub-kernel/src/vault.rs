@@ -3,6 +3,10 @@
 //! Agnostico rispetto al formato: conosce solo file, path e la mappatura
 //! path ⇆ [`DocId`]. Non sa cosa sia il markdown.
 
+mod gitignore;
+mod restore;
+mod trash_list;
+
 use std::sync::Arc;
 
 use camino::{Utf8Path, Utf8PathBuf};
@@ -13,13 +17,16 @@ use fub_abi::DocId;
 use serde::{Deserialize, Serialize};
 
 use crate::error::{KernelError, Result};
-use crate::ignore::{parse_gitignore, GitignoreRules, IgnorePolicy, Kind, GITIGNORE_FILE};
+use crate::ignore::{IgnorePolicy, Kind};
 use crate::organization::ParkedOrganization;
 use crate::settings::SharedSettings;
 use crate::storage::{EntryKind, FileIdentity, Stat, VaultStorage};
 use crate::time::{stamp_from_unix, Clock, SystemClock};
 use crate::transfer::FileWitness;
 use fub_abi::schema::SchemaVersion;
+use gitignore::LiveGitignore;
+pub use gitignore::PreparedGitignore;
+pub use restore::{CompletedVaultRestore, PreparedVaultRestore};
 
 fn is_absent_path_error(error: &std::io::Error) -> bool {
     matches!(
@@ -48,35 +55,6 @@ pub(crate) fn sized_fingerprint_of(
         hasher.update(piece);
     })?;
     Ok((hasher.finish(), size))
-}
-
-fn read_gitignore(storage: &dyn VaultStorage, root: &Utf8Path) -> Result<GitignoreRules> {
-    let path = root.join(GITIGNORE_FILE);
-    let bytes = match storage.read(&path) {
-        Ok(bytes) => bytes,
-        Err(source)
-            if source.kind() == std::io::ErrorKind::NotFound
-                || matches!(source.raw_os_error(), Some(2 | 3)) =>
-        {
-            return Ok(GitignoreRules::default());
-        }
-        Err(source) => return Err(KernelError::Io { path, source }),
-    };
-    match text_policy::decode(&bytes) {
-        Ok(text) => Ok(parse_gitignore(text)),
-        Err(at) => Err(KernelError::Io {
-            path,
-            source: std::io::Error::new(
-                std::io::ErrorKind::InvalidData,
-                format!(
-                    "il file non è UTF-8: il primo byte non valido è a {at} \
-                     (0x{:02X}), su {} byte in tutto",
-                    bytes.get(at).copied().unwrap_or(0),
-                    bytes.len()
-                ),
-            ),
-        }),
-    }
 }
 
 /// La **radice unica** di ciò che Fub scrive dentro un vault
@@ -243,6 +221,10 @@ struct TrashSidecar {
     /// renderebbe illeggibili i sidecar di chi aggiorna.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     parked: Option<ParkedOrganization>,
+    /// Il ripristino in corso, scritto prima che il file esca dal cestino
+    /// ([`restore::Restoring`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    restoring: Option<restore::Restoring>,
 }
 
 /// Il timbro di un file: ciò che il supporto sa dirne **senza aprirlo**, e che
@@ -609,192 +591,6 @@ impl CompletedVaultTrash {
         &self.vault
     }
 }
-/// Ripristino preparato senza I/O. La voce, la destinazione e la revisione
-/// letta dal parser sono owned, quindi la mossa può avvenire senza custodire il
-/// workspace.
-#[must_use = "il ripristino preparato deve essere invocato"]
-pub struct PreparedVaultRestore {
-    vault: Vault,
-    entry: TrashEntry,
-    target: DocId,
-    revision: Revision,
-}
-
-/// File già uscito dal cestino, con tutto ciò che serve per committarlo,
-/// annullarlo una volta sola oppure finalizzarlo.
-#[must_use = "un ripristino completato deve essere finalizzato o annullato"]
-pub struct CompletedVaultRestore {
-    vault: Vault,
-    entry: TrashEntry,
-    target: DocId,
-    revision: Revision,
-    stat: Stat,
-    identity: Option<FileIdentity>,
-    sidecar: Option<Vec<u8>>,
-    /// Cosa la voce aveva messo al sicuro dell'organizzazione, **se** chi l'ha
-    /// cestinata metteva al sicuro lo stato (`None`: una voce di prima, o di
-    /// un'altra applicazione, o con un sidecar che non si comprende).
-    parked: Option<ParkedOrganization>,
-}
-
-impl PreparedVaultRestore {
-    /// Riconvalida la fotografia esatta del cestino e i byte letti dal parser,
-    /// poi esegue l'unica mossa autorevole senza rimuovere il sidecar.
-    pub fn invoke(self) -> Result<CompletedVaultRestore> {
-        let PreparedVaultRestore {
-            vault,
-            entry,
-            target,
-            revision,
-        } = self;
-        let current = vault
-            .list_trash()?
-            .into_iter()
-            .find(|candidate| candidate.id == entry.id)
-            .ok_or_else(|| KernelError::NotFound(entry.id.to_string()))?;
-        if current != entry {
-            return Err(KernelError::Stale(entry.id.to_string()));
-        }
-
-        let source = vault.path_for(&entry.id)?;
-        let stat_before = vault
-            .storage
-            .stat(&source)
-            .map_err(|source_error| KernelError::Io {
-                path: source.clone(),
-                source: source_error,
-            })?;
-        if !stat_before.is_file() {
-            return Err(KernelError::Stale(entry.id.to_string()));
-        }
-        let identity_before = vault
-            .storage
-            .file_identity(&source)
-            .map_err(|source_error| KernelError::Io {
-                path: source.clone(),
-                source: source_error,
-            })?;
-        let fingerprint =
-            fingerprint_of(vault.storage.as_ref(), &source).map_err(|source_error| {
-                KernelError::Io {
-                    path: source.clone(),
-                    source: source_error,
-                }
-            })?;
-        let stat_after = vault
-            .storage
-            .stat(&source)
-            .map_err(|source_error| KernelError::Io {
-                path: source.clone(),
-                source: source_error,
-            })?;
-        let identity_after = vault
-            .storage
-            .file_identity(&source)
-            .map_err(|source_error| KernelError::Io {
-                path: source.clone(),
-                source: source_error,
-            })?;
-        if stat_before != stat_after || identity_before != identity_after || fingerprint != revision
-        {
-            return Err(KernelError::Stale(entry.id.to_string()));
-        }
-        let sidecar = vault.read_raw_trash_sidecar(&entry.id)?;
-        // Con le stesse verifiche di `list_trash`: un sidecar di un altro file o
-        // di una versione che non si conosce vale come un sidecar che non c'è.
-        let parked = vault
-            .read_trash_sidecar(&entry.id, &stat_after)?
-            .and_then(|sidecar| sidecar.parked);
-        vault.rename_no_replace(&entry.id, &target)?;
-        Ok(CompletedVaultRestore {
-            vault,
-            entry,
-            target,
-            revision,
-            stat: stat_after,
-            identity: identity_after,
-            sidecar,
-            parked,
-        })
-    }
-}
-
-impl CompletedVaultRestore {
-    pub fn entry(&self) -> &TrashEntry {
-        &self.entry
-    }
-
-    pub fn target(&self) -> &DocId {
-        &self.target
-    }
-
-    pub fn revision(&self) -> &Revision {
-        &self.revision
-    }
-
-    pub fn stat(&self) -> Stat {
-        self.stat
-    }
-
-    pub fn identity(&self) -> Option<FileIdentity> {
-        self.identity
-    }
-
-    /// L'organizzazione che la nota si era portata via cestinata, se la voce era
-    /// di chi metteva al sicuro lo stato: `None` vuol dire una voce di prima,
-    /// il cui stato sta ancora sotto il path d'origine.
-    pub fn parked_organization(&self) -> Option<&ParkedOrganization> {
-        self.parked.as_ref()
-    }
-
-    /// Rimette nel cestino soltanto il file ancora identico a quello mosso e
-    /// soltanto se anche il sidecar è rimasto byte per byte invariato.
-    pub fn rollback(self) -> Result<()> {
-        let source = self.vault.path_for(&self.target)?;
-        let current_stat =
-            self.vault
-                .storage
-                .stat(&source)
-                .map_err(|source_error| KernelError::Io {
-                    path: source.clone(),
-                    source: source_error,
-                })?;
-        let current_identity =
-            self.vault
-                .storage
-                .file_identity(&source)
-                .map_err(|source_error| KernelError::Io {
-                    path: source.clone(),
-                    source: source_error,
-                })?;
-        let current_revision =
-            fingerprint_of(self.vault.storage.as_ref(), &source).map_err(|source_error| {
-                KernelError::Io {
-                    path: source.clone(),
-                    source: source_error,
-                }
-            })?;
-        if self.vault.exists(&self.entry.id)
-            || current_stat != self.stat
-            || current_identity != self.identity
-            || current_revision != self.revision
-            || self.vault.read_raw_trash_sidecar(&self.entry.id)? != self.sidecar
-        {
-            return Err(KernelError::Stale(self.target.to_string()));
-        }
-        self.vault.rename_no_replace(&self.target, &self.entry.id)
-    }
-
-    /// Il file è ormai committato: il sidecar derivato può essere rimosso senza
-    /// cambiare l'esito autorevole del ripristino.
-    pub fn finalize(self) {
-        let _ = self
-            .vault
-            .storage
-            .remove(&self.vault.trash_sidecar_path(&self.entry.id));
-    }
-}
-
 /// Sweep distruttivo del cestino preparato senza eseguire I/O.
 ///
 /// Possiede la fotografia del vault — radice e handle dello storage inclusi —
@@ -825,9 +621,14 @@ pub struct Vault {
     /// kernel montato senza il bundle del core — e vale il default della
     /// politica, cioè il comportamento di prima che fosse dichiarabile.
     settings: Option<SharedSettings>,
-    gitignore: GitignoreRules,
+    /// Le regole del `.gitignore` di adesso, le stesse per ogni copia di
+    /// questo vault: le aggiornano una scansione e il rilevatore.
+    gitignore: Arc<LiveGitignore>,
     /// L'orologio con cui il cestino timbra nomi e sidecar.
     clock: Arc<dyn Clock>,
+    /// Le voci del cestino che **questa** apertura sta ripristinando: la
+    /// ripresa di un ripristino interrotto non tocca chi è ancora al lavoro.
+    restoring: Arc<crate::poison::Shelter<std::collections::BTreeSet<DocId>>>,
 }
 
 impl Vault {
@@ -867,11 +668,12 @@ impl Vault {
                 path: root.clone(),
                 source,
             })?;
-        let gitignore = read_gitignore(storage.as_ref(), &root)?;
+        let gitignore = Arc::new(LiveGitignore::read(storage.as_ref(), &root)?);
         Ok(Vault {
             root,
             storage,
             clock: Arc::new(SystemClock),
+            restoring: Arc::new(crate::poison::Shelter::new(Default::default())),
             settings: None,
             gitignore,
         })
@@ -904,7 +706,7 @@ impl Vault {
 
     /// La politica di esclusione che vale **adesso** per questo vault (§15.6).
     pub(crate) fn ignore_policy(&self) -> IgnorePolicy {
-        crate::ignore::resolve(self.settings.as_ref()).with_gitignore(self.gitignore.clone())
+        crate::ignore::resolve(self.settings.as_ref()).with_gitignore(self.gitignore.rules())
     }
 
     pub fn root(&self) -> &Utf8Path {
@@ -1007,7 +809,7 @@ impl Vault {
         // anche più giusto che comodo: una scansione mezza con una politica e
         // mezza con un'altra non è un elenco di niente.
         let policy = crate::ignore::resolve(self.settings.as_ref())
-            .with_gitignore(read_gitignore(self.storage.as_ref(), &self.root)?);
+            .with_gitignore(self.gitignore.refresh(self.storage.as_ref(), &self.root)?.0);
         self.walk(&self.root, &policy, &mut out)?;
         out.files.sort_by(|a, b| a.id.cmp(&b.id));
         out.folders.sort();
@@ -1061,7 +863,7 @@ impl Vault {
             }
         }
         let policy = crate::ignore::resolve(self.settings.as_ref())
-            .with_gitignore(read_gitignore(self.storage.as_ref(), &self.root)?);
+            .with_gitignore(self.gitignore.refresh(self.storage.as_ref(), &self.root)?.0);
         if policy.excludes_path(rel, Kind::Folder) {
             return Ok(out);
         }
@@ -1573,6 +1375,7 @@ impl Vault {
     /// timbrate) e ricostruibile senza stato.
     fn trash_sidecar_path(&self, trashed: &DocId) -> Utf8PathBuf {
         let name = file_name_of(trashed.as_str());
+        let name = crate::storage::fitting(name, ".json".len());
         self.trash_metadata_dir().join(format!("{name}.json"))
     }
 
@@ -1602,6 +1405,7 @@ impl Vault {
             // la aggiunge subito dopo ([`Vault::park_organization`]), ma il
             // marcatore c'è da subito, anche se il passo dopo non riesce.
             parked: Some(ParkedOrganization::default()),
+            restoring: None,
         })
         .expect("a path is always serializable");
         self.storage
@@ -1610,8 +1414,8 @@ impl Vault {
             .map_err(|and| KernelError::Io { path, source: and })
     }
 
-    /// Aggiunge al sidecar di una voce l'organizzazione che la nota si è portata
-    /// via ([`ParkedOrganization`]).
+    /// Scrive nel sidecar l'organizzazione che la nota si è portata via, o
+    /// (`None`) che lo stato è rimasto al suo path ([`TrashSidecar::parked`]).
     ///
     /// Un sidecar che non c'è o che non si capisce **non si inventa**: chi
     /// parcheggia lascia allora l'organizzazione dov'è, e la nota la ritrova
@@ -1619,7 +1423,7 @@ impl Vault {
     pub fn park_organization(
         &self,
         trashed: &DocId,
-        organization: ParkedOrganization,
+        organization: Option<ParkedOrganization>,
     ) -> Result<()> {
         let path = self.trash_sidecar_path(trashed);
         let io = |source| KernelError::Io {
@@ -1639,7 +1443,7 @@ impl Vault {
                 format!("sidecar del cestino in versione {}", sidecar.v),
             )));
         }
-        sidecar.parked = Some(organization);
+        sidecar.parked = organization;
         let json = serde_json::to_string(&sidecar).expect("a sidecar is always serializable");
         self.storage
             .write(&path, json.as_bytes())
@@ -1709,107 +1513,6 @@ impl Vault {
             return Ok(None);
         }
         Ok(Some(sidecar))
-    }
-
-    /// C'è una cartella del cestino? Soltanto un «non c'è» del supporto vale
-    /// «no»: una `stat` che fallisce non dice che il cestino è vuoto, e chi
-    /// lo prendesse per vuoto — l'elenco, e la raccolta che ci conta per
-    /// sapere quali note sono ancora recuperabili — perderebbe le note
-    /// cestinate e i loro dati.
-    fn has_trash(&self, dir: &Utf8Path) -> Result<bool> {
-        crate::error::optional(self.storage.stat(dir))
-            .map(|stat| stat.is_some())
-            .map_err(|source| KernelError::Io {
-                path: dir.to_owned(),
-                source,
-            })
-    }
-
-    /// Il contenuto del cestino, dal più recente al più vecchio.
-    ///
-    /// Elenca **tutti** i file utente, anche quelli che nessun provider saprebbe
-    /// riaprire e anche quelli dentro sottocartelle (Obsidian cestina cartelle
-    /// intere): nascondere righe da una lista che l'utente sta per svuotare
-    /// sarebbe il modo peggiore di essere discreti. Un ripristino impossibile
-    /// lo dice quando glielo si chiede.
-    /// I compagni di lock dello storage non sono voci utente e restano sul
-    /// filesystem per conservare l'identità del protocollo.
-    pub fn list_trash(&self) -> Result<Vec<TrashEntry>> {
-        let dir = self.root.join(TRASH_DIR);
-        if !self.has_trash(&dir)? {
-            return Ok(Vec::new());
-        }
-        let mut out = Vec::new();
-        self.walk_trash(&dir, &mut out)?;
-        // A parità di istante decide il nome, così l'ordine è totale e i test
-        // non dipendono dall'ordine di lettura della directory.
-        out.sort_by(|a, b| {
-            b.deleted_at
-                .cmp(&a.deleted_at)
-                .then_with(|| a.id.as_str().cmp(b.id.as_str()))
-        });
-        Ok(out)
-    }
-
-    /// I file del cestino, con i loro metadati: la camminata che l'elenco e
-    /// la raccolta condividono.
-    fn trash_files(&self, dir: &Utf8Path, out: &mut Vec<(DocId, Stat)>) -> Result<()> {
-        let entries = self.storage.list(dir).map_err(|and| KernelError::Io {
-            path: dir.to_owned(),
-            source: and,
-        })?;
-        for entry in entries {
-            if entry.stat.is_dir() {
-                self.trash_files(&entry.path, out)?;
-                continue;
-            }
-            if entry
-                .path
-                .file_name()
-                .is_some_and(crate::storage::is_write_lock)
-            {
-                continue;
-            }
-            out.push((self.doc_id_for_path(&entry.path)?, entry.stat));
-        }
-        Ok(())
-    }
-
-    fn walk_trash(&self, dir: &Utf8Path, out: &mut Vec<TrashEntry>) -> Result<()> {
-        let mut files = Vec::new();
-        self.trash_files(dir, &mut files)?;
-        for (id, stat) in files {
-            let sidecar = self.read_trash_sidecar(&id, &stat)?;
-            out.push(TrashEntry {
-                // Il sidecar sa da quale cartella veniva; senza (voce di
-                // Obsidian, o di un'altra epoca) si degrada al nome
-                // de-timbrato nella radice.
-                original: sidecar
-                    .as_ref()
-                    .map(|s| DocId::new(s.original.clone()))
-                    .unwrap_or_else(|| origin_by_name(&id)),
-                // La data la dichiara **chi ha cestinato**, e sta nel sidecar:
-                // il `rename` con cui una nota entra nel cestino non tocca il
-                // suo mtime, quindi il disco di quell'istante non sa niente.
-                // Senza sidecar — una voce di Obsidian, o di prima che il campo
-                // esistesse — resta l'mtime, che è l'ultima scrittura della
-                // nota: non è la cancellazione, ma è tutto ciò che si sa, e una
-                // riga senza data sarebbe peggio di una riga con una data
-                // vecchia. Se nemmeno l'mtime il supporto lo sa dire, meglio
-                // "epoca zero" che rifiutare di mostrare la riga: la data è un
-                // dettaglio, la nota no. Il contratto porta i secondi e le due
-                // sorgenti i millisecondi (§14.2): la divisione sta qui, dove le
-                // unità si incontrano.
-                deleted_at: sidecar
-                    .as_ref()
-                    .and_then(|s| s.deleted_at)
-                    .unwrap_or(stat.mtime)
-                    / 1000,
-                size: stat.size,
-                id,
-            });
-        }
-        Ok(())
     }
 
     /// Da quali documenti vengono le voci del cestino, per chi ne ricava una
@@ -1957,11 +1660,7 @@ impl Vault {
         out: &mut Vec<CensusEntry>,
         locks: &mut Vec<Utf8PathBuf>,
     ) -> Result<()> {
-        let entries = self.storage.list(dir).map_err(|source| KernelError::Io {
-            path: dir.to_owned(),
-            source,
-        })?;
-        for entry in entries {
+        for entry in self.trash_dir_entries(dir)? {
             if entry.stat.is_dir() {
                 self.trash_entries_with_sidecars(&entry.path, out, locks)?;
                 continue;

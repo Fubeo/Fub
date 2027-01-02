@@ -133,7 +133,10 @@ pub(super) fn eval_date_field(ms: i64, field: &str) -> Result<BaseValue, EvalErr
     let days = ms.div_euclid(86_400_000);
     match field {
         "epoch" | "value" => Ok(BaseValue::Number(ms as f64)),
-        "day" | "date" => Ok(BaseValue::Date(days * 86_400_000)),
+        "day" | "date" => days
+            .checked_mul(86_400_000)
+            .map(BaseValue::Date)
+            .ok_or_else(|| EvalError::Value("data fuori misura".to_string())),
         "isEmpty" | "is_empty" => Ok(BaseValue::Bool(false)),
         _ => Err(EvalError::Name(format!("campo data sconosciuto .{field}"))),
     }
@@ -184,7 +187,12 @@ pub(super) fn parse_date_value(value: &BaseValue) -> Result<BaseValue, EvalError
 pub(super) fn parse_duration_value(value: &BaseValue) -> Result<BaseValue, EvalError> {
     match value {
         BaseValue::Duration(ms) => Ok(BaseValue::Duration(*ms)),
-        BaseValue::Number(n) => Ok(BaseValue::Duration(*n as i64)),
+        // Gli i64 vanno da -2^63 a 2^63 escluso: oltre, il cast si fermerebbe al
+        // bordo e darebbe una durata che nessuno ha scritto.
+        BaseValue::Number(n) if (i64::MIN as f64..-(i64::MIN as f64)).contains(n) => {
+            Ok(BaseValue::Duration(*n as i64))
+        }
+        BaseValue::Number(_) => Err(EvalError::Value("durata fuori misura".to_string())),
         BaseValue::Text(s) => parse_duration_ms(s.trim())
             .map(BaseValue::Duration)
             .ok_or_else(|| EvalError::Value(format!("`{s}` non è una durata"))),

@@ -81,7 +81,7 @@ describe("un campo che scrive da sé", () => {
     for (let i = 1; i <= 2; i++) {
       expect(await leaveArea(pane)).toBe(false);
       expect(document.activeElement).toBe(input);
-      expect(said()[0]).toBe("La scheda resta aperta: Conti: il file è di sola lettura. Per lasciare il testo di prima premi Esc nel campo.");
+      expect(said()[0]).toBe("La scheda resta com'è: Conti: il file è di sola lettura. Per lasciare il testo di prima premi Esc nel campo.");
     }
   });
 
@@ -98,6 +98,43 @@ describe("un campo che scrive da sé", () => {
     await vi.advanceTimersByTimeAsync(LEAVE_WAIT_MS);
     expect(await second).toBe(true);
     expect(writes).toEqual(["12"]);
+  });
+
+  it("chi lascia il riquadro e chi lascia il campo insieme scrivono una volta sola", async () => {
+    const { input, writes } = writer(pane, "risponde");
+    input.value = "12";
+    const closing = leaveArea(pane);
+    const inside = leaveArea(input, true);
+    expect(await closing).toBe(true);
+    expect(await inside).toBe(true);
+    expect(writes).toEqual(["12"]);
+
+    input.value = "13";
+    const field = leaveArea(input);
+    const whole = leaveArea(pane, true);
+    expect(await field).toBe(true);
+    expect(await whole).toBe(true);
+    expect(writes).toEqual(["12", "13"]);
+  });
+
+  it("un altro campo che riceve lo stesso testo a chiusura iniziata si scrive anche lui", async () => {
+    const first = writer(pane, "risponde");
+    const input = fieldIn(pane);
+    const writes: string[] = [];
+    let saved = "";
+    life.add(declareField({
+      name: () => "Spese",
+      holds: () => input.value !== saved,
+      text: () => input.value,
+      at: () => input,
+      commit: () => { writes.push(input.value); saved = input.value; },
+    }));
+    first.input.value = "sì";
+    const closing = leaveArea(pane);
+    input.value = "sì";
+    expect(await closing).toBe(true);
+    expect([first.writes, writes]).toEqual([["sì"], ["sì"]]);
+    expect(said()).toEqual([]);
   });
 
   it("un'apertura chiesta mentre si scrive aspetta il suo turno", async () => {
@@ -123,7 +160,7 @@ describe("un campo che aspetta un gesto", () => {
       expect(await leaveArea(pane)).toBe(false);
       expect(document.activeElement).toBe(input);
     }
-    expect(said()[0]).toBe("La scheda resta aperta: Risposta: il testo non è ancora inviato. Invialo, oppure premi Esc nel campo per lasciarlo.");
+    expect(said()[0]).toBe("La scheda resta com'è: Risposta: il testo non è ancora inviato. Invialo, oppure premi Esc nel campo per lasciarlo.");
     input.value = "";
     expect(leaveArea(pane)).toBe(true);
   });

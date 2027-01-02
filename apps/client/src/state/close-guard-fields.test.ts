@@ -34,6 +34,7 @@ import { vaultNameEditor } from "../panels/vault-rename";
 import { mountCloseGuard } from "./close-guard";
 import { documentSessions } from "./document-session";
 import { HELD_WAIT_MS, LEAVE_WAIT_MS } from "./document-session-held";
+import { declareField } from "./open-fields";
 
 const notices: string[] = [];
 let life: Lifetime;
@@ -266,6 +267,64 @@ describe("un campo che scrive quando perde il fuoco", () => {
       expect(await Promise.race([second, Promise.resolve("ferma")])).toBe(true);
     } finally { vi.useRealTimers(); }
   });
+
+  it("un campo che dopo un silenzio ha risposto si aspetta di nuovo per intero, anche con lo stesso testo", async () => {
+    vi.useFakeTimers();
+    try {
+      let answer: () => Promise<void> = () => new Promise(() => {});
+      let open = true;
+      const stop = declareField({ name: () => "Campo", holds: () => open, text: () => "x", commit: () => answer() });
+      life.add(stop);
+      const first = world.close!();
+      await vi.advanceTimersByTimeAsync(HELD_WAIT_MS);
+      expect(await first).toBe(false);
+      answer = async () => { open = false; };
+      expect(await world.close!()).toBe(true);
+      open = true;
+      answer = () => new Promise(() => {});
+      const third = world.close!();
+      await vi.advanceTimersByTimeAsync(LEAVE_WAIT_MS + 100);
+      expect(await Promise.race([third, Promise.resolve("aspetta")])).toBe("aspetta");
+      await vi.advanceTimersByTimeAsync(HELD_WAIT_MS);
+      expect(await third).toBe(false);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("un campo che dopo un silenzio rifiuta si aspetta di nuovo per intero", async () => {
+    vi.useFakeTimers();
+    try {
+      let answer: () => Promise<void> = () => new Promise(() => {});
+      life.add(declareField({ name: () => "Campo", holds: () => true, text: () => "x", commit: () => answer() }));
+      const first = world.close!();
+      await vi.advanceTimersByTimeAsync(HELD_WAIT_MS);
+      expect(await first).toBe(false);
+      answer = () => Promise.reject(new Error("nome già preso"));
+      expect(await world.close!()).toBe(false);
+      answer = () => new Promise(() => {});
+      const third = world.close!();
+      await vi.advanceTimersByTimeAsync(LEAVE_WAIT_MS + 100);
+      expect(await Promise.race([third, Promise.resolve("aspetta")])).toBe("aspetta");
+      await vi.advanceTimersByTimeAsync(HELD_WAIT_MS);
+      expect(await third).toBe(false);
+    } finally { vi.useRealTimers(); }
+  });
+
+  // Il primo campo se ne va scrivendo, o resta aperto con lo stesso nome del secondo.
+  it.each([["Entrate", "Spese", true], ["Nome del foglio", "Nome del foglio", false]] as const)(
+    "un altro campo con lo stesso testo si scrive anche se tiene dopo (%s, %s)", async (one, two, leaves) => {
+      let first = true;
+      let second = false;
+      const wrote = vi.fn(async () => { second = false; });
+      life.add(declareField({ name: () => two, holds: () => second, text: () => "Bozza", commit: wrote }));
+      const stop = declareField({ name: () => one, holds: () => first, text: () => "Bozza", commit: async () => {
+        first = false;
+        second = true;
+        if (leaves) stop();
+      } });
+      life.add(stop);
+      expect(await world.close!()).toBe(true);
+      expect(wrote).toHaveBeenCalledTimes(1);
+    });
 
   it("l'intestazione di pagina ancora nella pausa di chi scrive parte subito", async () => {
     const write = vi.fn();

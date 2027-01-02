@@ -125,4 +125,17 @@ describe("editors/pdf/text", () => {
     expect(stray.hasAttribute("data-sel")).toBe(false);
     selection.removeAllRanges();
   });
+
+  it("dopo uno zoom che porta in vista altre pagine il loro testo si posa senza scorrere", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const view = mountPdfView(host, { title: "text.pdf", documentId: "Libri/text.pdf", doc: makeTextDoc(), annotations: null, openExternal: null, retry: () => {} });
+    await new Promise((r) => setTimeout(r, 20));
+    clearAllPages(view.state);
+    view.state.els.root.dispatchEvent(new KeyboardEvent("keydown", { key: "-", ctrlKey: true, bubbles: true }));
+    expect(host.querySelector(".pdv-text")).toBeNull();
+    await new Promise((r) => setTimeout(r, 320));
+    expect(host.querySelectorAll('.pdv-page[data-n="1"] .pdv-text span')).toHaveLength(2);
+    view.destroy();
+  });
 });

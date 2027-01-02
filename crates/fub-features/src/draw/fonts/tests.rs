@@ -11,6 +11,7 @@ use resvg::usvg::fontdb;
 use serde_json::Value;
 use skrifa::instance::{Location, Size};
 use skrifa::outline::DrawSettings;
+use skrifa::raw::types::F2Dot14;
 use skrifa::raw::{FontData, FontRef, TableProvider};
 use skrifa::{GlyphId, MetadataProvider, Tag};
 use write_fonts::from_obj::ToOwnedTable;
@@ -18,7 +19,9 @@ use write_fonts::tables::name::Name;
 use write_fonts::FontBuilder;
 
 use super::describe::{by_name, by_panose, by_shape, Generic, Slot};
-use super::instance::{shortest, Contours};
+use super::instance::{add_u16, shortest, Contours};
+use super::settle::holds;
+use super::weight::{copies_small, names_copy_small};
 use super::*;
 
 /// Un carattere variabile distribuito con l'app.
@@ -530,6 +533,43 @@ fn an_instance_has_no_axes_and_says_its_weight() {
     assert_eq!(instance(&sfnt, 0, &coordinates).unwrap(), font);
 }
 
+/// `sfnt` con i bordi del suo primo asse scritti al contrario.
+fn with_swapped_axis(sfnt: &[u8]) -> Vec<u8> {
+    let mut bytes = sfnt.to_vec();
+    let at = |bytes: &[u8], from: usize, len: usize| {
+        bytes[from..from + len]
+            .iter()
+            .fold(0usize, |value, &byte| value << 8 | usize::from(byte))
+    };
+    let record = (0..at(&bytes, 4, 2))
+        .map(|table| 12 + table * 16)
+        .find(|&record| &bytes[record..record + 4] == b"fvar")
+        .unwrap();
+    let fvar = at(&bytes, record + 8, 4);
+    let axis = fvar + at(&bytes, fvar + 4, 2);
+    for byte in 0..4 {
+        bytes.swap(axis + 4 + byte, axis + 12 + byte);
+    }
+    bytes
+}
+
+#[test]
+fn an_axis_with_its_ends_the_wrong_way_round_still_gives_a_font() {
+    let sfnt = decode(&app_font("inter-latin-wght-normal.woff2"))
+        .unwrap()
+        .into_owned();
+    let swapped = with_swapped_axis(&sfnt);
+    let faces = describe(&swapped).unwrap();
+    assert!(faces[0].weight[0] <= faces[0].weight[1]);
+    let request = Request {
+        weight: 600.0,
+        stretch: 100.0,
+        style: Style::Normal,
+    };
+    let choice = choose_reserved(&[&faces], "Inter", &request).unwrap();
+    instance(&swapped, 0, &choice.coordinates).unwrap();
+}
+
 #[test]
 fn an_instance_has_its_own_postscript_name() {
     let names = |file: &str, weights: &[f64]| -> Vec<String> {
@@ -575,6 +615,213 @@ fn an_instance_has_its_own_postscript_name() {
     assert_eq!(shortest(-0.0), "0");
     assert_eq!(shortest(1.0 / 3.0), "0.33333");
     assert_eq!(shortest(650.0), "650");
+}
+
+#[test]
+fn a_condition_nobody_can_read_does_not_hold_even_negated() {
+    use write_fonts::tables::layout::Condition;
+    let range = |min: f32, max: f32| {
+        Condition::format_1_axis_range(0, F2Dot14::from_f32(min), F2Dot14::from_f32(max))
+    };
+    let unknown = || Condition::format_2_variable_value(0, 0);
+    let not = Condition::format_5_negate;
+    let at = [F2Dot14::from_f32(0.5)];
+    assert_eq!(holds(&range(0.0, 1.0), &at), Some(true));
+    assert_eq!(holds(&not(range(0.0, 1.0)), &at), Some(false));
+    assert_eq!(holds(&unknown(), &at), None);
+    assert_eq!(holds(&not(unknown()), &at), None);
+    // Ciò che si sa basta, quando decide da solo.
+    let and = |a, b| Condition::format_3_and(2, vec![a, b]);
+    let or = |a, b| Condition::format_4_or(2, vec![a, b]);
+    assert_eq!(holds(&and(unknown(), range(0.8, 1.0)), &at), Some(false));
+    assert_eq!(holds(&and(unknown(), range(0.0, 1.0)), &at), None);
+    assert_eq!(holds(&or(unknown(), range(0.0, 1.0)), &at), Some(true));
+    assert_eq!(holds(&or(unknown(), range(0.8, 1.0)), &at), None);
+}
+
+/// Inter con un `GSUB` che ha una sola condizione, scritta in `conditions`.
+fn with_conditions(conditions: &[u8]) -> Vec<u8> {
+    let sfnt = decode(&app_font("inter-latin-wght-normal.woff2"))
+        .unwrap()
+        .into_owned();
+    // Versione 1.1, tre elenchi vuoti, poi le `FeatureVariations`.
+    let mut gsub = vec![
+        0, 1, 0, 1, 0, 14, 0, 16, 0, 18, 0, 0, 0, 20, 0, 0, 0, 0, 0, 0,
+    ];
+    // Un record: le condizioni a 16, nessuna sostituzione.
+    gsub.extend([0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 16, 0, 0, 0, 0]);
+    // L'insieme di condizioni: una, subito dopo.
+    gsub.extend([0, 1, 0, 0, 0, 6]);
+    gsub.extend(conditions);
+    let mut font = FontBuilder::new();
+    font.add_raw(Tag::new(b"GSUB"), gsub);
+    font.copy_missing_tables(FontRef::new(&sfnt).unwrap());
+    font.build()
+}
+
+/// L'ultima condizione di una catena: vale su tutto il primo asse.
+const WHOLE_AXIS: [u8; 8] = [0, 1, 0, 0, 0xc0, 0, 0x40, 0];
+
+#[test]
+fn conditions_one_inside_the_other_do_not_stop_a_font() {
+    let at = [Coordinate {
+        tag: "wght".into(),
+        value: 600.0,
+    }];
+    // Ognuna nega la seguente.
+    let mut deep = [0, 5, 0, 0, 5].repeat(200_000);
+    deep.extend(WHOLE_AXIS);
+    instance(&with_conditions(&deep), 0, &at).unwrap();
+    // Ognuna chiede due volte la seguente: a ogni passo il lavoro raddoppia.
+    let mut wide = [0, 3, 2, 0, 0, 9, 0, 0, 9].repeat(20);
+    wide.extend(WHOLE_AXIS);
+    let font = with_conditions(&wide);
+    let made = instance(&font, 0, &at).unwrap();
+    // Troppe per leggerle: la tabella resta com'era. Poche si risolvono.
+    let gsub = |font: &[u8]| {
+        let font = FontRef::new(font).unwrap();
+        let bytes = font.data_for_tag(Tag::new(b"GSUB")).unwrap();
+        bytes.as_bytes().to_vec()
+    };
+    assert_eq!(gsub(&made), gsub(&font));
+    let few = with_conditions(&wide[wide.len() - 9 * 5 - 8..]);
+    let made = instance(&few, 0, &at).unwrap();
+    assert_ne!(gsub(&made), gsub(&few));
+}
+
+/// Inter con un `GSUB` di `lookups` regole che sono sempre la stessa, fatta di
+/// `subtables` parti che sono sempre la stessa.
+fn with_shared_lookups(lookups: u16, subtables: u16) -> Vec<u8> {
+    let sfnt = decode(&app_font("inter-latin-wght-normal.woff2"))
+        .unwrap()
+        .into_owned();
+    // Versione 1.1, due elenchi vuoti, le regole a 34 e le `FeatureVariations`
+    // a 18, con un record che vale sempre e non sostituisce niente.
+    let mut gsub = vec![0, 1, 0, 1, 0, 14, 0, 16, 0, 34, 0, 0, 0, 18];
+    gsub.extend([0, 0, 0, 0]);
+    gsub.extend([0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0]);
+    let list = |out: &mut Vec<u8>, count: u16, offset: u16| {
+        out.extend(count.to_be_bytes());
+        for _ in 0..count {
+            out.extend(offset.to_be_bytes());
+        }
+    };
+    list(&mut gsub, lookups, 2 + 2 * lookups);
+    gsub.extend([0, 1, 0, 0]);
+    list(&mut gsub, subtables, 6 + 2 * subtables);
+    // Una sostituzione singola: la copertura subito dopo, un glifo.
+    gsub.extend([0, 1, 0, 6, 0, 1, 0, 1, 0, 1, 0, 5]);
+    let mut font = FontBuilder::new();
+    font.add_raw(Tag::new(b"GSUB"), gsub);
+    font.copy_missing_tables(FontRef::new(&sfnt).unwrap());
+    font.build()
+}
+
+#[test]
+fn a_table_that_repeats_itself_is_not_copied() {
+    let at = [Coordinate {
+        tag: "wght".into(),
+        value: 600.0,
+    }];
+    let gsub = |font: &[u8]| {
+        let font = FontRef::new(font).unwrap();
+        let bytes = font.data_for_tag(Tag::new(b"GSUB")).unwrap();
+        bytes.as_bytes().to_vec()
+    };
+    // Pochi byte che copiati sarebbero 600.000 parti: resta com'era.
+    let many = with_shared_lookups(2_000, 300);
+    assert_eq!(gsub(&instance(&many, 0, &at).unwrap()), gsub(&many));
+    // Poche si copiano, anche se condivise.
+    let few = with_shared_lookups(20, 3);
+    assert_ne!(gsub(&instance(&few, 0, &at).unwrap()), gsub(&few));
+}
+
+#[test]
+fn names_that_repeat_the_same_text_are_not_copied() {
+    // `count` nomi che indicano tutti lo stesso testo di 60.000 byte.
+    let names = |count: u16| {
+        let start = 6 + 12 * count;
+        let mut table = vec![0, 0];
+        table.extend(count.to_be_bytes());
+        table.extend(start.to_be_bytes());
+        for id in 0..count {
+            table.extend([0, 3, 0, 1, 4, 9]);
+            table.extend((256 + id).to_be_bytes());
+            table.extend(60_000u16.to_be_bytes());
+            table.extend([0, 0]);
+        }
+        table.extend([0, 65].repeat(30_000));
+        let mut font = FontBuilder::new();
+        font.add_raw(Tag::new(b"name"), table);
+        font.build()
+    };
+    let small = |font: &[u8]| names_copy_small(&FontRef::new(font).unwrap().name().unwrap());
+    assert!(small(&names(3)));
+    assert!(!small(&names(2_000)));
+}
+
+#[test]
+fn the_tables_of_our_fonts_are_copied() {
+    let fonts = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../apps/client/public/fonts");
+    let mut seen = 0;
+    for file in std::fs::read_dir(fonts).unwrap() {
+        let path = file.unwrap().path();
+        if path.extension().is_none_or(|kind| kind != "woff2") {
+            continue;
+        }
+        let sfnt = decode(&std::fs::read(&path).unwrap()).unwrap().into_owned();
+        let font = FontRef::new(&sfnt).unwrap();
+        assert!(names_copy_small(&font.name().unwrap()), "{path:?}");
+        if let Ok(gpos) = font.gpos() {
+            let bytes = gpos.offset_data().len();
+            assert!(copies_small(gpos, bytes), "{path:?}");
+            seen += 1;
+        }
+        if let Ok(gsub) = font.gsub() {
+            let bytes = gsub.offset_data().len();
+            assert!(copies_small(gsub, bytes), "{path:?}");
+        }
+    }
+    assert!(seen > 0);
+}
+
+#[test]
+fn an_instance_stays_oblique_when_no_axis_says_otherwise() {
+    let sfnt = decode(&app_font("inter-latin-wght-normal.woff2"))
+        .unwrap()
+        .into_owned();
+    let font = FontRef::new(&sfnt).unwrap();
+    let mut os2 = font
+        .data_for_tag(Tag::new(b"OS/2"))
+        .unwrap()
+        .as_bytes()
+        .to_vec();
+    let selection = u16::from_be_bytes([os2[62], os2[63]]) & !(1 << 6) | 1 << 9;
+    os2[62..64].copy_from_slice(&selection.to_be_bytes());
+    let mut slanted = FontBuilder::new();
+    slanted.add_raw(Tag::new(b"OS/2"), os2);
+    slanted.copy_missing_tables(font);
+    let bold = instance(
+        &slanted.build(),
+        0,
+        &[Coordinate {
+            tag: "wght".into(),
+            value: 700.0,
+        }],
+    )
+    .unwrap();
+    let read = FontRef::new(&bold).unwrap();
+    let selection = read.os2().unwrap().fs_selection().bits();
+    assert_eq!(selection & (1 << 9 | 1 << 6 | 1 << 5), 1 << 9 | 1 << 5);
+}
+
+#[test]
+fn an_unsigned_metric_grows_past_the_signed_limit() {
+    let mut bytes = 40_000u16.to_be_bytes().to_vec();
+    add_u16(&mut bytes, 0, 100);
+    assert_eq!(bytes, 40_100u16.to_be_bytes());
+    add_u16(&mut bytes, 0, -50_000);
+    assert_eq!(bytes, 0u16.to_be_bytes());
 }
 
 #[test]

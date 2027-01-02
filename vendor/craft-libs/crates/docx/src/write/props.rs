@@ -1,8 +1,9 @@
 //! Property writers, in ECMA-376 schema element order.
 
 use craft_wordmodel::props::{
-    Align, Border, BorderStyle, Borders, CellProps, CharProps, EastAsianLayout, HeightRule, Highlight, Kashida, LineSpacing, ParaProps, RowProps,
-    TabAlign, TabLeader, TableFloat, TableLook, TableProps, TextColor, ThemeFont, VAlign, VMerge, VertAlign,
+    Align, Border, BorderStyle, Borders, BordersTheme, CellProps, CharProps, Cnf, EastAsianLayout, HeightRule, Highlight, Kashida, LineSpacing,
+    ParaProps, Rgb, RowProps, TabAlign, TabLeader, TableFloat, TableLook, TableProps, TextColor, ThemeColor, ThemeColorChange, ThemeFont, VAlign,
+    VMerge, VertAlign,
 };
 
 use crate::units::{n, twips};
@@ -42,6 +43,60 @@ fn latin_slot(slot: Option<ThemeFont>, font: Option<&String>) -> Option<&'static
     THEME_FONTS.with(|t| t.borrow().as_ref().is_some_and(names)).then_some(slot.as_str())
 }
 
+thread_local! {
+    /// The theme's colours of the document being saved, for [`still_themed`].
+    static THEME_COLORS: std::cell::RefCell<Vec<Rgb>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Holds the document's theme colours while a package is written, as [`ThemeFontsGuard`] its fonts.
+pub(crate) struct ThemeColorsGuard(Vec<Rgb>);
+
+impl ThemeColorsGuard {
+    pub(crate) fn set(colors: &[Rgb]) -> ThemeColorsGuard {
+        ThemeColorsGuard(THEME_COLORS.with(|t| t.replace(colors.to_vec())))
+    }
+}
+
+impl Drop for ThemeColorsGuard {
+    fn drop(&mut self) {
+        let prev = std::mem::take(&mut self.0);
+        THEME_COLORS.with(|t| *t.borrow_mut() = prev);
+    }
+}
+
+/// `theme` while it still names `color` in the theme being saved. Otherwise (the colour was
+/// changed, or the theme was) it is left out: Word reads it over the fixed colour.
+fn still_themed(theme: Option<ThemeColor>, color: Rgb) -> Option<ThemeColor> {
+    theme.filter(|t| THEME_COLORS.with(|c| t.resolve(&c.borrow())) == Some(color))
+}
+
+/// An element with a colour: `before`, the fixed colour in `attr`, then the theme's name, tint and
+/// shade in `theme_attrs` when `theme` still names the colour.
+fn colored(w: &mut W, name: &str, before: &[(&str, &str)], attr: &str, theme_attrs: [&str; 3], color: Rgb, theme: Option<ThemeColor>) {
+    let theme = still_themed(theme, color);
+    let fixed = theme.map_or(Some(color), |t| t.fixed).map_or_else(|| "auto".to_string(), Rgb::hex);
+    let (tint, shade) = match theme.and_then(|t| t.change) {
+        Some(ThemeColorChange::Tint(t)) => (Some(format!("{t:02X}")), None),
+        Some(ThemeColorChange::Shade(s)) => (None, Some(format!("{s:02X}"))),
+        None => (None, None),
+    };
+    let mut attrs = before.to_vec();
+    attrs.push((attr, &fixed));
+    let link = [theme.map(|t| t.name.as_str()), tint.as_deref(), shade.as_deref()];
+    attrs.extend(theme_attrs.into_iter().zip(link).filter_map(|(a, v)| Some((a, v?))));
+    w.empty(name, &attrs);
+}
+
+const THEME_COLOR: [&str; 3] = ["w:themeColor", "w:themeTint", "w:themeShade"];
+
+/// `w:shd` with a plain fill.
+fn shd(w: &mut W, fill: Option<Rgb>, theme: Option<ThemeColor>) {
+    if let Some(fill) = fill {
+        let plain = [("w:val", "clear"), ("w:color", "auto")];
+        colored(w, "w:shd", &plain, "w:fill", ["w:themeFill", "w:themeFillTint", "w:themeFillShade"], fill, theme);
+    }
+}
+
 fn toggle(w: &mut W, name: &str, v: Option<bool>) {
     match v {
         Some(true) => w.empty(name, &[]),
@@ -79,6 +134,9 @@ fn rfonts(w: &mut W, c: &CharProps) {
     if let Some(t) = c.font_cs_theme {
         fonts.push(("w:cstheme", t.as_str()));
     }
+    if let Some(h) = c.font_hint {
+        fonts.push(("w:hint", h.as_str()));
+    }
     if !fonts.is_empty() {
         w.empty("w:rFonts", &fonts);
     }
@@ -109,7 +167,7 @@ pub fn rpr_inner(w: &mut W, c: &CharProps) {
     toggle(w, "w:webHidden", c.web_hidden);
     match c.color {
         Some(TextColor::Auto) => w.val("w:color", "auto"),
-        Some(TextColor::Rgb(rgb)) => w.val("w:color", &rgb.hex()),
+        Some(TextColor::Rgb(rgb)) => colored(w, "w:color", &[], "w:val", THEME_COLOR, rgb, c.color_theme),
         None => {}
     }
     if let Some(s) = c.spacing {
@@ -135,18 +193,16 @@ pub fn rpr_inner(w: &mut W, c: &CharProps) {
         w.val("w:highlight", if h == Highlight::None { "none" } else { h.ooxml() });
     }
     match (c.underline, c.underline_color) {
-        (Some(u), Some(col)) => w.empty("w:u", &[("w:val", u.ooxml()), ("w:color", &col.hex())]),
+        (Some(u), Some(col)) => colored(w, "w:u", &[("w:val", u.ooxml())], "w:color", THEME_COLOR, col, c.underline_color_theme),
         (Some(u), None) => w.val("w:u", u.ooxml()),
         // A colour-only w:u, as read: keep it without inventing an underline
-        (None, Some(col)) => w.empty("w:u", &[("w:color", &col.hex())]),
+        (None, Some(col)) => colored(w, "w:u", &[], "w:color", THEME_COLOR, col, c.underline_color_theme),
         (None, None) => {}
     }
     if let Some(b) = &c.border {
-        border_el(w, "w:bdr", b);
+        border_el(w, "w:bdr", b, c.border_theme);
     }
-    if let Some(s) = c.shading {
-        w.empty("w:shd", &[("w:val", "clear"), ("w:color", "auto"), ("w:fill", &s.hex())]);
-    }
+    shd(w, c.shading, c.shading_theme);
     if let Some(v) = c.vert_align {
         w.val(
             "w:vertAlign",
@@ -274,38 +330,42 @@ pub fn tab_leader(l: TabLeader) -> &'static str {
     }
 }
 
-fn border_el(w: &mut W, name: &str, b: &Border) {
+fn border_el(w: &mut W, name: &str, b: &Border, theme: Option<ThemeColor>) {
     let sz = n(round(b.width.clamp(0.0, 12.0) * 8.0));
     let space = n(round(b.space.clamp(0.0, 31.0)));
-    let color = b.color.map(|c| c.hex()).unwrap_or_else(|| "auto".into());
     let style = if b.style == BorderStyle::None { "nil" } else { b.style.ooxml() };
-    w.empty(name, &[("w:val", style), ("w:sz", &sz), ("w:space", &space), ("w:color", &color)]);
+    let line = [("w:val", style), ("w:sz", sz.as_str()), ("w:space", space.as_str())];
+    match b.color {
+        Some(color) => colored(w, name, &line, "w:color", THEME_COLOR, color, theme),
+        None => w.empty(name, &[&line[..], &[("w:color", "auto")]].concat()),
+    }
 }
 
 /// Borders element. `inner` names the between/insideH element (`w:between` for paragraphs,
 /// `w:insideH` for tables/cells; `None` for page borders).
-pub fn borders(w: &mut W, tag: &str, b: &Borders, inner: Option<&str>, extra: &[(&str, &str)]) {
+pub fn borders(w: &mut W, tag: &str, b: &Borders, theme: Option<&BordersTheme>, inner: Option<&str>, extra: &[(&str, &str)]) {
+    let theme = theme.copied().unwrap_or_default();
     w.open(tag, extra);
     if let Some(x) = &b.top {
-        border_el(w, "w:top", x);
+        border_el(w, "w:top", x, theme.top);
     }
     if let Some(x) = &b.left {
-        border_el(w, "w:left", x);
+        border_el(w, "w:left", x, theme.left);
     }
     if let Some(x) = &b.bottom {
-        border_el(w, "w:bottom", x);
+        border_el(w, "w:bottom", x, theme.bottom);
     }
     if let Some(x) = &b.right {
-        border_el(w, "w:right", x);
+        border_el(w, "w:right", x, theme.right);
     }
     if let Some(name) = inner {
         if let Some(x) = &b.between {
-            border_el(w, name, x);
+            border_el(w, name, x, theme.between);
         }
         if name == "w:insideH"
             && let Some(x) = &b.inside_v
         {
-            border_el(w, "w:insideV", x);
+            border_el(w, "w:insideV", x, theme.inside_v);
         }
     }
     w.close(tag);
@@ -337,11 +397,9 @@ pub fn ppr_inner(w: &mut W, p: &ParaProps, framed: bool, num_change: Option<&Cha
     }
     toggle(w, "w:suppressLineNumbers", p.suppress_line_numbers);
     if let Some(b) = &p.borders {
-        borders(w, "w:pBdr", b, Some("w:between"), &[]);
+        borders(w, "w:pBdr", b, p.borders_theme.as_deref(), Some("w:between"), &[]);
     }
-    if let Some(s) = p.shading {
-        w.empty("w:shd", &[("w:val", "clear"), ("w:color", "auto"), ("w:fill", &s.hex())]);
-    }
+    shd(w, p.shading, p.shading_theme);
     write_tabs(w, p);
     write_text_flow(w, p);
     write_spacing(w, p);
@@ -360,6 +418,7 @@ pub fn ppr_inner(w: &mut W, p: &ParaProps, framed: bool, num_change: Option<&Cha
     if let Some(l) = p.outline_level {
         w.val("w:outlineLvl", &n(l.min(9) as i64));
     }
+    cnf_style(w, p.cnf);
 }
 
 fn write_frame(w: &mut W, p: &ParaProps, framed: bool) {
@@ -590,15 +649,16 @@ fn tblpr_inner(w: &mut W, t: &TableProps) {
     if let Some(a) = t.align {
         w.val("w:jc", align_val(if a == Align::Justify || a == Align::Distribute { Align::Left } else { a }));
     }
+    if let Some(v) = t.cell_spacing {
+        w.empty("w:tblCellSpacing", &[("w:w", &twips(v)), ("w:type", "dxa")]);
+    }
     if let Some(i) = t.indent {
         w.empty("w:tblInd", &[("w:w", &twips(i)), ("w:type", "dxa")]);
     }
     if let Some(b) = &t.borders {
-        borders(w, "w:tblBorders", b, Some("w:insideH"), &[]);
+        borders(w, "w:tblBorders", b, t.borders_theme.as_deref(), Some("w:insideH"), &[]);
     }
-    if let Some(s) = t.shading {
-        w.empty("w:shd", &[("w:val", "clear"), ("w:color", "auto"), ("w:fill", &s.hex())]);
-    }
+    shd(w, t.shading, t.shading_theme);
     if t.fixed {
         w.empty("w:tblLayout", &[("w:type", "fixed")]);
     }
@@ -616,6 +676,21 @@ fn tblpr_inner(w: &mut W, t: &TableProps) {
     }
 }
 
+/// `w:cnfStyle`, in the forms the file had.
+fn cnf_style(w: &mut W, c: Option<Cnf>) {
+    let Some(c) = c else { return };
+    let digit = |i: usize| if c.parts() >> i & 1 == 1 { "1" } else { "0" };
+    let val: String = (0..Cnf::ATTRS.len()).map(digit).collect();
+    let mut a: Vec<(&str, &str)> = Vec::new();
+    if c.val() {
+        a.push(("w:val", &val));
+    }
+    if c.attrs() {
+        a.extend(Cnf::ATTRS.iter().enumerate().map(|(i, name)| (*name, digit(i))));
+    }
+    w.empty("w:cnfStyle", &a);
+}
+
 /// `w:trPr` (when the row has any), with a tracked change last as for [`tblpr`].
 pub fn trpr(w: &mut W, r: &RowProps, change: Option<&ChangeAttrs>) {
     if let Some(x) = &r.exceptions {
@@ -623,7 +698,8 @@ pub fn trpr(w: &mut W, r: &RowProps, change: Option<&ChangeAttrs>) {
     }
     let change = change.zip(r.fmt_change.as_ref());
     let gaps = r.grid_before > 0 || r.grid_after > 0 || r.w_before.is_some() || r.w_after.is_some();
-    if r.height.is_none() && !r.header && !r.cant_split && !gaps && change.is_none() {
+    let placed = r.align.is_some() || r.cell_spacing.is_some();
+    if r.height.is_none() && !r.header && !r.cant_split && !gaps && !placed && r.cnf.is_none() && change.is_none() {
         return;
     }
     w.open("w:trPr", &[]);
@@ -645,15 +721,16 @@ fn tblprex(w: &mut W, t: &TableProps) {
     if let Some(a) = t.align {
         w.val("w:jc", align_val(if a == Align::Justify || a == Align::Distribute { Align::Left } else { a }));
     }
+    if let Some(v) = t.cell_spacing {
+        w.empty("w:tblCellSpacing", &[("w:w", &twips(v)), ("w:type", "dxa")]);
+    }
     if let Some(i) = t.indent {
         w.empty("w:tblInd", &[("w:w", &twips(i)), ("w:type", "dxa")]);
     }
     if let Some(b) = &t.borders {
-        borders(w, "w:tblBorders", b, Some("w:insideH"), &[]);
+        borders(w, "w:tblBorders", b, t.borders_theme.as_deref(), Some("w:insideH"), &[]);
     }
-    if let Some(s) = t.shading {
-        w.empty("w:shd", &[("w:val", "clear"), ("w:color", "auto"), ("w:fill", &s.hex())]);
-    }
+    shd(w, t.shading, t.shading_theme);
     if t.fixed {
         w.empty("w:tblLayout", &[("w:type", "fixed")]);
     }
@@ -664,6 +741,7 @@ fn tblprex(w: &mut W, t: &TableProps) {
 }
 
 fn trpr_inner(w: &mut W, r: &RowProps) {
+    cnf_style(w, r.cnf);
     // The grid gaps go first, in the schema's order (as Word writes them).
     if r.grid_before > 0 {
         w.val("w:gridBefore", &n(r.grid_before.into()));
@@ -690,6 +768,12 @@ fn trpr_inner(w: &mut W, r: &RowProps) {
     if r.header {
         w.empty("w:tblHeader", &[]);
     }
+    if let Some(v) = r.cell_spacing {
+        w.empty("w:tblCellSpacing", &[("w:w", &twips(v)), ("w:type", "dxa")]);
+    }
+    if let Some(a) = r.align {
+        w.val("w:jc", align_val(if a == Align::Justify || a == Align::Distribute { Align::Left } else { a }));
+    }
 }
 
 /// `w:tcPr`, with a tracked change last as for [`tblpr`].
@@ -703,6 +787,7 @@ pub fn tcpr(w: &mut W, c: &CellProps, change: Option<&ChangeAttrs>) {
 }
 
 fn tcpr_inner(w: &mut W, c: &CellProps) {
+    cnf_style(w, c.cnf);
     match (c.width, c.width_pct) {
         (Some(v), _) => w.empty("w:tcW", &[("w:w", &twips(v.max(0.0))), ("w:type", "dxa")]),
         (None, Some(p)) => w.empty("w:tcW", &[("w:w", &n((p.clamp(0.0, 100.0) * 50.0).round() as i64)), ("w:type", "pct")]),
@@ -717,11 +802,9 @@ fn tcpr_inner(w: &mut W, c: &CellProps) {
         VMerge::None => {}
     }
     if let Some(b) = &c.borders {
-        borders(w, "w:tcBorders", b, Some("w:insideH"), &[]);
+        borders(w, "w:tcBorders", b, c.borders_theme.as_deref(), Some("w:insideH"), &[]);
     }
-    if let Some(s) = c.shading {
-        w.empty("w:shd", &[("w:val", "clear"), ("w:color", "auto"), ("w:fill", &s.hex())]);
-    }
+    shd(w, c.shading, c.shading_theme);
     if c.no_wrap {
         w.empty("w:noWrap", &[]);
     }

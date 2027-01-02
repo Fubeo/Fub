@@ -54,7 +54,7 @@ describe("editors/pdf/menu", () => {
 
     const linkItem = (menu.context ?? []).find((i) => typeof i !== "string" && i.id === "media.pdf.copy_link") as SurfaceMenuItem;
     linkItem.run?.();
-    expect(copied[0]).toBe("Libri/manuale.pdf#page=7");
+    expect(copied[0]).toBe("[[Libri/manuale.pdf#page=7]]");
 
     const showAnn = (menu.context ?? []).find((i) => typeof i !== "string" && i.id === "pdf.menu.show_annotations") as SurfaceMenuItem;
     expect(showAnn.checked).toBe(true);

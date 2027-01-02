@@ -39,10 +39,6 @@ pub struct ClipOptions {
 }
 
 impl ClipOptions {
-    pub fn with_url(mut self, url: impl Into<String>) -> Self {
-        self.url = Some(url.into());
-        self
-    }
     pub fn selection(mut self) -> Self {
         self.selection_only = true;
         self

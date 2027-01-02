@@ -8,23 +8,23 @@
 //! un avvio senza alcun componente e con diagnosi tipizzata.
 
 use std::collections::BTreeMap;
-use std::io;
 use std::sync::{Arc, Condvar, Mutex};
 
 use crate::budgets::{self, BudgetSnapshot};
 use crate::catalog::{self, CatalogEntry, CatalogError, CatalogKind, CatalogTrust, SignedFeed};
 use crate::component::FormatSwitch;
 use crate::installed::{
-    CatalogProvenance, Consent, InstallError, InstalledPlugin, InstalledPluginStore,
+    files_error, CatalogProvenance, Consent, InstallError, InstalledPlugin, InstalledPluginStore,
     InventorySnapshot,
 };
 use crate::{LoadError, WasmBundle};
 use camino::{Utf8Path, Utf8PathBuf};
+use fub_abi::text::{Arg, Text};
 use fub_abi::PluginError;
 use fub_host::registry::BundleKind;
 use fub_host::{
-    BundleClaim, BundleInfo, Custody, Host, PreparedFormatSource, StartupBundle, StartupSnapshot,
-    StartupSource, StartupValidity,
+    BundleClaim, BundleInfo, Custody, Host, PreparedFormatSource, StartupBundle, StartupDiagnostic,
+    StartupSnapshot, StartupSource, StartupValidity,
 };
 use fub_kernel::Trust;
 use serde::Serialize;
@@ -122,14 +122,12 @@ impl OperationLifecycle {
     fn enter(self: &Arc<Self>) -> Result<Operation, PluginError> {
         let mut state = self.state.lock().map_err(|_| manager_poisoned())?;
         if state.stopping {
-            return Err(PluginError::Cancelled(
-                "la gestione dei componenti si sta chiudendo".into(),
-            ));
+            return Err(PluginError::Cancelled(Text::key("host.wasm.closing")));
         }
         state.active = state
             .active
             .checked_add(1)
-            .ok_or_else(|| PluginError::Internal("troppe operazioni componenti attive".into()))?;
+            .ok_or_else(|| PluginError::Internal(Text::key("host.wasm.too_many_operations")))?;
         Ok(Operation {
             lifecycle: Arc::clone(self),
         })
@@ -180,7 +178,7 @@ impl InstalledPluginManager {
     /// Apre lo store nella configurazione macchina già scelta dal composition root.
     pub fn open(config: &Utf8Path) -> Result<Self, PluginError> {
         Ok(Self {
-            store: InstalledPluginStore::open(config).map_err(plugin_error)?,
+            store: InstalledPluginStore::open(config).map_err(PluginError::from)?,
             config: config.to_owned(),
             state: Custody::new(
                 "installed plugin manager",
@@ -247,7 +245,7 @@ impl InstalledPluginManager {
         host: &Host,
         vault: Option<&str>,
     ) -> Result<Vec<InstalledPluginInfo>, PluginError> {
-        let snapshot = self.store.snapshot().map_err(plugin_error)?;
+        let snapshot = self.store.snapshot().map_err(PluginError::from)?;
         snapshot
             .plugins()
             .iter()
@@ -257,7 +255,7 @@ impl InstalledPluginManager {
             })
             .collect()
     }
-    /// Contatori aggregati: per-call timeout e memoria lineare non sono quote di processo.
+    /// I contatori di processo: istanze vive, chiamate, scadenze e memoria negata.
     pub fn process_budgets(&self) -> Result<BudgetSnapshot, PluginError> {
         let _operation = self.operations.enter()?;
         Ok(budgets::snapshot())
@@ -432,9 +430,9 @@ impl InstalledPluginManager {
                 entry.kind == CatalogKind::Plugin && entry.id == before.manifest.id && entry.revoked
             })
             .ok_or_else(|| {
-                CatalogError::Unavailable(format!(
-                    "revoca non firmata per `{}`",
-                    before.manifest.id
+                CatalogError::Unavailable(catalog::about(
+                    "host.wasm.catalog.not_revoked",
+                    &before.manifest.id,
                 ))
             })?;
         if before
@@ -442,9 +440,10 @@ impl InstalledPluginManager {
             .as_ref()
             .is_some_and(|prior| payload.generation < prior.generation)
         {
-            return Err(CatalogError::Stale(
-                "revoca più vecchia di quella installata".into(),
-            ));
+            return Err(CatalogError::Stale(catalog::about(
+                "host.wasm.catalog.older_withdrawal",
+                &before.manifest.id,
+            )));
         }
         catalog::revoke(
             &self.store,
@@ -453,9 +452,6 @@ impl InstalledPluginManager {
             provenance(feed, &payload, revoked_entry),
         )?;
         *generation = payload.generation;
-        let mut after = before.clone();
-        after.enabled = false;
-        after.revoked = true;
         let mut diagnostics = Vec::new();
         if before.enabled {
             if let Err(error) = self.replace_and_invalidate_validity() {
@@ -487,7 +483,7 @@ impl InstalledPluginManager {
         require_recorded_generation(&self.store.snapshot()?, payload.generation)?;
         let entry = select_entry(&payload, CatalogKind::Theme, id, version)?;
         let signed = serde_json::to_value(provenance(feed, &payload, entry))
-            .map_err(|error| CatalogError::Unreadable(error.to_string()))?;
+            .map_err(catalog::bad_provenance)?;
         let installed = catalog::install_theme_entry(&self.config, entry, source, signed)?;
         *generation = payload.generation;
         Ok(installed)
@@ -540,7 +536,7 @@ impl InstalledPluginManager {
         require_recorded_generation(&self.store.snapshot()?, payload.generation)?;
         let entry = select_entry(&payload, CatalogKind::Theme, id, version)?;
         let signed = serde_json::to_value(provenance(feed, &payload, entry))
-            .map_err(|error| CatalogError::Unreadable(error.to_string()))?;
+            .map_err(catalog::bad_provenance)?;
         let updated = catalog::update_theme_entry(&self.config, entry, source, signed)?;
         *generation = payload.generation;
         Ok(updated)
@@ -567,9 +563,11 @@ impl InstalledPluginManager {
             .entries
             .iter()
             .find(|entry| entry.kind == CatalogKind::Theme && entry.id == id && entry.revoked)
-            .ok_or_else(|| CatalogError::Unavailable(format!("revoca tema `{id}` non firmata")))?;
+            .ok_or_else(|| {
+                CatalogError::Unavailable(catalog::about("host.wasm.catalog.not_revoked", id))
+            })?;
         let signed = serde_json::to_value(provenance(feed, &payload, revoked_entry))
-            .map_err(|error| CatalogError::Unreadable(error.to_string()))?;
+            .map_err(catalog::bad_provenance)?;
         fub_host::theme::set_theme_revoked_with_provenance(&self.config, id, signed)?;
         *generation = payload.generation;
         Ok(())
@@ -583,10 +581,7 @@ impl InstalledPluginManager {
     ) -> Result<Option<CatalogProvenance>, CatalogError> {
         let _operation = self.operations.enter()?;
         fub_host::theme::theme_catalog_provenance(&self.config, id)?
-            .map(|value| {
-                serde_json::from_value(value)
-                    .map_err(|error| CatalogError::Unreadable(error.to_string()))
-            })
+            .map(|value| serde_json::from_value(value).map_err(catalog::bad_provenance))
             .transpose()
     }
 
@@ -598,10 +593,7 @@ impl InstalledPluginManager {
     ) -> Result<Option<CatalogProvenance>, CatalogError> {
         let _operation = self.operations.enter()?;
         fub_host::theme::theme_revocation_provenance(&self.config, id)?
-            .map(|value| {
-                serde_json::from_value(value)
-                    .map_err(|error| CatalogError::Unreadable(error.to_string()))
-            })
+            .map(|value| serde_json::from_value(value).map_err(catalog::bad_provenance))
             .transpose()
     }
 
@@ -619,11 +611,11 @@ impl InstalledPluginManager {
     }
 
     fn install_inner(&self, source: &Utf8Path) -> Result<InstalledPluginInfo, PluginError> {
-        let snapshot = self.store.snapshot().map_err(plugin_error)?;
+        let snapshot = self.store.snapshot().map_err(PluginError::from)?;
         let installed = self
             .store
             .install(&snapshot, source)
-            .map_err(plugin_error)?;
+            .map_err(PluginError::from)?;
         self.installation_state(installed.installation)?;
         Ok(metadata_info(&installed, false, false))
     }
@@ -658,7 +650,7 @@ impl InstalledPluginManager {
         id: &str,
         enabled: bool,
     ) -> Result<Option<Vec<PluginError>>, PluginError> {
-        let snapshot = self.store.snapshot().map_err(plugin_error)?;
+        let snapshot = self.store.snapshot().map_err(PluginError::from)?;
         let Some(installed) = snapshot
             .plugins()
             .iter()
@@ -693,19 +685,19 @@ impl InstalledPluginManager {
         enabled: bool,
         state: &InstallationState,
     ) -> Result<Vec<PluginError>, PluginError> {
-        let snapshot = self.store.snapshot().map_err(plugin_error)?;
+        let snapshot = self.store.snapshot().map_err(PluginError::from)?;
         let before = installed_from(&snapshot, installation)?.clone();
         let changed = before.enabled != enabled;
         if changed {
             self.store
                 .set_enabled(&snapshot, installation, enabled)
-                .map_err(plugin_error)?;
+                .map_err(PluginError::from)?;
         }
         let mut after = before;
         after.enabled = enabled;
         if changed {
             if let Err(error) = self.replace_and_invalidate_validity() {
-                return Ok(vec![error]);
+                return Ok(self.after_failed_invalidation(host, &after, state, error));
             }
         }
         Ok(self.reconcile(host, &after, state))
@@ -730,19 +722,19 @@ impl InstalledPluginManager {
     ) -> Result<Vec<PluginError>, PluginError> {
         let state = self.installation_state(installation)?;
         let _turn = state.turn.write_turn();
-        let snapshot = self.store.snapshot().map_err(plugin_error)?;
+        let snapshot = self.store.snapshot().map_err(PluginError::from)?;
         let before = installed_from(&snapshot, installation)?.clone();
         let changed = before.consent != consent;
         if changed {
             self.store
                 .set_consent(&snapshot, installation, consent)
-                .map_err(plugin_error)?;
+                .map_err(PluginError::from)?;
         }
         let mut after = before;
         after.consent = consent;
         if changed {
             if let Err(error) = self.replace_and_invalidate_validity() {
-                return Ok(vec![error]);
+                return Ok(self.after_failed_invalidation(host, &after, &state, error));
             }
         }
         Ok(self.reconcile(host, &after, &state))
@@ -761,12 +753,12 @@ impl InstalledPluginManager {
     ) -> Result<Vec<PluginError>, PluginError> {
         let state = self.installation_state(installation)?;
         let _turn = state.turn.write_turn();
-        let snapshot = self.store.snapshot().map_err(plugin_error)?;
+        let snapshot = self.store.snapshot().map_err(PluginError::from)?;
         let installed = installed_from(&snapshot, installation)?.clone();
         if installed.enabled {
-            return Err(PluginError::PermissionDenied(
-                "disabilitare il componente prima di rimuoverlo".into(),
-            ));
+            return Err(PluginError::PermissionDenied(Text::key(
+                "host.wasm.turn_off_first",
+            )));
         }
 
         self.replace_and_invalidate_validity()?;
@@ -786,9 +778,9 @@ impl InstalledPluginManager {
         let removal = self
             .store
             .remove(&snapshot, installation)
-            .map_err(plugin_error)?;
+            .map_err(PluginError::from)?;
         if let Some(error) = removal.cleanup_error {
-            errors.push(io_error(error));
+            errors.push(files_error(&error));
         }
         Ok(errors)
     }
@@ -812,14 +804,12 @@ impl InstalledPluginManager {
         let _operation = self.operations.enter()?;
         let validity: Arc<StartupValidity> = Arc::clone(&self.state.read()?.validity);
         let lease = validity.acquire()?;
-        let snapshot = self.store.snapshot().map_err(plugin_error)?;
+        let snapshot = self.store.snapshot().map_err(PluginError::from)?;
         let skipped = snapshot.plugins().len();
         Ok(StartupSnapshot {
             bundles: Vec::new(),
             formats: PreparedFormatSource::empty(),
-            diagnostics: vec![PluginError::Cancelled(
-                format!("modalità limitata ({reason}): {skipped} installazioni saltate").into(),
-            )],
+            diagnostics: vec![fub_host::support::limited_startup(reason, skipped).into()],
             validity: Some(validity),
             lease: Some(lease),
         })
@@ -891,15 +881,29 @@ impl InstalledPluginManager {
                         errors.push(error);
                     }
                 }
-                Ok(true) => errors.push(PluginError::Conflict(
-                    format!(
-                        "release precedente `{}` ancora attiva nel vault",
-                        installed.manifest.id
-                    )
-                    .into(),
-                )),
+                Ok(true) => errors.push(PluginError::Conflict(Text::message(
+                    "host.wasm.still_active",
+                    vec![Arg::text("id", installed.manifest.id.as_str())],
+                ))),
                 Err(error) => errors.push(error),
             }
+        }
+        errors
+    }
+
+    /// La scelta è già sul disco: se toglie il componente, si smonta anche
+    /// quando le aperture in corso non si sono potute invalidare. Un montaggio
+    /// nuovo invece aspetta il riavvio.
+    fn after_failed_invalidation(
+        &self,
+        host: &Host,
+        after: &InstalledPlugin,
+        state: &InstallationState,
+        error: PluginError,
+    ) -> Vec<PluginError> {
+        let mut errors = vec![error];
+        if !after.requested_at_startup() {
+            errors.extend(self.reconcile(host, after, state));
         }
         errors
     }
@@ -957,9 +961,9 @@ impl InstalledPluginManager {
     fn load_bundle(&self, installed: &InstalledPlugin) -> Result<WasmBundle, PluginError> {
         self.store
             .load(installed)
-            .map_err(plugin_error)?
+            .map_err(PluginError::from)?
             .validate()
-            .map_err(plugin_error)
+            .map_err(PluginError::from)
     }
 
     fn info(
@@ -979,9 +983,7 @@ impl InstalledPluginManager {
 }
 fn require_generation(seen: u64, candidate: u64) -> Result<(), CatalogError> {
     if candidate < seen {
-        return Err(CatalogError::Stale(format!(
-            "generazione {candidate} precedente alla generazione verificata {seen}"
-        )));
+        return Err(catalog::stale(candidate, seen));
     }
     Ok(())
 }
@@ -1015,18 +1017,24 @@ fn select_entry<'a>(
         .iter()
         .any(|entry| entry.kind == kind && entry.id == id && entry.revoked)
     {
-        return Err(CatalogError::Unavailable(format!("voce `{id}` revocata")));
+        return Err(catalog::withdrawn(id));
     }
     let mut entries = payload
         .entries
         .iter()
         .filter(|entry| entry.kind == kind && entry.id == id && entry.version == version);
     let entry = entries.next().ok_or_else(|| {
-        CatalogError::Unavailable(format!("voce `{id}` versione `{version}` assente"))
+        CatalogError::Unavailable(catalog::about_release(
+            "host.wasm.catalog.absent",
+            id,
+            version,
+        ))
     })?;
     if entries.next().is_some() {
-        return Err(CatalogError::Unreadable(format!(
-            "voce `{id}` versione `{version}` ambigua"
+        return Err(CatalogError::Unreadable(catalog::about_release(
+            "host.wasm.catalog.duplicate",
+            id,
+            version,
         )));
     }
     Ok(entry)
@@ -1130,7 +1138,7 @@ impl StartupSource for InstalledPluginManager {
         let _operation = self.operations.enter()?;
         let validity: Arc<StartupValidity> = Arc::clone(&self.state.read()?.validity);
         let lease = validity.acquire()?;
-        let snapshot = self.store.snapshot().map_err(plugin_error)?;
+        let snapshot = self.store.snapshot().map_err(PluginError::from)?;
         let mut bundles = Vec::new();
         let mut formats = PreparedFormatSource::empty();
         let mut diagnostics = Vec::new();
@@ -1148,27 +1156,19 @@ impl StartupSource for InstalledPluginManager {
                             formats = formats.with_provider(provider);
                         }
                         Ok(None) => {}
-                        Err(mut error) => {
-                            let message = error.message().to_string();
-                            *error.message_mut() = format!(
-                                "plugin `{}` (installazione {}), provider di formato: {message}",
-                                installed.manifest.id, installed.installation,
-                            )
-                            .into();
-                            diagnostics.push(error);
-                        }
+                        Err(error) => diagnostics.push(startup_diagnostic(
+                            installed,
+                            "host.wasm.startup_format",
+                            error,
+                        )),
                     }
                     bundles.push(StartupBundle::new(opening, true, state.claim.clone()));
                 }
-                Err(mut error) => {
-                    let message = error.message().to_string();
-                    *error.message_mut() = format!(
-                        "plugin `{}` (installazione {}): {message}",
-                        installed.manifest.id, installed.installation,
-                    )
-                    .into();
-                    diagnostics.push(error);
-                }
+                Err(error) => diagnostics.push(startup_diagnostic(
+                    installed,
+                    "host.wasm.startup_component",
+                    error,
+                )),
             }
         }
         Ok(StartupSnapshot {
@@ -1181,6 +1181,22 @@ impl StartupSource for InstalledPluginManager {
     }
 }
 
+/// Un errore di avvio con davanti il componente a cui appartiene: `subject` è
+/// la chiave di quel davanti, e la frase si compone quando la si legge.
+fn startup_diagnostic(
+    installed: &InstalledPlugin,
+    subject: &str,
+    error: PluginError,
+) -> StartupDiagnostic {
+    StartupDiagnostic::about(
+        Text::message(
+            subject,
+            vec![Arg::text("id", installed.manifest.id.as_str())],
+        ),
+        error,
+    )
+}
+
 fn installed_from(
     snapshot: &InventorySnapshot,
     installation: u64,
@@ -1189,7 +1205,7 @@ fn installed_from(
         .plugins()
         .iter()
         .find(|plugin| plugin.installation == installation)
-        .ok_or_else(|| PluginError::NotFound(format!("installazione {installation}").into()))
+        .ok_or_else(|| InstallError::Missing(installation).into())
 }
 
 fn metadata_info(
@@ -1217,79 +1233,43 @@ fn metadata_info(
     }
 }
 
-fn plugin_error(error: InstallError) -> PluginError {
+pub(crate) fn load_error(error: LoadError) -> PluginError {
     match error {
-        InstallError::Io(error) => io_error(error),
-        InstallError::Operation { operation, source } => {
-            let kind = source.kind();
-            let message = format!("{operation}: {source}");
-            io_kind_error(kind, message)
+        LoadError::Read(error) => files_error(&error),
+        // Di wasmtime basta la prima riga: le altre sono i byte che ha letto.
+        LoadError::Compilation(message) | LoadError::NotAPlugin(message) => {
+            PluginError::BadArgs(Text::message(
+                "host.wasm.install.not_a_component",
+                vec![Arg::text(
+                    "detail",
+                    message.lines().next().unwrap_or_default(),
+                )],
+            ))
         }
-        InstallError::Component(error) => load_error(error),
-        InstallError::Json(error) => {
-            PluginError::BadArgs(format!("inventario dei componenti non leggibile: {error}").into())
-        }
-        InstallError::Schema(version) => PluginError::BadArgs(
-            format!("schema inventario componenti {version} non supportato").into(),
-        ),
-        InstallError::Invalid(message) => PluginError::BadArgs(message.into()),
-        InstallError::Abi(version) => {
-            PluginError::BadArgs(format!("ABI `{version}` non supportata").into())
-        }
-        InstallError::AlreadyInstalled {
-            id,
-            installed,
-            candidate,
-        } => PluginError::AlreadyExists(
-            format!(
-                "plugin `{id}` già installato alla versione `{installed}`; candidato `{candidate}`"
-            )
-            .into(),
-        ),
-        InstallError::Conflict => {
-            PluginError::Conflict("inventario dei componenti cambiato".into())
-        }
-        InstallError::Missing(installation) => {
-            PluginError::NotFound(format!("installazione {installation}").into())
-        }
-        InstallError::Integrity(installation) => PluginError::Conflict(
-            format!("byte dell'installazione {installation} non più integri").into(),
-        ),
-    }
-}
-
-fn load_error(error: LoadError) -> PluginError {
-    match error {
-        LoadError::Read(error) => io_error(error),
-        LoadError::Compilation(message) | LoadError::UnsupportedExport(message) => {
-            PluginError::BadArgs(message.into())
-        }
-        LoadError::UnservedFamilies(message) | LoadError::UnservedExports(message) => {
-            PluginError::BadArgs(message.into())
-        }
-        LoadError::NotAPlugin(message) => PluginError::BadArgs(message.into()),
-        LoadError::Instantiation(message) => PluginError::BadArgs(message.into()),
+        LoadError::UnsupportedExport(names)
+        | LoadError::UnservedFamilies(names)
+        | LoadError::UnservedExports(names) => PluginError::BadArgs(Text::message(
+            "host.wasm.install.unserved",
+            vec![Arg::text("names", names)],
+        )),
+        LoadError::Instantiation(message) => PluginError::BadArgs(Text::message(
+            "host.wasm.start_failed",
+            vec![Arg::text(
+                "detail",
+                message.lines().next().unwrap_or_default(),
+            )],
+        )),
+        LoadError::TooLarge(max) => PluginError::BadArgs(Text::message(
+            "host.wasm.source_size",
+            vec![Arg::int("max", max as i64)],
+        )),
+        LoadError::TimedOut => PluginError::BadArgs(Text::key("host.wasm.timeout")),
+        LoadError::Manifest(error) => error,
         LoadError::MemoryBudget(budget) => crate::component::memory_budget(&budget),
-    }
-}
-
-fn io_error(error: io::Error) -> PluginError {
-    let kind = error.kind();
-    io_kind_error(kind, error.to_string())
-}
-
-fn io_kind_error(kind: io::ErrorKind, message: String) -> PluginError {
-    match kind {
-        io::ErrorKind::PermissionDenied => PluginError::PermissionDenied(message.into()),
-        io::ErrorKind::NotFound => PluginError::NotFound(message.into()),
-        io::ErrorKind::AlreadyExists => PluginError::AlreadyExists(message.into()),
-        io::ErrorKind::InvalidInput | io::ErrorKind::InvalidData => {
-            PluginError::BadArgs(message.into())
-        }
-        _ => PluginError::Io(message.into()),
+        LoadError::TooManyInstances(refused) => crate::component::too_many_instances(&refused),
     }
 }
 
 fn manager_poisoned() -> PluginError {
-    PluginError::Internal("lifecycle della gestione componenti avvelenato".into())
+    PluginError::Internal(Text::key("host.wasm.manager_broken"))
 }

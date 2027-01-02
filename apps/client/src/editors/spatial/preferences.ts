@@ -30,6 +30,7 @@
 
 import { errorText } from "../../host/errors";
 import { api } from "../../host/ipc";
+import { viewStateHere } from "../../state/here";
 import { settings } from "../../host/query";
 import { t } from "../../i18n/strings";
 import { onEvent } from "../../state/kernel";
@@ -37,13 +38,14 @@ import { notify } from "../../ui/notify";
 import { validCurve } from "../../ink/input/pressure";
 import { exportMemoryOf, type ExportMemory } from "./tools/export-plan";
 import { isPenId } from "../../ink/pens";
-export { PENS_KEY, currentSavedPens, readSavedPens, saveSavedPens } from "../../state/saved-pens";
+export { PENS_KEY, currentSavedPens, readSavedPens, saveSavedPens, watchSavedPens } from "../../state/saved-pens";
 import { DEFAULT_GRID, isBarrelAction, isEraseMode, isFidelity, isPenOutput, validClosed, validStep, validSteady, validSteps, type Grid } from "./tools/grid";
 import { RECENT_COLORS } from "./tools/palette";
 import { SPAZI_COMPLETO, TOOLS, type ToolId, type Workspace } from "./tools/registry";
 import { DEFAULT_MINE_WIDTHS, DEFAULT_WIDTH_UNIT, isWidthUnit, type WidthUnit } from "./tools/editor/spessore";
 import { createDefaultRadialState, radialStateOf, type RadialSlotsState } from "./tools/editor/radiale-voci";
-import { leggiSpazi, spaziUsabili, type SpazioSalvato } from "./tools/saved-workspaces";
+import { leggiSpazi, salvaSpazio, type SpazioSalvato, spaziUsabili } from "./tools/saved-workspaces";
+import { remembered } from "./remembered";
 import type { SettingEntry } from "../../host/contract";
 import type { Suggested } from "./tools/suggestions";
 import type { BarraDisegno } from "./tools/editor/state";
@@ -136,22 +138,6 @@ export const SHAPE_LIMITS = {
   points: [3, 24] as const,
 };
 
-let lastShapes: ShapeOptions = DEFAULT_SHAPES;
-let shapesSaving: Promise<void> = Promise.resolve();
-let shapesSaves = 0;
-
-let lastPinned: PinnedToolsPrefs = DEFAULT_PINNED;
-let pinnedSaving: Promise<void> = Promise.resolve();
-let pinnedSaves = 0;
-
-let lastWidths: WidthsPrefs = DEFAULT_WIDTHS_PREFS;
-let widthsSaving: Promise<void> = Promise.resolve();
-let widthsSaves = 0;
-
-let lastRadial: RadialSlotsState = createDefaultRadialState();
-let radialSaving: Promise<void> = Promise.resolve();
-let radialSaves = 0;
-
 let lastGrid: Grid = DEFAULT_GRID;
 /// Le scritture della griglia in fila, e quante ne sono partite.
 let saving: Promise<void> = Promise.resolve();
@@ -195,9 +181,19 @@ export interface WorkspaceChoice {
   readonly savedRaw: readonly string[];
   /// Vuoto: la colonna di serie.
   readonly toolbar: readonly ToolId[];
+  /// I nomi di `draw.toolbar` che questa versione non conosce: non contano, e
+  /// chi riscrive la colonna li riporta.
+  readonly toolbarOthers?: readonly string[];
 }
 
+/// Chi segue lo spazio di lavoro (`watchWorkspace`).
+const workspaceWatchers = new Set<(choice: WorkspaceChoice) => void>();
 let lastWorkspace: WorkspaceChoice = { space: "full", workspace: "full", saved: [], savedRaw: [], toolbar: [] };
+/// Lo spazio e la colonna che il disco ha di sicuro: ci si torna quando una
+/// scrittura non riesce.
+let writtenWorkspace: WorkspaceChoice = lastWorkspace;
+let workspaceSaves = 0;
+let toolbarSaves = 0;
 let workspaceReads = 0;
 let workspaceRead = 0;
 
@@ -207,6 +203,13 @@ function toolbarOf(value: unknown): ToolId[] {
   if (!Array.isArray(value)) return [];
   const known = new Set<string>(TOOLS.map((tool) => tool.id));
   return [...new Set(value.filter((item): item is ToolId => typeof item === "string" && known.has(item)))];
+}
+
+/// I nomi di `value` che non sono strumenti di questa versione.
+function othersOf(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const known = new Set<string>(TOOLS.map((tool) => tool.id));
+  return value.filter((item): item is string => typeof item === "string" && !known.has(item));
 }
 
 /// Lo spazio e la colonna dalle impostazioni `entries` del bundle. Nessuna
@@ -223,7 +226,16 @@ export function workspaceOf(entries: readonly SettingEntry[]): WorkspaceChoice {
   // vale Completo: il valore resta nel file, come l'ha scritto chi l'ha messo.
   const stored = chosen(WORKSPACE_KEY);
   const space = typeof stored === "string" && spaceKnown(stored, saved) ? stored : "full";
-  return { space, workspace: space === "simple" ? "simple" : "full", saved, savedRaw, toolbar: toolbarOf(chosen(TOOLBAR_KEY)) };
+  const toolbar = chosen(TOOLBAR_KEY);
+  const others = othersOf(toolbar);
+  return {
+    space,
+    workspace: space === "simple" ? "simple" : "full",
+    saved,
+    savedRaw,
+    toolbar: toolbarOf(toolbar),
+    ...(others.length === 0 ? {} : { toolbarOthers: others }),
+  };
 }
 
 /// Le voci di `draw.workspaces` come stringhe: ciò che non è un elenco di
@@ -257,6 +269,7 @@ export function watchWorkspace(apply: (choice: WorkspaceChoice) => void): () => 
         if (reading > workspaceRead) {
           workspaceRead = reading;
           lastWorkspace = choice;
+          writtenWorkspace = choice;
         }
         return choice;
       })
@@ -265,46 +278,85 @@ export function watchWorkspace(apply: (choice: WorkspaceChoice) => void): () => 
         if (!stopped && ticket === generation) apply(choice);
       });
   };
+  workspaceWatchers.add(apply);
   const stop = onEvent("setting_changed", (event) => {
     if (event.key === WORKSPACE_KEY || event.key === TOOLBAR_KEY || event.key === SAVED_WORKSPACES_KEY) read();
   });
   read();
   return () => {
     stopped = true;
+    workspaceWatchers.delete(apply);
     stop();
   };
 }
 
+/// Rimette ciò che era scritto, dopo una scrittura che non è riuscita: nessun cambio
+/// lo direbbe alle superfici aperte, che mostrano già la scelta nuova.
+function workspaceBack(written: Partial<WorkspaceChoice>): void {
+  lastWorkspace = { ...lastWorkspace, ...written };
+  for (const watcher of [...workspaceWatchers]) watcher(lastWorkspace);
+}
+
 /// Scrive lo spazio `space` (un id: `full`, `simple`, un preset o uno salvato),
 /// dalla banda del disegno; le superfici aperte la rileggono col suo cambio. Una
-/// scrittura che non riesce lo dice.
+/// scrittura che non riesce lo dice, e vale di nuovo quello di prima.
 export function saveWorkspace(space: string): void {
   const workspace: Workspace = space === "simple" ? "simple" : "full";
   lastWorkspace = { ...lastWorkspace, space, workspace };
+  const ticket = ++workspaceSaves;
   void Promise.resolve()
     .then(() => api.setSetting(WORKSPACE_KEY, space))
-    .catch((error: unknown) => notify(t("vector.workspace.save_failed", { reason: errorText(error) }), "guasto"));
+    .then(() => {
+      writtenWorkspace = { ...writtenWorkspace, space, workspace };
+    })
+    .catch((error: unknown) => {
+      if (ticket === workspaceSaves) workspaceBack({ space: writtenWorkspace.space, workspace: writtenWorkspace.workspace });
+      notify(t("vector.workspace.save_failed", { reason: errorText(error) }), "guasto");
+    });
 }
 
 /// Scrive l'elenco degli spazi salvati, come le sue voci vanno lette
 /// (`saved-workspaces.ts`). Una scrittura che non riesce lo dice, e l'elenco di
-/// prima resta.
-export function saveSavedWorkspaces(raw: readonly string[]): void {
-  void Promise.resolve()
+/// prima resta. Vero se l'elenco è scritto.
+export function saveSavedWorkspaces(raw: readonly string[]): Promise<boolean> {
+  return Promise.resolve()
     .then(() => api.setSetting(SAVED_WORKSPACES_KEY, [...raw]))
     .then(() => {
       lastWorkspace = { ...lastWorkspace, saved: spaziUsabili(leggiSpazi(raw)), savedRaw: [...raw] };
+      return true;
     })
-    .catch((error: unknown) => notify(t("vector.workspace.save_failed", { reason: errorText(error) }), "guasto"));
+    .catch((error: unknown) => {
+      notify(t("vector.workspace.save_failed", { reason: errorText(error) }), "guasto");
+      return false;
+    });
 }
 
 /// Scrive gli strumenti della colonna, da «Personalizza la barra…»; vuoto
-/// torna alla colonna di serie.
+/// torna alla colonna di serie. In uno spazio salvato la colonna è la sua: si
+/// riscrive quella, e `draw.toolbar` resta agli altri spazi. Una scrittura che
+/// non riesce lo dice, e vale di nuovo la colonna di prima.
 export function saveToolbar(toolbar: readonly ToolId[]): void {
+  const salvato = lastWorkspace.saved.find((each) => each.id === lastWorkspace.space);
+  if (salvato !== undefined) {
+    const raw = salvaSpazio(lastWorkspace.savedRaw, { ...salvato, colonna: [...toolbar, ...othersOf(salvato.colonna)] });
+    if (typeof raw === "string") return;
+    void saveSavedWorkspaces(raw).then((written) => {
+      if (!written) workspaceBack({});
+    });
+    return;
+  }
+  const others = lastWorkspace.toolbarOthers ?? [];
   lastWorkspace = { ...lastWorkspace, toolbar };
+  const ticket = ++toolbarSaves;
   void Promise.resolve()
-    .then(() => api.setSetting(TOOLBAR_KEY, [...toolbar]))
-    .catch((error: unknown) => notify(t("vector.workspace.save_failed", { reason: errorText(error) }), "guasto"));
+    .then(() => api.setSetting(TOOLBAR_KEY, [...toolbar, ...others]))
+    .then(() => {
+      writtenWorkspace = { ...writtenWorkspace, toolbar };
+    })
+    .catch((error: unknown) => {
+      if (ticket === toolbarSaves) workspaceBack({ toolbar: writtenWorkspace.toolbar });
+      notify(t("vector.workspace.save_failed", { reason: errorText(error) }), "guasto");
+    });
 }
 
 /// La griglia dell'ultima lettura o dell'ultima scelta.
@@ -368,10 +420,11 @@ function gridOf(value: unknown): Grid | null {
 /// si legge come griglia. Legge dopo le scritture in corso, e se la lettura
 /// non riesce resta quella di prima.
 export async function readGrid(): Promise<Grid> {
+  const here = viewStateHere();
   await saving;
   const ticket = saves;
   try {
-    const read = gridOf(await api.viewState<unknown>(GRID_KEY)) ?? DEFAULT_GRID;
+    const read = gridOf(await here.read<unknown>(GRID_KEY)) ?? DEFAULT_GRID;
     // Una scelta fatta mentre si leggeva è più recente di ciò che si è letto.
     if (ticket === saves) lastGrid = read;
   } catch {
@@ -385,8 +438,9 @@ export async function readGrid(): Promise<Grid> {
 export function saveGrid(grid: Grid): void {
   lastGrid = grid;
   saves += 1;
+  const here = viewStateHere();
   saving = saving
-    .then(() => api.setViewState(GRID_KEY, grid))
+    .then(() => here.write(GRID_KEY, grid))
     .catch((error: unknown) => {
       notify(t("vector.grid.save_failed", { reason: errorText(error) }), "guasto");
     });
@@ -400,10 +454,11 @@ export function currentPreciseCursors(): boolean {
 /// Legge la scelta dei cursori di precisione: spenta se non c'è, o se il valore non è vero o falso. Legge dopo
 /// le scritture in corso, e se la lettura non riesce resta quella di prima.
 export async function readPreciseCursors(): Promise<boolean> {
+  const here = viewStateHere();
   await preciseCursorsSaving;
   const ticket = preciseCursorsSaves;
   try {
-    const read = (await api.viewState<unknown>(PRECISE_CURSORS_KEY)) === true;
+    const read = (await here.read<unknown>(PRECISE_CURSORS_KEY)) === true;
     // Una scelta fatta mentre si leggeva è più recente di ciò che si è letto.
     if (ticket === preciseCursorsSaves) lastPreciseCursors = read;
   } catch {
@@ -416,8 +471,9 @@ export async function readPreciseCursors(): Promise<boolean> {
 /// di prima, e lo si dice. Le scritture vanno in fila.
 export function savePreciseCursors(on: boolean): Promise<boolean> {
   preciseCursorsSaves += 1;
+  const here = viewStateHere();
   const done = preciseCursorsSaving
-    .then(() => api.setViewState(PRECISE_CURSORS_KEY, on))
+    .then(() => here.write(PRECISE_CURSORS_KEY, on))
     .then(
       () => {
         lastPreciseCursors = on;
@@ -440,10 +496,11 @@ export function currentBarra(): BarraDisegno {
 /// Legge la scelta della barra: la barra fluttuante se non c'è o se il valore non è `"colonna"`. Legge dopo le
 /// scritture in corso, e se la lettura non riesce resta quella di prima.
 export async function readBarra(): Promise<BarraDisegno> {
+  const here = viewStateHere();
   await barraSaving;
   const ticket = barraSaves;
   try {
-    const read: BarraDisegno = (await api.viewState<unknown>(BARRA_KEY)) === "colonna" ? "colonna" : "fluttuante";
+    const read: BarraDisegno = (await here.read<unknown>(BARRA_KEY)) === "colonna" ? "colonna" : "fluttuante";
     if (ticket === barraSaves) lastBarra = read;
   } catch {
     // Lo stato di vista che non si legge lascia l'ultima scelta.
@@ -455,8 +512,9 @@ export async function readBarra(): Promise<BarraDisegno> {
 /// scelta di prima, e lo si dice. Le scritture vanno in fila.
 export function saveBarra(barra: BarraDisegno): Promise<boolean> {
   barraSaves += 1;
+  const here = viewStateHere();
   const done = barraSaving
-    .then(() => api.setViewState(BARRA_KEY, barra))
+    .then(() => here.write(BARRA_KEY, barra))
     .then(
       () => {
         lastBarra = barra;
@@ -496,10 +554,11 @@ export function currentRecentColors(): readonly string[] {
 /// le scritture in corso, e se la lettura non riesce restano quelli di
 /// prima.
 export async function readRecentColors(): Promise<readonly string[]> {
+  const here = viewStateHere();
   await coloring;
   const ticket = colorSaves;
   try {
-    const read = recentColorsOf(await api.viewState<unknown>(COLORS_KEY));
+    const read = recentColorsOf(await here.read<unknown>(COLORS_KEY));
     // Una scelta fatta mentre si leggeva è più recente di ciò che si è letto.
     if (ticket === colorSaves) lastColors = read;
   } catch {
@@ -514,7 +573,8 @@ export async function readRecentColors(): Promise<readonly string[]> {
 export function saveRecentColors(colors: readonly string[]): void {
   lastColors = colors;
   colorSaves += 1;
-  coloring = coloring.then(() => api.setViewState(COLORS_KEY, { colors })).catch(() => undefined);
+  const here = viewStateHere();
+  coloring = coloring.then(() => here.write(COLORS_KEY, { colors })).catch(() => undefined);
 }
 
 /// Un disegno ricordato da «Esporta»: il suo `DocId` e le sue scelte.
@@ -545,9 +605,10 @@ function exportEntriesOf(value: unknown): ExportEntry[] {
 /// sono, o se lo stato di vista non si legge. Legge dopo le scritture in
 /// corso.
 export async function readExportMemory(doc: string): Promise<ExportMemory | null> {
+  const here = viewStateHere();
   await exporting;
   try {
-    return exportEntriesOf(await api.viewState<unknown>(EXPORT_KEY)).find((entry) => entry.doc === doc)?.memory ?? null;
+    return exportEntriesOf(await here.read<unknown>(EXPORT_KEY)).find((entry) => entry.doc === doc)?.memory ?? null;
   } catch {
     return null;
   }
@@ -556,12 +617,14 @@ export async function readExportMemory(doc: string): Promise<ExportMemory | null
 /// Ricorda `memory` per il disegno `doc`, davanti agli altri: oltre gli
 /// ultimi `EXPORT_MEMORIES` il più vecchio si dimentica. Le scritture vanno in
 /// fila; una che non riesce non dice niente, perché l'export è partito e le
-/// scelte sono una comodità.
+/// scelte sono una comodità. Se le altre non si leggono non si scrive: si
+/// perderebbero.
 export function saveExportMemory(doc: string, memory: ExportMemory): Promise<void> {
+  const here = viewStateHere();
   exporting = exporting
     .then(async () => {
-      const others = exportEntriesOf(await api.viewState<unknown>(EXPORT_KEY).catch(() => null)).filter((entry) => entry.doc !== doc);
-      await api.setViewState(EXPORT_KEY, { drawings: [{ doc, memory }, ...others].slice(0, EXPORT_MEMORIES) });
+      const others = exportEntriesOf(await here.read<unknown>(EXPORT_KEY)).filter((entry) => entry.doc !== doc);
+      await here.write(EXPORT_KEY, { drawings: [{ doc, memory }, ...others].slice(0, EXPORT_MEMORIES) });
     })
     .catch(() => undefined);
   return exporting;
@@ -588,6 +651,7 @@ export function suggestedOf(value: unknown): readonly string[] {
 /// lettura riuscita dà `null`: senza memoria un suggerimento tornerebbe in
 /// ogni disegno.
 async function readSuggested(): Promise<Suggested | null> {
+  const here = viewStateHere();
   await suggesting;
   const ticket = suggestedSaves;
   let on = lastSuggested?.on ?? true;
@@ -599,7 +663,7 @@ async function readSuggested(): Promise<Suggested | null> {
   }
   let seen: readonly string[] | null = lastSuggested?.seen ?? null;
   try {
-    const read = suggestedOf(await api.viewState<unknown>(SUGGESTED_KEY));
+    const read = suggestedOf(await here.read<unknown>(SUGGESTED_KEY));
     // Uno visto mentre si leggeva è più recente di ciò che si è letto.
     seen = ticket === suggestedSaves ? read : (lastSuggested?.seen ?? read);
   } catch {
@@ -641,7 +705,8 @@ export function saveSuggested(seen: readonly string[]): void {
   const suggested: Suggested = { on: lastSuggested?.on ?? true, seen };
   lastSuggested = suggested;
   suggestedSaves += 1;
-  suggesting = suggesting.then(() => api.setViewState(SUGGESTED_KEY, { seen })).catch(() => undefined);
+  const here = viewStateHere();
+  suggesting = suggesting.then(() => here.write(SUGGESTED_KEY, { seen })).catch(() => undefined);
   for (const watcher of [...suggestedWatchers]) watcher(suggested);
 }
 
@@ -680,29 +745,14 @@ export function shapesOf(value: unknown): ShapeOptions {
   };
 }
 
-export function currentShapes(): ShapeOptions {
-  return lastShapes;
-}
-
-export async function readShapes(): Promise<ShapeOptions> {
-  await shapesSaving;
-  const ticket = shapesSaves;
-  try {
-    const read = shapesOf(await api.viewState<unknown>(SHAPES_KEY));
-    if (ticket === shapesSaves) lastShapes = read;
-  } catch {
-    // Senza stato di vista vale l'ultima scelta o i valori di partenza.
-  }
-  return lastShapes;
-}
-
-export function saveShapes(next: Partial<ShapeOptions>): ShapeOptions {
-  const merged = shapesOf({ ...lastShapes, ...next });
-  lastShapes = merged;
-  shapesSaves += 1;
-  shapesSaving = shapesSaving.then(() => api.setViewState(SHAPES_KEY, merged)).catch(() => undefined);
-  return merged;
-}
+const shapes = remembered<ShapeOptions, Partial<ShapeOptions>>(SHAPES_KEY, {
+  start: DEFAULT_SHAPES,
+  clean: shapesOf,
+  apply: (base, change) => shapesOf({ ...base, ...change }),
+});
+export const currentShapes = shapes.current;
+export const readShapes = shapes.read;
+export const saveShapes = shapes.save;
 
 function validIdList(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];
@@ -728,29 +778,14 @@ export function pinnedOf(value: unknown): PinnedToolsPrefs {
   };
 }
 
-export function currentPinned(): PinnedToolsPrefs {
-  return lastPinned;
-}
-
-export async function readPinned(): Promise<PinnedToolsPrefs> {
-  await pinnedSaving;
-  const ticket = pinnedSaves;
-  try {
-    const read = pinnedOf(await api.viewState<unknown>(PINNED_KEY));
-    if (ticket === pinnedSaves) lastPinned = read;
-  } catch {
-    // Senza stato di vista resta l'ultima lettura o il valore di serie.
-  }
-  return lastPinned;
-}
-
-export function savePinned(next: Partial<PinnedToolsPrefs>): PinnedToolsPrefs {
-  const merged = pinnedOf({ ...lastPinned, ...next });
-  lastPinned = merged;
-  pinnedSaves += 1;
-  pinnedSaving = pinnedSaving.then(() => api.setViewState(PINNED_KEY, merged)).catch(() => undefined);
-  return merged;
-}
+const pinned = remembered<PinnedToolsPrefs, Partial<PinnedToolsPrefs>>(PINNED_KEY, {
+  start: DEFAULT_PINNED,
+  clean: pinnedOf,
+  apply: (base, change) => pinnedOf({ ...base, ...change }),
+});
+export const currentPinned = pinned.current;
+export const readPinned = pinned.read;
+export const savePinned = pinned.save;
 
 /// Legge e pulisce unità e «I tuoi spessori» (`draw.widths`, Piano 8 T11/T18).
 export function widthsOf(value: unknown): WidthsPrefs {
@@ -768,56 +803,36 @@ export function widthsOf(value: unknown): WidthsPrefs {
   };
 }
 
-export function currentWidths(): WidthsPrefs {
-  return lastWidths;
+/// Un cambio degli spessori: l'unità di uno spazio, o «I tuoi spessori».
+interface WidthsChange {
+  readonly unit?: Partial<WidthsPrefs["unit"]>;
+  readonly mine?: readonly number[];
 }
 
-export async function readWidths(): Promise<WidthsPrefs> {
-  await widthsSaving;
-  const ticket = widthsSaves;
-  try {
-    const read = widthsOf(await api.viewState<unknown>(WIDTHS_KEY));
-    if (ticket === widthsSaves) lastWidths = read;
-  } catch {
-    // Senza stato di vista resta l'ultima lettura o il valore di serie.
-  }
-  return lastWidths;
+const widths = remembered<WidthsPrefs, WidthsChange>(WIDTHS_KEY, {
+  start: DEFAULT_WIDTHS_PREFS,
+  clean: widthsOf,
+  apply: (base, change) => widthsOf({ unit: { ...base.unit, ...change.unit }, mine: change.mine ?? base.mine }),
+});
+export const currentWidths = widths.current;
+export const readWidths = widths.read;
+
+export function saveWidths(next: WidthsChange): WidthsPrefs {
+  // Chi cambia l'unità di uno spazio porta anche l'altra: conta quella cambiata.
+  const now = widths.current().unit;
+  const unit = next.unit === undefined ? undefined : Object.fromEntries(Object.entries(next.unit).filter(([space, each]) => each !== now[space as Workspace]));
+  return widths.save({ ...next, ...(unit === undefined ? {} : { unit }) });
 }
 
-export function saveWidths(next: Partial<WidthsPrefs>): WidthsPrefs {
-  const merged = widthsOf({
-    unit: { ...lastWidths.unit, ...(next.unit ?? {}) },
-    mine: next.mine ?? lastWidths.mine,
-  });
-  lastWidths = merged;
-  widthsSaves += 1;
-  widthsSaving = widthsSaving.then(() => api.setViewState(WIDTHS_KEY, merged)).catch(() => undefined);
-  return merged;
-}
-
-export function currentRadial(): RadialSlotsState {
-  return lastRadial;
-}
-
-export async function readRadial(): Promise<RadialSlotsState> {
-  await radialSaving;
-  const ticket = radialSaves;
-  try {
-    const read = radialStateOf(await api.viewState<unknown>(RADIAL_KEY));
-    if (ticket === radialSaves) lastRadial = read;
-  } catch {
-    // Senza stato di vista resta lo stato di serie.
-  }
-  return lastRadial;
-}
-
-export function saveRadial(next: RadialSlotsState): RadialSlotsState {
-  const clean = radialStateOf(next);
-  lastRadial = clean;
-  radialSaves += 1;
-  radialSaving = radialSaving.then(() => api.setViewState(RADIAL_KEY, clean)).catch(() => undefined);
-  return clean;
-}
+const radial = remembered<RadialSlotsState, RadialSlotsState>(RADIAL_KEY, {
+  start: createDefaultRadialState(),
+  clean: radialStateOf,
+  apply: (_base, change) => radialStateOf(change),
+  whole: true,
+});
+export const currentRadial = radial.current;
+export const readRadial = radial.read;
+export const saveRadial = radial.save;
 
 export type ColorSheetFormat = "hex" | "rgb" | "hsl" | "oklch";
 export interface ColorSheetMemory {
@@ -826,9 +841,6 @@ export interface ColorSheetMemory {
 }
 const DEFAULT_COLOR_SHEET: ColorSheetMemory = { open: false, format: "hex" };
 const COLOR_SHEET_FORMATS: readonly ColorSheetFormat[] = ["hex", "rgb", "hsl", "oklch"];
-let lastColorSheet: ColorSheetMemory = DEFAULT_COLOR_SHEET;
-let colorSheetSaving: Promise<void> = Promise.resolve();
-let colorSheetSaves = 0;
 
 /// Legge e pulisce la memoria della scheda del colore (`draw.colorSheet`): un
 /// valore sconosciuto torna a quello di partenza.
@@ -841,26 +853,11 @@ export function colorSheetOf(value: unknown): ColorSheetMemory {
   };
 }
 
-export function currentColorSheet(): ColorSheetMemory {
-  return lastColorSheet;
-}
-
-export async function readColorSheet(): Promise<ColorSheetMemory> {
-  await colorSheetSaving;
-  const ticket = colorSheetSaves;
-  try {
-    const read = colorSheetOf(await api.viewState<unknown>(COLOR_SHEET_KEY));
-    if (ticket === colorSheetSaves) lastColorSheet = read;
-  } catch {
-    // Senza stato di vista vale l'ultima scelta o quella di partenza.
-  }
-  return lastColorSheet;
-}
-
-export function saveColorSheet(next: Partial<ColorSheetMemory>): ColorSheetMemory {
-  const merged = colorSheetOf({ ...lastColorSheet, ...next });
-  lastColorSheet = merged;
-  colorSheetSaves += 1;
-  colorSheetSaving = colorSheetSaving.then(() => api.setViewState(COLOR_SHEET_KEY, merged)).catch(() => undefined);
-  return merged;
-}
+const colorSheet = remembered<ColorSheetMemory, Partial<ColorSheetMemory>>(COLOR_SHEET_KEY, {
+  start: DEFAULT_COLOR_SHEET,
+  clean: colorSheetOf,
+  apply: (base, change) => colorSheetOf({ ...base, ...change }),
+});
+export const currentColorSheet = colorSheet.current;
+export const readColorSheet = colorSheet.read;
+export const saveColorSheet = colorSheet.save;

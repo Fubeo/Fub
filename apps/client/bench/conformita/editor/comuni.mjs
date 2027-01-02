@@ -76,13 +76,16 @@ async function stringiIlFoglio(page, larghezza) {
       pane.style.flex = `0 0 ${l}px`;
     }
   }, larghezza);
-  await page.waitForFunction(
-    (l) => Math.round(document.querySelector(".pane.focus").getBoundingClientRect().width) === l,
-    larghezza,
-  );
   // Le soglie di larghezza le scrive un `ResizeObserver` (`ui/width-steps.ts`)
-  // dopo la disposizione del fotogramma: si aspetta che sia passato, come
-  // succede prima che lo schermo si ridisegni.
+  // dopo la disposizione: si aspetta che il foglio porti la sua. Due
+  // fotogrammi non bastavano, su una macchina lenta la mappa leggeva ancora i
+  // margini del foglio largo. Se non arriva mai, il banco si ferma qui.
+  await page.waitForFunction((l) => {
+    const pane = document.querySelector(".pane.focus");
+    if (Math.abs(pane.getBoundingClientRect().width - l) > 0.05) return false;
+    const passate = (pane.querySelector(".pane-editor")?.dataset.sotto ?? "").split(" ");
+    return [620, 540].filter((soglia) => l <= soglia).every((soglia) => passate.includes(`${soglia}px`));
+  }, larghezza);
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 }
 /// L'anteprima del lanciatore c'è solo dove c'è posto: il prototipo la

@@ -532,6 +532,25 @@ mod con_il_motore {
         assert!(!acceso(&disegni), "spenti i disegni, il motore non nasce");
     }
 
+    /// Spenti i disegni dall'interruttore dei plugin, e non dalla mappa dei
+    /// componenti: le istanze aperte si chiudono lo stesso.
+    #[test]
+    fn spenti_i_disegni_dall_interruttore_le_istanze_si_chiudono() {
+        let disegni = motore();
+        let vault = Vault::on(Host::without_watcher().with_drawing_engine(Arc::clone(&disegni)));
+        let doc = doc_id("Disegno.svg").unwrap();
+        vault
+            .host
+            .drawing_open(vault.vault(), &doc, DISEGNO)
+            .unwrap();
+        vault
+            .host
+            .set_plugin_enabled(vault.vault(), "fub.draw", false)
+            .expect("spenti");
+        assert_eq!(vault.host.drawing_instances(vault.vault()).unwrap(), 0);
+        assert!(!acceso(&disegni), "nessuna istanza: il motore si libera");
+    }
+
     /// Aperto, spento: le istanze si chiudono, le loro richieste dopo sono
     /// `unserved` e il motore, senza più istanze, si libera. Riacceso,
     /// nessuna istanza si riapre da sé, e una nuova apertura funziona.
@@ -572,6 +591,41 @@ mod con_il_motore {
             .expect("il gesto");
         assert!(esito.ops.is_some(), "{esito:?}");
         assert!(acceso(&disegni));
+    }
+
+    /// Spento con un gesto a metà: la sua istanza serve ancora il `commit`, e
+    /// con la chiusura il motore si libera. Le altre istanze si chiudono
+    /// subito.
+    #[test]
+    fn spento_con_un_gesto_a_meta_il_commit_arriva_ancora() {
+        let disegni = motore();
+        let vault = Vault::on(Host::without_watcher().with_drawing_engine(Arc::clone(&disegni)));
+        let host = &vault.host;
+        let doc = doc_id("Disegno.svg").unwrap();
+        let ferma = host.drawing_open(vault.vault(), &doc, DISEGNO).unwrap();
+        let aperto = host.drawing_open(vault.vault(), &doc, DISEGNO).unwrap();
+        let mut inizio = gesto(&vettore(), 0);
+        inizio.phase = fub_abi::DrawingPhase::Preview;
+        let mut fine = inizio.clone();
+        fine.phase = fub_abi::DrawingPhase::Commit;
+        fine.events = inizio.events.split_off(2);
+        host.drawing_gesture(vault.vault(), &aperto.instance, inizio)
+            .expect("l'anteprima");
+
+        spegni(host, vault.vault());
+        assert_eq!(host.drawing_instances(vault.vault()).unwrap(), 0);
+        unserved(host.drawing_gesture(vault.vault(), &ferma.instance, gesto(&vettore(), 0)));
+        unserved(host.drawing_open(vault.vault(), &doc, DISEGNO));
+        let esito = host
+            .drawing_gesture(vault.vault(), &aperto.instance, fine)
+            .expect("il commit del gesto a metà");
+        assert!(esito.ops.is_some(), "{esito:?}");
+        assert!(acceso(&disegni));
+
+        host.drawing_close(vault.vault(), &aperto.instance)
+            .expect("si chiude");
+        assert!(!acceso(&disegni), "l'ultima istanza libera il motore");
+        unserved(host.drawing_close(vault.vault(), &aperto.instance));
     }
 
     /// Due vault, il motore spento in uno solo: le istanze dell'altro restano,

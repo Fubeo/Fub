@@ -26,6 +26,7 @@ import { t } from "../../../../i18n/strings";
 import { withLineBreaks } from "../../line-breaks";
 import { isStrictlyInsideCode } from "./parser";
 import {
+  besideWikilink,
   COMMENT_PAIR,
   enclosingAt,
   HIGHLIGHT_PAIR,
@@ -33,8 +34,9 @@ import {
   type CursorElement,
 } from "./cursor-elements";
 import { pairElementsAt } from "./empty-pair";
+import { frontmatterRange } from "./frontmatter-range";
 import { addProperty, canMoveProperty, moveProperty } from "./properties";
-import { colorApplies, colorsAt, CONTENT_COLORS, setContentColor } from "./color";
+import { colorApplies, colorPieces, colorsAt, CONTENT_COLORS, setContentColor } from "./color";
 import {
   dedentListItem,
   deleteTableColumn,
@@ -60,11 +62,14 @@ import {
   toggleSuperscript,
   toggleUnderline,
   toggleEmbed,
+  touchesHeader,
   toggleWikilink,
 } from "./commands";
 import { besideAddress, isAddressLine } from "./block-id";
 import { perBlock } from "./per-block";
 import { decodeDestination, escapeLinkLabel, linkDestination, normalizeLabel } from "./link-syntax";
+import { TABLE_CHORDS } from "./table-chords";
+import { escapePipes } from "./table-model";
 import { CALLOUT_TYPES } from "./kinds";
 import { EDIT_FORMULA_ACTION, EDIT_FORMULA_CHORD, editFormulaCommand, formulaAtCursor } from "./math-open";
 import { changePageClasses, writablePageClasses } from "./page/classes";
@@ -357,36 +362,56 @@ function wrapCallout(state: EditorState, dispatch: (tr: Transaction) => void, ty
 /// nella prima.
 const insertColumns: StateCommand = (target) => columnsOf(2)(target);
 
+/// La riga vuota `line` sta dentro un blocco che comincia dopo `from`: il
+/// codice, la formula, i paragrafi di una stessa voce. Fra due voci sta fra due
+/// blocchi.
+function insideBlock(state: EditorState, line: Line, from: number): boolean {
+  for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(line.from, 1); node?.parent; node = node.parent) {
+    if (node.name === "BulletList" || node.name === "OrderedList") continue;
+    if (node.from >= from && node.from < line.from && node.to > line.to) return true;
+  }
+  return false;
+}
+
 /// Le colonne, almeno `count`: i blocchi scelti, e colonne vuote fino a
-/// `count`.
+/// `count`. Ogni riga fra il primo e l'ultimo blocco resta, anche quelle fra
+/// due selezioni; le righe vuote ai bordi restano fuori.
 function columnsOf(count: number): StateCommand {
   return ({ state, dispatch }) => {
-  if (state.readOnly) return false;
-  const nl = "\n";
-  const lines = selectedLines(state);
-  const first = lines[0]!;
-  const last = lines[lines.length - 1]!;
-  const chunks: string[][] = [];
-  for (const line of lines) {
-    // Un indirizzo su una riga sua resta col blocco che chiude.
-    if (isAddressLine(line.text) && chunks.length > 1) { chunks.pop(); chunks[chunks.length - 1]!.push(""); }
-    if (line.text.trim() === "") { if (chunks.length > 0 && chunks[chunks.length - 1]!.length > 0) chunks.push([]); continue; }
-    if (chunks.length === 0) chunks.push([]);
-    chunks[chunks.length - 1]!.push(line.text);
-  }
-  const blocks = chunks.filter((chunk) => chunk.length > 0);
-  if (blocks.length > 4) return false;
-  while (blocks.length < count) blocks.push([""]);
-  const column = (body: string[]) => [`> > [!column]`, ...body.map((text) => text === "" ? "> > " : `> > ${text}`)].join(nl);
-  const text = [`> [!columns]`, blocks.map(column).join(`${nl}>${nl}`)].join(nl);
-  const cursor = first.from + `> [!columns]${nl}> > [!column]${nl}> > `.length + (blocks[0]![0]?.length ?? 0);
-  dispatch(state.update({
-    changes: { from: first.from, to: last.to, insert: withLineBreaks(state, text) },
-    selection: EditorSelection.cursor(cursor),
-    scrollIntoView: true,
-    userEvent: "input",
-  }));
-  return true;
+    if (state.readOnly) return false;
+    const nl = "\n";
+    const chosen = selectedLines(state);
+    const written = chosen.filter((line) => line.text.trim() !== "");
+    const first = written[0] ?? chosen[0]!;
+    const last = written[written.length - 1] ?? first;
+    // I blocchi, e quante righe vuote precedono ognuno.
+    const blocks: { gap: number; body: string[] }[] = [];
+    let gap = 0;
+    for (let n = first.number; n <= last.number; n++) {
+      const line = state.doc.line(n);
+      const block = blocks[blocks.length - 1];
+      if (line.text.trim() === "") {
+        if (block && gap === 0 && insideBlock(state, line, first.from)) block.body.push(line.text);
+        else gap++;
+        continue;
+      }
+      // Un indirizzo su una riga sua resta col blocco che chiude.
+      if (block && (gap === 0 || isAddressLine(line.text))) block.body.push(...Array<string>(gap).fill(""), line.text);
+      else blocks.push({ gap, body: [line.text] });
+      gap = 0;
+    }
+    if (blocks.length > 4) return false;
+    while (blocks.length < count) blocks.push({ gap: 1, body: [""] });
+    const column = (body: string[]) => [`> > [!column]`, ...body.map((text) => `> > ${text}`)].join(nl);
+    const text = `> [!columns]${nl}${blocks.map(({ gap: before, body }, i) => (i === 0 ? "" : `>${nl}`.repeat(before)) + column(body)).join(nl)}`;
+    const cursor = first.from + `> [!columns]${nl}> > [!column]${nl}> > `.length + blocks[0]!.body[0]!.length;
+    dispatch(state.update({
+      changes: { from: first.from, to: last.to, insert: withLineBreaks(state, text) },
+      selection: EditorSelection.cursor(cursor),
+      scrollIntoView: true,
+      userEvent: "input",
+    }));
+    return true;
   };
 }
 
@@ -516,10 +541,12 @@ function enclosingMathFence(state: EditorState): Fence | null {
 
 /// Avvolge le righe della selezione in un recinto, o lo toglie se il cursore
 /// ci sta già dentro. Su una riga vuota apre un recinto vuoto col cursore in
-/// mezzo.
+/// mezzo. `apart`: un recinto che a filo di altro testo non varrebbe (`$$`)
+/// nasce con le righe vuote che mancano.
 function toggleFence(
   fence: (content: string) => string,
   find: (state: EditorState) => Fence | null,
+  apart = false,
 ): StateCommand {
   return ({ state, dispatch }) => {
     if (state.readOnly) return false;
@@ -539,18 +566,21 @@ function toggleFence(
     const content = state.doc.sliceString(first.from, last.to);
     const mark = fence(content);
     const nl = "\n";
+    const text = (number: number) => number >= 1 && number <= state.doc.lines && state.doc.line(number).text.trim() !== "";
+    const before = apart && text(first.number - 1) ? nl : "";
+    const after = apart && text(last.number + 1) ? nl : "";
     if (lines.length === 1 && content.trim() === "") {
       dispatch(state.update({
-        changes: { from: first.from, to: first.to, insert: withLineBreaks(state, `${mark}${nl}${nl}${mark}`) },
-        selection: EditorSelection.cursor(first.from + mark.length + nl.length),
+        changes: { from: first.from, to: first.to, insert: withLineBreaks(state, `${before}${mark}${nl}${nl}${mark}${after}`) },
+        selection: EditorSelection.cursor(first.from + before.length + mark.length + nl.length),
         scrollIntoView: true,
         userEvent: "input",
       }));
       return true;
     }
     const changes = state.changes([
-      { from: first.from, insert: withLineBreaks(state, `${mark}${nl}`) },
-      { from: last.to, insert: withLineBreaks(state, `${nl}${mark}`) },
+      { from: first.from, insert: withLineBreaks(state, `${before}${mark}${nl}`) },
+      { from: last.to, insert: withLineBreaks(state, `${nl}${mark}${after}`) },
     ]);
     // La selezione resta sul contenuto: dentro l'apertura, prima della chiusura.
     const map = (pos: number) => changes.mapPos(pos, pos >= last.to ? -1 : 1);
@@ -599,9 +629,12 @@ function codeBlockIn(language: string): StateCommand {
     if (!toggleCodeBlock({ state, dispatch: (tr) => { made = tr; } }) || !made) return false;
     const tr = made as Transaction;
     const fence = enclosingCodeFence(tr.state);
-    dispatch(fence
-      ? state.update({ changes: tr.changes.compose(tr.state.changes({ from: fence.open.to, insert: language })), selection: tr.selection, scrollIntoView: true, userEvent: "input" })
-      : tr);
+    if (!fence) {
+      dispatch(tr);
+      return true;
+    }
+    const named = tr.state.changes({ from: fence.open.to, insert: language });
+    dispatch(state.update({ changes: tr.changes.compose(named), selection: tr.newSelection.map(named, 1), scrollIntoView: true, userEvent: "input" }));
     return true;
   };
 }
@@ -614,7 +647,7 @@ function calloutOf(type: string): StateCommand {
   };
 }
 /// Nel codice i `$$` sono testo: il blocco di formula non li tocca.
-const toggleMathBlock = prose(toggleFence(() => "$$", enclosingMathFence));
+const toggleMathBlock = prose(toggleFence(() => "$$", enclosingMathFence, true));
 
 // ── Inserimenti ──────────────────────────────────────────────────────────────
 
@@ -653,8 +686,23 @@ function insertBlock(
   return true;
 }
 
-const insertRule: StateCommand = ({ state, dispatch }) =>
-  insertBlock(state, dispatch, ["---"], (start) => ({ anchor: start + "---\n".length }));
+/// Un `---` sulla prima riga apre le proprietà, e il `---` dopo le chiude: il
+/// testo in mezzo diventerebbe YAML. Quando il divisore farebbe quella coppia
+/// si scrive `***`, che è la stessa linea.
+const insertRule: StateCommand = ({ state, dispatch }) => {
+  const rule = pairsWithRule(state) ? "***" : "---";
+  return insertBlock(state, dispatch, [rule], (start) => ({ anchor: start + "---\n".length }));
+};
+
+function pairsWithRule(state: EditorState): boolean {
+  const { doc } = state;
+  if (frontmatterRange(doc)) return false;
+  const first = doc.line(1).text.replace(/^\uFEFF/, "").trim();
+  if (first === "---") return true;
+  if (first !== "" || doc.lineAt(state.selection.main.to).number > 1) return false;
+  for (let n = 2; n <= doc.lines; n++) if (/^\s*(?:---|\.\.\.)\s*$/.test(doc.line(n).text)) return true;
+  return false;
+}
 
 /// L'indice dei titoli (K4, H9): un recinto ```toc``` vuoto, che la resa
 /// riempie; il cursore va sotto, dove l'indice si legge già reso.
@@ -691,7 +739,7 @@ const insertTable: StateCommand = ({ state, dispatch }) => {
   const selected = state.doc.sliceString(range.from, range.to);
   const rows = selected.split(/\r?\n/).filter((row) => row.trim() !== "");
   if (!range.empty && rows.length > 0 && rows.every((row) => row.includes("\t"))) {
-    const cells = rows.map((row) => row.split("\t").map((cell) => cell.trim().replace(/\|/g, "\\|")));
+    const cells = rows.map((row) => row.split("\t").map((cell) => escapePipes(cell.trim())));
     const width = Math.max(...cells.map((row) => row.length));
     const line = (row: string[]) =>
       `| ${Array.from({ length: width }, (_, i) => row[i] ?? "").join(" | ")} |`;
@@ -731,11 +779,18 @@ function given(params: Readonly<Record<string, unknown>>): boolean {
   return Object.keys(params).length > 0;
 }
 
+function inWikilink(state: EditorState): boolean {
+  const here = mainElements(state);
+  return here.has("wikilink") || here.has("embed");
+}
+
 /// Il link: la selezione ne diventa il testo, o l'indirizzo se lo è già; il
 /// cursore finisce dove resta da scrivere. Dentro un link lo toglie, e resta
-/// il testo.
+/// il testo. Un wikilink e un incorporamento sono già un collegamento, e non
+/// di questa forma: lì non c'è niente da fare.
 const toggleLink: StateCommand = ({ state, dispatch }) => {
   if (state.readOnly) return false;
+  if (inWikilink(state)) return false;
   const link = enclosing(state, LINK);
   if (link) {
     const marks = link.getChildren("LinkMark");
@@ -755,7 +810,7 @@ const toggleLink: StateCommand = ({ state, dispatch }) => {
 function wrapLink(prefix: string): StateCommand {
   return ({ state, dispatch }) => {
     if (state.readOnly) return false;
-    let { from, to } = state.selection.main;
+    let { from, to } = besideWikilink(state, state.selection.main);
     if (from === to && prefix === "") {
       const word = state.wordAt(from);
       if (word) ({ from, to } = word);
@@ -831,8 +886,8 @@ function diagramOf(id: string): StateCommand | null {
     const nl = "\n";
     const blank = line.text.trim() === "";
     const before = blank ? "" : nl;
-    const indent = /^[\s>]*/.exec(line.text)![0];
-    const body = templateText(template, t("slash.locale").slice(0, 2), indent);
+    // Il recinto sta a filo del margine, come quello vuoto: anche il corpo.
+    const body = templateText(template, t("slash.locale").slice(0, 2), "");
     const open = "```mermaid";
     const at = blank ? line.from : line.to;
     const insert = `${before}${open}${nl}${body}${nl}\`\`\``;
@@ -851,7 +906,7 @@ function diagramOf(id: string): StateCommand | null {
 function insertInline(text: string): StateCommand {
   return ({ state, dispatch }) => {
     if (state.readOnly) return false;
-    const range = state.selection.main;
+    const range = besideWikilink(state, state.selection.main);
     const before = state.doc.sliceString(Math.max(0, range.from - 1), range.from);
     const insert = `${before === "" || /\s/.test(before) ? "" : " "}${text} `;
     dispatch(state.update({
@@ -878,11 +933,14 @@ const insertFootnote: StateCommand = ({ state, dispatch }) => {
   let n = 1;
   while (used.has(String(n))) n += 1;
   const reference = `[^${n}]`;
-  // `text` va a capo con "\n", come le posizioni del documento.
+  // `text` va a capo con "\n", come le posizioni del documento. La riga vuota
+  // davanti alla definizione si conta col richiamo già scritto: in fondo alla
+  // nota sta lui sull'ultima riga.
   const nl = "\n";
-  const tail = text.endsWith(`${nl}${nl}`) || text === "" ? "" : text.endsWith(nl) ? nl : `${nl}${nl}`;
+  const at = besideWikilink(state, state.selection.main).to;
+  const called = `${text.slice(0, at)}${reference}${text.slice(at)}`;
+  const tail = called.endsWith(`${nl}${nl}`) ? "" : called.endsWith(nl) ? nl : `${nl}${nl}`;
   const definition = `${tail}${reference}: `;
-  const at = state.selection.main.to;
   dispatch(state.update({
     changes: [{ from: at, insert: reference }, { from: state.doc.length, insert: withLineBreaks(state, definition) }],
     selection: EditorSelection.cursor(state.doc.length + reference.length + definition.length),
@@ -1068,20 +1126,22 @@ const clearFormatting: StateCommand = ({ state, dispatch }) => {
         },
       });
     }
-    // `==` e `%%` sulla riga: stessi due casi.
-    const line = state.doc.lineAt(range.from);
-    if (range.to <= line.to) {
+    // `==` e `%%`, che l'albero non conosce, riga per riga: stessi due casi.
+    // Nel codice sono testo, e in `{==passo==}` sono di un commento.
+    for (let line = state.doc.lineAt(range.from); ; line = state.doc.line(line.number + 1)) {
       for (const pattern of [HIGHLIGHT_PAIR, COMMENT_PAIR]) {
         for (const match of line.text.matchAll(pattern)) {
           const from = line.from + match.index;
           const to = from + match[0].length;
           const contains = from <= range.from && range.to <= to;
           const within = range.from <= from && to <= range.to;
-          if (!(contains || within) || seen.has(from)) continue;
+          if (!(contains || within) || seen.has(from) || isStrictlyInsideCode(state, from + 1)) continue;
+          if (state.doc.sliceString(Math.max(0, from - 1), from) === "{" && state.doc.sliceString(to, to + 1) === "}") continue;
           seen.add(from);
           specs.push({ from, to: from + 2 }, { from: to - 2, to });
         }
       }
+      if (line.to >= range.to) break;
     }
   }
   specs.sort((a, b) => a.from - b.from);
@@ -1110,7 +1170,7 @@ function colorActions(): [string, MarkdownAction][] {
   for (const [kind, prefix] of [["text", "markdown.color"], ["fill", "markdown.background"]] as const) {
     for (const color of [null, ...CONTENT_COLORS]) {
       entries.push([`${prefix}.${color ?? "default"}`, {
-        run: perBlock(setContentColor(kind, color)),
+        run: perBlock(setContentColor(kind, color), true, colorPieces),
         active: (state) => colorsAt(state)[kind] === color,
         applicable: colorApplies(kind, color),
         prose: true,
@@ -1167,7 +1227,7 @@ const ACTIONS: readonly (readonly [string, MarkdownAction])[] = [
   [EDIT_FORMULA_ACTION, { run: editFormulaCommand, applicable: formulaAtCursor, chord: EDIT_FORMULA_CHORD }],
   ["markdown.comment", { run: toggleComment, active: pressed("comment"), prose: true }],
   ["markdown.clear", { run: clearFormatting, applicable: wouldRun(clearFormatting), prose: true }],
-  ["markdown.link", { run: perBlock(toggleLink), active: pressed("link"), prose: true }],
+  ["markdown.link", { run: perBlock(toggleLink), applicable: (state) => !inWikilink(state), active: pressed("link"), prose: true }],
   ["markdown.wikilink", {
     run: toggleWikilink,
     active: pressed("wikilink"),
@@ -1283,18 +1343,18 @@ const ACTIONS: readonly (readonly [string, MarkdownAction])[] = [
   ["markdown.property.add", { run: addProperty, chord: "Mod-;" }],
   ["markdown.property.up", { run: moveProperty(-1), applicable: canMoveProperty(-1), chord: "Alt-ArrowUp" }],
   ["markdown.property.down", { run: moveProperty(1), applicable: canMoveProperty(1), chord: "Alt-ArrowDown" }],
-  ["markdown.table.row.before", { ...tableAction(insertTableRow("before")), chord: "Mod-Alt-Shift-ArrowUp" }],
-  ["markdown.table.row.after", { ...tableAction(insertTableRow("after")), chord: "Mod-Alt-Shift-ArrowDown" }],
-  ["markdown.table.row.up", { ...tableAction(moveTableRow(-1)), chord: "Mod-Alt-ArrowUp" }],
-  ["markdown.table.row.down", { ...tableAction(moveTableRow(1)), chord: "Mod-Alt-ArrowDown" }],
-  ["markdown.table.row.delete", { ...tableAction(deleteTableRow), chord: "Mod-Alt-Backspace" }],
-  ["markdown.table.column.before", { ...tableAction(insertTableColumn("before")), chord: "Mod-Alt-Shift-ArrowLeft" }],
-  ["markdown.table.column.after", { ...tableAction(insertTableColumn("after")), chord: "Mod-Alt-Shift-ArrowRight" }],
-  ["markdown.table.column.left", { ...tableAction(moveTableColumn(-1)), chord: "Mod-Alt-ArrowLeft" }],
-  ["markdown.table.column.right", { ...tableAction(moveTableColumn(1)), chord: "Mod-Alt-ArrowRight" }],
-  ["markdown.table.column.delete", { ...tableAction(deleteTableColumn), chord: "Mod-Alt-Shift-Backspace" }],
-  ["markdown.table.sort.ascending", { ...tableAction(sortTableRows(1)), chord: "Mod-Alt-s" }],
-  ["markdown.table.sort.descending", { ...tableAction(sortTableRows(-1)), chord: "Mod-Alt-Shift-s" }],
+  ["markdown.table.row.before", { ...tableAction(insertTableRow("before")), chord: TABLE_CHORDS["markdown.table.row.before"] }],
+  ["markdown.table.row.after", { ...tableAction(insertTableRow("after")), chord: TABLE_CHORDS["markdown.table.row.after"] }],
+  ["markdown.table.row.up", { ...tableAction(moveTableRow(-1)), chord: TABLE_CHORDS["markdown.table.row.up"] }],
+  ["markdown.table.row.down", { ...tableAction(moveTableRow(1)), chord: TABLE_CHORDS["markdown.table.row.down"] }],
+  ["markdown.table.row.delete", { ...tableAction(deleteTableRow), chord: TABLE_CHORDS["markdown.table.row.delete"] }],
+  ["markdown.table.column.before", { ...tableAction(insertTableColumn("before")), chord: TABLE_CHORDS["markdown.table.column.before"] }],
+  ["markdown.table.column.after", { ...tableAction(insertTableColumn("after")), chord: TABLE_CHORDS["markdown.table.column.after"] }],
+  ["markdown.table.column.left", { ...tableAction(moveTableColumn(-1)), chord: TABLE_CHORDS["markdown.table.column.left"] }],
+  ["markdown.table.column.right", { ...tableAction(moveTableColumn(1)), chord: TABLE_CHORDS["markdown.table.column.right"] }],
+  ["markdown.table.column.delete", { ...tableAction(deleteTableColumn), chord: TABLE_CHORDS["markdown.table.column.delete"] }],
+  ["markdown.table.sort.ascending", { ...tableAction(sortTableRows(1)), chord: TABLE_CHORDS["markdown.table.sort.ascending"] }],
+  ["markdown.table.sort.descending", { ...tableAction(sortTableRows(-1)), chord: TABLE_CHORDS["markdown.table.sort.descending"] }],
   ...colorActions(),
   ...pageActions(),
 ];
@@ -1313,6 +1373,15 @@ export const MARKDOWN_ACTIONS: ReadonlyMap<string, MarkdownAction> = new Map(ACT
   }];
 }));
 
+/// Le azioni che riscrivono un blocco o ne inseriscono uno: sulle righe delle
+/// proprietà romperebbero lo YAML, e lì sono spente.
+const BODY_ACTIONS: ReadonlySet<MarkdownAction | undefined> = new Set([
+  "markdown.paragraph", ...[1, 2, 3, 4, 5, 6].map((level) => `markdown.heading.${level}`),
+  "markdown.list.bullet", "markdown.list.ordered", "markdown.list.task", "markdown.quote", "markdown.callout",
+  "markdown.details", "markdown.columns", "markdown.codeblock", "markdown.mathblock", "markdown.diagram",
+  "markdown.rule", "markdown.toc", "markdown.linkcard", "markdown.table", "markdown.footnote",
+].map((id) => MARKDOWN_ACTIONS.get(id)));
+
 /// Lo stato di un'azione del catalogo, già deciso per chi non scrive (sola
 /// lettura, modalità di lettura: lo decide chi chiama).
 export function markdownActionState(
@@ -1321,7 +1390,7 @@ export function markdownActionState(
 ): { enabled: boolean; active: boolean | null } {
   const head = state.selection.main.head;
   const literal = action.prose === true && isStrictlyInsideCode(state, head);
-  const enabled = !literal && (action.applicable?.(state) ?? true);
+  const enabled = !literal && !(BODY_ACTIONS.has(action) && touchesHeader(state)) && (action.applicable?.(state) ?? true);
   const active = action.active ? enabled && action.active(state) : null;
   return { enabled, active };
 }

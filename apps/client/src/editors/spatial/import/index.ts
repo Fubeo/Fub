@@ -42,7 +42,9 @@ export async function readDiagram(name: string, bytes: Uint8Array): Promise<Diag
   // Un PNG di draw.io porta il file in un suo pezzo di testo.
   const inPng = drawioInPng(bytes);
   const text = inPng ?? new TextDecoder("utf-8").decode(bytes);
-  const source = inPng !== null ? "drawio" : (sniff(text) ?? sourceOf(name));
+  // Un JSON che non dice subito di chi è può avere il tipo in fondo: lo decide
+  // il lettore di Excalidraw, che lo analizza una volta sola.
+  const source = inPng !== null ? "drawio" : (sniff(text) ?? sourceOf(name) ?? (/^\s*\{/.test(text) ? "excalidraw" : null));
   let diagram: Diagram;
   try {
     if (source === "excalidraw") diagram = readExcalidraw(text);

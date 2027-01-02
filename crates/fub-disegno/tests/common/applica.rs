@@ -68,7 +68,8 @@ fn dentro(testo: &str, genitore: &str) -> Result<(usize, usize), String> {
 /// `destination`, ramo `first`): dopo il titolo, i metadati, le descrizioni, le `defs` e le carte o le
 /// tavole (`fub:role="paper"` o `"board"`) che stanno in testa. Un `first` sulla radice si mette dopo
 /// l'ultimo di questi, come nel client: il `metadata` della ricetta viene dopo la carta, non prima.
-fn dopo_la_testa(testo: &str, inizio: usize) -> Result<usize, String> {
+/// In un altro genitore la testa sono il titolo e la descrizione.
+fn dopo_la_testa(testo: &str, inizio: usize, radice: bool) -> Result<usize, String> {
     let mut fine = inizio;
     let mut i = inizio;
     loop {
@@ -84,8 +85,11 @@ fn dopo_la_testa(testo: &str, inizio: usize) -> Result<usize, String> {
         let fine_tag = fine_del_tag(testo, da)?;
         let tag = &testo[da..fine_tag];
         let in_testa = match nome.as_str() {
-            "title" | "desc" | "metadata" | "defs" => true,
-            "rect" => tag.contains("fub:role=\"paper\"") || tag.contains("fub:role=\"board\""),
+            "title" | "desc" => true,
+            "metadata" | "defs" => radice,
+            "rect" if radice => {
+                tag.contains("fub:role=\"paper\"") || tag.contains("fub:role=\"board\"")
+            }
             _ => false,
         };
         if !in_testa {
@@ -170,9 +174,13 @@ fn applica_op(testo: &mut String, op: &Value) -> Result<(), String> {
             // rilegge: il suo inizio si prende una volta, e le modifiche
             // stanno tutte dopo.
             let tag = op.get("tag").and_then(Value::as_str);
+            let attrs = op["attrs"].as_object().ok_or("un set senza attrs")?;
+            if parte.is_empty() && !attrs.contains_key("style") {
+                stile_senza(testo, id, attrs)?;
+            }
             let [fermo, fine] = span_dell_id(testo, id)?;
             let prima = testo.len();
-            for (k, v) in op["attrs"].as_object().ok_or("un set senza attrs")? {
+            for (k, v) in attrs {
                 let inizio = if tag.is_some() {
                     fermo
                 } else {
@@ -209,6 +217,16 @@ fn applica_op(testo: &mut String, op: &Value) -> Result<(), String> {
                 .into_iter()
                 .find(|e| e.path == percorso)
                 .ok_or_else(|| format!("nessun elemento in {percorso:?}"))?;
+            if op["tag"] != e.tag {
+                return Err(format!("in {percorso:?} c'è un {}: {op}", e.tag));
+            }
+            if op["id"].is_null() {
+                // Come il client: `null` toglie l'id.
+                return togli(testo, e.span.bytes[0], "id");
+            }
+            if e.id.is_some() {
+                return Err(format!("l'elemento in {percorso:?} ha già un id: {op}"));
+            }
             let at = e.span.bytes[0] + 1 + e.tag.len();
             testo.insert_str(at, &format!(" id=\"{}\"", testo_di(&op["id"], "id")?));
         }
@@ -267,11 +285,7 @@ fn inserisci(testo: &mut String, op: &Value, corpo: &str) -> Result<(), String> 
     let (inizio, fine) = dentro(testo, genitore)?;
     let pos = &op["pos"];
     let dove = if pos.get("first").is_some() {
-        if genitore == "#root" {
-            dopo_la_testa(testo, inizio)?
-        } else {
-            inizio
-        }
+        dopo_la_testa(testo, inizio, genitore == "#root")?
     } else if pos.get("last").is_some() {
         fine
     } else {
@@ -315,6 +329,38 @@ fn inizio_della_parte(testo: &str, mut da: usize, parte: &[usize]) -> Result<usi
         }
     }
     Ok(da)
+}
+
+/// Come il client: dare `opacity` o `display` a un `g` o a un `a` toglie quella dichiarazione dal
+/// suo `style`, che varrebbe di più.
+fn stile_senza(
+    testo: &mut String,
+    id: &str,
+    attrs: &serde_json::Map<String, Value>,
+) -> Result<(), String> {
+    let da = span_dell_id(testo, id)?[0];
+    let tag = &testo[da..fine_del_tag(testo, da)?];
+    if !tag.starts_with("<g ") && !tag.starts_with("<a ") {
+        return Ok(());
+    }
+    let Some((_, resto)) = tag.split_once(" style=\"") else {
+        return Ok(());
+    };
+    let stile = resto.split('"').next().unwrap_or_default();
+    let tolta = |d: &&str| {
+        let nome = d.split(':').next().unwrap_or_default().trim();
+        matches!(nome, "opacity" | "display") && attrs.contains_key(nome)
+    };
+    if !stile.split(';').any(|d| tolta(&d)) {
+        return Ok(());
+    }
+    let resta: Vec<&str> = stile.split(';').filter(|d| !tolta(d)).collect();
+    let resta = resta.join(";").trim().to_string();
+    if resta.is_empty() {
+        togli(testo, da, "style")
+    } else {
+        imposta(testo, da, "style", &resta)
+    }
 }
 
 fn imposta(testo: &mut String, da: usize, k: &str, v: &str) -> Result<(), String> {

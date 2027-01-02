@@ -10,13 +10,11 @@ import { ACCOUNTING, FONT_SIZES, FONTS, type MenuEntry, NUMBER_FORMATS, numberFo
 export const HOME: RibbonTab = {
   id: "home",
   label: "ribbon.tab.home",
-  keytip: "H",
   groups: [
     {
       id: "font",
       label: "ribbon.group.font",
       icon: "gr-font",
-      keytip: "ZF",
       columns: [
         {
           rows: [
@@ -25,7 +23,6 @@ export const HOME: RibbonTab = {
                 kind: "select",
                 id: "home.fontName",
                 label: "ribbon.font.name",
-                keytip: "FF",
                 width: 132,
                 options: (view) =>
                   [...new Set([...FONTS, ...[view.style?.font, view.book?.font].filter((font): font is string => !!font)])]
@@ -38,7 +35,6 @@ export const HOME: RibbonTab = {
                 kind: "select",
                 id: "home.fontSize",
                 label: "ribbon.font.size",
-                keytip: "FS",
                 width: 56,
                 options: (view) =>
                   [...new Set([...FONT_SIZES, ...[view.style?.font_size, view.book?.font_size].filter((size): size is number => !!size)])]
@@ -50,18 +46,17 @@ export const HOME: RibbonTab = {
                 },
                 params: (value) => (Number(value) > 0 ? { size: Number(value) } : null),
               },
-              { kind: "button", id: "home.increaseFontSize", label: "ribbon.font.grow", keytip: "FG", glyph: "A⁺" },
-              { kind: "button", id: "home.decreaseFontSize", label: "ribbon.font.shrink", keytip: "FK", glyph: "A⁻" },
+              { kind: "button", id: "home.increaseFontSize", label: "ribbon.font.grow", glyph: "A⁺" },
+              { kind: "button", id: "home.decreaseFontSize", label: "ribbon.font.shrink", glyph: "A⁻" },
             ],
             [
-              { kind: "button", id: "home.bold", label: "ribbon.font.bold", keytip: "1", glyph: () => t("ribbon.glyph.bold"), pressed: (v) => style(v)?.bold === true },
-              { kind: "button", id: "home.italic", label: "ribbon.font.italic", keytip: "2", glyph: () => t("ribbon.glyph.italic"), pressed: (v) => style(v)?.italic === true },
+              { kind: "button", id: "home.bold", label: "ribbon.font.bold", glyph: () => t("ribbon.glyph.bold"), pressed: (v) => style(v)?.bold === true },
+              { kind: "button", id: "home.italic", label: "ribbon.font.italic", glyph: () => t("ribbon.glyph.italic"), pressed: (v) => style(v)?.italic === true },
               {
                 kind: "split",
                 id: "home.underline",
                 label: "ribbon.font.underline",
                 menuLabel: "ribbon.font.underline.menu",
-                keytip: "3",
                 glyph: () => t("ribbon.glyph.underline"),
                 pressed: (v) => (style(v)?.underline ?? null) !== null,
                 menu: (v) => [
@@ -69,16 +64,14 @@ export const HOME: RibbonTab = {
                   { label: "ribbon.font.underline.double", id: "home.underline", params: { style: "double" }, choice: "radio", checked: style(v)?.underline === "double" },
                 ],
               },
-              { kind: "button", id: "home.strikethrough", label: "ribbon.font.strike", keytip: "4", glyph: "abc", pressed: (v) => style(v)?.strike === true },
+              { kind: "button", id: "home.strikethrough", label: "ribbon.font.strike", glyph: "abc", pressed: (v) => style(v)?.strike === true },
               {
                 kind: "split",
                 id: "home.borders",
                 label: "ribbon.borders",
                 menuLabel: "ribbon.borders.menu",
-                keytip: "B",
                 icon: "gr-border-bottom",
                 params: { preset: "bottom" },
-                remember: true,
                 menu: () => [
                   { label: "ribbon.borders.bottom", id: "home.borders", params: { preset: "bottom" }, icon: "gr-border-bottom" },
                   { label: "ribbon.borders.top", id: "home.borders", params: { preset: "top" }, icon: "gr-border-top" },
@@ -97,8 +90,8 @@ export const HOME: RibbonTab = {
                   { label: "ribbon.borders.more", id: "home.formatCells", dialog: "formatCells", params: { tab: "border" }, separator: true },
                 ],
               },
-              { kind: "color", id: "home.fillColor", label: "ribbon.fill", keytip: "H", icon: "gr-fill", empty: { value: "none", label: "ribbon.fill.none" }, initial: "#FFFF00" },
-              { kind: "color", id: "home.fontColor", label: "ribbon.font.color", keytip: "FC", glyph: "A", empty: { value: "auto", label: "ribbon.font.color.auto" }, initial: "#FF0000" },
+              { kind: "color", id: "home.fillColor", label: "ribbon.fill", icon: "gr-fill", empty: { value: "none", label: "ribbon.fill.none" }, initial: "#FFFF00" },
+              { kind: "color", id: "home.fontColor", label: "ribbon.font.color", glyph: "A", empty: { value: "auto", label: "ribbon.font.color.auto" }, initial: "#FF0000" },
             ],
           ],
         },
@@ -108,18 +101,16 @@ export const HOME: RibbonTab = {
       id: "alignment",
       label: "ribbon.group.alignment",
       icon: "gr-align-center",
-      keytip: "ZA",
       columns: [
         {
           rows: [
             [
-              { kind: "button", id: "home.alignTop", label: "ribbon.align.top", keytip: "AT", icon: "gr-align-top", pressed: (v) => style(v)?.vertical === "top" },
-              { kind: "button", id: "home.alignMiddle", label: "ribbon.align.middle", keytip: "AM", icon: "gr-align-middle", pressed: (v) => style(v)?.vertical === "center" },
-              { kind: "button", id: "home.alignBottom", label: "ribbon.align.bottom", keytip: "AB", icon: "gr-align-bottom", pressed: (v) => (style(v)?.vertical ?? "bottom") === "bottom" },
+              { kind: "button", id: "home.alignTop", label: "ribbon.align.top", icon: "gr-align-top", pressed: (v) => style(v)?.vertical === "top" },
+              { kind: "button", id: "home.alignMiddle", label: "ribbon.align.middle", icon: "gr-align-middle", pressed: (v) => style(v)?.vertical === "center" },
+              { kind: "button", id: "home.alignBottom", label: "ribbon.align.bottom", icon: "gr-align-bottom", pressed: (v) => (style(v)?.vertical ?? "bottom") === "bottom" },
               {
                 kind: "menu",
                 label: "ribbon.orientation",
-                keytip: "FQ",
                 icon: "gr-orientation",
                 items: (v) => {
                   const rotation = style(v)?.rotation ?? 0;
@@ -142,22 +133,20 @@ export const HOME: RibbonTab = {
                   ];
                 },
               },
-              { kind: "button", id: "home.wrapText", label: "ribbon.wrap", keytip: "W", icon: "gr-wrap", labelled: true, pressed: (v) => style(v)?.wrap === true },
+              { kind: "button", id: "home.wrapText", label: "ribbon.wrap", icon: "gr-wrap", pressed: (v) => style(v)?.wrap === true },
             ],
             [
-              { kind: "button", id: "home.alignLeft", label: "ribbon.align.left", keytip: "AL", icon: "gr-align-left", pressed: (v) => style(v)?.horizontal === "start" },
-              { kind: "button", id: "home.alignCenter", label: "ribbon.align.center", keytip: "AC", icon: "gr-align-center", pressed: (v) => style(v)?.horizontal === "center" },
-              { kind: "button", id: "home.alignRight", label: "ribbon.align.right", keytip: "AR", icon: "gr-align-right", pressed: (v) => style(v)?.horizontal === "end" },
-              { kind: "button", id: "home.decreaseIndent", label: "ribbon.indent.decrease", keytip: "5", icon: "gr-indent-less" },
-              { kind: "button", id: "home.increaseIndent", label: "ribbon.indent.increase", keytip: "6", icon: "gr-indent-more" },
+              { kind: "button", id: "home.alignLeft", label: "ribbon.align.left", icon: "gr-align-left", pressed: (v) => style(v)?.horizontal === "start" },
+              { kind: "button", id: "home.alignCenter", label: "ribbon.align.center", icon: "gr-align-center", pressed: (v) => style(v)?.horizontal === "center" },
+              { kind: "button", id: "home.alignRight", label: "ribbon.align.right", icon: "gr-align-right", pressed: (v) => style(v)?.horizontal === "end" },
+              { kind: "button", id: "home.decreaseIndent", label: "ribbon.indent.decrease", icon: "gr-indent-less" },
+              { kind: "button", id: "home.increaseIndent", label: "ribbon.indent.increase", icon: "gr-indent-more" },
               {
                 kind: "split",
                 id: "home.mergeCenter",
                 label: "ribbon.merge",
                 menuLabel: "ribbon.merge.menu",
-                keytip: "M",
                 icon: "gr-merge",
-                labelled: true,
                 menu: () => [
                   { label: "ribbon.merge", id: "home.mergeCenter", icon: "gr-merge" },
                   { label: "ribbon.merge.across", id: "home.mergeAcross", icon: "gr-merge-across" },
@@ -174,7 +163,6 @@ export const HOME: RibbonTab = {
       id: "number",
       label: "ribbon.group.number",
       icon: "gr-number",
-      keytip: "ZN",
       columns: [
         {
           rows: [
@@ -183,7 +171,6 @@ export const HOME: RibbonTab = {
                 kind: "select",
                 id: "home.numberFormat",
                 label: "ribbon.number.format",
-                keytip: "N",
                 width: 132,
                 options: () => NUMBER_FORMATS.map(({ format, key }) => ({ value: format, label: key })),
                 value: (view) => numberFormatOf(view.style?.number_format),
@@ -196,17 +183,16 @@ export const HOME: RibbonTab = {
                 id: "home.accounting",
                 label: "ribbon.accounting",
                 menuLabel: "ribbon.accounting.menu",
-                keytip: "AN",
                 icon: "gr-accounting",
                 menu: () => [
                   ...ACCOUNTING.map(({ key, code }): MenuEntry => ({ label: key, id: "home.numberFormat", params: { code } })),
                   { label: "ribbon.accounting.more", id: "home.formatCells", dialog: "formatCells", params: { tab: "number" }, separator: true },
                 ],
               },
-              { kind: "button", id: "home.percent", label: "ribbon.percent", keytip: "P", glyph: "%" },
-              { kind: "button", id: "home.comma", label: "ribbon.comma", keytip: "K", glyph: "000" },
-              { kind: "button", id: "home.increaseDecimal", label: "ribbon.decimal.increase", keytip: "0", icon: "gr-decimal-more" },
-              { kind: "button", id: "home.decreaseDecimal", label: "ribbon.decimal.decrease", keytip: "9", icon: "gr-decimal-less" },
+              { kind: "button", id: "home.percent", label: "ribbon.percent", glyph: "%" },
+              { kind: "button", id: "home.comma", label: "ribbon.comma", glyph: "000" },
+              { kind: "button", id: "home.increaseDecimal", label: "ribbon.decimal.increase", icon: "gr-decimal-more" },
+              { kind: "button", id: "home.decreaseDecimal", label: "ribbon.decimal.decrease", icon: "gr-decimal-less" },
             ],
           ],
         },
@@ -216,14 +202,11 @@ export const HOME: RibbonTab = {
       id: "styles",
       label: "ribbon.group.styles",
       icon: "gr-styles",
-      keytip: "ZS",
       columns: [
         {
           kind: "menu",
           label: "ribbon.cf",
-          keytip: "L",
           icon: "gr-cf",
-          size: "large",
           items: () => conditionalMenu(),
         },
         {
@@ -231,9 +214,7 @@ export const HOME: RibbonTab = {
           id: "home.formatAsTable",
           gallery: "table",
           label: "ribbon.format_as_table",
-          keytip: "T",
           icon: "gr-table-style",
-          size: "large",
           params: (name) => ({ style: name }),
         },
         {
@@ -241,9 +222,7 @@ export const HOME: RibbonTab = {
           id: "home.cellStyle",
           gallery: "cell",
           label: "ribbon.cell_styles",
-          keytip: "J",
           icon: "gr-cell-style",
-          size: "large",
           params: (name) => ({ name }),
         },
       ],
@@ -252,14 +231,11 @@ export const HOME: RibbonTab = {
       id: "cells",
       label: "ribbon.group.cells",
       icon: "gr-cells",
-      keytip: "ZC",
       columns: [
         {
           kind: "menu",
           label: "ribbon.cells.insert",
-          keytip: "I",
           icon: "gr-insert",
-          size: "large",
           items: () => [
             { label: "ribbon.cells.insert.rows", id: "home.insertRows", icon: "gr-insert-row" },
             { label: "ribbon.cells.insert.columns", id: "home.insertColumns", icon: "gr-insert-column" },
@@ -272,9 +248,7 @@ export const HOME: RibbonTab = {
         {
           kind: "menu",
           label: "ribbon.cells.delete",
-          keytip: "D",
           icon: "gr-delete",
-          size: "large",
           items: () => [
             { label: "ribbon.cells.delete.rows", id: "home.deleteRows", icon: "gr-delete-row" },
             { label: "ribbon.cells.delete.columns", id: "home.deleteColumns", icon: "gr-delete-column" },
@@ -287,9 +261,7 @@ export const HOME: RibbonTab = {
         {
           kind: "menu",
           label: "ribbon.cells.format",
-          keytip: "O",
           icon: "gr-format",
-          size: "large",
           items: (view) => [
             { label: "ribbon.cells.format.row_height", id: "home.rowHeight", dialog: "rowHeight" },
             { label: "ribbon.cells.format.autofit_rows", id: "home.autofitRowHeight" },
@@ -327,7 +299,6 @@ export const HOME: RibbonTab = {
       id: "editing",
       label: "ribbon.group.editing",
       icon: "gr-sum",
-      keytip: "ZE",
       columns: [
         {
           rows: [
@@ -337,9 +308,7 @@ export const HOME: RibbonTab = {
                 id: "formulas.autoSum",
                 label: "ribbon.autosum",
                 menuLabel: "ribbon.autosum.menu",
-                keytip: "U",
                 glyph: "Σ",
-                labelled: true,
                 menu: () => autoSumMenu(),
               },
             ],
@@ -347,9 +316,7 @@ export const HOME: RibbonTab = {
               {
                 kind: "menu",
                 label: "ribbon.fill_menu",
-                keytip: "FI",
                 icon: "gr-fill-down",
-                labelled: true,
                 items: () => [
                   { label: "ribbon.fill_menu.down", id: "edit.fillDown", icon: "gr-arrow-down" },
                   { label: "ribbon.fill_menu.right", id: "edit.fillRight", icon: "gr-arrow-right" },
@@ -364,9 +331,7 @@ export const HOME: RibbonTab = {
               {
                 kind: "menu",
                 label: "ribbon.clear",
-                keytip: "E",
                 icon: "gr-clear",
-                labelled: true,
                 items: () => [
                   { label: "ribbon.clear.all", id: "edit.clearAll" },
                   { label: "ribbon.clear.formats", id: "edit.clearFormats" },
@@ -381,9 +346,7 @@ export const HOME: RibbonTab = {
         {
           kind: "menu",
           label: "ribbon.sort_filter",
-          keytip: "S",
           icon: "gr-sort-filter",
-          size: "large",
           items: () => [
             { label: "ribbon.sort.ascending", id: "data.sortAscending", icon: "gr-sort-asc" },
             { label: "ribbon.sort.descending", id: "data.sortDescending", icon: "gr-sort-desc" },
@@ -396,9 +359,7 @@ export const HOME: RibbonTab = {
         {
           kind: "menu",
           label: "ribbon.find_select",
-          keytip: "FD",
           icon: "gr-find",
-          size: "large",
           items: () => [
             { label: "ribbon.find", id: "edit.find", dialog: "find", icon: "gr-find" },
             { label: "ribbon.replace", id: "edit.replace", dialog: "find", params: { replace: true } },

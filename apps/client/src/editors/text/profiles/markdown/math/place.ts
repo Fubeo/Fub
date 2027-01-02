@@ -10,6 +10,7 @@
 // nuove porterebbero i loro segni.
 import type { EditorState } from "@codemirror/state";
 import type { FormulaAt } from "../menu";
+import { writtenTex } from "./written-tex";
 
 /// Una modifica che cambia posto alla formula, e dove sta poi la formula.
 export interface PlaceChange {
@@ -39,6 +40,13 @@ function hasComment(text: string): boolean {
   return false;
 }
 
+/// La frase dopo la formula comincia ora una riga: un segno che lì aprirebbe un
+/// elenco, un titolo, una citazione o un codice (`$x$ - cioè…`, `$x$ > 0`) si
+/// protegge con una `\`, e resta il segno che era.
+function asProse(text: string): string {
+  return text.replace(/^(\d{1,9})(?=[.)](?:\s|$))/, "$1\\").replace(/^(?=[-+*](?:\s|$)|#{1,6}(?:\s|$)|>|`{3}|~{3}|(?:[-*_][ \t]*){3,}(?:\n|$))/, "\\");
+}
+
 /// La formula in riga diventa un blocco `$$` su righe sue.
 export function toBlock(state: EditorState, formula: FormulaAt): PlaceChange | null {
   if (formula.block || !formula.plain) return null;
@@ -46,7 +54,7 @@ export function toBlock(state: EditorState, formula: FormulaAt): PlaceChange | n
   if (!tex) return null;
   const { from, to } = formula.container;
   const before = state.doc.sliceString(from, formula.from).replace(/\s+$/, "");
-  const after = state.doc.sliceString(formula.to, to).replace(/^\s+/, "");
+  const after = asProse(state.doc.sliceString(formula.to, to).replace(/^\s+/, ""));
   const head = before ? `${before}\n\n` : "";
   const insert = `${head}$$\n${tex}\n$$${after ? `\n\n${after}` : ""}`;
   return { changes: { from, to, insert }, at: from + head.length, tex };
@@ -57,7 +65,7 @@ export function toBlock(state: EditorState, formula: FormulaAt): PlaceChange | n
 export function toInline(formula: FormulaAt): PlaceChange | null {
   if (!formula.block || !formula.plain) return null;
   if (hasComment(formula.tex)) return null;
-  const tex = formula.tex.replace(/\s*\n\s*/g, " ").trim();
+  const tex = writtenTex(formula.tex.replace(/\s*\n\s*/g, " "));
   if (!tex || hasDollar(tex)) return null;
   return { changes: { from: formula.from, to: formula.to, insert: `$${tex}$` }, at: formula.from, tex };
 }

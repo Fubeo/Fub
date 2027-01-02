@@ -141,6 +141,23 @@ describe("cosa entra nella webview", () => {
     // Il segnaposto dei wikilink: un `#` solo non nomina niente.
     expect(attributeValue("href", "#")).toBe("#");
   });
+
+  it("un indirizzo si giudica com'è per il browser, spazi e controlli ai bordi compresi", () => {
+    for (const hash of [" #blocco-1", "\n#blocco-1 ", "\u0001#blocco-1", "#bloc\nco-1"]) {
+      expect(attributeValue("href", hash), JSON.stringify(hash)).toBe(`#${inContentSpace("blocco-1")}`);
+    }
+    expect(attributeValue("href", " # ")).toBe(" # ");
+    for (const out of ["\u0001https://esempio.invalid", "\u0002//esempio.invalid", " ht\ttps://esempio.invalid"]) {
+      expect(external(out), JSON.stringify(out)).toBe(true);
+    }
+    expect(isAllowedLink("\u0001#blocco-1")).toBe(true);
+    expect(isAllowedLink("\u0001javascript:alert(1)")).toBe(false);
+  });
+
+  it("un indirizzo di posta è un link, non un'immagine", () => {
+    expect(isAllowedLink("mailto:a@esempio.invalid")).toBe(true);
+    expect(isAllowedResource("mailto:a@esempio.invalid", true)).toBe(false);
+  });
 });
 
 describe("ciò che l'HTML dell'autore conserva", () => {

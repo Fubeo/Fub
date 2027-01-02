@@ -121,6 +121,7 @@ node .github/scripts/check-disegno-mappa.mjs
 node tools/disegno-disco/elenco.mjs --check
 node .github/scripts/baseline-dal-runner.mjs --self-test
 node .github/scripts/prove-del-client.mjs --self-test
+node .github/scripts/test-del-client-toccati.mjs --self-test
 node .github/scripts/sbom.mjs --self-test
 ```
 <!-- ci-required:end -->

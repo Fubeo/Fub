@@ -7,20 +7,20 @@
 // scrive nel file, e due riquadri possono sceglierlo diversamente.
 import { syntaxTree } from "@codemirror/language";
 import {
-  EditorSelection, EditorState, type Extension, type Line, Prec, type Range, StateEffect, StateField, type TransactionSpec,
+  type ChangeDesc, EditorSelection, EditorState, type Extension, MapMode, Prec, type Range, StateEffect, StateField, type TransactionSpec,
 } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, keymap, ViewPlugin, type ViewUpdate, WidgetType } from "@codemirror/view";
-import type { SyntaxNode } from "@lezer/common";
 import { errorText } from "../../../../host/errors";
 import { createList, openPopover, type PopoverHandle, textField } from "../../../../kit";
 import { writeClipboardText } from "../../../../platform/clipboard";
 import { notify } from "../../../../ui/notify";
 import { openLifetime } from "../../../../ui/lifetime";
 import { liveReveal } from "../../live-reveal";
+import { insideCard } from "./card-rows";
+import { codeBodyText, type CodeFence, codeFenceAt, setLanguage } from "./code-fence";
 import { leaveDiagramSource } from "./diagram-live";
 import { CODE_LANGUAGES } from "./slash";
 import { liveStrings } from "./strings";
-import { fileText } from "../../line-breaks";
 
 /// I nomi delle lingue come si leggono; le altre col loro id.
 const LANGUAGE_NAMES: Readonly<Record<string, string>> = {
@@ -43,75 +43,25 @@ function diagramInfo(info: string): boolean {
   return /^mermaid$/i.test(info.trim().split(/\s+/)[0] ?? "");
 }
 
-/// Un recinto di codice: la riga d'apertura, quella di chiusura se c'è, e il
-/// corpo fra le due.
-export interface CodeFence {
-  readonly from: number;
-  readonly to: number;
-  readonly open: Line;
-  readonly close: Line | null;
-  /// Il segno d'apertura (```` ``` ```` o `~~~`) e l'info string.
-  readonly mark: { from: number; to: number };
-  readonly info: { from: number; to: number } | null;
-  /// Il corpo, senza i recinti; `null` se non ha righe.
-  readonly body: { from: number; to: number } | null;
-}
-
-function fenceOf(state: EditorState, node: SyntaxNode): CodeFence | null {
-  const marks = node.getChildren("CodeMark");
-  const opener = marks[0];
-  if (!opener) return null;
-  const doc = state.doc;
-  const open = doc.lineAt(opener.from);
-  const last = marks.length > 1 ? marks[marks.length - 1]! : null;
-  const close = last && doc.lineAt(last.from).number !== open.number ? doc.lineAt(last.from) : null;
-  const info = node.getChild("CodeInfo");
-  const firstBody = open.number + 1;
-  const lastBody = close ? close.number - 1 : doc.lineAt(node.to).number;
-  const body = firstBody <= lastBody && firstBody <= doc.lines
-    ? { from: doc.line(firstBody).from, to: doc.line(lastBody).to }
-    : null;
-  return {
-    from: node.from, to: node.to, open, close, mark: { from: opener.from, to: opener.to },
-    info: info ? { from: info.from, to: info.to } : null, body,
-  };
-}
-
-/// Il recinto che contiene `pos`, o `null`.
-export function codeFenceAt(state: EditorState, pos: number): CodeFence | null {
-  for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(pos, 1); node; node = node.parent) {
-    if (node.name === "FencedCode") return fenceOf(state, node);
-  }
-  for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(pos, -1); node; node = node.parent) {
-    if (node.name === "FencedCode") return fenceOf(state, node);
-  }
-  return null;
-}
-
-/// Il testo del corpo, senza i recinti: ciò che «Copia» mette negli appunti.
-export function codeBodyText(state: EditorState, fence: CodeFence): string {
-  return fence.body ? fileText(state, fence.body.from, fence.body.to) : "";
-}
-
-/// La lingua nuova: si riscrivono soltanto i byte dell'info string.
-export function setLanguage(fence: CodeFence, language: string): TransactionSpec {
-  const range = fence.info ?? { from: fence.mark.to, to: fence.mark.to };
-  return { changes: { from: range.from, to: range.to, insert: language }, userEvent: "input" };
-}
+export { type CodeFence, codeBodyText, codeFenceAt, setLanguage } from "./code-fence";
 
 // ── «A capo», della superficie ───────────────────────────────────────────────
 
 const toggleWrap = StateEffect.define<number>();
 
-/// Gli inizi dei blocchi che non vanno a capo, portati attraverso le modifiche.
+/// Gli inizi dei blocchi con «A capo» cambiato da chi legge, portati attraverso le modifiche;
+/// uno tolto si dimentica, o lo erediterebbe il blocco che prende il suo posto.
 /// Anche il sorgente di un diagramma va a capo di serie, benché `.dg-src` del
 /// prototipo scorra di lato: CodeMirror farebbe scorrere ogni riga da sola,
 /// e ogni riga sarebbe una zona che scorre senza un fuoco suo (axe:
 /// `scrollable-region-focusable`).
-const unwrapped = StateField.define<readonly number[]>({
+///
+/// In una scheda della lavagna è il contrario: la scheda letta non manda a capo
+/// il codice, e aprendola le righe sotto non devono scendere.
+const toggled = StateField.define<readonly number[]>({
   create: () => [],
   update(value, tr) {
-    let next = tr.docChanged ? value.map((pos) => tr.changes.mapPos(pos, 1)) : value;
+    let next = tr.docChanged ? mapped(value, tr.changes) : value;
     for (const effect of tr.effects) {
       if (!effect.is(toggleWrap)) continue;
       next = next.includes(effect.value) ? next.filter((pos) => pos !== effect.value) : [...next, effect.value];
@@ -120,16 +70,20 @@ const unwrapped = StateField.define<readonly number[]>({
   },
 });
 
+function mapped(starts: readonly number[], changes: ChangeDesc): readonly number[] {
+  return starts.map((pos) => changes.mapPos(pos, 1, MapMode.TrackAfter)).filter((pos) => pos !== null);
+}
+
 /// Il blocco che comincia a `from` va a capo.
 export function codeWraps(state: EditorState, from: number): boolean {
-  return !(state.field(unwrapped, false) ?? []).includes(from);
+  return (state.field(toggled, false) ?? []).includes(from) === state.facet(insideCard);
 }
 
 /// L'aggiornamento ha cambiato «A capo» di qualche blocco, non soltanto
 /// spostato con il testo.
 export function codeWrapChanged(update: ViewUpdate): boolean {
-  const before = update.startState.field(unwrapped, false);
-  const after = update.state.field(unwrapped, false);
+  const before = update.startState.field(toggled, false);
+  const after = update.state.field(toggled, false);
   if (before === after) return false;
   if (!before || !after || before.length !== after.length) return true;
   // Il campo segue le modifiche: spostato e basta non è un altro a capo.
@@ -146,7 +100,8 @@ const SCROLLING_LINE_ATTRIBUTES = { tabindex: "-1" };
 const noWrapLine = Decoration.line({ class: "cm-fub-code-nowrap", attributes: SCROLLING_LINE_ATTRIBUTES });
 
 function wrapDecorations(view: EditorView): DecorationSet {
-  const off = view.state.field(unwrapped, false) ?? [];
+  if (view.state.facet(insideCard)) return cardWrapDecorations(view);
+  const off = view.state.field(toggled, false) ?? [];
   if (!off.length) return Decoration.none;
   const out: Range<Decoration>[] = [];
   for (const start of off) {
@@ -154,6 +109,28 @@ function wrapDecorations(view: EditorView): DecorationSet {
     if (!fence?.body) continue;
     const doc = view.state.doc;
     for (let n = doc.lineAt(fence.body.from).number; n <= doc.lineAt(fence.body.to).number; n++) out.push(noWrapLine.range(doc.line(n).from));
+  }
+  return Decoration.set(out, true);
+}
+
+/// Nella scheda non va a capo nessun blocco, tranne quelli scelti: si guardano
+/// quelli che si vedono, anche i rientrati, che non hanno una testata.
+function cardWrapDecorations(view: EditorView): DecorationSet {
+  const out: Range<Decoration>[] = [];
+  const doc = view.state.doc;
+  let done = 0;
+  for (const { from, to } of view.visibleRanges) {
+    syntaxTree(view.state).iterate({
+      from, to,
+      enter(node) {
+        if (node.name !== "FencedCode" && node.name !== "CodeBlock") return;
+        if (codeWraps(view.state, node.from)) return false;
+        const last = doc.lineAt(Math.min(node.to, to)).number;
+        for (let n = Math.max(done + 1, doc.lineAt(Math.max(node.from, from)).number); n <= last; n++) out.push(noWrapLine.range(doc.line(n).from));
+        done = Math.max(done, last);
+        return false;
+      },
+    });
   }
   return Decoration.set(out, true);
 }
@@ -276,10 +253,15 @@ const plugin = ViewPlugin.fromClass(
   class {
     decorations: DecorationSet;
     menu: PopoverHandle | null = null;
+    /// Dove comincia il blocco dell'elenco aperto, portato dalle modifiche;
+    /// `null` se una lo toglie.
+    menuAt: number | null = null;
     readonly life = openLifetime();
     constructor(readonly view: EditorView) { this.decorations = wrapDecorations(view); }
     update(update: ViewUpdate): void {
-      if (update.docChanged || codeWrapChanged(update)) {
+      if (this.menuAt !== null) this.menuAt = update.changes.mapPos(this.menuAt, 1, MapMode.TrackAfter);
+      const shown = update.state.facet(insideCard) && (update.viewportChanged || syntaxTree(update.startState) !== syntaxTree(update.state));
+      if (update.docChanged || codeWrapChanged(update) || shown) {
         this.decorations = wrapDecorations(update.view);
       }
     }
@@ -300,9 +282,10 @@ const plugin = ViewPlugin.fromClass(
       rows.setAttribute("aria-label", liveStrings.t("live.code.languages"));
       const all: readonly string[] = [...CODE_LANGUAGES];
       const choose = (language: string) => {
+        const at = this.menuAt;
         popover.close();
-        const fence = codeFenceAt(view.state, start);
-        if (fence) view.dispatch(setLanguage(fence, language));
+        const fence = at === null || view.state.readOnly ? null : codeFenceAt(view.state, at);
+        if (fence) view.dispatch(setLanguage(view.state, fence, language));
         view.focus();
       };
       const opened = codeFenceAt(view.state, start);
@@ -342,12 +325,13 @@ const plugin = ViewPlugin.fromClass(
         lifetime: this.life,
         onClose: () => {
           life.close();
-          if (this.menu === popover) this.menu = null;
+          if (this.menu === popover) this.menu = this.menuAt = null;
           button.setAttribute("aria-expanded", "false");
         },
       });
       button.setAttribute("aria-expanded", "true");
       this.menu = popover;
+      this.menuAt = start;
       field.input.focus();
     }
     copy(button: HTMLElement): void {
@@ -413,7 +397,7 @@ const theme = EditorView.baseTheme({
 /// Il blocco di codice della Live: testata, recinti chiusi, «A capo».
 export function codeBlocks(): Extension {
   return [
-    unwrapped, plugin, theme, offFences,
+    toggled, plugin, theme, offFences,
     Prec.high(keymap.of([
       { key: "ArrowUp", run: leave(-1) },
       { key: "ArrowDown", run: leave(1) },

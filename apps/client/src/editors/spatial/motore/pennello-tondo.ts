@@ -5,6 +5,7 @@
 // - **Un colpo, un comando.** `lancia` prende i punti del rilascio. Un clic (un punto solo) è un tondo: il
 //   motore lo dipinge come un colpo di pennello fermo. Senza punti non chiama niente.
 // - **Il colore è quello di adesso**, preso all'inizio del colpo; il motore lo mette nel suo tratto.
+// - **Il livello è quello corrente** al rilascio, anche senza un id (`livello-provvisorio.ts`).
 // - **Il diametro** non si manda: vale quello di serie del motore (10 pt), perché Fub non ha ancora un
 //   pannello del pennello.
 // - **Una alla volta.** Come la gomma: la seconda chiamata parte quando la prima è applicata; dopo `chiudi`
@@ -41,11 +42,12 @@ export function colpo(punti: readonly Point[]): Point[] | null {
   return pulito.length > 0 ? pulito : null;
 }
 
-/// Il `value` del comando: i punti in coordinate di scena, arrotondati, e il colore.
-export function valorePennello(punti: readonly Point[], colore: string): { points: [number, number][]; color: string } {
+/// Il `value` del comando: i punti in coordinate di scena, arrotondati, il colore e il livello corrente.
+export function valorePennello(punti: readonly Point[], colore: string, livello: string | null = null): { points: [number, number][]; color: string; layer?: string } {
   return {
     points: punti.map((p): [number, number] => [Math.round(p[0] * DECIMALI) / DECIMALI, Math.round(p[1] * DECIMALI) / DECIMALI]),
     color: colore,
+    ...(livello === null ? {} : { layer: livello }),
   };
 }
 
@@ -77,11 +79,11 @@ export class CodaPennello {
 
   constructor(private readonly dip: PennelloDipendenze) {}
 
-  /// Accoda il colpo `punti` col colore `colore`, appena rilasciato.
-  lancia(punti: readonly Point[], colore: string): void {
+  /// Accoda il colpo `punti` col colore `colore`, appena rilasciato, nel livello corrente `livello`.
+  lancia(punti: readonly Point[], colore: string, livello: string | null = null): void {
     const pulito = colpo(punti);
     if (pulito === null || !this.aperta) return;
-    this.coda = this.coda.then(() => this.esegui(pulito, colore)).catch(() => this.dici("draw.pennello.assente"));
+    this.coda = this.coda.then(() => this.esegui(pulito, colore, livello)).catch(() => this.dici("draw.pennello.assente"));
     void this.dip.inViaggio?.segue(this.coda);
   }
 
@@ -94,7 +96,7 @@ export class CodaPennello {
     if (this.aperta) this.dip.dici(frase);
   }
 
-  private async esegui(punti: Point[], colore: string): Promise<void> {
+  private async esegui(punti: Point[], colore: string, livello: string | null): Promise<void> {
     if (!this.aperta) return;
     const sessione = await this.dip.sessione();
     if (sessione === null || !this.aperta) {
@@ -104,7 +106,7 @@ export class CodaPennello {
     const risposta: RispostaMotore = await sessione.comando({
       id: COMANDO_PENNELLO,
       selection: [],
-      value: valorePennello(punti, colore),
+      value: valorePennello(punti, colore, livello),
       preview: false,
     });
     if (!this.aperta) return;

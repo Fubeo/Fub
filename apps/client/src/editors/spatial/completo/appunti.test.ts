@@ -54,10 +54,10 @@ afterEach(() => {
 
 /// Un motore finto: le risposte per ogni id di comando, e le chiamate registrate.
 function motoreFinto(risposte: Record<string, Partial<DrawingOutcome>> = {}) {
-  const chiamate: { id: string; value: unknown }[] = [];
+  const chiamate: { id: string; value: unknown; preview: boolean }[] = [];
   const sessione = {
-    comando: vi.fn(async (richiesta: { id: string; value: unknown }) => {
-      chiamate.push({ id: richiesta.id, value: richiesta.value });
+    comando: vi.fn(async (richiesta: { id: string; value: unknown; preview: boolean }) => {
+      chiamate.push({ id: richiesta.id, value: richiesta.value, preview: richiesta.preview });
       return esito(risposte[richiesta.id] ?? { refused: "unsupported" });
     }),
   };
@@ -81,7 +81,9 @@ function creaCon(motore: MotoreDelDisegno, selezione: string[] = ["oa1a1a1a1"]) 
     vita,
     selezione: () => selezione,
     applica: vi.fn(),
+    applicaEntrato: vi.fn(),
     annuncia: vi.fn(),
+    rifiuta: vi.fn(),
   };
   return { appunti: creaAppuntiCompleto(dipendenze), dipendenze, vita };
 }
@@ -124,14 +126,44 @@ describe("copia e taglia", () => {
     expect(await contenuto["text/plain"]!.text()).toBe("Ciao");
   });
 
-  it("taglia fa il passo di taglia e poi scrive gli appunti", async () => {
+  it("taglia scrive gli appunti e poi fa il passo di taglia", async () => {
     const ops = JSON.stringify([{ op: "remove", target: "oa1a1a1a1" }]);
-    const { motore, ids } = motoreFinto({ ...RISPOSTE_COPIA, "disegno.edit.cut": { ops } });
+    const { motore, ids, chiamate } = motoreFinto({ ...RISPOSTE_COPIA, "disegno.edit.cut": { ops } });
     const { appunti, dipendenze } = creaCon(motore);
     await appunti.copia("cut");
-    expect(ids()[0]).toBe("disegno.edit.cut");
+    expect(ids().slice(0, 2)).toEqual(["disegno.edit.cut", "disegno.edit.copy"]);
+    expect(ids().slice(-1)[0]).toBe("disegno.edit.cut");
+    expect(chiamate.filter((c) => c.id === "disegno.edit.cut").map((c) => c.preview)).toEqual([true, false]);
+    expect(vi.mocked(dipendenze.annuncia)).toHaveBeenCalledWith(plural(1, "draw.cut.one", "draw.cut.other"));
     expect(vi.mocked(dipendenze.applica)).toHaveBeenCalledWith(expect.objectContaining({ ops }), t("draw.cut"));
     expect(vi.mocked(writeClipboardData)).toHaveBeenCalledOnce();
+  });
+
+  it("se gli appunti di sistema non prendono la copia, taglia lascia gli oggetti e lo dice", async () => {
+    const taglio = { ...RISPOSTE_COPIA, "disegno.edit.cut": { ops: "[]" } };
+    vi.mocked(writeClipboardData).mockRejectedValueOnce(new Error("negato"));
+    const negati = motoreFinto(taglio);
+    const uno = creaCon(negati.motore);
+    await uno.appunti.copia("cut");
+    // Il motore non sa dare niente: nemmeno così si taglia, e non si tace.
+    const vuoti = motoreFinto({ ...taglio, "disegno.clipboard.flavours": { reading: { flavours: [] } }, "disegno.clipboard.exportSvg": {} });
+    const due = creaCon(vuoti.motore);
+    await due.appunti.copia("cut");
+    for (const [chiamate, dipendenze] of [[negati.chiamate, uno.dipendenze], [vuoti.chiamate, due.dipendenze]] as const) {
+      expect(chiamate.filter((c) => c.id === "disegno.edit.cut" && !c.preview)).toEqual([]);
+      expect(vi.mocked(dipendenze.applica)).not.toHaveBeenCalled();
+      expect(vi.mocked(dipendenze.rifiuta).mock.calls).toEqual([[t("draw.copy.failed")]]);
+    }
+  });
+
+  it("un taglio che il motore rifiuta dice il rifiuto, non «tagliati», e lascia gli appunti com'erano", async () => {
+    const { motore, ids } = motoreFinto({ ...RISPOSTE_COPIA, "disegno.edit.cut": { refused: "locked" } });
+    const { appunti, dipendenze } = creaCon(motore);
+    await appunti.copia("cut");
+    expect(vi.mocked(dipendenze.applica)).toHaveBeenCalledWith(expect.objectContaining({ refused: "locked" }), t("draw.cut"));
+    expect(vi.mocked(dipendenze.annuncia)).not.toHaveBeenCalled();
+    expect(vi.mocked(writeClipboardData)).not.toHaveBeenCalled();
+    expect(ids()).toEqual(["disegno.edit.cut"]);
   });
 
   it("un motore che lancia lo dice, senza lasciare una promessa rifiutata", async () => {
@@ -139,7 +171,7 @@ describe("copia e taglia", () => {
     const motore = { pronta: vi.fn(async () => sessione) } as unknown as MotoreDelDisegno;
     const { appunti, dipendenze } = creaCon(motore);
     await expect(appunti.copia("copy")).resolves.toBeUndefined();
-    expect(vi.mocked(dipendenze.annuncia)).toHaveBeenCalledWith(t("draw.completo.key.failed"));
+    expect(vi.mocked(dipendenze.rifiuta)).toHaveBeenCalledWith(t("draw.completo.key.failed"));
     expect(vi.mocked(writeClipboardData)).not.toHaveBeenCalled();
   });
 
@@ -148,7 +180,7 @@ describe("copia e taglia", () => {
     const { appunti, dipendenze } = creaCon(motore, []);
     await appunti.copia("copy");
     expect(vi.mocked(motore.pronta)).not.toHaveBeenCalled();
-    expect(vi.mocked(dipendenze.annuncia)).toHaveBeenCalledWith(t("draw.selected.none"));
+    expect(vi.mocked(dipendenze.rifiuta)).toHaveBeenCalledWith(t("draw.selected.none"));
   });
 
   it("una copia rifiutata dal motore non scrive niente", async () => {
@@ -180,6 +212,21 @@ describe("incolla e l'impronta", () => {
     await appunti.incolla(letturaDi(ALTRO_SVG));
     expect(ids()).toEqual(["disegno.clipboard.importSvg", "disegno.clipboard.conflicts", "disegno.edit.paste"]);
     expect(chiamate[0]!.value).toEqual({ svg: ALTRO_SVG });
+  });
+
+  it("un SVG che il motore non prende non incolla gli oggetti della copia di prima, e lo dice", async () => {
+    const { motore, ids } = motoreFinto({
+      ...RISPOSTE_COPIA,
+      "disegno.clipboard.importSvg": { refused: "unsupported" },
+      "disegno.clipboard.conflicts": { reading: { swatches: [] } },
+      "disegno.edit.paste": { ops: "[]" },
+    });
+    const { appunti, dipendenze } = creaCon(motore);
+    await appunti.copia("copy");
+    await appunti.incolla(letturaDi(ALTRO_SVG));
+    expect(ids()).toContain("disegno.clipboard.importSvg");
+    expect(ids()).not.toContain("disegno.edit.paste");
+    expect(vi.mocked(dipendenze.applica)).toHaveBeenLastCalledWith(expect.objectContaining({ refused: "unsupported" }), t("draw.paste"));
   });
 
   it("dopo un SVG importato, lo stesso SVG non si importa di nuovo", async () => {
@@ -237,7 +284,7 @@ describe("incolla e l'impronta", () => {
     const { appunti, dipendenze } = creaCon(motore);
     await appunti.incolla({ testo: null, svg: null, immagini: [], altri: ["application/pdf"] });
     expect(vi.mocked(motore.pronta)).not.toHaveBeenCalled();
-    expect(vi.mocked(dipendenze.annuncia)).toHaveBeenCalledWith(t("draw.paste.format_unsupported"));
+    expect(vi.mocked(dipendenze.rifiuta)).toHaveBeenCalledWith(t("draw.paste.format_unsupported"));
   });
 
   it("un SVG oltre i limiti di K5 si rifiuta col suo errore, senza il motore", async () => {
@@ -246,7 +293,7 @@ describe("incolla e l'impronta", () => {
     const troppo = `<svg>${"a".repeat(MAX_EDIT_BYTES)}</svg>`;
     await appunti.incolla(letturaDi(troppo));
     expect(vi.mocked(motore.pronta)).not.toHaveBeenCalled();
-    expect(vi.mocked(dipendenze.annuncia)).toHaveBeenCalledWith(expect.stringContaining("20 MiB"));
+    expect(vi.mocked(dipendenze.rifiuta)).toHaveBeenCalledWith(expect.stringContaining("20 MiB"));
   });
 
   it("un SVG che non si legge si rifiuta col suo errore", async () => {
@@ -254,7 +301,7 @@ describe("incolla e l'impronta", () => {
     const { appunti, dipendenze } = creaCon(motore);
     await appunti.incolla(letturaDi("<svg"));
     expect(vi.mocked(motore.pronta)).not.toHaveBeenCalled();
-    expect(vi.mocked(dipendenze.annuncia)).toHaveBeenCalledWith(t("draw.paste.malformed"));
+    expect(vi.mocked(dipendenze.rifiuta)).toHaveBeenCalledWith(t("draw.paste.malformed"));
   });
 
   it("un SVG copiato nel Completo si legge come lo legge il Semplice, e viceversa", async () => {
@@ -305,7 +352,7 @@ describe("incolla e l'impronta", () => {
     const { motore } = motoreFinto();
     const { appunti, dipendenze } = creaCon(motore);
     await appunti.incollaDaMenu();
-    expect(vi.mocked(dipendenze.annuncia)).toHaveBeenCalledWith(t("draw.paste.keys", { key: displayBinding("Mod-v") }));
+    expect(vi.mocked(dipendenze.rifiuta)).toHaveBeenCalledWith(t("draw.paste.keys", { key: displayBinding("Mod-v") }));
     expect(vi.mocked(motore.pronta)).not.toHaveBeenCalled();
   });
 });
@@ -338,6 +385,19 @@ describe("cancella cronologia", () => {
     expect(cronologiaDi(motore)).toBeNull();
   });
 
+  it("se il motore non la cancella, i passi restano e lo si dice", async () => {
+    const { motore } = motoreFinto({ "disegno.edit.clearHistory": { refused: "unsupported" } });
+    const svuota = vi.fn();
+    const ritira = registraCronologia(motore, svuota);
+    const { appunti, dipendenze } = creaCon(motore);
+    finestraConRisposta(true);
+    await appunti.cancellaCronologia();
+    expect(svuota).not.toHaveBeenCalled();
+    expect(vi.mocked(dipendenze.annuncia)).not.toHaveBeenCalledWith(t("draw.clear_history.done"));
+    expect(vi.mocked(dipendenze.applica)).toHaveBeenCalledWith(expect.objectContaining({ refused: "unsupported" }), t("draw.clear_history.ok"));
+    ritira();
+  });
+
   it("la conferma dice che si svuota la cronologia della superficie, non le versioni", async () => {
     const { motore } = motoreFinto();
     const { appunti } = creaCon(motore);
@@ -368,8 +428,32 @@ describe("le varianti d'incolla (K6 T11, giro F)", () => {
       const { appunti, dipendenze } = creaCon(motore);
       await appunti.incolla(letturaDi(ALTRO_SVG), { comando, etichetta: "Etichetta della voce" });
       expect(ids()).toEqual(["disegno.clipboard.importSvg", "disegno.clipboard.conflicts", `disegno.${comando}`]);
-      expect(vi.mocked(dipendenze.applica)).toHaveBeenCalledWith(expect.objectContaining({ ops: "[]" }), "Etichetta della voce");
+      expect(vi.mocked(dipendenze.applicaEntrato)).toHaveBeenCalledWith(expect.objectContaining({ ops: "[]" }), "Etichetta della voce");
     }
+  });
+
+  it("si incolla nel livello corrente; davanti e dietro, accanto agli oggetti scelti", async () => {
+    for (const [comando, accanto] of [["edit.paste", []], ["edit.pasteInFront", ["oa1a1a1a1"]], ["edit.pasteInBack", ["oa1a1a1a1"]]] as const) {
+      const { motore, sessione } = motoreFinto({ ...RISPOSTE_INCOLLA, [`disegno.${comando}`]: { ops: "[]" } });
+      let livello: string | null = "l1a2b3c4d";
+      const { dipendenze } = creaCon(motore);
+      const incollato = creaAppuntiCompleto({ ...dipendenze, livello: () => livello }).incolla(letturaDi(ALTRO_SVG), { comando });
+      // Vale il livello di quando si è chiesto d'incollare.
+      livello = "l2b2b2b2b";
+      await incollato;
+      expect(sessione.comando).toHaveBeenLastCalledWith(
+        expect.objectContaining({ id: `disegno.${comando}`, selection: accanto, value: { swatchConflict: "merge", layer: "l1a2b3c4d" } }),
+      );
+    }
+  });
+
+  it("con la regola di Fub che ferma il comando non si incolla niente", async () => {
+    const { motore, ids } = motoreFinto(RISPOSTE_INCOLLA);
+    const { dipendenze } = creaCon(motore);
+    const diFub = vi.fn(() => true);
+    await creaAppuntiCompleto({ ...dipendenze, diFub }).incolla(letturaDi(ALTRO_SVG));
+    expect(diFub).toHaveBeenCalledWith("disegno.edit.paste");
+    expect(ids()).toEqual([]);
   });
 
   it("la copia del motore vale per ogni variante: si chiede solo il comando, senza importare", async () => {
@@ -386,7 +470,7 @@ describe("le varianti d'incolla (K6 T11, giro F)", () => {
     const { appunti, dipendenze } = creaCon(motore);
     await appunti.incollaDaMenu({ comando: "edit.pasteOnAllArtboards", etichetta: "Incolla su tutte le tavole" });
     expect(ids()).toEqual(["disegno.clipboard.importSvg", "disegno.clipboard.conflicts", "disegno.edit.pasteOnAllArtboards"]);
-    expect(vi.mocked(dipendenze.applica)).toHaveBeenCalledWith(expect.objectContaining({ ops: "[]" }), "Incolla su tutte le tavole");
+    expect(vi.mocked(dipendenze.applicaEntrato)).toHaveBeenCalledWith(expect.objectContaining({ ops: "[]" }), "Incolla su tutte le tavole");
   });
 
   it("senza opzioni l'incolla resta «Incolla» del motore", async () => {
@@ -394,7 +478,7 @@ describe("le varianti d'incolla (K6 T11, giro F)", () => {
     const { appunti, dipendenze } = creaCon(motore);
     await appunti.incolla(letturaDi(ALTRO_SVG));
     expect(ids()).toContain("disegno.edit.paste");
-    expect(vi.mocked(dipendenze.applica)).toHaveBeenCalledWith(expect.anything(), t("draw.paste"));
+    expect(vi.mocked(dipendenze.applicaEntrato)).toHaveBeenCalledWith(expect.anything(), t("draw.paste"));
   });
 });
 

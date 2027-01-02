@@ -145,6 +145,38 @@ describe("entrare e uscire da una scheda", () => {
     engine.destroy();
   });
 
+  it("i tasti dentro la scheda attiva li prende la vista, se non sono già presi e non si scrive", () => {
+    const keys: string[] = [];
+    const renderer: CardRenderer = {
+      kinds: ["note"],
+      mount(_node: CanvasNode, host: HTMLElement): CardView {
+        const field = document.createElement("input");
+        host.append(field);
+        return {
+          setMode: () => {},
+          enter: () => true,
+          leave: () => {},
+          key: (event) => {
+            keys.push(event.key);
+            return event.key === "PageDown";
+          },
+          destroy: () => {},
+        };
+      },
+    };
+    const { engine, host } = mounted(boardSource(BOARD), { cards: cardsOf(renderer) });
+    enterWithKeys(host, "n");
+    expect(focused()).toBe(bodyOf(host, "n"));
+    keys.length = 0;
+    expect(press(focused(), "PageDown").defaultPrevented).toBe(true);
+    expect(press(focused(), "x").defaultPrevented).toBe(false);
+    expect(keys).toEqual(["PageDown", "x"]);
+    // In un campo i tasti sono del campo.
+    expect(press(card(host, "n").querySelector("input")!, "PageDown").defaultPrevented).toBe(false);
+    expect(keys).toEqual(["PageDown", "x"]);
+    engine.destroy();
+  });
+
   it("Esc che il contenuto usa (un rettangolo di celle) non esce", () => {
     const { renderer, log } = probeRenderer();
     const { engine, host } = mounted(boardSource(BOARD), { cards: cardsOf(renderer) });
@@ -219,11 +251,11 @@ describe("entrare e uscire da una scheda", () => {
     press(article, "ArrowRight");
     expect(log).toHaveLength(4);
     expect(readNodes(engine.getDoc()).find((node) => node.id === "p")!.x).toBeGreaterThan(400);
-    // Dentro una scheda attiva i tasti sono del contenuto: `key` non c'entra.
+    // Dentro una scheda attiva vanno alla sua vista, non a quella scelta prima.
     enterWithKeys(host, "n");
     log.length = 0;
     press(focused(), "PageDown");
-    expect(log).toEqual([]);
+    expect(log).toEqual(["n:key PageDown"]);
     engine.destroy();
   });
 
@@ -849,6 +881,61 @@ describe("seguire un link (T57)", () => {
     expect(card(host, "far").dataset.cardFlash).toBe("still");
     // Un solo lampo alla volta: quello di `near` si spegne.
     expect(card(host, "near").dataset.cardFlash).toBeUndefined();
+    engine.destroy();
+  });
+
+  it("in una scheda di testo il clic su un link sceglie la scheda e non lo segue; Ctrl+clic lo segue", async () => {
+    setReducedMotionPreference(true);
+    const { renderer } = linkNoteRenderer();
+    const onOpenWikilink = vi.fn();
+    const board = [...LINK_BOARD, { id: "txt", type: "text", x: 300, y: 250, width: 200, height: 200, text: "vai ad [[Altra]]" }];
+    const { engine, host, viewport } = mounted(boardSource(board), {
+      cards: cardsOf(renderer),
+      resolveCardLink: resolving({ Altra: "Altra.md" }),
+      onOpenWikilink,
+      renderMarkdownForCard: (_id, _text, into) => {
+        into.innerHTML = 'vai ad <a class="wikilink" href="#" data-wikilink-page="Altra">Altra</a>';
+      },
+    });
+    const link = card(host, "txt").querySelector<HTMLElement>("a.wikilink")!;
+    expect(clickOn(viewport, link).defaultPrevented).toBe(true);
+    await settle();
+    expect(selectedOf(host)).toEqual(["txt"]);
+    expect(card(host, "near").dataset.cardFlash).toBeUndefined();
+    clickOn(viewport, link, { ctrlKey: true });
+    await settle();
+    expect(card(host, "near").dataset.cardFlash).toBe("still");
+    expect(onOpenWikilink).not.toHaveBeenCalled();
+    engine.destroy();
+  });
+
+  it("il salto da dentro una scheda che esce dalla vista lascia il fuoco alla lavagna: Alt+← torna indietro", async () => {
+    setReducedMotionPreference(true);
+    const { renderer } = linkNoteRenderer();
+    const board = [LINK_BOARD[0], { ...LINK_BOARD[2], x: 9000 }];
+    const { engine, host, viewport } = mounted(boardSource(board), {
+      cards: cardsOf(renderer),
+      resolveCardLink: resolving({ Altra: "Altra.md" }),
+    });
+    // Da vicino, con la sola scheda `n` in vista: `near` è lontana.
+    for (let tick = 0; tick < 30; tick++) wheelOn(card(host, "n"), true, -100);
+    const close = cameraValues(host);
+    panStart(viewport, 50 - close.x, 50 - close.y)();
+    enterWithKeys(host, "n");
+    expect(activeOf(host)).toEqual(["n"]);
+    const before = cameraValues(host);
+    anchorOf(host, "n", "wiki").dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    await settle();
+    expect(card(host, "near").dataset.cardFlash).toBe("still");
+    expect(activeOf(host)).toEqual([]);
+    expect(focused()).toBe(viewport);
+    const back = new KeyboardEvent("keydown", { key: "ArrowLeft", altKey: true, bubbles: true, cancelable: true });
+    focused().dispatchEvent(back);
+    // Col fuoco su una scheda il tasto cercherebbe la più vicina: dalla lavagna resta alla shell, che chiama `jumpBack`.
+    expect(back.defaultPrevented).toBe(false);
+    expect(focused()).toBe(viewport);
+    expect(engine.jumpBack()).toBe(true);
+    expect(cameraValues(host).x).toBeCloseTo(before.x, 3);
     engine.destroy();
   });
 

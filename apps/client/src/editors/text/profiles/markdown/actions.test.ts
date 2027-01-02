@@ -152,6 +152,21 @@ describe("collegamenti e rimandi", () => {
     expect(run("markdown.image", "|")).toBe("![|]()");
   });
 
+  it("dentro un wikilink non lo spezza: ciò che si inserisce va subito dopo", () => {
+    expect(run("markdown.image", "[[No|ta]] e")).toBe("[[Nota]]![|]() e");
+    expect(run("markdown.image", "![[No|ta]]")).toBe("![[Nota]]![|]()");
+    expect(run("markdown.image", "a ‹b [[No›ta]]")).toBe("a b [[Nota]]![|]()");
+    expect(run("markdown.footnote", "[[No|ta]] fine")).toBe("[[Nota]][^1] fine\n\n[^1]: |");
+    // Al bordo il posto è quello del cursore.
+    expect(run("markdown.image", "[[Nota]]|")).toBe("[[Nota]]![|]()");
+    expect(run("markdown.image", "|[[Nota]]")).toBe("![|]()[[Nota]]");
+  });
+
+  it("dentro un wikilink il pulsante del link è spento", () => {
+    expect(stateAt("markdown.link", "[[No|ta]]").enabled).toBe(false);
+    expect(stateAt("markdown.link", "[[Nota]]|").enabled).toBe(true);
+  });
+
   it("una nota prende il primo numero libero e si scrive in fondo", () => {
     expect(run("markdown.footnote", "Testo|")).toBe("Testo[^1]\n\n[^1]: |");
     expect(run("markdown.footnote", "Uno[^1] e due|\n\n[^1]: prima\n")).toBe(
@@ -243,6 +258,45 @@ describe("blocchi", () => {
     expect(run("markdown.columns", "‹a\n\nb\n\nc\n\nd\n\ne›")).toBe("‹a\n\nb\n\nc\n\nd\n\ne›");
   });
 
+  it("nelle colonne ogni blocco resta col suo indirizzo, staccato o attaccato", () => {
+    const columns = (...bodies: string[]) => `> [!columns]\n${bodies.map((body) => `> > [!column]\n${body.split("\n").map((line) => `> > ${line}`).join("\n")}`).join("\n>\n")}`;
+    const made = (spec: string) => run("markdown.columns", spec).replace("|", "");
+    expect(made("‹uno\n\ndue\n^b›")).toBe(columns("uno", "due\n^b"));
+    expect(made("‹uno\n\ndue\n\n^b›")).toBe(columns("uno", "due\n\n^b"));
+    expect(made("‹uno\n^a\n\ndue\n^b\n\ntre›")).toBe(columns("uno\n^a", "due\n^b", "tre"));
+    expect(made("‹uno\n\ndue\n\n^b\n^c›")).toBe(columns("uno", "due\n\n^b\n^c"));
+    expect(made("‹uno\n\ndue\n^b\n^c›")).toBe(columns("uno", "due\n^b\n^c"));
+  });
+
+  it("nelle colonne una riga vuota dentro un blocco non lo spezza, e nessuna riga si perde", () => {
+    const code = "```js\nuno();\n\n\ndue();\n```";
+    expect(run("markdown.columns", `‹${code}\n\nfine›`).replace("|", "")).toBe(
+      "> [!columns]\n> > [!column]\n> > ```js\n> > uno();\n> > \n> > \n> > due();\n> > ```\n>\n> > [!column]\n> > fine");
+    // Il paragrafo di una voce resta nella voce; due voci sono due blocchi.
+    expect(run("markdown.columns", "‹- a\n\n  ancora a\n\n- b›").replace("|", "")).toBe(
+      "> [!columns]\n> > [!column]\n> > - a\n> > \n> >   ancora a\n>\n> > [!column]\n> > - b");
+    // Più righe vuote fra due blocchi restano fra le due colonne.
+    expect(run("markdown.columns", "‹uno\n\n\ndue›").replace("|", "")).toBe(
+      "> [!columns]\n> > [!column]\n> > uno\n>\n>\n> > [!column]\n> > due");
+  });
+
+  it("con più selezioni le colonne tengono anche il testo che sta in mezzo", () => {
+    const doc = "uno\n\nmezzo\n\ndue";
+    const state = parsed(EditorState.create({
+      doc,
+      selection: EditorSelection.create([EditorSelection.range(0, 3), EditorSelection.range(12, 15)]),
+      extensions: [EditorState.allowMultipleSelections.of(true), markdown({ base: markdownLanguage })],
+    }));
+    let after = doc;
+    action("markdown.columns").run({ state, dispatch: (tr) => { after = tr.state.doc.toString(); } });
+    expect(after).toContain("> > mezzo");
+  });
+
+  it("le colonne lasciano fuori le righe vuote ai bordi: il testo dopo non ci entra", () => {
+    expect(run("markdown.columns", "‹\nuno\n\ndue\n\n›tre").replace("|", "")).toBe(
+      "\n> [!columns]\n> > [!column]\n> > uno\n>\n> > [!column]\n> > due\n\ntre");
+  });
+
   it("dentro un callout lo toglie e lascia il testo, titolo compreso", () => {
     expect(stateAt("markdown.callout", "> [!tip] Consiglio\n> uno|").active).toBe(true);
     expect(stateAt("markdown.callout", "> solo citazione|").active).toBe(false);
@@ -273,7 +327,7 @@ describe("blocchi", () => {
     expect(run("markdown.mathblock", "$$\na\n\nb|\n$$")).toBe("a\n\nb|");
     expect(stateAt("markdown.mathblock", "$$\na\n$$\ntesto| esterno\n$$\nb\n$$").active).toBe(false);
     expect(run("markdown.mathblock", "$$\na\n$$\ntesto| esterno\n$$\nb\n$$"))
-      .toBe("$$\na\n$$\n$$\ntesto| esterno\n$$\n$$\nb\n$$");
+      .toBe("$$\na\n$$\n\n$$\ntesto| esterno\n$$\n\n$$\nb\n$$");
     expect(stateAt("markdown.mathblock", "```text\n$$\nx|\n$$\n```").active).toBe(false);
     expect(run("markdown.mathblock", "```text\n$$\nx|\n$$\n```")).toBe("```text\n$$\nx|\n$$\n```");
     expect(run("markdown.mathblock", "$$\nb\n$|$")).toBe("b|");
@@ -284,6 +338,12 @@ describe("blocchi", () => {
     expect(run("markdown.rule", "uno|\ndue")).toBe("uno\n\n---\n|\ndue");
     expect(run("markdown.rule", "|")).toBe("---\n|");
     expect(run("markdown.rule", "Testo\n|")).toBe("Testo\n\n---\n|");
+  });
+
+  it("la linea non chiude il testo fra due `---`, che diventerebbe le proprietà", () => {
+    expect(run("markdown.rule", "|\nOra: le tre\n\n---\nfine")).toBe("***\n|\nOra: le tre\n\n---\nfine");
+    expect(run("markdown.rule", "---\nOra: le tre\n|")).toBe("---\nOra: le tre\n\n***\n|");
+    expect(run("markdown.rule", "---\na: 1\n---\nTesto|")).toBe("---\na: 1\n---\nTesto\n\n---\n|");
   });
 });
 
@@ -298,6 +358,7 @@ describe("tabelle", () => {
 
   it("righe separate da tabulazioni diventano la tabella", () => {
     expect(run("markdown.table", "‹nome\tvoto\nAda\t10›")).toBe("‹| nome | voto |\n| --- | --- |\n| Ada | 10 |›");
+    expect(run("markdown.table", "‹a|b\tc\\|d›").replace(/[‹›]/g, "")).toBe("| a\\|b | c\\|d |\n| --- | --- |");
   });
 
   it("le operazioni valgono dentro una tabella e sono spente fuori", () => {
@@ -409,5 +470,40 @@ describe("le azioni con gli argomenti dei comandi rapidi", () => {
 
   it("senza argomenti, le stesse azioni della barra", () => {
     expect(action("markdown.table").withParams?.({})).toBe(action("markdown.table").run);
+  });
+});
+
+describe("il testo che un'azione non deve toccare", () => {
+  it("il collegamento dentro un wikilink o un incorporamento non fa niente", () => {
+    expect(run("markdown.link", "Vedi [[No|ta]] ora")).toBe("Vedi [[No|ta]] ora");
+    expect(run("markdown.link", "![[No|ta]]")).toBe("![[No|ta]]");
+  });
+
+  it("il blocco di codice col linguaggio lascia scelto il testo, non il linguaggio", () => {
+    const state = mk("‹hello›");
+    let tr: Transaction | null = null;
+    action("markdown.codeblock").withParams!({ language: "python" })!({ state, dispatch: (made) => { tr = made; } });
+    expect(show((tr as unknown as Transaction).state)).toBe("```python\n‹hello›\n```");
+  });
+
+  it("il diagramma da modello sotto una citazione non porta i suoi segni nel recinto", async () => {
+    await loadDiagramTemplates();
+    const state = mk("> testo|");
+    let tr: Transaction | null = null;
+    action("markdown.diagram").withParams!({ template: "flowchart" })!({ state, dispatch: (made) => { tr = made; } });
+    const doc = (tr as unknown as Transaction).state.doc.toString();
+    expect(doc).toMatch(/^> testo\n```mermaid\nflowchart/);
+    expect(doc.split("\n").slice(1).filter((line) => line.startsWith(">"))).toEqual([]);
+  });
+
+  it("la nota a piè di pagina in fondo alla nota ha la definizione staccata dal richiamo", () => {
+    expect(run("markdown.footnote", "|")).toBe("[^1]\n\n[^1]: |");
+    expect(run("markdown.footnote", "Testo\n\n|")).toBe("Testo\n\n[^1]\n\n[^1]: |");
+    expect(run("markdown.footnote", "Te|sto\n")).toBe("Te[^1]sto\n\n[^1]: |");
+  });
+
+  it("«Togli la formattazione» vale su ogni riga scelta, e non nel codice né nei commenti", () => {
+    expect(run("markdown.clear", "‹==uno==\n==due==\n%%tre%%›")).toBe("‹uno\ndue\ntre›");
+    expect(run("markdown.clear", "‹a `==foo==` b\nc›")).toBe("‹a ==foo== b\nc›");
   });
 });

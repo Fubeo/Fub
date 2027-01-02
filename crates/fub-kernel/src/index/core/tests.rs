@@ -332,6 +332,40 @@ fn homonymous_attachments_without_extension_follow_the_naming_rule() {
     assert_eq!(resolve_bare(&entries, "dati", None), None);
 }
 
+/// Un path parziale trova l'allegato come trova una nota: è la coda del path a
+/// confine di cartella, il path intero precede e fra omonimi vince il più
+/// vicino alla radice.
+#[test]
+fn a_partial_path_reaches_the_attachment_at_a_folder_boundary() {
+    let entries: BTreeMap<DocId, VaultEntry> = [
+        "lavoro/atti/Bando.pdf",
+        "lavoro/vecchi/atti/Bando.pdf",
+        "lavoro/contratti/Bando.pdf",
+        "atti/Verbale.pdf",
+        "lavoro/atti/Verbale.pdf",
+    ]
+    .into_iter()
+    .map(|path| (DocId::new(path), asset(path)))
+    .collect();
+    for (page, right) in [
+        ("atti/Bando.pdf", Some("lavoro/atti/Bando.pdf")),
+        ("Atti/bando", Some("lavoro/atti/Bando.pdf")),
+        ("vecchi/atti/Bando", Some("lavoro/vecchi/atti/Bando.pdf")),
+        ("atti/Verbale.pdf", Some("atti/Verbale.pdf")),
+        ("atti/Verbale", Some("atti/Verbale.pdf")),
+        ("tratti/Bando.pdf", None),
+        ("tratti/Bando", None),
+        ("atti/Bando.png", None),
+        ("altro/Bando.pdf", None),
+    ] {
+        assert_eq!(
+            resolve_bare(&entries, page, None),
+            right.map(DocId::new),
+            "{page}"
+        );
+    }
+}
+
 /// Un allegato tolto o rinominato non lascia la sua chiave senza estensione.
 #[test]
 fn a_removed_attachment_leaves_no_name_without_extension() {
@@ -908,4 +942,57 @@ fn path_and_extension_refusals_are_keys_spoken_in_italian() {
             );
         }
     }
+}
+
+/// I testi di partenza dei link valgono per la nota com'era dopo la rinomina:
+/// una scrittura o la sua scomparsa li tolgono, e non restano ad accumularsi.
+#[test]
+fn a_note_that_changes_or_goes_leaves_no_link_text_behind() {
+    use crate::index::core::{DocTexts, LinkState, Renamed};
+
+    let storage = Arc::new(crate::storage::MemStorage::new());
+    let root = camino::Utf8Path::new("/vault");
+    let mut index = CoreIndex::new(
+        Arc::new(crate::registry::FormatRegistry::new()),
+        Arc::new(std::sync::RwLock::new(
+            crate::settings::SettingsStore::open(
+                root,
+                storage.clone(),
+                crate::settings::MachineSettings::in_memory(),
+            ),
+        )),
+        crate::organization::OrganizationStore::in_memory(),
+        Arc::new(crate::drafts::Drafts::open(root, storage)),
+    );
+    let note = DocId::new("a.md");
+    let entry = |text: &str| VaultEntry {
+        id: note.clone(),
+        kind: EntryKind::Document,
+        size: text.len() as u64,
+        mtime: 0,
+        fingerprint: Some(Revision::of(text)),
+    };
+    let remember = |index: &mut CoreIndex| {
+        index.set_entry(entry("dopo"));
+        let broken = Some(Renamed {
+            from: DocId::new("x.png"),
+            to: DocId::new("y.png"),
+        });
+        let state = LinkState {
+            original: None,
+            broken,
+        };
+        let texts = DocTexts::new(Revision::of("dopo"), [("y.png".to_string(), state)]);
+        index.remember_link_texts(note.clone(), Some(texts));
+        assert_eq!(index.remembered_link_texts(), 1);
+    };
+
+    remember(&mut index);
+    index.set_entry(entry("dopo"));
+    assert!(index.link_texts_of(&note).is_some(), "la nota è la stessa");
+    index.set_entry(entry("scritta a mano"));
+    assert_eq!(index.remembered_link_texts(), 0);
+    remember(&mut index);
+    index.remove_entry(&note);
+    assert_eq!(index.remembered_link_texts(), 0);
 }

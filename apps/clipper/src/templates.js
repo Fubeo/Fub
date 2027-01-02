@@ -21,6 +21,7 @@
   "use strict";
 
   var MAX_BODY = 200000;
+  var MAX_RENDERED = 1048576; // 1 MiB capture ceiling (MARKDOWN_MAX_BYTES in capture.js)
   var MAX_VARS = 32;
   var MAX_FILTERS = 16;
   var MAX_LOGIC = 16;
@@ -57,7 +58,12 @@
 
   var BUILTINS = ["source_url", "title", "clipped_at", "excerpt"];
 
-  function steps() { return { n: 0 }; }
+  // `cut`: un limite ha lasciato fuori una parte dei dati. `renderAll` lo dice.
+  function steps() { return { n: 0, cut: false }; }
+  function bounded(text, max, s) {
+    if (text.length > max) s.cut = true;
+    return text.slice(0, max);
+  }
   function tick(s) {
     if (++s.n > MAX_STEPS) { var e = new Error("bad_args: template step limit exceeded"); e.code = "bad_args"; throw e; }
   }
@@ -130,7 +136,12 @@
   }
 
   function toArray(v) { return Array.isArray(v) ? v : [v]; }
-  function bad(msg) { var e = new Error("bad_args: " + msg); e.code = "bad_args"; return e; }
+  function bad(msg, code) { var e = new Error("bad_args: " + msg); e.code = code || "bad_args"; return e; }
+  function utf8bytes(s) {
+    if (typeof TextEncoder !== "undefined") return new TextEncoder().encode(s).length;
+    if (typeof Buffer !== "undefined") return Buffer.byteLength(s, "utf8");
+    return s.length;
+  }
 
   function evalCondition(cond, ctx, s, depth) {
     tick(s);
@@ -169,7 +180,7 @@
           if (expr.default !== undefined) return toText(expr.default).slice(0, 4096);
           return "";
         }
-        return toText(v).slice(0, 20000);
+        return bounded(toText(v), 20000, s);
       }
       if (expr.filter) {
         var base = evalExpr(expr.value, ctx, s);
@@ -180,11 +191,12 @@
         var arr = getPath(ctx, expr.for);
         if (!Array.isArray(arr)) return "";
         var items = arr.slice(0, MAX_LOOP_ITEMS);
+        if (arr.length > items.length) s.cut = true;
         var sep = expr.sep !== undefined ? String(expr.sep) : "\n";
-        return items.map(function (item) {
+        return bounded(items.map(function (item) {
           var sub = Object.assign({}, ctx, { item: item });
           return toText(evalExpr(expr.do, sub, s));
-        }).join(sep).slice(0, 50000);
+        }).join(sep), 50000, s);
       }
     }
     return toText(expr);
@@ -327,7 +339,10 @@
         }
       }
     }
-    var body = interpolate(t.body, scope, s).slice(0, MAX_BODY);
+    var body = interpolate(t.body, scope, s);
+    if (body.length > MAX_RENDERED || utf8bytes(body) > MAX_RENDERED) {
+      throw bad("rendered note exceeds the 1 MiB capture limit", "rendered-too-large");
+    }
     var properties = {}, values = t.properties || {};
     Object.keys(values).forEach(function (key) {
       var value = values[key];
@@ -336,7 +351,7 @@
       else properties[key] = JSON.stringify(value);
       if (properties[key].length > 4096) throw bad("property fragment too large");
     });
-    return { body: body, properties: properties };
+    return { body: body, properties: properties, cut: s.cut };
   }
 
   // note.property.set takes a YAML *fragment*, not a JSON value or a
@@ -354,7 +369,7 @@
   };
 
   return {
-    MAX_BODY: MAX_BODY, MAX_VARS: MAX_VARS, MAX_FILTERS: MAX_FILTERS,
+    MAX_BODY: MAX_BODY, MAX_RENDERED: MAX_RENDERED, MAX_VARS: MAX_VARS, MAX_FILTERS: MAX_FILTERS,
     MAX_LOGIC: MAX_LOGIC, MAX_LOGIC_DEPTH: MAX_LOGIC_DEPTH,
     MAX_LOOP_ITEMS: MAX_LOOP_ITEMS, MAX_STEPS: MAX_STEPS,
     FILTER_OPS: FILTER_OPS, BUILTINS: BUILTINS, DEFAULT_TEMPLATE: DEFAULT_TEMPLATE,

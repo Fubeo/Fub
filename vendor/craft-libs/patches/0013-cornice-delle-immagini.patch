@@ -1,0 +1,592 @@
+Fub: la cornice di un'immagine o di una forma tiene ciò che il file ne diceva e il modello non
+legge (`KeptFrame`, nel posto dell'oggetto): il nome, i blocchi, gli identificativi di Word, le
+distanze diverse da un lato all'altro, la compressione, le estensioni e, di un'immagine, il bordo e
+la forma. Prima la riscrittura li perdeva. Un pezzo che nomina una relazione non si tiene.
+diff --git a/crates/docx/src/read/story/drawing.rs b/crates/docx/src/read/story/drawing.rs
+--- a/crates/docx/src/read/story/drawing.rs
++++ b/crates/docx/src/read/story/drawing.rs
+@@ -13,6 +13,7 @@ impl Reader<'_> {
+     /// cannot be read. Ink written by WordCraft keeps its tool's caps rather than an outline cap.
+     pub(super) fn read_drawing(&mut self, sc: &mut StoryCtx, d: &El, rels: &Rels) -> Option<InlineObject> {
+         let Frame { c, anchored, w, h, alt, mut float } = drawing_frame(d, self.file_orders)?;
++        self.keep_frame(c, anchored, &mut float);
+         let gd = c.child("a:graphic").and_then(|g| g.child("a:graphicData"))?;
+         // Checked by URI before the blip search: a diagram's data can hold a blip further down.
+         let uri = gd.attr("uri").unwrap_or("");
+@@ -360,6 +361,7 @@ impl Reader<'_> {
+             .and_then(|value| value.parse().ok())
+             .unwrap_or(0);
+         let fx = crate::units::blip_fx(blip).with_soft_edge_emu(radius);
++        self.keep_picture(pic, blip, rels, embed, &mut float);
+         Some(InlineObject::Image { media, w, h, alt, float, crop, fx, ole: None })
+     }
+ 
+@@ -712,6 +714,101 @@ impl Reader<'_> {
+         out
+     }
+ 
++    /// `e` as markup kept for saving, within the file's extension budget; empty when it can't be
++    /// written back whole (a relationship would point elsewhere). Added in Fub's vendored copy.
++    fn kept_markup(&mut self, e: &El) -> String {
++        let Some(xml) = (!names_relationship(e, 0)).then(|| crate::xml::standalone_markup(e)).flatten() else { return String::new() };
++        let Some(left) = self.chunks.extensions.checked_sub(xml.len()) else { return String::new() };
++        self.chunks.extensions = left;
++        xml
++    }
++
++    /// The extensions in `e`'s `a:extLst` the model doesn't read. Added in Fub's vendored copy.
++    fn unread_extensions(&mut self, e: Option<&El>) -> Vec<craft_wordmodel::connector::KeptExtension> {
++        let read = [crate::xml::DECORATIVE_EXT, crate::ink::SVG_EXT];
++        let mut out = Vec::new();
++        for x in e.and_then(|e| e.child("a:extLst")).into_iter().flat_map(|l| l.children("a:ext")) {
++            let Some(uri) = x.attr("uri").filter(|u| !u.is_empty() && !read.iter().any(|r| r.eq_ignore_ascii_case(u))) else { continue };
++            let xml = self.kept_markup(x);
++            out.push(craft_wordmodel::connector::KeptExtension { uri: uri.to_string(), xml: Arc::new(xml) });
++        }
++        craft_wordmodel::connector::KeptExtension::capped(out.into_iter().filter(|e| !e.xml.is_empty()).collect())
++    }
++
++    /// What the frame `c` says that the model has no place for (see
++    /// [`craft_wordmodel::para::KeptFrame`]). Added in Fub's vendored copy.
++    fn keep_frame(&mut self, c: &El, anchored: bool, float: &mut Float) {
++        let props = c.child("wp:docPr");
++        let id = |n: &str| c.attr(n).filter(|v| v.len() == 8 && v.bytes().all(|b| b.is_ascii_hexdigit())).unwrap_or("").to_string();
++        let mut kept = craft_wordmodel::para::KeptFrame {
++            name: props.and_then(|p| p.attr("name")).filter(|n| !numbered_name(n)).map(cap_name),
++            anchor_id: id("wp14:anchorId"),
++            edit_id: id("wp14:editId"),
++            extensions: self.unread_extensions(props),
++            ..Default::default()
++        };
++        if let Some(e) = c.child("wp:cNvGraphicFramePr").filter(|e| e.els().next().is_some()) {
++            kept.frame_locks = self.kept_markup(e);
++        }
++        let dist = ["distT", "distB", "distL", "distR"].map(|n| c.attr(n).and_then(|v| measure(v, 12_700.0)).unwrap_or(0.0).clamp(0.0, 1584.0));
++        if anchored {
++            kept.locked = on_off_attr(c, "locked");
++            kept.no_overlap = c.attr("allowOverlap").is_some() && !on_off_attr(c, "allowOverlap");
++            kept.dist = (dist[2] != dist[3]).then_some(dist);
++        } else {
++            kept.dist = (dist != [0.0; 4]).then_some(dist);
++        }
++        for (tag, share) in [("wp14:sizeRelH", "wp14:pctWidth"), ("wp14:sizeRelV", "wp14:pctHeight")] {
++            // A share above 0 sizes the object in Word, and would undo a resize made here.
++            if let Some(e) = c.child(tag).filter(|e| e.child(share).is_some_and(|p| p.text().trim() == "0")) {
++                let xml = self.kept_markup(e);
++                kept.own_size.push_str(&xml);
++            }
++        }
++        float.kept = (!kept.is_empty()).then(|| Arc::new(kept));
++    }
++
++    /// The same for a picture's own properties; `embed` is its image's relationship. Added in
++    /// Fub's vendored copy.
++    fn keep_picture(&mut self, pic: &El, blip: &El, rels: &Rels, embed: &str, float: &mut Float) {
++        let mut kept = float.kept.take().map(Arc::unwrap_or_clone).unwrap_or_default();
++        let nv = pic.find("pic:cNvPr");
++        let target = rels.by_id(embed).map_or("", |r| r.target.as_str());
++        let file = target.rsplit('/').next().unwrap_or("");
++        kept.picture_name = nv.and_then(|p| p.attr("name")).filter(|n| *n != file).map(cap_name);
++        kept.picture_extensions = self.unread_extensions(nv);
++        kept.blip_extensions = self.unread_extensions(Some(blip));
++        kept.compression = match blip.attr("cstate") {
++            Some(v @ ("email" | "screen" | "print" | "hqprint")) => v.to_string(),
++            _ => String::new(),
++        };
++        // What the writer says on its own: the two locks Word gives a picture.
++        let usual = |e: &El| {
++            e.attrs.iter().all(|(k, _)| k.starts_with("xmlns"))
++                && e.els().all(|l| {
++                    l.name == "a:picLocks"
++                        && l.els().next().is_none()
++                        && l.attrs
++                            .iter()
++                            .all(|(k, v)| k.starts_with("xmlns") || (matches!(k.as_str(), "noChangeAspect" | "noChangeArrowheads") && v == "1"))
++                })
++        };
++        if let Some(e) = pic.find("pic:cNvPicPr").filter(|e| !usual(e)) {
++            kept.picture_locks = self.kept_markup(e);
++        }
++        for e in pic.find("pic:spPr").into_iter().flat_map(|p| p.els()) {
++            match e.name.as_str() {
++                "a:prstGeom" if e.attr("prst").is_some_and(|p| p != "rect") => kept.geometry = self.kept_markup(e),
++                "a:noFill" | "a:solidFill" | "a:ln" => {
++                    let xml = self.kept_markup(e);
++                    kept.outline.push_str(&xml);
++                }
++                _ => {}
++            }
++        }
++        float.kept = (!kept.is_empty()).then(|| Arc::new(kept));
++    }
++
+     /// Keep drawing id `id` on a shape read from a file (see [`Reader::glued`]).
+     fn set_shape_id(&mut self, obj: &mut InlineObject, id: Option<&str>) {
+         if let InlineObject::Shape { extra, .. } = obj
+@@ -788,6 +885,24 @@ fn nv_alt(p: Option<&El>) -> (String, AltText) {
+     (descr, AltText { text: String::new(), title, decorative })
+ }
+ 
++/// A name the writer numbers itself, or one that says ink wrote it: made again on save.
++fn numbered_name(name: &str) -> bool {
++    name.starts_with("Ink ")
++        || ["Picture ", "Shape ", "Chart ", "Diagram ", "Group ", "Canvas "]
++            .iter()
++            .filter_map(|stem| name.strip_prefix(stem))
++            .any(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
++}
++
++fn cap_name(name: &str) -> String {
++    name.chars().take(craft_wordmodel::para::MAX_FRAME_NAME).collect()
++}
++
++/// Whether `e` or anything in it names a relationship of its part.
++fn names_relationship(e: &El, depth: usize) -> bool {
++    depth > crate::xml::MAX_DEPTH || e.attrs.iter().any(|(k, _)| k.starts_with("r:")) || e.els().any(|c| names_relationship(c, depth + 1))
++}
++
+ fn anchor_float(c: &El, orders: craft_wordmodel::para::FileOrders) -> Float {
+     // `relativeHeight`: the stacking order Word draws floating objects in (higher on top), which
+     // need not be their order in the file. Kept one more (see `Float::z`): 0, the lowest a file
+diff --git a/crates/docx/src/write/story/drawing.rs b/crates/docx/src/write/story/drawing.rs
+--- a/crates/docx/src/write/story/drawing.rs
++++ b/crates/docx/src/write/story/drawing.rs
+@@ -34,14 +34,20 @@ impl Writer<'_> {
+     /// A picture's `pic:pic` (the image in `media/{file}`), at `off` in its group (or 0, 0).
+     pub(super) fn pic(&mut self, w: &mut W, o: &InlineObject, file: &str, member: MemberInfo<'_>, rels: &mut PartRels) {
+         let InlineObject::Image { media, w: iw, h: ih, alt, crop, float, fx, .. } = o else { return };
++        let kept = float.kept.as_deref().unwrap_or_else(|| &NOTHING_KEPT);
+         let rid = rels.add(rt::IMAGE, &format!("media/{file}"), false);
+         self.used_media.insert(media.clone());
+         w.open("pic:pic", &[]);
+         w.open("pic:nvPicPr", &[]);
+-        nv_props(w, "pic:cNvPr", (member.id.unwrap_or("0"), file), alt, &float.alt, float.hidden, member.link);
+-        w.open("pic:cNvPicPr", &[]);
+-        w.empty("a:picLocks", &[("noChangeAspect", "1"), ("noChangeArrowheads", "1")]);
+-        w.close("pic:cNvPicPr");
++        let name = kept.picture_name.as_deref().unwrap_or(file);
++        nv_props_with(w, "pic:cNvPr", (member.id.unwrap_or("0"), name), alt, &float.alt, float.hidden, member.link, &kept.picture_extensions);
++        if kept.picture_locks.is_empty() {
++            w.open("pic:cNvPicPr", &[]);
++            w.empty("a:picLocks", &[("noChangeAspect", "1"), ("noChangeArrowheads", "1")]);
++            w.close("pic:cNvPicPr");
++        } else {
++            w.raw(&kept.picture_locks);
++        }
+         w.close("pic:nvPicPr");
+         w.open("pic:blipFill", &[]);
+         // Brightness, contrast and transparency (#1711, #1766) as `a:blip` effects (ECMA-376
+@@ -50,23 +56,35 @@ impl Writer<'_> {
+         // An SVG picture: the PNG for readers without SVG, the SVG beside it (Office 2016). Added
+         // in Fub's vendored copy (`vendor/craft-libs/UPSTREAM.md`).
+         let svg = crate::ink::svg_key_of(self.doc, media).and_then(|key| self.media_files.get(&key).cloned().map(|file| (key, file)));
+-        if !fx.changes_pixels() && fx.transparency == 0 && svg.is_none() {
+-            w.empty("a:blip", &[("r:embed", &rid)]);
++        let mut blip = vec![("r:embed", rid.as_str())];
++        if !kept.compression.is_empty() {
++            blip.push(("cstate", kept.compression.as_str()));
++        }
++        if !fx.changes_pixels() && fx.transparency == 0 && svg.is_none() && kept.blip_extensions.is_empty() {
++            w.empty("a:blip", &blip);
+         } else {
+-            w.open("a:blip", &[("r:embed", &rid)]);
++            w.open("a:blip", &blip);
+             if fx.transparency != 0 {
+                 w.empty("a:alphaModFix", &[("amt", &n(i64::from(100_000 - fx.transparency)))]);
+             }
+             if fx.bright != 0 || fx.contrast != 0 {
+                 w.empty("a:lum", &[("bright", &n(i64::from(fx.bright))), ("contrast", &n(i64::from(fx.contrast)))]);
+             }
++            let listed = svg.is_some() || !kept.blip_extensions.is_empty();
++            if listed {
++                w.open("a:extLst", &[]);
++                for e in &kept.blip_extensions {
++                    w.raw(&e.xml);
++                }
++            }
+             if let Some((key, svg_file)) = svg {
+                 let svg_rid = rels.add(rt::IMAGE, &format!("media/{svg_file}"), false);
+                 self.used_media.insert(key);
+-                w.open("a:extLst", &[]);
+                 w.open("a:ext", &[("uri", crate::ink::SVG_EXT)]);
+                 w.empty("asvg:svgBlip", &[("xmlns:asvg", crate::ink::SVG_NS), ("r:embed", &svg_rid)]);
+                 w.close("a:ext");
++            }
++            if listed {
+                 w.close("a:extLst");
+             }
+             w.close("a:blip");
+@@ -81,9 +99,14 @@ impl Writer<'_> {
+         w.close("pic:blipFill");
+         w.open("pic:spPr", &[("bwMode", "auto")]);
+         xfrm(w, member.off, *iw, *ih, float.spin());
+-        w.open("a:prstGeom", &[("prst", "rect")]);
+-        w.empty("a:avLst", &[]);
+-        w.close("a:prstGeom");
++        if kept.geometry.is_empty() {
++            w.open("a:prstGeom", &[("prst", "rect")]);
++            w.empty("a:avLst", &[]);
++            w.close("a:prstGeom");
++        } else {
++            w.raw(&kept.geometry);
++        }
++        w.raw(&kept.outline);
+         if let Some(radius) = fx.soft_edge_emu {
+             w.open("a:effectLst", &[]);
+             w.empty("a:softEdge", &[("rad", &n(i64::from(radius)))]);
+@@ -279,12 +302,11 @@ impl Writer<'_> {
+ 
+     /// A `w:drawing` holding `graphic` (an `a:graphic`) in a frame of the object's size and place.
+     pub(super) fn graphic_frame(&mut self, w: &mut W, info: DrawingInfo<'_>, graphic: &crate::xml::El) {
+-        let inline = info.float.wrap == Wrap::Inline;
++        let float = info.float;
+         w.open("w:drawing", &[]);
+         self.drawing_open(w, info);
+-        w.empty("wp:cNvGraphicFramePr", &[]);
+         w.raw(&graphic.to_xml());
+-        w.close(if inline { "wp:inline" } else { "wp:anchor" });
++        drawing_close(w, float);
+         w.close("w:drawing");
+     }
+ 
+@@ -301,31 +323,43 @@ impl Writer<'_> {
+     }
+     pub(super) fn drawing_open(&mut self, w: &mut W, info: DrawingInfo<'_>) {
+         let DrawingInfo { float, size: (iw, ih), docpr, name, alt, link } = info;
++        let kept = float.kept.as_deref().unwrap_or_else(|| &NOTHING_KEPT);
++        let mut ids: Vec<(&str, &str)> = Vec::new();
++        for (key, id) in [("wp14:anchorId", &kept.anchor_id), ("wp14:editId", &kept.edit_id)] {
++            if !id.is_empty() {
++                ids.push((key, id));
++            }
++        }
+         let (cx, cy) = (emu(iw.max(0.0)), emu(ih.max(0.0)));
+         if float.wrap == Wrap::Inline {
+-            w.open("wp:inline", &[("distT", "0"), ("distB", "0"), ("distL", "0"), ("distR", "0")]);
++            let [t, b, l, r] = kept.dist.unwrap_or_default().map(|d| emu(d.clamp(0.0, 1584.0)));
++            let mut attrs = vec![("distT", t.as_str()), ("distB", &b), ("distL", &l), ("distR", &r)];
++            attrs.extend(ids);
++            w.open("wp:inline", &attrs);
+         } else {
+-            let d = emu(float.dist.clamp(0.0, 1584.0));
++            // The file's own left and right, until the distance is changed here.
++            let sides = kept.dist.map(|[_, _, l, r]| [l, r]).filter(|[l, r]| l.max(*r) == float.dist).unwrap_or([float.dist; 2]);
++            let [dl, dr] = sides.map(|d| emu(d.clamp(0.0, 1584.0)));
+             let (dt, db) = (emu(float.dist_top.clamp(0.0, 1584.0)), emu(float.dist_bottom.clamp(0.0, 1584.0)));
+             // A stacking order read from a file is kept (one less: see `Float::z`); objects made
+             // here go above those.
+             let z = self.drawing_order(float);
+             let behind = if float.wrap == Wrap::BehindText { "1" } else { "0" };
+-            w.open(
+-                "wp:anchor",
+-                &[
+-                    ("distT", &dt),
+-                    ("distB", &db),
+-                    ("distL", &d),
+-                    ("distR", &d),
+-                    ("simplePos", "0"),
+-                    ("relativeHeight", &z.to_string()),
+-                    ("behindDoc", behind),
+-                    ("locked", "0"),
+-                    ("layoutInCell", if float.outside_cell { "0" } else { "1" }),
+-                    ("allowOverlap", "1"),
+-                ],
+-            );
++            let z = z.to_string();
++            let mut attrs = vec![
++                ("distT", dt.as_str()),
++                ("distB", &db),
++                ("distL", &dl),
++                ("distR", &dr),
++                ("simplePos", "0"),
++                ("relativeHeight", &z),
++                ("behindDoc", behind),
++                ("locked", if kept.locked { "1" } else { "0" }),
++                ("layoutInCell", if float.outside_cell { "0" } else { "1" }),
++                ("allowOverlap", if kept.no_overlap { "0" } else { "1" }),
++            ];
++            attrs.extend(ids);
++            w.open("wp:anchor", &attrs);
+             w.empty("wp:simplePos", &[("x", "0"), ("y", "0")]);
+             let rel = |a: Anchor, horiz: bool| match (a, horiz) {
+                 (Anchor::Margin, _) => "margin",
+@@ -382,10 +416,31 @@ impl Writer<'_> {
+             Wrap::TopAndBottom => w.empty("wp:wrapTopAndBottom", &[]),
+             Wrap::BehindText | Wrap::InFrontOfText => w.empty("wp:wrapNone", &[]),
+         }
+-        nv_props(w, "wp:docPr", (docpr, name), alt, &float.alt, float.hidden, link);
++        let name = kept.name.as_deref().unwrap_or(name);
++        nv_props_with(w, "wp:docPr", (docpr, name), alt, &float.alt, float.hidden, link, &kept.extensions);
++        if kept.frame_locks.is_empty() {
++            w.empty("wp:cNvGraphicFramePr", &[]);
++        } else {
++            w.raw(&kept.frame_locks);
++        }
++    }
++}
++
++/// Close what [`Writer::drawing_open`] opened.
++pub(super) fn drawing_close(w: &mut W, float: &Float) {
++    if float.wrap == Wrap::Inline {
++        w.close("wp:inline");
++        return;
+     }
++    if let Some(kept) = &float.kept {
++        w.raw(&kept.own_size);
++    }
++    w.close("wp:anchor");
+ }
+ 
++/// For a drawing without a [`craft_wordmodel::para::KeptFrame`].
++static NOTHING_KEPT: std::sync::LazyLock<craft_wordmodel::para::KeptFrame> = std::sync::LazyLock::new(Default::default);
++
+ /// A shape's `cNvPr`/`docPr` name: ink is "Ink <pen> <id>" (and "#<order>" when its drawing
+ /// order is known), which reading looks for.
+ pub(super) fn shape_name(kind: ShapeKind, freeform: Option<&craft_wordmodel::freeform::Freeform>, id: &str) -> String {
+@@ -584,6 +639,21 @@ pub(in super::super) fn spin_attrs(spin: craft_wordmodel::geom::Spin) -> Vec<(&'
+ /// from a file with no description) is not written twice. `link` is the relationship id of the
+ /// drawing's hyperlink (`a:hlinkClick`, the first child the schema allows).
+ pub(in super::super) fn nv_props(w: &mut W, tag: &str, (id, name): (&str, &str), descr: &str, alt: &AltText, hidden: bool, link: Option<&str>) {
++    nv_props_with(w, tag, (id, name), descr, alt, hidden, link, &[]);
++}
++
++/// [`nv_props`] with the extensions kept from the file. Added in Fub's vendored copy.
++#[allow(clippy::too_many_arguments)]
++fn nv_props_with(
++    w: &mut W,
++    tag: &str,
++    (id, name): (&str, &str),
++    descr: &str,
++    alt: &AltText,
++    hidden: bool,
++    link: Option<&str>,
++    kept: &[craft_wordmodel::connector::KeptExtension],
++) {
+     let mut attrs = vec![("id", id), ("name", name)];
+     if descr != alt.title || descr.is_empty() {
+         attrs.push(("descr", descr));
+@@ -594,7 +664,7 @@ pub(in super::super) fn nv_props(w: &mut W, tag: &str, (id, name): (&str, &str),
+     if hidden {
+         attrs.push(("hidden", "1"));
+     }
+-    if !alt.decorative && link.is_none() {
++    if !alt.decorative && link.is_none() && kept.is_empty() {
+         w.empty(tag, &attrs);
+         return;
+     }
+@@ -602,11 +672,16 @@ pub(in super::super) fn nv_props(w: &mut W, tag: &str, (id, name): (&str, &str),
+     if let Some(rid) = link {
+         w.empty("a:hlinkClick", &[("r:id", rid)]);
+     }
+-    if alt.decorative {
++    if alt.decorative || !kept.is_empty() {
+         w.open("a:extLst", &[]);
+-        w.open("a:ext", &[("uri", crate::xml::DECORATIVE_EXT)]);
+-        w.empty("adec:decorative", &[("xmlns:adec", crate::xml::DECORATIVE_NS), ("val", "1")]);
+-        w.close("a:ext");
++        for e in kept {
++            w.raw(&e.xml);
++        }
++        if alt.decorative {
++            w.open("a:ext", &[("uri", crate::xml::DECORATIVE_EXT)]);
++            w.empty("adec:decorative", &[("xmlns:adec", crate::xml::DECORATIVE_NS), ("val", "1")]);
++            w.close("a:ext");
++        }
+         w.close("a:extLst");
+     }
+     w.close(tag);
+diff --git a/crates/docx/src/write/story/object.rs b/crates/docx/src/write/story/object.rs
+--- a/crates/docx/src/write/story/object.rs
++++ b/crates/docx/src/write/story/object.rs
+@@ -281,13 +281,12 @@ impl Writer<'_> {
+         let link = Self::drawing_link(props, rels);
+         let name = format!("Picture {docpr}");
+         self.drawing_open(w, DrawingInfo { float, size: (*iw, *ih), docpr: &docpr, name: &name, alt, link: link.as_deref() });
+-        w.empty("wp:cNvGraphicFramePr", &[]);
+         w.open("a:graphic", &[]);
+         w.open("a:graphicData", &[("uri", "http://schemas.openxmlformats.org/drawingml/2006/picture")]);
+         self.pic(w, o, &file, MemberInfo { id: None, off: (0.0, 0.0), link: None }, rels);
+         w.close("a:graphicData");
+         w.close("a:graphic");
+-        w.close(if float.wrap == Wrap::Inline { "wp:inline" } else { "wp:anchor" });
++        super::drawing::drawing_close(w, float);
+         w.close("w:drawing");
+         w.close("w:r");
+         self.rev_close(w, props);
+@@ -401,13 +400,12 @@ impl Writer<'_> {
+         // This shape's stacking order, as its anchor gave it: floating objects in its text box
+         // write anchors of their own.
+         let z = self.anchor_z;
+-        w.empty("wp:cNvGraphicFramePr", &[]);
+         w.open("a:graphic", &[]);
+         w.open("a:graphicData", &[("uri", "http://schemas.microsoft.com/office/word/2010/wordprocessingShape")]);
+         let content = self.wsp(w, o, MemberInfo { id: None, off: (0.0, 0.0), link: None }, rels, depth);
+         w.close("a:graphicData");
+         w.close("a:graphic");
+-        w.close(if float.wrap == Wrap::Inline { "wp:inline" } else { "wp:anchor" });
++        super::drawing::drawing_close(w, float);
+         w.close("w:drawing");
+         if fallback {
+             w.close("mc:Choice");
+@@ -567,7 +565,6 @@ impl Writer<'_> {
+         let link = Self::drawing_link(props, rels);
+         let name = format!("{} {docpr}", if canvas.is_some() { "Canvas" } else { "Group" });
+         self.drawing_open(w, DrawingInfo { float, size: (*gw, *gh), docpr: &docpr, name: &name, alt: o.alt_text(), link: link.as_deref() });
+-        w.empty("wp:cNvGraphicFramePr", &[]);
+         w.open("a:graphic", &[]);
+         let outer = match canvas {
+             Some(c) => {
+@@ -619,7 +616,7 @@ impl Writer<'_> {
+         w.close(outer);
+         w.close("a:graphicData");
+         w.close("a:graphic");
+-        w.close(if float.wrap == Wrap::Inline { "wp:inline" } else { "wp:anchor" });
++        super::drawing::drawing_close(w, float);
+         w.close("w:drawing");
+         w.close("w:r");
+         self.rev_close(w, props);
+diff --git a/crates/docx/src/xml.rs b/crates/docx/src/xml.rs
+--- a/crates/docx/src/xml.rs
++++ b/crates/docx/src/xml.rs
+@@ -76,6 +76,10 @@ const OTHER_NAMESPACES: &[(&str, &str)] = &[
+     // Fub: the extension Fub keeps on shapes it drew (`ShapeExtra::extensions`): named here so
+     // its markup reads with a prefix and is kept. Added in Fub's vendored copy.
+     ("fub", "https://fubeo.github.io/ns/ink/1"),
++    // Fub: Word's marks on every picture (a creation id, the pixels' own resolution), kept in a
++    // `KeptFrame`. Added in Fub's vendored copy.
++    ("a14", "http://schemas.microsoft.com/office/drawing/2010/main"),
++    ("a16", "http://schemas.microsoft.com/office/drawing/2014/main"),
+ ];
+ 
+ /// Fub: `e` as markup that stands on its own, declaring the namespaces of the prefixes it uses;
+diff --git a/crates/wordmodel/src/para.rs b/crates/wordmodel/src/para.rs
+--- a/crates/wordmodel/src/para.rs
++++ b/crates/wordmodel/src/para.rs
+@@ -15,12 +15,14 @@ use crate::{DocError, Result};
+ 
+ mod file_orders;
+ mod float;
++mod frame;
+ mod inline_kinds;
+ mod inline_object;
+ mod run;
+ 
+ pub use file_orders::{FileOrderScan, FileOrders};
+ pub use float::{AltText, Anchor, Float, FloatAlign, MAX_ALT_TEXT, Wrap, WrapText, cap_alt};
++pub use frame::{KeptFrame, MAX_FRAME_NAME};
+ pub use inline_kinds::{NoteKind, PTabAlign, PTabBase, RubyAlign, ShapeKind, ruby_offset, ruby_raise};
+ pub use inline_object::{CanvasStyle, GroupChild, InlineObject, MAX_GROUP_CHILDREN};
+ pub use run::{COLUMN_BREAK, LINE_BREAK, NB_HYPHEN, NBSP, OBJ, PAGE_BREAK, Run, SOFT_HYPHEN, next_rev};
+diff --git a/crates/wordmodel/src/para/float.rs b/crates/wordmodel/src/para/float.rs
+--- a/crates/wordmodel/src/para/float.rs
++++ b/crates/wordmodel/src/para/float.rs
+@@ -199,6 +199,22 @@ pub struct Float {
+     /// the turned object overhang it (see [`Float::line_pad`]). Cleared by [`Float::set_spin`].
+     #[serde(skip_serializing_if = "is_false")]
+     pub bare_turn: bool,
++    /// What the file says of the frame that isn't shown or edited here, kept for saving. Added in
++    /// Fub's vendored copy.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub kept: Option<std::sync::Arc<super::KeptFrame>>,
++}
++
++impl Float {
++    /// Change what is kept of the file's frame, if anything is.
++    pub fn edit_kept(&mut self, change: impl FnOnce(&mut super::KeptFrame)) {
++        if let Some(kept) = &mut self.kept {
++            change(std::sync::Arc::make_mut(kept));
++            if kept.is_empty() {
++                self.kept = None;
++            }
++        }
++    }
+ }
+ 
+ /// Longest alternative text kept (characters): hostile files and commands are capped.
+diff --git a/crates/wordmodel/src/para/frame.rs b/crates/wordmodel/src/para/frame.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/wordmodel/src/para/frame.rs
+@@ -0,0 +1,82 @@
++//! What a file says of a drawing's frame that Fub neither shows nor edits. Added in Fub's
++//! vendored copy.
++
++use super::{Deserialize, Serialize};
++use crate::connector::KeptExtension;
++
++/// Longest name or identifier kept, in characters.
++pub const MAX_FRAME_NAME: usize = 1_000;
++
++/// The parts of a drawing's frame kept as the file had them, so a save writes them back: the name
++/// the user gave it, its locks, the identifiers other programs track it by, and a picture's
++/// outline. Empty for a drawing made here. Every `String` of markup stands on its own (it declares
++/// its namespaces) and names no relationship.
++#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
++#[serde(default, rename_all = "camelCase")]
++pub struct KeptFrame {
++    /// `wp:docPr/@name`, unless it is one the writer numbers itself.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub name: Option<String>,
++    /// `pic:cNvPr/@name`, unless it is the image's file name, which the writer gives itself.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub picture_name: Option<String>,
++    /// `wp14:anchorId` and `wp14:editId`.
++    #[serde(skip_serializing_if = "String::is_empty")]
++    pub anchor_id: String,
++    #[serde(skip_serializing_if = "String::is_empty")]
++    pub edit_id: String,
++    /// `wp:anchor/@locked`: the anchor stays on its paragraph.
++    #[serde(skip_serializing_if = "std::ops::Not::not")]
++    pub locked: bool,
++    /// `wp:anchor/@allowOverlap="0"`.
++    #[serde(skip_serializing_if = "std::ops::Not::not")]
++    pub no_overlap: bool,
++    /// The distances from the text the model has no place for: an inline drawing's, or left and
++    /// right ones that differ. Points: top, bottom, left, right.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub dist: Option<[f32; 4]>,
++    /// The whole `wp:cNvGraphicFramePr`, when it locks something.
++    #[serde(skip_serializing_if = "String::is_empty")]
++    pub frame_locks: String,
++    /// The whole `pic:cNvPicPr`, when it says more than the writer does.
++    #[serde(skip_serializing_if = "String::is_empty")]
++    pub picture_locks: String,
++    /// `wp14:sizeRelH` and `wp14:sizeRelV` of 0 %, which leave the object its own size.
++    #[serde(skip_serializing_if = "String::is_empty")]
++    pub own_size: String,
++    /// The extensions of `wp:docPr`, `pic:cNvPr` and `a:blip` the model doesn't read.
++    #[serde(skip_serializing_if = "Vec::is_empty")]
++    pub extensions: Vec<KeptExtension>,
++    #[serde(skip_serializing_if = "Vec::is_empty")]
++    pub picture_extensions: Vec<KeptExtension>,
++    #[serde(skip_serializing_if = "Vec::is_empty")]
++    pub blip_extensions: Vec<KeptExtension>,
++    /// `a:blip/@cstate`: how far the image was compressed.
++    #[serde(skip_serializing_if = "String::is_empty")]
++    pub compression: String,
++    /// A picture's own `a:prstGeom`, when it isn't the plain rectangle.
++    #[serde(skip_serializing_if = "String::is_empty")]
++    pub geometry: String,
++    /// A picture's fill and outline (`a:noFill`, `a:solidFill`, `a:ln`).
++    #[serde(skip_serializing_if = "String::is_empty")]
++    pub outline: String,
++}
++
++impl KeptFrame {
++    pub fn is_empty(&self) -> bool {
++        *self == KeptFrame::default()
++    }
++
++    /// The frame round another image: what described the old image's bytes goes.
++    pub fn forget_image(&mut self) {
++        self.picture_name = None;
++        self.compression.clear();
++        self.blip_extensions.clear();
++    }
++
++    /// The frame without the picture's own shape and outline, for a command that gives it others.
++    pub fn forget_outline(&mut self) {
++        self.geometry.clear();
++        self.outline.clear();
++    }
++}

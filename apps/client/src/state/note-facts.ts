@@ -1,5 +1,5 @@
 // La riga dei dati sotto il titolo di una nota: quando è stata modificata,
-// quante note la citano e quali etichette porta.
+// quanti collegamenti la citano e quali etichette porta.
 //
 // Tre letture piccole sulle porte di oggi, nessuna porta nuova: le etichette
 // e i backlink dal canale dati (`host/query.ts`), l'ultima modifica
@@ -16,6 +16,7 @@ import type { Page } from "../host/contract";
 import { backlinkCount, noteTags, vaultEntries } from "../host/query";
 import { parentOf } from "../rules/organizer";
 import { Race } from "../ui/race";
+import { relativeTimeLasts } from "../ui/when";
 import { onEvent } from "./kernel";
 import { on } from "./store";
 
@@ -24,7 +25,7 @@ import { on } from "./store";
 export interface NoteFacts {
   /// L'ultima modifica, in millisecondi unix.
   readonly modified: number | null;
-  /// Quante note la citano.
+  /// Quanti collegamenti la citano: una nota che la cita due volte ne conta due.
   readonly links: number;
   /// Le etichette, coi nomi dell'indice (senza `#`).
   readonly tags: readonly string[];
@@ -39,17 +40,22 @@ export interface NoteFactsPorts {
 }
 
 /// La finestra dell'anagrafe in cui si cerca la nota: la sua cartella, un
-/// livello solo. Una cartella con più note di così lascia senza data quelle
-/// che stanno oltre, e la riga non scrive il tempo.
+/// livello solo. In una cartella con più note di così si chiede la finestra
+/// dopo, finché la nota non si trova.
 export const ENTRIES_WINDOW: Page = { offset: 0, limit: 1000 };
 
 /// L'ultima modifica di `doc` dall'anagrafe della sua cartella, o `null` se
 /// la nota non c'è (un file appena arrivato, una nota mai salvata). Un tempo
 /// a zero è un disco che non l'ha dato, non il primo gennaio 1970.
 export async function modifiedFromEntries(doc: string): Promise<number | null> {
-  const page = await vaultEntries(ENTRIES_WINDOW, "document", { path: parentOf(doc), descendants: false });
-  const mtime = page.items.find((entry) => entry.id === doc)?.mtime;
-  return mtime !== undefined && mtime > 0 ? mtime : null;
+  for (let window = ENTRIES_WINDOW; ; ) {
+    const page = await vaultEntries(window, "document", { path: parentOf(doc), descendants: false });
+    const mtime = page.items.find((entry) => entry.id === doc)?.mtime;
+    if (mtime !== undefined) return mtime > 0 ? mtime : null;
+    const offset = window.offset + page.items.length;
+    if (page.items.length === 0 || offset >= page.total) return null;
+    window = { ...window, offset };
+  }
 }
 
 /// Le porte vere: l'indice e l'anagrafe del vault aperto. Le funzioni si
@@ -68,19 +74,6 @@ export async function readNoteFacts(doc: string, ports: NoteFactsPorts = INDEX_P
     ports.tags(doc).catch((): readonly string[] => []),
   ]);
   return { modified, links: Math.max(0, links), tags: [...tags] };
-}
-
-/// Vero se non c'è niente da scrivere: la riga allora non c'è.
-export function noFacts(facts: NoteFacts): boolean {
-  return facts.modified === null && facts.links === 0 && facts.tags.length === 0;
-}
-
-/// Lo stesso contenuto, per non ridisegnare una riga uguale.
-export function sameFacts(a: NoteFacts | null, b: NoteFacts | null): boolean {
-  if (a === b) return true;
-  if (!a || !b) return false;
-  return a.modified === b.modified && a.links === b.links
-    && a.tags.length === b.tags.length && a.tags.every((tag, index) => tag === b.tags[index]);
 }
 
 /// Quando rileggere: `again` a ogni occasione, `doc()` per sapere se un evento
@@ -122,7 +115,8 @@ export interface NoteFactsSource {
 }
 
 /// Segue i dati di `doc()` finché non si chiama lo smontaggio: un primo giro
-/// subito, poi uno a ogni occasione di `watch`.
+/// subito, poi uno a ogni occasione di `watch`. Quando il tempo scritto invecchia
+/// («adesso», poi «2 min fa») ridisegna gli stessi dati, senza rileggerli.
 export function followNoteFacts(
   doc: () => string,
   draw: (facts: NoteFacts) => void,
@@ -131,11 +125,20 @@ export function followNoteFacts(
 ): () => void {
   const race = new Race();
   let stopped = false;
+  let aging: ReturnType<typeof setTimeout> | null = null;
+  const show = (facts: NoteFacts): void => {
+    if (aging !== null) clearTimeout(aging);
+    aging = null;
+    const lasts = facts.modified === null ? null : relativeTimeLasts(facts.modified);
+    // Oltre quanto un timer sa aspettare (un file datato nel futuro): niente.
+    if (lasts !== null && lasts < 2 ** 31) aging = setTimeout(() => show(facts), lasts);
+    draw(facts);
+  };
   const again = (): void => {
     if (stopped) return;
     void race.last(async (expected) => {
       const facts = await expected(readNoteFacts(doc(), ports));
-      if (!stopped) draw(facts);
+      if (!stopped) show(facts);
     });
   };
   const stopWatching = watch(doc, again);
@@ -143,6 +146,7 @@ export function followNoteFacts(
   return () => {
     if (stopped) return;
     stopped = true;
+    if (aging !== null) clearTimeout(aging);
     race.cancel();
     stopWatching();
   };

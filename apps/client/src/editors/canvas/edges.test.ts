@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   closestOnEdge,
-  distanceToEdge,
   edgeAt,
   edgePathData,
   linkedCardPlacement,
@@ -54,9 +53,9 @@ describe("la distanza da un filo (T67)", () => {
   });
 
   it("su un filo dritto la distanza è quella dal segmento; agli estremi quella dal capo", () => {
-    expect(distanceToEdge({ x: 100, y: 0 }, a, b)).toBeCloseTo(0, 6);
-    expect(distanceToEdge({ x: 100, y: 7 }, a, b)).toBeCloseTo(7, 6);
-    expect(distanceToEdge({ x: -6, y: 8 }, a, b)).toBeCloseTo(10, 6);
+    expect(closestOnEdge({ x: 100, y: 0 }, a, b).distance).toBeCloseTo(0, 6);
+    expect(closestOnEdge({ x: 100, y: 7 }, a, b).distance).toBeCloseTo(7, 6);
+    expect(closestOnEdge({ x: -6, y: 8 }, a, b).distance).toBeCloseTo(10, 6);
     expect(closestOnEdge({ x: 50, y: -5 }, a, b).point).toEqual({ x: 50, y: 0 });
   });
 
@@ -65,8 +64,8 @@ describe("la distanza da un filo (T67)", () => {
     const to = { x: 100, y: 100 };
     // Il mezzo della curva è il mezzo della corda (simmetria), ma un punto
     // della corda a un quarto non sta sulla curva.
-    expect(distanceToEdge({ x: 50, y: 50 }, from, to)).toBeLessThan(0.5);
-    expect(distanceToEdge({ x: 25, y: 25 }, from, to)).toBeGreaterThan(5);
+    expect(closestOnEdge({ x: 50, y: 50 }, from, to).distance).toBeLessThan(0.5);
+    expect(closestOnEdge({ x: 25, y: 25 }, from, to).distance).toBeGreaterThan(5);
   });
 });
 

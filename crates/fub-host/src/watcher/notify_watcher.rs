@@ -147,11 +147,17 @@ struct Debounced {
     /// La bandiera del kernel, che questo debouncer possiede finché è vivo.
     watching: Arc<AtomicBool>,
     lifecycle: Arc<SyncLifecycle>,
+    /// Perché la radice non si guarda (`VaultWatcher::start_failure`).
+    failure: Option<String>,
 }
 
 impl VaultWatcher for Debounced {
     fn is_watching(&self) -> bool {
         self.watching.load(Ordering::Relaxed)
+    }
+
+    fn start_failure(&self) -> Option<String> {
+        self.failure.clone()
     }
 }
 
@@ -417,17 +423,19 @@ impl WatcherFactory for NotifyWatcher {
             Some(folders) => folders.cover(debouncer, root.as_std_path()),
             None => debouncer.watch(root.as_std_path(), RecursiveMode::Recursive),
         };
-        if let Err(error) = started {
-            let debouncer = backend.take();
-            drop(guard);
-            drop(debouncer);
-            return Err(error.to_string());
-        }
         drop(guard);
+        // Un avvio fallito si ferma come una chiusura, col `Drop` che aspetta
+        // la consegna già partita: ma non qui, dove chi apre tiene ancora il
+        // turno che quella consegna aspetta.
+        let failure = started.err().map(|error| error.to_string());
+        if failure.is_some() {
+            watching.store(false, Ordering::Release);
+        }
         Ok(Box::new(Debounced {
             state,
             watching,
             lifecycle,
+            failure,
         }))
     }
 }
@@ -436,6 +444,29 @@ impl WatcherFactory for NotifyWatcher {
 mod tests {
     use super::*;
     use notify::event::{AccessKind, AccessMode, CreateKind, DataChange, RemoveKind};
+
+    /// Un avvio che fallisce si ferma come una chiusura: la bandiera, alzata
+    /// prima di guardare, non resta a dire che qualcuno guarda.
+    #[test]
+    fn a_failed_start_does_not_say_it_is_watching() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let root = Utf8Path::from_path(dir.path()).expect("utf8").to_owned();
+        let host = crate::Host::without_watcher();
+        host.open(&root).expect("the vault opens");
+        let workspace = host.debug_workspace(None).expect("workspace");
+        let watching = Arc::new(AtomicBool::new(false));
+        let started = NotifyWatcher.start(
+            &root.join("cartella-che-non-c-e"),
+            workspace,
+            Arc::clone(&watching),
+        );
+        let started = started.expect("the opening stops the failed watcher");
+        assert!(
+            started.start_failure().is_some(),
+            "a missing folder cannot be watched"
+        );
+        assert!(!watching.load(Ordering::Acquire));
+    }
 
     /// 0159 — **chi lascia andare il rilevatore aspetta che abbia finito.**
     ///
@@ -485,6 +516,7 @@ mod tests {
             })),
             watching: Arc::clone(&watching),
             lifecycle,
+            failure: None,
         };
 
         std::fs::write(dir.path().join("note.md"), b"hello").expect("a file that changes");

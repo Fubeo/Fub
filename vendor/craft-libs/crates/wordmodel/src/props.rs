@@ -11,6 +11,22 @@ macro_rules! overlay_fields {
     };
 }
 
+/// A colour and the theme colour it comes from go together: one set replaces both, a theme colour
+/// of `None` included, or the text would go on following the theme.
+macro_rules! overlay_themed {
+    ($dst:ident, $src:ident; $($c:ident $t:ident),*) => {
+        $( if $src.$c.is_some() { ($dst.$c, $dst.$t) = ($src.$c, $src.$t); } )*
+    };
+}
+
+/// Drops a colour the base has too, but only with the same theme colour: the same shade fixed
+/// over a themed one is a difference.
+macro_rules! drop_same_themed {
+    ($dst:ident, $base:ident; $($c:ident $t:ident),*) => {
+        $( if ($dst.$c, $dst.$t) == ($base.$c, $base.$t) { ($dst.$c, $dst.$t) = (None, None); } )*
+    };
+}
+
 macro_rules! drop_same_fields {
     ($dst:ident, $base:ident; $($f:ident),*) => {
         $( if $dst.$f == $base.$f { $dst.$f = None; } )*
@@ -23,16 +39,16 @@ mod para_props;
 mod table_props;
 
 pub use char_props::{
-    CharProps, CombineBrackets, DEFAULT_FONT_SIZE, EastAsianLayout, EmphasisMark, Highlight, Ligatures, LinkHistory, NumChange, PropChange,
-    ThemeFont, Underline, VertAlign,
+    CharProps, CombineBrackets, DEFAULT_FONT_SIZE, EastAsianLayout, EmphasisMark, FontHint, Highlight, Ligatures, LinkFrame, LinkHistory, NumChange,
+    PropChange, ThemeFont, Underline, VertAlign,
 };
-pub use color::{Rgb, TextColor};
+pub use color::{Rgb, TextColor, ThemeColor, ThemeColorChange, ThemeColorName};
 pub use para_props::{
-    Align, Border, BorderStyle, Borders, Kashida, LineSpacing, NumRef, ParaProps, ParagraphTextDirection, TAB_POS_EPS, TabAlign, TabLeader, TabStop,
-    TextAlignment, TextFrame,
+    Align, Border, BorderStyle, Borders, BordersTheme, Kashida, LineSpacing, NumRef, ParaProps, ParagraphTextDirection, TAB_POS_EPS, TabAlign,
+    TabLeader, TabStop, TextAlignment, TextFrame,
 };
 pub use table_props::{
-    CellPicture, CellProps, HeightRule, PictureRepeat, RowProps, TableFloat, TableLook, TableProps, TextDirection, TextVert, VAlign, VMerge,
+    CellPicture, CellProps, Cnf, HeightRule, PictureRepeat, RowProps, TableFloat, TableLook, TableProps, TextDirection, TextVert, VAlign, VMerge,
     anchor_ooxml, valign_from_anchor,
 };
 

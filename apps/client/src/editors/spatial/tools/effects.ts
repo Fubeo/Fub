@@ -35,7 +35,7 @@
 import { formatNumber } from "../number";
 import { BoundsBuilder, type Bounds } from "../scene/geometry";
 import { apply, IDENTITY, type Matrix } from "../scene/matrix";
-import { elementChildren, type DocumentModel, type ElementPart } from "../scene/model";
+import { elementChildren, originalOf, type ContainerNode, type DocumentModel, type ElementPart } from "../scene/model";
 import type { Op } from "../scene/ops";
 import type { Elem, Run } from "../scene/serialize";
 import { length, nonNegativeLength, number, opacity as parseOpacity, reference, transform as parseTransform, trim } from "../scene/values";
@@ -580,32 +580,71 @@ function markersReach(model: DocumentModel, own: Readonly<Record<string, string>
 /// I tag su cui i browser disegnano i marcatori.
 const MARKED: ReadonlySet<string> = new Set(["path", "line", "polyline", "polygon"]);
 
+/// Ciò che serve a misurare: i testi, e il contenuto dei simboli già misurati,
+/// per simbolo e stile ereditato.
+interface Drawn {
+  readonly measure: Measure;
+  readonly symbols: Map<string, Bounds | null | "unknown">;
+}
+
+function childrenBox(model: DocumentModel, container: ContainerNode, style: Inherited, drawn: Drawn): Bounds | null | "unknown" {
+  const out = new BoundsBuilder();
+  for (const child of elementChildren(container)) {
+    const inner = childBox(model, child, style, drawn);
+    if (inner === "unknown") return "unknown";
+    if (inner === null) continue;
+    out.include(inner.min);
+    out.include(inner.max);
+  }
+  return out.finish();
+}
+
+function symbolOf(model: DocumentModel, id: string): ContainerNode | null {
+  for (const child of elementChildren(model.root)) {
+    if (child.kind !== "container" || child.details?.role !== "defs") continue;
+    for (const inner of elementChildren(child)) if (inner.kind === "container" && inner.details?.role === "symbol" && inner.facts.id === id) return inner;
+  }
+  return null;
+}
+
+/// Il contenuto di `symbol`, misurato una volta per stile: simboli dentro
+/// simboli lo chiederebbero un numero di volte che si moltiplica. Uno che
+/// finisse dentro sé stesso non si sa quanto è grande.
+function symbolBox(model: DocumentModel, symbol: ContainerNode, style: Inherited, drawn: Drawn): Bounds | null | "unknown" {
+  const key = `${symbol.facts.id} ${JSON.stringify(style)}`;
+  const known = drawn.symbols.get(key);
+  if (known !== undefined) return known;
+  drawn.symbols.set(key, "unknown");
+  const box = childrenBox(model, symbol, style, drawn);
+  drawn.symbols.set(key, box);
+  return box;
+}
+
 /// Il riquadro di ciò che disegna `node` senza il suo filtro, nelle sue
 /// coordinate (prima del suo `transform`), con lo stile `style` di chi lo
 /// contiene: contorno, punte, testo misurato ed effetti dei figli compresi.
 /// `null` se non disegna niente; `"unknown"` se non si sa, per una parte
 /// estranea, un'immagine o un testo che non si leggono.
-function bareBox(model: DocumentModel, node: ElementPart, style: Inherited, measure: Measure): Bounds | null | "unknown" {
+function bareBox(model: DocumentModel, node: ElementPart, style: Inherited, drawn: Drawn): Bounds | null | "unknown" {
   if (node.details === null) return "unknown";
   const role = node.details.role;
   if (role === "title" || role === "desc") return null;
   const own = plainAttributes(node);
   if (own.get("display")?.trim() === "none") return null;
   const mine = inherit(style, own);
-  if (node.kind === "container") {
-    const out = new BoundsBuilder();
-    for (const child of elementChildren(node)) {
-      const inner = childBox(model, child, mine, measure);
-      if (inner === "unknown") return "unknown";
-      if (inner === null) continue;
-      out.include(inner.min);
-      out.include(inner.max);
-    }
-    return out.finish();
+  if (node.kind === "container") return childrenBox(model, node, mine, drawn);
+  // Un `use` disegna ciò a cui rimanda, dov'è lui.
+  if (role === "instance") {
+    const symbol = symbolOf(model, node.details.symbol!);
+    return symbol === null ? null : symbolBox(model, symbol, mine, drawn);
+  }
+  if (role === "copy") {
+    const original = originalOf(node);
+    return original === null ? null : childBox(model, original, mine, drawn);
   }
   const elem = elemOf(node);
   if (elem === null) return "unknown";
-  if (elem.tag === "text") return textBox(model, elem, mine, measure) ?? "unknown";
+  if (elem.tag === "text") return textBox(model, elem, mine, drawn.measure) ?? "unknown";
   if (elem.tag === "image") {
     const x = length(elem.attrs.x ?? "0");
     const y = length(elem.attrs.y ?? "0");
@@ -623,8 +662,8 @@ function bareBox(model: DocumentModel, node: ElementPart, style: Inherited, meas
 /// Il riquadro di ciò che disegna `node`, come [`bareBox`], col suo filtro:
 /// i suoi effetti, o la regione di un filtro d'altri, oltre la quale nessun
 /// filtro dipinge.
-function drawnBox(model: DocumentModel, node: ElementPart, style: Inherited, measure: Measure): Bounds | null | "unknown" {
-  const box = bareBox(model, node, style, measure);
+function drawnBox(model: DocumentModel, node: ElementPart, style: Inherited, drawn: Drawn): Bounds | null | "unknown" {
+  const box = bareBox(model, node, style, drawn);
   if (box === null || box === "unknown") return box;
   const state = readState(model, node);
   if (state.kind === "effects") return grown(box, visibleReach(state.effects));
@@ -634,8 +673,8 @@ function drawnBox(model: DocumentModel, node: ElementPart, style: Inherited, mea
 
 /// Il riquadro di `child` nelle coordinate di chi lo contiene, col suo
 /// `transform`.
-function childBox(model: DocumentModel, child: ElementPart, style: Inherited, measure: Measure): Bounds | null | "unknown" {
-  const box = drawnBox(model, child, style, measure);
+function childBox(model: DocumentModel, child: ElementPart, style: Inherited, drawn: Drawn): Bounds | null | "unknown" {
+  const box = drawnBox(model, child, style, drawn);
   if (box === null || box === "unknown") return box;
   const written = plainAttributes(child).get("transform");
   const matrix = written === undefined ? IDENTITY : parseTransform(written);
@@ -682,23 +721,34 @@ function otherRegion(model: DocumentModel, id: string, box: Bounds): Bounds | nu
 /// che l'export della selezione e «Adatta la pagina al disegno» devono
 /// contenere. `null` se non disegna niente o non si sa.
 export function visibleBox(model: DocumentModel, node: ElementPart, measure: Measure): Bounds | null {
-  const box = drawnBox(model, node, inheritedBy(node), measure);
+  const box = drawnBox(model, node, inheritedBy(node), { measure, symbols: new Map() });
   return box === "unknown" ? null : box;
 }
 
 /// Vero se `node`, o qualcosa che contiene, ha degli effetti o un filtro:
-/// allora ciò che si vede va oltre la sua geometria.
-export function holdsFilters(node: ElementPart): boolean {
+/// allora ciò che si vede va oltre la sua geometria. Un'istanza e una copia
+/// contengono ciò che disegnano: il loro simbolo, il loro originale. `seen`
+/// sono i simboli già guardati.
+export function holdsFilters(model: DocumentModel, node: ElementPart, seen = new Set<string>()): boolean {
   const own = plainAttributes(node).get("filter");
   if (own !== undefined && trim(own) !== "none") return true;
-  return node.kind === "container" && elementChildren(node).some(holdsFilters);
+  if (node.kind === "container") return elementChildren(node).some((child) => holdsFilters(model, child, seen));
+  if (node.details?.role === "copy") {
+    const original = originalOf(node);
+    return original !== null && holdsFilters(model, original, seen);
+  }
+  const id = node.details?.role === "instance" ? node.details.symbol : undefined;
+  if (id === undefined || seen.has(id)) return false;
+  seen.add(id);
+  const symbol = symbolOf(model, id);
+  return symbol !== null && holdsFilters(model, symbol, seen);
 }
 
 /// La regione del filtro che disegna `effects` su `node`, scritta; `null`
 /// se non si sa il riquadro di ciò che l'oggetto disegna, o se non disegna
 /// niente.
 export function regionOf(model: DocumentModel, node: ElementPart, effects: readonly Effect[], measure: Measure): RegionWrite | null {
-  const box = bareBox(model, node, inheritedBy(node), measure);
+  const box = bareBox(model, node, inheritedBy(node), { measure, symbols: new Map() });
   return box === null || box === "unknown" ? null : boxRegion(box, effects);
 }
 
@@ -890,6 +940,7 @@ export function followEffects(model: DocumentModel, touched: ReadonlySet<string>
     nodes.add(node);
     if (node.kind === "container") for (const child of elementChildren(node)) down(child);
   };
+  const above = new Set<ElementPart>();
   let everything = false;
   for (const id of touched) {
     const node = find(id);
@@ -899,7 +950,13 @@ export function followEffects(model: DocumentModel, touched: ReadonlySet<string>
       continue;
     }
     down(node);
-    for (let up = node.parent; up !== null && up !== model.root && !nodes.has(up); up = up.parent) nodes.add(up);
+    // Chi contiene si guarda da solo, non con gli altri suoi figli: se poi è
+    // toccato anche lui, `down` li visita.
+    for (let up = node.parent; up !== null && up !== model.root && !above.has(up); up = up.parent) {
+      above.add(up);
+      // Il contenuto di un simbolo si vede in ogni sua istanza.
+      if (up.details?.role === "defs") everything = true;
+    }
   }
   if (everything) for (const child of elementChildren(model.root)) down(child);
   // Chi ha un filtro da seguire lo nomina nei suoi attributi: gli altri non
@@ -908,7 +965,7 @@ export function followEffects(model: DocumentModel, touched: ReadonlySet<string>
   const filters = new Set<string>();
   for (const [id, resource] of resourcesOf(model)) if (resource.facts.local === "filter") filters.add(id);
   const sets: Op[] = [];
-  for (const node of nodes) {
+  for (const node of new Set([...nodes, ...above])) {
     if (!node.facts.refs.some((id) => filters.has(id)) || node.details === null || node.details.role === "resource" || !fubAttributes(node).has("effect")) continue;
     const state = readState(model, node);
     if (state.kind !== "effects" || state.filter === null) continue;

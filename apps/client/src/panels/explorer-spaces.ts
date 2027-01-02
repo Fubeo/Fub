@@ -1,7 +1,7 @@
 // L'esploratore: le note fissate, gli spazi, l'ordinamento e il comprimere o espandere tutto.
 import { vaultFolders } from "../host/query";
 import { setIcon, setPinned, setSpace } from "../state/organization";
-import { markedDoc, saveActiveSpace, saveExpanded, saveExplorerSort, state } from "../state/store";
+import { markedDoc, saveActiveSpace, saveExpanded, saveExplorerSort, state, treeOfOpenVault, vaultVisit } from "../state/store";
 import { LEVEL_PAGE, childName, folderNoteOf, type ExplorerSort } from "../rules/organizer";
 import { iconEl } from "../ui/icons";
 import { Lifetime } from "../ui/lifetime";
@@ -26,7 +26,7 @@ import {
   types,
   view,
 } from "./explorer";
-import { namedFolder, noteRow, rowIcon } from "./explorer-rows";
+import { empty, namedFolder, noteRow, rowIcon } from "./explorer-rows";
 
 // --- appuntate, icone, spazi ------------------------------------------------
 
@@ -77,13 +77,18 @@ export function renderAllTitle(): void {
   allCountEl.textContent = total === 0 ? "" : String(total);
 }
 
+// Una riga dell'albero di prima non dice niente dell'organizzazione di questo
+// vault: `setPinned` e le altre scrivono nel vault aperto al momento del gesto.
 export function togglePin(id: string): void {
+  if (!treeOfOpenVault()) return;
   void setPinned(id, !state.meta.pinned.includes(id));
 }
 
 export function chooseIcon(at: MouseEvent, path: string): void {
+  if (!treeOfOpenVault()) return;
+  const visit = vaultVisit();
   pickIcon(at, (icon) => {
-    void setIcon(path, icon ?? null);
+    if (visit === vaultVisit()) void setIcon(path, icon ?? null);
   }, { current: state.meta.icons[path] ?? null });
 }
 
@@ -252,15 +257,18 @@ export function renderSpaceTitle(): void {
 
 /// Cambiare spazio cambia la **radice** dell'albero, quindi cambia quali
 /// cartelle sono visibili: si richiede, non si ridisegna soltanto.
-function selectSpace(path: string | null): void {
+export function selectSpace(path: string | null): void {
   state.activeSpace = path;
   saveActiveSpace();
+  // Il filtro cerca dentro lo spazio: ciò che mostra era dell'altro.
+  filter?.stale();
   void refreshFromKernel(true);
 }
 
 /// Registra una cartella come spazio (se già non lo è) e la seleziona.
 export function addSpace(path: string): void {
-  if (!state.meta.spaces.includes(path)) void setSpace(path, true);
+  // Una cartella dell'albero di prima non è uno spazio di questo vault.
+  if (treeOfOpenVault() && !state.meta.spaces.includes(path)) void setSpace(path, true);
   selectSpace(path);
 }
 
@@ -268,9 +276,12 @@ export function addSpace(path: string): void {
 /// uno spazio è solo un punto di vista, non un contenitore.
 function removeSpace(path: string): void {
   if (!state.meta.spaces.includes(path)) return;
-  if (state.activeSpace === path) state.activeSpace = null;
-  saveActiveSpace();
-  void setSpace(path, false);
+  if (state.activeSpace === path) {
+    state.activeSpace = null;
+    filter?.stale();
+  }
+  if (saveActiveSpace()) void setSpace(path, false);
+  else void refreshFromKernel(true);
 }
 
 /// Il "+" della striscia: un menu con le cartelle del vault non ancora spazi.
@@ -345,15 +356,16 @@ export async function expandAll(): Promise<void> {
     let added = false;
     for (const content of view.folders.values()) {
       for (const sub of content.folders) {
-        if (!state.expanded.has(sub.path)) {
+        if (!empty(sub) && !state.expanded.has(sub.path)) {
           state.expanded.add(sub.path);
           added = true;
         }
       }
     }
     if (!added) break;
-    saveExpanded();
+    const kept = saveExpanded();
     await refreshFromKernel(true);
+    if (!kept) return;
   }
 }
 

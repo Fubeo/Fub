@@ -350,3 +350,79 @@ fn lo_strumento_fonde_due_clic_e_il_terzo_aggiunge_alla_stessa_fusione() {
     let letto = info.reading.expect("la lettura");
     assert_eq!(letto["keys"].as_array().map(Vec::len), Some(3), "{letto}");
 }
+
+fn sincronizza(d: &mut Disegno, testo: &str) {
+    let revision = d.revisione() + 1;
+    d.sincronizza(fub_abi::DrawingSync {
+        revision,
+        change: fub_abi::DrawingChange::Text {
+            text: testo.to_string(),
+        },
+    })
+    .expect("il testo passa");
+    assert!(d.aspetta_il_reimport(std::time::Duration::from_secs(30)));
+}
+
+/// Porta `d` sul testo `da` (se non lo è già) e poi indietro ad `a`, come
+/// dopo un Annulla, aspettando ogni reimport.
+fn annulla(d: &mut Disegno, da: &str, a: &str) {
+    if d.testo() != da {
+        sincronizza(d, da);
+    }
+    sincronizza(d, a);
+}
+
+fn fondi_a_e_b_poi_annulla(d: &mut Disegno) {
+    let e = gesto(d, "blend", &[], "preview", clic(75.0, 125.0, false, false));
+    assert_eq!(e.refused, None, "{e:?}");
+    let e = gesto(d, "blend", &[], "commit", clic(325.0, 125.0, false, false));
+    let t = scritto(BASE, &e);
+    assert_eq!(ricette(&t), ["blend"], "{t}");
+    annulla(d, &t, BASE);
+}
+
+#[test]
+fn dopo_l_annulla_della_fusione_un_clic_su_c_non_fonde() {
+    let (mut d, _) = apri(BASE);
+    fondi_a_e_b_poi_annulla(&mut d);
+    let e = gesto(
+        &mut d,
+        "blend",
+        &[],
+        "commit",
+        clic(200.0, 212.5, false, false),
+    );
+    assert!(e.ops.is_none(), "{e:?}");
+    assert_eq!(e.refused, Some(fub_abi::DrawingRefusal::Empty), "{e:?}");
+}
+
+#[test]
+fn dopo_l_annulla_della_fusione_c_e_a_si_fondono_senza_b() {
+    let (mut d, _) = apri(BASE);
+    fondi_a_e_b_poi_annulla(&mut d);
+    let e = gesto(
+        &mut d,
+        "blend",
+        &[],
+        "preview",
+        clic(200.0, 212.5, false, false),
+    );
+    assert_eq!(e.refused, None, "{e:?}");
+    assert!(e.ops.is_none(), "{e:?}");
+    let e = gesto(
+        &mut d,
+        "blend",
+        &[],
+        "commit",
+        clic(75.0, 125.0, false, false),
+    );
+    let t2 = scritto(BASE, &e);
+    assert_eq!(ricette(&t2), ["blend"], "{t2}");
+    assert!(t2.contains(B), "B resta fuori dalla fusione: {t2}");
+    assert!(!t2.contains(A) && !t2.contains(DORSO), "{t2}");
+    let scelta = e.selection.first().cloned().expect("la fusione è scelta");
+    sincronizza(&mut d, &t2);
+    let info = comando(&mut d, "object.blend.info", &[&scelta], json!({}));
+    let letto = info.reading.expect("la lettura");
+    assert_eq!(letto["keys"].as_array().map(Vec::len), Some(2), "{letto}");
+}

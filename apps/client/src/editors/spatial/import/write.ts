@@ -339,16 +339,26 @@ const emptyContent = (content: Content): boolean => content.paragraphs.every((ru
 /// un contorno o, se `filled`, un riempimento.
 const casts = (look: Look, filled: boolean): boolean => look.shadow === true && (look.stroke !== null || (filled && look.fill !== null));
 
-/// Vero se `node` disegna qualcosa: un gruppo, se lo fa almeno uno dei suoi
-/// oggetti.
-function drawsAny(node: Node): boolean {
+/// Vero se `node`, coi punti portati al loro posto da `at`, disegna
+/// qualcosa: un gruppo, se lo fa almeno uno dei suoi oggetti.
+function drawsAny(node: Node, at: (p: Point) => Point): boolean {
+  const style = { color: DEFAULT_COLOR, width: DEFAULT_WIDTH };
   switch (node.type) {
     case "group":
-      return node.children.some(drawsAny);
+      return node.children.some((child) => drawsAny(child, at));
     case "path":
-      return node.points.length >= 2;
+      if (node.points.length < 2) return false;
+      // Due punti che coincidono non fanno una linea (`Writer.path`).
+      return node.points.length > 2 || node.closed || shapeElem("line", "", at(node.points[0]!), at(node.points[1]!), style, 0) !== null;
     case "ink":
       return node.samples.length > 0;
+    case "text":
+      return !emptyContent(node.content);
+    case "shape": {
+      if (node.form.kind === "library") return true;
+      if (node.form.kind === "outline") return outlineElem(node.form.segments, "", node.box, style) !== null;
+      return shapeElem(node.form.kind, "", at(node.box.min), at(node.box.max), style, 0) !== null;
+    }
     default:
       return true;
   }
@@ -474,8 +484,10 @@ class Writer {
     const first = [...this.resources, ...this.shelf.ops(this.resources.length === 0)];
     const chunks = this.chunks([...first, ...adds]);
     for (const chunk of chunks) this.step("contenuto", chunk);
-    if (chunks.length > 1) this.reroute();
+    // Da qui i connettori non si ricalcolano più a ogni passo: lo fa
+    // `reroute`, per tutti insieme.
     this.lines = false;
+    if (chunks.length > 1) this.reroute();
     for (const crop of this.cropped) this.crop(crop);
     this.placeKept();
     this.spread();
@@ -486,7 +498,7 @@ class Writer {
     layers.forEach((layer, i) => {
       if (layer.locked) locks.push({ op: "set", id: layerIds[i]!, attrs: { "fub:locked": "true" } });
     });
-    this.step("blocchi", locks);
+    for (const chunk of this.chunks(locks)) this.step("blocchi", chunk);
     return this.engine.text;
   }
 
@@ -596,8 +608,8 @@ class Writer {
         for (const child of node.children) this.plan(child, depth < MAX_GROUPS ? depth + 1 : depth);
         break;
     }
-    // Un connettore si attacca a un gruppo soltanto se il gruppo si scrive.
-    const attach = node.type === "group" ? depth < MAX_GROUPS && drawsAny(node) : node.type !== "line";
+    // Un connettore si attacca soltanto a ciò che si scrive.
+    const attach = node.type !== "line" && (node.type !== "group" || depth < MAX_GROUPS) && drawsAny(node, (p) => this.at(p));
     const planned = { outer, centre, attach };
     this.planned.set(node, planned);
     if (node.key !== "") this.hooks.set(node.key, planned);
@@ -780,7 +792,9 @@ class Writer {
     }
     const text = this.label(label, main, box);
     if (label.shadow === true) this.shadowed.push(text.attrs.id!);
-    if (inGroup) return [opaque(main), text];
+    // Nel gruppo del file la forma e l'etichetta stanno da sole: ognuna ha la
+    // sua opacità.
+    if (inGroup) return [opaque(main), opaque(text)];
     return [opaque({ tag: "g", attrs: { id: outer }, children: [main, text] })];
   }
 
@@ -1038,13 +1052,20 @@ class Writer {
     return out;
   }
 
+  /// `op` a passi che il motore accetta: con molti connettori un passo solo
+  /// li supererebbe.
+  private steps(what: string, op: Op | null): void {
+    if (op === null) return;
+    for (const chunk of this.chunks(op.op === "batch" ? op.ops : [op])) this.step(what, chunk);
+  }
+
   /// Ricalcola i connettori dopo un contenuto scritto in più passi: un capo
   /// poteva nominare un oggetto di un passo dopo.
   private reroute(): void {
     const touched = new Set<string>();
     for (const planned of this.hooks.values()) touched.add(planned.outer);
     const op = this.keep(followConnectors(this.model, touched, (id) => this.engine!.holder(id), this.setup.measure));
-    if (op !== null) this.step("connettori", [op]);
+    this.steps("connettori", op);
   }
 
   /// `op` senza i percorsi nuovi dei connettori che tengono il loro.
@@ -1072,7 +1093,7 @@ class Writer {
   private placeLabels(lines: ReadonlySet<string>): void {
     if (lines.size === 0) return;
     const op = this.keep(followConnectors(this.model, lines, (id) => this.engine!.holder(id), this.setup.measure, { op: "batch", ops: [] }));
-    if (op !== null) this.step("etichette dei connettori", [op]);
+    this.steps("etichette dei connettori", op);
   }
 
   /// Ogni etichetta di un connettore dalla parte della linea, e nel punto
@@ -1163,7 +1184,7 @@ class Writer {
       ops.push({ op: "set", id: along.label, attrs: { "fub:along": writeLabelPlace(best.place) } });
       moved.add(along.line);
     }
-    this.step("posto delle etichette dei connettori", ops);
+    for (const chunk of this.chunks(ops)) this.step("posto delle etichette dei connettori", chunk);
     this.placeLabels(moved);
   }
 

@@ -29,6 +29,10 @@ use fub_kernel::storage::{DirEntry, Merge, Stat, VaultStorage};
 use fub_kernel::{data_root, FormatRegistry, MachineSettings, Trust, Workspace};
 use fub_testkit::restore_document;
 
+mod interrupted_restore;
+#[cfg(unix)]
+mod unreadable_plugins;
+
 /// Un provider che non legge niente: qui i documenti servono a esistere, non a
 /// dire qualcosa.
 struct NudoProvider;
@@ -723,6 +727,63 @@ fn an_unreadable_trash_collects_nothing() {
         read_data_item(&root, OFF, &rel).as_deref(),
         Some(&b"dato"[..]),
         "la raccolta ha preso un cestino illeggibile per un cestino vuoto"
+    );
+}
+
+/// **Cestinata mentre la cartella dei plugin non si legge.** I dati restano
+/// sotto il path, e la voce del cestino non deve dire di averli messi al
+/// sicuro: preso per detto, il ripristino sotto un altro nome non li cercava
+/// più, e la raccolta dopo li toglieva.
+#[cfg(unix)]
+#[test]
+fn a_note_trashed_while_the_plugins_folder_is_unreadable_gets_its_state_back() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let (_g, root, mut ws) = vault();
+    let doc = notes(&mut ws, "Nota.md", "testo");
+    write_data_item(&root, OFF, &doc_data::path(&doc, "x"), b"dato");
+    ws.set_icon("Nota.md", Some("📌".into())).expect("icona");
+
+    let plugins = data_root(&root).join("plugins");
+    let set = |mode| {
+        std::fs::set_permissions(&plugins, std::fs::Permissions::from_mode(mode))
+            .expect("permessi della cartella dei plugin")
+    };
+    set(0o000);
+    if std::fs::read_dir(&plugins).is_ok() {
+        // Chi gira da root legge comunque: il guasto non si riproduce.
+        set(0o755);
+        return;
+    }
+    let trashed = ws.delete_document(&doc);
+    set(0o755);
+    let trashed = trashed.expect("cestina");
+    assert!(
+        !ws.doc_data_warnings().is_empty(),
+        "i dati che non hanno seguito si dicono"
+    );
+
+    ws.reindex().expect("riapertura");
+    assert_eq!(
+        read_data_item(&root, OFF, &doc_data::path(&doc, "x")).as_deref(),
+        Some(&b"dato"[..]),
+        "finché la voce è nel cestino i dati restano"
+    );
+
+    let back = restore_document(&mut ws, &trashed, Some(DocId::new("Altrove.md")))
+        .expect("ripristino sotto un altro nome");
+    assert_eq!(
+        read_data_item(&root, OFF, &doc_data::path(&back, "x")).as_deref(),
+        Some(&b"dato"[..]),
+        "e tornano con la nota"
+    );
+    assert_eq!(
+        ws.organization()
+            .icons
+            .get("Altrove.md")
+            .map(String::as_str),
+        Some("📌"),
+        "con la sua icona"
     );
 }
 

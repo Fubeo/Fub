@@ -462,14 +462,14 @@ describe("il file di un documento sparisce da fuori", () => {
     r.type("a");
     const outcome = Promise.resolve(r.sessions.handleExternalRemoval(DOC));
     await vi.advanceTimersByTimeAsync(LEAVE_WAIT_MS + 100);
-    expect(await outcome).toEqual({ kind: "removed", dirty: true, lost: true });
+    expect(await outcome).toEqual({ kind: "removed", dirty: true, lost: true, package: true });
     expect(r.draft()).toBeNull();
   });
 
   it("il motore risponde in tempo: il tasto è nella bozza", async () => {
     const r = await letter({ delayMs: 20 });
     r.type("a");
-    expect(await r.sessions.handleExternalRemoval(DOC)).toEqual({ kind: "removed", dirty: true });
+    expect(await r.sessions.handleExternalRemoval(DOC)).toEqual({ kind: "removed", dirty: true, package: true });
     expect(r.draft()).toBe("aciao");
   });
 });

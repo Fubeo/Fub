@@ -300,6 +300,39 @@ describe("i gesti delle guide", () => {
     surface.dispatchEvent(new PointerEvent("pointercancel", { pointerId: 1, bubbles: true }));
     expect(linee(surface)[0]!.getAttribute("x1")).toBe("100");
   });
+
+  it("Esc a metà annulla lo spostamento o la guida nuova, e il rilascio non arriva agli strumenti", () => {
+    const { ctx, surface, esegui, dopo } = fingi([{ axis: "x", at: 100, locked: false }]);
+    const esc = () => new KeyboardEvent("keydown", { key: "Escape" });
+    expect(ctx.guideKey(esc())).toBe(false);
+    for (const inizio of [[100, 150], [100, 10]] as const) {
+      surface.dispatchEvent(evento("pointerdown", inizio[0], inizio[1]));
+      surface.dispatchEvent(evento("pointermove", 160, 180));
+      expect(ctx.guideKey(new KeyboardEvent("keydown", { key: "Delete" }))).toBe(true);
+      expect(ctx.guideKey(esc())).toBe(true);
+      expect(linee(surface).map((l) => l.getAttribute("x1"))).toEqual(["100"]);
+      surface.dispatchEvent(evento("pointermove", 170, 190));
+      surface.dispatchEvent(evento("pointerup", 170, 190));
+    }
+    expect(esegui).not.toHaveBeenCalled();
+    expect(dopo).not.toHaveBeenCalled();
+    // Il gesto dopo va come sempre.
+    trascina(surface, [100, 150], [140, 150]);
+    expect(esegui).toHaveBeenLastCalledWith("guide.move", { index: 0, pos: 140 });
+  });
+
+  it("se le guide cambiano mentre se ne trascina una, il rilascio non ne tocca un'altra", () => {
+    const { ctx, surface, esegui } = fingi([{ axis: "x", at: 50, locked: false }, { axis: "x", at: 100, locked: false }, { axis: "x", at: 200, locked: false }]);
+    surface.dispatchEvent(evento("pointerdown", 100, 150));
+    surface.dispatchEvent(evento("pointermove", 130, 150));
+    // Un altro riquadro toglie la prima: l'indice 1 ora è la guida a 200.
+    (ctx.scene.root as unknown as { guides: RulerGuide[] }).guides = [{ axis: "x", at: 100, locked: false }, { axis: "x", at: 200, locked: false }];
+    ctx.showGuides();
+    surface.dispatchEvent(evento("pointermove", 140, 150));
+    surface.dispatchEvent(evento("pointerup", 140, 150));
+    expect(esegui).not.toHaveBeenCalled();
+    expect(linee(surface).map((l) => l.getAttribute("x1"))).toEqual(["100", "200"]);
+  });
 });
 
 describe("i tracciati-guida (Crea guide)", () => {
@@ -366,7 +399,7 @@ describe("la scelta delle guide (Seleziona guide di VectorCraft)", () => {
     expect(ctx.guideKey(tasto("Delete"))).toBe(false);
     clic(surface, 50, 150);
     expect(ctx.guideKey(tasto("ArrowRight", { shift: true }))).toBe(true);
-    expect(esegui).toHaveBeenLastCalledWith("object.nudge", { dx: 1, dy: 0, big: true, copy: false, guides: [0] });
+    expect(esegui).toHaveBeenLastCalledWith("object.nudge", { dx: 1, dy: 0, big: true, copy: false, guides: [0] }, false);
     expect(ctx.guideKey(tasto("a"))).toBe(false);
     expect(ctx.guideKey(tasto("Delete"))).toBe(true);
     expect(esegui).toHaveBeenLastCalledWith("guide.remove", { guides: [0] });

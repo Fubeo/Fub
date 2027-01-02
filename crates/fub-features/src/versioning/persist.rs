@@ -458,6 +458,37 @@ pub(super) fn sweep(paths: &[String], host: &mut dyn HostApi) {
     }
 }
 
+/// I file delle cartelle che nessun documento di `docs` nomina: quelle appena
+/// liberate, e quelle col `meta.json` mancante o illeggibile, che la
+/// ricostruzione salta.
+pub(super) fn unclaimed(stored: &[String], docs: &BTreeMap<String, DocVersions>) -> Vec<String> {
+    let named: BTreeSet<&str> = docs.values().map(|doc| doc.dir.as_str()).collect();
+    stored
+        .iter()
+        .filter(|path| {
+            path.split_once('/')
+                .is_some_and(|(dir, _)| !named.contains(dir))
+        })
+        .cloned()
+        .collect()
+}
+
+/// Quante di quelle cartelle tengono ancora dei testi, e quanti sono.
+pub(super) fn strays_in(stored: &[String], docs: &BTreeMap<String, DocVersions>) -> (usize, usize) {
+    let paths = unclaimed(stored, docs);
+    let texts: Vec<&str> = paths
+        .iter()
+        .filter_map(|path| path.split_once('/'))
+        .filter(|(_, name)| {
+            let stem = name.split('.').next().unwrap_or(name);
+            stem.parse::<u64>().is_ok()
+        })
+        .map(|(dir, _)| dir)
+        .collect();
+    let dirs: BTreeSet<&str> = texts.iter().copied().collect();
+    (dirs.len(), texts.len())
+}
+
 /// L'esito di un trasloco: la storia unita, e i blob rimasti indietro.
 pub(super) struct Relocation {
     pub(super) doc: DocVersions,
@@ -813,6 +844,14 @@ pub(super) fn rebuild_from_store(
             let Ok(ts) = stem.parse::<u64>() else {
                 continue; // meta.json e tutto ciò che non è uno snapshot
             };
+            // Una rinomina che cambia l'estensione ricopia ogni contenuto col
+            // nome nuovo: finché quello di prima non si toglie, lo stesso
+            // istante sta sul disco due volte. Vale solo il nome di adesso, che
+            // è l'unico che si legge: una copia col nome di prima, anche
+            // rimasta da sola, è di una versione che non c'è più.
+            if name != snapshot_name(ts, &metadata.doc_id) {
+                continue;
+            }
             // Un'impronta registrata dalla scrittura vale più di una
             // calcolata adesso: se il blob è stato alterato nel frattempo,
             // `read_snapshot` lo vedrà. Il blob nemmeno si apre — l'elenco
@@ -865,13 +904,23 @@ pub(super) fn over_the_cap(
     kind: Option<EntryKind>,
     host: &(impl HostQuery + ?Sized),
 ) -> Result<bool, PluginError> {
+    Ok(size_of(id, kind, host)?.is_some_and(|size| size > MAX_VERSION_BYTES))
+}
+
+/// La dimensione di `id` secondo l'anagrafe, senza aprirlo.
+pub(super) fn size_of(
+    id: &DocId,
+    kind: Option<EntryKind>,
+    host: &(impl HostQuery + ?Sized),
+) -> Result<Option<u64>, PluginError> {
     let folder = id
         .as_str()
         .rsplit_once('/')
         .map_or("", |(folder, _)| folder);
     Ok(entries(host, kind, Some(FolderScope::direct(folder)))?
         .iter()
-        .any(|entry| entry.id == *id && entry.size > MAX_VERSION_BYTES))
+        .find(|entry| entry.id == *id)
+        .map(|entry| entry.size))
 }
 
 /// Il tetto, chiesto prima di leggere, per ciò che il kernel non legge da sé.

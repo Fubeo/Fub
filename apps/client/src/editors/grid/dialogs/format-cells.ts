@@ -12,14 +12,13 @@ import { FONT_SIZES, FONTS, numberFormatOf } from "../comandi/tabs";
 import { themeColors } from "../comandi/palette";
 import type { DialogBuilder, DialogContext } from "./host";
 import { formDialog } from "./form";
-import type { Choice, FieldSpec, Values } from "./fields";
-import { colorField, colorHex, modelColor } from "./colors";
+import { choices, type FieldSpec, type Values } from "./fields";
+import { colorField, colorHex, modelColor, sameColor } from "./colors";
 import { t, type DialogKey } from "./strings";
 
 type Json = Record<string, unknown>;
 
 const object = (value: unknown): Json => (value && typeof value === "object" && !Array.isArray(value) ? (value as Json) : {});
-const choices = (list: readonly (readonly [string, DialogKey])[]): Choice[] => list.map(([value, label]) => ({ value, label: t(label) }));
 
 // ── Numero ──────────────────────────────────────────────────────────────
 
@@ -348,6 +347,21 @@ export function fillOf(values: Values): Json {
 
 // ── La finestra ─────────────────────────────────────────────────────────
 
+/// La linea da cui parte la scheda Bordo: quella dei bordi accesi, se è la
+/// stessa per tutti. Se sono diversi resta senza scelta (stringa vuota), così
+/// ogni linea scelta vale, anche quella sottile; senza bordi accesi è la
+/// sottile automatica, come in Excel.
+function lineValues(borders: Json): Values {
+  const lit = EDGES.map(([, field]) => object(borders[field])).filter((edge) => typeof edge.style === "string" && edge.style !== "None");
+  const [first] = lit;
+  if (!first) return { line: "Thin", lineColor: "Auto" };
+  const color = modelColor(first.color);
+  return {
+    line: lit.every((edge) => edge.style === first.style) ? first.style : "",
+    lineColor: lit.every((edge) => sameColor(modelColor(edge.color), color)) ? color : "",
+  };
+}
+
 /// I valori di partenza di tutte le schede, dallo stile del modello.
 export function styleValues(style: Json): Values {
   const font = object(style.font);
@@ -372,8 +386,7 @@ export function styleValues(style: Json): Values {
     strike: font.strike === true,
     superscript: font.vert === "Superscript",
     subscript: font.vert === "Subscript",
-    line: "Thin",
-    lineColor: "Auto",
+    ...lineValues(borders),
     ...fillValues(object(style.fill)),
     locked: protection.locked !== false,
     hidden: protection.hidden === true,
@@ -389,8 +402,10 @@ export function styleValues(style: Json): Values {
 export function stylePatch(start: Values, values: Values): Json {
   const changed = (key: string): boolean => JSON.stringify(start[key]) !== JSON.stringify(values[key]);
   const patch: Json = {};
-  const numberKeys = ["category", "decimals", "thousands", "negative", "symbol", "type", "code"];
-  if (numberKeys.some(changed)) patch.numFmt = formatCode(values);
+  // Si confronta il codice, non i campi: chi sceglie una categoria e torna
+  // indietro lascia un tipo o un codice diversi in campi che non valgono più.
+  const numFmt = formatCode(values);
+  if (numFmt !== formatCode(start)) patch.numFmt = numFmt;
 
   const align: Json = {};
   if (changed("h")) align.h = values.h;
@@ -418,12 +433,19 @@ export function stylePatch(start: Values, values: Values): Json {
 
   // Un bordo toccato prende lo stile e il colore della linea scelti adesso;
   // uno tolto diventa nessuno. Cambiare soltanto la linea ridisegna i bordi
-  // accesi, come quando in Excel la si sceglie e poi si clicca il bordo.
+  // accesi, come quando in Excel la si sceglie e poi si clicca il bordo: a un
+  // bordo che c'era già va soltanto ciò che si è scelto, così cambiare lo
+  // stile non gli toglie il colore, né il colore lo stile.
   const borders: Json = {};
-  const lineChanged = changed("line") || changed("lineColor");
+  const line: Json = {};
+  if (changed("line")) line.style = values.line;
+  if (changed("lineColor")) line.color = values.lineColor;
   for (const [key] of EDGES) {
-    if (!changed(key) && !(lineChanged && values[key] === true)) continue;
-    borders[key] = values[key] === true ? { style: values.line, color: values.lineColor } : { style: "None", color: "Auto" };
+    if (changed(key)) {
+      borders[key] = values[key] === true ? { style: values.line || "Thin", color: modelColor(values.lineColor) } : { style: "None", color: "Auto" };
+    } else if (values[key] === true && Object.keys(line).length) {
+      borders[key] = { ...line };
+    }
   }
   if (Object.keys(borders).length) patch.borders = borders;
 
@@ -456,7 +478,9 @@ function sample(context: DialogContext, cell: string, empty: boolean): { readonl
     void context.read("formulas.evaluate", { formula: `=TEXT(${cell},"${code}")` }).then((result) => {
       // Un risultato vecchio non copre quello di un codice scritto dopo.
       if (context.life.closed || mine !== turn) return;
-      target.textContent = typeof result === "string" ? result : "";
+      // Il motore avvolge in `value` un risultato che non è un oggetto.
+      const shown = typeof result === "string" ? result : object(result).value;
+      target.textContent = typeof shown === "string" ? shown : "";
     });
   };
   const field: FieldSpec = {
@@ -600,9 +624,9 @@ const formatCells: DialogBuilder = async (context) => {
         label: t("grid.dialog.format.tab.alignment"),
         fields: (current) => [
           { kind: "select", key: "h", label: t("grid.dialog.format.horizontal"), options: choices(H_ALIGN) },
-          { kind: "number", key: "indent", label: t("grid.dialog.format.indent"), min: 0, max: 250 },
+          { kind: "number", key: "indent", label: t("grid.dialog.format.indent"), min: 0, max: 250, whole: true },
           { kind: "select", key: "v", label: t("grid.dialog.format.vertical"), options: choices(V_ALIGN) },
-          { kind: "number", key: "rotation", label: t("grid.dialog.format.rotation"), min: -90, max: 90, disabled: current.stacked === true },
+          { kind: "number", key: "rotation", label: t("grid.dialog.format.rotation"), min: -90, max: 90, whole: true, disabled: current.stacked === true },
           { kind: "check", key: "stacked", label: t("grid.dialog.format.stacked") },
           {
             kind: "section",
@@ -691,10 +715,7 @@ const formatCells: DialogBuilder = async (context) => {
       }
       return true;
     },
-    params: (current) => {
-      const patch = stylePatch(start, current);
-      return Object.keys(patch).length ? { style: patch } : { style: {} };
-    },
+    params: (current) => ({ style: stylePatch(start, current) }),
   });
 };
 

@@ -25,8 +25,8 @@ La cartella viene scelta in ordine:
 
 | Percorso relativo | Classe | Schema | Contenuto |
 |---|---|---:|---|
-| `settings.json` | autorevole | 1 | impostazioni della macchina |
-| `vaults.json` | autorevole | 1 | vault recenti, preferiti, nome e icona |
+| `settings.json` | autorevole | 2 | impostazioni della macchina; se il file è un collegamento si sostituisce il file vero, il collegamento resta, e un disco pieno lascia il contenuto di prima |
+| `vaults.json` | autorevole | 1 | vault recenti, preferiti, nome e icona; le scorciatoie di ogni vault già guardate, anche profilo per profilo |
 | `view-state.json` | autorevole locale | 1 | stato delle view di questa macchina |
 | `themes/<id>/manifest.json` | installato | manifest | identità e compatibilità del tema; `extends`, `fonts` e `icons` facoltativi |
 | `themes/<id>/` | installato | per tema | fogli (`sheet-light.css`, `sheet-dark.css`), `skin.css` e asset; con `extends` i fogli sono facoltativi (vedi [Temi installati](permissions-and-security.md#temi-installati)) |
@@ -166,7 +166,7 @@ consenso e non ripiega mai sul vault privato.
 | `X/_index.<ext>` | utente | pagina della cartella `X` ([0229](../decisions/0229-pagina-della-cartella.md)) |
 | allegati e file sconosciuti | utente | contenuto da preservare |
 | `.trash/` | utente | file cestinati |
-| `.fub/` | servizio | stato, cache e storage namespaced |
+| `.fub/` | servizio | stato, cache e storage namespaced; come `.trash/` si riconosce con ogni maiuscola: su macOS e Windows `.FUB/` è la stessa cartella |
 
 Un file sconosciuto esiste anche se nessun provider lo riconosce. Non viene
 eliminato né escluso da un backup senza una scelta esplicita.
@@ -183,7 +183,7 @@ essere la cartella di un motore nativo con lock propri: `.tantivy-writer.lock`
 e `.tantivy-meta.lock` dell'indice di ricerca restano, stabili per
 costruzione. La forma riservata riguarda i file: `Cargo.lock`, i contenuti di
 directory con nomi simili e un `.<nome>.lock` non vuoto restano dati
-dell'utente.
+dell'utente. Se il nome del lock passerebbe 255 byte, `<nome>` è `<inizio>~<impronta>`.
 
 ## Stato del vault
 
@@ -193,10 +193,10 @@ dell'utente.
 | `.fub/workspace.json` | autorevole | 1 | organizzazione; un'icona (`icons`) è un'emoji o `fub:<nome>`, una figura della shell (in lettura anche il nome nudo), e una versione di prima ne mostra il testo |
 | `.fub/journal.jsonl` | autorevole operativo | 1 | registro mutazioni |
 | `.fub/mounts.json` | autorevole | 1 | kernel/host mount esterni espliciti |
-| `.fub/drafts/` | autorevole | 1 | bozze non consolidate |
+| `.fub/drafts/` | autorevole | 1 | bozze non consolidate; un path che codificato passerebbe 255 byte ha per nome `<inizio>~<impronta>`, e il documento lo dice il record |
 | `.fub/rename-recovery/*.json` | autorevole operativo | 1 | kernel/host rinomina |
 | `.fub/data/entries.json` | derivata | 5 | anagrafe dei file |
-| `.fub/data/trash/*.json` | sidecar | 1 | provenienza del cestino |
+| `.fub/data/trash/*.json` | sidecar | 1 | provenienza del cestino; un nome che passerebbe 255 byte è `<inizio>~<impronta>` |
 | `.fub/plugins/<id>/` | per-plugin | proprio | storage persistente namespaced |
 | `.fub/plugins/fub.commands/archive-recovery.json` | autorevole operativo | 1 | `fub.commands` |
 | `.fub/plugins/fub.draw/profili/*.json`, `.fub/plugins/fub.draw/predefinito.json`, `.fub/plugins/fub.draw/doc/*/profilo-pdf.json`, `.fub/plugins/fub.draw/doc/*/esportazione-pdf.json` | autorevole | 1 | profili, predefiniti (del vault e per tipo) e memoria per nota dell'esportazione in PDF ([il formato](pdf-export-format.md)) |
@@ -213,12 +213,12 @@ Gli intent di rinomina hanno un nome deterministico derivato da sorgente,
 destinazione e revisione della preimmagine. Lo schema 1 conserva stato
 (`active` o `cancelled`), path, preimmagine e riscritture dei backlink con la
 revisione risultante attesa. L'intent viene pubblicato prima di spostare
-side-data o file. Alla riapertura, dopo l'indicizzazione completa, l'host
-classifica i byte osservati: riprende in avanti soltanto una preimmagine ancora
-alla sorgente, completa le riscritture se la stessa preimmagine è già alla
-destinazione e riprende all'indietro uno stato `cancelled`. Collisioni,
-preimmagini cambiate o posizioni ambigue restano conflitti senza
-sovrascrittura. Un record corrotto o con schema futuro resta sul disco e viene
+side-data o file. Alla riapertura, dopo l'indicizzazione completa, l'host guarda
+sotto quale dei due nomi sta il file, anche se cambiato: alla sorgente riprende
+in avanti, alla destinazione completa le riscritture, `cancelled` torna
+indietro. Un backlink cambiato nel frattempo resta com'è, con una riga nel
+registro; senza più nessuno dei due file l'intent si toglie, con tutti e due
+resta un conflitto senza sovrascrittura. Un record corrotto o con schema futuro resta sul disco e viene
 segnalato senza impedire il recupero degli altri record validi.
 
 `archive-recovery.json` conserva l'intero batch di `vault.archive`: ogni voce
@@ -226,9 +226,13 @@ ha sorgente, destinazione, preimmagine e stato `pending`, `done` o `conflict`.
 Il comando valida tutte le preimmagini e le destinazioni prima della prima
 mutazione, quindi pubblica il record. Dopo ogni rinomina ne aggiorna lo stato;
 alla riapertura riconcilia anche il caso in cui il file sia stato spostato ma
-lo stato non sia ancora stato scritto. Il record terminale viene rimosso. I
-file compagni `*.lock` dello storage non sono intent e vengono ignorati dalla
-scansione.
+lo stato non sia ancora stato scritto. Quando una rinomina del batch riscrive i
+link di una voce ancora `pending`, che fino a quel momento combaciava con la
+sua preimmagine, il record prende la preimmagine nuova insieme allo stato; una
+voce cambiata da altri resta un `conflict`. Un'interruzione fra la rinomina e
+quella scrittura può lasciare un `conflict` di troppo, che non sposta né
+sovrascrive niente. Il record terminale viene rimosso. I file compagni `*.lock`
+dello storage non sono intent, e la scansione li ignora.
 
 `mounts.json` è un oggetto JSON con `schema: 1` e `mounts`: ogni voce
 contiene `mount` (`name`, `target` assoluto, `namespace`) e `identity`
@@ -237,22 +241,20 @@ registrazione: senza collegamenti negli antenati, nella forma di
 `canonicalize` (su Windows quella estesa `\\?\`). Il namespace è l'identità
 stabile di routing; non è un `DocId` del vault. L'assenza del file significa
 nessun mount. Uno schema futuro, un file corrotto o duplicati strutturali
-vengono rifiutati, non reinterpretati come registro vuoto né sovrascritti. Una singola destinazione assente, sostituita
-o non più verificabile resta invece configurata ma inattiva: il vault apre,
-pubblica una diagnostica e non espone quella rotta; `mount.remove` continua a
-poterla eliminare senza toccare i byte esterni. Gli aggiornamenti fondono una
+vengono rifiutati, non reinterpretati come registro vuoto né sovrascritti. Una
+singola destinazione assente, sostituita o non più verificabile resta invece
+configurata ma inattiva: il vault apre, pubblica una diagnostica e non espone
+quella rotta; `mount.remove` continua a poterla eliminare. Unmount modifica solo
+il registro, mai i byte nella cartella esterna. Gli aggiornamenti fondono una
 singola aggiunta/rimozione sotto il lock atomico dello storage; l'aggiunta
 rivalida identità e componenti senza symlink prima e dopo il commit e annulla la
-voce se la seconda verifica fallisce. Unmount modifica solo il registro, mai i
-byte nella cartella esterna. I contenuti esterni non sono inclusi nello snapshot
-globale del vault: il backup conserva il riferimento.
-
-Il nome esatto delle chiavi sotto lo storage plugin appartiene al plugin.
+voce se la seconda verifica fallisce. I contenuti esterni non sono nello
+snapshot globale del vault: il backup conserva il riferimento.
 
 ## Storage dei plugin
 
-Lo storage persistente usa una radice per id. Due esempi mostrano perché la
-classificazione è per proprietario:
+Lo storage persistente usa una radice per id, e il nome esatto delle chiavi lì
+sotto appartiene al plugin. Gli esempi mostrano perché si classifica per proprietario:
 
 ### Ricerca
 
@@ -267,13 +269,16 @@ dalla stessa coda: gli opstamp seguono l'ordine di arrivo, e una cancellazione
 arrivata dopo un'aggiunta la colpisce. Ciò che è in coda non è durevole: se
 l'app muore prima del commit, alla riapertura quei documenti si rileggono.
 
+Il manifest accanto all'indice tiene l'impronta di ogni documento. Se manca o è
+di un altro indice, i documenti si rileggono e quelli cancellati ad app chiusa si
+cercano nell'indice stesso; finché non è fatto, lo dichiara in `unaccounted`.
+
 ### Promemoria
 
 `fub.tasks` scrive in `.fub/data/plugins/fub.tasks/reminders.json` i
 promemoria che ha ricavato da ogni nota, con la revisione del sorgente da cui
 li ha ricavati: è ciò che gli permette di dire «questa nota ce l'ho» alla
-riapertura senza rileggerla
-([la riapertura tiepida](../architecture/plugin-runtime.md#la-riapertura-tiepida)).
+riapertura senza rileggerla ([la riapertura tiepida](../architecture/plugin-runtime.md#la-riapertura-tiepida)).
 Il file è una cache (`HostApi::cache_write`): sta fuori dal backup e dallo
 spazio dati del plugin, e perderlo costa solo una rilettura.
 
@@ -320,12 +325,30 @@ conservati (`version.keep`), rinomine, ripristino e recupero sono in
 ```
 
 Il journal è scritto prima dell'apply e nomina ogni bersaglio che il piano crea o
-sostituisce (schema 1). Una ricevuta la lascia l'importer subito dopo ogni
-scrittura riuscita, con la revisione che il bersaglio ha avuto in quell'istante;
-il commit le raccoglie nel journal e le toglie quando chiude. Un importer che non
+sostituisce (schema 1). Prima di ogni scrittura l'importer lascia una ricevuta
+con l'impronta dei byte che sta per scrivere (`intends`), e a scrittura riuscita
+la completa con la revisione di quei byte, non con una riletta dal disco; il
+commit le raccoglie nel journal e le toglie quando chiude. Le ricevute rimaste da
+un giro precedente dello stesso job si tolgono prima di salvare il journal nuovo,
+e se non si riesce l'import non comincia. Un import committato si prova solo col
+suo journal: una ricevuta sciolta trovata dopo non conta. Un importer che non
 lascia ricevute (un componente di terzi) è ammesso: i suoi bersagli si provano
 con ciò che il suo rapporto dichiara scritto e con l'impronta riletta subito
-dopo l'apply.
+dopo l'apply. Se la ricevuta non si salva prima della scrittura, la nota non si
+scrive, l'import si ferma e torna indietro.
+
+Una nota scritta fuori dal piano entra nel journal dalla sua ricevuta (anche
+dopo una chiusura improvvisa) o dal rapporto, e il rollback toglie anche quella.
+Se c'è solo l'impronta di ciò che si stava per scrivere, la nota si toglie quando
+ha ancora quei byte; se non c'è non resta niente da fare, e se ne ha altri il
+rollback si ferma e la nomina. Fuori dal piano un importer crea soltanto: una
+nota che il preflight non ha visto non ha preimmagine, quindi non si sostituisce.
+
+Il journal sta in 16 MiB, sedici volte il piano (1 MiB): un piano accettato ci
+sta sempre, col rapporto. Il controllo si fa anche prima della prima scrittura.
+Del rapporto si registrano le righe dell'apply solo se non sono più di quelle
+dell'anteprima. Una versione di Fub che ammetteva 1 MiB rifiuta un journal più
+grande, e quell'import non si può annullare da lì.
 
 Il rollback riporta indietro soltanto ciò che l'import può provare scritto da
 sé: un bersaglio la cui revisione attuale è quella della ricevuta (o, senza
@@ -385,14 +408,50 @@ nessun plugin lo scrive. Il nome è riservato davvero: un plugin che lo nomina i
 `data_list` non lo elenca. La raccolta lo toglie per le voci che non sono più nel
 cestino.
 
+Una riga di `entries.json` senza `fingerprint` dice che la nota c'era e non che cosa
+conteneva: la sua data non era ancora passata quando Fub l'ha guardata, e la
+prossima apertura rilegge il file.
+
+Una riga di `entries.json` può nominare un file che non c'è più: resta finché non
+si sa se la nota è stata cancellata o rinominata. Il suo campo facoltativo
+`rejoin` dice chi potrebbe essere: `names` (al più 32 nomi), `certain` (la
+rinomina è riconosciuta e i dati sono ancora da spostare), `more` (i nomi erano
+di più). Sulla riga di un file che c'è, `rejoin.appeared` (`size`, `mtime`) dice
+che è comparso e che nessuna apertura finita l'ha ancora confrontato con le note
+sparite. `rejoin.unread` (`size`, `mtime`, `identity` se si sa) è un altro file,
+mai letto, trovato alla chiusura sotto il nome della nota: `identity` della riga
+resta quella del file da cui viene l'impronta, e finché ci sono tutti e due la
+nota non si accoppia con nessuno. `rejoin.occupied` dice che uno dei nomi
+possibili era di un'altra nota: anche se resta il solo, non basta ad
+accoppiarla. Lo schema non cambia: una tabella senza il campo si legge come prima, e
+una copia di Fub più vecchia lo ignora e lo toglie alla scrittura successiva,
+con le righe dei file che non ci sono più.
+
+La tabella intera si scrive a fine apertura e alla chiusura, ma una rinomina
+aggiunge subito in coda, a dati spostati, due righe: `upsert` del nome nuovo,
+senza `metadata` né `change_stamp`, e `remove` del vecchio (o `upsert`, se lì è
+rimasto qualcosa). Così un processo morto prima della scrittura intera non fa
+spostare i dati due volte. Queste righe aspettano il disco; la prima riga di una
+nota nata nella sessione, e quella di una sparita in dubbio, no. Una coda
+troncata si ferma all'ultima riga intera. Se l'aggiunta non riesce, le righe
+partono con la prossima. Una copia di Fub più vecchia le legge.
+
+Finché un'apertura non ha finito il confronto, un file cambiato ad app chiusa
+tiene la riga di prima, se quel giorno è sparita qualche nota: dice di chi sono i
+dati sotto quel nome.
+
 Il sidecar ha un campo facoltativo `parked` con l'organizzazione della nota
 (`icon`, `pinned_at`, `ordered_at`, tutti facoltativi). Non cambia la versione
 dello schema: la sua presenza, anche vuota, dice che la voce è stata
 cestinata con lo stato parcheggiato, e un sidecar senza `parked` è una voce di
-una versione precedente, il cui stato sta ancora sotto il path d'origine. Una
+una versione precedente, o una i cui dati non si sono lasciati spostare tutti: il
+suo stato sta ancora sotto il path d'origine. Una
 copia di Fub più vecchia ignora il campo: ripristinando una voce nuova lascia lo
 stato parcheggiato (che la raccolta toglie poi, perché la voce non c'è più) e
 non riporta l'organizzazione.
+
+Il campo facoltativo `restoring` (`entry`, `to`) c'è solo durante un ripristino.
+Se Fub muore a metà, la prossima apertura riporta alla nota dati e organizzazione.
 
 Il comando esplicito `trash.os` (`doc` obbligatorio) tenta invece il cestino
 del sistema. Su Linux usa la directory Trash freedesktop sotto
@@ -464,6 +523,17 @@ lo stesso host il lease è condiviso: riaprire un vault già aperto, o aprirlo i
 due chiamate concorrenti, non si esclude da solo. Snapshot e azzeramento della
 demo tengono il lease dalla chiusura alla riapertura.
 
+Se accanto alla radice non si può scrivere (cartella madre in sola lettura, o
+vault nella radice di un disco) il vault si apre lo stesso: vale il lock fratello
+che c'è già, preso in sola lettura, oppure `.fub/writer.lock` dentro il vault. Lì
+la radice non si può rinominare, quindi l'inode non cambia. Chi tiene uno dei due
+file controlla anche l'altro, e lo scrittore resta uno. Uno dei due che esiste
+ma non si lascia aprire ferma l'apertura, anche quello interno quando si tiene il
+fratello: non si saprebbe se un altro processo scrive. `.fub/writer.lock` è un file
+vuoto senza versione: non è contenuto, e gli snapshot lo escludono. Uno snapshot
+su questo vault non si può applicare, e un record di ripristino rimasto accanto
+alla radice ferma l'apertura finché la cartella madre non torna scrivibile.
+
 Con il vault aperto nell'app desktop, la CLI e l'host nativo del clipper non
 trovano soltanto `busy`: chiedono all'app per il canale di controllo, e l'app
 scrive con le sue sessioni. L'indirizzo e il token del canale stanno in
@@ -474,76 +544,6 @@ dall'app. Le regole sono in
 
 ## Snapshot globale offline
 
-L'applicazione globale di uno snapshot è distinta dal backup per-file di
-`fub.versioning` e dal drill indipendente dell'issue
-[#7](https://github.com/Fubeo/Fub/issues/7). Lo scope completo comprende
-documenti, allegati, file sconosciuti, `.trash/`, ogni voce autorevole sotto
-`.fub/` e lo storage autorevole dei plugin. La configurazione macchina resta
-fuori dal vault. Le cache dichiarate ricostruibili non entrano nel manifest:
-`.fub/data/plugins/<id>/` è cache solo quando contiene `.fub-cache-root`;
-altrimenti è storage autorevole legacy. Le letture e le scritture dei dati di
-un plugin scelgono la radice con la stessa regola: se il disco non sa dire se
-la radice o il marker ci sono, rispondono con l'errore invece di scegliere.
-La prima scrittura di cache posa il marker soltanto dopo aver portato i dati
-legacy in `.fub/plugins/<id>/`, sia dal percorso diretto sia da un job. Se la
-radice canonica esiste già, le voci passano una per una senza sostituzione.
-Un nome presente in entrambe le radici ferma la scrittura di cache: il marker
-non si posa e la radice legacy resta autorevole.
-
-Il modulo `fub_kernel::snapshot` usa un manifest schema 1, ordinato per path
-relativo normalizzato. Ogni entry registra classe, proprietario, schema quando
-applicabile, dimensione e digest SHA-256. Il kernel non possiede il
-`FormatRegistry`: documenti, allegati e sconosciuti usano una sola classe
-`user`; settings/organizzazione/drafts/journal, cestino, sidecar e plugin hanno
-classi proprie. Il preflight rifiuta versioni future, path assoluti o con
-traversal, duplicati, symlink, file speciali, entry mancanti e mismatch di
-dimensione o digest.
-
-La base revision è il digest deterministico del manifest autorevole live.
-L'applicazione richiede un vault chiuso/quiescente e una radice canonica priva
-di symlink, prende un lock cooperativo stabile sibling, prepara uno staging
-privato e ricontrolla la base revision
-immediatamente prima del commit. Un record persistente coordina `prepare`,
-`commit` e `finalize`: la root precedente resta in un contenitore `.old` finché
-la nuova è pubblicata. La recovery startup riconosce solo schema, id e nomi
-propri, completa o annulla la fase osservata e non cancella artefatti ignoti.
-Se la root pubblicata non corrisponde al manifest atteso e la precedente è
-ancora intera, la recovery rimette la precedente al suo posto e sposta la
-pubblicata accanto, in un contenitore `.rejected` che non cancella: il vault
-si riapre invece di restare bloccato.
-
-
-Per lo schema 1 la pubblicazione ricrea il contenitore con directory POSIX
-`0700` e file `0600`, anche se la sorgente aveva permessi più permissivi:
-owner, ACL, xattr e bit executable non fanno parte del manifest e non vengono
-preservati. Su Windows non c'è questa normalizzazione POSIX: ACL e proprietà
-sono quelle con cui il filesystem crea lo staging (normalmente ereditate dal
-parent), non sono rappresentate né garantite dallo snapshot.
-Writer cooperativi ottengono all-or-old-or-new. Writer esterni, filesystem senza
-rename o fsync durevoli e guasti che impediscono il rollback sono fuori dalla
-garanzia universale; l'esito espone una necessità di recovery invece di fingere
-atomicità. Alla riapertura le cache escluse sono invalidate e ricostruite.
-
-I comandi dell'host `vault.snapshot.create` (`target`) e `vault.snapshot.apply`
-(`source`, `backup`) portano questo protocollo nel registro dei comandi. Le
-destinazioni sono path assoluti, nuovi e fuori dal vault. Entrambi chiudono il
-vault, lavorano sotto il claim di applicazione e lo riaprono anche dopo un
-errore, così la recovery dell'apertura completa o annulla la fase osservata.
-Il ripristino legge e valida lo snapshot prima di chiudere il vault. Poi
-cattura lo stato attuale e lo scrive in `backup`, e riallinea la base revision
-dello snapshot su quella appena catturata prima di applicarlo. La prova a vuoto
-esegue gli stessi controlli di destinazione e di lettura senza chiudere niente.
-Dopo il ripristino la shell ricarica la finestra, perché ogni stato in memoria
-appartiene al contenuto sostituito.
-La shell offre i due comandi nel menu File e nel menu del chip del vault. Nel
-loro modulo ogni path ha un «Scegli…» che apre il dialogo di sistema: una
-cartella esistente per `source`, il dialogo di salvataggio per un nome nuovo in
-`target` e `backup`. Il path scelto resta nel campo e arriva al comando di
-sempre: non esiste una porta IPC dedicata.
-
-Il drill backup/restore dell'issue #7 resta una prova offline separata del
-fixture storico e del restore completo con `Host`; non è l'applicatore globale
-e il suo manifesto indipendente può mantenere l'impronta legacy prevista dal
-drill. `fub.versioning::version.restore` resta invece una scrittura CAS di un
-solo documento.
-
+Il contenitore di uno snapshot dell'intero vault, il suo manifest, la recovery e i
+comandi che lo creano e lo applicano sono in
+[vault-snapshot.md](vault-snapshot.md).

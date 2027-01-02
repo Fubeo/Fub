@@ -351,7 +351,10 @@ export function createList<T>(options: ListOptions<T>): ListHandle<T> {
   });
   lifetime.listen(container, "mousedown", (event) => {
     // Il fuoco è di un campo: premere una riga non deve toglierglielo.
-    if (owner !== container && rowOf(event.target)) event.preventDefault();
+    // Una riga che si trascina invece deve poter partire: annullare la
+    // pressione annullerebbe anche il trascinamento.
+    const row = rowOf(event.target);
+    if (owner !== container && row && row.el.getAttribute("draggable") !== "true") event.preventDefault();
   });
   if (roving) {
     lifetime.listen(container, "focusin", (event) => {

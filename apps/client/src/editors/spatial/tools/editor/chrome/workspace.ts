@@ -15,12 +15,14 @@ import { t } from "../../../strings";
 import type { ToolId, Workspace } from "../../registry";
 import { openToolbarDialog } from "../../toolbar-dialog";
 import type { EditorContext } from "../context";
-import { gesture } from "../../edit";
 import { elemDi, opsDellEsito } from "../../../motore/gesti";
+import { livelloPerMotore } from "../../../motore/livello-gesto";
+import { scriviOps } from "../../../motore/livello-provvisorio";
 import { segniComeForma } from "../../../motore/tracciati";
 import { IDENTITY } from "../../../scene/matrix";
 import type { Sezioni } from "../../../completo/sezioni";
-import { railLayout } from "./rail";
+import { CONTAGOCCE, prendiLoStile } from "./contagocce-completo";
+import { railLayout } from "../../column-layout";
 import { comandoDiFub, statoClienteCompleto, voceClienteCompleto } from "./status";
 import { eseguiVoceClient } from "./commands";
 import { statoFoglioVuoto } from "../foglio-vuoto";
@@ -278,10 +280,11 @@ export function installWorkspace(ctx: EditorContext): void {
               selezione: () => ctx.selection,
               strumento: (id) => ctx.sceltaMotore(id),
               seleziona: (ids) => ctx.select(ids, true),
+              tornaAScegliere: () => void ctx.backToSelect(),
               inFila: (lavoro, tarda) => ctx.inFila(lavoro, tarda),
               anteprima: (anteprima) =>
                 ctx.showShape(
-                  anteprima === null ? null : (elemDi(anteprima.shape) ?? segniComeForma(anteprima.overlays ?? [], ctx.camera.scale)),
+                  anteprima === null ? null : (elemDi(anteprima.shape) ?? segniComeForma(anteprima.overlays ?? [], ctx.camera.scale, ctx.docUnit())),
                   IDENTITY,
                 ),
               stato: () => {
@@ -295,8 +298,8 @@ export function installWorkspace(ctx: EditorContext): void {
                 const punti = id === null ? undefined : ctx.statoStrumento(id)?.anchors;
                 return Array.isArray(punti) ? punti : [];
               },
-              // Il livello corrente del disegno, per Sposta sul livello corrente.
-              livello: () => ctx.currentLayer()?.id ?? null,
+              // Il livello corrente del disegno, per i comandi che valgono lì.
+              livello: () => livelloPerMotore(ctx),
               rileggiStato: () => {
                 const id = ctx.motoreTool;
                 if (id !== null && !ctx.disposed) ctx.rileggiStato(id);
@@ -305,8 +308,13 @@ export function installWorkspace(ctx: EditorContext): void {
                 const letto = opsDellEsito(ops);
                 return "ops" in letto ? letto.ops : null;
               },
-              commit: (ops, nome) => ctx.commit({ name: nome }, gesture(ops)) !== null,
+              commit: (ops, nome) => scriviOps(ctx, { name: nome }, ops),
+              staccati: () => {
+                const agganciati = ctx.hookedIn(ctx.selectedUnits());
+                return () => ctx.detachedNote(agganciati);
+              },
               annuncia: (testo) => ctx.announce(testo),
+              rifiuta: (testo) => ctx.refuse(testo),
               diFub: (id) => comandoDiFub(ctx, id),
               client: (id) => eseguiVoceClient(ctx, id),
             },
@@ -321,7 +329,11 @@ export function installWorkspace(ctx: EditorContext): void {
           // (`sceltaMotore`): una famiglia che non arriva non fa partire il gesto.
           ctx.preparaStrumento = (id) => aperto!.preparaStrumento(id);
           // Il clic senza trascinare di uno strumento di forma apre la sua finestra (T13).
-          ctx.clicStrumento = (strumento, punto, doppio) => aperto?.clicStrumento(strumento, punto, doppio);
+          ctx.clicStrumento = (strumento, punto, doppio) => {
+            if (aperto === null) return;
+            if (strumento === CONTAGOCCE) void prendiLoStile(ctx, [punto.x, punto.y], aperto.copiaDelContagocce).catch((error: unknown) => console.error(error));
+            else aperto.clicStrumento(strumento, punto, doppio);
+          };
           // Un grafico disegnato trascinando apre i suoi dati.
           ctx.gestoFinito = (strumento) => aperto?.gestoFinito(strumento);
           // Le caselle degli strumenti del motore (K6 T11) cambiano col nome e
@@ -332,6 +344,9 @@ export function installWorkspace(ctx: EditorContext): void {
             ctx.syncRail(ctx.editable());
             ctx.syncInsert();
             ctx.sincronizzaFila();
+            // I tasti che i pulsanti mostrano sono quelli che valgono adesso.
+            ctx.syncKeyNames();
+            ctx.syncArrange();
             // L'indice o il motore che arrivano (o si spengono) cambiano le
             // lettere e la ricerca dell'invito del foglio vuoto.
             ridisegnaInvito(ctx);

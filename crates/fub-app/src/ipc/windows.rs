@@ -15,6 +15,15 @@ pub(crate) async fn open_document_window(
 }
 
 #[tauri::command]
+pub(crate) fn list_document_windows(
+    app: AppHandle,
+    window: tauri::WebviewWindow,
+    registry: State<document_windows::DocumentWindows>,
+) -> Result<Vec<document_windows::DocumentWindowListed>, PluginError> {
+    document_windows::list_document_windows(app, window, registry)
+}
+
+#[tauri::command]
 pub(crate) fn close_document_window(
     app: AppHandle,
     window: tauri::WebviewWindow,

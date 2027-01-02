@@ -199,6 +199,10 @@ export const MIN_FIT = 0.3;
 const INDEX = "exportDiagram";
 const FIT = "data-export-fit";
 
+/// Il `--diagram-min-width` scritto da `ui/mermaid.ts` prima di azzerarlo per
+/// la stampa, così alla reimpaginazione dopo torna com'era.
+const savedDiagramMinWidth = new WeakMap<HTMLElement, { readonly before: string; readonly written: string }>();
+
 /// Prepara la resa montata (`page`, larga quanto la colonna) per le pagine.
 /// Si chiama a ogni nuova impaginazione: ciò che ha fatto la volta prima lo
 /// rifà da capo, perché la colonna può essere cambiata.
@@ -281,7 +285,16 @@ function showLastGood(figure: HTMLElement, index: number, memory: DiagramMemory)
 function fitToColumn(page: HTMLElement, measure: FitMeasure): void {
   for (const element of page.querySelectorAll<HTMLElement>(`[${FIT}]`)) {
     element.style.removeProperty("zoom");
-    element.style.removeProperty("--diagram-min-width");
+    const saved = savedDiagramMinWidth.get(element);
+    if (saved !== undefined) {
+      // Rimette il valore di prima solo se è rimasto il nostro: altrimenti
+      // `ui/mermaid.ts` ha ridisegnato il diagramma e il suo valore resta.
+      if (element.style.getPropertyValue("--diagram-min-width") === saved.written) {
+        if (saved.before === "") element.style.removeProperty("--diagram-min-width");
+        else element.style.setProperty("--diagram-min-width", saved.before);
+      }
+      savedDiagramMinWidth.delete(element);
+    }
     element.removeAttribute(FIT);
   }
   for (const note of page.querySelectorAll(".export-fit-note")) note.remove();
@@ -304,8 +317,13 @@ function fitToColumn(page: HTMLElement, measure: FitMeasure): void {
     const { content, room } = measure.widths(view);
     if (!(content > room + 1) || !(room > 0)) continue;
     const natural = image.width > 0 ? image.width : content;
-    const scale = Math.max(MIN_FIT, room / Math.max(natural, content));
-    image.style.setProperty("--diagram-min-width", "0px");
+    // Con `--diagram-min-width: 0px` il disegno scende finché ci sta: la nota
+    // dice la scala vera, non il limite delle formule.
+    const scale = Math.min(1, Math.max(0.01, room / Math.max(natural, content)));
+    const before = image.style.getPropertyValue("--diagram-min-width");
+    const written = "0px";
+    image.style.setProperty("--diagram-min-width", written);
+    savedDiagramMinWidth.set(image, { before, written });
     image.setAttribute(FIT, "");
     view.closest(".mermaid-diagram")?.append(fitNote("pdf_export.fit.diagram", scale));
   }
@@ -360,7 +378,8 @@ export function svgForCore(markup: string, doc: Document = document): string | n
   }
   const host = doc.createElement("div");
   host.setAttribute("aria-hidden", "true");
-  Object.assign(host.style, { position: "fixed", left: "-100000px", top: "0", visibility: "hidden", pointerEvents: "none" });
+  // Niente `visibility: hidden`: si eredita e finirebbe scritto su ogni elemento dell'SVG.
+  Object.assign(host.style, { position: "fixed", left: "-100000px", top: "0", pointerEvents: "none" });
   host.append(live);
   const sheet = css.trim() ? adoptSheet(css, doc) : null;
   doc.body.append(host);

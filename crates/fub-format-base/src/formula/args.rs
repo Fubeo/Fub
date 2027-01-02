@@ -137,7 +137,8 @@ pub(super) fn format_date(ms: i64, pattern: &str) -> String {
 
 /// «3 days ago» / «in 2 hours», con la scala che userebbe Obsidian.
 pub(super) fn relative_time(ms: i64, now_ms: i64) -> String {
-    let delta = ms - now_ms;
+    // Due date lontane distano più di quanto stia in un i64.
+    let delta = i128::from(ms) - i128::from(now_ms);
     let secs = delta.abs() / 1000;
     let (count, unit) = match secs {
         0..=44 => return "just now".to_string(),
@@ -202,14 +203,13 @@ pub(super) fn list_arg(value: &BaseValue, _fn: &str) -> Result<Vec<BaseValue>, E
 pub(super) fn aggregate_numbers(name: &str, args: Vec<BaseValue>) -> Result<BaseValue, EvalError> {
     let mut numbers = Vec::new();
     for arg in args {
-        match arg {
-            BaseValue::List(items) => {
-                for item in items {
-                    numbers.push(number_arg(&item, name)?);
-                }
-            }
-            BaseValue::Empty => {}
-            other => numbers.push(number_arg(&other, name)?),
+        let items = match arg {
+            BaseValue::List(items) => items,
+            single => vec![single],
+        };
+        // Un vuoto non conta, da solo o dentro un elenco.
+        for item in items.iter().filter(|item| **item != BaseValue::Empty) {
+            numbers.push(number_arg(item, name)?);
         }
     }
     if numbers.is_empty() {
@@ -325,15 +325,125 @@ pub(super) fn eval_slice(args: &[BaseValue]) -> Result<BaseValue, EvalError> {
     }
 }
 
-pub(super) fn sort_key(value: &BaseValue) -> String {
-    match value {
-        BaseValue::Number(n) => format!("n:{n:020.6}"),
-        BaseValue::Text(s) => format!("t:{s}"),
-        BaseValue::Bool(b) => format!("b:{b}"),
-        BaseValue::Date(ms) => format!("d:{ms:020}"),
-        BaseValue::Duration(ms) => format!("u:{ms:020}"),
-        _ => format!("x:{}", value.display()),
+/// Chiave di ordinamento per valore: preserva l'ordine fra tipi diversi
+/// (`bool < date < number < string < duration < altro`) confrontando numeri,
+/// date e durate come valori invece che come testo.
+pub(super) enum SortKey {
+    Bool(bool),
+    Date(i64),
+    Number(f64),
+    Text(String),
+    Duration(i64),
+    Other(String),
+}
+
+impl SortKey {
+    fn rank(&self) -> u8 {
+        match self {
+            Self::Bool(_) => 0,
+            Self::Date(_) => 1,
+            Self::Number(_) => 2,
+            Self::Text(_) => 3,
+            Self::Duration(_) => 4,
+            Self::Other(_) => 5,
+        }
     }
+}
+
+impl Ord for SortKey {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        match (self, other) {
+            (Self::Bool(a), Self::Bool(b)) => a.cmp(b),
+            (Self::Date(a), Self::Date(b)) => a.cmp(b),
+            (Self::Number(a), Self::Number(b)) => a
+                .is_nan()
+                .cmp(&b.is_nan())
+                .then_with(|| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal)),
+            (Self::Text(a), Self::Text(b)) => a.cmp(b),
+            (Self::Duration(a), Self::Duration(b)) => a.cmp(b),
+            (Self::Other(a), Self::Other(b)) => a.cmp(b),
+            _ => self.rank().cmp(&other.rank()),
+        }
+    }
+}
+
+impl PartialOrd for SortKey {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl PartialEq for SortKey {
+    fn eq(&self, other: &Self) -> bool {
+        self.cmp(other) == std::cmp::Ordering::Equal
+    }
+}
+
+impl Eq for SortKey {}
+
+pub(super) fn sort_key(value: &BaseValue) -> SortKey {
+    match value {
+        BaseValue::Bool(b) => SortKey::Bool(*b),
+        BaseValue::Date(ms) => SortKey::Date(*ms),
+        BaseValue::Number(n) => SortKey::Number(*n),
+        BaseValue::Text(s) => SortKey::Text(s.clone()),
+        BaseValue::Duration(ms) => SortKey::Duration(*ms),
+        _ => SortKey::Other(value.display()),
+    }
+}
+
+fn parse_uint_digits(text: &str, min_len: usize, max_len: usize) -> Option<i64> {
+    if !(min_len..=max_len).contains(&text.len()) || !text.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    text.parse().ok()
+}
+
+fn is_leap_year(year: i64) -> bool {
+    (year % 4 == 0 && year % 100 != 0) || year % 400 == 0
+}
+
+fn days_in_month(year: i64, month: i64) -> Option<i64> {
+    Some(match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 => {
+            if is_leap_year(year) {
+                29
+            } else {
+                28
+            }
+        }
+        _ => return None,
+    })
+}
+
+fn parse_iso_offset(zone: &str) -> Option<i64> {
+    let (sign, rest) = if let Some(rest) = zone.strip_prefix('+') {
+        (1i64, rest)
+    } else if let Some(rest) = zone.strip_prefix('-') {
+        (-1i64, rest)
+    } else {
+        return None;
+    };
+    let (h, m) = if let Some((h, m)) = rest.split_once(':') {
+        (parse_uint_digits(h, 2, 2)?, parse_uint_digits(m, 2, 2)?)
+    } else if rest.bytes().all(|b| b.is_ascii_digit()) {
+        match rest.len() {
+            2 => (parse_uint_digits(rest, 2, 2)?, 0),
+            4 => (
+                parse_uint_digits(&rest[..2], 2, 2)?,
+                parse_uint_digits(&rest[2..], 2, 2)?,
+            ),
+            _ => return None,
+        }
+    } else {
+        return None;
+    };
+    if h > 23 || m > 59 {
+        return None;
+    }
+    Some(sign * (h * 60 + m))
 }
 
 /// `YYYY-MM-DD[ HH:mm[:ss]]` -> epoch-ms UTC. Solo ISO rigido.
@@ -343,50 +453,57 @@ pub(super) fn parse_iso_date_ms(text: &str) -> Option<i64> {
         None => (text, None),
     };
     let mut parts = date.split('-');
-    let year: i64 = parts.next()?.parse().ok()?;
-    let month: i64 = parts.next()?.parse().ok()?;
-    let day: i64 = parts.next()?.parse().ok()?;
-    if parts.next().is_some() || !(1..=12).contains(&month) || !(1..=31).contains(&day) {
+    let year = parse_uint_digits(parts.next()?, 4, 4)?;
+    let month = parse_uint_digits(parts.next()?, 1, 2)?;
+    let day = parse_uint_digits(parts.next()?, 1, 2)?;
+    if parts.next().is_some() {
         return None;
     }
-    let (hour, minute, second) = match time {
-        None => (0, 0, 0),
+    let max_day = days_in_month(year, month)?;
+    if !(1..=max_day).contains(&day) {
+        return None;
+    }
+    let time_ms = match time {
+        None => 0i64,
         Some(t) => {
-            let t = t.trim_end_matches(['Z', 'z']);
-            // Fuso `+HH:mm` supportato solo come scarto ore/minuti.
-            let (t, offset_min): (&str, i64) = match t.rfind(['+', '-']) {
-                Some(at) if at > 0 => {
-                    let (head, zone) = t.split_at(at);
-                    let sign = if zone.starts_with('-') { -1 } else { 1 };
-                    let (h, m) = match zone[1..].split_once(':') {
-                        Some((h, m)) => (h.parse::<i64>().ok()?, m.parse::<i64>().ok()?),
-                        None => (zone[1..].parse::<i64>().ok()?, 0),
-                    };
-                    (head, sign * (h * 60 + m))
+            // Fuso: `Z`/`z` oppure `±HH:mm`, `±HHmm`, `±HH` dopo l'orario.
+            let (time_part, offset_min) = if let Some(head) = t.strip_suffix(['Z', 'z']) {
+                (head, 0i64)
+            } else if let Some(at) = t.rfind(['+', '-']) {
+                if at == 0 {
+                    return None;
                 }
-                _ => (t, 0),
+                let (head, zone) = t.split_at(at);
+                (head, parse_iso_offset(zone)?)
+            } else {
+                (t, 0i64)
             };
-            let mut tp = t.split(':');
-            let h: i64 = tp.next()?.parse().ok()?;
-            let m: i64 = tp.next().map(str::parse).transpose().ok()?.unwrap_or(0);
-            let s: i64 = tp
-                .next()
-                .map(|v| v.split('.').next().unwrap_or("0").parse())
-                .transpose()
-                .ok()?
-                .unwrap_or(0);
+            let mut tp = time_part.split(':');
+            let h = parse_uint_digits(tp.next()?, 1, 2)?;
+            let m = match tp.next() {
+                Some(part) => parse_uint_digits(part, 2, 2)?,
+                None => 0,
+            };
+            let s = match tp.next() {
+                Some(part) => match part.split_once('.') {
+                    Some((sec, frac)) => {
+                        if frac.is_empty() || !frac.bytes().all(|b| b.is_ascii_digit()) {
+                            return None;
+                        }
+                        parse_uint_digits(sec, 2, 2)?
+                    }
+                    None => parse_uint_digits(part, 2, 2)?,
+                },
+                None => 0,
+            };
             if tp.next().is_some() || h > 23 || m > 59 || s > 60 {
                 return None;
             }
-            (
-                h * 3_600_000 + m * 60_000 + s * 1_000 - offset_min * 60_000,
-                0,
-                0,
-            )
+            h * 3_600_000 + m * 60_000 + s * 1_000 - offset_min * 60_000
         }
     };
     let days = days_from_civil(year, month, day)?;
-    Some(days * 86_400_000 + hour + minute + second)
+    days.checked_mul(86_400_000)?.checked_add(time_ms)
 }
 
 pub(super) fn parse_duration_ms(text: &str) -> Option<i64> {
@@ -424,16 +541,23 @@ fn split_amount_unit(text: &str) -> Option<(&str, &str)> {
 }
 
 fn days_from_civil(year: i64, month: i64, day: i64) -> Option<i64> {
-    if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
+    let max_day = days_in_month(year, month)?;
+    if !(1..=max_day).contains(&day) {
         return None;
     }
-    let y = if month <= 2 { year - 1 } else { year };
+    let y = if month <= 2 {
+        year.checked_sub(1)?
+    } else {
+        year
+    };
     let era = y.div_euclid(400);
     let yoe = y.rem_euclid(400);
     let mp = (month + 9).rem_euclid(12);
     let doy = (153 * mp + 2) / 5 + day - 1;
     let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    Some(era * 146_097 + doe - 719_468)
+    era.checked_mul(146_097)?
+        .checked_add(doe)?
+        .checked_sub(719_468)
 }
 
 pub(super) fn start_of_day_ms(now_ms: i64) -> i64 {

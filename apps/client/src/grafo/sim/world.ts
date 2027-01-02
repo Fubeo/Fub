@@ -301,25 +301,6 @@ export function worldSettle(w: World, P: PhysicsConfig, steps: number, budget = 
   return true;
 }
 
-/* i giochi come impulsi (play.ts): cambiano solo le velocità, mai dei nodi fermati */
-export function worldShake(w: World, speed: number): void {
-  let s = w.rng;
-  for (let i = 0; i < w.n; i++) {
-    s ^= s << 13;
-    s ^= s >>> 17;
-    s ^= s << 5;
-    const a = ((s >>> 0) / 4294967296) * Math.PI * 2;
-    s ^= s << 13;
-    s ^= s >>> 17;
-    s ^= s << 5;
-    const k = ((0.5 + (0.5 * (s >>> 0)) / 4294967296) * speed) / Math.sqrt(w.mass[i]!);
-    if (w.fixed[i]) continue;
-    w.vx[i] = w.vx[i]! + k * Math.cos(a);
-    w.vy[i] = w.vy[i]! + k * Math.sin(a);
-  }
-  w.rng = s;
-}
-
 export function worldShock(w: World, x: number, y: number, radius: number, speed: number): void {
   for (let i = 0; i < w.n; i++) {
     if (w.fixed[i]) continue;

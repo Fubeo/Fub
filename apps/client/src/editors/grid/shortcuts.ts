@@ -9,6 +9,7 @@
 // foglio li esegue coi comandi del suo catalogo.
 
 import { fillKey, structureKey } from "../../tabella/keys";
+export { namedKey } from "../../tabella/keys";
 
 export interface ShortcutCommand {
   readonly id: string;
@@ -56,7 +57,6 @@ const CONTROL_SHIFT: Readonly<Record<string, ShortcutCommand>> = {
   Digit5: plain("home.percent"),
   Digit6: code("0.00E+00"),
   Digit7: borders("outside"),
-  Minus: borders("none"),
   Digit9: plain("home.unhideRows"),
   Digit0: plain("home.unhideColumns"),
   KeyL: plain("data.filter"),
@@ -88,24 +88,6 @@ const CONTROL_SHIFT_DIALOGS: Readonly<Record<string, ShortcutDialog>> = {
   KeyF: dialog("formatCells", { tab: "font" }),
   KeyP: dialog("formatCells", { tab: "font" }),
 };
-
-/// I tasti con nome che WebKitGTK può dare come `Unidentified`: Maiusc+Tab
-/// arriva da GTK come `ISO_Left_Tab`, e la WebView lo passa con
-/// `key === "Unidentified"` e `code === "Tab"` (IMP-029). Per questi il tasto
-/// fisico dice quale è.
-const NAMED_BY_CODE: Readonly<Record<string, string>> = {
-  Tab: "Tab",
-  Enter: "Enter",
-  NumpadEnter: "Enter",
-  Escape: "Escape",
-};
-
-/// Il nome del tasto di `event`, con `Unidentified` riletto dal tasto
-/// fisico quando è uno di quelli con nome che la griglia usa.
-export function namedKey(event: KeyboardEvent): string {
-  if (event.key !== "Unidentified") return event.key;
-  return NAMED_BY_CODE[event.code] ?? event.key;
-}
 
 /// La finestra della scorciatoia di `event`, o `null`. Ctrl+«+» e Ctrl+«-»
 /// su un intervallo che non prende righe o colonne intere chiedono come
@@ -146,6 +128,11 @@ export function shortcutCommand(event: KeyboardEvent, context: ShortcutContext):
   }
   const fill = fillKey(event);
   if (fill) return plain(fill === "down" ? "edit.fillDown" : "edit.fillRight");
+  // Togliere i bordi è il tasto di «-»: sulla tastiera italiana quel posto
+  // scrive «?», e «_» sta altrove.
+  if (event.shiftKey && (event.key === "_" || event.key === "-" || event.code === "Minus")) {
+    return event.key === "?" ? null : borders("none");
+  }
   if (event.shiftKey && event.code === "Digit4") return code(context.currency);
   return (event.shiftKey ? CONTROL_SHIFT : CONTROL)[event.code] ?? null;
 }

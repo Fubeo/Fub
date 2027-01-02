@@ -31,13 +31,13 @@ pub(super) fn rules() -> Vec<(&'static str, (Family, &'static str))> {
             ),
         ),
         (
-            "crates/fub-features/src/outline.rs::build_footnotes_view",
+            "crates/fub-importers/src/normalize.rs::convert_legacy_source",
             (
                 Family::ContextualCase,
-                "riconcilia definizioni e riferimenti di footnote piegando le etichette in \
-                 full-Unicode: un'etichetta è testo dell'autore e due grafie dello stesso nome \
-                 devono incontrarsi. Diverge da `canonical_anchor` perché qui l'identità è locale \
-                 al documento e non passa da nessuna chiave di risoluzione.",
+                "chiede se una nota importata definisce già `[bear-link]` o `[craft-link]`, nel qual \
+                 caso il segno diventerebbe un link. L'etichetta è testo dell'autore e il parser la \
+                 piega in Unicode (il segno di kelvin è una `k`): l'ASCII ne mancherebbe una. \
+                 Diverge da `build_footnotes_view` perché di qua i nomi cercati sono due e fissi.",
             ),
         ),
         (
@@ -203,6 +203,17 @@ pub(super) fn rules() -> Vec<(&'static str, (Family, &'static str))> {
             ),
         ),
         (
+            "crates/fub-host/src/automation/callback.rs::plain",
+            (
+                Family::PerCharacterCase,
+                "riduce il nome di un parametro della callback — senza spazi, maiuscole, trattini, \
+                 `_` e quadre — per riconoscere un segreto comunque sia scritto. Diverge da \
+                 `validate_callback` perché là si confrontano token di grammatica ASCII, qui nomi \
+                 scelti da chi scrive l'indirizzo: piegare di più rifiuta di più, che è il verso \
+                 sicuro.",
+            ),
+        ),
+        (
             "crates/fub-host/src/automation.rs::parse_fub_uri",
             (
                 Family::AsciiCase,
@@ -218,6 +229,15 @@ pub(super) fn rules() -> Vec<(&'static str, (Family, &'static str))> {
                 "taglia lo slash finale della base e ne abbassa lo schema in ASCII: la tolleranza \
                  sul confine non cambia la grammatica dello schema, che resta RFC 3986. Diverge da \
                  `resolve_base` perché qui la base si giudica (e si rifiuta), là si usa.",
+            ),
+        ),
+        (
+            "crates/fub-importers/src/common.rs::looks_typed",
+            (
+                Family::AsciiCase,
+                "riconosce le parole che YAML 1.1 legge come booleani o nullo (`yes`, `Off`, \
+                 `NULL`…) per metterle fra virgolette: sono ASCII per definizione, e la domanda è \
+                 sul valore di una proprietà, non sull'identità di un nome.",
             ),
         ),
         (
@@ -526,7 +546,7 @@ pub(super) fn rules() -> Vec<(&'static str, (Family, &'static str))> {
             ),
         ),
         (
-            "crates/fub-importers/src/html.rs::parse_attrs",
+            "crates/fub-importers/src/html/tokens.rs::parse_attrs",
             (
                 Family::AsciiCase,
                 "abbassa i nomi degli attributi durante l'analisi del tag: come i tag, sono ASCII \
@@ -535,12 +555,52 @@ pub(super) fn rules() -> Vec<(&'static str, (Family, &'static str))> {
             ),
         ),
         (
-            "crates/fub-importers/src/html.rs::tag_name",
+            "crates/fub-importers/src/html/tokens.rs::tag_name",
             (
                 Family::AsciiCase,
                 "toglie `<` e `/` iniziali e abbassa il nome del tag in ASCII: il confine tollera \
                  la punteggiatura del sorgente, la regola è il vocabolario degli elementi. Diverge \
                  da `parse_attrs` perché qui si estrae il nome, là lo si confronta.",
+            ),
+        ),
+        (
+            "crates/fub-importers/src/html/tokens.rs::raw_text_tag",
+            (
+                Family::AsciiCase,
+                "riconosce un tag di apertura `script` o `style` con `eq_ignore_ascii_case`: i \
+                 nomi degli elementi HTML sono ASCII per specifica e una piegatura larga \
+                 accetterebbe nomi che il formato non ha. Diverge da `tag_name` perché risponde \
+                 solo per `script` e `style`, sul tag così com'è scritto, senza copiarlo.",
+            ),
+        ),
+        (
+            "crates/fub-importers/src/html/tokens.rs::find_raw_text_end",
+            (
+                Family::AsciiCase,
+                "cerca nel testo grezzo il tag di chiusura dell'elemento aperto da `raw_text_tag` \
+                 (`</script` o `</style`) con `eq_ignore_ascii_case`: i nomi degli elementi HTML \
+                 sono ASCII per specifica. Diverge da `tag_name` perché cerca la chiusura di \
+                 quell'elemento nel testo grezzo, dove gli altri tag non contano.",
+            ),
+        ),
+        (
+            "crates/fub-importers/src/prose.rs::html_block",
+            (
+                Family::AsciiCase,
+                "abbassa il nome del tag che apre una riga, già ristretto a lettere ASCII, cifre e \
+                 `-`, e lo cerca tra gli elementi che per CommonMark aprono un blocco HTML. Diverge \
+                 da `tag_name` perché quello legge un export in HTML, qui la riga è Markdown e la \
+                 risposta è dove finisce il blocco da lasciare com'è.",
+            ),
+        ),
+        (
+            "crates/fub-importers/src/prose.rs::read",
+            (
+                Family::AsciiCase,
+                "cerca nella riga la chiusura che `html_block` ha scelto (`</pre>`, `</script>`, \
+                 `-->`…): sono token ASCII, e una piegatura larga chiuderebbe il blocco dove il \
+                 parser lo tiene aperto. Diverge da `html_block` perché là si legge un nome isolato, \
+                 qui si cerca un token in mezzo a testo qualunque.",
             ),
         ),
         (
@@ -746,6 +806,25 @@ pub(super) fn rules() -> Vec<(&'static str, (Family, &'static str))> {
         ),
         // -- CasoAscii: importatori (estensioni e nomi di formato) -------------
         (
+            "crates/fub-format-markdown/src/callouts.rs::quoted",
+            (
+                Family::ContextualCase,
+                "abbassa il tipo di un riquadro (`[!Info]`) come fa la Lettura del client con \
+                 `toLowerCase`: sceglie icona e colore, non confronta nomi di note. Diverge da \
+                 `resolution_key` perché il tipo si mostra e si scrive in un attributo, non si \
+                 cerca nel vault.",
+            ),
+        ),
+        (
+            "crates/fub-format-markdown/src/callouts.rs::default_title",
+            (
+                Family::PerCharacterCase,
+                "alza la prima lettera del tipo per farne il titolo di un riquadro senza titolo: è \
+                 una parola da leggere. Diverge da `quoted`, qui sopra, perché non piega niente per \
+                 un confronto.",
+            ),
+        ),
+        (
             "crates/fub-importers/src/archive.rs::route_entry",
             (
                 Family::AsciiCase,
@@ -765,12 +844,67 @@ pub(super) fn rules() -> Vec<(&'static str, (Family, &'static str))> {
             ),
         ),
         (
+            "crates/fub-importers/src/archive.rs::beside",
+            (
+                Family::AsciiCase,
+                "abbassa l'estensione dell'allegato di una nota di Keep per scrivere nel link il \
+                 nome con cui il file entra. Non confronta nomi: ripete la scrittura di \
+                 `import_entry`, e se una cambia il link si rompe.",
+            ),
+        ),
+        (
+            "crates/fub-importers/src/enex.rs::extension",
+            (
+                Family::AsciiCase,
+                "abbassa l'estensione che dà il nome a un allegato di Evernote; quelle tenute sono \
+                 solo lettere e cifre ASCII. Diverge da `archive.rs::import_entry` perché non \
+                 sceglie un importatore: scrive un nome nuovo.",
+            ),
+        ),
+        (
+            "crates/fub-importers/src/enex.rs::convert_note",
+            (
+                Family::AsciiCase,
+                "abbassa l'MD5 con cui il testo di Evernote cita un allegato: è esadecimale, quindi \
+                 ASCII. Diverge da `enex.rs::end`, che piega largo l'hash dichiarato dalla risorsa, \
+                 perché qui si confronta con cifre calcolate da Fub, sempre minuscole.",
+            ),
+        ),
+        (
             "crates/fub-importers/src/archive.rs::import",
             (
                 Family::AsciiCase,
                 "abbassa il nome per riconoscere il formato dell'archivio da importare: il \
                  vocabolario dei formati è chiuso e ASCII. Diverge dalle due precedenti perché qui \
                  la domanda è sul contenitore, là sul contenuto.",
+            ),
+        ),
+        (
+            "crates/fub-importers/src/text.rs::named",
+            (
+                Family::AsciiCase,
+                "abbassa la testa di una pagina, di un XML o di un `Content-Type` per trovarvi `charset` ed `encoding`: \
+                 parole chiave di HTML e XML, ASCII per definizione. Diverge da `route_entry` \
+                 perché legge i byte prima che siano testo, dove una maiuscola non ASCII non ha \
+                 ancora un significato.",
+            ),
+        ),
+        (
+            "crates/fub-importers/src/outline.rs::function",
+            (
+                Family::AsciiCase,
+                "abbassa il nome di una funzione di Roam o di Logseq (`TODO`, `embed`): un vocabolario \
+                 chiuso e ASCII di quelle app. Il suo argomento, che può essere il titolo di una \
+                 pagina, resta com'è scritto.",
+            ),
+        ),
+        (
+            "crates/fub-importers/src/outline.rs::org_mark",
+            (
+                Family::AsciiCase,
+                "riconosce `#+BEGIN_` e `#+END_` di Logseq e abbassa il nome del riquadro (`NOTE`, \
+                 `QUOTE`): parole chiave di Org, ASCII per definizione. Diverge da `function` \
+                 perché qui la parola apre e chiude un riquadro su più righe.",
             ),
         ),
         (
@@ -785,31 +919,21 @@ pub(super) fn rules() -> Vec<(&'static str, (Family, &'static str))> {
             ),
         ),
         (
-            "crates/fub-importers/src/common.rs::sanitize_component",
+            "crates/fub-features/src/frontmatter.rs::written_key",
             (
                 Family::AsciiCase,
-                "abbassa il componente per confrontarlo coi nomi riservati durante la pulizia: i \
-                 nomi Windows riservati sono ASCII. Diverge da `is_dos_device` perché qui la regola \
-                 pulisce un nome d'importazione, là giudica un nome nuovo del vault.",
-            ),
-        ),
-        (
-            "crates/fub-features/src/properties.rs::encoded_key",
-            (
-                Family::AsciiCase,
-                "abbassa la chiave per riconoscere `null|true|false|~` prima di citarla in YAML: \
+                "abbassa la chiave per riconoscere `null|true|false` prima di citarla in YAML: \
                  sono parole riservate del formato, ASCII per specifica. Diverge da \
-                 `sanitize_component` perché qui la regola decide la citazione, non la pulizia.",
+                 `is_dos_device` perché qui la regola decide la citazione, non la pulizia.",
             ),
         ),
         (
-            "crates/fub-features/src/note_types.rs::frontmatter_line",
+            "crates/fub-features/src/source_lines.rs::html_end",
             (
                 Family::AsciiCase,
-                "abbassa la chiave per riconoscere `null|true|false|~` prima di citarla in YAML, \
-                 come `properties.rs::encoded_key`: parole riservate del formato, ASCII per \
-                 specifica. Diverge da lei perché scrive una riga nuova di una nota che nasce da \
-                 un tipo, nel modulo condiviso che i modelli usano senza le proprietà.",
+                "abbassa l'HTML per riconoscere `<pre|script|style|textarea` e la loro chiusura: \
+                 sono quattro tag ASCII, che CommonMark legge in qualunque grafia. Non confronta \
+                 due nomi: cerca dove finisce il blocco.",
             ),
         ),
         (
@@ -1025,12 +1149,12 @@ pub(super) fn rules() -> Vec<(&'static str, (Family, &'static str))> {
             ),
         ),
         (
-            "crates/fub-scene/src/export/clean.rs::hiding_is_final",
+            "crates/fub-scene/src/export/clean.rs::may_show",
             (
                 Family::AsciiCase,
-                "cerca `display` in qualunque caso nel testo di un foglio di stile. Come \
-                 `classify.rs::has_url` non stabilisce un'identità ma una paura: un foglio che \
-                 nomina `display` potrebbe mostrare ciò che un attributo nasconde, e allora \
+                "cerca `display`, `all` e `@import` in qualunque caso nel testo di un foglio di \
+                 stile. Come `classify.rs::has_url` non stabilisce un'identità ma una paura: un \
+                 foglio che li nomina potrebbe mostrare ciò che un attributo nasconde, e allora \
                  nessun elemento nascosto lascia l'SVG pulito. Diverge da `hidden` perché sbaglia \
                  dal lato largo apposta, anche su un selettore o su un commento.",
             ),
@@ -1112,20 +1236,17 @@ pub(super) fn rules() -> Vec<(&'static str, (Family, &'static str))> {
                  che altri apriranno, non di dove richiamare.",
             ),
         ),
-        // -- ConfineDiCartella: comporre cartella e nome ----------------------
+        // -- ConfineDiCartella: scope di cartella nei filtri ------------------
         (
-            "crates/fub-cli/src/capture.rs::uri",
+            "crates/fub-importers/src/bundle.rs::folders",
             (
                 Family::FolderBoundary,
-                "compone `{cartella}/{prefisso}` per `fub://unique` tagliando gli slash della \
-                 cartella digitata nell'URI: la tolleranza è sul confine digitato, non \
-                 sull'identità della nota, che decide `note.unique`. Diverge da \
-                 `folders::normalized` perché qui la regola fabbrica il nome chiesto a un \
-                 comando, non normalizza un nome del vault. La cattura e `fub://new` non \
-                 compongono più: passano la cartella all'host.",
+                "toglie gli `/` che restano davanti al percorso di una voce ZIP dentro la cartella \
+                 del suo TextBundle, per distinguere `assets/…` dal resto: è un percorso interno \
+                 all'archivio, non un path del vault. Il nome con cui un allegato entra passa poi, \
+                 un pezzo alla volta, da `sanitize_component`.",
             ),
         ),
-        // -- ConfineDiCartella: scope di cartella nei filtri ------------------
         (
             "crates/fub-cli/src/local.rs::build_matching",
             (
@@ -1165,27 +1286,6 @@ pub(super) fn rules() -> Vec<(&'static str, (Family, &'static str))> {
                  come `vault_archive`, taglia da un solo capo perché dall'altro c'è un rifiuto. \
                  Diverge da lei perché qui la cartella è quella del salvataggio dal viewer e il \
                  nome si sanifica accanto (`sanitize_file_name`), mentre là si compongono `DocId`.",
-            ),
-        ),
-        // -- ConfineDiCartella: ambito dell'accoppiamento ---------------------
-        (
-            "crates/fub-host/src/automation.rs::pair_allows",
-            (
-                Family::FolderBoundary,
-                "taglia gli slash di entrambe le cartelle — richiesta e accoppiata — prima di \
-                 confrontarle: due tolleranze che devono coincidere, o l'accoppiamento negherebbe \
-                 ciò che ha promesso per un `/` di cortesia. Diverge da `request_folder_of` perché \
-                 qui si confrontano due cartelle, là se ne estrae una sola.",
-            ),
-        ),
-        (
-            "crates/fub-host/src/automation.rs::request_folder_of",
-            (
-                Family::FolderBoundary,
-                "estrae la cartella richiesta dal payload — `folder`, o il genitore di `note` via \
-                 `folders::parent`, o radice — tagliando gli slash perché il confronto con l'ambito \
-                 è per uguaglianza. Diverge da `pair_allows` perché qui la regola produce il termine \
-                 di confronto, là lo usa: produrre e usare non stanno nella stessa riga.",
             ),
         ),
         // -- ConfineDiCartella: slash finale delle basi remote ----------------
@@ -1239,6 +1339,55 @@ pub(super) fn rules() -> Vec<(&'static str, (Family, &'static str))> {
                  redirect: la tabella ha chiavi senza slash iniziale e la cortesia dell'URL non deve \
                  mancare la corrispondenza. Diverge da `read_static` perché qui la risposta è un \
                  «altrove», non un file.",
+            ),
+        ),
+        (
+            "crates/fub-host/src/link_card.rs::bare_host",
+            (
+                Family::AsciiCase,
+                "confronta l'host dell'icona con quello della pagina e coi nomi delle reti di casa: \
+                 l'host di un URL non distingue le maiuscole (RFC 3986). Diverge da \
+                 `normalized_host` del kernel perché non decide un permesso: serve solo a non \
+                 chiedere un'icona alla rete di casa. Non è un nome di Fub.",
+            ),
+        ),
+        (
+            "crates/fub-kernel/src/storage/service_name.rs::fitting_any_case",
+            (
+                Family::ContextualCase,
+                "l'impronta di un nome accorciato, per il lock: su un disco che non distingue le \
+                 maiuscole due grafie sono lo stesso file e devono prendere lo stesso lock. Diverge \
+                 dalle altre perché sbagliare per eccesso non costa: due file distinti che dividono \
+                 un lock si aspettano, e nessuno dei due viene scambiato per l'altro.",
+            ),
+        ),
+        (
+            "crates/fub-disegno/src/trasformazioni_css.rs::dichiarata",
+            (
+                Family::AsciiCase,
+                "cerca una proprietà CSS (`transform`, `opacity`) in uno `style` o in un foglio \
+                 di un disegno: il CSS scrive i nomi delle proprietà maiuscoli o minuscoli, e \
+                 sono ASCII. Gli id e le classi dei selettori non passano di qui: si \
+                 confrontano come sono scritti.",
+            ),
+        ),
+        (
+            "crates/fub-disegno/src/mappa.rs::dentro_un_testo",
+            (
+                Family::FolderBoundary,
+                "toglie la barra di un tag di chiusura (`</tspan>`) per leggerne il nome: è \
+                 sintassi XML, non un percorso, e decide soltanto se il contenuto di un testo si \
+                 può copiare per intero. Diverge dalle altre perché nessuna cartella e nessun \
+                 file passano di qui.",
+            ),
+        ),
+        (
+            "crates/fub-host/src/theme/author.rs::reject_unread_names",
+            (
+                Family::AsciiCase,
+                "riconosce l'estensione `.css` di un file che nessuno leggerebbe, per dirlo a \
+                 chi scrive il tema: `Skin.CSS` è un foglio scritto male quanto `stile.css`. \
+                 Il nome giusto resta confrontato byte per byte, perché Fub apre solo quello.",
             ),
         ),
     ]

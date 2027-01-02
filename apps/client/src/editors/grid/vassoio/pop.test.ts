@@ -12,6 +12,7 @@ import { TABLE_FAMILIES } from "../comandi/palette";
 import type { TrayEngine } from "../comandi/engine";
 import { t as ribbonT } from "../comandi/strings";
 import type { RibbonView } from "../comandi/tabs/base";
+import type { GridRun } from "../engine-host";
 import { commentPop } from "./pop-commento";
 import { BARS, conditionalPop, SCALES } from "./pop-condizionale";
 import { functionsPop } from "./pop-funzioni";
@@ -40,6 +41,8 @@ interface Fake {
   ctx: TrayContext;
   life: Lifetime;
   given: [string, unknown][];
+  /** Come risponde il motore a un comando dato con `run`. */
+  answer: () => GridRun | Promise<GridRun>;
   written: string[];
   focused: number;
   commands: GridCommandState[];
@@ -47,6 +50,9 @@ interface Fake {
   asked: [string, unknown][];
   mode: "ready" | "insert" | "edit";
   writable: boolean;
+  at: { row: number; column: number };
+  /** Da dove è partita la selezione, se non è di una cella sola. */
+  from: { row: number; column: number } | null;
   table: GridTable | null;
 }
 
@@ -55,6 +61,7 @@ function fake(): Fake {
     ctx: null as unknown as TrayContext,
     life: openLifetime(),
     given: [],
+    answer: () => ({ ok: true, result: null }),
     written: [],
     focused: 0,
     commands: SERVED.map((id) => ({ id, enabled: true, reason: null })),
@@ -62,6 +69,8 @@ function fake(): Fake {
     asked: [],
     mode: "ready",
     writable: true,
+    at: { row: 1, column: 1 },
+    from: null,
     table: null,
   };
   const engine = {
@@ -70,10 +79,14 @@ function fake(): Fake {
     editMode: () => f.mode,
     activeCellBox: () => ({ left: 100, top: 40, right: 164, bottom: 60 }),
     activeSheetId: () => "s1",
-    selection: () => ({ focus: { row: 1, column: 1 } }),
+    selection: () => ({ focus: f.at, anchor: f.from ?? f.at }),
     query: async (id: string, params = "{}") => {
       f.asked.push([id, JSON.parse(params)]);
       return id in f.queries ? JSON.stringify(f.queries[id]) : null;
+    },
+    run: async (id: string, params = "{}") => {
+      f.given.push([id, JSON.parse(params)]);
+      return f.answer();
     },
     writeFormula: (text: string) => {
       f.written.push(text);
@@ -221,6 +234,29 @@ describe("funzioni", () => {
     { name: "ABS", category: "MathTrig", description: "Valore assoluto" },
   ];
 
+  it.each([
+    ["si comincia a scrivere", () => { f.mode = "insert"; }],
+    ["si va su un'altra cella", () => { f.at = { row: 8, column: 5 }; }],
+  ])("se %s mentre l'elenco arriva, il riquadro non si apre", async (_name, turn) => {
+    f.queries["formulas.functions"] = LIST;
+    const field = document.createElement("input");
+    document.body.append(field);
+    field.focus();
+    const opening = functionsPop()(f.ctx, anchor());
+    turn();
+    expect(await opening).toBeNull();
+    expect(officePopNow()).toBeNull();
+    expect(document.activeElement).toBe(field);
+  });
+
+  it("allargare la selezione dalla stessa cella non ferma il riquadro", async () => {
+    f.queries["formulas.functions"] = LIST;
+    const opening = functionsPop()(f.ctx, anchor());
+    f.from = { ...f.at };
+    f.at = { row: 8, column: 3 };
+    expect(await opening).not.toBeNull();
+  });
+
   it("senza categoria le raggruppa sotto i titoletti, e una voce comincia la formula", async () => {
     f.queries["formulas.functions"] = LIST;
     const el = (await functionsPop()(f.ctx, anchor()))!;
@@ -318,8 +354,62 @@ describe("commento", () => {
     expect(f.given).toEqual([]);
     key(area, "Enter");
     expect(f.given).toEqual([["review.newComment", { cell: "B2", text: "Da rivedere" }]]);
-    expect(officePopNow()).toBeNull();
+    await vi.waitFor(() => expect(officePopNow()).toBeNull());
     expect(f.focused).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ["un commento nuovo", undefined, "review.newComment"],
+    ["una risposta", { author: "Anna", text: "Controlla", replies: [], threaded: true, resolved: false }, "review.replyComment"],
+  ])("%s: due Invio mandano una volta, e un rifiuto lascia il testo", async (_name, comment, id) => {
+    f.queries["cell.get"] = { cell: "B2", text: "12", comment };
+    const el = (await commentPop(f.ctx, anchor()))!;
+    let answer = (_run: GridRun): void => {};
+    f.answer = () => new Promise((resolve) => { answer = resolve; });
+    const area = el.querySelector("textarea")!;
+    area.value = "Da rivedere";
+    key(area, "Enter");
+    key(area, "Enter");
+    expect(f.given).toEqual([[id, { cell: "B2", text: "Da rivedere" }]]);
+    answer({ ok: false, error: "Foglio protetto.", refusal: "grid.reference.protected" });
+    await vi.waitFor(() => expect(el.querySelector('[role="alert"]')?.textContent).toBe("Foglio protetto."));
+    expect(officePopNow()).toBe(el);
+    expect(el.querySelector("textarea")!.value).toBe("Da rivedere");
+    expect(document.activeElement).toBe(el.querySelector("textarea"));
+    // Si riprova con lo stesso testo.
+    f.answer = () => ({ ok: true, result: null });
+    key(el.querySelector("textarea")!, "Enter");
+    expect(f.given).toHaveLength(2);
+  });
+
+  it.each([
+    ["il riquadro chiuso", () => officePopOff()],
+    ["la scheda chiusa", () => f.life.close()],
+  ])("con %s prima della risposta, un rifiuto ridice il testo", async (_name, close) => {
+    f.queries["cell.get"] = { cell: "B2", text: "12", comment: null };
+    const el = (await commentPop(f.ctx, anchor()))!;
+    let answer = (_run: GridRun): void => {};
+    f.answer = () => new Promise((resolve) => { answer = resolve; });
+    el.querySelector("textarea")!.value = "Da rivedere";
+    key(el.querySelector("textarea")!, "Enter");
+    close();
+    answer({ ok: false, error: "Foglio protetto.", refusal: "grid.reference.protected" });
+    await vi.waitFor(() => expect(document.body.textContent).toContain("Foglio protetto. Non è entrato: «Da rivedere»."));
+  });
+
+  it("dopo una risposta resta sulla sua cella, anche se la selezione è andata altrove", async () => {
+    const thread = (cell: string) => ({ cell, text: "", comment: { author: "Anna", text: cell, replies: [], threaded: true, resolved: false } });
+    let active = "B2";
+    f.ctx.engine.query = async (_id: string, params = "{}") => JSON.stringify(thread((JSON.parse(params) as { cell?: string }).cell ?? active));
+    const el = (await commentPop(f.ctx, anchor()))!;
+    active = "F9";
+    for (const text of ["uno", "due"]) {
+      el.querySelector("textarea")!.value = text;
+      key(el.querySelector("textarea")!, "Enter");
+      await vi.waitFor(() => expect(el.querySelector("textarea")!.value).toBe(""));
+      expect(el.querySelector("q")!.textContent).toBe("B2");
+    }
+    expect(f.given).toEqual(["uno", "due"].map((text) => ["review.replyComment", { cell: "B2", text }]));
   });
 
   it("con un filo mostra le risposte, risponde e rilegge, ed Elimina lo toglie", async () => {
@@ -364,6 +454,19 @@ describe("commento", () => {
     f.mode = "ready";
     f.writable = false;
     expect(await commentPop(f.ctx, anchor())).toBeNull();
+  });
+});
+
+describe("il commento che arriva tardi", () => {
+  it.each([
+    ["ci si è spostati su un'altra cella", (): void => { f.at = { row: 5, column: 3 }; }],
+    ["si è cominciato a scrivere", (): void => { f.mode = "insert"; }],
+  ])("non apre il riquadro se intanto %s", async (_name, turn) => {
+    f.queries["cell.get"] = { cell: "B2", text: "12", comment: null };
+    const opening = commentPop(f.ctx, anchor());
+    turn();
+    expect(await opening).toBeNull();
+    expect(officePopNow()).toBeNull();
   });
 });
 

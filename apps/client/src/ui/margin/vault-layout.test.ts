@@ -4,12 +4,15 @@
 // si rifà davvero.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../../host/ipc";
+import { t } from "../../i18n/strings";
 import * as layoutState from "../../state/layout";
+import { fieldsHold } from "../../state/open-fields";
 import { state } from "../../state/store";
 import { closeContextMenu } from "../menu";
 import { notify } from "../notify";
 import { defaultLayout, MARGIN_KEY, picked, withBox, withTab, type MarginLayout } from "./model";
 import { buildMargin, type MarginContext, type MarginHandle } from "./render";
+import { flushMarginLayouts, waitingMarginLayouts } from "./vault-layout";
 
 vi.mock("../notify", async (original) => ({ ...(await original<typeof import("../notify")>()), notify: vi.fn() }));
 
@@ -342,5 +345,67 @@ describe("il fuoco e il bordo", () => {
     expect(box.dataset.sizing).toBeUndefined();
     await later();
     expect(api.setViewState).not.toHaveBeenCalledWith(MARGIN_KEY, expect.anything(), root);
+  });
+});
+
+describe("una disposizione scritta da un Fub più nuovo", () => {
+  const tabs = () => [...pane.querySelectorAll<HTMLElement>(".mtab[data-mtab]")].map((el) => el.dataset.mtab);
+
+  it("usa le schede di serie in memoria, non sovrascrive il disco, avvisa una volta sola e lascia chiudere", async () => {
+    const newer = { v: 2, something: 1 };
+    disk.set(root, newer);
+    build();
+    await settle();
+    expect(tabs()).toEqual(["n1", "n2", "n3", "v1", "v2"]);
+    expect(visible()).toEqual(["outline", "history"]);
+    expect(notify).not.toHaveBeenCalled();
+
+    tab("n2").click();
+    expect(visible()).toEqual(["backlinks", "properties"]);
+    await later();
+    expect(disk.get(root)).toBe(newer);
+    expect(api.setViewState).not.toHaveBeenCalled();
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(notify).toHaveBeenCalledWith(t("margine.newer_version"), "guasto");
+
+    tab("n3").click();
+    expect(visible()).toEqual(["graph.local"]);
+    await settle();
+    expect(disk.get(root)).toBe(newer);
+    expect(api.setViewState).not.toHaveBeenCalled();
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(waitingMarginLayouts()).toEqual([]);
+    expect(fieldsHold()).toBe(false);
+    expect(await flushMarginLayouts()).toBe(true);
+  });
+
+  it("una scelta fatta prima che la lettura arrivi vale in memoria, non scrive e libera la chiusura", async () => {
+    const newer = { v: 2, something: 1 };
+    disk.set(root, newer);
+    const arrive = hold();
+    build();
+    tab("n2").click();
+    expect(visible()).toEqual(["backlinks", "properties"]);
+    expect(waitingMarginLayouts()).toHaveLength(1);
+    expect(fieldsHold()).toBe(true);
+
+    await arrive();
+    await later();
+    expect(tabs()).toEqual(["n1", "n2", "n3", "v1", "v2"]);
+    expect(visible()).toEqual(["backlinks", "properties"]);
+    expect(disk.get(root)).toBe(newer);
+    expect(api.setViewState).not.toHaveBeenCalled();
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(notify).toHaveBeenCalledWith(t("margine.newer_version"), "guasto");
+
+    tab("n3").click();
+    expect(visible()).toEqual(["graph.local"]);
+    await settle();
+    expect(disk.get(root)).toBe(newer);
+    expect(api.setViewState).not.toHaveBeenCalled();
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(waitingMarginLayouts()).toEqual([]);
+    expect(fieldsHold()).toBe(false);
+    expect(await flushMarginLayouts()).toBe(true);
   });
 });

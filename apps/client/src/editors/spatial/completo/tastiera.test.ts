@@ -5,6 +5,7 @@
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { KeyChord } from "../../../ui/commands";
+import { scrittaStrumento, tastoMostrato } from "./comandi";
 import { decidiTasto, risolviTasti, tastiPremuti, tastoStrumento, TASTI_DELLA_FINESTRA, type StatoTastiera } from "./tasti";
 import { dimenticaLaTastiera, impara, postoDelSegno, scrittaDelTasto, segnoAmericano } from "./tastiera";
 
@@ -82,6 +83,27 @@ describe("il tasto fisico", () => {
 });
 
 describe("la scritta", () => {
+  it("un comando che sulla tastiera di chi scrive cade sui tasti dello zoom non mostra il tasto", () => {
+    const r = risolviTasti(
+      [
+        { id: "avanti", tasto: "Cmd+]" },
+        { id: "primo", tasto: "Cmd+Shift+]" },
+        { id: "riempimento", tasto: "Cmd+/" },
+        { id: "indietro", tasto: "Cmd+[" },
+      ],
+      {},
+      "other",
+      TASTI_DELLA_FINESTRA,
+    );
+    expect(["avanti", "primo", "riempimento", "indietro"].map((id) => tastoMostrato(r, id))).toEqual([undefined, "Ctrl+Shift++", undefined, "Ctrl+È"]);
+    document.documentElement.lang = "en";
+    expect(["avanti", "riempimento"].map((id) => tastoMostrato(r, id))).toEqual(["Ctrl+]", "Ctrl+/"]);
+  });
+
+  it("la lettera di uno strumento: un segno per posizione, `+` e `-` com'è scritto", () => {
+    expect(["A", "Shift+C", "\\", "+", "-"].map(scrittaStrumento)).toEqual(["A", "Shift+C", "Ù", "+", "-"]);
+  });
+
   it("sulla tastiera italiana un segno si legge col segno del suo tasto", () => {
     expect(scrittaDelTasto("Ctrl+[")).toBe("Ctrl+È");
     expect(scrittaDelTasto("Ctrl+Shift+]")).toBe("Ctrl+Shift++");

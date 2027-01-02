@@ -8,6 +8,7 @@ const world = vi.hoisted(() => {
     vault: "/vault" as string | null,
     recent: [] as string[],
     names: [] as string[],
+    aliases: {} as Record<string, string[]>,
     /// I documenti il cui file si chiama come il testo, estensione compresa
     /// (`documentsByFileName`), e se quella domanda cade.
     byFile: [] as string[],
@@ -68,7 +69,7 @@ vi.mock("../../../host/query", () => ({
     world.asked.push({ expr, window });
     return world.matches;
   },
-  notesByName: async () => world.names,
+  notesByNameWithAliases: async () => world.names.map((doc) => ({ doc, aliases: world.aliases[doc] ?? [] })),
   documentsByFileName: async () => {
     if (world.byFileFails) throw new Error("host fake: predicato file rifiutato");
     return world.byFile;
@@ -127,8 +128,8 @@ vi.mock("../../../ui/palette", () => ({
     [...entries].sort((a, b) => Number(history.includes(b.id)) - Number(history.includes(a.id))),
   filterCommands: (entries: { title: string }[], text: string) =>
     entries.filter((entry) => entry.title.toLowerCase().includes(text.trim().toLowerCase())),
-  paletteHistoryForTest: () => ["shell.palette"],
 }));
+vi.mock("../../../state/command-memory", () => ({ commandMemory: () => ["shell.palette"] }));
 
 import {
   FILE_LIMIT,
@@ -166,6 +167,7 @@ beforeEach(() => {
   resetShellCommands();
   world.vault = "/vault";
   world.recent = [];
+  world.aliases = {};
   world.names = [];
   world.byFile = [];
   world.byFileFails = false;
@@ -241,6 +243,15 @@ describe("Tutto con un testo", () => {
     world.names = ["Guida/Nota lunga.md", "Benvenuto.md", "Idee/Appunti nota.md"];
     const answer = await ask("all", "nota");
     expect(keys(answer.rows)).toEqual(["g:files", "n:Guida/Nota lunga.md", "n:Benvenuto.md", "n:Idee/Appunti nota.md"]);
+  });
+
+  it("una nota trovata per un alias lo dice; una trovata per nome no", async () => {
+    world.names = ["Persone/Mario Rossi.md", "Persone/Bianchi.md"];
+    world.aliases = { "Persone/Mario Rossi.md": ["Mario"], "Persone/Bianchi.md": ["Capo", "Zio Mario"] };
+    const answer = await ask("all", "mario");
+    const alias = (doc: string) => answer.rows.flatMap((row) => (row.kind === "note" && row.doc === doc ? [row.alias] : []));
+    expect(alias("Persone/Mario Rossi.md")).toEqual([undefined]);
+    expect(alias("Persone/Bianchi.md")).toEqual(["Zio Mario"]);
   });
 
   // UX-2800: il nome esatto primo, poi chi comincia così, poi gli altri nomi,
@@ -562,7 +573,16 @@ describe("Tutto con un testo", () => {
   it("senza risultati distingue l'indice ancora in corso", async () => {
     expect((await ask("all", "x")).note).toBe('launcher.note.all.none {"query":"x"}');
     world.indexing = "running";
-    expect((await ask("all", "x")).note).toBe("launcher.note.all.indexing");
+    expect(await ask("all", "x")).toMatchObject({ note: "launcher.note.all.indexing", partial: true });
+  });
+
+  it("con l'indice in corso le righe trovate sono dette parziali", async () => {
+    world.names = ["Idea.md"];
+    expect((await ask("all", "Idea")).partial).toBeUndefined();
+    world.indexing = "running";
+    const answer = await ask("all", "Idea");
+    expect(answer.rows.length).toBeGreaterThan(0);
+    expect(answer.partial).toBe(true);
   });
 
   it("un elenco lungo si ferma a LIST_LIMIT righe scelte, e dice quante sono", async () => {

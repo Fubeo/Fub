@@ -1,9 +1,9 @@
 // L'esploratore: dove si rilascia, spostare in una cartella, importare da fuori.
-import { saveExpanded, state } from "../state/store";
+import { expandAfterGesture, state, treeGestureHolds, treeOfOpenVault, vaultVisit } from "../state/store";
 import { importIntoVault, moveNotes, refreshDocuments } from "../state/vault";
 import { carriesFiles, pickedFiles, readDropped, type Dropped } from "../ui/vault-transfer";
 import { childName, parentOf } from "../rules/organizer";
-import { renameKeepingBuffer, renameManyKeepingBuffers } from "../state/document-session";
+import { documentSessions, renameKeepingBuffer, renameManyKeepingBuffers } from "../state/document-session";
 import type { CommandOutcome } from "../host/contract";
 import { errorText } from "../host/errors";
 import { t } from "../i18n/strings";
@@ -56,10 +56,15 @@ export function clearDropMarks(): void {
 /// riga (U11) con no-op sul secondo invio.
 export const moving = new Set<string>();
 
-async function moveIntoFolder(id: string, folderPath: string): Promise<void> {
+/// Se `folder` si sta spostando, da sola o dentro una cartella che la contiene.
+export function folderMoving(folder: string): boolean {
+  return [...moving].some((path) => folder === path || folder.startsWith(`${path}/`));
+}
+
+async function moveIntoFolder(id: string, folderPath: string, visit: number | null): Promise<void> {
   const to = folderPath ? `${folderPath}/${childName(id)}` : childName(id);
   if (to === id || moving.has(id)) return;
-  if (await ensureSaved()) return;
+  if (await ensureSaved(visit)) return;
   const moved = await moveNote(id, folderPath);
   const folder = folderPath || t("explorer.root");
   if (typeof moved === "string") {
@@ -69,8 +74,7 @@ async function moveIntoFolder(id: string, folderPath: string): Promise<void> {
   // Lo stesso avviso, con lo stesso Annulla, dello spostamento di una
   // cartella (UX-045). Un esito a metà l'ha già detto la rinomina, come guasto.
   if (!moved?.partial) notifyMoved(moved ?? undefined, t("explorer.note_moved", { doc: id, to }));
-  if (folderPath) state.expanded.add(folderPath);
-  saveExpanded();
+  expandAfterGesture(visit, folderPath);
   await refreshDocuments();
 }
 
@@ -102,19 +106,29 @@ async function moveNote(id: string, folderPath: string): Promise<CommandOutcome 
 /// path nuovo. Alla fine un avviso dice quante sono arrivate e, per nome e col
 /// loro perché, quali sono rimaste: nessuna resta indietro in silenzio, e
 /// nessuna si perde, perché una nota che non si sposta è ancora dov'era.
-export async function moveNotesInto(ids: readonly string[], folderPath: string): Promise<void> {
+export async function moveNotesInto(ids: readonly string[], folderPath: string, visit = vaultVisit()): Promise<void> {
   if (ids.length === 0) return;
   if (ids.length === 1) {
-    await moveIntoFolder(ids[0]!, folderPath);
+    await moveIntoFolder(ids[0]!, folderPath, visit);
     return;
   }
-  if (await ensureSaved()) return;
+  if (await ensureSaved(visit)) return;
   const folder = folderPath || t("explorer.root");
   const notes = [...new Set(ids)];
   const target = (id: string) => (folderPath ? `${folderPath}/${childName(id)}` : childName(id));
-  const busy = notes.filter((id) => moving.has(id));
-  const pairs = notes.filter((id) => !moving.has(id) && target(id) !== id).map((id) => [id, target(id)] as const);
-  const progress = notify(t("explorer.moving_many", { n: String(notes.length), folder }));
+  // Chi è già nella cartella non si sposta e non si conta; chi troverebbe il
+  // posto preso da un documento aperto resta, come nello spostamento di una nota.
+  const staying: Staying[] = [];
+  const pairs: (readonly [string, string])[] = [];
+  for (const id of notes) {
+    const to = target(id);
+    if (to === id) continue;
+    if (moving.has(id)) staying.push({ id, reason: t("explorer.move_in_flight") });
+    else if (documentSessions.destinationOpen(id, to)) staying.push({ id, reason: t("explorer.destination_open") });
+    else pairs.push([id, to]);
+  }
+  if (pairs.length + staying.length === 0) return;
+  const progress = notify(t("explorer.moving_many", { n: String(pairs.length + staying.length), folder }));
   for (const [id] of pairs) {
     moving.add(id);
     markMoving(id, true);
@@ -137,24 +151,37 @@ export async function moveNotesInto(ids: readonly string[], folderPath: string):
       markMoving(id, false);
     }
     progress.withdraw();
-    if (folderPath) state.expanded.add(folderPath);
-    saveExpanded();
+    expandAfterGesture(visit, folderPath);
   }
-  tell(outcome, notes.length, busy, folder);
+  tell(outcome, pairs.length + staying.length, staying, folder);
+}
+
+/// Una nota rimasta dov'era, e perché.
+interface Staying {
+  readonly id: string;
+  readonly reason: string;
+}
+
+/// Le note coi collegamenti da guardare, dall'effetto di `note.move`.
+function unrewrittenLinks(outcome: CommandOutcome | null): string[] {
+  const effect = outcome?.effect;
+  if (effect?.kind !== "custom" || effect.ns !== "fub.notes.moved") return [];
+  const links = (effect.payload as { links?: unknown } | null)?.links;
+  return Array.isArray(links) ? links.filter((id): id is string => typeof id === "string") : [];
 }
 
 /// L'avviso di uno spostamento di molte note: quante sono arrivate e, se
 /// qualcuna è rimasta, quali e perché, raggruppate per motivo. L'annullamento
 /// riporta indietro quelle arrivate.
-function tell(outcome: CommandOutcome | null, total: number, busy: readonly string[], folder: string): void {
+function tell(outcome: CommandOutcome | null, total: number, staying: readonly Staying[], folder: string): void {
   const refused = [
-    ...busy.map((id) => ({ id, reason: t("explorer.move_in_flight") })),
+    ...staying,
     ...(outcome?.partial?.failures ?? []).map((each) => ({
       id: each.subject ?? "",
       reason: errorText(each.error, "specie"),
     })),
   ];
-  const undo = undoGesture((outcome?.undo ?? null) !== null);
+  const undo = undoGesture(outcome?.undo);
   if (refused.length === 0) {
     notify(outcome?.notify ?? t("explorer.moved_many", { n: String(total), folder }), "info", undo);
     return;
@@ -162,7 +189,11 @@ function tell(outcome: CommandOutcome | null, total: number, busy: readonly stri
   const byReason = new Map<string, string[]>();
   for (const { id, reason } of refused) byReason.set(reason, [...(byReason.get(reason) ?? []), id]);
   const list = [...byReason].map(([reason, names]) => `${names.join(", ")}: ${reason}`).join("; ");
-  notify(t("explorer.moved_some", { done: String(total - refused.length), n: String(total), folder, list }), "guasto", undo);
+  const said = t("explorer.moved_some", { done: String(total - refused.length), n: String(total), folder, list });
+  // La frase del kernel, che qui non si mostra, nominava anche i collegamenti
+  // non riscritti: si dicono in coda.
+  const links = unrewrittenLinks(outcome);
+  notify(links.length ? `${said}. ${t("explorer.moved_links", { notes: links.join(", ") })}` : said, "guasto", undo);
 }
 
 /// Progresso dello spostamento sulla riga (U11): `aria-busy` finché il rename
@@ -186,13 +217,14 @@ export async function moveGroupInto(dragged: NonNullable<typeof drag>, folder: s
   // partono, non quando arrivano, o la fine di uno spostamento lungo
   // cancellerebbe la scelta fatta nel frattempo (IMP-1803).
   if (dragged.group.length > 1) selection?.clear();
+  const visit = vaultVisit();
   const notes: string[] = [];
   for (const path of dragged.group) {
     if (path === folder || folder.startsWith(`${path}/`) || parentOf(path) === folder) continue;
-    if (folderRowOf(path) || (path === dragged.path && dragged.kind === "folder")) await moveFolderInto(path, folder);
+    if (folderRowOf(path) || (path === dragged.path && dragged.kind === "folder")) await moveFolderInto(path, folder, visit);
     else notes.push(path);
   }
-  await moveNotesInto(notes, folder);
+  await moveNotesInto(notes, folder, visit);
 }
 
 /// La cartella che riceve un rilascio da fuori sotto `target`: la cartella
@@ -222,6 +254,8 @@ export function wireOutsideDrops(lifetime: Lifetime): void {
     // condizione di `hoverOpen` (`drag` in corso) qui la scarterebbe sempre.
     if (row && !state.expanded.has(folder)) {
       scheduleHoverOpen(folder, () => drag === null, () => void refreshFromKernel(true));
+    } else {
+      cancelHoverOpen();
     }
   };
   const drop = async (e: DragEvent) => {
@@ -231,6 +265,7 @@ export function wireOutsideDrops(lifetime: Lifetime): void {
     clearDropMarks();
     filesTitleEl.classList.remove("drop-into");
     const folder = e.currentTarget === filesTitleEl ? state.activeSpace ?? "" : outsideTarget(e.target);
+    const visit = visitOfTree();
     let dropped: Dropped;
     try {
       dropped = await readDropped(e.dataTransfer!);
@@ -238,7 +273,7 @@ export function wireOutsideDrops(lifetime: Lifetime): void {
       notify(t("explorer.import_failed", { reason: errorText(error) }), "guasto");
       return;
     }
-    await importHere(dropped, folder);
+    await importHere(dropped, folder, visit);
   };
   const leave = (e: DragEvent) => {
     const into = e.relatedTarget instanceof Node ? e.relatedTarget : null;
@@ -254,23 +289,36 @@ export function wireOutsideDrops(lifetime: Lifetime): void {
   }
 }
 
+/// La permanenza a cui appartiene l'albero sullo schermo; `null` mentre si
+/// lascia un vault, o finché si vedono ancora le cartelle di quello di prima.
+function visitOfTree(): number | null {
+  return treeOfOpenVault() ? vaultVisit() : null;
+}
+
 /// Il selettore dei file del sistema, per chi non trascina: «Importa file…»
 /// sceglie dei file, «Importa una cartella…» una cartella intera.
 export function pickImport(folder: string, wholeFolder: boolean): void {
+  const visit = visitOfTree();
   const input = document.createElement("input");
   input.type = "file";
   input.multiple = true;
   if (wholeFolder) input.webkitdirectory = true;
   input.addEventListener("change", () => {
-    if (input.files?.length) void importHere(pickedFiles(input.files), folder);
+    if (input.files?.length) void importHere(pickedFiles(input.files), folder, visit);
   }, { once: true });
   input.click();
 }
 
 /// Importa e racconta: quante voci sono entrate e, una per una, quelle che
-/// non sono entrate col loro perché.
-async function importHere(dropped: Dropped, folder: string): Promise<void> {
-  if (!dropped.files.length && !dropped.folders.length) return;
+/// non sono entrate col loro perché. `visit` è la permanenza del gesto: se
+/// intanto si è aperto un altro vault, `folder` era una cartella di quello di
+/// prima e non entra niente.
+async function importHere(dropped: Dropped, folder: string, visit: number | null): Promise<void> {
+  if (!dropped.files.length && !dropped.folders.length && !dropped.unreadable?.length) return;
+  if (!treeGestureHolds(visit)) {
+    notify(t("explorer.import_other_vault"), "guasto");
+    return;
+  }
   let outcome;
   try {
     outcome = await importIntoVault(dropped, folder);
@@ -278,8 +326,7 @@ async function importHere(dropped: Dropped, folder: string): Promise<void> {
     notify(t("explorer.import_failed", { reason: errorText(error) }), "guasto");
     return;
   }
-  if (folder) state.expanded.add(folder);
-  saveExpanded();
+  expandAfterGesture(visit, folder);
   const where = folder || t("explorer.root");
   if (outcome.imported.length) {
     notify(t("explorer.imported", { count: String(outcome.imported.length), folder: where }), "info");

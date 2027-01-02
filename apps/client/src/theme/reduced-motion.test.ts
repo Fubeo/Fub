@@ -161,17 +161,12 @@ describe("canale del moto ridotto", () => {
     }
   });
 
-  it("integra il canale con camera ed etichette del grafo", async () => {
+  it("integra il canale con le etichette del grafo", async () => {
     vi.resetModules();
     const fake = installMedia(true);
     try {
       const motion = await import("./reduced-motion");
-      const { createCameraState } = await import("../spatial/camera");
       const { createLabelMemory, tickLabels } = await import("../grafo/labels");
-      const camera = createCameraState(motion.reducedMotion());
-      camera.zoom(2, 400, 300);
-      expect(camera.state().scale).toBe(2);
-
       const input = {
         n: 1,
         sx: [200],
@@ -201,14 +196,10 @@ describe("canale del moto ridotto", () => {
       const seen: boolean[] = [];
       const unsubscribe = motion.onReducedMotionChange((value) => {
         seen.push(value);
-        camera.setReducedMotion(value);
       });
       fake.media.dispatch(false);
       expect(motion.reducedMotion()).toBe(false);
       expect(seen).toEqual([false]);
-      camera.zoom(2, 400, 300);
-      expect(camera.state().scale).toBe(2);
-      expect(camera.ready()).toBe(false);
 
       // Moto pieno: l'opacità dell'etichetta sale di 0,12 in un passo.
       const memFull = createLabelMemory();
@@ -217,6 +208,19 @@ describe("canale del moto ridotto", () => {
       unsubscribe();
     } finally {
       fake.restore();
+    }
+  });
+
+  it("senza nessuno in ascolto rilegge la preferenza del sistema", async () => {
+    vi.resetModules();
+    const { media, restore } = installMedia(false);
+    try {
+      const { reducedMotion } = await import("./reduced-motion");
+      expect(reducedMotion()).toBe(false);
+      media.dispatch(true);
+      expect(reducedMotion()).toBe(true);
+    } finally {
+      restore();
     }
   });
 });

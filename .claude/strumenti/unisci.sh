@@ -3,7 +3,8 @@
 # è pronta (non bozza, senza conflitti, nessun controllo rosso o in corso, la
 # corsa intera di ci.yml finita verde su quel commit: ci_intera) e
 # solo sul commit controllato: un push arrivato nel frattempo ferma l'unione
-# (--match-head-commit). Se la PR ha foto committate dal robot delle baseline
+# (--match-head-commit); SHA_LETTO=<commit>, dato dal custode, ferma anche un
+# push arrivato fra la lettura e l'unione. Se la PR ha foto committate dal robot delle baseline
 # serve FOTO_VISTE=1, dopo averle guardate con foto.sh; anche se il banco
 # visivo segnala foto sotto la soglia. Poi controlla che le righe di
 # docs/TODO.md che la PR chiude (quelle segnate col ramo da area.sh, e quella
@@ -24,13 +25,19 @@ cd "$FUB_REPO" || exit 1
 read -r stato bozza unibile sha ramo < <(gh pr view "$n" --json state,isDraft,mergeable,headRefOid,headRefName \
   -q '"\(.state) \(.isDraft) \(.mergeable) \(.headRefOid) \(.headRefName)"')
 [ "$stato" = OPEN ] || { echo "#$n non è aperta ($stato)"; exit 1; }
+[ "$sha" = "${SHA_LETTO:-$sha}" ] || { echo "un push è arrivato dopo la lettura: letto ${SHA_LETTO:0:9}, adesso ${sha:0:9}"; exit 1; }
 [ "$bozza" = true ] && { echo "bozza: non unisco"; exit 1; }
 [ "$unibile" = CONFLICTING ] && { echo "conflitto con main: prima allinea.sh $ramo"; exit 1; }
-cattivi=$(gh pr checks "$n" 2>/dev/null | awk -F'\t' '$2 != "pass" && $2 != "skipping" {print $1 " (" $2 ")"}')
+# gh esce diverso da zero anche con un controllo rosso: che non abbia risposto
+# lo dice l'uscita vuota.
+controlli=$(gh pr checks "$n" 2>/dev/null)
+[ -n "$controlli" ] || { echo "non leggo i controlli di #$n: riprova"; exit 1; }
+cattivi=$(awk -F'\t' '$2 != "pass" && $2 != "skipping" {print $1 " (" $2 ")"}' <<<"$controlli")
 [ -n "$cattivi" ] && { echo "non verde:"; echo "$cattivi"; exit 1; }
 intera=$(ci_intera "$n" "$sha") || { echo "non unisco: $intera"; exit 1; }
-foto=$(gh api "repos/{owner}/{repo}/pulls/$n/commits?per_page=100" --paginate -q '.[].commit.message | split("\n")[0]' |
-  grep -c '^test(banco): baseline dal runner')
+foto=$(gh api "repos/{owner}/{repo}/pulls/$n/commits?per_page=100" --paginate -q '.[].commit.message | split("\n")[0]') ||
+  { echo "non leggo i commit della PR: riprova"; exit 1; }
+foto=$(grep -c '^test(banco): baseline dal runner' <<<"$foto")
 if [ "$foto" -gt 0 ] && [ "${FOTO_VISTE:-}" != 1 ]; then
   echo "la PR ha $foto commit di foto del robot: guardale (foto.sh $n), poi FOTO_VISTE=1 unisci.sh $n"; exit 1
 fi
@@ -56,7 +63,8 @@ if [ "${FOTO_VISTE:-}" != 1 ]; then
 fi
 # La testa in questo repo, prima che GitHub tolga il ramo: serve al messaggio,
 # all'innesto e a sapere se il ramo locale ha qualcosa in più.
-git fetch -q origin main 2>/dev/null; git fetch -q origin "refs/heads/$ramo" 2>/dev/null
+git fetch -q origin main 2>/dev/null || { echo "non leggo main da GitHub: riprova"; exit 1; }
+git fetch -q origin "refs/heads/$ramo" 2>/dev/null
 git cat-file -e "$sha^{commit}" 2>/dev/null || { echo "non ho il commit ${sha:0:9} di $ramo: riprova"; exit 1; }
 innesta || { echo "non leggo da GitHub la testa di una PR già unita: riprova"; exit 1; }
 m=$(da_riallineare "$sha") && { echo "non unisco: $ramo $m"; exit 1; }
@@ -76,7 +84,10 @@ corpo=$(
 # Senza --delete-branch: gh toglierebbe anche il ramo locale, senza guardare se
 # ha commit in più. I due rami si tolgono sotto.
 gh pr merge "$n" --squash --subject "$titolo (#$n)" --body "$corpo" --match-head-commit "$sha" > "$FUB_LOG/unisci-$n.log" 2>&1
-[ "$(gh pr view "$n" --json state -q .state)" = MERGED ] || { echo "unione fallita:"; tail -n 3 "$FUB_LOG/unisci-$n.log"; exit 1; }
+stato=""
+for _ in 1 2 3; do stato=$(gh pr view "$n" --json state -q .state 2>/dev/null) && [ -n "$stato" ] && break; sleep 5; done
+[ -n "$stato" ] || { echo "GitHub non dice se #$n si è unita: guardala prima di riprovare"; exit 1; }
+[ "$stato" = MERGED ] || { echo "unione fallita:"; tail -n 3 "$FUB_LOG/unisci-$n.log"; exit 1; }
 echo "unita #$n ($ramo, ${sha:0:9})"
 # I passi dei piani che la PR ha chiuso: lo `Stato:` del loro PLAN.md.
 unione=$(gh pr view "$n" --json mergeCommit -q .mergeCommit.oid)

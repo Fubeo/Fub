@@ -301,7 +301,7 @@ describe("la cache", () => {
     const cache = new CardCache();
     const cold = mount(port, "a.png", cache, "snapshot");
     expect(cold.state()).toBe("placeholder");
-    expect(cold.host.textContent).toBe("IMAGE · a.png");
+    expect(cold.host.textContent).toBe(`${t("canvas.card.image")} · a.png`);
     expect(port.read).not.toHaveBeenCalled();
 
     cold.view.setMode("live");
@@ -352,6 +352,21 @@ describe("l'SVG", () => {
     card.view.destroy();
     expect(revoked).toEqual([urls[0]]);
     expect(card.root()).toBeNull();
+  });
+
+  it("cambiato con la scheda viva, la copia di prima si lascia andare", async () => {
+    vi.spyOn(HTMLImageElement.prototype, "decode").mockResolvedValue(undefined);
+    const { port, change } = fakePort({ "logo.svg": { bytes: svg, descriptor: descriptor("l", "image/svg+xml") } });
+    const card = mount(port, "logo.svg");
+    await settle();
+    change("logo.svg");
+    await settle();
+    expect(urls).toHaveLength(2);
+    expect(revoked).toEqual([urls[0]]);
+    expect(card.host.querySelector("img")!.getAttribute("src")).toBe(urls[1]);
+
+    card.view.destroy();
+    expect(revoked).toEqual(urls);
   });
 
   it("dipinto, va in cache per la scheda ferma; fermandosi l'URL si revoca", async () => {
@@ -444,6 +459,27 @@ describe("il ciclo di vita", () => {
     await settle();
     card.root()!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
     expect(port.open).toHaveBeenCalledWith("a.png");
+  });
+
+  it("il doppio clic su «Apri» è già due clic suoi: il visore non si apre una terza volta", async () => {
+    const { port } = fakePort({ "x.png": () => Promise.reject(new Error("rete")) });
+    const card = mount(port, "x.png");
+    await settle();
+    card.root()!.querySelector("button")!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    expect(port.open).not.toHaveBeenCalled();
+  });
+
+  it("l'«Apri» di un errore passato non ascolta più quando la scheda si rifà", async () => {
+    const { port, change } = fakePort({ "x.png": () => Promise.reject(new Error("rete")) });
+    const card = mount(port, "x.png");
+    await settle();
+    const old = card.root()!.querySelector("button")!;
+    change("x.png");
+    await settle();
+    old.click();
+    expect(port.open).not.toHaveBeenCalled();
+    card.root()!.querySelector("button")!.click();
+    expect(port.open).toHaveBeenCalledTimes(1);
   });
 
   it("una lettura che risponde dopo destroy non tocca il DOM e non decodifica", async () => {

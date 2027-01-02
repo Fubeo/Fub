@@ -7,7 +7,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { openLifetime, type Lifetime } from "../../../../../ui/lifetime";
 import type { AzioniFila } from "../../opzioni";
-import { campioneDi, comandoDellaCopia, comandoDelCampione, COMANDO_OPZIONI_CONTAGOCCE, COMANDO_PREFERENZE_LETTURA, copiaDi, filaContagocce } from "./opzioni-contagocce";
+import { campioneDi, COMANDO_OPZIONI_CONTAGOCCE, COMANDO_PREFERENZE_LETTURA, copiaDi } from "../../contagocce-lette";
+import { comandoDellaCopia, comandoDelCampione, filaContagocce } from "./opzioni-contagocce";
 import famiglia from "./index";
 
 const vite: Lifetime[] = [];

@@ -8,7 +8,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 interface Status {
-  kind: "ready" | "frozen" | "error";
+  kind: "ready" | "frozen" | "error" | "lost";
   reason?: string;
 }
 
@@ -23,6 +23,7 @@ const world = vi.hoisted(() => ({
     docs: string[];
     synced: unknown[];
     themes: string[];
+    revealed: number[];
     destroyed: number;
     text: string;
   }[],
@@ -33,10 +34,12 @@ const world = vi.hoisted(() => ({
     current: () => string;
     onState: (status: Status) => void;
     onTheme: (theme: unknown) => void;
+    onReveal: (at: number) => void;
     sent: unknown[];
     navigated: unknown[];
     resolved: string[];
     disposed: number;
+    checks: number;
     /// Che cosa risponde `dispose`: vero se non resta niente da consegnare.
     drained: boolean;
     sendFails: string | null;
@@ -53,7 +56,7 @@ vi.mock("../../../editors/text/engine", () => ({
   TextEngine: class {
     private readonly record: (typeof world.engines)[number];
     constructor(host: HTMLElement, options: (typeof world.engines)[number]["options"]) {
-      this.record = { host, options, readOnly: [], docs: [], synced: [], themes: [], destroyed: 0, text: "" };
+      this.record = { host, options, readOnly: [], docs: [], synced: [], themes: [], revealed: [], destroyed: 0, text: "" };
       world.engines.push(this.record);
     }
     setReadOnly(value: boolean): void {
@@ -73,6 +76,9 @@ vi.mock("../../../editors/text/engine", () => ({
     setTheme(theme: string): void {
       this.record.themes.push(theme);
     }
+    revealByteOffset(at: number): void {
+      this.record.revealed.push(at);
+    }
     destroy(): void {
       this.record.destroyed += 1;
     }
@@ -91,11 +97,12 @@ vi.mock("../../../state/document-bridge", () => ({
     current: () => string,
     onState: (status: Status) => void,
     onTheme: (theme: unknown) => void,
+    onReveal: (at: number) => void,
   ) => {
     const bridge = {
-      request, apply, current, onState, onTheme,
+      request, apply, current, onState, onTheme, onReveal,
       sent: [] as unknown[], navigated: [] as unknown[], resolved: [] as string[],
-      disposed: 0, drained: true, sendFails: null as string | null,
+      disposed: 0, checks: 0, drained: true, sendFails: null as string | null,
       keeps: false, keepFails: null as string | null, keeping: [] as { settle: () => void }[],
     };
     world.bridge = bridge;
@@ -105,7 +112,11 @@ vi.mock("../../../state/document-bridge", () => ({
         bridge.sent.push([text, operation]);
       },
       navigate: (target: unknown) => bridge.navigated.push(target),
-      resolveConflict: (choice: string) => bridge.resolved.push(choice),
+      // Come il ponte vero: dopo una scelta non c'è più niente da scegliere.
+      resolveConflict: (choice: string) => {
+        if (bridge.resolved.length > 0) throw new Error("niente in sospeso");
+        bridge.resolved.push(choice);
+      },
       discardKeeps: () => Promise.resolve(bridge.keeps),
       // Come il ponte vero: scarta soltanto dopo la conservazione riuscita.
       discardKeeping: () => new Promise<void>((resolve, reject) => {
@@ -121,6 +132,7 @@ vi.mock("../../../state/document-bridge", () => ({
         });
       }),
       undelivered: () => !bridge.drained,
+      check: () => { bridge.checks += 1; },
       dispose: () => {
         bridge.disposed += 1;
         return bridge.drained;
@@ -357,7 +369,34 @@ describe("il ponte", () => {
     bootDocumentWindow(SERIES);
     bridge().onState({ kind: "error" });
     expect(el("document-window-conflict").hidden).toBe(true);
-    expect(el("document-window-state").textContent).toBe('windows.local_error {"reason":""}');
+    // Nemmeno promette un testo che la finestra non ha mai mostrato.
+    expect(el("document-window-state").textContent).toBe("windows.never_shown");
+  });
+
+  it("se la principale non risponde: sola lettura, lo dice a parole, e non offre scelte che nessuno riceve", () => {
+    page(query());
+    bootDocumentWindow(SERIES);
+    bridge().apply("ciao", null);
+    bridge().onState({ kind: "ready" });
+    bridge().onState({ kind: "lost" });
+    expect(engine()!.readOnly.slice(-1)[0]).toBe(true);
+    expect(engine()!.text).toBe("ciao");
+    expect(engine()!.destroyed).toBe(0);
+    expect(el("document-window-link").textContent).toBe("windows.lost");
+    expect(el("document-window-link").dataset.state).toBe("fallito");
+    expect(el("document-window-state").dataset.kind).toBe("error");
+    expect(el("document-window-state").textContent).toBe("windows.lost.detail");
+    expect(el("document-window-conflict").hidden).toBe(true);
+    bridge().onState({ kind: "ready" });
+    expect(engine()!.readOnly.slice(-1)[0]).toBe(false);
+    expect(el("document-window-state").textContent).toBe("");
+  });
+
+  it("tornando sulla finestra chiede se la principale c'è ancora", () => {
+    page(query());
+    bootDocumentWindow(SERIES);
+    window.dispatchEvent(new Event("focus"));
+    expect(bridge().checks).toBe(1);
   });
 
   it("tornata pronta dopo un errore, l'avviso e le scelte se ne vanno", () => {
@@ -391,6 +430,28 @@ describe("il ponte", () => {
     bootDocumentWindow(SERIES);
     el("document-window-keep").click();
     expect(bridge().resolved).toEqual(["mine"]);
+  });
+
+  it("fatta la scelta, le due scelte vanno via prima della risposta della principale", async () => {
+    held();
+    el("document-window-keep").click();
+    expect(el("document-window-conflict").hidden).toBe(true);
+    expect(el("document-window-link").textContent).toBe("windows.waiting");
+    expect(el("document-window-state").textContent).toBe("");
+    // Una pressione già partita non rompe niente, e lo dice.
+    el("document-window-keep").click();
+    expect(bridge().resolved).toEqual(["mine"]);
+    expect(el("document-window-state").textContent).toBe('windows.local_error {"reason":"niente in sospeso"}');
+
+    window.dispatchEvent(new Event("pagehide"));
+    held();
+    el("document-window-discard").click();
+    await settled();
+    el("document-window-discard").click();
+    await settled();
+    expect(bridge().resolved).toEqual(["theirs"]);
+    expect(el("document-window-conflict").hidden).toBe(true);
+    expect(el("document-window-state").textContent).toBe("");
   });
 
   /// Una finestra in sospeso, con le due scelte in vista.
@@ -491,6 +552,13 @@ describe("il ponte", () => {
       { kind: "tag", tag: "tema" },
       { kind: "figure", doc: "Foto/scatto.photocraft" },
     ]);
+  });
+
+  it("aperta su un titolo o un blocco, l'editor ci arriva", () => {
+    page(query());
+    bootDocumentWindow(SERIES);
+    bridge().onReveal(42);
+    expect(engine().revealed).toEqual([42]);
   });
 
   it("il tema della finestra principale sostituisce il ripiego, e l'editor lo segue", () => {

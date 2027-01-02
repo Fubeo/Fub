@@ -29,6 +29,7 @@ interface State {
   steps: Step[];
   done: number;
   start: number;
+  fromOpening: boolean;
   trimmed: boolean;
   marks: Mark[];
   editable: boolean;
@@ -45,7 +46,7 @@ const view = (): HistoryView => ({ ...state, limit: 1000 });
 /// Il pannello su una cronologia finta, che va dove le si chiede come farebbe
 /// l'editor.
 function mount(more: Partial<State> = {}): HistoryPanel {
-  state = { steps: stepsOf(4), done: 4, start: 0, trimmed: false, marks: [], editable: true, ...more };
+  state = { steps: stepsOf(4), done: 4, start: 0, fromOpening: true, trimmed: false, marks: [], editable: true, ...more };
   panel = createHistoryPanel(life, {
     onGo: (at, mark) => {
       calls.push(`go ${at}${mark === null ? "" : ` ${mark.name}`}`);
@@ -161,7 +162,7 @@ describe("le righe", () => {
     expect(rows().map(labelOf)).toEqual(["Disegno aperto"]);
     expect(current()).toEqual([row("p0")]);
 
-    state = { ...state, steps: stepsOf(3, 8), done: 3, start: 7, trimmed: true };
+    state = { ...state, steps: stepsOf(3, 8), done: 3, start: 7, fromOpening: false, trimmed: true };
     panel.update(view());
     expect(host.querySelector(".draw-history-count")!.textContent).toBe("3 passi");
     expect(host.querySelector<HTMLElement>(".draw-history-empty")!.hidden).toBe(true);

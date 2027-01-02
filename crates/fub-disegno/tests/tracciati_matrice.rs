@@ -159,3 +159,42 @@ fn il_rettangolo_scorre_come_dice_il_motore() {
         json!({"element":"or1r1r1r1","anchor":1,"t":0.3}),
     );
 }
+
+/// Un argomento che non si può leggere si rifiuta col perché, e il tracciato resta com'era.
+#[test]
+fn un_argomento_illeggibile_di_un_punto_si_rifiuta() {
+    use fub_abi::{DrawingRefusal, PluginError};
+    let testo = svg("rprova001", "M 40 40 L 120 40 L 80 100 Z");
+    let (mut d, _) = common::apri(&testo);
+    let prima = d.revisione();
+    for (id, valore) in [
+        ("path.moveAnchors", json!({"dx": 10, "dy": "x"})),
+        ("path.moveAnchors", json!({"dx": [], "dy": 10})),
+        (
+            "path.reshape",
+            json!({"element": "rprova001", "segment": 0, "t": 0.5, "dx": 10, "dy": "x"}),
+        ),
+        (
+            "addon.pathtools.slideAnchor",
+            json!({"element": "rprova001", "anchor": u64::MAX, "t": 0.1}),
+        ),
+    ] {
+        let esito = common::esegui(&mut d, id, &["rprova001"], valore.clone());
+        assert!(
+            matches!(esito, Err(PluginError::BadArgs(_))),
+            "{id} {valore}: {esito:?}"
+        );
+    }
+    // `subpath` nullo è come assente: non c'è niente da chiudere.
+    for id in ["path.close", "addon.pen.close"] {
+        let esito = common::esegui(
+            &mut d,
+            id,
+            &["rprova001"],
+            json!({"element": "rprova001", "subpath": null}),
+        )
+        .expect("risponde");
+        assert_eq!(esito.refused, Some(DrawingRefusal::Empty), "{id}");
+    }
+    assert_eq!(d.revisione(), prima);
+}

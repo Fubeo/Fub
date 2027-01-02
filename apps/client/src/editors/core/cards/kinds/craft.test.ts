@@ -112,7 +112,12 @@ function node(): CanvasNode {
   return { id: "n1", type: "file", file: PATH, x: 0, y: 0, width: 300, height: 200 } as CanvasNode;
 }
 
-function mount(port: CraftCardPort, cache = new CardCache(), mode: CardMode = "live") {
+function mount(
+  port: CraftCardPort,
+  cache = new CardCache(),
+  mode: CardMode = "live",
+  size = { width: 300, height: 200 },
+) {
   const host = document.createElement("div");
   document.body.append(host);
   const missing = vi.fn();
@@ -124,7 +129,7 @@ function mount(port: CraftCardPort, cache = new CardCache(), mode: CardMode = "l
     documentId: "Lavagna.canvas",
     lifetime,
     snapshots: cache,
-    size: () => ({ width: 300, height: 200 }),
+    size: () => size,
     zoom: () => 1,
     missing,
     contentShown,
@@ -217,6 +222,19 @@ describe("l'anteprima", () => {
     await settle();
     expect(fake.port.preview).toHaveBeenCalledTimes(2);
     expect(card.state()).toBe("picture");
+  });
+
+  it("la scheda allargata mentre l'anteprima arriva si ridipinge alla misura nuova", async () => {
+    const { port } = fakePort(answered(preview()));
+    const size = { width: 300, height: 200 };
+    const card = mount(port, new CardCache(), "live", size);
+    size.width = 500;
+    card.view.resize?.();
+    await settle();
+
+    // 500 × 2 = 1000, arrotondato a 32: 992.
+    expect(card.root().querySelector<HTMLCanvasElement>("canvas.canvas-card-picture")!.width).toBe(992);
+    expect(port.preview).toHaveBeenCalledTimes(2);
   });
 
   it("una risposta che arriva dopo destroy non tocca niente", async () => {
@@ -527,6 +545,24 @@ describe("senza anteprima", () => {
     await settle();
     expect(card.state()).toBe("unreadable");
     expect(card.root().querySelector(".canvas-card-craft-state")!.textContent).toBe(t("craft.failed", { reason: "immagine rotta" }));
+  });
+
+  it("byte dell'anteprima che non si leggono: lo dice con le parole del catalogo", async () => {
+    const answer = preview();
+    const card = mount(fakePort(answered({ ...answer, image: { ...answer.image!, data: "%%%" } })).port);
+    await settle();
+    expect(card.state()).toBe("unreadable");
+    const reason = t("canvas.card.unreadable", { name: PATH.split("/").pop()! });
+    expect(card.root().querySelector(".canvas-card-craft-state")!.textContent).toBe(t("craft.failed", { reason }));
+  });
+
+  it("se il motore ignora resizeWidth l'anteprima si riduce lo stesso, e il bitmap intero si chiude", async () => {
+    const whole = { width: 1200, height: 800, close: vi.fn() };
+    createImageBitmapMock.mockResolvedValueOnce(whole as unknown as ImageBitmap);
+    const card = mount(fakePort(answered(preview())).port);
+    await settle();
+    expect(card.root().querySelector("canvas")!.width).toBe(608);
+    expect(whole.close).toHaveBeenCalledTimes(1);
   });
 
   it("un comando che non risponde è una scheda illeggibile", async () => {

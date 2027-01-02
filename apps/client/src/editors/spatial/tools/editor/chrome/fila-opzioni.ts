@@ -228,6 +228,56 @@ export function createToolOptionsRow(deps: ToolOptionsRowDeps): ToolOptionsRowHa
     place();
   };
 
+  // Uno solo, come il pulsante dello spessore: è l'ancora della scheda dei
+  // colori, che resta aperta mentre il colore cambia e la fila si rifà.
+  const moreBtn = doc.createElement("button");
+  moreBtn.type = "button";
+  moreBtn.className = "draw-opzioni-more";
+  moreBtn.textContent = "+";
+  lifetime.listen(moreBtn, "click", () => {
+    if (deps.onOpenColor) deps.onOpenColor(moreBtn);
+    else ctx.colorWell.element.querySelector<HTMLButtonElement>("button")?.click();
+  });
+
+  // Uno solo per tutta la vita della fila: è l'ancora della scheda, che resta
+  // aperta mentre la misura cambia e la fila si rifà.
+  const widthBtn = doc.createElement("button");
+  widthBtn.type = "button";
+  widthBtn.className = "draw-opzioni-wbtn";
+  lifetime.listen(widthBtn, "click", () => {
+    if (widthCard !== null) {
+      closePopups();
+      return;
+    }
+    const curW = currentWidths();
+    widthCard = openWidthCard({
+      anchor: widthBtn,
+      widthPx: ctx.style().width,
+      unit: curW.unit[ctx.workspace],
+      zoom: ctx.camera.scale,
+      color: ctx.style().color,
+      mine: curW.mine,
+      bounds: { minPx: MIN_PEN_SIZE, maxPx: MAX_PEN_SIZE },
+      onWidthChange: (nextPx) => {
+        ctx.setWidth(nextPx);
+        ctx.syncPenOptions();
+        sync();
+      },
+      onUnitChange: (nextUnit) => {
+        saveWidths({ unit: { ...currentWidths().unit, [ctx.workspace]: nextUnit } });
+        sync();
+      },
+      onMineChange: (nextMine) => {
+        saveWidths({ mine: nextMine });
+      },
+      // Chiusa da sé (Esc, un clic fuori): il clic dopo la riapre.
+      onClose: () => {
+        widthCard = null;
+      },
+      lifetime,
+    });
+  });
+
   const sync = () => {
     if (chiusa) return;
     const editable = ctx.editable() && !ctx.compact;
@@ -340,21 +390,10 @@ export function createToolOptionsRow(deps: ToolOptionsRowDeps): ToolOptionsRowHa
       frag.append(btn);
     }
 
-    const moreBtn = doc.createElement("button");
-    moreBtn.type = "button";
-    moreBtn.className = "draw-opzioni-more";
-    moreBtn.textContent = "+";
     moreBtn.setAttribute("aria-label", t("draw.cornice.opts.more_colors"));
-    rowLife.listen(moreBtn, "click", () => {
-      if (deps.onOpenColor) deps.onOpenColor(moreBtn);
-      else ctx.colorWell.element.querySelector<HTMLButtonElement>("button")?.click();
-    });
     frag.append(moreBtn, makeSep());
 
     // Pulsante spessore → apre la scheda versione A
-    const widthBtn = doc.createElement("button");
-    widthBtn.type = "button";
-    widthBtn.className = "draw-opzioni-wbtn";
     widthBtn.setAttribute("aria-label", `${t("draw.cornice.opts.width")}: ${formatWidthNumber(pxToUnit(style.width, unit))} ${unit}`);
     const dotWrap = doc.createElement("span");
     dotWrap.className = "draw-opzioni-wdot";
@@ -368,38 +407,7 @@ export function createToolOptionsRow(deps: ToolOptionsRowDeps): ToolOptionsRowHa
     const unitSmall = doc.createElement("small");
     unitSmall.textContent = unit;
     valSpan.append(unitSmall);
-    widthBtn.append(dotWrap, valSpan);
-
-    rowLife.listen(widthBtn, "click", () => {
-      if (widthCard !== null) {
-        closePopups();
-        return;
-      }
-      const isPen = ctx.tool === "pen" || ctx.tool === "highlighter";
-      const curW = currentWidths();
-      widthCard = openWidthCard({
-        anchor: widthBtn,
-        widthPx: ctx.style().width,
-        unit: curW.unit[ctx.workspace],
-        zoom: ctx.camera.scale,
-        color: ctx.style().color,
-        mine: curW.mine,
-        ...(isPen ? { bounds: { minPx: MIN_PEN_SIZE, maxPx: MAX_PEN_SIZE } } : {}),
-        onWidthChange: (nextPx) => {
-          ctx.setWidth(nextPx);
-          ctx.syncPenOptions();
-          sync();
-        },
-        onUnitChange: (nextUnit) => {
-          saveWidths({ unit: { ...currentWidths().unit, [ctx.workspace]: nextUnit } });
-          sync();
-        },
-        onMineChange: (nextMine) => {
-          saveWidths({ mine: nextMine });
-        },
-        lifetime,
-      });
-    });
+    widthBtn.replaceChildren(dotWrap, valSpan);
     frag.append(widthBtn);
 
     // T23: Riempimento Vuoto / Tinta / Pieno per le cinque forme

@@ -3,16 +3,17 @@
 // blocco nuovo una voce sorella; il resto un paragrafo vuoto, staccato dai
 // vicini da una riga vuota. Le funzioni ridanno la modifica (con gli a capo
 // della nota, `withLineBreaks`) e dove va il cursore, senza DOM.
+import { ensureSyntaxTree } from "@codemirror/language";
 import type { EditorState } from "@codemirror/state";
 import { withLineBreaks } from "../../../line-breaks";
-import type { Block } from "./model";
+import { buildBlocks, innermostAt, WHOLE_TREE_MS, type Block } from "./model";
 
 /// Il capo di una voce di elenco: rientro, segno, numero e chiusura.
 const LIST_HEAD = /^(\s*)([-*+]|(\d{1,9})([.)]))/;
 
 /// La modifica di un «+» e dove va il cursore, nel documento dopo la modifica.
 export interface AddedBlock {
-  readonly changes: { from: number; insert: string };
+  readonly changes: { from: number; to?: number; insert: string };
   readonly cursor: number;
 }
 
@@ -21,7 +22,8 @@ function isList(block: Block): boolean {
 }
 
 /// La riga nuova che «+» aggiunge sotto il blocco: una voce sorella per una
-/// voce, un paragrafo vuoto altrimenti. Ridà la modifica e dove va il cursore.
+/// voce, un paragrafo vuoto altrimenti, staccato anche da ciò che gli finisce
+/// sotto. Ridà la modifica e dove va il cursore.
 export function addBelow(state: EditorState, blocks: readonly Block[], index: number): AddedBlock {
   const block = blocks[index]!;
   const end = block.to;
@@ -36,7 +38,21 @@ export function addBelow(state: EditorState, blocks: readonly Block[], index: nu
   }
   const indent = /^\s*/.exec(first)![0];
   const insert = `\n\n${block.depth > 0 ? indent : ""}`;
-  return { changes: { from: end, insert: withLineBreaks(state, insert) }, cursor: end + insert.length };
+  const below = end < state.doc.length ? state.doc.lineAt(end + 1).text.trim() : "";
+  return { changes: { from: end, insert: withLineBreaks(state, below === "" ? insert : `${insert}\n`) }, cursor: end + insert.length };
+}
+
+/// Il blocco nuovo di «Inserisci un blocco…» dal menu in `pos`: su una riga
+/// vuota è quella riga, altrimenti la riga nuova del «+» sotto il blocco, che
+/// un paragrafo di più righe non spezza.
+export function addFrom(state: EditorState, pos: number): AddedBlock {
+  const line = state.doc.lineAt(Math.min(pos, state.doc.length));
+  if (line.text.trim() === "") return { changes: { from: line.from, to: line.to, insert: "" }, cursor: line.from };
+  const { blocks } = buildBlocks(state, ensureSyntaxTree(state, state.doc.length, WHOLE_TREE_MS) ?? undefined);
+  const index = innermostAt(blocks, line.to);
+  if (index >= 0) return addBelow(state, blocks, index);
+  const insert = "\n\n";
+  return { changes: { from: line.to, insert: withLineBreaks(state, insert) }, cursor: line.to + insert.length };
 }
 
 /// La riga nuova che Alt+«+» aggiunge sopra il blocco. Una voce prende una

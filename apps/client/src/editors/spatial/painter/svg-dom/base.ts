@@ -320,6 +320,9 @@ export interface ImageRecord {
   generation: number;
   /// Lo spostamento che l'anteprima dà allo strato; `null` se nessuno.
   carried: Matrix | null;
+  /// Un ridisegno chiesto mentre il foglio non aveva misure (un riquadro
+  /// nascosto): l'immagine mostrata è di prima, e si rifà appena si può.
+  owed: boolean;
 }
 
 export type LayerRecord = LiveRecord | ImageRecord;

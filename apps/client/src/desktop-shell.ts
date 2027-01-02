@@ -18,8 +18,9 @@ import { resolvedReference, settings } from "./host/query";
 import { forwardNotice, onEvent, startKernelRouter } from "./state/kernel";
 import { settingTouches } from "./state/setting-change";
 import { mountLocale } from "./state/locale";
-import { emit, on, setVaultName, state } from "./state/store";
+import { emit, on, openVaultRoot, setVaultName, state, vaultArg, vaultVisit } from "./state/store";
 import { loadLayout, layout as paneLayout } from "./state/layout";
+import { leavesFor } from "./state/leave-pane";
 import { canSplit } from "./state/layout-limits";
 import { loadCommandSpecs } from "./state/vault";
 import { $ } from "./ui/dom";
@@ -38,7 +39,7 @@ import { MINIBAR_SETTING, miniBarModeOf } from "./panels/mini-bar";
 import { listenForFailures, mountNotifications, notify, setWatcherOff } from "./ui/notify";
 import { listenForRenderingNotices } from "./ui/rendering-notice";
 import { listenForPageFaults } from "./ui/page-faults";
-import { closeCommandPalette, openCommandPalette, startCommand } from "./ui/palette";
+import { closeCommandPalette, deliverOutcome, openCommandPalette, startCommand } from "./ui/palette";
 import {
   allCommands,
   canImportDrawing,
@@ -99,13 +100,14 @@ import {
   setEditorTheme,
   synchronize,
 } from "./panels/document";
-import { expectDocumentWrite, flushPendingSave } from "./state/document-session";
-import { openCurrentInNewWindow } from "./state/document-windows";
+import { flushPendingSave } from "./state/document-session";
+import { watchDocumentWindows, openCurrentInNewWindow } from "./state/document-windows";
 import { mountExplorer } from "./panels/explorer";
 import { mountPageIcons } from "./state/page-icons";
 import { mountPeople } from "./state/people";
 import { mountExternalEditors } from "./state/external-editors";
 import { mountDates } from "./state/dates";
+import { mountDayWatch } from "./state/day-watch";
 import { mountBlocksPreference } from "./state/editor-blocks";
 import { mountLinkCards } from "./state/link-cards";
 import { mountCraftPreviews } from "./state/craft-previews";
@@ -129,11 +131,12 @@ import { adoptLegacyChrome, writeChrome } from "./state/machine-chrome";
 import { applyChromePrefs } from "./state/chrome-prefs";
 import { Race } from "./ui/race";
 import { mountCloseGuard } from "./state/close-guard";
-import { createVaultSession, takeClosedVault } from "./state/vault-session";
+import { createVaultSession, takeClosedVault, takeNextVault, type OpenOutcome } from "./state/vault-session";
 import { newNoteInActiveSpace } from "./state/new-note";
+import { registerCursorCommandForms } from "./state/cursor-command-forms";
 import { creationHost, paletteHost } from "./state/palette-host";
 import { vaultGestures } from "./ui/vault-gestures";
-import { FILES_STARTUP, FILES_STARTUP_NOTE, startupCommand, startupNote } from "./state/startup";
+import { FILES_STARTUP, FILES_STARTUP_NOTE, STARTUP_NEW_NOTE, startupCommand, startupNote } from "./state/startup";
 import { startupClock } from "./state/startup-timing";
 import { reportSlowStartup } from "./state/startup-report";
 import { preferredPaneMode } from "./state/pane-mode";
@@ -269,8 +272,12 @@ function mountAdaptiveShell(hooks: VaultProfileHooks): void {
   // I divisori si trascinano con un puntatore fine: su una shell touch-first
   // restano nascosti anche quando i pannelli sono affiancati.
   const resizable = platformSupports("finePointer");
-  let opening = false;
-  let lastDir: string | null = null;
+  /// La cartella che si sta aprendo da questa schermata, e quante scelte si
+  /// sono fatte da qui: conta soltanto l'ultima.
+  let opening: string | null = null;
+  let flows = 0;
+  /// Come si rifà l'ultima scelta: la stessa cartella, o lo stesso selettore.
+  let again: () => Promise<void> = () => onPick();
   let lastTrigger: HTMLElement | null = null;
   // Preferenze esplicite (L01): mai sovrascritte dall'adattamento. Sono
   // impostazioni della macchina, come il resto della cornice
@@ -298,6 +305,9 @@ function mountAdaptiveShell(hooks: VaultProfileHooks): void {
   // rail e chiunque chieda un pannello (`ui/side-panels.ts`).
   const applyAdaptive = (): void => {
     const width = globalThis.window.innerWidth;
+    // Prima il cassetto, che a questa larghezza può non esserci più: aperto
+    // terrebbe in vista un pannello che la preferenza vuole chiuso.
+    if (width >= 1200 || (width >= 960 && layout.classList.contains("drawer-sidebar-open"))) closeDrawers(false);
     layout.classList.toggle("layout-inspector-overlay", width >= 960 && width < 1200);
     layout.classList.toggle("layout-compact", width < 960);
     // Una preferenza vale per il pannello affiancato; da cassetto il
@@ -308,8 +318,6 @@ function mountAdaptiveShell(hooks: VaultProfileHooks): void {
     inspector.hidden = !inspectorOpen && !layout.classList.contains("drawer-inspector-open");
     if (divSidebar) divSidebar.hidden = !resizable || sidebar.hidden;
     if (divInspector) divInspector.hidden = !resizable || inspector.hidden;
-    if (width >= 1200) closeDrawers(false);
-    else if (width >= 960 && layout.classList.contains("drawer-sidebar-open")) closeDrawers(false);
   };
   const rememberPreference = (side: SidePanel, open: boolean): void => {
     if (side === "sidebar") sidebarPref = open;
@@ -504,20 +512,21 @@ function mountAdaptiveShell(hooks: VaultProfileHooks): void {
     void refreshRecents();
     syncContextAvailability();
   };
-  const refreshRecents = async (): Promise<void> => {
-    if (!recentWrap || !recentList) return;
-    let vaults: Array<{ root: string; name: string; icon?: string | null }> = [];
-    try {
-      vaults = await api.knownVaults();
-    } catch {
-      vaults = [];
-    }
-    if (life.closed) return;
+  // Conta l'ultima lettura: quella partita prima di «togli dai recenti»
+  // rimetterebbe il vault appena tolto.
+  const recentReads = new Race();
+  life.add(() => recentReads.cancel());
+  /// `true` solo se l'elenco a schermo è quello appena letto.
+  const refreshRecents = () => recentReads.last(async (expected) => {
+    // Una gara nuova partita dopo la chiusura non l'annulla più nessuno.
+    if (life.closed || !recentWrap || !recentList) return false;
+    const vaults: Array<{ root: string; name: string; icon?: string | null }> =
+      await expected(api.knownVaults().catch(() => []));
     // Solo se reali da host: mai lista finta (U02).
     recentList.replaceChildren();
     if (vaults.length === 0 || hasVault()) {
       recentWrap.hidden = true;
-      return;
+      return true;
     }
     recentWrap.hidden = false;
     for (const vault of vaults.slice(0, 8)) {
@@ -541,20 +550,24 @@ function mountAdaptiveShell(hooks: VaultProfileHooks): void {
       forget.textContent = "×";
       forget.setAttribute("aria-label", t("onboarding.recent.forget", { name }));
       setTooltip(forget, t("onboarding.recent.forget.hint"));
-      forget.addEventListener("click", () => {
-        void api.forgetVault(vault.root).then(
-          async () => {
-            await refreshRecents();
-            // Il bottone premuto non c'è più: il fuoco va al recente che ha
-            // preso il suo posto, o all'apertura se l'elenco è finito.
-            (recentList.querySelector<HTMLElement>("button") ?? openBtn)?.focus();
-          },
-          (error: unknown) => notify(errorText(error), "guasto"),
-        );
-      });
+      forget.addEventListener("click", () => void forgetRecent(vault.root));
       item.append(open, forget, path);
       recentList.append(item);
     }
+    return true;
+  });
+  const forgetRecent = async (root: string): Promise<void> => {
+    try {
+      await api.forgetVault(root);
+    } catch (error) {
+      if (!life.closed) notify(errorText(error), "guasto");
+      return;
+    }
+    // Superata da un'altra rilettura, il fuoco è suo o di dove si è andati.
+    if (await refreshRecents() !== true || life.closed) return;
+    // Il bottone premuto non c'è più: il fuoco va al recente che ha preso il suo
+    // posto, o all'apertura se l'elenco è finito.
+    (recentList?.querySelector<HTMLElement>("button") ?? openBtn)?.focus();
   };
   const syncContextAvailability = (): void => {
     // U03: senza contesto vault, Nuova nota/ricerca/grafo non devono sembrare
@@ -594,20 +607,24 @@ function mountAdaptiveShell(hooks: VaultProfileHooks): void {
   /// apre è nuovo davvero (vuoto, senza `components.*`), prima di mostrarlo si
   /// chiede il profilo (`askVaultProfile`); altrimenti si apre come sempre.
   const openVaultFlow = async (dir: string, fresh = false): Promise<void> => {
-    if (opening || life.closed) return;
-    opening = true;
-    lastDir = dir;
+    if (life.closed || opening === dir) return;
+    // Una scelta fatta mentre un vault si apre prende il suo posto: da qui la
+    // schermata la segue lei.
+    const mine = ++flows;
+    const here = (): boolean => !life.closed && mine === flows;
+    opening = dir;
+    again = () => openVaultFlow(dir, fresh);
     setError(null);
     setOpening(dir);
     holdWelcome = fresh;
     try {
-      await openVaultPath(dir, () => !life.closed);
-      if (life.closed) return;
+      const outcome = await openVaultPath(dir, () => !life.closed);
+      if (!here()) return;
       setOpening(null);
       const root = state.vaultRoot;
-      if (fresh && root && await isNewVault() && !life.closed && state.vaultRoot === root) {
+      if (fresh && outcome === "opened" && root && await isNewVault() && !life.closed && state.vaultRoot === root) {
         await askVaultProfile(root, hooks, life);
-        if (life.closed) return;
+        if (!here()) return;
       }
       holdWelcome = false;
       const welcomed = onboarding.contains(document.activeElement);
@@ -616,23 +633,31 @@ function mountAdaptiveShell(hooks: VaultProfileHooks): void {
       // Il fuoco era sul benvenuto, che adesso non c'è più: passa al vault.
       if (fresh && welcomed && hasVault()) document.getElementById("panes")?.focus({ preventScroll: true });
     } catch (e) {
+      if (!here()) return;
       holdWelcome = false;
-      if (life.closed) return;
       setOpening(null);
       syncOnboarding();
       setError(errorText(e));
     } finally {
-      holdWelcome = false;
-      opening = false;
+      if (mine === flows) {
+        holdWelcome = false;
+        opening = null;
+      }
     }
   };
   const onPick = async (title?: string, fresh = false): Promise<void> => {
-    if (opening || life.closed) return;
+    if (life.closed) return;
     // Picker annullato = stato invariato (U04): un selettore che torna null
     // non tocca nulla.
-    const dir = await pickVaultLocation(title);
-    if (!dir || life.closed) return;
-    await openVaultFlow(dir, fresh);
+    try {
+      const dir = await pickVaultLocation(title);
+      if (!dir || life.closed) return;
+      await openVaultFlow(dir, fresh);
+    } catch (error) {
+      if (life.closed) return;
+      again = () => onPick(title, fresh);
+      setError(errorText(error));
+    }
   };
   pageWindowLifetime.listen(globalThis.window, "resize", applyAdaptive);
   pageWindowLifetime.listen(document, "keydown", (e: KeyboardEvent) => {
@@ -659,10 +684,7 @@ function mountAdaptiveShell(hooks: VaultProfileHooks): void {
   if (createBtn) pageWindowLifetime.listen(createBtn, "click", () => void onPick(t("onboarding.create.title"), true));
   if (chooseBtn) pageWindowLifetime.listen(chooseBtn, "click", () => void onPick());
   if (retryBtn)
-    pageWindowLifetime.listen(retryBtn, "click", () => {
-      if (lastDir) void openVaultFlow(lastDir);
-      else void onPick();
-    });
+    pageWindowLifetime.listen(retryBtn, "click", () => void again());
   if (settingsBtn)
     pageWindowLifetime.listen(settingsBtn, "click", () =>
       document.getElementById("open-settings")?.click(),
@@ -692,32 +714,14 @@ function mountAdaptiveShell(hooks: VaultProfileHooks): void {
     emit("vault", "");
   };
   mountOnboarding({
-    // La demo: il vault di prima resta aperto nell'host, perché chiudendo la
-    // demo l'host lo rende di nuovo corrente.
-    openPath: async (path) => {
-      await openVaultPath(path, () => !life.closed, true, true);
-      if (life.closed) return;
-      syncOnboarding();
-      applyAdaptive();
-    },
-    prepareSwitch: () => vaultSession.leave(() => !life.closed),
-    isOpening: () => opening,
     currentVault: () => state.vaultRoot,
-    returnTo: async (path) => {
-      if (path) {
-        if (life.closed) return;
-        try {
-          await openVaultPath(path, () => !life.closed, true);
-        } catch (error) {
-          await showEmptyVault();
-          throw error;
-        }
-      } else {
-        await showEmptyVault();
+    switchTo: async (change) => {
+      const outcome = await vaultSession.switchTo(t("demo.title"), { ...change, showEmpty: showEmptyVault }, () => !life.closed);
+      if (!life.closed) {
+        syncOnboarding();
+        applyAdaptive();
       }
-      if (life.closed) return;
-      syncOnboarding();
-      applyAdaptive();
+      return outcome;
     },
   }, pageWindowLifetime);
   // I `fub://` del sistema: aprire un altro vault passa dallo stesso flusso del
@@ -726,6 +730,7 @@ function mountAdaptiveShell(hooks: VaultProfileHooks): void {
   mountIncomingLinks(pageWindowLifetime, {
     confirm,
     notify,
+    currentVault: () => state.vaultRoot,
     openVault: async (root) => {
       await openVaultFlow(root);
       return !life.closed && state.vaultRoot === root;
@@ -733,7 +738,7 @@ function mountAdaptiveShell(hooks: VaultProfileHooks): void {
     open: async (note, heading, block, place) => {
       const target = await resolvedReference({ kind: "wiki", value: { page: note, heading, block } });
       if (!target) return false;
-      if (place === "window") await openCurrentInNewWindow(target.doc);
+      if (place === "window") await openCurrentInNewWindow(target.doc, target.at?.span.start ?? null);
       else if (!await (place === "here" ? openDocument(target.doc) : openDocumentBeside(target.doc, place))) return true;
       if (target.at && place !== "window") await reveal(target.doc, { span: target.at.span });
       return true;
@@ -913,7 +918,7 @@ async function init(): Promise<Teardown> {
   registerMermaidRenderer();
   // Una Base da file incorporata scrive il suo `.base` come una aperta:
   // salva prima e annuncia la scrittura.
-  registerBaseRenderer(async (doc) => void await openDocument(doc), { flush: flushPendingSave, expect: expectDocumentWrite });
+  registerBaseRenderer(async (doc) => void await openDocument(doc), { flush: flushPendingSave });
   // I tre collegamenti iniettati, e la ragione per cui lo sono: il pannello del
   // documento mostra l'anteprima (in Lettura) e l'anteprima apre i documenti;
   // il pannello del documento manda a cercare un tag e la ricerca apre i
@@ -959,6 +964,7 @@ async function init(): Promise<Teardown> {
   mountPageIcons(pageWindowLifetime);
   mountPeople(pageWindowLifetime);
   mountDates(pageWindowLifetime);
+  mountDayWatch(pageWindowLifetime);
   // `editor.blocks` prima della prima nota: si monta già nello stato giusto.
   mountBlocksPreference(pageWindowLifetime);
   mountLinkCards(pageWindowLifetime);
@@ -1215,12 +1221,16 @@ async function init(): Promise<Teardown> {
   pageWindowLifetime.add(
     registerCommandForm(IMPORT_PREPARE, (prefill) => openNoteImport(prefill, paletteHost)),
   );
+  // «Sposta in…», «Blocco sincronizzato…», «Trasforma in foglio»: il gesto
+  // della nota aperta, sul blocco o sulla tabella del cursore.
+  pageWindowLifetime.add(registerCursorCommandForms());
   // «Importa disegno» legge il file e prepara il disegno nella sua finestra,
   // che arriva coi lettori dei due programmi la prima volta che serve.
   pageWindowLifetime.add(
     registerDrawingImport((from) => {
-      void import("./editors/spatial/import/dialog")
-        .then((module) => module.openImport(from, creationHost))
+      // Crea e apre anche lei, senza un comando: chiede prima della finestra.
+      void Promise.all([leavesFor(null), import("./editors/spatial/import/dialog")])
+        .then(([may, module]) => may && module.openImport(from, creationHost))
         .catch((error: unknown) => {
           notify(t("commands.failed", { command: t("commands.draw.import"), reason: errorText(error) }), "guasto");
         });
@@ -1290,7 +1300,9 @@ async function init(): Promise<Teardown> {
   pronta();
 
   // Dopo «Chiudi il vault» la ricarica va al benvenuto, non all'ultimo vault.
-  const initial = takeClosedVault() ? null : await api.initialVault();
+  // Un vault scelto mentre la pagina ricaricava viene prima di tutti e due.
+  const closed = takeClosedVault();
+  const initial = takeNextVault() ?? (closed ? null : await api.initialVault());
   if (!alive()) return teardown;
   // Chi apre un vault ripristina anche la sua disposizione (§1.2): è là dentro
   // che si sa quale fosse. Senza vault iniziale si disegna comunque il layout di
@@ -1302,6 +1314,9 @@ async function init(): Promise<Teardown> {
   // La schermata del profilo di un vault nuovo riscopre i provider come la
   // pagina «Componenti».
   mountAdaptiveShell({ reloadProvider });
+  // Una finestra di documento può essere sopravvissuta alla pagina di prima:
+  // da subito la sua X trova chi la ascolta, anche se nessun vault si apre.
+  pageWindowLifetime.add(watchDocumentWindows());
   if (initial) {
     // Il nome che la barra mostrerà per primo: la cartella.
     fase("vault", folderName(initial));
@@ -1330,7 +1345,11 @@ async function init(): Promise<Teardown> {
 /// pagina, e l'unica via d'uscita era riavviare.
 async function openInitialVault(path: string, alive: () => boolean): Promise<void> {
   try {
-    await openVaultPath(path, alive);
+    // Superata da un'altra scelta: la nota d'avvio non è per quel vault.
+    if (await openVaultPath(path, alive) !== "opened") {
+      if (!state.vaultRoot && alive()) await synchronize();
+      return;
+    }
   } catch (error) {
     if (!alive()) return;
     notify(t("app.initial_vault_failed", { path, reason: errorText(error) }), "guasto");
@@ -1349,8 +1368,11 @@ async function openAtStartup(alive: () => boolean): Promise<void> {
   // Un documento aperto mentre si legge la scelta è più nuovo di lei: la nota
   // d'avvio non lo scavalca.
   const decided = openingsSoFar();
+  // La scelta è di questo vault: in un altro, aperto intanto, non fa niente.
+  const visit = vaultVisit();
+  const here = (): boolean => alive() && vaultVisit() === visit;
   const entries = await settings();
-  if (!alive()) return;
+  if (!here()) return;
   const choice = entries.find((entry) => entry.spec.key === FILES_STARTUP)?.value;
   const note = startupNote(choice, entries.find((entry) => entry.spec.key === FILES_STARTUP_NOTE)?.value);
   if (note !== null) {
@@ -1358,29 +1380,50 @@ async function openAtStartup(alive: () => boolean): Promise<void> {
     // una scheda vuota sopra la sessione.
     try {
       await api.readDocument(note);
-      if (!alive()) return;
-      await openDocument(note, { unlessOpenedSince: decided });
+      if (!here()) return;
+      await openDocument(note, { unlessOpenedSince: decided, visit });
     } catch (error) {
-      if (alive()) notify(t("app.startup_note_failed", { path: note, reason: errorText(error) }), "guasto");
+      if (here()) notify(t("app.startup_note_failed", { path: note, reason: errorText(error) }), "guasto");
     }
     return;
   }
+  if (openingsSoFar() !== decided) return;
   const id = startupCommand(choice);
   const entry = id === null ? undefined : allCommands().find((candidate) => candidate.id === id);
-  if (entry) startCommand(entry, paletteHost);
+  if (!entry) return;
+  // Anche mentre il comando lavora un documento aperto intanto è più nuovo.
+  if (entry.id === STARTUP_NEW_NOTE) {
+    await newNoteInActiveSpace({ unlessOpenedSince: decided });
+    return;
+  }
+  // Senza passare dal suo modulo: giorno, cartella e modello sono facoltativi,
+  // e all'avvio nessuno li ha chiesti.
+  const vault = openVaultRoot();
+  if (!await leavesFor(null) || !here() || openingsSoFar() !== decided) return;
+  const outcome = await api.invokeCommand(entry.id, {}, "apply", ...vaultArg(vault));
+  if (!here()) return;
+  await deliverOutcome(outcome, {
+    ...paletteHost,
+    onEffect: (effect, origin) =>
+      effect.kind === "navigate" && openingsSoFar() !== decided ? undefined : paletteHost.onEffect(effect, origin),
+  }, undefined, vault, visit);
 }
 
 async function pickVault(): Promise<void> {
   if (pageWindowLifetime.closed) return;
-  const dir = await pickVaultLocation();
-  if (dir && !pageWindowLifetime.closed) await openVaultPath(dir);
+  try {
+    const dir = await pickVaultLocation();
+    if (dir && !pageWindowLifetime.closed) await openVaultPath(dir);
+  } catch (error) {
+    if (!pageWindowLifetime.closed) notify(errorText(error), "guasto");
+  }
 }
 
 /// Apre un vault con la procedura intera della shell: ciò che resta del vault
 /// precedente scritto prima, poi stato di vista, segnale `vault` e view. È la
 /// porta di una shell che sceglie i vault a modo suo (il pannello dello spazio
 /// su mobile): li sceglie lei, li apre questa.
-export function openVault(dir: string): Promise<void> {
+export function openVault(dir: string): Promise<OpenOutcome> {
   return openVaultPath(dir);
 }
 

@@ -236,19 +236,61 @@ fn a_vault_without_obsidian_says_so() {
     ));
 }
 
+/// Un file guasto non ferma gli altri: le loro scelte entrano, e lui torna per
+/// nome.
 #[test]
-fn a_broken_file_is_an_error_and_changes_nothing() {
+fn a_broken_file_is_named_and_the_others_are_imported() {
     let (_dir, _root, host) = vault(&[
         ("Nota.md", "# Nota\n"),
         (".obsidian/app.json", APP),
         (".obsidian/appearance.json", "{ non è json"),
+        (".obsidian/bookmarks.json", r#"{"items": "nessuno"}"#),
     ]);
-    let before = value(&host, "files.link-style");
+    let outcome = import(&host, InvokeMode::Apply).expect("si importa il resto");
+    assert_eq!(
+        value(&host, "files.link-style"),
+        SettingValue::Text("markdown".into())
+    );
+    let lost = payload(&outcome)["lost"].clone();
+    for named in [
+        json!({ "from": ".obsidian/appearance.json", "why": "unreadable" }),
+        json!({ "from": "bookmarks.json:items", "why": "value" }),
+    ] {
+        assert!(lost.as_array().unwrap().contains(&named), "{lost}");
+    }
+}
+
+/// Quando non si legge nient'altro, la ragione è quel file.
+#[test]
+fn only_a_broken_file_is_an_error() {
+    let (_dir, _root, host) = vault(&[
+        ("Nota.md", "# Nota\n"),
+        (".obsidian/appearance.json", "{ non è json"),
+    ]);
     assert!(matches!(
         import(&host, InvokeMode::Apply),
         Err(PluginError::BadArgs(_))
     ));
-    assert_eq!(value(&host, "files.link-style"), before);
+}
+
+/// I «File esclusi» di Obsidian non fanno uscire nessuna nota dal vault, e le
+/// cartelle escluse di Fub restano quelle.
+#[test]
+fn the_excluded_files_of_obsidian_hide_no_note() {
+    let (_dir, _root, host) = vault(&[
+        ("Archivio/Nota.md", "# Nota\n"),
+        (
+            ".obsidian/app.json",
+            r#"{"userIgnoreFilters": ["Archivio/"]}"#,
+        ),
+    ]);
+    let before = value(&host, "files.excluded-folders");
+    let outcome = import(&host, InvokeMode::Apply).expect("si importa");
+    assert_eq!(value(&host, "files.excluded-folders"), before);
+    assert_eq!(
+        payload(&outcome)["lost"],
+        json!([{ "from": "app.json:userIgnoreFilters", "why": "no_equivalent" }])
+    );
 }
 
 #[cfg(unix)]

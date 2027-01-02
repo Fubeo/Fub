@@ -29,6 +29,7 @@ function fakeCtx(overrides: Partial<EditorContext> = {}): EditorContext {
     zoomBy: vi.fn(),
     fit: vi.fn(),
     setCamera: vi.fn(),
+    turnView: vi.fn(),
     viewCenter: () => [400, 300] as const,
     changeGrid: vi.fn((g) => {
       ctx.grid = g;
@@ -133,12 +134,37 @@ describe("banda in fondo alla tavola (Piano 8 T8)", () => {
     expect(angle.hidden, "girata a 30°: si vede, e un clic la raddrizza").toBe(false);
     expect(angle.textContent).toBe("30°");
     angle.click();
-    expect(ctx.setCamera).toHaveBeenCalled();
+    expect(ctx.turnView, "la raddrizza la vista dell'editor, che lo annuncia").toHaveBeenCalledWith(0);
+    ctx.camera = { ...ctx.camera, angle: -30 };
+    banda.syncZoom();
+    expect(angle.textContent, "a sinistra è negativo, come nell'annuncio").toBe("-30°");
     ctx.camera = { ...ctx.camera, angle: 0 };
     banda.syncZoom();
     expect(angle.hidden, "dritta: nel Semplice sparisce").toBe(true);
     // Le frecce: un bottone solo nel giro del Tab.
     expect([...banda.element.querySelectorAll<HTMLButtonElement>("button")].filter((b) => b.tabIndex === 0).length).toBe(1);
+    life.close();
+  });
+
+  it("«Guide sensibili» accende quelle del motore, non le forme dal tratto, e c'è solo nel Completo", () => {
+    const ctx = fakeCtx({ workspace: "full" });
+    const life = openLifetime();
+    const banda = createDrawBanda(ctx, life);
+    ctx.root.append(banda.element);
+    banda.sync();
+    const viste = banda.element.querySelector<HTMLButtonElement>('[data-banda="views"]')!;
+    const voce = () => [...document.querySelectorAll<HTMLElement>('[role="menuitemcheckbox"]')].find((each) => each.textContent!.includes("Guide sensibili"));
+    viste.click();
+    expect(voce()!.getAttribute("aria-checked"), "accese di serie").toBe("true");
+    voce()!.click();
+    expect(ctx.grid.smartGuidesOff).toBe(true);
+    expect(ctx.grid.shapes, "le forme dal tratto restano com'erano").toBe(true);
+    closeContextMenu();
+    ctx.workspace = "simple";
+    banda.sync();
+    viste.click();
+    expect(document.querySelectorAll('[role="menuitemcheckbox"]').length).toBeGreaterThan(0);
+    expect(voce(), "nel Semplice non farebbe niente").toBeUndefined();
     life.close();
   });
 

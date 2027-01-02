@@ -2,6 +2,7 @@
 // la produce, con la gravità della tabella. Sono i casi di
 // `crates/fub-scene/tests/diagnostics.rs`, uno per uno.
 
+import { Papers, type PaperColor } from "./accessibility";
 import { describe, expect, it } from "vitest";
 import { MAX_IMAGE_BYTES } from "./analysis";
 import { CODE_MESSAGES, severityOf, type Code, type Diagnostic, type Severity } from "./diagnostics";
@@ -170,6 +171,7 @@ describe("la diagnostica (§12)", () => {
         '<image xlink:href="java&#9;script:x"/>' +
         '<a href="note.md"><set attributeName="href" to="javascript:alert(1)"/></a>' +
         '<animate attributeName="xlink:href" values="a.md;javascript:x"/>' +
+        '<set xmlns:l="http://www.w3.org/1999/xlink" attributeName="l:href" to="javascript:x"/>' +
         '<foreignObject><p xmlns="http://www.w3.org/1999/xhtml" onmouseover="x()">' +
         "<script>x()</script></p></foreignObject>",
     ).replace("<svg ", '<svg onload="init()" ');
@@ -182,6 +184,7 @@ describe("la diagnostica (§12)", () => {
       "xlink:href",
       "to",
       "values",
+      "to",
       "onmouseover",
       "script",
     ]);
@@ -196,6 +199,7 @@ describe("la diagnostica (§12)", () => {
         '<a href="javascript.md"><rect fub:onclick="x" width="1" height="1"/></a>' +
           '<x:script xmlns:x="https://example.org">x()</x:script>' +
           '<set attributeName="fill" to="javascript:x"/>' +
+          '<set attributeName="fub:nohref" to="javascript:x"/>' +
           '<text x="0" y="0"><tspan x="0" dy="0">javascript:alert(1)</tspan></text>',
       ),
     );
@@ -275,6 +279,46 @@ describe("la diagnostica (§12)", () => {
     }
     // Senza carta il tratto sta sul bianco.
     expect(details(load(titled(stroke("pen", 'fill="#f0e442"'))), "S009")).toEqual(["1.32"]);
+  });
+
+  it("S009: ogni tavola ha la sua carta", () => {
+    const white = '<rect fub:role="paper" fub:board="a" x="0" width="100" height="100" fill="#ffffff"/>';
+    const black = '<rect fub:role="paper" fub:board="b" x="200" width="100" height="100" fill="#000000"/>';
+    const here = (x: number, fill: string): string => `<text x="${x}" y="50" fill="${fill}"><tspan x="${x}" dy="0">Qui</tspan></text>`;
+    for (const papers of [white + black, black + white]) {
+      const found = (body: string): unknown => details(
+        load(titled(`<view id="a" viewBox="0 0 100 100"/><view id="b" viewBox="200 0 100 100"/>${papers}<g fub:layer="A">${body}</g>`)),
+        "S009",
+      );
+      expect(found(here(20, "#000000"))).toEqual([]);
+      expect(found(here(220, "#000000"))).toEqual(["1.00"]);
+      expect(found(here(20, "#ffffff"))).toEqual(["1.00"]);
+      expect(found(here(220, "#ffffff"))).toEqual([]);
+    }
+  });
+
+  it("S009: ciò che non dipinge niente e ciò che si fonde", () => {
+    const yellow = label('fill="#f0e442"', "Sole");
+    const cover = (attributes: string): unknown =>
+      details(
+        // La sfumatura c'è davvero: senza, la forma sarebbe un elemento
+        // estraneo e il suo riempimento non si guarderebbe.
+        load(
+          titled(
+            '<defs><linearGradient id="x"><stop offset="0" stop-color="#000000"/></linearGradient></defs>' +
+              '<rect id="fub-paper" fub:role="paper" width="100" height="100" fill="#ffffff"/>' +
+              `<g fub:layer="A"><rect x="0" y="0" width="100" height="100" ${attributes}/>${yellow}</g>`,
+          ),
+        ),
+        "S009",
+      );
+    // Un colore che non si sa rende ignoto il fondo, ma se è trasparente non
+    // lo copre.
+    expect(cover('fill="url(#x) none"')).toEqual([]);
+    expect(cover('fill="url(#x) none" opacity="0"')).toEqual(["1.32"]);
+    expect(cover('fill="url(#x) none" fill-opacity="0"')).toEqual(["1.32"]);
+    expect(cover('fill="#ffffff" style="mix-blend-mode: difference"')).toEqual([]);
+    expect(cover('fill="#ffffff" style="mix-blend-mode: normal"')).toEqual(["1.32"]);
   });
 
   it("S009: un testo che sparisce in ciò che ha sotto", () => {
@@ -707,5 +751,19 @@ describe("la diagnostica (§12)", () => {
     }
     // Un documento malformato non ha diagnostica: è un errore.
     expect(() => readScene("<svg")).toThrow(ReadError);
+  });
+});
+
+describe("le carte divise per posto", () => {
+  it("rispondono come guardandole tutte, dall'ultima alla prima", () => {
+    // Carte di misure diverse che si coprono, si toccano e restano lontane.
+    const papers: PaperColor[] = Array.from({ length: 60 }, (_, i) => ({
+      box: [(i * 37) % 400, (i * 53) % 300, 20 + ((i * 29) % 160), (i * 17) % 90],
+      color: i % 7 === 0 ? null : [i, 0, 0],
+    }));
+    const placed = new Papers(papers);
+    const plain = (x: number, y: number): PaperColor["color"] =>
+      ([...papers].reverse().find(({ box: [left, top, width, height] }) => x >= left && x <= left + width && y >= top && y <= top + height) ?? papers[0]!).color;
+    for (let x = -20; x <= 600; x += 10) for (let y = -20; y <= 420; y += 10) expect(placed.at([x, y])).toEqual(plain(x, y));
   });
 });

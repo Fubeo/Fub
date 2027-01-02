@@ -376,6 +376,82 @@ fn un_profilo_futuro_conserva_i_campi_sconosciuti() {
 }
 
 #[test]
+fn la_copia_di_un_profilo_futuro_si_salva_e_si_rinomina() {
+    let mut host = MemoryHost::new();
+    let futuro = json!({
+        "versione": 7,
+        "nome": "Dal futuro",
+        "tema": "galassia",
+        "rilegatura": { "lato": "sinistro", "mm": 8 },
+        "colori": { "accento": "#c8371f", "aurora": "#00ff88" },
+        "pagina": {
+            "formato": "B5",
+            "orizzontale": true,
+            "margini": { "sopra": 20, "destra": 20, "sotto": 20, "sinistra": 20, "rilegatura": 6 },
+            "piega": "a-tre"
+        },
+        "testata": {
+            "posti": { "sopra-destra": { "voce": "luna", "fase": "piena" }, "angolo": { "voce": "titolo" } }
+        },
+        "contenuto": { "commenti": "a-fumetto", "codice_numerato": true },
+        "uscita": { "immagini": "vettoriali", "pdfua": true }
+    });
+    scrivi_a_mano(&mut host, "Dal futuro.json", &futuro);
+    let prima = host.data_read("profili/Dal futuro.json").unwrap();
+
+    let mio_id = copia(&mut host, &id("Dal futuro"), "Mio").unwrap();
+    let mut mio = leggi(&host, &mio_id).unwrap();
+    assert_eq!(mio.versione, VERSIONE_PROFILO);
+    assert!(!mio.futuro());
+    assert_eq!(mio.pagina.formato, Formato::Altro("B5".into()));
+
+    let copia_json: serde_json::Value = serde_json::from_slice(
+        &host
+            .data_read(&format!("profili/{mio_id}.json"))
+            .unwrap()
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(copia_json["versione"], json!(VERSIONE_PROFILO));
+    assert_eq!(copia_json["nome"], json!("Mio"));
+    assert_eq!(copia_json["rilegatura"], futuro["rilegatura"]);
+    assert_eq!(copia_json["colori"]["aurora"], futuro["colori"]["aurora"]);
+    assert_eq!(copia_json["pagina"]["piega"], futuro["pagina"]["piega"]);
+    assert_eq!(copia_json["uscita"]["pdfua"], futuro["uscita"]["pdfua"]);
+    assert_eq!(copia_json["pagina"]["formato"], json!("B5"));
+
+    // Cambiando un campo conosciuto la copia si salva, e conserva comunque
+    // le chiavi e i valori sconosciuti.
+    mio.pagina.orizzontale = false;
+    salva(&mut host, &mio_id, &mio).unwrap();
+    let salvato = leggi(&host, &mio_id).unwrap();
+    assert!(!salvato.pagina.orizzontale);
+    assert_eq!(salvato.pagina.formato, Formato::Altro("B5".into()));
+
+    // Anche rinominarla riesce.
+    rinomina(&mut host, &mio_id, "Mio rinominato").unwrap();
+    let rinominato = leggi(&host, &mio_id).unwrap();
+    assert_eq!(rinominato.nome, "Mio rinominato");
+    assert_eq!(rinominato.versione, VERSIONE_PROFILO);
+
+    let dopo_json: serde_json::Value = serde_json::from_slice(
+        &host
+            .data_read(&format!("profili/{mio_id}.json"))
+            .unwrap()
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(dopo_json["rilegatura"], futuro["rilegatura"]);
+    assert_eq!(dopo_json["colori"]["aurora"], futuro["colori"]["aurora"]);
+    assert_eq!(dopo_json["pagina"]["piega"], futuro["pagina"]["piega"]);
+    assert_eq!(dopo_json["uscita"]["pdfua"], futuro["uscita"]["pdfua"]);
+    assert_eq!(dopo_json["pagina"]["formato"], json!("B5"));
+
+    // Il file originale resta byte per byte quello di prima.
+    assert_eq!(host.data_read("profili/Dal futuro.json").unwrap(), prima);
+}
+
+#[test]
 fn una_versione_1_con_campi_nuovi_li_conserva_anche_salvando() {
     // Un Fub più nuovo può aggiungere un campo senza cambiare versione:
     // questa versione lo riscrive com'era quando salva le sue modifiche.

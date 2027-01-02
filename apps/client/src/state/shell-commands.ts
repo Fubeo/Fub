@@ -9,7 +9,8 @@ import { confirm } from "../platform/confirm";
 import { promptText } from "../ui/dialogs";
 import { activeDoc, layout } from "./layout";
 import { applyWorkspace, deleteWorkspace, getWorkspace, renameWorkspace, updateWorkspace } from "./workspaces";
-import { state } from "./store";
+import { emit, state, vaultVisit } from "./store";
+import { setCurrentWorkspace } from "./workspace-current";
 import { registerShellCommand, settingRowsReachable, showComponent, showSetting } from "../ui/commands";
 import { applyShellLayout } from "./shell-layout";
 import { addBookmark, bookmarkTitle, type BookmarkTarget } from "./bookmarks";
@@ -22,7 +23,7 @@ import { t } from "../i18n/strings";
 import { resolvedReference } from "../host/query";
 import { reveal } from "./document-controller";
 import { captureShellGeometry, restoreShellGeometry } from "./shell-geometry";
-import { saveActiveSpace, saveExpanded, emit } from "./store";
+import { applySurroundings } from "./workspace-surroundings";
 import { errorText } from "../host/errors";
 
 /// Apre un segnalibro eterogeneo con gli stessi verbi dell’app: doc via
@@ -48,10 +49,7 @@ export async function openBookmarkTarget(target: BookmarkTarget): Promise<void> 
     return;
   }
   if (target.k === "folder") {
-    const store = await import("./store");
-    state.expanded.add(target.path);
-    store.saveExpanded();
-    store.emit("organization");
+    emit("reveal-folder", target.path);
     return;
   }
   if (target.k === "search") {
@@ -59,9 +57,9 @@ export async function openBookmarkTarget(target: BookmarkTarget): Promise<void> 
     return;
   }
   if (target.k === "view") {
-    const { view } = target;
+    const { view, params } = target;
     const pane = layout.focus;
-    void leaving((l) => openViewIn(pane, view, l), undefined, { command: true });
+    void leaving((l) => openViewIn(pane, view, l, params), undefined, { command: true });
     return;
   }
   if (target.k === "web") {
@@ -92,7 +90,7 @@ export async function openBookmarkTarget(target: BookmarkTarget): Promise<void> 
       }
     } else if (tab.k === "view") {
       const pane = layout.focus;
-      const opened = leaving((l) => { openViewIn(pane, tab.view, l); return true; }, undefined, { queue: true, command: true });
+      const opened = leaving((l) => { openViewIn(pane, tab.view, l, tab.params); return true; }, undefined, { queue: true, command: true });
       if (await opened === null) return;
     }
   }
@@ -255,14 +253,14 @@ export function mountShellOwnerCommands(): void {
     title: "commands.bookmarks.save",
     description: "commands.bookmarks.save.desc",
     layer: "document",
-    run: () => {
+    run: async () => {
       const doc = activeDoc();
       if (!doc) {
         notify(t("docsearch.no_doc"), "guasto");
         return;
       }
-      addBookmark(bookmarkTitle(doc), { k: "doc", doc });
-      notify(t("bookmarks.saved"), "info");
+      if (await addBookmark(bookmarkTitle(doc), { k: "doc", doc })) notify(t("bookmarks.saved"), "info");
+      else notify(t("bookmarks.save_failed"), "guasto");
     },
   });
   registerShellCommand({
@@ -322,7 +320,7 @@ export function mountShellOwnerCommands(): void {
         loadWorkspaceFlow();
         return;
       }
-      const updated = updateWorkspace(id, layout, currentExpanded(), state.activeSpace, captureShellGeometry());
+      const updated = await updateWorkspace(id, layout, currentExpanded(), state.activeSpace, captureShellGeometry());
       notify(t(updated ? "workspaces.updated" : "workspaces.update_failed"), updated ? "info" : "guasto");
     },
   });
@@ -341,7 +339,7 @@ export function mountShellOwnerCommands(): void {
       }
       const name = await promptText({ title: t("workspaces.rename"), label: t("workspaces.rename_title"), value: entry.name });
       if (name === null) return;
-      if (!renameWorkspace(entry.id, name)) notify(t("workspaces.rename_failed"), "guasto");
+      if (!await renameWorkspace(entry.id, name)) notify(t("workspaces.rename_failed"), "guasto");
       else ui.refreshWorkspacesPanel();
     },
   });
@@ -364,7 +362,7 @@ export function mountShellOwnerCommands(): void {
         danger: true,
       });
       if (!ok) return;
-      if (!deleteWorkspace(id)) notify(t("workspaces.delete_failed"), "guasto");
+      if (!await deleteWorkspace(id)) notify(t("workspaces.delete_failed"), "guasto");
       else {
         ui.clearCurrentWorkspace();
         ui.refreshWorkspacesPanel();
@@ -394,25 +392,28 @@ export function mountShellOwnerCommands(): void {
 /// Applica un workspace salvato al live con teardown corretto: chiude le
 /// sessioni non più guardate (flush+draft via `release`), smonta le view
 /// uscite, poi disegna. Il dirty non si perde: `release` fa flush prima di
-/// chiudere, e il layout corrente resta intatto se l’apply fallisce.
+/// chiudere, e il layout corrente resta intatto se l’apply fallisce. Se intanto
+/// si apre un altro vault, il workspace non è suo e non ne tocca niente.
 export async function applyWorkspaceById(id: string): Promise<void> {
+  const visit = vaultVisit();
   const { primaryView } = await import("../ui/views");
   const computed = await applyWorkspace(id, layout, (view) => primaryView(view) !== undefined);
+  if (vaultVisit() !== visit) return;
   if (!computed) {
     notify(t("workspaces.missing"), "guasto");
     return;
   }
-  if (!await applyShellLayout(computed.layout)) return;
+  if (!await applyShellLayout(computed.layout) || vaultVisit() !== visit) return;
   const entry = getWorkspace(id);
   if (entry) {
-    state.expanded = new Set(entry.expanded);
-    state.activeSpace = entry.activeSpace && state.meta.spaces.includes(entry.activeSpace) ? entry.activeSpace : null;
-    saveExpanded();
-    saveActiveSpace();
-    emit("organization");
+    applySurroundings({
+      expanded: entry.expanded,
+      activeSpace: entry.activeSpace,
+      ...(computed.geometry ? { geometry: computed.geometry } : {}),
+    });
+  } else if (computed.geometry) {
+    restoreShellGeometry(computed.geometry);
   }
-  if (computed.geometry) restoreShellGeometry(computed.geometry);
-  const { setCurrentWorkspace } = await import("./workspaces-ui");
   setCurrentWorkspace(id);
   if (computed.report.missingDocs.length > 0 || computed.report.undeclaredViews.length > 0) {
     notify(

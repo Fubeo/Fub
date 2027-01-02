@@ -1,13 +1,12 @@
-// Il contorno di un tracciato come area, e una forma allargata o ristretta:
-// la geometria di «Contorno in tracciato» e di «Scostamento» (livello
-// Esperto). Senza DOM e senza documento: segmenti in entrata e tracciati in
-// uscita, nelle stesse coordinate.
+// Il contorno di un tracciato come area, con lo spessore che cambia lungo la
+// linea: la geometria delle linee a spessore variabile (`profile.ts`). Senza
+// DOM e senza documento: segmenti in entrata e tracciati in uscita, nelle
+// stesse coordinate.
 //
 // - **Il contorno è l'unione di anelli**, come lo definisce SVG 2: per ogni
 //   curva, l'area che spazza il segmento perpendicolare a lei, centrato su
 //   di lei e lungo quanto il contorno è largo; fra due curve, il giunto; ai
-//   capi di un sottotracciato aperto, gli estremi; e per un sottotracciato
-//   lungo zero, un punto tondo o quadrato.
+//   capi di un sottotracciato aperto, gli estremi.
 // - **I lati degli anelli sono curve.** Una cubica si spezza nei flessi,
 //   dove il raggio di curvatura vale metà contorno, e dove gira più di un
 //   angolo retto. Su ogni pezzo il suo scostamento è una cubica con le
@@ -24,10 +23,7 @@
 //   spicchio con un arco vero; rettangolo o mezzo cerchio.
 // - **Tutti gli anelli girano in verso positivo**, e un solo arrangiamento
 //   delle operazioni booleane ne fa l'unione, con le curve.
-// - **Lo scostamento** di una forma è la sua unione con la fascia larga il
-//   doppio della distanza attorno al bordo, o la differenza se la distanza è
-//   negativa.
-// - **Lo spessore variabile** è lo stesso contorno con le due parti larghe
+// - **Lo spessore variabile:** le due parti del contorno sono larghe
 //   quanto dice il profilo, punto per punto: le curve si dividono nei punti
 //   del profilo, e lo scostamento di ogni pezzo ha anche la derivata della
 //   larghezza. Gli archi diventano cubiche dove la larghezza cambia; i giunti
@@ -57,9 +53,6 @@ export interface StrokeStyle {
 /// Quanto lo scostamento di una curva può stare da quello vero: mezzo
 /// centesimo, perché scritto al centesimo resti entro un centesimo.
 export const OFFSET_ERROR = 0.005;
-/// I tratti al più di un tratteggio: oltre, il contorno è troppo fitto per
-/// diventare un tracciato.
-export const MAX_DASHES = 10_000;
 /// I pezzi al più delle spezzate dell'unione: oltre, il calcolo terrebbe
 /// fermo l'editor per secondi.
 export const MAX_PIECES = 250_000;
@@ -459,82 +452,6 @@ function partOf(e: Element, t0: number, t1: number): Element {
       return { ...e, from, to, start, delta };
     }
   }
-}
-
-/// Il punto di `e` al parametro `t`, e il suo verso.
-function placeOn(e: Element, t: number): { readonly at: Point; readonly direction: Point } {
-  switch (e.kind) {
-    case "line":
-      return { at: lerp(e.from, e.to, t), direction: unit(minus(e.to, e.from)) };
-    case "cubic":
-      return { at: bezPoint(e.bez, t), direction: directionAt(e.bez, t, 1, e.scale) };
-    case "circle": {
-      const angle = e.start + e.delta * t;
-      return { at: onCircle(e.center, e.radius, angle), direction: circleDirection(angle, e.delta) };
-    }
-  }
-}
-
-/// I tratti di `sub` col tratteggio `dashes`, che comincia dove comincia il
-/// sottotracciato: sottotracciati aperti, e quelli lunghi zero come punti
-/// col verso del tracciato. In un sottotracciato chiuso il primo e l'ultimo
-/// tratto, se si toccano nel punto di partenza, sono un tratto solo, col
-/// giunto. `null` se sono più di `room`.
-function dashed(sub: Subpath, dashes: readonly number[], room: number): Subpath[] | null {
-  const { elements } = sub;
-  const measures = elements.map(measureOf);
-  const offsets: number[] = [];
-  let total = 0;
-  for (const measure of measures) {
-    offsets.push(total);
-    total += measure.total;
-  }
-  let cursor = 0;
-  /// Il pezzo dove sta la lunghezza `s`: le lunghezze crescono, e il
-  /// cursore va avanti con loro.
-  const locate = (s: number): number => {
-    while (cursor < elements.length - 1 && offsets[cursor + 1]! <= s) cursor++;
-    return cursor;
-  };
-  const point = (s: number): Subpath => {
-    const i = locate(s);
-    const { at, direction } = placeOn(elements[i]!, measures[i]!.param(s - offsets[i]!));
-    return { elements: [], closed: false, at, direction };
-  };
-  const extract = (s0: number, s1: number): Subpath => {
-    const parts: Element[] = [];
-    for (let i = locate(s0); i < elements.length && offsets[i]! < s1; i++) {
-      const [offset, measure] = [offsets[i]!, measures[i]!];
-      const [a, b] = [Math.max(s0, offset), Math.min(s1, offset + measure.total)];
-      if (b - a <= STILL) continue;
-      const t0 = a <= offset ? 0 : measure.param(a - offset);
-      const t1 = b >= offset + measure.total ? 1 : measure.param(b - offset);
-      parts.push(t0 === 0 && t1 === 1 ? elements[i]! : partOf(elements[i]!, t0, t1));
-    }
-    return parts.length === 0 ? point(s0) : { elements: parts, closed: false, at: startOf(parts[0]!), direction: [1, 0] };
-  };
-
-  const out: Subpath[] = [];
-  let last = 0;
-  let s = 0;
-  for (let k = 0; s < total; k++) {
-    const length = dashes[k % dashes.length]!;
-    if (k % 2 === 0) {
-      if (out.length >= room) return null;
-      last = Math.min(s + length, total);
-      out.push(length === 0 ? point(s) : extract(s, last));
-    }
-    s += length;
-  }
-  if (sub.closed && out.length > 0 && last >= total && out[out.length - 1]!.elements.length > 0) {
-    if (out.length === 1) return [sub];
-    const [first, end] = [out[0]!, out[out.length - 1]!];
-    if (first.elements.length > 0) {
-      out[0] = { ...end, elements: [...end.elements, ...first.elements] };
-      out.pop();
-    }
-  }
-  return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -961,87 +878,13 @@ function capAt(p: Point, e: Point, side: number, other: number, cap: Cap, out: L
   }
 }
 
-/// Un sottotracciato o un tratto lunghi zero: un disco con gli estremi
-/// tondi, un quadrato col verso `e` con quelli quadrati, niente con quelli
-/// netti.
-function dotAt(p: Point, e: Point, h: number, cap: Cap, out: Loop[]): void {
-  if (cap === "round") {
-    pushDisk(out, p, h);
-  } else if (cap === "square") {
-    const [f, n] = [times(e, h), times(normal(e), h)];
-    const start = plus(plus(p, f), n);
-    pushLoop(out, start, [line(plus(minus(p, f), n)), line(minus(minus(p, f), n)), line(minus(plus(p, f), n))]);
-  }
-}
-
-/// Gli anelli di un sottotracciato. Uno chiuso comincia dal primo giunto
-/// vero, perché i pezzi di fila prima e dopo il punto di partenza facciano
-/// un anello solo.
-function strokeSubpath(sub: Subpath, style: StrokeStyle, h: number, out: Loop[]): void {
-  const { elements } = sub;
-  const count = elements.length;
-  if (count === 0) {
-    dotAt(sub.at, sub.direction, h, style.cap, out);
-    return;
-  }
-  let order = elements;
-  let closing = false;
-  if (sub.closed) {
-    const k = elements.findIndex((e, i) => !smooth(endDirection(elements[(i + count - 1) % count]!), startDirection(e), h));
-    if (k >= 0) {
-      order = [...elements.slice(k), ...elements.slice(0, k)];
-      closing = true;
-    }
-  }
-  const chain = new Chain(out);
-  const band = steadyBand(h, h);
-  const join = (before: Element, after: Element): void => {
-    const [d0, d1] = [endDirection(before), startDirection(after)];
-    if (smooth(d0, d1, h)) return;
-    chain.flush();
-    joinAt(startOf(after), d0, d1, [h, h], style, out);
-  };
-  order.forEach((e, i) => {
-    if (i > 0) join(order[i - 1]!, e);
-    sweep(e, band, chain, out);
-  });
-  if (closing) join(order[count - 1]!, order[0]!);
-  chain.flush();
-  if (!sub.closed) {
-    capAt(startOf(order[0]!), times(startDirection(order[0]!), -1), h, h, style.cap, out);
-    capAt(endOf(order[count - 1]!), endDirection(order[count - 1]!), h, h, style.cap, out);
-  }
-}
-
 // ---------------------------------------------------------------------------
-// Il contorno e lo scostamento.
+// Il contorno.
 // ---------------------------------------------------------------------------
 
 const loopSegments = (loop: Loop): Segment[] => [{ kind: "move", to: loop.start }, ...loop.curves, { kind: "close" }];
 
-/// Gli anelli del contorno di `segments` disegnato con `style`, tutti in
-/// verso positivo, come sottotracciati: la loro unione è l'area che il
-/// contorno dipinge. `"dense"` se il tratteggio ha più di `MAX_DASHES`
-/// tratti.
-export function strokeLoops(segments: readonly Segment[], style: StrokeStyle): Segment[] | "dense" {
-  const h = style.width / 2;
-  if (!(h > 0)) return [];
-  const loops: Loop[] = [];
-  let room = MAX_DASHES;
-  for (const sub of subpathsOf(segments)) {
-    let parts: readonly Subpath[] = [sub];
-    if (style.dashes.length > 0 && sub.elements.length > 0) {
-      const cut = dashed(sub, style.dashes, room);
-      if (cut === null) return "dense";
-      room -= cut.length;
-      parts = cut;
-    }
-    for (const part of parts) strokeSubpath(part, style, h, loops);
-  }
-  return loops.flatMap(loopSegments);
-}
-
-/// Perché un contorno o uno scostamento non diventano un tracciato: il
+/// Perché un contorno non diventa un tracciato: il
 /// tratteggio è troppo fitto, la geometria troppo intricata, o il calcolo
 /// non riesce.
 export type Refusal = "dense" | "complex" | "failed";

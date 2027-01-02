@@ -33,8 +33,8 @@
 
 use fub_abi::error::PluginError;
 use fub_abi::model::{
-    custom_kind, parse_wikilink_inner, Block, DocId, DocumentModel, LinkTarget, PropertyScalar,
-    PropertyType, PropertyTypes, PropertyValue,
+    custom_kind, Block, DocId, DocumentModel, LinkTarget, PropertyScalar, PropertyType,
+    PropertyTypes, PropertyValue,
 };
 use fub_abi::query::{QueryExpr, QueryPredicate};
 use fub_abi::rules::path_policy::{check as check_name, Naming};
@@ -43,6 +43,8 @@ use fub_abi::text::{Arg, StringCatalog, Text};
 use fub_abi::traits::{
     DocumentMatch, Excerpts, IndexQuery, PropertyFilter, PropertySelect, PropertyTest, ReadApi,
 };
+
+use crate::property_kinds::{kind_name, KindLanguage, PROPERTY_KINDS};
 
 /// La chiave con cui una nota dice il suo tipo.
 pub(crate) const TYPE_KEY: &str = "tipo";
@@ -176,13 +178,16 @@ impl TypeProperty {
     }
 
     /// Il valore con cui la proprietà nasce in una nota: falso per una
-    /// casella, un elenco vuoto per un elenco, vuoto (`chiave:`) per il resto.
+    /// casella, un elenco vuoto per un elenco o per dei link, vuoto (`chiave:`) per il resto.
     pub(crate) fn empty_value(&self, registry: &PropertyTypes) -> serde_json::Value {
         match self.effective(registry) {
             Some(PropertyType::Checkbox) => serde_json::Value::Bool(false),
-            Some(PropertyType::List | PropertyType::Tags | PropertyType::People) => {
-                serde_json::json!([])
-            }
+            Some(
+                PropertyType::List
+                | PropertyType::Tags
+                | PropertyType::People
+                | PropertyType::Relation,
+            ) => serde_json::json!([]),
             _ => serde_json::Value::Null,
         }
     }
@@ -234,26 +239,26 @@ impl Unreadable {
     }
 }
 
-/// Che cosa vuol dire la parola di un tipo di proprietà, in italiano o con
-/// l'id del registro. Una parola che Fub non conosce (`relazione`) resta
+/// Che cosa vuol dire la parola di un tipo di proprietà: l'id del registro, il
+/// nome che l'interfaccia mostra (in italiano o in inglese, la stessa tavola di
+/// [`property_kinds`](crate::property_kinds)) o una delle altre forme qui
+/// sotto, senza distinguere le maiuscole. Una parola che Fub non conosce resta
 /// scritta nel tipo e non dà un tipo: decide il registro, o nessuno.
 pub(crate) fn property_kind(word: &str) -> Option<PropertyType> {
-    // Le parole sono ASCII: la corsia ASCII dà la stessa risposta della
-    // piegatura piena, e una parola con altri caratteri non è nessuna di loro.
+    // I nomi sono tutti ASCII: la corsia ASCII dà la stessa risposta della
+    // piegatura piena.
     let word = word.trim().to_ascii_lowercase();
-    Some(match word.as_str() {
-        "text" | "testo" => PropertyType::Text,
-        "list" | "elenco" | "lista" => PropertyType::List,
-        "number" | "numero" => PropertyType::Number,
-        "checkbox" | "casella" => PropertyType::Checkbox,
-        "date" | "data" => PropertyType::Date,
-        "date_time" | "datetime" | "data e ora" | "data_ora" => PropertyType::DateTime,
-        "tags" | "etichette" => PropertyType::Tags,
-        "select" | "selezione" => PropertyType::Select,
-        "status" | "stato" => PropertyType::Status,
-        "url" | "indirizzo" => PropertyType::Url,
-        "people" | "persone" => PropertyType::People,
-        _ => return None,
+    let named = PROPERTY_KINDS.into_iter().find(|kind| {
+        kind_id(*kind) == word
+            || KindLanguage::ALL
+                .iter()
+                .any(|(language, _)| kind_name(*kind, *language).eq_ignore_ascii_case(&word))
+    });
+    named.or(match word.as_str() {
+        "lista" => Some(PropertyType::List),
+        "datetime" | "data_ora" => Some(PropertyType::DateTime),
+        "indirizzo" => Some(PropertyType::Url),
+        _ => None,
     })
 }
 
@@ -409,8 +414,9 @@ fn wanted_of_link(target: &LinkTarget) -> Option<String> {
 
 fn wanted_of_text(text: &str) -> Option<String> {
     let text = text.trim();
-    if let Some(inner) = text.strip_prefix("[[").and_then(|t| t.strip_suffix("]]")) {
-        return wanted_of_link(&parse_wikilink_inner(inner).target);
+    // Due link nella stessa stringa sono testo, non un link solo.
+    if let Some(target) = fub_abi::rules::properties::lone_wikilink(text) {
+        return wanted_of_link(&target);
     }
     non_empty(text)
 }
@@ -774,25 +780,11 @@ fn typed_rows(
 /// persona: la chiave nuda se YAML la legge così, il valore in JSON (che è
 /// YAML), e niente dopo i due punti per un valore vuoto.
 pub(crate) fn frontmatter_line(key: &str, value: &serde_json::Value) -> String {
-    let plain = key.chars().enumerate().all(|(index, c)| {
-        c == '_'
-            || c == '-'
-            || c == '.'
-            || c.is_alphanumeric() && (index > 0 || !c.is_ascii_digit())
-    }) && !key.is_empty()
-        && !matches!(
-            key.to_ascii_lowercase().as_str(),
-            "null" | "true" | "false" | "~"
-        );
-    let key = if plain {
-        key.to_string()
-    } else {
-        serde_json::to_string(key).unwrap_or_else(|_| format!("\"{key}\""))
-    };
+    let key = crate::frontmatter::written_key(key);
     if value.is_null() {
         format!("{key}:")
     } else {
-        format!("{key}: {value}")
+        format!("{key}: {}", crate::frontmatter::written_value(value))
     }
 }
 

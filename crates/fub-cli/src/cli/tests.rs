@@ -192,6 +192,7 @@ const ACCESI: &[(&str, &str, &str)] = &[
     ("mfa", "enroll", "enroll: true"),
     ("config", "list", "list: true"),
     ("native-install --extension-id x", "uninstall", "uninstall: true"),
+    ("publish watch s", "over-remote", "over_remote: true"),
 ];
 
 /// Una riga per ogni comando che non ha opzioni sue.
@@ -602,5 +603,23 @@ fn una_riga_del_repl_vince_sull_avvio_e_la_prova_vince_sempre() {
             format!("{:?}", leggi(&format!("{atteso} random"))),
             "{avvio} | {riga}"
         );
+    }
+}
+
+/// Le forme che la guida elenca per `vault` e `pair` si leggono così come sono
+/// scritte: `pairs` da solo e `vault known PATH` si rifiutavano.
+#[test]
+fn le_forme_della_guida_si_leggono() {
+    for comando in ["vault", "pair"] {
+        let guida = help_text(Some(comando));
+        for forma in guida.lines().next().unwrap().split(" | ") {
+            let (testa, verbi) = forma.split_once(' ').unwrap();
+            assert_eq!(testa, comando, "{forma}");
+            let (verbi, resto) = verbi.split_once(' ').unwrap_or((verbi, ""));
+            for verbo in verbi.split('|') {
+                let riga = format!("{testa} {verbo} {resto}").replace(['[', ']'], "");
+                leggi(riga.trim(), &[]).unwrap_or_else(|e| panic!("{riga}: {e}"));
+            }
+        }
     }
 }

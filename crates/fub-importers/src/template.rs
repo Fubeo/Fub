@@ -24,6 +24,7 @@ use fub_abi::PluginError;
 
 use crate::command_strings as strings;
 use crate::common::{bad_args, content_hash_hex, MAX_MANIFEST_BYTES, MAX_SOURCE_BYTES};
+use crate::source_errors::{self as errors, bad, bad_file};
 
 pub const TEMPLATE_SCHEMA: u32 = 1;
 pub const STAGING_PREFIX: &str = "staging/";
@@ -119,6 +120,13 @@ pub struct StagingManifest {
     pub media_type: Option<String>,
 }
 
+/// Una riga del giornale com'è scritta fra le perdite del manifest: la voce, o
+/// il nome della sorgente, e il messaggio.
+pub(crate) fn loss_line(note: &fub_abi::transfer::TransferNote, source: &str) -> String {
+    let entry = note.entry.as_deref().unwrap_or(source);
+    format!("{entry}: {}", note.message)
+}
+
 impl StagingManifest {
     pub fn manifest_path(job: &str) -> String {
         format!("{MANIFEST_PREFIX}{job}.json")
@@ -128,6 +136,11 @@ impl StagingManifest {
         format!("{STAGING_PREFIX}{job}/source")
     }
 
+    /// Where `import.prepare` leaves the source bytes for its background job.
+    pub(crate) fn incoming_path(job: &str) -> String {
+        format!("{STAGING_PREFIX}{job}/incoming")
+    }
+
     /// Preflight + stage: checks, copies bytes into private data space,
     /// runs provider preview, writes the manifest. No vault writes.
     pub fn stage(
@@ -135,6 +148,22 @@ impl StagingManifest {
         source: &ImportSource,
         preview: ImportReport,
         losses: Vec<String>,
+        host: &mut dyn HostApi,
+        now_ms: u64,
+    ) -> Result<StagingManifest, PluginError> {
+        Self::stage_with(job, source, preview, losses, None, host, now_ms)
+    }
+
+    /// Like [`stage`](Self::stage), with the request the commit replays. The
+    /// manifest is written once, complete: a first write without the request
+    /// would leave, if the second failed, a job nobody can commit and that
+    /// holds its name.
+    fn stage_with(
+        job: &str,
+        source: &ImportSource,
+        preview: ImportReport,
+        losses: Vec<String>,
+        request: Option<ImportRequest>,
         host: &mut dyn HostApi,
         now_ms: u64,
     ) -> Result<StagingManifest, PluginError> {
@@ -157,21 +186,21 @@ impl StagingManifest {
         let sha = content_hash_hex(&bytes);
         host.data_write(&Self::staging_path(job), &bytes)?;
         let manifest = StagingManifest {
-            schema: 1,
+            schema: if request.is_some() { 2 } else { 1 },
             job: job.to_string(),
             source_name: source.name.clone(),
             source_sha: sha,
             staged_at: now_ms,
             preview,
             losses,
-            request: None,
+            request,
             media_type: source.media_type.clone(),
         };
         let raw = serde_json::to_vec(&manifest)
             .map_err(|e| bad_args(format!("manifest unrestorable: {e}")))?;
         if raw.len() > MAX_MANIFEST_BYTES {
             host.data_remove(&Self::staging_path(job))?;
-            return Err(bad_args("staging manifest exceeds 1 MiB"));
+            return Err(bad(errors::PREVIEW_TOO_BIG, Vec::new()));
         }
         if let Err(e) = host.data_write(&Self::manifest_path(job), &raw) {
             host.data_remove(&Self::staging_path(job))?;
@@ -187,18 +216,15 @@ impl StagingManifest {
             .data_read(&Self::manifest_path(job))?
             .ok_or_else(|| PluginError::BadArgs(strings::named(strings::ERR_NO_PREVIEW, job)))?;
         if raw.len() > MAX_MANIFEST_BYTES {
-            return Err(bad_args("staged manifest exceeds 1 MiB"));
+            return Err(bad(errors::PREVIEW_DAMAGED, Vec::new()));
         }
-        let manifest: StagingManifest = serde_json::from_slice(&raw)
-            .map_err(|e| bad_args(format!("staged manifest unreadable: {e}")))?;
+        let manifest: StagingManifest =
+            serde_json::from_slice(&raw).map_err(|_| bad(errors::PREVIEW_DAMAGED, Vec::new()))?;
         if manifest.schema != 1 && manifest.schema != 2 {
-            return Err(bad_args(format!(
-                "unsupported staged manifest schema {}",
-                manifest.schema
-            )));
+            return Err(bad(errors::PREVIEW_DAMAGED, Vec::new()));
         }
         if manifest.job != job {
-            return Err(bad_args("staged manifest job does not match its path"));
+            return Err(bad(errors::PREVIEW_DAMAGED, Vec::new()));
         }
         Ok(manifest)
     }
@@ -216,6 +242,7 @@ impl StagingManifest {
                 name,
             )));
         }
+        host.data_remove(&Self::incoming_path(job))?;
         host.data_remove(&Self::staging_path(job))?;
         host.data_remove(&Self::manifest_path(job))?;
         Ok(())
@@ -318,12 +345,12 @@ impl StagingManifest {
                     let want = (stream.len as usize - bytes.len()).min(256 * 1024) as u32;
                     let chunk = host.read_source(stream.handle, bytes.len() as u64, want)?;
                     if chunk.is_empty() || chunk.len() > want as usize {
-                        return Err(bad_args("staged source ended or grew while reading"));
+                        return Err(bad_file(errors::SOURCE_MOVED, &source.name));
                     }
                     bytes.extend_from_slice(&chunk);
                 }
                 if !host.read_source(stream.handle, stream.len, 1)?.is_empty() {
-                    return Err(bad_args("staged source grew while reading"));
+                    return Err(bad_file(errors::SOURCE_MOVED, &source.name));
                 }
                 bytes
             }
@@ -340,27 +367,11 @@ impl StagingManifest {
             .log
             .iter()
             .filter(|n| n.level != fub_abi::transfer::NoteLevel::Info)
-            .map(|n| {
-                format!(
-                    "{}: {}",
-                    n.entry.as_deref().unwrap_or(&exact.name),
-                    n.message
-                )
-            })
+            .map(|n| loss_line(n, &exact.name))
             .collect();
-        let mut manifest = Self::stage(job, &exact, preview, losses, host, now_ms)?;
-        manifest.schema = 2;
         let mut apply = request.clone();
         apply.mode = ImportMode::Apply;
-        manifest.request = Some(apply);
-        let raw = serde_json::to_vec(&manifest)
-            .map_err(|e| bad_args(format!("manifest unrestorable: {e}")))?;
-        if raw.len() > MAX_MANIFEST_BYTES {
-            Self::cancel(job, host)?;
-            return Err(bad_args("staging manifest exceeds 1 MiB"));
-        }
-        host.data_write(&Self::manifest_path(job), &raw)?;
-        Ok(manifest)
+        Self::stage_with(job, &exact, preview, losses, Some(apply), host, now_ms)
     }
 
     /// Display-only sample: keep full plan on disk for commit.
@@ -388,7 +399,7 @@ impl Importer<'_> {
     pub(crate) fn check(&self, source: &ImportSource) -> Result<(), PluginError> {
         match self {
             Importer::Provider(provider) if !provider.can_handle(source) => {
-                Err(bad_args(format!("no importer for `{}`", source.name)))
+                Err(bad_file(errors::NO_IMPORTER, &source.name))
             }
             _ => Ok(()),
         }
@@ -411,20 +422,19 @@ impl Importer<'_> {
 /// Rejects an invalid source before any conversion.
 pub fn preflight(source: &ImportSource, max_bytes: u64) -> Result<(), PluginError> {
     if source.len() > max_bytes {
-        return Err(bad_args(format!(
-            "`{}` is {} bytes (max {max_bytes})",
-            source.name,
-            source.len()
-        )));
+        return Err(bad(
+            errors::FILE_TOO_BIG,
+            vec![errors::file(&source.name), errors::limit_mib(max_bytes)],
+        ));
     }
     if source.stem().is_none() {
-        return Err(bad_args(format!(
-            "`{}` gives no usable document name",
-            source.name
-        )));
+        return Err(bad_file(errors::NAME_UNUSABLE, &source.name));
     }
     if source.name.contains('\0') {
-        return Err(bad_args("source name contains NUL"));
+        return Err(bad_file(
+            errors::NAME_UNUSABLE,
+            &source.name.replace('\0', "\u{fffd}"),
+        ));
     }
     Ok(())
 }

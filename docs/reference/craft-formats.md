@@ -76,7 +76,7 @@ Per un XMP `data-embed-kind` vale `craft-xmp`.
 | `revision` | la revisione dei byte da cui l'anteprima è nata, o `null` quando Fub ne ha letto solo dei pezzi: una risposta senza revisione non va in cache e per la shell vale come appena letta |
 | `size` | `small` (la figura nella nota, l'anteprima al passaggio, l'albero) o `large` (la scheda) |
 | `origin` | `file` (era nel file), `cli` (l'ha fatta l'app), `none` (non c'è) |
-| `queued` | `true` solo nella risposta che ha messo in coda il job `craft.render`; `craft.preview` non mette mai in coda niente |
+| `queued` | `true` solo nella risposta che ha messo in coda il job `craft.render`, o che ne aspetta uno già avviato; `craft.preview` non mette mai in coda niente. Con `true` può esserci `job`, l'id del job in stringa: un `JobDone` con un errore riguarda solo chi aspetta quell'id |
 | `image` | `null` o l'immagine in base64: `media_type` `image/png` o `image/jpeg`; `width` e `height` dall'immagine (l'`IHDR` del PNG, il segmento `SOF` del JPEG); `orientation` l'orientamento EXIF da 1 a 8 che la shell applica, 1 per «così com'è» |
 | `missing` | `null` quando `image` c'è; altrimenti `absent` (il file non ne ha una), `over_limit` (andrebbe letto intero e supera il peso massimo), `unreadable` (il file è rotto o non è del formato che dice), `failed` (l'app ha provato per questa revisione e non ci è riuscita) |
 | `limit_bytes` | `null`, o il peso massimo in byte, solo con `missing: "over_limit"` |
@@ -257,10 +257,14 @@ il suo programma non dà né offerta né domanda.
   revisione già fallita risponde `failed`, e in tutti e due i casi la CLI
   non parte. Un errore (programma che non parte, tempo scaduto, uscita non
   zero, un PDF cifrato che la CLI rifiuta, un'immagine cattiva) è un
-  `CraftPreview` con `origin: none`, `missing: "failed"` e `render: null`,
-  con la chiave `render.*` del catalogo del bundle nel log del job; la coppia (revisione, misura) resta «già provata»
-  e `craft.preview` risponde `failed` finché il file non cambia o Fub non
-  riparte. Un errore della cartella temporanea non segna il file.
+  `CraftPreview` con `origin: none` e `missing: "failed"`, con la chiave
+  `render.*` del catalogo del bundle nel log del job. Se è colpa del file
+  (uscita non zero, immagine cattiva) `render` è `null`, la coppia
+  (revisione, misura) resta «già provata» e `craft.preview` risponde `failed`
+  finché il file non cambia o Fub non riparte. Se non lo è (programma che
+  manca o non parte, tempo scaduto, cartella temporanea) il file non si segna
+  e `render` resta: la scheda offre di riprovare. Un job annullato mentre è in
+  coda libera subito il suo posto, e la richiesta dopo ne avvia un altro.
 - **Dove va.** L'esito del job arriva alla shell con `Event::JobDone`; la
   cache è quella di «Anteprima e cache».
 

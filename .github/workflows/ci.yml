@@ -76,11 +76,16 @@ jobs:
       # Le aree dell'interfaccia da guardare: `tutte`, `nessuna`, o un elenco
       # (`foglio,nota`).
       aree: ${{ steps.diff.outputs.aree }}
+      # Conformità al prototipo e movimento: sempre su `main`, su una PR solo
+      # se ne tocca il banco.
+      aspetto: ${{ steps.diff.outputs.aspetto }}
       codice: ${{ steps.diff.outputs.codice }}
       motori: ${{ steps.diff.outputs.motori }}
       webview: ${{ steps.diff.outputs.webview }}
       rust: ${{ steps.diff.outputs.rust }}
       nativo: ${{ steps.diff.outputs.nativo }}
+      client_test: ${{ steps.diff.outputs.client_test }}
+      client_parti: ${{ steps.diff.outputs.client_parti }}
       riuso: ${{ steps.riuso.outputs.riuso }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -107,6 +112,11 @@ jobs:
       # loro aree. Dicembre 2026: delle ultime 220 PR 98 le avrebbero rifatte
       # tutte, 84 in media 181 su 594, 38 nessuna. Un cambio che si vede in
       # un'altra area lo trova il giro intero di `main`.
+      # La conformità al prototipo e il movimento (`aspetto`) girano dopo
+      # l'unione, su `main`: dal 24 dicembre 2026 al primo gennaio erano rossi
+      # in 3 corse al più su circa 850, e la conformità era il job più lento delle PR
+      # d'interfaccia (fino a 34 minuti). Su una PR girano solo se cambia un
+      # loro banco o questo file, che `main` non deve provare per primo.
       # La WebView vera (`webview`) misura l'app nel motore di Linux: la tocca
       # il codice nativo (i crate, `vendor/`, gli asset, gli esempi, i manifest
       # e la toolchain di Cargo), come si costruisce il client (dipendenze,
@@ -124,6 +134,10 @@ jobs:
       # (`prove-del-client.mjs` li ricava dai sorgenti). Non girano
       # LibreOffice e le varianti di feature: nessun test che legge quei posti
       # esiste soltanto in una variante.
+      # I test del client (`client_test`) girano tutti se la PR tocca il client;
+      # se no, soltanto quelli che leggono un file toccato fuori di lui (il
+      # nucleo della lavagna, i modelli, le fixture dei crate, i documenti):
+      # `test-del-client-toccati.mjs` li ricava dai sorgenti.
       # Dicembre 2026: con otto PR aperte i job aspettavano un runner libero
       # fino a 40 minuti (18 in media); fra le PR di sola interfaccia nessuna è
       # mai stata rossa in uno di questi job. Su `main` gira sempre tutto.
@@ -137,15 +151,19 @@ jobs:
           if [ "$EVENT" != "pull_request" ]; then
             echo "codice=true" >> "$GITHUB_OUTPUT"
             echo "aree=tutte" >> "$GITHUB_OUTPUT"
+            echo "aspetto=true" >> "$GITHUB_OUTPUT"
             echo "motori=true" >> "$GITHUB_OUTPUT"
             echo "webview=true" >> "$GITHUB_OUTPUT"
             echo "rust=true" >> "$GITHUB_OUTPUT"
             echo "nativo=true" >> "$GITHUB_OUTPUT"
+            echo "client_test=tutti" >> "$GITHUB_OUTPUT"
+            echo 'client_parti=["1/3","2/3","3/3"]' >> "$GITHUB_OUTPUT"
             exit 0
           fi
           # `--no-renames`: cercare i file rinominati scaricherebbe i contenuti. Un
           # file spostato conta per il posto vecchio e per quello nuovo.
-          git diff --name-only --no-renames "origin/$BASE_REF...HEAD" > "$RUNNER_TEMP/cambiati"
+          # `quotepath=off`: un nome con un accento si scrive com'è, senza virgolette.
+          git -c core.quotepath=off diff --name-only --no-renames "origin/$BASE_REF...HEAD" > "$RUNNER_TEMP/cambiati"
           # Una PR dei soli strumenti dell'agente (`.claude/`, `CLAUDE.md`) non
           # tocca niente che il client, fmt + clippy o le invarianti
           # leggano: quei job (30 minuti il client) si saltano.
@@ -160,6 +178,12 @@ jobs:
           aree="$(node apps/client/bench/aree.mjs "$RUNNER_TEMP/cambiati")"
           echo "aree=$aree" >> "$GITHUB_OUTPUT"
           echo "Aree dell'interfaccia da guardare: $aree" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$aree" != nessuna ] &&
+             grep -qE '^(apps/client/bench/(conformita/|mot(ion|o)[^/]*(/|$))|\.github/workflows/ci\.yml$)' "$RUNNER_TEMP/cambiati"; then
+            echo "aspetto=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "aspetto=false" >> "$GITHUB_OUTPUT"
+          fi
           if grep -qE '^(vendor/|\.cargo/|rust-toolchain|\.github/workflows/ci\.yml$)' "$RUNNER_TEMP/cambiati"; then
             echo "motori=true" >> "$GITHUB_OUTPUT"
           else
@@ -183,6 +207,15 @@ jobs:
             echo "nativo=true" >> "$GITHUB_OUTPUT"
           else
             echo "nativo=false" >> "$GITHUB_OUTPUT"
+          fi
+          client_test="$(node .github/scripts/test-del-client-toccati.mjs "$RUNNER_TEMP/cambiati")"
+          echo "client_test=$client_test" >> "$GITHUB_OUTPUT"
+          # Meno di cento file stanno in una parte sola: finisce prima delle
+          # altre prove, e lascia due runner a un'altra PR.
+          if [ "$client_test" != tutti ] && [ "$(wc -w <<< "$client_test")" -lt 100 ]; then
+            echo 'client_parti=["1/1"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'client_parti=["1/3","2/3","3/3"]' >> "$GITHUB_OUTPUT"
           fi
       # Dopo il commit delle baseline fatto da `baseline.yml`, la corsa lanciata
       # a mano rifà soltanto il banco visivo: gli altri job contano come nella
@@ -333,6 +366,8 @@ jobs:
         run: node .github/scripts/check-release-gate.mjs --self-test
       - name: le baseline dal runner e il riuso rifiutano artefatti e corse fuori regola
         run: node .github/scripts/baseline-dal-runner.mjs --self-test
+      - name: i pacchetti di sistema arrivano anche con lo specchio di Ubuntu lento
+        run: node --test .github/scripts/pacchetti-di-sistema.test.mjs
       - name: i commenti di Rust restano attaccati a ciò che descrivono
         run: node .github/scripts/check-rust-comments.mjs
       - name: il contratto attraversa il confine
@@ -351,6 +386,8 @@ jobs:
         run: node .github/scripts/check-test-binari.mjs --self-test && node .github/scripts/check-test-binari.mjs
       - name: i test Rust che leggono il client si trovano dai sorgenti
         run: node .github/scripts/prove-del-client.mjs --self-test && node .github/scripts/prove-del-client.mjs > /dev/null
+      - name: i test del client che una PR senza client può cambiare
+        run: node .github/scripts/test-del-client-toccati.mjs --self-test
       - name: le union del mirror TS sono derivate dai tipi Rust
         run: cargo test -p fub-abi --test ts_enums
       - name: le feature ufficiali si spengono
@@ -414,14 +451,17 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Dipendenze di sistema di Tauri
         run: |
-          sudo grep -rlZ packages.microsoft.com /etc/apt/sources.list.d/ | xargs -0 -r sudo rm -f || true
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev \
+          .github/scripts/pacchetti-di-sistema.sh libwebkit2gtk-4.1-dev libappindicator3-dev \
             librsvg2-dev patchelf libgtk-3-dev
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - name: clippy dell'host senza la feature `draw`
         run: cargo clippy -p fub-host --no-default-features --features notify-watcher,http-client,official-features,rich --all-targets -- -D warnings
+      - name: clippy del Motore del disegno senza il Disegno completo
+        run: |
+          cargo clippy -p fub-disegno --no-default-features -- -D warnings
+          # Senza `-D warnings`: senza la lavagna `draw` ha aiuti che nessuno chiama.
+          cargo clippy -p fub-host --no-default-features --features engine-drawing
       - name: clippy con la feature `draw` delle feature (FUORI_DAL_DEFAULT)
         run: cargo clippy -p fub-features --features draw --all-targets -- -D warnings
       - name: clippy con la feature `pixel` del banco (FUORI_DAL_DEFAULT)
@@ -493,9 +533,7 @@ jobs:
       - name: Dipendenze di sistema di Tauri
         if: matrix.os == 'ubuntu-latest'
         run: |
-          sudo grep -rlZ packages.microsoft.com /etc/apt/sources.list.d/ | xargs -0 -r sudo rm -f || true
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev \
+          .github/scripts/pacchetti-di-sistema.sh libwebkit2gtk-4.1-dev libappindicator3-dev \
             librsvg2-dev patchelf libgtk-3-dev
       - name: il bersaglio dei componenti, prima dei test che lo pretendono
         run: |
@@ -581,6 +619,9 @@ jobs:
       - name: i disegni senza il motore, la mappa dei componenti e le porte del disegno dell'host
         if: ${{ !cancelled() && matrix.gruppo == 'disegni senza motore' }}
         run: cargo nextest run -p fub-host --no-default-features --features draw --test componenti --test drawing --no-fail-fast --profile ci
+      - name: il motore del disegno senza le famiglie (`completo` spenta) compila
+        if: ${{ !cancelled() && matrix.gruppo == 'disegni senza motore' }}
+        run: cargo check -p fub-disegno --no-default-features --locked
       - name: l'oracolo a pixel, con la feature `pixel` del banco (FUORI_DAL_DEFAULT)
         if: ${{ !cancelled() && matrix.gruppo == 'feature e pixel' }}
         run: cargo nextest run -p fub-testkit --features pixel --no-fail-fast --profile ci
@@ -625,10 +666,7 @@ jobs:
           save-if: false
           shared-key: test
       - name: LibreOffice senza interfaccia
-        run: |
-          sudo grep -rlZ packages.microsoft.com /etc/apt/sources.list.d/ | xargs -0 -r sudo rm -f || true
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libreoffice-writer-nogui
+        run: .github/scripts/pacchetti-di-sistema.sh --no-install-recommends libreoffice-writer-nogui
       - name: un salvataggio innestato si legge come il file di partenza
         env:
           FUB_SOFFICE: soffice
@@ -780,15 +818,16 @@ jobs:
 
   client-test:
     # I test del client, divisi in tre job: in uno solo erano 21 dei 31 minuti
-    # del job `client` (dicembre 2026). Ogni parte fa girare un terzo dei file,
-    # e insieme li fanno girare tutti.
-    name: test del client (${{ matrix.parte }}/3)
+    # del job `client` (dicembre 2026). Insieme li fanno girare tutti; come si
+    # dividono sta in `apps/client/build/test-parts.mjs`. Una PR che non tocca
+    # il client rifà soltanto quelli che leggono ciò che cambia (`client_test`).
+    name: test del client (${{ matrix.parte }})
     needs: changes
-    if: needs.changes.outputs.riuso != 'true' && needs.changes.outputs.codice == 'true'
+    if: needs.changes.outputs.riuso != 'true' && needs.changes.outputs.codice == 'true' && needs.changes.outputs.client_test != 'nessuno'
     strategy:
       fail-fast: false
       matrix:
-        parte: [1, 2, 3]
+        parte: ${{ fromJSON(needs.changes.outputs.client_parti) }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -803,7 +842,16 @@ jobs:
           cache-dependency-path: apps/client/package-lock.json
       - run: npm ci
         working-directory: apps/client
-      - run: npm test -- --shard=${{ matrix.parte }}/3
+      # `--passWithNoTests`: le prove `*.motore.test.ts` sono del job degli
+      # invarianti, e possono essere le sole toccate.
+      - name: npm test
+        env:
+          PARTE: ${{ matrix.parte }}
+          CLIENT_TEST: ${{ needs.changes.outputs.client_test }}
+        run: |
+          file=()
+          if [ "$CLIENT_TEST" != tutti ]; then read -ra file <<< "$CLIENT_TEST"; fi
+          npm test -- --shard="$PARTE" --passWithNoTests "${file[@]}"
         working-directory: apps/client
 
   # I banchi girano in job loro accanto a quello dei test, invece che in fila
@@ -892,7 +940,7 @@ jobs:
     # in fila dietro le foto e col riuso delle baseline non si rifanno.
     name: conformità al prototipo (${{ matrix.light }})
     needs: changes
-    if: needs.changes.outputs.riuso != 'true' && (github.event_name != 'pull_request' || (!github.event.pull_request.draft && needs.changes.outputs.aree != 'nessuna'))
+    if: needs.changes.outputs.riuso != 'true' && (github.event_name != 'pull_request' || (!github.event.pull_request.draft && needs.changes.outputs.aspetto == 'true'))
     strategy:
       fail-fast: false
       matrix:
@@ -953,13 +1001,6 @@ jobs:
           name: conformita-${{ matrix.light }}-${{ github.sha }}
           path: apps/client/bench/.output/conformita/
           include-hidden-files: true
-      # Lo strato d'avvio copre la finestra prima di ogni modulo, nelle due
-      # luci e sul telefono: senza questa guardia il lampo bianco torna. Prova
-      # le due luci da sé, quindi gira in un job solo.
-      - name: niente lampo all'avvio
-        if: ${{ !cancelled() && matrix.light == 'dark' && steps.bench_conformita.outcome != 'skipped' }}
-        run: npm run bench:lampo
-        working-directory: apps/client
 
   a11y:
     # Ogni luce in due parti, una scena ogni due (`--parte=k/2`): un giro
@@ -1019,9 +1060,18 @@ jobs:
           npx playwright install --with-deps chromium
         working-directory: apps/client
       - name: il contrasto della pagina vera e i gesti della tastiera
+        id: bench_a11y
         run: npm run bench:a11y -- --light=${{ matrix.light }} --parte=${{ matrix.parte }}/2 --workers=4 --aree=${{ needs.changes.outputs.aree }}
         env:
           FUB_PRECOMPILED_WASM: target/docx-wasm-pronto
+        working-directory: apps/client
+      # Lo strato d'avvio copre la finestra prima di ogni modulo, nelle due
+      # luci e sul telefono: senza questa guardia il lampo bianco torna. Prova
+      # le due luci da sé, quindi gira in un job solo. Sta qui, e non con
+      # la conformità al prototipo, perché gira anche sulle PR.
+      - name: niente lampo all'avvio
+        if: ${{ !cancelled() && matrix.light == 'dark' && matrix.parte == 1 && steps.bench_a11y.outcome != 'skipped' }}
+        run: npm run bench:lampo
         working-directory: apps/client
       # L'esito della parte e il debito che ha visto, per `a11y-esito`: anche
       # da una parte rossa, che lì conta come rossa. Una parte caduta prima
@@ -1154,7 +1204,7 @@ jobs:
   benches:
     name: banchi del movimento
     needs: changes
-    if: needs.changes.outputs.riuso != 'true' && (github.event_name != 'pull_request' || (!github.event.pull_request.draft && needs.changes.outputs.aree != 'nessuna'))
+    if: needs.changes.outputs.riuso != 'true' && (github.event_name != 'pull_request' || (!github.event.pull_request.draft && needs.changes.outputs.aspetto == 'true'))
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -1275,6 +1325,18 @@ jobs:
           name: banco-cursore-${{ github.sha }}
           path: apps/client/bench/.output/cursore-fermo/
           include-hidden-files: true
+      - name: nella testata, nei fogli e sulla lavagna il testo che si apre resta fermo
+        id: bench_forma
+        if: ${{ !cancelled() && (needs.changes.outputs.aree == 'tutte' || contains(needs.changes.outputs.aree, 'cornice') || contains(needs.changes.outputs.aree, 'foglio') || contains(needs.changes.outputs.aree, 'disegno')) }}
+        run: npm run bench:forma
+        working-directory: apps/client
+      - name: il referto e le foto del banco della forma ferma
+        if: ${{ failure() && steps.bench_forma.outcome == 'failure' }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: banco-forma-${{ github.sha }}
+          path: apps/client/bench/.output/forma-ferma/
+          include-hidden-files: true
       - name: cinquantamila elementi si aprono e si muovono senza scatti
         id: bench_large
         if: ${{ !cancelled() && (needs.changes.outputs.aree == 'tutte' || contains(needs.changes.outputs.aree, 'disegno')) }}
@@ -1314,9 +1376,7 @@ jobs:
           cache-dependency-path: apps/client/package-lock.json
       - name: Dipendenze di sistema di Tauri
         run: |
-          sudo grep -rlZ packages.microsoft.com /etc/apt/sources.list.d/ | xargs -0 -r sudo rm -f || true
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev \
+          .github/scripts/pacchetti-di-sistema.sh libwebkit2gtk-4.1-dev libappindicator3-dev \
             librsvg2-dev patchelf libgtk-3-dev
       # Il motore dei documenti dalla cache che `invarianti` riempie, come nel
       # banco visivo: `vite build` non lo ricompila.
@@ -1398,9 +1458,7 @@ jobs:
           cache-dependency-path: apps/client/package-lock.json
       - name: Dipendenze di sistema di Tauri, WebKitWebDriver e un display virtuale
         run: |
-          sudo grep -rlZ packages.microsoft.com /etc/apt/sources.list.d/ | xargs -0 -r sudo rm -f || true
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev \
+          .github/scripts/pacchetti-di-sistema.sh libwebkit2gtk-4.1-dev libappindicator3-dev \
             librsvg2-dev patchelf libgtk-3-dev webkit2gtk-driver xvfb
       - run: npm ci
         working-directory: apps/client

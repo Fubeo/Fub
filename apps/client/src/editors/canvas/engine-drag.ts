@@ -448,6 +448,9 @@ export const dragMethods = {
       // Lo spostamento prende il puntatore adesso: così non lo perde se esce dalla vista.
       this._viewport.setPointerCapture?.(drag.pointerId);
     }
+    // Un clic che trema non è uno spostamento: al rilascio non si scriverebbe,
+    // e la scheda resterebbe fuori posto solo a vista.
+    if (!drag.moved) return;
     const byId = new Map(doc.nodes.map((node) => [node.id, node] as const));
     // Le schede seguono il puntatore 1:1, in unità intere (#411 C-05): niente
     // salti sotto la mano. L'aggancio è la mira, che vale al rilascio
@@ -457,7 +460,7 @@ export const dragMethods = {
     // (una `move`, T24): la griglia aggancia l'angolo in alto a sinistra del
     // loro riquadro, come le guide, e le schede tengono le loro distanze.
     const free = at.altKey || !this._snapSetting;
-    const guide = drag.moved && !free ? this._dragGuide(drag.origin, byId, dx, dy) : null;
+    const guide = !free ? this._dragGuide(drag.origin, byId, dx, dy) : null;
     if (guide === null) this._hideGuides();
     let left = Infinity;
     let top = Infinity;

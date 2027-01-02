@@ -97,6 +97,8 @@ export function sezioneGuidaColori(
   let versione = 0;
   let ultimo: ContestoSezione | null = null;
   let senzaScelta = false;
+  // Un clic su un passo cambia il colore di partenza e rifà la griglia: il fuoco va al passo di partenza.
+  let fuocoAlCentro = false;
 
   const nota = (testo: string): HTMLElement => {
     const paragrafo = document.createElement("p");
@@ -123,6 +125,7 @@ export function sezioneGuidaColori(
         campione.setAttribute("aria-label", hex);
         campione.disabled = !abilitati;
         campione.addEventListener("click", () => {
+          fuocoAlCentro = true;
           esegui(lato.lato === "fill" ? "paint.setFill" : "paint.setStroke", { color: hex });
         });
         riga.append(campione);
@@ -150,6 +153,18 @@ export function sezioneGuidaColori(
     });
     riga.append(nome, opzioni, limite);
     return riga;
+  };
+
+  /// L'esito di una lettura. Uguale a ciò che c'è già non rifà il corpo: chi sta su un passo ci resta.
+  const mostra = (nuovo: Stato): void => {
+    if (JSON.stringify(nuovo) === JSON.stringify(stato)) return;
+    stato = nuovo;
+    disegnaCorpo();
+    if (nuovo.tipo !== "pronta" || !fuocoAlCentro) return;
+    fuocoAlCentro = false;
+    // Solo se il fuoco era caduto con la griglia di prima: chi è andato altrove ci resta.
+    const adesso = document.activeElement;
+    if (adesso === null || adesso === document.body) ultimo?.corpo.querySelector<HTMLElement>(".draw-guide-swatch[data-base]")?.focus({ preventScroll: true });
   };
 
   /// Disegna il corpo dallo stato attuale: non legge niente, così non può rilanciare una lettura.
@@ -193,29 +208,25 @@ export function sezioneGuidaColori(
       colore = isRecord(lettura) ? hexDellaVernice(lettura[lato.lato]) : null;
     }
     if (colore === null) {
-      stato = { tipo: "senzaColore" };
-      disegnaCorpo();
+      mostra({ tipo: "senzaColore" });
       return;
     }
     if (guida.limite === LIMITE_DOCUMENTO) {
       const campioni = await campioniDelDocumento(deps);
       if (questa !== versione) return;
       if (campioni === false) {
-        stato = { tipo: "senzaCampioni" };
-        disegnaCorpo();
+        mostra({ tipo: "senzaCampioni" });
         return;
       }
       if (campioni === null) {
-        stato = { tipo: "errore" };
-        disegnaCorpo();
+        mostra({ tipo: "errore" });
         return;
       }
     }
     const esito = await chiama(deps, "disegno.color.harmony", parametri(colore, guida), false).catch(() => null);
     if (questa !== versione) return;
     const letta = esito === null || "kind" in esito || esito.refused !== null ? null : guidaDaLettura(esito.reading);
-    stato = letta === null ? { tipo: "errore" } : { tipo: "pronta", letta };
-    disegnaCorpo();
+    mostra(letta === null ? { tipo: "errore" } : { tipo: "pronta", letta });
   };
 
   const cambiaStato = (promessa: Promise<StatoGuida | null>): void => {
@@ -239,10 +250,13 @@ export function sezioneGuidaColori(
     const valore = ctx.colori[lato.lato === "fill" ? "riempimento" : "contorno"]?.valore;
     const base = senzaScelta || valore === null || valore === undefined ? null : normalizzaHex(valore);
     const chiaveNuova = [senzaScelta ? "attivo" : (base ?? "nessuno"), lato.lato, guida.regola, guida.passi, guida.variazione, guida.ampiezza, guida.limite ?? ""].join("|");
-    // Con il limite ai campioni si ricontrolla a ogni giro: un campione aggiunto sblocca la guida.
-    if (chiaveNuova !== chiave || stato.tipo === "senzaCampioni") {
+    if (chiaveNuova !== chiave) {
       chiave = chiaveNuova;
       stato = { tipo: "caricamento" };
+      void leggi(deps, base, ++versione);
+    } else if (senzaScelta || guida.limite === LIMITE_DOCUMENTO || stato.tipo === "errore") {
+      // Il colore attivo e i campioni del documento cambiano senza che la chiave lo dica, e una lettura
+      // non riuscita si riprova: si rilegge a ogni giro, e intanto resta ciò che c'è.
       void leggi(deps, base, ++versione);
     }
     disegnaCorpo();

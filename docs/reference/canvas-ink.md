@@ -185,7 +185,7 @@ tratti:
   usa la regola senza proporzione.
 - **Con `fixed`** l'inchiostro resta alla misura in cui è stato scritto,
   nell'angolo in alto a sinistra, qualunque sia la misura di adesso. Su una
-  scheda `text`, o `file` con un nome che finisce in `.md`, il testo invece
+  scheda `text`, o `file` di una nota (`.md`, `.markdown`), il testo invece
   va a capo con la larghezza: quando la `width` dell'ultimo tratto con
   l'ancora `card` è diversa da quella della scheda (di più di mezza unità)
   Fub lo dice, senza cambiare il file

@@ -50,23 +50,46 @@ use crate::vault::{data_root, PreparedVaultRestore, TrashEntry, Vault, FUB_DIR};
 /// metterlo in sync deve portarsi dietro anche loro.
 pub(crate) const PLUGIN_DATA_DIR: &str = "plugins";
 
-fn plugin_data_roots(vault: &Vault) -> Vec<Utf8PathBuf> {
+/// Le radici degli spazi dati, e il guasto di chi non si è lasciato elencare.
+///
+/// Soltanto «non c'è» vale «nessuna»: una cartella che non si legge può avere
+/// dentro lo spazio di una nota, e presa per vuota faceva dire riuscita una
+/// migrazione che non aveva guardato. Le radici leggibili si rendono comunque:
+/// chi sposta porta dietro ciò che può e dice il resto, chi cancella si ferma.
+pub(crate) type PluginRoots = (Vec<Utf8PathBuf>, Option<KernelError>);
+
+fn plugin_data_roots(vault: &Vault) -> PluginRoots {
     let mut roots = Vec::new();
+    let mut fault = None;
     for plugins in [
         vault.root().join(FUB_DIR).join(PLUGIN_DATA_DIR),
         data_root(vault.root()).join(PLUGIN_DATA_DIR),
     ] {
-        roots.extend(
-            vault
-                .storage()
-                .list(&plugins)
-                .unwrap_or_default()
-                .into_iter()
-                .filter(|entry| entry.stat.is_dir())
-                .map(|entry| entry.path),
-        );
+        match crate::error::optional(vault.storage().list(&plugins)) {
+            Ok(entries) => roots.extend(
+                entries
+                    .unwrap_or_default()
+                    .into_iter()
+                    .filter(|entry| entry.stat.is_dir())
+                    .map(|entry| entry.path),
+            ),
+            Err(source) => {
+                fault.get_or_insert(KernelError::Io {
+                    path: plugins,
+                    source,
+                });
+            }
+        }
     }
-    roots
+    (roots, fault)
+}
+
+/// Tutte le radici, o il guasto se anche una sola non si lascia elencare.
+fn all_data_roots(vault: &Vault) -> Result<Vec<Utf8PathBuf>> {
+    match plugin_data_roots(vault) {
+        (roots, None) => Ok(roots),
+        (_, Some(fault)) => Err(fault),
+    }
 }
 
 /// **Mette al sicuro lo stato di una nota appena entrata nel cestino** (FUB-003).
@@ -80,9 +103,11 @@ fn plugin_data_roots(vault: &Vault) -> Vec<Utf8PathBuf> {
 /// nessuno.
 ///
 /// Senza sidecar (`sidecar_written` falso) l'organizzazione resta dov'è: non ha
-/// dove andare, e la voce vale come una di prima. Tutto ciò che non riesce si
-/// dice, e lo stato resta sotto il path com'era: è il comportamento di prima,
-/// non una perdita.
+/// dove andare, e la voce vale come una di prima. Lo stesso se lo spazio di un
+/// plugin è rimasto al path: il sidecar smette di dire che lo stato è al sicuro,
+/// così il ripristino lo cerca sotto il path invece di darlo per parcheggiato.
+/// Tutto ciò che non riesce si dice, e lo stato resta sotto il path com'era: è
+/// il comportamento di prima, non una perdita.
 pub(crate) fn park_state(
     vault: &Vault,
     organization: &crate::organization::OrganizationStore,
@@ -90,25 +115,35 @@ pub(crate) fn park_state(
     trashed: &DocId,
     sidecar_written: bool,
 ) -> Vec<String> {
-    let roots = plugin_data_roots(vault);
-    let mut warnings: Vec<String> =
-        crate::docdata::park(vault.storage().as_ref(), &roots, doc, trashed)
-            .messages
-            .into_iter()
-            .map(|error| {
-                format!(
+    let (roots, fault) = plugin_data_roots(vault);
+    let parked = crate::docdata::park(vault.storage().as_ref(), &roots, doc, trashed);
+    let left_behind = fault.is_some() || parked.stranded.is_some();
+    let mut warnings: Vec<String> = parked
+        .messages
+        .into_iter()
+        .chain(fault.map(|fault| fault.to_string()))
+        .map(|error| {
+            format!(
             "lo stato per-documento di {doc} non ha potuto seguire la nota nel cestino — {error}"
         )
-            })
-            .collect();
+        })
+        .collect();
     if !sidecar_written {
+        return warnings;
+    }
+    if left_behind {
+        if let Err(error) = vault.park_organization(trashed, None) {
+            warnings.push(format!(
+                "la voce del cestino di {doc} non ha potuto dire che il suo stato è rimasto al path: {error}"
+            ));
+        }
         return warnings;
     }
     let parked = organization.park(doc.as_str());
     if parked.is_empty() {
         return warnings;
     }
-    match vault.park_organization(trashed, parked) {
+    match vault.park_organization(trashed, Some(parked)) {
         Ok(()) => {
             if let Err(error) = organization.forget(doc.as_str()) {
                 warnings.push(format!(
@@ -143,7 +178,7 @@ pub(crate) fn release_state(
     doc: &DocId,
     destination: &camino::Utf8Path,
 ) -> Vec<String> {
-    let roots = plugin_data_roots(vault);
+    let (roots, fault) = plugin_data_roots(vault);
     let released = DocId::new(format!(
         "os-trash-{:016x}",
         fub_abi::edit::Fnv1a::hash(destination.as_str().as_bytes())
@@ -152,6 +187,7 @@ pub(crate) fn release_state(
         crate::docdata::park(vault.storage().as_ref(), &roots, doc, &released)
             .messages
             .into_iter()
+            .chain(fault.map(|fault| fault.to_string()))
             .map(|error| {
                 format!(
                     "lo stato per-documento di {doc} non ha potuto lasciare il path dopo il cestino di sistema — {error}"
@@ -336,16 +372,49 @@ impl DocumentStoreHandle {
     /// Censisce e migra gli spazi per-documento soltanto quando il token
     /// detached viene invocato.
     pub(crate) fn migrate_data(&self, from: &DocId, to: &DocId) -> Vec<String> {
-        let roots = plugin_data_roots(&self.vault);
-        crate::docdata::migrate_data(self.vault.storage().as_ref(), &roots, from, to)
+        let (roots, fault) = plugin_data_roots(&self.vault);
+        let mut errors =
+            crate::docdata::migrate_data(self.vault.storage().as_ref(), &roots, from, to);
+        errors.extend(fault.map(|fault| fault.to_string()));
+        errors
     }
 
     /// Riporta sotto il path `to` lo spazio che la nota aveva messo al sicuro
     /// nel cestino ([`park_state`]), in ogni spazio dati di plugin che ne ha uno.
-    pub(crate) fn unpark_data(&self, trash: &DocId, to: &DocId) -> Vec<String> {
-        let roots = plugin_data_roots(&self.vault);
-        crate::docdata::unpark(self.vault.storage().as_ref(), &roots, trash, to).messages
+    ///
+    /// Le radici le ha chieste chi chiama, **prima** di muovere il file
+    /// ([`data_roots`](Self::data_roots)).
+    pub(crate) fn unpark_data(
+        &self,
+        roots: &[Utf8PathBuf],
+        trash: &DocId,
+        to: &DocId,
+    ) -> crate::docdata::Migration {
+        crate::docdata::unpark(
+            self.vault.storage().as_ref(),
+            roots,
+            trash,
+            to,
+            crate::docdata::Occupant::GivesWay,
+        )
     }
+
+    /// Rimette nel cestino lo spazio che [`unpark_data`](Self::unpark_data) ne
+    /// aveva tolto, per un ripristino annullato.
+    pub(crate) fn park_data_again(&self, unparked: crate::docdata::Migration) {
+        for error in unparked.undo(self.vault.storage().as_ref()) {
+            tracing::warn!(
+                target: "fub.kernel",
+                "ripristino annullato, ma lo stato per-documento non è tornato nel cestino: {error}"
+            );
+        }
+    }
+
+    /// Le radici degli spazi dati, o il guasto se non si lasciano elencare.
+    pub(crate) fn data_roots(&self) -> Result<Vec<Utf8PathBuf>> {
+        all_data_roots(&self.vault)
+    }
+
     /// Osserva una revisione soltanto se metadati e identità del file restano
     /// uguali ai due lati della lettura. Il chiamante può così riconvalidare un
     /// feed senza tenere in prestito il workspace durante l'I/O.
@@ -540,13 +609,26 @@ impl DocumentStore {
     /// darebbe un buffer che nessun salvataggio potrebbe più scrivere. Un file
     /// senza formato resta una lettura e basta.
     pub(crate) fn read_text(&self, id: &DocId) -> Result<String> {
+        self.openable(id)?;
+        self.vault.read(id)
+    }
+
+    /// I byte di un file, per chi lo apre per modificarlo: lo stesso tetto di
+    /// [`read_text`](Self::read_text), per lo stesso motivo.
+    pub(crate) fn read_bytes_to_open(&self, id: &DocId) -> Result<Vec<u8>> {
+        self.openable(id)?;
+        self.vault.read_bytes(id)
+    }
+
+    /// Rifiuta un documento oltre il tetto senza leggerlo.
+    fn openable(&self, id: &DocId) -> Result<()> {
         let ext = extension_of(id).unwrap_or_default();
         if self.registry.descriptor_for_ext(&ext).is_some() {
             if let Some((size, _)) = self.vault.stat(id) {
                 within_source_limit(id, size)?;
             }
         }
-        self.vault.read(id)
+        Ok(())
     }
 
     /// Legge e parsa un documento nella forma che il suo provider chiede.
@@ -683,8 +765,18 @@ impl DocumentStore {
     /// raccolta camminano il disco, non il registro dei montati — chi non c'è
     /// non può accorgersi di niente, ed è esattamente chi ha più bisogno che
     /// qualcun altro se ne accorga per lui.
-    pub(crate) fn plugin_data_roots(&self) -> Vec<Utf8PathBuf> {
+    ///
+    /// Torna le radici leggibili, e il guasto di quelle che non lo sono: chi ne
+    /// ricava uno spostamento o una cancellazione deve guardarlo. Una mossa
+    /// chiesta dall'utente si rifiuta ([`data_roots`](Self::data_roots)), una
+    /// già avvenuta fuori da Fub lo dice e si riprende alla prossima apertura.
+    pub(crate) fn plugin_data_roots_and_fault(&self) -> PluginRoots {
         plugin_data_roots(&self.vault)
+    }
+
+    /// Le radici degli spazi dati, o il guasto se non si lasciano elencare.
+    pub(crate) fn data_roots(&self) -> Result<Vec<Utf8PathBuf>> {
+        all_data_roots(&self.vault)
     }
 }
 
@@ -750,14 +842,31 @@ fn ensure_model_identity(requested: &DocId, returned: &DocId) -> Result<()> {
 
 /// L'estensione di un `DocId`, in minuscolo e senza il punto.
 pub(crate) fn extension_of(id: &DocId) -> Option<String> {
-    id.as_str()
-        .rsplit_once('.')
-        .map(|(_, ext)| ext.to_lowercase())
+    extension_in(id.as_str())
+}
+
+/// L'estensione dell'ultimo pezzo di un path, minuscola. Un nome che comincia
+/// col punto e non ne ha altri (`.md`, `.gitignore`) non ha estensione: è la
+/// stessa regola con cui l'anagrafe dà la specie a una voce, e due regole
+/// diverse facevano di `.md` una nota finché il vault non si riapriva.
+pub(crate) fn extension_in(path: &str) -> Option<String> {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    match name.rsplit_once('.') {
+        Some((stem, ext)) if !stem.is_empty() && !ext.is_empty() => Some(ext.to_lowercase()),
+        _ => None,
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_name_made_only_of_an_extension_has_none() {
+        assert_eq!(extension_of(&DocId::new("note/.md")), None);
+        assert_eq!(extension_of(&DocId::new("dir.d/LICENSE")), None);
+        assert_eq!(extension_of(&DocId::new("a.b/Nota.MD")), Some("md".into()));
+    }
 
     #[test]
     fn parse_rejects_a_model_for_a_different_document() {

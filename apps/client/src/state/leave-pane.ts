@@ -10,11 +10,19 @@ import type { Lifetime } from "../ui/lifetime";
 import { notify, showBesideField, type NoticeHandle } from "../ui/notify";
 import { panes, type Pane } from "./document-controller-state";
 import { Closing, HELD_WAIT_MS } from "./document-session-held";
-import { activateTab, activeDoc, activeTab, copyLayout, focusPane, followRenames, foresee, layout, openIn, sameOverride, sameTab, tabOverride, type Layout, type Tab } from "./layout";
-import { commitFields, fieldsHold, focusedField, focusHeld } from "./open-fields";
+import { activateTab, activeDoc, activeTab, copyLayout, focusPane, followRenames, foresee, layout, openIn, placeOfTab, sameOverride, sameTab, tabOverride, type Layout, type Tab } from "./layout";
+import { commitFields, fieldsHold, focusedField, focusHeld, type WrittenText } from "./open-fields";
 
 /// Le parti che stanno registrando per andarsene.
 const recording = new Map<HTMLElement, Promise<boolean>>();
+
+/// Chi sta già registrando qualcosa di `area`: lei, ciò che la contiene (il
+/// riquadro del campo) o ciò che contiene. Due giri insieme scriverebbero due
+/// volte lo stesso campo.
+function recordingIn(area: HTMLElement): Promise<boolean> | undefined {
+  for (const [other, running] of recording) if (other.contains(area) || area.contains(other)) return running;
+  return undefined;
+}
 
 /// L'avviso di una scheda rimasta aperta: un guasto resta a galla finché non lo
 /// si chiude, e dopo la domanda seguente non sarebbe più vero.
@@ -68,11 +76,12 @@ function onFrame(target: Element): boolean {
 /// Se `area` può andarsene. Senza niente da tenere la risposta è subito `true`,
 /// e chi chiama prosegue nello stesso passo.
 ///
-/// Mentre si aspetta l'host, una seconda chiusura della stessa parte non ne
-/// comincia un'altra (`false`); con `queue` (un'apertura) aspetta il suo turno.
+/// Mentre si aspetta l'host, una seconda chiusura della stessa parte, o di
+/// una che la contiene o che ci sta dentro, non ne comincia un'altra (`false`);
+/// con `queue` (un'apertura) aspetta il suo turno.
 /// Ciò che `closing` ha già lasciato indietro (un host che tace) non conta più.
 export function leaveArea(area: HTMLElement, queue = false, closing = new Closing()): true | Promise<boolean> {
-  const running = recording.get(area);
+  const running = recordingIn(area);
   if (running) return queue ? running.then(() => leaveArea(area, true, closing)) : Promise.resolve(false);
   withdrawKept();
   if (!fieldsHold(closing, area)) {
@@ -90,7 +99,7 @@ function withdrawKept(): void {
 }
 
 async function record(area: HTMLElement, closing: Closing): Promise<boolean> {
-  const written = new Set<string>();
+  const written = new Set<WrittenText>();
   do {
     const refused = await commitFields(HELD_WAIT_MS, written, closing, area);
     if (refused.length > 0) {
@@ -220,10 +229,7 @@ function through<T>(change: Change<unknown>, options: LeaveOptions, end: (at: At
   const within = (l: Layout): At => (pane, index) => {
     if (!asked) return index;
     const was = asked.panes[pane]?.tabs[index];
-    const tabs = l.panes[pane]?.tabs ?? [];
-    if (!was) return -1;
-    const here = tabs[index];
-    return here && sameTab(here, was) ? index : tabs.findIndex((tab) => sameTab(tab, was));
+    return was ? placeOfTab(pane, was, index, l) : -1;
   };
   const step = (): T | null | Promise<T | null> => {
     const areas = changing((l) => change(l, within(l)), options.command);

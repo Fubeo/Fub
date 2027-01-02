@@ -194,7 +194,7 @@ fn ogni_comando_che_prende_un_percorso_si_rifiuta_prima_del_motore() {
     let _fila = in_fila();
     let a = ambiente();
     let (mut d, _) = common::apri(&dal_corpus());
-    let percorsi = disco::percorsi();
+    let percorsi = disco::percorsi().expect("gli schemi si leggono");
     assert!(
         percorsi.len() > 20,
         "pochi comandi con un percorso: {percorsi:?}"
@@ -233,6 +233,7 @@ fn profili_preset_e_librerie_con_un_percorso_si_rifiutano() {
     ] {
         assert!(
             disco::percorsi()
+                .expect("gli schemi si leggono")
                 .get(id)
                 .is_some_and(|a| a.iter().any(|x| x == argomento)),
             "{id}: lo schema non dice più `{argomento}`"

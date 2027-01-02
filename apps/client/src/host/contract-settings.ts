@@ -301,6 +301,9 @@ export interface KnownVault {
   // cosa gli ha risposto. Sta qui perché il mirror è il contratto intero e un
   // campo taciuto è un campo che il giorno che serve nessuno sa esserci.
   keys_seen: Record<string, string>;
+  // Le stesse per i profili del vault non in uso: nome del profilo → chiave →
+  // accordo.
+  keys_seen_profiles: Record<string, Record<string, string>>;
 }
 
 // Che rapporto ha questo vault con il disco (rispecchia
@@ -460,7 +463,9 @@ export const COMMANDS = {
 export type ViewerEvent =
   | { kind: "navigated"; url: string }
   | { kind: "blocked"; url: string }
-  | { kind: "closed" };
+  | { kind: "closed" }
+  /** Nessun programma del sistema ha preso un indirizzo uscito dall'app. */
+  | { kind: "not_opened"; url: string };
 
 /** I gesti della barra del visore (`viewer_control`). */
 export type ViewerAction = "back" | "forward" | "reload" | "close" | "focus";

@@ -9,7 +9,7 @@ use fub_abi::command::{
 };
 use fub_abi::edit::{EditRequest, Revision};
 use fub_abi::error::PluginError;
-use fub_abi::model::{DateFormats, LinkTarget, PropertyDate, PropertyScalar, PropertyValue};
+use fub_abi::model::{LinkTarget, PropertyDate, PropertyScalar, PropertyValue};
 use fub_abi::text::{Arg, StringCatalog, Text};
 use fub_abi::traits::{
     CommandProvider, HostApi, IndexLoss, IndexProvider, IndexQuery, IndexResult, QueryKind,
@@ -25,10 +25,18 @@ use fub_format_base::{
 use serde::Deserialize;
 use serde_json::{json, Value};
 
+mod evaluate;
 mod filter_dates;
+mod filter_values;
+mod limits;
 mod new_note;
+mod refusals;
+use evaluate::evaluate_formula;
 use filter_dates::{bare_date, compares_dates, text_date};
+use filter_values::{aligned, contains, listed, same};
+use limits::{check_intermediate, Held, MAX_FORMULA_RESULTS_BYTES};
 use new_note::{create_defaults, create_folder};
+use refusals::{refused, unreadable};
 
 pub const BASE_ID: &str = "fub.base";
 pub const MAX_BASE_QUERY_BYTES: usize = 8 * 1024 * 1024;
@@ -135,23 +143,6 @@ struct Planned<'a> {
 fn bad(message: impl Into<String>) -> PluginError {
     PluginError::BadArgs(Text::from(message.into()))
 }
-fn check_intermediate(value: &BaseValue) -> Result<(), PluginError> {
-    use fub_format_base::formula::{MAX_TEXT_BYTES, MAX_TEXT_LIST_ITEMS};
-    match value {
-        BaseValue::Text(text) if text.len() > MAX_TEXT_BYTES => {
-            Err(bad("base: testo oltre il budget"))
-        }
-        BaseValue::List(items) if items.len() > MAX_TEXT_LIST_ITEMS => {
-            Err(bad("base: lista oltre il budget"))
-        }
-        BaseValue::List(items) => items.iter().try_for_each(check_intermediate),
-        BaseValue::Object(fields) if fields.len() > MAX_TEXT_LIST_ITEMS => {
-            Err(bad("base: oggetto oltre il budget"))
-        }
-        BaseValue::Object(fields) => fields.values().try_for_each(check_intermediate),
-        _ => Ok(()),
-    }
-}
 fn planned<'a>(
     definition: &'a BaseDefinition,
     name: Option<&str>,
@@ -160,7 +151,7 @@ fn planned<'a>(
         Some(name) => definition.views.iter().find(|v| v.name == name),
         None => definition.views.first(),
     }
-    .ok_or_else(|| bad("base: vista inesistente"))?;
+    .ok_or_else(|| refused(refusals::NO_VIEW))?;
     let formulas = definition
         .formulas
         .iter()
@@ -292,7 +283,7 @@ fn check_file_field(field: &str) -> Result<(), PluginError> {
     if matches!(field, "path" | "name" | "folder" | "ext") {
         Ok(())
     } else {
-        Err(bad(format!("base: metadato file non disponibile: {field}")))
+        Err(refusals::file_field(field))
     }
 }
 fn collect_filter(filter: &FilterDef, keys: &mut BTreeSet<String>) {
@@ -337,14 +328,12 @@ fn validate_filter(filter: &FilterDef) -> Result<(), PluginError> {
             .count()
                 != 1
             {
-                return Err(bad("base: filtro deve indicare un solo campo"));
+                return Err(refused(refusals::ONE_FIELD));
             }
             // DocumentMatch only carries selected frontmatter properties; the
             // authoritative inline tags belong to the index, not to `props`.
             if tag.is_some() {
-                return Err(bad(
-                    "base: filtro tag richiede il predicato tag dell'indice",
-                ));
+                return Err(refused(refusals::TAG));
             }
             if let Some(field) = file {
                 check_file_field(field)?;
@@ -378,7 +367,8 @@ fn file_fields(path: &str) -> BTreeMap<String, BaseValue> {
     ])
 }
 fn date_ms(date: PropertyDate) -> Option<i64> {
-    // Civil date to Unix days; no implicit local timezone conversion.
+    // Civil date to Unix days; no implicit local timezone conversion. Un'ora
+    // senza fuso si legge com'è scritta, come fa `date()` nelle formule.
     if !(1..=12).contains(&date.month) || !(1..=31).contains(&date.day) {
         return None;
     }
@@ -396,7 +386,7 @@ fn date_ms(date: PropertyDate) -> Option<i64> {
             i64::from(time.hour) * 3_600_000
                 + i64::from(time.minute) * 60_000
                 + i64::from(time.second) * 1000,
-            i64::from(time.offset_minutes?),
+            i64::from(time.offset_minutes.unwrap_or(0)),
         ),
     };
     days.checked_mul(86_400_000)?
@@ -493,43 +483,6 @@ fn json_value(value: &Value) -> BaseValue {
         ),
     }
 }
-fn evaluate_formula(
-    name: &str,
-    plan: &Planned<'_>,
-    ctx: &mut RowContext,
-    visiting: &mut BTreeSet<String>,
-    budget: &mut EvalBudget,
-) -> BaseValue {
-    if let Some(value) = ctx.formulas.get(name) {
-        return value.clone();
-    }
-    if !visiting.insert(name.to_string()) {
-        return BaseValue::Error(FormulaErrorCode::Cycle);
-    }
-    let result = match plan.formulas.get(name) {
-        Some(Ok(formula)) => {
-            for dependency in &formula.dependencies {
-                let value = evaluate_formula(dependency, plan, ctx, visiting, budget);
-                ctx.formulas.insert(dependency.clone(), value);
-            }
-            if formula.dependencies.iter().any(|dep| {
-                matches!(
-                    ctx.formulas.get(dep),
-                    Some(BaseValue::Error(FormulaErrorCode::Cycle))
-                )
-            }) {
-                BaseValue::Error(FormulaErrorCode::Cycle)
-            } else {
-                formula.evaluate(ctx, budget)
-            }
-        }
-        Some(Err(error)) => BaseValue::Error(*error),
-        None => BaseValue::Error(FormulaErrorCode::Name),
-    };
-    visiting.remove(name);
-    ctx.formulas.insert(name.to_string(), result.clone());
-    result
-}
 fn field(key: &str, ctx: &RowContext) -> BaseValue {
     if let Some(key) = key.strip_prefix("prop.") {
         ctx.props.get(key)
@@ -615,47 +568,6 @@ fn compare_filter(left: &BaseValue, right: &BaseValue) -> Option<Ordering> {
         _ => None,
     }
 }
-/// Il valore di una condizione letto nella specie della proprietà che
-/// confronta. Il file `.base` scritto a mano, o da un'altra app, dice spesso
-/// `value: "2026-03-01"` o `value: "3000"` fra virgolette: una data ISO si
-/// confronta con una data e un numero scritto come testo con un numero,
-/// invece di non trovare niente. Solo la forma canonica: la data ISO-8601 e il
-/// numero col punto (`3000.5`); la lingua dell'interfaccia la traduce la
-/// barra prima di scrivere. Un testo che non si legge resta testo.
-fn aligned(left: &BaseValue, right: BaseValue) -> BaseValue {
-    let BaseValue::Text(text) = &right else {
-        return right;
-    };
-    let text = text.trim();
-    let read = match left {
-        BaseValue::Date(_) => {
-            match PropertyValue::normalize(&Value::String(text.into()), &DateFormats::ISO) {
-                PropertyValue::Date(date) => date_ms(date).map(BaseValue::Date),
-                _ => None,
-            }
-        }
-        BaseValue::Number(_) => text
-            .parse::<f64>()
-            .ok()
-            .filter(|number| number.is_finite())
-            .map(BaseValue::Number),
-        _ => None,
-    };
-    read.unwrap_or(right)
-}
-/// `contains` come quello della ricerca (`fub_abi::rules::properties`):
-/// elenco → appartenenza, testo → sottostringa senza distinguere le
-/// maiuscole, il resto → uguaglianza. Le stesse parole nella barra di ricerca
-/// e nel filtro della Base dicono la stessa cosa.
-fn contains(left: &BaseValue, right: &BaseValue) -> bool {
-    match (left, right) {
-        (BaseValue::Text(text), BaseValue::Text(needle)) => {
-            text.to_lowercase().contains(needle.to_lowercase().as_str())
-        }
-        (BaseValue::List(items), wanted) => items.contains(wanted),
-        _ => left == right,
-    }
-}
 /// Il giorno civile di ogni proprietà data che ha anche un orario, come
 /// epoch-ms della mezzanotte di quel giorno: `2026-03-18T01:00+02:00` è il 18,
 /// anche se in UTC è ancora il 17. Serve a [`matches_filter`] per confrontare
@@ -726,8 +638,7 @@ fn matches_filter(
                 .as_ref()
                 .map(|s| BaseValue::Text(s.clone()))
                 .unwrap_or_else(|| json_value(value));
-            // Il giorno anche per un orario senza fuso, che come istante non
-            // si legge (e resta un errore per ogni altro confronto).
+            // Il giorno scritto nella nota, che il fuso non sposta.
             let left = match property {
                 Some(name) if tag.is_none() && bare_date(&right) => days
                     .get(name.strip_prefix("prop.").unwrap_or(name))
@@ -762,12 +673,12 @@ fn matches_filter(
             }
             let right = aligned(&left, right);
             match op {
-                FilterOp::Is => left == right,
-                FilterOp::IsNot => left != right,
+                FilterOp::Is => same(&left, &right),
+                FilterOp::IsNot => !same(&left, &right),
                 FilterOp::Contains => contains(&left, &right),
                 FilterOp::NotContains => !contains(&left, &right),
                 FilterOp::HasTag => match &left {
-                    BaseValue::List(items) => items.contains(&right),
+                    BaseValue::List(items) => listed(items, &right),
                     BaseValue::Text(text) => {
                         text.split(',').any(|item| item.trim() == right.display())
                     }
@@ -1015,7 +926,7 @@ fn derive(
     linked: Vec<InputLinked>,
 ) -> Result<Value, PluginError> {
     if rows.len() > MAX_BASE_ROWS_PER_CALL {
-        return Err(bad("base: troppe righe per derivazione"));
+        return Err(refusals::too_many(MAX_BASE_ROWS_PER_CALL));
     }
     required(plan)?;
     let linked = linked_notes(linked)?;
@@ -1032,6 +943,7 @@ fn derive(
     // Per ogni proprietà confrontata con una data, quante note hanno un valore
     // che non è una data (IMP-511).
     let mut not_dates: BTreeMap<String, u64> = BTreeMap::new();
+    let mut held = Held(MAX_FORMULA_RESULTS_BYTES);
     for input in rows {
         // Una Base elenca note, mai sé stessa: né `.base` né `.fubann`
         // (`is_not_a_row`, UX-411), né la nota che la ospita (UX-312, mentre
@@ -1059,8 +971,17 @@ fn derive(
         }
         let mut visiting = BTreeSet::new();
         let mut budget = EvalBudget::new(fub_format_base::formula::MAX_FORMULA_STEPS.min(5_000));
+        // Una riga scartata ridà il posto dei suoi risultati.
+        let mut held_by_row = Held(held.0);
         for name in plan.formulas.keys() {
-            evaluate_formula(name, plan, &mut ctx, &mut visiting, &mut budget);
+            evaluate_formula(
+                name,
+                plan,
+                &mut ctx,
+                &mut visiting,
+                &mut budget,
+                &mut held_by_row,
+            )?;
         }
         for value in ctx.formulas.values() {
             check_intermediate(value)?;
@@ -1085,6 +1006,7 @@ fn derive(
                 continue;
             }
         }
+        held = held_by_row;
         result.push(ResultRow {
             doc: input.doc,
             ctx,
@@ -1102,14 +1024,20 @@ fn derive(
             summaries.insert(summary_label(summary), BaseValue::Error(error.code()));
             continue;
         }
-        let values = result
-            .iter()
-            .map(|row| match &expression {
+        let mut held = Held(MAX_FORMULA_RESULTS_BYTES);
+        let mut values = Vec::with_capacity(result.len());
+        for row in &result {
+            let value = match &expression {
                 None => field(&summary.key, &row.ctx),
                 Some(Err(error)) => BaseValue::Error(error.code()),
-                Some(Ok(formula)) => formula.evaluate(&row.ctx, &mut summary_budget),
-            })
-            .collect::<Vec<_>>();
+                Some(Ok(formula)) => {
+                    let value = formula.evaluate(&row.ctx, &mut summary_budget);
+                    held.keep([&value])?;
+                    value
+                }
+            };
+            values.push(value);
+        }
         let error = values.iter().find(|v| matches!(v, BaseValue::Error(_)));
         summaries.insert(
             summary_label(summary),
@@ -1190,8 +1118,8 @@ fn respond(query: Value) -> Result<Value, PluginError> {
     if request.version != 1 {
         return Err(bad("base: versione query non supportata"));
     }
-    let definition =
-        BaseDefinition::parse(&request.source).map_err(|error| bad(format!("base: {error}")))?;
+    let definition = BaseDefinition::parse(&request.source)
+        .map_err(|error| unreadable(&request.source, &error))?;
     match request.op.as_str() {
         // Con i nomi, il tipo di ogni vista nello stesso ordine: le linguette
         // della Base ne disegnano la figura anche quando non sono scelte.
@@ -1260,7 +1188,7 @@ fn respond(query: Value) -> Result<Value, PluginError> {
                         && plan.view.group.as_ref().is_none_or(|g| g.key != edit.key)
                         && !time_keys.contains(&Some(edit.key.as_str())))
                 {
-                    return Err(bad("base: colonna non scrivibile"));
+                    return Err(refused(refusals::COLUMN));
                 }
                 match edit.expected.get("kind").and_then(Value::as_str) {
                     Some("absent") if edit.expected.as_object().is_some_and(|m| m.len() == 1) => {}
@@ -1949,7 +1877,11 @@ const STRINGS: &[(&str, &str, &str)] = &[
 pub fn catalog() -> Vec<StringCatalog> {
     let mut catalogs = fub_format_base::embed_catalog();
     for catalog in &mut catalogs {
-        for (key, italiano, english) in STRINGS.iter().chain(create::STRINGS) {
+        for (key, italiano, english) in STRINGS
+            .iter()
+            .chain(create::STRINGS)
+            .chain(refusals::STRINGS)
+        {
             let template = match catalog.locale.as_str() {
                 "it" => italiano,
                 "en" => english,

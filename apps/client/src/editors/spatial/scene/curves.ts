@@ -1,7 +1,6 @@
 // Le curve di un tracciato una alla volta: il punto e la direzione a un
-// parametro, la divisione in due, l'arco nella forma col centro, e le
-// conversioni fra tipi che si vedono uguali. Le usano i nodi del livello
-// Esperto.
+// parametro, la divisione in due, l'arco nella forma col centro e la curva
+// percorsa al contrario.
 //
 // Un segmento si legge sempre col punto da cui parte, `from`, perché un
 // `Segment` porta solo il suo punto d'arrivo. Il parametro `t` va da 0 a 1;
@@ -195,40 +194,6 @@ export function splitAt(from: Point, curve: Curve, t: number): [Curve, Curve] {
       return [first, second];
     }
   }
-}
-
-/// Una linea come cubica dritta, con le maniglie a un terzo: si vede uguale.
-export function lineToCubic(from: Point, to: Point): Curve {
-  return { kind: "cubic", c1: lerp(from, to, 1 / 3), c2: lerp(from, to, 2 / 3), to };
-}
-
-/// Una quadratica come la cubica che è (elevazione del grado).
-export function quadToCubic(from: Point, quad: Extract<Curve, { readonly kind: "quad" }>): Curve {
-  const { control, to } = quad;
-  return { kind: "cubic", c1: lerp(from, control, 2 / 3), c2: lerp(to, control, 2 / 3), to };
-}
-
-/// Un arco come cubiche, una per ogni quarto di giro o meno, come fanno i
-/// programmi di disegno: si scostano dall'ellisse per meno di tre
-/// decimillesimi del raggio. Un arco che SVG disegna come linea resta una
-/// linea, e uno che non disegna niente sparisce.
-export function arcToCubics(from: Point, curve: Extract<Curve, { readonly kind: "arc" }>): Curve[] {
-  const arc = arcCenter(from, curve);
-  if (arc === null) return from[0] === curve.to[0] && from[1] === curve.to[1] ? [] : [{ kind: "line", to: curve.to }];
-  const pieces = Math.max(1, Math.ceil(Math.abs(arc.delta) / (Math.PI / 2) - 1e-9));
-  const step = arc.delta / pieces;
-  const k = (4 / 3) * Math.tan(step / 4);
-  const out: Curve[] = [];
-  for (let i = 0; i < pieces; i++) {
-    const a = arc.start + step * i;
-    const b = a + step;
-    const p0 = i === 0 ? from : onEllipse(arc, a);
-    const p3 = i === pieces - 1 ? curve.to : onEllipse(arc, b);
-    const d0 = alongEllipse(arc, a);
-    const d3 = alongEllipse(arc, b);
-    out.push({ kind: "cubic", c1: [p0[0] + k * d0[0], p0[1] + k * d0[1]], c2: [p3[0] - k * d3[0], p3[1] - k * d3[1]], to: p3 });
-  }
-  return out;
 }
 
 /// `curve` percorsa al contrario: da `to` a `from`.

@@ -5,7 +5,7 @@
 // che impagini: la prova il banco `bench/pdf-prova.mjs`.
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { FaceTable, paginate, type Measured, type PageGeometry } from "./probe";
+import { ColorReader, FaceTable, measureSheets, paginate, scaleOf, spreadLetters, type Measured, type PageGeometry } from "./probe";
 
 /// Una pagina piccola: 100 px di altezza utile, margini di 10.
 const PAGE: PageGeometry = { width: 120, height: 120, margin: { top: 10, right: 10, bottom: 10, left: 10 } };
@@ -95,5 +95,216 @@ describe("FaceTable", () => {
     check.mockReturnValue(false);
     const unloaded = new FaceTable([FONTS]);
     expect(unloaded.list[unloaded.index(style('"Lettura Prova", serif'))].file).toBe("");
+  });
+
+  it("legge gli indirizzi con parentesi codificate e con apostrofi fra virgolette doppie", () => {
+    const parens = `@font-face { font-family: "fubprint-p"; font-style: normal; font-weight: 400; src: url("/Caratteri/MyFont%20%28Regular%29.ttf"); }`;
+    const apostrophe = `@font-face { font-family: "fubprint-a"; font-style: normal; font-weight: 400; src: url("/Caratteri/L'Ecrivain.ttf"); }`;
+    const table = new FaceTable([parens, apostrophe]);
+    expect(table.list[table.index(style('"fubprint-p", serif'))].file).toBe("/Caratteri/MyFont (Regular).ttf");
+    expect(table.list[table.index(style('"fubprint-a", serif'))].file).toBe("/Caratteri/L'Ecrivain.ttf");
+  });
+
+  it("legge font-weight normal e bold come 400 e 700", () => {
+    const named = `
+      @font-face { font-family: "fubprint-w"; font-style: normal; font-weight: normal; src: url("/Caratteri/Testo-Regular.ttf"); }
+      @font-face { font-family: "fubprint-w"; font-style: normal; font-weight: bold; src: url("/Caratteri/Testo-Bold.ttf"); }
+    `;
+    const table = new FaceTable([named]);
+    expect(table.list[table.index(style('"fubprint-w", serif', "400"))].file).toBe("/Caratteri/Testo-Regular.ttf");
+    expect(table.list[table.index(style('"fubprint-w", serif', "700"))].file).toBe("/Caratteri/Testo-Bold.ttf");
+  });
+});
+
+describe("spreadLetters", () => {
+  it("distribuisce le lettere espanse lungo la scatola e lascia invariate quelle singole", () => {
+    expect(spreadLetters("SS", 10, 20)).toEqual([{ char: "S", at: 10 }, { char: "S", at: 15 }]);
+    expect(spreadLetters("a", 3, 9)).toEqual([{ char: "a", at: 3 }]);
+    expect(spreadLetters("😀", 0, 8)).toEqual([{ char: "😀", at: 0 }]);
+    expect(spreadLetters("", 0, 8)).toEqual([]);
+  });
+});
+
+describe("scaleOf", () => {
+  it("legge la scala da matrix e torna 1 per none, vuoto, degenere o rotazione pura", () => {
+    expect(scaleOf("matrix(0.5, 0, 0, 0.5, 10, 20)")).toBe(0.5);
+    expect(scaleOf("none")).toBe(1);
+    expect(scaleOf("")).toBe(1);
+    expect(scaleOf("matrix(0, 0, 0, 0, 0, 0)")).toBe(1);
+    expect(scaleOf("matrix(0, 1, -1, 0, 0, 0)")).toBe(1);
+  });
+});
+
+describe("measureSheets", () => {
+  const domRect = (left: number, top: number, right: number, bottom: number): DOMRect =>
+    ({ left, top, right, bottom, x: left, y: top, width: right - left, height: bottom - top, toJSON() { return this; } }) as DOMRect;
+
+  let rectSpy: { mockRestore(): void } | null = null;
+  let clientRectsSpy: { mockRestore(): void } | null = null;
+  let savedClientRects: PropertyDescriptor | undefined;
+  let definedClientRects = false;
+  let savedBoundingRect: PropertyDescriptor | undefined;
+  let definedBoundingRect = false;
+
+  function mockLayout(boxes: ReadonlyMap<Element, DOMRect>): void {
+    rectSpy?.mockRestore();
+    rectSpy = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      return boxes.get(this) ?? domRect(0, 0, 0, 0);
+    });
+    if (typeof Range.prototype.getClientRects !== "function") {
+      savedClientRects = Object.getOwnPropertyDescriptor(Range.prototype, "getClientRects");
+      definedClientRects = true;
+      Object.defineProperty(Range.prototype, "getClientRects", { value: () => [], configurable: true, writable: true });
+    }
+    clientRectsSpy?.mockRestore();
+    clientRectsSpy = vi.spyOn(Range.prototype, "getClientRects").mockImplementation(function (this: Range) {
+      const left = this.startOffset * 10;
+      const list = [domRect(left, 0, left + 10, 20)];
+      return Object.assign(list, { item: (i: number) => list[i] ?? null }) as unknown as DOMRectList;
+    });
+    if (typeof Range.prototype.getBoundingClientRect !== "function") {
+      savedBoundingRect = Object.getOwnPropertyDescriptor(Range.prototype, "getBoundingClientRect");
+      definedBoundingRect = true;
+      Object.defineProperty(Range.prototype, "getBoundingClientRect", { value: () => domRect(0, 0, 0, 0), configurable: true, writable: true });
+    }
+  }
+
+  afterEach(() => {
+    rectSpy?.mockRestore();
+    rectSpy = null;
+    clientRectsSpy?.mockRestore();
+    clientRectsSpy = null;
+    if (definedClientRects) {
+      if (savedClientRects) Object.defineProperty(Range.prototype, "getClientRects", savedClientRects);
+      else delete (Range.prototype as { getClientRects?: unknown }).getClientRects;
+      definedClientRects = false;
+      savedClientRects = undefined;
+    }
+    if (definedBoundingRect) {
+      if (savedBoundingRect) Object.defineProperty(Range.prototype, "getBoundingClientRect", savedBoundingRect);
+      else delete (Range.prototype as { getBoundingClientRect?: unknown }).getBoundingClientRect;
+      definedBoundingRect = false;
+      savedBoundingRect = undefined;
+    }
+    document.body.replaceChildren();
+  });
+
+  it("mantiene le lettere espanse da text-transform nello stesso pezzo di testo", () => {
+    const section = document.createElement("section");
+    section.setAttribute("style", "width:100px;color:rgb(0, 0, 0);background-color:rgb(255, 255, 255);opacity:1");
+    const heading = document.createElement("h5");
+    heading.setAttribute("style", "text-transform:uppercase;font-size:20px;color:rgb(0, 0, 0);background-color:rgb(255, 255, 255);opacity:1");
+    heading.textContent = "aß";
+    section.append(heading);
+    document.body.append(section);
+    mockLayout(new Map<Element, DOMRect>([
+      [section, domRect(0, 0, 100, 100)],
+      [heading, domRect(0, 0, 100, 20)],
+    ]));
+    const { pagine } = measureSheets([section]);
+    const texts = pagine[0]!.pezzi.filter((item) => item.tipo === "testo");
+    expect(texts).toHaveLength(1);
+    expect(texts[0]).toMatchObject({ testo: "ASS", posizioni: [0, 10, 15], corpo: 20 });
+  });
+
+  it("scala il corpo del testo dentro un contenitore rimpicciolito con transform", () => {
+    const wrap = document.createElement("div");
+    wrap.setAttribute("style", "transform: matrix(0.5, 0, 0, 0.5, 0, 0);color:rgb(0, 0, 0);background-color:rgb(255, 255, 255);opacity:1");
+    const section = document.createElement("section");
+    section.setAttribute("style", "width:100px;color:rgb(0, 0, 0);background-color:rgb(255, 255, 255);opacity:1");
+    const heading = document.createElement("h5");
+    heading.setAttribute("style", "text-transform:uppercase;font-size:20px;color:rgb(0, 0, 0);background-color:rgb(255, 255, 255);opacity:1");
+    heading.textContent = "aß";
+    section.append(heading);
+    wrap.append(section);
+    document.body.append(wrap);
+    mockLayout(new Map<Element, DOMRect>([
+      [wrap, domRect(0, 0, 100, 100)],
+      [section, domRect(0, 0, 100, 100)],
+      [heading, domRect(0, 0, 100, 20)],
+    ]));
+    const { pagine } = measureSheets([wrap]);
+    const texts = pagine[0]!.pezzi.filter((item) => item.tipo === "testo");
+    expect(texts).toHaveLength(1);
+    expect(texts[0]).toMatchObject({ testo: "ASS", posizioni: [0, 10, 15], corpo: 10 });
+  });
+
+  it("esclude un SVG fuori dal ritaglio overflow:hidden e tiene quello dentro", () => {
+    const sheet = document.createElement("section");
+    sheet.setAttribute("style", "color:rgb(0, 0, 0);background-color:rgb(255, 255, 255);opacity:1");
+    const clip = document.createElement("div");
+    clip.setAttribute("style", "overflow:hidden;color:rgb(0, 0, 0);background-color:rgb(255, 255, 255);opacity:1");
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("width", "10");
+    svg.setAttribute("height", "10");
+    svg.setAttribute("style", "opacity:1");
+    clip.append(svg);
+    sheet.append(clip);
+    document.body.append(sheet);
+    const boxes = new Map<Element, DOMRect>([
+      [sheet, domRect(0, 0, 100, 100)],
+      [clip, domRect(0, 0, 100, 100)],
+      [svg, domRect(0, -50, 10, -40)],
+    ]);
+    mockLayout(boxes);
+    const outside = measureSheets([sheet]).pagine[0]!.pezzi.filter((item) => item.tipo === "vettore");
+    expect(outside).toHaveLength(0);
+    boxes.set(svg, domRect(0, 10, 10, 20));
+    const inside = measureSheets([sheet]).pagine[0]!.pezzi.filter((item) => item.tipo === "vettore");
+    expect(inside).toHaveLength(1);
+  });
+
+  it("conserva la pittura della radice SVG e toglie lo stile di impaginazione", () => {
+    const sheet = document.createElement("section");
+    sheet.setAttribute("style", "color:rgb(0, 0, 0);background-color:rgb(255, 255, 255);opacity:1");
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("width", "10");
+    svg.setAttribute("height", "10");
+    svg.setAttribute("style", "opacity:0.5;margin:4px");
+    sheet.append(svg);
+    document.body.append(sheet);
+    mockLayout(new Map<Element, DOMRect>([
+      [sheet, domRect(0, 0, 100, 100)],
+      [svg, domRect(0, 10, 10, 20)],
+    ]));
+    const vectors = measureSheets([sheet]).pagine[0]!.pezzi.filter((item) => item.tipo === "vettore");
+    expect(vectors).toHaveLength(1);
+    expect(vectors[0]!.svg).toContain("opacity");
+    expect(vectors[0]!.svg).toContain("0.5");
+    expect(vectors[0]!.svg).not.toContain("margin");
+  });
+});
+
+describe("ColorReader", () => {
+  let contextSpy: { mockRestore(): void } | null = null;
+
+  afterEach(() => {
+    contextSpy?.mockRestore();
+    contextSpy = null;
+  });
+
+  it("non divide i canali per l'alfa e azzera fillStyle prima di un valore ignoto", () => {
+    const palette: Record<string, [number, number, number, number]> = {
+      "rgba(0, 0, 0, 0)": [0, 0, 0, 0],
+      "oklch(0.6 0.1 200 / 0.5)": [100, 150, 200, 128],
+    };
+    let current = "rgba(0, 0, 0, 0)";
+    const ctx = {
+      clearRect() {},
+      fillRect() {},
+      get fillStyle() {
+        return current;
+      },
+      set fillStyle(next: string) {
+        if (next in palette) current = next;
+      },
+      getImageData() {
+        return { data: new Uint8ClampedArray(palette[current]!) };
+      },
+    };
+    contextSpy = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
+    const reader = new ColorReader();
+    expect(reader.read("oklch(0.6 0.1 200 / 0.5)")).toEqual([100, 150, 200, 0.5]);
+    expect(reader.read("context-stroke")).toEqual([0, 0, 0, 0]);
   });
 });

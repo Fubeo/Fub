@@ -58,7 +58,7 @@ describe("tools/editor/colori-usati (Piano 8 T15)", () => {
     const ids = new NewIds((id) => engine.holder(id) !== null);
     const res = ricoloraColoreOps(engine.model!, "#F00", "#1188cc", ids);
 
-    expect(res.changed).toBe(3); // o1.fill, o2.fill, o2.stroke
+    expect(res.changed).toBe(2); // o1 e o2, che lo usa per riempire e per il contorno
     expect(res.lockedSkipped).toBe(1); // o3.fill bloccato
     expect(res.ops).toHaveLength(2); // o1 e o2
 
@@ -75,5 +75,52 @@ describe("tools/editor/colori-usati (Piano 8 T15)", () => {
       expect(undone.outcome).toBe("applied");
       expect(engine.text).toBe(source);
     }
+  });
+
+  const ricolora = (source: string): { text: string; changed: number; lockedSkipped: number; ops: number } => {
+    const { engine } = open(source);
+    const res = ricoloraColoreOps(engine.model!, "#ff0000", "#1188cc", new NewIds((id) => engine.holder(id) !== null));
+    if (res.ops.length > 0) expect(engine.apply(gesture(res.ops)!).outcome).toBe("applied");
+    return { text: engine.text, changed: res.changed, lockedSkipped: res.lockedSkipped, ops: res.ops.length };
+  };
+
+  it("un colore ereditato dalla radice si scrive su chi lo eredita, e chi è bloccato resta", () => {
+    const body =
+      `<rect id="o1" x="0" y="0" width="9" height="9"/>` +
+      `<rect id="o2" x="9" y="0" width="9" height="9" fill="#00ff00"/>` +
+      `<rect id="o3" x="18" y="0" width="9" height="9" fub:locked="true"/>`;
+    const out = ricolora(wrap(body).replace("<svg ", `<svg fill="#ff0000" `));
+    expect(out.text).toMatch(/<svg [^>]*fill="#ff0000"/);
+    expect(out.text).toMatch(/id="o1"[^>]*fill="#1188cc"/);
+    expect(out.text).toMatch(/id="o2"[^>]*fill="#00ff00"/);
+    expect(out.text).not.toMatch(/id="o3"[^>]*fill=/);
+    expect([out.changed, out.lockedSkipped]).toEqual([1, 1]);
+  });
+
+  it("il riempimento di una linea, che non si vede, non si ricolora e non si conta", () => {
+    const linea = `<line id="o1" x1="0" y1="0" x2="9" y2="9" fill="#ff0000" stroke="#00ff00"/>`;
+    const bloccata = `<line id="o2" x1="0" y1="9" x2="9" y2="0" fill="#ff0000" stroke="#00ff00" fub:locked="true"/>`;
+    const out = ricolora(wrap(linea + bloccata));
+    expect([out.changed, out.lockedSkipped, out.ops]).toEqual([0, 0, 0]);
+  });
+
+  it("un gruppo con dentro un oggetto bloccato che eredita non cambia il colore del bloccato", () => {
+    const out = ricolora(
+      wrap(
+        `<g id="g1" fill="#ff0000"><rect id="o1" x="0" y="0" width="9" height="9"/>` +
+          `<rect id="o2" x="9" y="0" width="9" height="9" fub:locked="true"/></g>`,
+      ),
+    );
+    expect(out.text).toMatch(/id="g1"[^>]*fill="#ff0000"/);
+    expect(out.text).toMatch(/id="o1"[^>]*fill="#1188cc"/);
+    expect([out.changed, out.lockedSkipped]).toEqual([1, 1]);
+  });
+
+  it("un gruppo di oggetti liberi cambia dov'è scritto, e conta gli oggetti", () => {
+    const out = ricolora(
+      wrap(`<g id="g1" fill="#ff0000"><rect id="o1" x="0" y="0" width="9" height="9"/><rect id="o2" x="9" y="0" width="9" height="9"/></g>`),
+    );
+    expect(out.text).toMatch(/id="g1"[^>]*fill="#1188cc"/);
+    expect([out.ops, out.changed, out.lockedSkipped]).toEqual([1, 2, 0]);
   });
 });

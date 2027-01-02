@@ -4,7 +4,7 @@
  *       `local.fub.clipper`): the ONLY authenticated route. Auth is
  *       browser-enforced (allowed_origins/allowed_extensions in the host
  *       manifest written by `fub-cli native-install --extension-id`) PLUS
- *       host-side pairing (`fub-cli pair --extension-id [--vault --folder]`,
+ *       host-side pairing (`fub-cli pair pair --extension-id [--vault --folder]`,
  *       otherwise denied with needs_pairing). Writes require the pair match.
  *   (2) fub://capture URI (short captures) and (3) .fubcapture.json file for
  *       `fub-cli capture --file`: UNAUTHENTICATED imports — any page can open
@@ -234,11 +234,16 @@
         var bn = ctx && ctx.browserNs;
         if (bn && bn.downloads && bn.downloads.download) {
           var url = "data:application/json;charset=utf-8," + encodeURIComponent(json);
-          await bn.downloads.download({ url: url, filename: name, saveAs: true });
-          return { transport: describeTransport(artifact, null, "file"), delivered: true, file: name };
+          try {
+            await bn.downloads.download({ url: url, filename: name, saveAs: true });
+            return { transport: describeTransport(artifact, null, "file"), delivered: true, file: name };
+          } catch (refused) {
+            // Il browser rifiuta l'indirizzo `data:`, o chi salva ha annullato:
+            // il file non c'è, e la strada resta la copia.
+          }
         }
-        // Safari (no downloads perm): return the payload so the popup offers
-        // an explicit user-gesture blob-anchor save.
+        // No file on disk (Safari has no downloads permission): hand the
+        // payload back, the popup points to Copy file JSON.
         return { transport: describeTransport(artifact, null, "file"), delivered: false, reason: "manual-save", file: name, json: json };
       }
       throw err;

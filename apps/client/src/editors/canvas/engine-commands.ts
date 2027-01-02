@@ -346,7 +346,9 @@ export const commandsMethods = {
       if (!this._options.notes) return null;
       if (id === "canvas.extract_note") {
         return {
-          disabled: () => writable() ?? (only()?.type === "text" ? null : t("canvas.commands.why.one_text")),
+          // Oltre il limite la nota nascerebbe e la lavagna rifiuterebbe la scheda.
+          disabled: () => writable() ?? (this._isSceneOversized() ? t("canvas.too_large") : null)
+            ?? (only()?.type === "text" ? null : t("canvas.commands.why.one_text")),
           // `value` è il percorso della nota appena nata: la crea la shell, prima.
           op: (input) => {
             const one = only();
@@ -399,6 +401,11 @@ export const commandsMethods = {
           disabled: () => null,
           run: () => this._setFingerWrites(!this._fingerWritesSetting),
         };
+      // «Righello» (T87), l'interruttore della colonna: non tocca il file.
+      case "canvas.ruler":
+        return { disabled: () => null, run: () => this._inkRuler?.set(this._inkRuler.ruler === null) };
+      case "canvas.find":
+        return { disabled: () => null, run: () => void this.find() };
       case "canvas.escape":
         return {
           disabled: () => (this._selection.length || this._edgeSelection.length || this._strokeSelection.size || this._tool !== "select"
@@ -412,9 +419,9 @@ export const commandsMethods = {
           },
         };
       case "canvas.undo":
-        return { disabled: () => (this._undo.length || this._pending ? null : t("canvas.commands.why.no_undo")), run: () => void this.undo() };
+        return { disabled: () => writable() ?? (this._undo.length || this._pending ? null : t("canvas.commands.why.no_undo")), run: () => void this.undo() };
       case "canvas.redo":
-        return { disabled: () => (this._redo.length ? null : t("canvas.commands.why.no_redo")), run: () => void this.redo() };
+        return { disabled: () => writable() ?? (this._redo.length ? null : t("canvas.commands.why.no_redo")), run: () => void this.redo() };
       case "canvas.commands":
         return { disabled: () => null, run: () => this._openCommandSearch() };
       case "canvas.add.text":
@@ -588,7 +595,7 @@ export const commandsMethods = {
       case "canvas.trash_file":
         return {
           disabled: () => {
-            const why = writable();
+            const why = writable() ?? (this._isSceneOversized() ? t("canvas.too_large") : null);
             if (why !== null) return why;
             if (!this._options.onTrashPath) return t("canvas.commands.why.no_trash");
             return this._selectedNodes().some((node) => node.type === "file" && isVaultPath(cardTarget(node).path))
@@ -889,8 +896,7 @@ export const commandsMethods = {
     if (!this._doc || this._readOnly || this._isSceneOversized()) return;
     const group = this._writeOps(this._groupOps())?.[0];
     if (group === undefined) return;
-    this._selection = [group];
-    this._edgeSelection = [];
+    this._choose([group]);
     this._options.onSelectionChange();
     this._render();
   },
@@ -924,8 +930,7 @@ export const commandsMethods = {
 
   _selectAll(this: CanvasEngine): void {
     if (!this._doc) return;
-    this._selection = this._doc.nodes.map((n) => n.id);
-    this._edgeSelection = [];
+    this._choose(this._doc.nodes.map((n) => n.id));
     this._options.onSelectionChange();
     this._render();
   },
@@ -944,12 +949,12 @@ export const commandsMethods = {
       const index = this._doc.nodes.indexOf(focus);
       const next = this._doc.nodes[index + (forward ? 1 : -1)];
       if (next) {
-        this._selection = [next.id];
+        this._choose([next.id]);
         this._options.onSelectionChange();
         this._render();
       }
     } else if (this._doc.nodes.length) {
-      this._selection = [this._doc.nodes[0].id];
+      this._choose([this._doc.nodes[0].id]);
       this._options.onSelectionChange();
       this._render();
     }
@@ -1110,9 +1115,13 @@ export const commandsMethods = {
           this._statusSettle();
           return;
         }
-        // Esc riporta il fuoco nel campo; un gesto fuori lo lascia, come
-        // l'avrebbe lasciato senza la ricerca.
-        if (editor && reason !== "escape" && !editor.place.contains(document.activeElement)) this._leaveField(false);
+        // Esc riporta il fuoco nel campo, anche se intanto si è riaperto su un
+        // testo arrivato da fuori; un gesto fuori lo lascia, come l'avrebbe
+        // lasciato senza la ricerca.
+        if (!editor || editor.place.contains(document.activeElement)) return;
+        if (reason !== "escape") this._leaveField(false);
+        else if (editor.live) editor.live.focus();
+        else editor.input.focus();
       },
     });
     this._commandSearch = search;
@@ -1133,7 +1142,10 @@ export const commandsMethods = {
     if (!this._gestureActive() || this._cardGestureActive()) this._syncSelectionBar();
     if (this._destroyed || !this._doc || this._gestureActive()) return;
     // Il navigatore si rilegge con la banda, a fine gesto e al cambio del documento (T55).
+    // Se sparisce col fuoco dentro, il fuoco torna alla lavagna e non si perde.
+    const onNavigator = this._navigator.element.contains(document.activeElement);
     this._navigator.settle();
+    if (onNavigator && this._navigator.element.hidden) this._viewport.focus({ preventScroll: true });
     this._twinsShown = this._twinsKey();
     const shown = statusSignature(canvasStatusItems(this._statusPort()));
     if (shown === this._statusShown) return;

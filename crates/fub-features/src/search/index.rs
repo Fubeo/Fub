@@ -40,14 +40,31 @@ pub struct SearchIndex {
     /// `Option` perché una chiusura lo **restituisce**: `IndexProvider::close`
     /// (decisione 0028) lo estrae e aspetta i thread di merge, che è il solo
     /// modo di lasciare andare il lock file della cartella prima che il processo
-    /// muoia. Vuoto = questo indice è chiuso, e ciò che arriva dopo non ha più
-    /// dove andare.
+    /// muoia. Vuoto = questo indice è chiuso (`closed`), e ciò che arriva dopo
+    /// non ha più dove andare; oppure il writer si è rotto senza ripartire, e
+    /// [`SearchIndex::reopen_writer`] ne riapre uno appena la cartella torna.
     pub(super) writer: Mutex<Option<IndexWriter>>,
+    /// L'ha chiuso [`IndexProvider::close`]: il writer che manca non torna.
+    pub(super) closed: bool,
     /// Le scritture accettate e non ancora date a tantivy (#522).
     ///
-    /// **Ordine dei lock: `writer` → `pending`, sempre.** Chi la tocca tiene
-    /// già il writer: prenderla senza il writer in mano non è permesso.
+    /// **Ordine dei lock: `writer` → `pending` → `refused`, sempre.** Chi
+    /// tocca `pending` tiene già il writer: prenderla senza il writer in mano
+    /// non è permesso.
     pub(super) pending: Mutex<Pending>,
+    /// Gli id delle note il cui lotto è stato rifiutato da tantivy — in
+    /// [`SearchIndex::commit`] o allo svuotamento della coda piena in
+    /// [`IndexProvider::on_documents_indexed`].
+    ///
+    /// Sta dietro un `Mutex` perché `commit` prende `&self` (lo chiamano anche
+    /// le ricerche) e non può toccare `fingerprints` né `sources`. Al prossimo
+    /// passo su `&mut self`, [`SearchIndex::forget_refused`] le dimentica e ne
+    /// mette in coda la cancellazione così che una versione vecchia rimasta in
+    /// tantivy non sopravviva come fantasma; nel frattempo
+    /// [`IndexProvider::up_to_date`] non le dà per aggiornate.
+    ///
+    /// **Ordine dei lock: `writer` → `pending` → `refused`, mai il contrario.**
+    pub(super) refused: Mutex<Vec<DocId>>,
     pub(super) reader: IndexReader,
     pub(super) fields: Fields,
     pub(super) fingerprints: HashMap<DocId, u64>,
@@ -82,8 +99,18 @@ pub struct SearchIndex {
     /// L'opstamp citato dal manifest attualmente su disco, se ce n'è uno di cui
     /// ci si fida. `None` = manifest assente, di un'altra epoca o da riscrivere.
     ///
-    /// Non atomico: lo scrivono solo `activate` e `flush`, che hanno `&mut self`.
+    /// Non atomico: lo scrivono solo `load_manifest` (in `activate`), `persist`
+    /// e `forget_refused`, che hanno `&mut self`.
     pub(super) manifest_at: Option<u64>,
+    /// Nell'indice può esserci un documento che `fingerprints` non nomina.
+    ///
+    /// Succede quando il manifest manca o non è di questa epoca: le impronte
+    /// ripartono da zero, i documenti nell'indice restano. Chi è stato
+    /// cancellato ad app chiusa non è allora fra le impronte, e
+    /// [`IndexProvider::reconcile`] lo cerca nell'indice stesso. Vero finché un
+    /// manifest buono o quella riconciliazione non lo spengono; un manifest
+    /// scritto prima lo porta con sé.
+    pub(super) unaccounted: bool,
     /// Quanto pesa ciascun campo (§21.6). Condiviso con [`SearchSettings`], che
     /// è chi lo rinfresca: vedi [`FieldWeights`].
     pub(super) weights: Arc<RwLock<FieldWeights>>,
@@ -154,7 +181,9 @@ impl SearchIndex {
         Ok(SearchIndex {
             index,
             writer: Mutex::new(Some(writer)),
+            closed: false,
             pending: Mutex::new(Pending::default()),
+            refused: Mutex::new(Vec::new()),
             reader,
             fields,
             fingerprints: HashMap::new(),
@@ -163,6 +192,7 @@ impl SearchIndex {
             dirty: AtomicBool::new(false),
             opstamp: AtomicU64::new(opstamp),
             manifest_at: None,
+            unaccounted: true,
             // I default finché non c'è un host da cui leggere i veri: `open`
             // non ne ha uno, `activate` sì.
             weights: Arc::new(RwLock::new(FieldWeights::default())),
@@ -228,9 +258,14 @@ impl SearchIndex {
 pub(super) struct Pending {
     /// Le operazioni, nell'ordine in cui sono state accettate.
     pub(super) ops: Vec<UserOperation<TantivyDocument>>,
-    /// Gli id delle aggiunte in coda: se tantivy rifiuta il lotto, sono loro
-    /// i documenti perduti, anche se arrivati con una chiamata precedente.
-    pub(super) added: Vec<DocId>,
+    /// Gli id dei documenti toccati dalle operazioni in coda, aggiunte e
+    /// cancellazioni: se tantivy rifiuta il lotto, sono loro i documenti da
+    /// dimenticare e da ritentare al passo successivo, anche se arrivati con
+    /// una chiamata precedente.
+    pub(super) touched: Vec<DocId>,
+    /// Gli id già dati a tantivy e non ancora in un commit riuscito: un writer
+    /// rotto li perde come quelli in coda (vedi [`SearchIndex::restart_writer`]).
+    pub(super) sent: Vec<DocId>,
     /// Il testo in coda, in byte: quando passa [`PENDING_BYTES`] la coda parte
     /// senza aspettare il commit.
     pub(super) bytes: usize,

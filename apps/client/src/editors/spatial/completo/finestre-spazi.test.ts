@@ -24,7 +24,7 @@ const ESITO = { revision: "1", preview: null, ops: "[]", selection: ["g1"], loss
 /// Il motore finto: `livePaint.info` legge le opzioni del gruppo (o non risponde), gli altri cambiano.
 function motoreFinto(opzioni: unknown, acceso = true) {
   const comando = vi.fn((passo: { readonly id: string }) =>
-    Promise.resolve(passo.id === "livePaint.info" ? (opzioni === undefined ? null : { ...ESITO, reading: { gapOptions: opzioni, gaps: [] } }) : ESITO),
+    Promise.resolve(passo.id === "disegno.livePaint.info" ? (opzioni === undefined ? null : { ...ESITO, reading: { gapOptions: opzioni, gaps: [] } }) : ESITO),
   );
   const comandi = vi.fn(() => Promise.resolve([{ id: "disegno.livePaint.gapOptions", enabled: acceso, disabled_reason: acceso ? null : "needs_group" }]));
   const sessione = { comandi, comando } as unknown as SessioneMotore;
@@ -65,15 +65,15 @@ describe("la finestra delle Opzioni spazi vuoti… (riga ui.livePaintGapOptions)
     expect(opzioni).toMatchObject({
       titolo: "Opzioni spazi vuoti",
       campi: { detect: "Rileva gli spazi vuoti", closeGaps: "Chiudi gli spazi con tracciati" },
-      scelte: { size: { small: "Piccoli (3 pt)", custom: "Personalizzati" } },
-      unita: { points: "pt" },
+      scelte: { size: { small: "Piccoli (3 px)", custom: "Personalizzati" } },
+      unita: { points: "px" },
       iniziali: { detect: false, size: "small", points: 3, color: "#ff4f4f", closeGaps: false },
-      // Una misura in punti è «personalizzata»; chiudere gli spazi è un'azione, sempre spenta.
+      // Una misura scritta è «personalizzata»; chiudere gli spazi è un'azione, sempre spenta.
       dalDisegno: { detect: true, size: "custom", points: 9, color: "#00ff00", closeGaps: false },
     });
     // La lettura è andata sul gruppo scelto, e nessun comando ha cambiato niente.
     expect(comando).toHaveBeenCalledTimes(1);
-    expect(comando).toHaveBeenCalledWith(expect.objectContaining({ id: "livePaint.info", selection: ["g1"] }), { nonScrive: true });
+    expect(comando).toHaveBeenCalledWith(expect.objectContaining({ id: "disegno.livePaint.info", selection: ["g1"] }), { nonScrive: true });
     c.chiudi();
   });
 

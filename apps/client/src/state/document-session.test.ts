@@ -3,6 +3,7 @@ import { DocumentSessionCollection, type DocumentSessionApi, type DocumentSessio
 import { operationFromText } from "../editors/core/text-operation";
 import type { DocumentSource } from "../host/contract";
 import { acceptText, fakeApi } from "./document-session-test-support";
+import { reserveLend, unlend } from "./lend";
 
 describe("ownership delle DocumentSession", () => {
   let api: DocumentSessionApi;
@@ -121,6 +122,58 @@ describe("ownership delle DocumentSession", () => {
     expect(clearTimeout).toHaveBeenCalledTimes(2);
   });
 
+  it("in prestito non prende modifiche nuove, ma registra ciò che una superficie teneva già", async () => {
+    const sessions = new DocumentSessionCollection(api);
+    await Promise.all([sessions.read("a.md"), sessions.read("b.md")]);
+    const before = sessions.text("a.md")!;
+    let holding = true;
+    sessions.attachSurface("a.md", { id: "tiene", inFlight: { any: () => holding, landed: async () => {} }, sync: () => {} } as never);
+    const typed = (id: string, surface: string, text: string) =>
+      sessions.acceptSurfaceChange(id, surface, { text, operation: operationFromText(sessions.text(id)!, text) });
+
+    const reservation = reserveLend("a.md", () => true);
+    try {
+      expect(typed("a.md", "altra", "nuovo")).toEqual({ kind: "realigned", text: before });
+      expect(sessions.inspect("a.md")?.dirty).toBe(false);
+      expect(typed("b.md", "altra", "b cambia")).toEqual({ kind: "accepted" });
+      expect(typed("a.md", "tiene", "già scritto")).toEqual({ kind: "accepted" });
+      holding = false;
+      reservation.commit("WordCraft");
+      expect(typed("a.md", "tiene", "dopo")).toEqual({ kind: "realigned", text: "già scritto" });
+    } finally {
+      reservation.cancel();
+      unlend("a.md");
+    }
+    expect(typed("a.md", "altra", "ripreso")).toEqual({ kind: "accepted" });
+  });
+
+  it("in prestito registra anche il testo di chi dice di non tenerne più un attimo prima di scriverlo", async () => {
+    const sessions = new DocumentSessionCollection(api);
+    await sessions.read("a.md");
+    let tell: (pending: boolean) => void = () => {};
+    sessions.attachSurface("a.md", {
+      id: "campo",
+      sync: () => {},
+      watchPending: (listener) => {
+        tell = listener;
+        listener(true);
+        return () => {};
+      },
+      commitPending: () => {
+        tell(false);
+        const text = "scritto nel campo";
+        sessions.acceptSurfaceChange("a.md", "campo", { text, operation: operationFromText(sessions.text("a.md")!, text) });
+      },
+    });
+    const reservation = reserveLend("a.md", () => true);
+    try {
+      expect(await sessions.recordHeld("a.md")).toEqual([]);
+      expect(sessions.text("a.md")).toBe("scritto nel campo");
+    } finally {
+      reservation.cancel();
+    }
+  });
+
   it("tiene la cancellazione in sospeso dentro la sessione corretta", async () => {
     const sessions = new DocumentSessionCollection(api);
     await Promise.all([sessions.read("a.md"), sessions.read("b.md")]);
@@ -231,88 +284,35 @@ describe("decisioni del ciclo di vita della sessione", () => {
     });
   });
 
-  it("la scrittura annunciata da un comando ricarica in silenzio, una volta sola", async () => {
-    let disk = "views: []\n";
-    api.readDocument = vi.fn(async (): Promise<DocumentSource> => ({ text: disk, revision: `rev-${disk.length}`, format_id: "base", source_kind: "text", text_kind: "source" }));
-    const sessions = new DocumentSessionCollection(api);
-    await sessions.read("Opere.base");
-    const gesture = { actor: { kind: "user" }, batch: "batch-7" } as const;
-
-    sessions.expectWrite("Opere.base");
-    disk = "views:\n  - name: Tabella\n";
-    expect(await sessions.handleExternalChange("Opere.base", gesture)).toEqual({ kind: "reloaded", text: disk, changed: true, quiet: true });
-    expect(sessions.text("Opere.base")).toBe(disk);
-    // L'annuncio è consumato: il cambio dopo si dice.
-    disk = "views:\n  - name: Bacheca\n";
-    expect(await sessions.handleExternalChange("Opere.base", gesture)).toEqual({ kind: "reloaded", text: disk, changed: true });
-  });
-
-  it("un annuncio ritirato, un'altra app o il kernel non zittiscono niente", async () => {
+  it("un cambio chiesto in Fub ricarica in silenzio; un'altra app, il kernel e un plugin si dicono", async () => {
     let disk = "a\n";
-    api.readDocument = vi.fn(async (): Promise<DocumentSource> => ({ text: disk, revision: `rev-${disk}`, format_id: "base", source_kind: "text", text_kind: "source" }));
+    api.readDocument = vi.fn(async (): Promise<DocumentSource> => ({ text: disk, revision: `rev-${disk}`, format_id: "markdown", source_kind: "text", text_kind: "source" }));
     const sessions = new DocumentSessionCollection(api);
-    await sessions.read("Opere.base");
+    await sessions.read("nota.md");
 
-    const withdraw = sessions.expectWrite("Opere.base");
-    withdraw();
-    disk = "b\n";
-    expect(await sessions.handleExternalChange("Opere.base", { actor: { kind: "user" }, batch: "batch-1" })).toEqual({ kind: "reloaded", text: disk, changed: true });
-
-    sessions.expectWrite("Opere.base");
-    disk = "c\n";
-    expect(await sessions.handleExternalChange("Opere.base", { actor: { kind: "watcher" }, batch: null })).toEqual({ kind: "reloaded", text: disk, changed: true });
-    disk = "d\n";
-    expect(await sessions.handleExternalChange("Opere.base", { actor: { kind: "kernel" }, batch: "batch-2" })).toEqual({ kind: "reloaded", text: disk, changed: true });
-    // L'annuncio di prima è ancora lì, per l'evento del suo comando.
-    disk = "e\n";
-    expect(await sessions.handleExternalChange("Opere.base", { actor: { kind: "user" }, batch: "batch-3" })).toMatchObject({ kind: "reloaded", quiet: true });
+    // Una rinomina o uno spostamento che riscrive i link di questa nota, il
+    // suo «Annulla», una scrittura da un'altra finestra: la persona l'ha
+    // chiesto, quante volte sia.
+    for (const batch of ["batch-1", "batch-2", null]) {
+      disk += "b\n";
+      expect(await sessions.handleExternalChange("nota.md", { actor: { kind: "user" }, batch })).toEqual({ kind: "reloaded", text: disk, changed: true, quiet: true });
+      expect(sessions.text("nota.md")).toBe(disk);
+    }
+    for (const actor of [{ kind: "watcher" }, { kind: "kernel" }, { kind: "plugin", id: "x" }] as const) {
+      disk += "c\n";
+      expect(await sessions.handleExternalChange("nota.md", { actor, batch: null })).toEqual({ kind: "reloaded", text: disk, changed: true });
+    }
   });
 
-  it("a buffer sporco la scrittura annunciata avvisa come sempre, e il testo locale resta", async () => {
+  it("a buffer sporco anche un cambio chiesto in Fub avvisa, e il testo locale resta", async () => {
     const sessions = new DocumentSessionCollection(api);
-    await sessions.read("Opere.base");
-    acceptText(sessions, "Opere.base", "testo locale");
-    sessions.expectWrite("Opere.base");
+    await sessions.read("nota.md");
+    acceptText(sessions, "nota.md", "testo locale");
 
-    const outcome = await sessions.handleExternalChange("Opere.base", { actor: { kind: "user" }, batch: "batch-1" });
+    const outcome = await sessions.handleExternalChange("nota.md", { actor: { kind: "user" }, batch: "batch-1" });
 
     expect(outcome).toEqual({ kind: "warning", cause: "riscrittura" });
-    expect(sessions.text("Opere.base")).toBe("testo locale");
-  });
-
-  it("un annuncio scade: dopo dieci secondi il cambio si dice", async () => {
-    const now = vi.spyOn(Date, "now").mockReturnValue(1_000);
-    try {
-      const sessions = new DocumentSessionCollection(api);
-      await sessions.read("Opere.base");
-      sessions.expectWrite("Opere.base");
-      now.mockReturnValue(11_001);
-      const outcome = await sessions.handleExternalChange("Opere.base", { actor: { kind: "user" }, batch: "batch-1" });
-      expect(outcome).not.toHaveProperty("quiet");
-    } finally { now.mockRestore(); }
-  });
-
-  // IMP-109: un'azione di view non sa se ha scritto; dopo la risposta accorcia
-  // la scadenza invece di ritirare, perché l'evento può arrivare dopo.
-  it("un ritiro con attesa zittisce l'evento che arriva entro l'attesa, non quello dopo", async () => {
-    const now = vi.spyOn(Date, "now").mockReturnValue(1_000);
-    try {
-      let disk = "a\n";
-      api.readDocument = vi.fn(async (): Promise<DocumentSource> => ({ text: disk, revision: `rev-${disk}`, format_id: "markdown", source_kind: "text", text_kind: "source" }));
-      const sessions = new DocumentSessionCollection(api);
-      await sessions.read("index.md");
-      const gesture = { actor: { kind: "user" }, batch: "batch-1" } as const;
-
-      sessions.expectWrite("index.md")(1_500);
-      now.mockReturnValue(2_400);
-      disk = "b\n";
-      expect(await sessions.handleExternalChange("index.md", gesture)).toMatchObject({ kind: "reloaded", quiet: true });
-
-      sessions.expectWrite("index.md")(1_500);
-      now.mockReturnValue(4_000);
-      disk = "c\n";
-      expect(await sessions.handleExternalChange("index.md", gesture)).toEqual({ kind: "reloaded", text: disk, changed: true });
-    } finally { now.mockRestore(); }
+    expect(sessions.text("nota.md")).toBe("testo locale");
   });
 
   it("la ricarica forzata mette in bozza il testo sporco, poi aggiorna il testo autorevole", async () => {

@@ -223,7 +223,7 @@ pub(crate) fn invoke(
     if response.body.len() > MAX_PAGE {
         return Err(too_large());
     }
-    let html = String::from_utf8_lossy(&response.body);
+    let html = fub_importers::page_text(&response.body, kind);
     let (markdown, _, notes) = fub_importers::html_to_markdown(&html);
     let title = page_title(&html).unwrap_or_else(|| site.clone());
     let payload = CapturePayloadV1 {
@@ -241,7 +241,7 @@ pub(crate) fn invoke(
     validate_capture_v1(&payload).map_err(|why| {
         PluginError::BadArgs(Text::message(
             "host.web.clip.refused",
-            vec![Arg::text("why", why.to_string())],
+            vec![Arg::text("why", why.said(host, vault))],
         ))
     })?;
     let doc = crate::capture::apply(host, vault, &payload, None)?;

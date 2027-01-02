@@ -236,6 +236,27 @@ impl PartSet {
     pub fn contains(self, p: TablePart) -> bool {
         self.0 & p.bit() != 0
     }
+    /// The parts as a [`crate::props::Cnf`] has them (the whole table is none of them).
+    pub fn cnf(self) -> u16 {
+        [
+            TablePart::FirstRow,
+            TablePart::LastRow,
+            TablePart::FirstCol,
+            TablePart::LastCol,
+            TablePart::Band1Vert,
+            TablePart::Band2Vert,
+            TablePart::Band1Horz,
+            TablePart::Band2Horz,
+            TablePart::NeCell,
+            TablePart::NwCell,
+            TablePart::SeCell,
+            TablePart::SwCell,
+        ]
+        .into_iter()
+        .enumerate()
+        .filter(|(_, p)| self.contains(*p))
+        .fold(0, |bits, (i, _)| bits | 1 << i)
+    }
     /// The parts, lowest precedence first.
     pub fn iter(self) -> impl Iterator<Item = TablePart> {
         TablePart::ALL.into_iter().filter(move |p| self.contains(*p))

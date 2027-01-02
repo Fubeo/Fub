@@ -46,6 +46,29 @@ describe("l'eco canonica", () => {
     expect(echo.elem).toEqual(elemOf(engine, "o5e6f7a8b"));
   });
 
+  it("un testo torna coi pezzi delle sue righe e col suo tracciato", () => {
+    const line = {
+      tag: "tspan",
+      attrs: { x: "10", dy: "0" },
+      runs: ["Ciao ", { text: "mondo", attrs: { "font-weight": "700" } }, "!"],
+    };
+    const text: AddOp = {
+      op: "add",
+      parent: "l1",
+      pos: { last: true },
+      elem: { tag: "text", attrs: { id: "o7a8b9c0d", x: "10", y: "20" }, children: [line] },
+    };
+    const engine = applied(text);
+    expect((canonicalEcho(engine, text) as AddOp).elem.children).toEqual([line]);
+    const curved = HOUSE.replace('  <g id="l1"', '  <defs><path id="r1" d="M0 0 L10 0"/></defs>\n  <g id="l1"').replace(
+      "  </g>",
+      '    <text id="o2b3c4d5e"><textPath href="#r1">Lungo la <tspan fill="#ff0000">curva</tspan></textPath></text>\n  </g>',
+    );
+    expect(elemOf(SceneEngine.open(curved), "o2b3c4d5e")?.children).toEqual([
+      { tag: "textPath", attrs: { href: "#r1" }, runs: ["Lungo la ", { text: "curva", attrs: { fill: "#ff0000" } }] },
+    ]);
+  });
+
   it("un set su un tratto porta il d nuovo; le altre operazioni tornano come sono", () => {
     const engine = applied(stroke("o5e6f7a8b"));
     const brush = formatBrush({ ...PF1_DEFAULTS, size: 30 });

@@ -37,6 +37,7 @@ use vectorcraft_geom::{Affine, Rect};
 use crate::apertura::{attributi, leggi_view_box, valore};
 use crate::differenza::numero;
 use crate::id::Specie;
+use crate::lingua::Lingua;
 
 /// I passi con cui la pagina si allarga, come per un oggetto.
 const PASSO_PAGINA: f64 = 256.0;
@@ -175,13 +176,54 @@ pub(crate) fn leggi(testo: &str, items: &[Item], base: Affine, doc: &mut Documen
     t
 }
 
-/// Il nome di una tavola nel file: quelli che il motore dà alle tavole nuove
-/// (`Artboard 3`) e alle copie (`Retro copy`, `Retro copy 2`) in italiano
-/// (`Tavola 3`, `Retro copia`, `Retro copia 2`). [`nome_nel_motore`] fa il
+/// Il nome di una tavola nel file. Quelli che il motore dà alle tavole nuove
+/// (`Artboard 3`) e alle copie (`Retro copy`, `Retro copy 2`) in inglese
+/// restano così, in italiano sono `Tavola 3`, `Retro copia`, `Retro copia 2`.
+/// [`nome_nel_motore`] fa il
 /// contrario all'apertura, così il motore riconosce i suoi nomi e non ne dà
 /// uno che il disegno ha già.
-pub(crate) fn nome_nel_file(nome: &str) -> String {
-    traduci(nome, "Artboard ", " copy", "Tavola ", " copia")
+pub(crate) fn nome_nel_file(nome: &str, lingua: Lingua) -> String {
+    match lingua {
+        Lingua::It => traduci(nome, "Artboard ", " copy", "Tavola ", " copia"),
+        Lingua::En => nome.to_string(),
+    }
+}
+
+/// I nomi delle tavole di `poi` nel file. Un nome che il motore ha appena dato
+/// da sé (`Artboard N`, dal numero delle tavole) e che un'altra tavola ha già
+/// passa al primo numero libero: con «Tavola 1», «2» e «4» la quarta nasce
+/// «Tavola 5». I numeri presi si guardano coi nomi del motore, che sono gli
+/// stessi nelle due lingue. Un nome scritto da chi disegna resta com'è, anche
+/// doppio.
+fn nomi_nel_file(prima: &HashMap<u32, &Artboard>, poi: &[Artboard], lingua: Lingua) -> Vec<String> {
+    let resta = |a: &Artboard| prima.get(&a.id).is_some_and(|v| v.name == a.name);
+    let mut presi: HashSet<String> = poi
+        .iter()
+        .filter(|a| resta(a))
+        .map(|a| nome_nel_motore(&a.name))
+        .collect();
+    poi.iter()
+        .map(|a| {
+            let mut nome = a.name.clone();
+            if resta(a) {
+                return nome_nel_file(&nome, lingua);
+            }
+            let numero = a
+                .name
+                .strip_prefix("Artboard ")
+                .and_then(|n| n.parse::<u32>().ok());
+            if let Some(numero) =
+                numero.filter(|_| !prima.contains_key(&a.id) && presi.contains(&nome))
+            {
+                nome = (numero..=u32::MAX)
+                    .map(|n| format!("Artboard {n}"))
+                    .find(|n| !presi.contains(n))
+                    .unwrap_or(nome);
+            }
+            presi.insert(nome_nel_motore(&nome));
+            nome_nel_file(&nome, lingua)
+        })
+        .collect()
 }
 
 /// Il nome di una tavola del file nel motore: il contrario di
@@ -249,6 +291,7 @@ pub(crate) fn operazioni(
     prima: &[Artboard],
     poi: &[Artboard],
     radice: Affine,
+    lingua: Lingua,
     id_nuovo: &mut dyn FnMut(Specie) -> Option<String>,
     nuove: &mut HashMap<u32, String>,
 ) -> Result<Vec<Value>, NonSiScrive> {
@@ -282,13 +325,21 @@ pub(crate) fn operazioni(
         .collect();
     let restano: HashSet<u32> = poi.iter().map(|a| a.id).collect();
     let mut ops: Vec<Value> = Vec::new();
+    // La carta tolta dopo cui vanno quelle delle tavole nuove: se ne va per ultima.
+    let nascono = poi.iter().any(|a| !del_file.contains_key(&a.id));
+    let mut carta_in_fondo: Option<Value> = None;
 
     // Le tavole tolte, con le loro carte.
     for d in &t.del_file {
         if !restano.contains(&d.motore) {
             ops.push(json!({ "op": "remove", "target": d.id }));
             if let Some(c) = &d.carta {
-                ops.push(json!({ "op": "remove", "target": c }));
+                let via = json!({ "op": "remove", "target": c });
+                if nascono && t.ultima_carta.as_ref() == Some(c) {
+                    carta_in_fondo = Some(via);
+                } else {
+                    ops.push(via);
+                }
             }
         }
     }
@@ -306,12 +357,12 @@ pub(crate) fn operazioni(
         json!({
             "tag": "view",
             "attrs": { "id": id, "fub:role": "board", "viewBox": s.join(" ") },
-            "children": [ { "tag": "title", "attrs": {}, "text": nome_nel_file(nome) } ]
+            "children": [ { "tag": "title", "attrs": {}, "text": nome } ]
         })
     };
     let mut precedente: Option<String> = None;
     let mut fuori: Option<Rect> = None;
-    for a in poi {
+    for (a, nome) in poi.iter().zip(&nomi_nel_file(&prima_per_id, poi, lingua)) {
         let s = scatola(a);
         let st = testo(s);
         let r = Rect::new(s[0], s[1], s[0] + s[2], s[1] + s[3]);
@@ -327,7 +378,7 @@ pub(crate) fn operazioni(
             if nome_cambiato {
                 ops.push(json!({ "op": "remove", "target": id }));
                 ordine.retain(|o| *o != id);
-                ops.push(json!({ "op": "add", "parent": "#root", "pos": pos, "elem": vista(&id, &a.name, &st) }));
+                ops.push(json!({ "op": "add", "parent": "#root", "pos": pos, "elem": vista(&id, nome, &st) }));
                 inserisci(&mut ordine, precedente.as_deref(), &id);
             } else {
                 if mossa {
@@ -354,7 +405,7 @@ pub(crate) fn operazioni(
         let id = id_nuovo(Specie::Tavola).ok_or(NonSiScrive::Id)?;
         nuove.insert(a.id, id.clone());
         ops.push(
-            json!({ "op": "add", "parent": "#root", "pos": pos, "elem": vista(&id, &a.name, &st) }),
+            json!({ "op": "add", "parent": "#root", "pos": pos, "elem": vista(&id, nome, &st) }),
         );
         inserisci(&mut ordine, precedente.as_deref(), &id);
         if let Some(c) = carta_libera.take() {
@@ -388,6 +439,7 @@ pub(crate) fn operazioni(
         }
         precedente = Some(id);
     }
+    ops.extend(carta_in_fondo);
     // La pagina copre le tavole.
     if let (Some(p), Some(f)) = (t.pagina, fuori) {
         if let Some(vb) = pagina_allargata(p, f) {
@@ -454,14 +506,20 @@ mod tests {
 
     #[test]
     fn i_nomi_del_motore_si_scrivono_in_italiano() {
-        assert_eq!(nome_nel_file("Artboard 3"), "Tavola 3");
-        assert_eq!(nome_nel_file("Artboard"), "Artboard");
-        assert_eq!(nome_nel_file("Copertina"), "Copertina");
-        assert_eq!(nome_nel_file("Retro copy"), "Retro copia");
-        assert_eq!(nome_nel_file("Retro copy 2"), "Retro copia 2");
-        assert_eq!(nome_nel_file("Artboard 2 copy"), "Tavola 2 copia");
-        assert_eq!(nome_nel_file("Retro copy due"), "Retro copy due");
-        assert_eq!(nome_nel_file(" copy"), " copia");
+        assert_eq!(nome_nel_file("Artboard 3", Lingua::It), "Tavola 3");
+        assert_eq!(nome_nel_file("Artboard", Lingua::It), "Artboard");
+        assert_eq!(nome_nel_file("Copertina", Lingua::It), "Copertina");
+        assert_eq!(nome_nel_file("Retro copy", Lingua::It), "Retro copia");
+        assert_eq!(nome_nel_file("Retro copy 2", Lingua::It), "Retro copia 2");
+        assert_eq!(
+            nome_nel_file("Artboard 2 copy", Lingua::It),
+            "Tavola 2 copia"
+        );
+        assert_eq!(
+            nome_nel_file("Retro copy due", Lingua::It),
+            "Retro copy due"
+        );
+        assert_eq!(nome_nel_file(" copy", Lingua::It), " copia");
     }
 
     #[test]
@@ -474,7 +532,7 @@ mod tests {
             "Copertina",
             "Foto copiatrice",
         ] {
-            assert_eq!(nome_nel_motore(&nome_nel_file(nome)), nome);
+            assert_eq!(nome_nel_motore(&nome_nel_file(nome, Lingua::It)), nome);
         }
         assert_eq!(nome_nel_motore("Tavola 4"), "Artboard 4");
         assert_eq!(nome_nel_motore("Tavola"), "Tavola");
@@ -516,6 +574,7 @@ mod tests {
             &prima,
             &poi,
             Affine::IDENTITY,
+            Lingua::It,
             &mut |s| {
                 n += 1;
                 Some(format!("{}0000000{n}", s.prefisso()))
@@ -529,6 +588,29 @@ mod tests {
         assert!(testo.contains(r#""text":"Tavola 2""#), "{testo}");
         assert!(testo.contains(r#""id":"c00000003""#), "{testo}");
         assert_eq!(ops.last().unwrap()["op"], "page", "{testo}");
+    }
+
+    #[test]
+    fn il_nome_di_serie_salta_quelli_gia_presi() {
+        let r = Rect::new(0.0, 0.0, 10.0, 10.0);
+        let nomi = |prima: &[Artboard], poi: &[Artboard]| {
+            nomi_nel_file(&prima.iter().map(|a| (a.id, a)).collect(), poi, Lingua::It)
+        };
+        let prima = [
+            tavola(1, "Artboard 1", r),
+            tavola(2, "Artboard 2", r),
+            tavola(3, "Artboard 4", r),
+        ];
+        let con = |nuove: &[Artboard]| [&prima[..], nuove].concat();
+        // Il motore chiama la quarta «Artboard 4», che c'è già; due insieme
+        // non prendono lo stesso numero.
+        let due = [tavola(4, "Artboard 4", r), tavola(5, "Artboard 4", r)];
+        assert_eq!(nomi(&prima, &con(&due))[3..], ["Tavola 5", "Tavola 6"]);
+        // Un nome libero, uno scritto a mano e quelli che c'erano restano.
+        let scritte = [tavola(4, "Artboard 3", r), tavola(5, "Tavola 4", r)];
+        assert_eq!(nomi(&prima, &con(&scritte))[3..], ["Tavola 3", "Tavola 4"]);
+        let doppie = [tavola(1, "Artboard 2", r), tavola(2, "Artboard 2", r)];
+        assert_eq!(nomi(&doppie, &doppie), ["Tavola 2", "Tavola 2"]);
     }
 
     #[test]
@@ -549,6 +631,7 @@ mod tests {
             &prima,
             &poi,
             Affine::IDENTITY,
+            Lingua::It,
             &mut |_| None,
             &mut HashMap::new(),
         )
@@ -566,6 +649,7 @@ mod tests {
                 &prima,
                 &prima,
                 Affine::IDENTITY,
+                Lingua::It,
                 &mut |_| None,
                 &mut HashMap::new()
             ),

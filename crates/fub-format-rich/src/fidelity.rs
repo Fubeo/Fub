@@ -9,7 +9,7 @@
 //! differenze, e ciascuna con la propria prova: tutto il resto deve essere
 //! uguale campo per campo.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::sync::{Arc, OnceLock};
 
 use wordcraft_doc::graphic::{Embedded, GraphicItem, GraphicKind};
@@ -166,6 +166,22 @@ pub(crate) fn forget_invented(document: &Document, read: &mut Document) {
         read.settings
             .roman_fonts
             .clone_from(&document.settings.roman_fonts);
+    }
+    // Le colonne di un segnalibro stanno nelle impostazioni, per nome: quelle
+    // di un segnalibro tolto dal testo restano nel documento, non nel file.
+    if document.settings.bookmark_columns != read.settings.bookmark_columns {
+        let mut present = HashSet::new();
+        read.objects_in_reading_order(&mut |object| {
+            if let InlineObject::BookmarkStart { name } = object {
+                present.insert(name.clone());
+            }
+        });
+        for (name, columns) in &document.settings.bookmark_columns {
+            if !present.contains(name) {
+                let columns = *columns;
+                (read.settings.bookmark_columns).insert(name.clone(), columns);
+            }
+        }
     }
     // Un commento fatto qui, o un file che non li ha, non dice l'id durevole
     // di Word (`w16cid:durableId`) né la data UTC: il codec li assegna
@@ -438,8 +454,11 @@ fn written_separators() -> Option<&'static (NoteSeparators, NoteSeparators)> {
 }
 
 /// Mezzo twip in punti: la più piccola differenza che il file sa scrivere è
-/// un twip (1/20 di punto), e l'EMU è più fine ancora.
-const MEASURE_TOLERANCE: f64 = 0.025;
+/// un twip (1/20 di punto), e l'EMU è più fine ancora. Il millesimo in più è
+/// l'arrotondamento delle misure, che sono `f32`: di una larghezza di mezzo
+/// twip (`w:w="4000.5"`, come le scrive Google Documenti) la differenza letta
+/// può superare il mezzo twip esatto di pochi milionesimi.
+const MEASURE_TOLERANCE: f64 = 0.025 + 0.001;
 
 /// Due valori uguali, salvo i numeri non interi entro [`MEASURE_TOLERANCE`].
 fn close(a: &serde_json::Value, b: &serde_json::Value) -> bool {
@@ -483,6 +502,8 @@ fn close(a: &serde_json::Value, b: &serde_json::Value) -> bool {
 /// parti che nessuno nomina vengono dopo, nell'ordine dei loro id: se il codec
 /// ne perde una, i due documenti restano diversi.
 pub(crate) fn canonical(mut document: Document) -> Document {
+    // I segni dello stile di tabella: li ricalcola chi scrive.
+    crate::table_marks::forget(&mut document);
     let order = reference_order(&document);
     let ids: BTreeMap<u32, u32> = order
         .iter()
@@ -698,6 +719,9 @@ fn canonical_revisions(document: &mut Document) {
     }
     let old = std::mem::take(&mut document.revisions);
     let mut new: Vec<Revision> = Vec::new();
+    // Il posto nuovo di ogni revisione già incontrata: i tratti che la nominano
+    // sono molti più delle revisioni.
+    let mut placed: Vec<Option<u32>> = vec![None; old.len()];
     let mut paragraph = |paragraph: &mut Paragraph| {
         let indices = [&mut paragraph.mark.ins, &mut paragraph.mark.del]
             .into_iter()
@@ -716,11 +740,15 @@ fn canonical_revisions(document: &mut Document) {
                 *index = Some(u32::MAX - at.min(u32::MAX / 2));
                 continue;
             };
-            let found = new.iter().position(|r| r == revision).unwrap_or_else(|| {
-                new.push(revision.clone());
-                new.len() - 1
-            });
-            *index = Some(found as u32);
+            let place = &mut placed[at as usize];
+            if place.is_none() {
+                let found = new.iter().position(|r| r == revision).unwrap_or_else(|| {
+                    new.push(revision.clone());
+                    new.len() - 1
+                });
+                *place = Some(found as u32);
+            }
+            *index = *place;
         }
     };
     let parts = document

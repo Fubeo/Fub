@@ -614,15 +614,16 @@ export function docBarSpec(deps: BarDeps, colors: TextColors): OfficeBarSpec<Bar
     },
   ];
 
-  /** Una scelta fra più: il menu segna quella di adesso, che non si ridà. */
-  const choice = (label: string, note: string, checked: boolean, command: string, params: Params) => ({
+  /**
+   * Una scelta fra più: il menu segna quella di adesso, che non si ridà. Lo si decide al turno del
+   * comando: la spunta può essere di prima di una scelta appena fatta.
+   */
+  const choice = (label: string, note: string, is: (page: DocPageState | undefined) => boolean, s: BarState, command: string, params: Params, extra?: SendExtra) => ({
     label,
     ...(note ? { description: note } : {}),
     choice: "radio" as const,
-    checked,
-    run: () => {
-      if (!checked) send(command, params);
-    },
+    checked: is(s.cmd?.page),
+    run: () => send(command, undefined, { ...extra, decide: async (turn) => (is((await turn.state([])).page) ? null : params) }),
   });
   /** «Intestazione» e «Piè di pagina»: accese se ci sono, il modulo per il testo (`dxRunning`). */
   const band = (which: Band, pri: number): Item => {
@@ -658,7 +659,7 @@ export function docBarSpec(deps: BarDeps, colors: TextColors): OfficeBarSpec<Bar
       icon: "margins",
       pri: 9,
       off: (s) => engineOff(s, "layout.margins"),
-      menu: (s) => DX_MARGINS.map(([preset, name, note]) => choice(t(name), t(note), s.cmd?.page.margins === preset, "layout.margins", { preset })),
+      menu: (s) => DX_MARGINS.map(([preset, name, note]) => choice(t(name), t(note), (page) => page?.margins === preset, s, "layout.margins", { preset })),
     },
     {
       id: "orient",
@@ -668,8 +669,8 @@ export function docBarSpec(deps: BarDeps, colors: TextColors): OfficeBarSpec<Bar
       pri: 7,
       off: (s) => engineOff(s, "layout.orientation"),
       menu: (s) => [
-        choice(t("orient.portrait"), "", s.cmd?.page.landscape === false, "layout.orientation", { value: "portrait" }),
-        choice(t("orient.landscape"), "", s.cmd?.page.landscape === true, "layout.orientation", { value: "landscape" }),
+        choice(t("orient.portrait"), "", (page) => page?.landscape === false, s, "layout.orientation", { value: "portrait" }),
+        choice(t("orient.landscape"), "", (page) => page?.landscape === true, s, "layout.orientation", { value: "landscape" }),
       ],
     },
     {
@@ -679,7 +680,7 @@ export function docBarSpec(deps: BarDeps, colors: TextColors): OfficeBarSpec<Bar
       icon: "paper",
       pri: 6,
       off: (s) => engineOff(s, "layout.size"),
-      menu: (s) => DX_PAPER.map(([engine, name, note]) => choice(t(name), t(note), s.cmd?.page.paper === engine, "layout.size", { name: engine })),
+      menu: (s) => DX_PAPER.map(([engine, name, note]) => choice(t(name), t(note), (page) => page?.paper === engine, s, "layout.size", { name: engine })),
     },
     "|",
     band("head", 5),
@@ -695,15 +696,8 @@ export function docBarSpec(deps: BarDeps, colors: TextColors): OfficeBarSpec<Bar
         // Le parole di «Pagina 1 di 2» nella lingua di Fub: il motore riconosce
         // il numero che ha messo con queste, e lo cambia invece di aggiungerne un altro.
         const words = [t("pnum.before"), t("pnum.between")];
-        const now = s.cmd?.page.number;
-        const pick = (key: BarKey, id: DocPageState["number"], params: Params) => ({
-          label: t(key),
-          choice: "radio" as const,
-          checked: now === id,
-          run: () => {
-            if (now !== id) send("insert.pageNumber", { ...params, words }, { stay: true });
-          },
-        });
+        const pick = (key: BarKey, id: DocPageState["number"], params: Params) =>
+          choice(t(key), "", (page) => page?.number === id, s, "insert.pageNumber", { ...params, words }, { stay: true });
         return [
           pick("pnum.none", "none", { remove: true }),
           pick("pnum.center", "center", { align: "center" }),
@@ -910,23 +904,23 @@ export function docBarSpec(deps: BarDeps, colors: TextColors): OfficeBarSpec<Bar
     { id: "undo", name: t("undo"), key: readBinding("Mod-z"), icon: "undo", off: (s) => s.cmd?.undo !== true && t("off.undo"), run: () => deps.undo(-1) },
     { id: "redo", name: t("redo"), key: readBinding("Mod-Shift-z"), icon: "redo", off: (s) => s.cmd?.redo !== true && t("off.redo"), run: () => deps.undo(1) },
   ];
-  return { label: t("label"), state, left: guardAll(left, false), sections: sections.map((sec) => ({ ...sec, items: guardAll(sec.items, true) })), right };
+  return { label: t("label"), state, left: guardAll(left), sections: sections.map((sec) => ({ ...sec, items: guardAll(sec.items) })), right };
 }
 
 /**
  * Le due regole in fondo a `dxBarSpec`, più una: un file che non si apre
  * spegne tutto senza stati premuti, valori né colori (`DX_BROKEN_OFF`); un
- * file di sola lettura spegne le voci delle sezioni (`edits`), che lo
- * cambierebbero; finché il motore non ha dato lo stato, ogni voce aspetta.
+ * file di sola lettura spegne le voci delle sezioni e Annulla e Ripeti, che
+ * lo cambierebbero; finché il motore non ha dato lo stato, ogni voce aspetta.
  */
-function guardAll(items: readonly Item[], edits: boolean): Item[] {
+function guardAll(items: readonly Item[]): Item[] {
   return items.map((it) => {
     if (it === "|") return it;
     const { off, on, val, color } = it;
     return {
       ...it,
       off: (s: BarState) =>
-        s.broken ? t("off.broken") : edits && s.readonly ? t("off.readonly") : !s.cmd ? t("off.opening") : off ? off(s) : false,
+        s.broken ? t("off.broken") : s.readonly ? t("off.readonly") : !s.cmd ? t("off.opening") : off ? off(s) : false,
       ...(on ? { on: (s: BarState) => !s.broken && on(s) } : {}),
       ...(val ? { val: (s: BarState) => (s.broken ? "—" : val(s)) } : {}),
       ...(color ? { color: (s: BarState) => (s.broken ? "" : color(s)) } : {}),

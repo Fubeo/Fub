@@ -298,3 +298,51 @@ describe("un comando in fila dietro un gesto (#579)", () => {
     expect(visti).toEqual([[A]]);
   });
 });
+
+describe("un connettore spostato con un gesto", () => {
+  const SINISTRO = "os1s1s1s1";
+  const DESTRO = "od2d2d2d2";
+  // Il connettore ha l'id che il motore finto trova sotto (120, 115).
+  const UNITI = DUE.replace(/ {4}<rect id="o[\s\S]*?(?= {2}<\/g>)/, `    <rect id="${SINISTRO}" x="40" y="100" width="40" height="30" fill="#000000"/>
+    <rect id="${DESTRO}" x="200" y="100" width="40" height="30" fill="#e69f00"/>
+    <path id="${A}" fub:shape="connector" fub:geom="straight 80 115 200 115" fub:from="${SINISTRO} right" fub:to="${DESTRO} left" d="M80 115 L200 115" fill="none" stroke="#000000"/>
+`);
+  const sposta = (...ids: string[]): string =>
+    JSON.stringify([{ op: "batch", ops: ids.map((id) => ({ op: "set", id, attrs: { transform: "matrix(1 0 0 1 0 30)" } })) }]);
+  const detto = (): string => host.querySelector('.draw-editor > .sr-only[role="status"]')?.textContent ?? "";
+
+  beforeEach(async () => {
+    await smonta();
+    await monta(UNITI);
+  });
+
+  it("da solo si stacca, e l'annuncio lo dice", async () => {
+    scrivi = sposta(A);
+    clic(120, 115);
+    await rispondi();
+    expect(editor.engine.text).not.toContain("fub:from");
+    expect(detto()).toContain("Il connettore si è staccato");
+  });
+
+  it("coi suoi oggetti resta agganciato, e non si dice niente", async () => {
+    scrivi = sposta(A, SINISTRO, DESTRO);
+    clic(120, 115);
+    await rispondi();
+    expect(editor.engine.text).toContain(`fub:from="${SINISTRO} right"`);
+    expect(detto()).toContain("spostat");
+    expect(detto()).not.toContain("staccat");
+  });
+});
+
+describe("l'unità del documento cambiata con una misura sul foglio", () => {
+  it("i segni del motore si rifanno nell'unità nuova, e solo allora", () => {
+    const ctx = contesto();
+    const rifatti = vi.fn();
+    ctx.motoreVista = rifatti;
+    expect(ctx.changeField("unit", "mm")).toBeNull();
+    expect(ctx.docUnit()).toBe("mm");
+    expect(rifatti).toHaveBeenCalledTimes(1);
+    ctx.refresh();
+    expect(rifatti).toHaveBeenCalledTimes(1);
+  });
+});

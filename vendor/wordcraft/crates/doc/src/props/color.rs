@@ -169,3 +169,54 @@ fn from_hsl(h: f64, s: f64, l: f64) -> Rgb {
     };
     Rgb(channel(h + 1.0 / 3.0), channel(h), channel(h - 1.0 / 3.0))
 }
+
+/// The name a .docx gives a theme colour (`ST_ThemeColor`, ISO/IEC 29500-1 §17.18.97).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ThemeColorName {
+    Dark1,
+    Light1,
+    Dark2,
+    Light2,
+    Text1,
+    Background1,
+    Text2,
+    Background2,
+    Accent1,
+    Accent2,
+    Accent3,
+    Accent4,
+    Accent5,
+    Accent6,
+    Hyperlink,
+    FollowedHyperlink,
+}
+
+/// How a theme colour is changed, 255 for not at all. One of the two, as Word writes it: a
+/// paragraph holds four of these, and a document up to a million paragraphs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ThemeColorChange {
+    /// Lighter (`w:themeTint`).
+    Tint(u8),
+    /// Darker (`w:themeShade`).
+    Shade(u8),
+}
+
+/// Where a colour comes from in the theme, beside the colour itself: Word keeps the link, so the
+/// text follows a later change of the theme. The colour shown is always the field next to it; a
+/// writer puts this back only while it still names that colour.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ThemeColor {
+    pub name: ThemeColorName,
+    /// The colour scheme's slot the name stands for in this document (dk1, lt1, dk2, lt2,
+    /// accent1..6, hlink, folHlink), its colour mapping applied.
+    pub slot: u8,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub change: Option<ThemeColorChange>,
+    /// The fixed colour the file has beside the theme's, for programs that don't read themes; it
+    /// may be a rounding away from the one computed here. `None` for `auto`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fixed: Option<Rgb>,
+}

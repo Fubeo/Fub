@@ -23,6 +23,7 @@ import type { CommandOutcome, InvokeMode } from "../host/contract";
 import { errorText } from "../host/errors";
 import { t } from "../i18n/strings";
 import type { PrintRenderer } from "../editors/media/print-view";
+import type { JobTeller } from "../panels/activity";
 import type { PdfPagesPorts } from "./content/pdf-pages";
 import type { BlockSource, Scheduler } from "./paginate/slices";
 import type { measureSheets } from "./probe";
@@ -66,6 +67,12 @@ export function parseRequest(payload: unknown): ExportRequest | null {
   return { request, note, target, replace: p["replace"] === true, profileId: text(p["profile_id"]) ?? "", profile: p["profile"] ?? null };
 }
 
+/// Il vault in cui una richiesta è arrivata.
+export interface VaultStay {
+  readonly vault: string | undefined;
+  readonly holds: () => boolean;
+}
+
 /// Chi aiuta l'esportazione fuori dallo schermo: la stessa resa, lo stesso
 /// montaggio e lo stesso salvataggio dello spazio.
 export interface HeadlessDeps {
@@ -81,12 +88,16 @@ export interface HeadlessDeps {
   /// rigorose» spente), letto a ogni richiesta come allo spazio.
   readonly keepLineBreaks?: () => Promise<boolean>;
   readonly title: (doc: string) => string;
-  readonly invoke: (command: string, args: Record<string, unknown>, mode: InvokeMode) => Promise<CommandOutcome>;
+  readonly invoke: (command: string, args: Record<string, unknown>, mode: InvokeMode, vault?: string) => Promise<CommandOutcome>;
+  /// Il vault aperto adesso, e se la finestra è ancora lì. Una richiesta vale
+  /// per il vault da cui arriva: in un altro la stessa via è un'altra nota.
+  readonly stay?: () => VaultStay;
   /// Si iscrive agli eventi `custom` del core; torna lo smontaggio.
   readonly listen: (handler: (topic: string, payload: unknown) => void) => () => void;
   readonly notify: (message: string, kind: "info" | "guasto") => void;
-  /// Il lavoro accodato: la shell gli dà un nome nel centro attività.
-  readonly queued?: (jobId: string, request: ExportRequest) => void;
+  /// Il lavoro accodato: la shell gli dà un nome nel centro attività; `tell`
+  /// ne dice la fine se il PDF è uscito senza qualcosa che le pagine hanno.
+  readonly queued?: (jobId: string, request: ExportRequest, tell: JobTeller) => void;
   /// Il CSS delle regole `@font-face` del tema di adesso (vedi `ProbeOptions`).
   readonly fontFaces?: () => readonly string[];
   /// I caratteri del vault per la stampa, come allo spazio (T72).
@@ -96,6 +107,8 @@ export interface HeadlessDeps {
   readonly parent?: HTMLElement;
   readonly scheduler?: Scheduler;
   readonly waitMs?: number;
+  /// Per quanto si aspetta al più una Base (`OffscreenOptions`).
+  readonly settleLimitMs?: number;
   readonly measure?: (page: HTMLElement) => BlockSource & { dispose?(): void };
   /// Chi misura i fogli (i test ne danno uno finto: happy-dom non dispone).
   readonly measureSheets?: typeof measureSheets;
@@ -141,6 +154,7 @@ export function startHeadlessExport(deps: HeadlessDeps): () => void {
       return;
     }
     pending++;
+    const stay = deps.stay?.();
     // Una alla volta: due impaginazioni insieme si contenderebbero la pagina.
     chain = chain.then(async () => {
       try {
@@ -149,7 +163,7 @@ export function startHeadlessExport(deps: HeadlessDeps): () => void {
           deps.notify(t("pdf_export.headless.failed", { doc: deps.title(request.note), reason: errorText(error) }), "guasto");
           return null;
         });
-        if (run && !stopped) await run.exportRequested(request, deps);
+        if (run && !stopped) await run.exportRequested(request, deps, stay);
       } finally {
         pending--;
       }

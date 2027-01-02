@@ -114,6 +114,7 @@ mod drawing;
 mod engines;
 mod export_folder;
 pub mod format_source;
+mod job_phrases;
 pub mod jobs;
 /// La scheda di un collegamento: titolo e icona di un URL, soltanto su richiesta.
 #[cfg(feature = "http-client")]
@@ -146,6 +147,7 @@ mod secret_file;
 pub mod session;
 pub mod settings;
 pub mod shell;
+mod startup_diagnostic;
 /// Una bandiera di annullamento sola per chi ne ha più d'una, o un tempo limite.
 mod stop_relay;
 pub mod support;
@@ -195,7 +197,17 @@ pub mod reminders {
     pub use fub_features::TASKS_ID;
 }
 
+/// I file che una lista di operazioni farebbe misurare su una lavagna, per
+/// l'MCP di `fub-cli`, che li giudica con le sue radici prima di `canvas.*`.
+#[cfg(feature = "lavagna")]
+pub use fub_features::lavagna::files_measured as canvas_files_measured;
+/// Il percorso che `canvas.create` legge da nome e cartella, per lo stesso
+/// giudizio.
+#[cfg(feature = "lavagna")]
+pub use fub_features::lavagna::placed as canvas_placed;
+
 pub use config::{config_dir, install_logging, log_path};
+pub use connector_tokens::CONNECTOR_TOKEN;
 pub use document_package::{
     cap_missing, DocumentPackageError, DocumentWriteHeader, PackageFormat, PackageMeta,
     ReadOnlyReason, DOCUMENT_WRITE_HEADER, DRAFT_HEADER, DRAFT_PACKAGE_MAX_BYTES, DRAFT_VERSION,
@@ -219,5 +231,6 @@ pub use session::{
     ShellNotice, SnapshotHostError, VaultSession,
 };
 pub use settings::{initial_vault, versioning_enabled, CORE_ID};
+pub use startup_diagnostic::StartupDiagnostic;
 pub use theme::{ThemeInfo, ThemePayload};
 pub use vaults::{VaultEntry, VaultRegistry, VaultRegistryHandle};

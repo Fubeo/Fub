@@ -15,6 +15,7 @@
 //   come «Oggetto in tracciato»: un'unità non ha figli da aggiungere uno per
 //   uno. Una con parti o nomi che un'operazione non sa scrivere resta com'è.
 
+import { isNewId } from "../scene/ids";
 import { elementChildren, isSvgElement, pathOf, scopeOf, type ContainerNode, type DocumentModel, type ElementPart } from "../scene/model";
 import { elemToOut, type Elem } from "../scene/serialize";
 import { elemOf, nodeOf, Plan, type Arranged } from "./arrange";
@@ -102,7 +103,10 @@ function nameContainer(model: DocumentModel, node: ContainerNode, name: string, 
   // con i suoi attributi.
   if (old !== undefined) plan.ops.push({ op: "remove", target: old.facts.id ?? { path: pathOf(old), tag: "title" } });
   if (name !== "") {
-    const kept: Elem = { tag: "title", attrs: was?.attrs ?? {}, text: name };
+    let kept: Elem = { tag: "title", attrs: was?.attrs ?? {}, text: name };
+    // Un id di un altro programma che un'aggiunta non accetta si cambia.
+    const own = kept.attrs.id;
+    if (own !== undefined && !isNewId(own, "object")) kept = { ...kept, attrs: { ...kept.attrs, id: ids.next("object") } };
     plan.ops.push({ op: "add", parent: id, pos: { first: true }, elem: writable(kept, node) ? kept : { tag: "title", attrs: {}, text: name } });
   }
   return plan.finish([id]);

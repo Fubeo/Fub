@@ -198,6 +198,10 @@ pub struct Settings {
     /// it is laid out.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub odf: Option<OdfLayout>,
+    /// The columns of a table a bookmark covers (`w:colFirst` and `w:colLast` of its
+    /// `w:bookmarkStart`, from 0), by bookmark name: Word writes them for a block of cells.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub bookmark_columns: std::collections::BTreeMap<String, (u32, u32)>,
 }
 
 /// A document opened from ODF, for the layout: rules of the standard that differ from Word's (a
@@ -364,6 +368,7 @@ impl Default for Settings {
             hide_spelling_errors: false,
             hide_grammar_errors: false,
             odf: None,
+            bookmark_columns: std::collections::BTreeMap::new(),
         }
     }
 }

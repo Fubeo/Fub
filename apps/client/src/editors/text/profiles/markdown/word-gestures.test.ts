@@ -64,6 +64,11 @@ describe("col cursore dentro un elemento, il gesto lo toglie tutto", () => {
   it("fuori dall'elemento il gesto avvolge, come prima", () => {
     expect(run("markdown.bold", "a ‹due parole› b")).toBe("a **‹due parole›** b");
     expect(run("markdown.underline", "un ‹tratto›")).toBe("un <u>‹tratto›</u>");
+    // I tag scritti nel codice sono testo.
+    expect(run("markdown.underline", "‹Usa `<u>testo</u>` qui›").replace(/[‹›]/g, "")).toBe("<u>Usa `<u>testo</u>` qui</u>");
+    for (const fence of ["```\n<u>a</u>\n```", "    <u>a</u>"]) {
+      expect(run("markdown.underline", `‹uno\n\n${fence}\n\ndue›`), fence).toContain(fence);
+    }
     expect(run("markdown.superscript", "mc‹2›")).toBe("mc^‹2›^");
     expect(run("markdown.subscript", "H‹2›O")).toBe("H~‹2›~O");
   });
@@ -99,6 +104,15 @@ describe("la coppia vuota della Live", () => {
     const typed = opened.update({ changes: { from: 8, insert: "sì" }, selection: { anchor: 10 } }).state;
     const left = typed.update({ selection: { anchor: 0 } }).state;
     expect(left.doc.toString()).toBe("fine. **sì**");
+  });
+
+  it("il testo messo al posto della coppia resta, anche lungo quanto lei", () => {
+    const opened = apply("markdown.bold", mk("fine. |", true));
+    for (const cursor of [10, 8]) {
+      const typed = opened.update({ changes: { from: 6, to: 10, insert: "casa" }, selection: { anchor: cursor } }).state;
+      expect(typed.doc.toString()).toBe("fine. casa");
+      expect(typed.update({ selection: { anchor: 0 } }).state.doc.toString()).toBe("fine. casa");
+    }
   });
 
   it("in Sorgente la coppia resta dov'è", () => {

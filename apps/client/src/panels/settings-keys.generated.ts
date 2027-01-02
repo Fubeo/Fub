@@ -20,6 +20,7 @@ export const SETTINGS_KEYS = {
   "appearance.theme": { kind: "choice", scope: "machine", group: "" },
   "appearance.theme-id": { kind: "text", scope: "machine", group: "" },
   "appearance.zoom": { kind: "number", scope: "machine", group: "" },
+  "backup.attachments": { kind: "toggle", scope: "vault", group: "" },
   "backup.keep": { kind: "number", scope: "vault", group: "" },
   "canvas.drag_empty": { kind: "choice", scope: "machine", group: "" },
   "canvas.drop_folder": { kind: "choice", scope: "vault", group: "" },

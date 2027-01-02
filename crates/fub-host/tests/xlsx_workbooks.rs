@@ -509,13 +509,16 @@ fn il_pdf_calcola_le_formule_senza_valore_e_la_cartella_resta() {
     let pdf = report.artifacts[0].as_bytes().unwrap();
     let needle = b"(9600) Tj";
     assert!(pdf.windows(needle.len()).any(|w| w == needle));
-    let said = |text: &str| report.log.iter().any(|note| note.message.contains(text));
-    assert!(said(
-        "1 formula senza un valore salvato nel file si stampa con il valore calcolato"
-    ));
-    assert!(said(
-        "si stampa vuota: usa una funzione o un nome che Fub non conosce"
-    ));
+    // Il rapporto porta la chiave di ogni frase, che il client compone nella
+    // lingua di chi guarda.
+    let said = |key: &str| {
+        report
+            .log
+            .iter()
+            .any(|note| note.text.as_ref().is_some_and(|text| text.key == key))
+    };
+    assert!(said("xlsx.export.computed.one"), "{:?}", report.log);
+    assert!(said("xlsx.export.blank.function.one"), "{:?}", report.log);
     assert_eq!(vault.on_disk("Calcoli.xlsx"), before);
 }
 

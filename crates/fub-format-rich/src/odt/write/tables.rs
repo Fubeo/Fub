@@ -10,9 +10,26 @@ use crate::{blob, fresh};
 use super::markup::{attr, set_attr, text};
 use super::{bare_cell, Writer};
 
+/// L'apertura di una cella coperta.
+const COVERED: &str = "<table:covered-table-cell";
+
+/// Le colonne delle celle coperte di `xml`: una scritta con
+/// `table:number-columns-repeated` ne vale quante ne ripete.
+fn covered(xml: &str) -> usize {
+    xml.match_indices(COVERED)
+        .map(|(at, _)| {
+            let end = xml[at..].find('>').map_or(xml.len(), |e| at + e + 1);
+            keys::tag(&xml[at..end])
+                .and_then(|(_, attrs)| {
+                    attr(&attrs, "table:number-columns-repeated").and_then(|n| n.parse().ok())
+                })
+                .unwrap_or(1)
+        })
+        .fold(0, usize::saturating_add)
+}
+
 /// Le colonne che le righe di una tabella occupano, celle coperte comprese.
 pub(super) fn width(table: &Table) -> Result<usize, RichError> {
-    let covered = |xml: &str| xml.matches("<table:covered-table-cell").count();
     let mut width = 0;
     for row in &table.rows {
         let mut n = match &row.k {
@@ -21,15 +38,17 @@ pub(super) fn width(table: &Table) -> Result<usize, RichError> {
         };
         for cell in &row.cells {
             let span = cell.span.unwrap_or(1) as usize;
-            n += match &cell.k {
+            n = n.saturating_add(match &cell.k {
                 // Le celle coperte che seguono, tolte quelle di uno span che
                 // la shell ha cambiato.
                 Some(k) => {
                     let key = blob::decode::<CellKey>(k)?;
-                    (1 + covered(&key.tail) + span).saturating_sub(spanned(&key.open))
+                    covered(&key.tail)
+                        .saturating_add(1 + span)
+                        .saturating_sub(spanned(&key.open))
                 }
                 None => span,
-            };
+            });
         }
         width = width.max(n);
     }
@@ -72,7 +91,7 @@ fn respan(mut key: CellKey, span: usize, movable: bool) -> Result<CellKey, RichE
     key.open = xml::open_tag(&name, &attrs, key.open.ends_with("/>"));
     let mut tail = key.tail.as_str();
     let mut kept = String::new();
-    while let Some(at) = tail.find("<table:covered-table-cell") {
+    while let Some(at) = tail.find(COVERED) {
         let end = at + tail[at..].find('>').map_or(tail.len() - at, |e| e + 1);
         kept.push_str(&tail[..at]);
         tail = &tail[end..];
@@ -131,7 +150,7 @@ impl<'a> Writer<'a> {
         let fresh = table.k.is_none();
         let key: TableKey = match &table.k {
             Some(k) => blob::decode(k)?,
-            None => self.new_table(table),
+            None => self.new_table(table)?,
         };
         if !key.rows {
             let base = self
@@ -156,7 +175,8 @@ impl<'a> Writer<'a> {
         // tabella di partenza, non se il file le dichiarava male.
         let had = self.tables.iter().find(|(k, ..)| *k == table.k);
         let delta = match had {
-            Some((.., had)) if !fresh => width(table)? as isize - *had as isize,
+            Some((.., had)) if !fresh => isize::try_from(width(table)? as i128 - *had as i128)
+                .map_err(|_| RichError::Codec("odt: too many covered cells in a table".into()))?,
             _ => 0,
         };
         match delta {
@@ -246,11 +266,10 @@ impl<'a> Writer<'a> {
         })
     }
 
-    /// Una tabella nuova: un nome che il documento non ha, una colonna per
-    /// cella della riga più lunga, come la griglia di Word.
-    fn new_table(&mut self, table: &Table) -> TableKey {
-        let cols = table.rows.iter().map(|row| row.cells.len()).max();
-        let repeated = match cols.unwrap_or(1) {
+    /// Una tabella nuova: un nome che il documento non ha, le colonne
+    /// della riga più larga, celle unite comprese, come la griglia di Word.
+    fn new_table(&mut self, table: &Table) -> Result<TableKey, RichError> {
+        let repeated = match width(table)? {
             0 | 1 => String::new(),
             n => format!(" table:number-columns-repeated=\"{n}\""),
         };
@@ -262,17 +281,18 @@ impl<'a> Writer<'a> {
                 break name;
             }
         };
-        TableKey {
+        Ok(TableKey {
             open: format!("<table:table table:name=\"{name}\">"),
             head: format!("<table:table-column{repeated}/>"),
             rows: true,
-        }
+        })
     }
 
     /// L'XML di un oggetto nuovo: un'immagine in una cornice nel testo, con
     /// il file fra le immagini del pacchetto, o una nota con il suo testo.
     pub(super) fn new_atom(&mut self, atom: &Inline) -> Result<(AtomKind, String), RichError> {
-        let source = String::from_utf8_lossy(&self.base.content.source).into_owned();
+        let base = self.base;
+        let source = String::from_utf8_lossy(&base.content.source);
         match atom {
             // Un disegno nuovo: l'SVG di FubDraw e, per chi non legge l'SVG,
             // il PNG di ripiego nella stessa cornice. Riletto, è un'immagine.

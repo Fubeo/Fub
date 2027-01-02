@@ -1,6 +1,7 @@
 //! La grammatica di una definizione di riferimento (etichetta, destinazione,
 //! titolo) e il suo posto fra i blocchi.
 
+use super::definitions::Content;
 use super::*;
 
 /// Una definizione grezza, con la sua estensione consumata (incluso il
@@ -13,18 +14,14 @@ struct RawDef {
     title_start: usize,
 }
 
-/// Le definizioni in testa a una fetta di paragrafo, decodificate e in `defs`;
-/// restituisce quanti byte (nella fetta) hanno consumato, cioè dove comincia
-/// il contenuto residuo. È il lettore condiviso dal giro vero e dall'ombra.
-pub(super) fn definitions_from_slice(
-    slice: &str,
-    base: usize,
-    source: &str,
-    defs: &mut Vec<Definition>,
-) -> usize {
+/// Le definizioni in testa al contenuto di un paragrafo, decodificate e in
+/// `defs`; restituisce quanti byte del contenuto hanno consumato, cioè dove
+/// comincia il residuo. È il lettore condiviso dal giro vero e dall'ombra.
+pub(super) fn definitions_from_content(content: &Content, defs: &mut Vec<Definition>) -> usize {
+    let slice = content.text.as_ref();
     let mut pos = 0;
     while slice.as_bytes().get(pos) == Some(&b'[') {
-        match definition_at(slice, pos, base) {
+        match definition_at(content, pos) {
             Some(d) => {
                 let RawDef {
                     def,
@@ -35,16 +32,15 @@ pub(super) fn definitions_from_slice(
                 // `fine` è già un offset assoluto nella fetta: sommarlo a
                 // `pos` raddoppia quanto consumato dalla seconda definizione.
                 pos = end;
-                // La decodifica degli escape e delle entità, con la base nel
-                // sorgente: la stessa regola dei link.
-                let url = decode_segment(source, &def.url, base + url_start);
-                let title = def
-                    .title
-                    .map(|t| decode_segment(source, &t, base + title_start));
+                // La decodifica degli escape e delle entità: la stessa regola
+                // dei link.
+                let url = decode_segment(slice, &def.url, url_start);
+                let title = def.title.map(|t| decode_segment(slice, &t, title_start));
                 defs.push(Definition {
                     span: def.span,
                     label: def.label,
                     url,
+                    dest: def.dest,
                     title,
                 });
             }
@@ -57,7 +53,8 @@ pub(super) fn definitions_from_slice(
 /// La grammatica è quella di `Parser::parse_reference_inline` di comrak:
 /// `[etichetta]` + `:` + spnl + destinazione + spnl + titolo? + spnl + fine
 /// riga — con il ripiego senza titolo quando il titolo non chiude la riga.
-fn definition_at(slice: &str, pos: usize, base: usize) -> Option<RawDef> {
+fn definition_at(content: &Content, pos: usize) -> Option<RawDef> {
+    let slice = content.text.as_ref();
     let b = slice.as_bytes();
     let (after_label, label) = label_at(slice, pos)?;
     if b.get(after_label) != Some(&b':') {
@@ -124,9 +121,13 @@ fn definition_at(slice: &str, pos: usize, base: usize) -> Option<RawDef> {
     }
     Some(RawDef {
         def: Definition {
-            span: Span::new(base + pos, base + content_end),
+            span: Span::new(content.in_source(pos), content.in_source(content_end)),
             label: label.to_string(),
             url: url.to_string(),
+            dest: Span::new(
+                content.in_source(url_start),
+                content.in_source(url_start) + url.len(),
+            ),
             title: title.map(str::to_string),
         },
         end: consumed,
@@ -174,7 +175,7 @@ pub(super) fn label_at(slice: &str, pos: usize) -> Option<(usize, &str)> {
 }
 
 /// La destinazione, nuda o fra `<…>` — come `manual_scan_link_url`.
-fn dest_at(slice: &str, pos: usize) -> Option<(usize, &str, usize)> {
+pub(crate) fn dest_at(slice: &str, pos: usize) -> Option<(usize, &str, usize)> {
     let b = slice.as_bytes();
     if pos >= b.len() {
         return None;
@@ -227,7 +228,7 @@ fn dest_at(slice: &str, pos: usize) -> Option<(usize, &str, usize)> {
 }
 
 /// Il titolo fra `"…"`, `'…'` o `(…)` — le parentesi non si annidano.
-fn title_at(slice: &str, pos: usize) -> Option<(usize, &str)> {
+pub(crate) fn title_at(slice: &str, pos: usize) -> Option<(usize, &str)> {
     let b = slice.as_bytes();
     let (open, close) = match b.get(pos) {
         Some(b'"') => (b'"', b'"'),

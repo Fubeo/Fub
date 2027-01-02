@@ -46,6 +46,8 @@ export function openReminderPicker(view: EditorView, pos: number, anchor: Popove
   const firstDay = firstWeekday();
   const original = reminderTimeOf(task.reminder?.when ?? null);
   const boxFrom = task.boxFrom;
+  /// Il giorno segnato finché non se ne scrive un altro.
+  const given = original?.date ?? day;
 
   const body = document.createElement("div");
   body.className = "cm-fub-prop-date cm-fub-reminder-picker";
@@ -72,7 +74,7 @@ export function openReminderPicker(view: EditorView, pos: number, anchor: Popove
     quick.append(choice);
   }
 
-  const calendar = dayCalendar(own, language, today, original?.date ?? day, (day) => write({ date: day, time: clock() }));
+  const calendar = dayCalendar(own, language, today, given, (day) => write({ date: day, time: clock() }));
 
   const timeRow = document.createElement("label");
   timeRow.className = "cm-fub-prop-date-time";
@@ -130,7 +132,7 @@ export function openReminderPicker(view: EditorView, pos: number, anchor: Popove
     input.toggleAttribute("aria-invalid", !empty && !parsed);
     say(null);
     if (parsed || empty) {
-      calendar.show(parsed?.date ?? original?.date ?? null);
+      calendar.show(parsed?.date ?? given);
       timeInput.value = parsed?.time ?? original?.time ?? DEFAULT_REMINDER_TIME;
     }
   });
@@ -140,7 +142,7 @@ export function openReminderPicker(view: EditorView, pos: number, anchor: Popove
     if (input.value.trim() === "") return;
     const parsed = understood();
     if (!parsed) {
-      calendar.show(original?.date ?? null);
+      calendar.show(given);
       timeInput.value = original?.time ?? DEFAULT_REMINDER_TIME;
       say(liveStrings.t("reminder.picker.invalid", { text: input.value.trim() }));
       return;

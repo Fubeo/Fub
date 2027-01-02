@@ -12,9 +12,6 @@
 //   esito restano per lo strumento, e un'opzione cambiata durante un gesto
 //   vale dal gesto dopo: chi legge lo stato lo prende dall'esito che l'ha
 //   portato, mai da quello in volo.
-// - **La famiglia che arriva.** Uno strumento scelto mentre la sua famiglia si
-//   prepara aspetta; se la preparazione fallisce, il gesto non parte, e lo
-//   strumento di prima resta (`sceltaMentrePrepara`).
 
 import type { DrawingTool, DrawingToolState } from "../../../host/contract";
 import type { Teardown } from "../../../ui/lifetime";
@@ -133,15 +130,4 @@ export class StatiStrumenti {
       this.#ascolti.delete(ascolto);
     };
   }
-}
-
-/// Che cosa fa uno strumento scelto mentre la sua famiglia arriva: `attendi`
-/// (la casella dice che si prepara, il gesto aspetta), `avvia` (la famiglia è
-/// pronta), `errore` (non è arrivata: l'errore dice «Riprova» e lo strumento di
-/// prima resta).
-export type SceltaMentrePrepara = "attendi" | "avvia" | "errore";
-
-export function sceltaMentrePrepara(preparazione: "in-corso" | "pronta" | "fallita"): SceltaMentrePrepara {
-  if (preparazione === "pronta") return "avvia";
-  return preparazione === "in-corso" ? "attendi" : "errore";
 }

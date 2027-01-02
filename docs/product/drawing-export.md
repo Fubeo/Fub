@@ -34,7 +34,7 @@ PDF](pdf-annotations.md#esportare).
     selezione ha la sua voce.
   - «Esporta selezione…» apre la finestra sulla selezione; senza oggetti
     scelti è spenta, e dice perché.
-  - Le altre scelte (misura, sfondo, pagina) restano quelle ricordate. Come
+  - Le altre scelte (misura, sfondo) restano quelle ricordate. Come
     il resto dell'export, le voci ci sono anche in sola lettura.
 
 L'export lo fa l'host leggendo il file del vault, quindi c'è in Disegno e in
@@ -46,8 +46,8 @@ sono.
 
 ## La finestra «Esporta»
 
-A sinistra le scelte, in quattro gruppi e, per il PDF, un quinto; a destra
-l'anteprima, con la misura del file sotto. Su uno schermo stretto
+A sinistra le scelte, in quattro gruppi al più: la misura c'è per PNG e JPEG;
+a destra l'anteprima, con la misura del file sotto. Su uno schermo stretto
 l'anteprima va sopra.
 
 - **Che cosa:** il disegno intero; la selezione, se c'è, col numero degli
@@ -58,17 +58,15 @@ l'anteprima va sopra.
   una riga che dice che cosa dà.
 - **La misura**, per PNG e JPEG: la scala, da 1× a 4×, o la larghezza in
   pixel, da 1 a 16 384, che parte da quella della scala di prima.
-- **La pagina**, per il PDF, nel Completo: la carta, l'abbondanza e i
-  segni, descritti in [Per la stampa](#per-la-stampa).
 - **Lo sfondo:** la carta, o trasparente. Il JPEG non ha la trasparenza: esce
-  sempre con la carta, e la finestra lo dice.
+  sempre con la carta, e la finestra lo dice. La scelta torna con un altro
+  formato.
 
 **L'anteprima** è proprio ciò che l'host scrive, prima di scriverlo: il
 disegno ritagliato sulla tavola o sulla selezione, coi suoi caratteri e le
 immagini del vault, il più grande possibile nel suo riquadro. Sotto c'è
 una scacchiera dove il file sarà trasparente, il bianco per il JPEG e il
-PDF; un PDF su una carta col suo formato si vede sulla sua carta, col
-disegno al suo posto, l'abbondanza e i segni. Con più file, o più pagine del PDF, «‹» e «›» li sfogliano uno alla
+PDF. Con più file, o più pagine del PDF, «‹» e «›» li sfogliano uno alla
 volta, «File 2 di 3: Evaporazione». La misura sotto è quella del file: i
 pixel, contati come li conta l'host, le unità dell'SVG o le pagine del PDF
 in millimetri. Una misura che passa i limiti di un'immagine esce ridotta, e
@@ -88,8 +86,7 @@ da una casella, `Esc` chiude, e il fuoco torna dov'era.
 **Le scelte si ricordano** per disegno, su questa macchina e non nel vault,
 come la griglia: per gli ultimi 100 disegni esportati. La selezione si
 ricorda come scelta, i suoi oggetti no; delle tavole si ricordano quelle
-tolte, così una tavola nuova parte scelta. Si ricorda anche la pagina del
-PDF.
+tolte, così una tavola nuova parte scelta.
 
 ## I formati
 
@@ -112,9 +109,8 @@ PDF.
   restano vettoriali, e gli [effetti](drawing-effects.md#in-visualizzazione-e-nellexport),
   che il PDF non ha, si dipingono a 300 punti per pollice. Il disegno e la
   selezione sono una pagina; le tavole una pagina per tavola, nell'ordine
-  del disegno, ciascuna della sua misura e con un segnalibro col suo nome,
-  o tutte sulla stessa carta. Il titolo del disegno va fra le proprietà del
-  file.
+  del disegno, ciascuna della sua misura e con un segnalibro col suo nome.
+  Il titolo del disegno va fra le proprietà del file.
 
 - **Excalidraw:** un file `.excalidraw` che Excalidraw apre e modifica.
   Rettangoli, angoli tondi compresi, ellissi, rombi, linee, frecce e
@@ -143,7 +139,7 @@ avvicinati e gli stili misti di un testo ridotti al primo; in draw.io i
 gruppi sciolti e, per il disegno intero, le tavole su una pagina sola.
 
 **La misura delle immagini.** Un'immagine resta entro 16 384 pixel per lato e
-32 milioni di pixel in tutto: oltre, esce alla scala più grande che ci sta.
+33 milioni di pixel in tutto: oltre, esce alla scala più grande che ci sta.
 PNG e JPEG portano la densità della scala, 96 punti per pollice a 1×, così un
 programma di impaginazione li mette alla misura del disegno. Una pagina del
 PDF grande quanto il disegno misura il disegno, la tavola o la selezione, a
@@ -151,33 +147,11 @@ PDF grande quanto il disegno misura il disegno, la tavola o la selezione, a
 
 ## Per la stampa
 
-Il gruppo «Pagina» della finestra dice su che carta va il PDF. C'è
-nel Completo, e per chi monta l'editor con le sue parti, con la parte «Pagina di stampa del PDF»;
-senza, e di serie, la carta è «Grande quanto il disegno»: la pagina misura
-il disegno, come sempre. Le scelte della pagina si ricordano anche quando
-il gruppo non c'è.
-
-- **La carta:** A2, A3, A4, A5 e A6, Lettera US, Legale US e Tabloid, o un
-  formato personalizzato, coi due lati in millimetri, da 10 a 5 000.
-  «Orientamento» la gira «Come il disegno», in verticale o in orizzontale.
-  Il disegno sta al centro, dentro i «Margini», di serie 10 mm: «Alla sua
-  misura, ridotto se non ci sta», o «Grande quanto la carta».
-- **L'abbondanza:** quanto il disegno continua oltre il bordo da tagliare,
-  per lato, fino a 25 mm, così chi stampa taglia senza lasciare un filo
-  bianco. La carta della tavola si allarga con lei, e un oggetto che passa
-  il bordo ci entra. Un disegno che non dice la sua misura, senza
-  `viewBox` né larghezza e altezza, esce senza abbondanza, e la finestra lo
-  dice.
-- **I segni:** quelli di taglio agli angoli e quelli di registro a metà dei
-  lati, fuori dall'abbondanza, nel colore che inchiostra ogni lastra.
-- **Il posto:** se margini, abbondanza e segni non lasciano posto al
-  disegno, la finestra lo dice e non esporta.
-
-La misura sotto l'anteprima dice la carta e il disegno sulla carta, in
-millimetri e in percentuale: «Carta 297 × 210 mm · disegno 158,8 × 105,8 mm
-al 100%». Il PDF dice a chi stampa dove si taglia e dove finisce
-l'abbondanza, e chiede di stampare senza adattare la pagina e di scegliere
-il cassetto dalla sua misura.
+La pagina del PDF è grande quanto il disegno, la tavola o la selezione. La
+scelta di una carta, l'abbondanza e i segni di taglio non stanno più nella
+finestra: se ne sono andati col livello Esperto (decisione 0231). Il comando
+che esporta li accetta ancora, coi nomi della
+[pagina di stampa](../reference/scene-format-export.md#7-la-pagina-di-stampa).
 
 **«Stampa…»**, nel centro attività accanto a «Salva…» di un PDF, lo apre
 nel programma che il sistema usa per i PDF: da lì si stampa, con la
@@ -191,7 +165,9 @@ salvato.
 Il file mostra ciò che mostra un browser che apre l'SVG: la pagina del disegno,
 la tavola o il riquadro della selezione, con quello che ci sta sopra. Ciò che
 sta fuori resta fuori; della selezione entrano soltanto gli oggetti scelti,
-con la carta sotto se lo sfondo è la carta.
+con la carta sotto se lo sfondo è la carta. Una copia collegata si vede anche
+se l'originale non è scelto: nell'SVG l'originale c'è, nascosto, perché la
+copia lo ripete.
 
 - **Immagini incollate:** entrano coi loro byte, se sono PNG, JPEG, GIF o WebP.
   Il formato lo dicono i byte, non il tipo dichiarato. Un SVG incorporato come

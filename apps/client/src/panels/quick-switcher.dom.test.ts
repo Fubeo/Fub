@@ -34,6 +34,7 @@ vi.mock("../ui/tooltip", () => ({ setTooltip: fake.setTooltip }));
 vi.mock("../state/document-controller", () => ({ openDocument: fake.openDocument }));
 
 import { closeQuickSwitcher, mountQuickSwitcher, openQuickSwitcher } from "./quick-switcher";
+import { allCommands } from "../ui/commands";
 
 const hostEntries = ["notes/Alpha.md", "notes/Beta.md", "notes/Gamma.md"];
 
@@ -145,6 +146,54 @@ describe("combobox del quick switcher", () => {
 
     expect(fake.openDocument).toHaveBeenCalledWith("notes/Beta.md", { gesture: true });
     expect(fake.rememberSearch).toHaveBeenCalledWith("");
+  });
+
+  it("Invio prima della risposta apre la nota del testo scritto, non quella di prima", async () => {
+    const { input } = await openSwitcher();
+    fake.notesByName.mockResolvedValue(["notes/Riunione.md"]);
+    input.value = "riunione";
+    input.dispatchEvent(new Event("input"));
+    // Il freno dei 180 ms non è ancora passato: in lista ci sono le recenti.
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    await settleSearch();
+    expect(fake.openDocument).toHaveBeenCalledTimes(1);
+    expect(fake.openDocument).toHaveBeenCalledWith("notes/Riunione.md", { gesture: true });
+  });
+
+  it("Invio con la ricerca in volo la aspetta; una battuta dopo lo annulla", async () => {
+    const { input } = await openSwitcher();
+    const answers: ((docs: string[]) => void)[] = [];
+    fake.notesByName.mockImplementation(() => new Promise((resolve) => answers.push(resolve)));
+    const write = (text: string): void => {
+      input.value = text;
+      input.dispatchEvent(new Event("input"));
+      vi.advanceTimersByTime(180);
+    };
+    const enter = (): boolean =>
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    write("riu");
+    enter();
+    write("riunione");
+    answers[0]!(["notes/Riu.md"]);
+    await settleSearch();
+    expect(fake.openDocument).not.toHaveBeenCalled();
+    enter();
+    answers[1]!(["notes/Riunione.md"]);
+    await settleSearch();
+    expect(fake.openDocument).toHaveBeenCalledTimes(1);
+    expect(fake.openDocument).toHaveBeenCalledWith("notes/Riunione.md", { gesture: true });
+  });
+
+  it("Invio prima della risposta non crea una nota che non si è vista proporre", async () => {
+    const { input, list } = await openSwitcher();
+    fake.notesByName.mockResolvedValue([]);
+    input.value = "Nuova idea";
+    input.dispatchEvent(new Event("input"));
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    await settleSearch();
+    expect(fake.openDocument).not.toHaveBeenCalled();
+    expect(fake.createNote).not.toHaveBeenCalled();
+    expect(list.textContent).toContain("Nuova idea");
   });
 
   it("Invio ed Esc della composizione (IME) non aprono, non creano e non chiudono", async () => {
@@ -321,5 +370,29 @@ describe("combobox del quick switcher", () => {
     button.dispatchEvent(new Event("dragend", { bubbles: true }));
     vi.runAllTimers();
     expect(document.getElementById("quick-switcher")).toBeNull();
+  });
+});
+
+describe("«Cancella ricerche e note recenti»", () => {
+  it("dice cancellate solo quando dal disco sono sparite", async () => {
+    const stop = mountQuickSwitcher();
+    const run = () => allCommands().find((entry) => entry.id === "shell.history.clear")!.run!();
+    try {
+      let answer!: (gone: boolean) => void;
+      fake.forgetAll.mockReturnValueOnce(new Promise<boolean>((resolve) => { answer = resolve; }));
+      void run();
+      await settleSearch();
+      expect(fake.notify).not.toHaveBeenCalled();
+      answer(true);
+      await settleSearch();
+      expect(fake.notify).toHaveBeenCalledExactlyOnceWith("Ricerche e note recenti cancellate", "info");
+      fake.notify.mockClear();
+      fake.forgetAll.mockResolvedValueOnce(false);
+      void run();
+      await settleSearch();
+      expect(fake.notify).not.toHaveBeenCalled();
+    } finally {
+      stop();
+    }
   });
 });

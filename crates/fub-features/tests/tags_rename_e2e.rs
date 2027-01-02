@@ -114,3 +114,79 @@ fn an_invalid_name_or_the_same_name_is_refused() {
     }
     assert_eq!(vault.read("a.md"), B);
 }
+
+/// Un apostrofo in una voce non apre virgolette: la voce che segue è un tag
+/// come le altre, e le due restano due.
+#[test]
+fn an_apostrophe_in_a_tag_does_not_hide_the_next_one() {
+    for (before, after) in [
+        ("[l'progetto, progetto]", "[l'progetto, lavoro]"),
+        (
+            "[\"a'progetto\",\n  progetto]",
+            "[\"a'progetto\",\n  lavoro]",
+        ),
+        (
+            "\n- l'altro # progetto\n- progetto",
+            "\n- l'altro # progetto\n- lavoro",
+        ),
+    ] {
+        let vault = Vault::new();
+        vault.put(
+            "a.md",
+            &format!("---\ntags: {before}\nanno: 3\n---\nCorpo\n"),
+        );
+        let mut ws = vault.open();
+        ws.invoke_command(
+            TAG_RENAME,
+            serde_json::json!({"old_tag": "progetto", "new_tag": "lavoro"}),
+            InvokeMode::Apply,
+            Actor::User,
+        )
+        .unwrap();
+        assert_eq!(
+            vault.read("a.md"),
+            format!("---\ntags: {after}\nanno: 3\n---\nCorpo\n")
+        );
+    }
+}
+
+/// Cambiare solo le maiuscole è una rinomina, anche nel frontmatter.
+#[test]
+fn a_change_of_case_reaches_the_frontmatter() {
+    let vault = Vault::new();
+    vault.put("a.md", "---\ntags: [Progetto]\n---\n#Progetto\n");
+    let mut ws = vault.open();
+    ws.invoke_command(
+        TAG_RENAME,
+        serde_json::json!({"old_tag": "Progetto", "new_tag": "progetto"}),
+        InvokeMode::Apply,
+        Actor::User,
+    )
+    .unwrap();
+    assert_eq!(
+        vault.read("a.md"),
+        "---\ntags: [progetto]\n---\n#progetto\n"
+    );
+}
+
+/// `true` e `null` in un elenco YAML non sono testo: il tag andrebbe perso, e
+/// la nota resta com'è.
+#[test]
+fn a_name_that_yaml_reads_as_something_else_is_not_written_bare() {
+    for name in ["true", "null"] {
+        let vault = Vault::new();
+        let source = "---\ntags: [progetto, altro]\n---\nCorpo\n";
+        vault.put("a.md", source);
+        let mut ws = vault.open();
+        let outcome = ws
+            .invoke_command(
+                TAG_RENAME,
+                serde_json::json!({"old_tag": "progetto", "new_tag": name}),
+                InvokeMode::Apply,
+                Actor::User,
+            )
+            .unwrap();
+        assert!(outcome.partial.is_some(), "{name}: {outcome:?}");
+        assert_eq!(vault.read("a.md"), source, "{name}");
+    }
+}

@@ -22,7 +22,8 @@ disegno, o un avviso dice che non lo raggiunge. Un caricamento fallito si
 riprova al prossimo ingresso, e quando riesce l'avviso del guasto se ne va.
 La radice può avere un prefisso (`<s:svg xmlns:s="http://www.w3.org/2000/svg">`).
 Sotto il testo una riga
-dice se l'SVG non si legge («Riga N: motivo»); quando il motivo dice la riga,
+dice se l'SVG non si legge («Riga N: motivo») e, se il disegno ne tiene una,
+che resta all'ultima versione buona; quando il motivo dice la riga,
 «Vai alla riga» porta lì e la riga sbagliata si accende nel testo e nel margine
 dei numeri. Se si torna al disegno con il testo rotto e il disegno si leggeva
 prima, resta all'ultima versione buona, spento,
@@ -43,6 +44,10 @@ fila sono un passo solo), e si annulla anche dal foglio o dal pannello
 Cronologia. Con un testo che non si legge Ctrl Z riporta l'ultima versione
 buona, e Ctrl Shift Z rimette il testo di prima; in sola lettura i due tasti
 non fanno niente.
+
+Copia, Taglia e Incolla vanno a chi ha il fuoco. Col fuoco sul foglio
+riguardano gli oggetti, e il testo della sorgente, nascosta o aperta accanto,
+non cambia anche se lì era rimasta una selezione.
 
 ## Apri come sorgente
 

@@ -3,17 +3,19 @@
 //! Una menzione è il nome di una nota (o un suo alias) scritto **in prosa**: in
 //! un paragrafo, un titolo, una cella, come parola intera. Non lo è il testo che
 //! sta già dentro un collegamento (`[[Progetti/Alpha|Alfa]]`), dentro il codice
-//! (`` `_index` ``, un blocco recintato), in un tag, in una formula o nel
-//! frontmatter: collegarlo vorrebbe dire scrivere un link dentro un link o
-//! dentro il codice, e il documento si rovina (`_[[[[index]]]]`).
+//! (`` `_index` ``, un blocco recintato), in un indirizzo scritto nudo
+//! (`https://sito.it/Alpha`), in un tag, in una formula, in un commento o nel frontmatter:
+//! collegarlo vorrebbe dire scrivere un link dentro un link o dentro il codice,
+//! e il documento si rovina (`_[[[[index]]]]`).
 //!
 //! La regola sta qui una volta sola, e la usano tutti quelli che ne hanno
 //! bisogno: le due liste del pannello (menzioni entranti e uscenti) e il
 //! comando [`MENTION_LINK`], che la ricontrolla sul testo attuale prima di
 //! scrivere. La struttura viene dal modello del formato (blocchi, link, tag
-//! con i loro span); l'unico pezzo di sintassi letto dal sorgente è il codice
-//! in linea, che il modello porta senza posizione: le coppie di apici inversi
-//! della stessa lunghezza, come le legge CommonMark.
+//! con i loro span); dal sorgente si leggono i due pezzi di sintassi di cui il
+//! modello non dice la posizione: il codice in linea (le coppie di apici inversi
+//! della stessa lunghezza, come le legge CommonMark) e gli indirizzi nudi, che
+//! la Lettura mostra come link.
 //!
 //! Il collegamento è un comando, e non una scrittura della vista, perché un
 //! comando dichiara il proprio inverso: la conversione è **una** voce della
@@ -25,8 +27,9 @@ use fub_abi::command::{
 };
 use fub_abi::edit::{EditRequest, Revision, TextEdit};
 use fub_abi::error::PluginError;
-use fub_abi::model::{Block, DocumentModel, Inline, Span};
+use fub_abi::model::{canonical_anchor, custom_kind, Block, DocId, DocumentModel, Inline, Span};
 use fub_abi::options::source::PROSE;
+use fub_abi::rules::composition::is_accent;
 use fub_abi::text::{Arg, Text};
 use fub_abi::traits::{CommandProvider, HostApi};
 
@@ -52,6 +55,8 @@ pub(super) const E_ARGS: &str = "mention.e_args";
 #[derive(Debug, Default)]
 pub(super) struct Prose {
     ranges: Vec<(usize, usize)>,
+    /// Le celle di tabella.
+    cells: Vec<Span>,
 }
 
 impl Prose {
@@ -60,16 +65,21 @@ impl Prose {
     /// Le foglie sono i blocchi che portano testo in linea (paragrafi, titoli,
     /// celle), dentro liste, citazioni e blocchi personalizzati che ne hanno;
     /// da ciascuna si tolgono i link, i tag, i nodi in linea personalizzati
-    /// (le formule) e il codice in linea. Il frontmatter, i blocchi di codice e
-    /// ciò che il modello non porta come testo restano fuori da sé. Uno span
-    /// del modello che non cade in `source` non è prosa: il modello non è di
-    /// questo testo, e meglio nessuna menzione che una sbagliata.
+    /// (le formule), il codice in linea e gli indirizzi nudi. Il frontmatter,
+    /// i blocchi di codice e ciò che il modello non porta come testo restano
+    /// fuori da sé. Uno span del modello che non cade in `source` non è prosa:
+    /// il modello non è di questo testo, e meglio nessuna menzione che una
+    /// sbagliata.
     pub(super) fn of(model: &DocumentModel, source: &str) -> Self {
         let mut leaves = Vec::new();
+        let mut cells = Vec::new();
         let mut excluded: Vec<Span> = model.links.iter().map(|link| link.span).collect();
         for block in &model.body {
-            walk_block(block, &mut leaves, &mut excluded);
+            walk_block(block, source, &mut leaves, &mut cells, &mut excluded);
         }
+        // L'id di un blocco (`^riunione`) è il suo nome, non una parola della frase.
+        excluded.extend(model.anchors.iter().map(|anchor| anchor.marker));
+        leaves.extend(&cells);
         let mut ranges = Vec::new();
         for leaf in leaves {
             let Some(text) = source.get(leaf.start..leaf.end) else {
@@ -81,6 +91,10 @@ impl Prose {
                 .map(|span| (span.start.max(leaf.start), span.end.min(leaf.end)))
                 .collect();
             cuts.extend(code_spans(text, leaf.start));
+            cuts.sort_unstable();
+            let comments = comments(text, leaf.start, &cuts);
+            cuts.extend(comments);
+            cuts.extend(bare_addresses(text, leaf.start));
             cuts.sort_unstable();
             let mut at = leaf.start;
             for (start, end) in cuts {
@@ -94,11 +108,22 @@ impl Prose {
             }
         }
         ranges.sort_unstable();
-        Prose { ranges }
+        Prose { ranges, cells }
+    }
+
+    /// Il byte `at` sta in una cella di tabella.
+    fn in_cell(&self, at: usize) -> bool {
+        self.cells
+            .iter()
+            .any(|cell| cell.start <= at && at < cell.end)
     }
 
     /// `source[start..end]` è una menzione: sta tutta nella prosa ed è una
-    /// parola intera (prima e dopo, niente lettere né cifre).
+    /// parola intera (prima e dopo, niente lettere né cifre, e dopo niente
+    /// accento scritto come segno a parte: «Caffe» non è «Caffè»). Dopo una
+    /// `[`, una barra rovescia o un `!` non lo è: il link si leggerebbe con quel
+    /// segno (`[[[riunione]]]`, `\[[riunione]]`, `![[riunione]]`) e non sarebbe
+    /// più un link, o mostrerebbe la nota intera.
     pub(super) fn is_mention(&self, source: &str, start: usize, end: usize) -> bool {
         if start >= end || source.get(start..end).is_none() {
             return false;
@@ -108,7 +133,13 @@ impl Prose {
             i => end <= self.ranges[i - 1].1,
         };
         let word = |c: Option<char>| c.is_some_and(char::is_alphanumeric);
-        inside && !word(source[..start].chars().next_back()) && !word(source[end..].chars().next())
+        let before = source[..start].chars().next_back();
+        let after = source[end..].chars().next();
+        inside
+            && !word(before)
+            && !matches!(before, Some('[' | '\\' | '!'))
+            && !word(after)
+            && !after.is_some_and(is_accent)
     }
 
     /// Le menzioni di `name` in `source`, come span in byte.
@@ -124,27 +155,56 @@ impl Prose {
     }
 }
 
-fn walk_block(block: &Block, leaves: &mut Vec<Span>, excluded: &mut Vec<Span>) {
+/// Il marcatore dell'id scritto in coda al testo di un blocco. Quelli del
+/// documento stanno già in `model.anchors`; quelli dentro una nota a piè di
+/// pagina che nessuno cita no, perché non sono un posto dove arrivare.
+fn own_marker(source: &str, span: Span, id: &str) -> Option<Span> {
+    let text = source.get(span.start..span.end)?;
+    let at = text.rfind('^')?;
+    let written = text[at + 1..].split_whitespace().next()?;
+    (canonical_anchor(written) == canonical_anchor(id))
+        .then(|| Span::new(span.start + at, span.start + at + 1 + written.len()))
+}
+
+fn walk_block(
+    block: &Block,
+    source: &str,
+    leaves: &mut Vec<Span>,
+    cells: &mut Vec<Span>,
+    excluded: &mut Vec<Span>,
+) {
     match block {
-        Block::Heading { inlines, span, .. } | Block::Paragraph { inlines, span, .. } => {
+        Block::Heading {
+            inlines,
+            span,
+            explicit_anchor: id,
+            ..
+        }
+        | Block::Paragraph {
+            inlines,
+            span,
+            anchor: id,
+            ..
+        } => {
             leaves.push(*span);
+            excluded.extend(id.as_deref().and_then(|id| own_marker(source, *span, id)));
             walk_inlines(inlines, excluded);
         }
         Block::List { items, .. } => {
             for item in items {
                 for block in &item.blocks {
-                    walk_block(block, leaves, excluded);
+                    walk_block(block, source, leaves, cells, excluded);
                 }
             }
         }
         Block::Quote { blocks, .. } | Block::Custom { blocks, .. } => {
             for block in blocks {
-                walk_block(block, leaves, excluded);
+                walk_block(block, source, leaves, cells, excluded);
             }
         }
         Block::Table { head, rows, .. } => {
             for cell in head.iter().chain(rows).flat_map(|row| &row.cells) {
-                leaves.push(cell.span);
+                cells.push(cell.span);
                 walk_inlines(&cell.inlines, excluded);
             }
         }
@@ -157,6 +217,14 @@ fn walk_block(block: &Block, leaves: &mut Vec<Span>, excluded: &mut Vec<Span>) {
 fn walk_inlines(inlines: &[Inline], excluded: &mut Vec<Span>) {
     for inline in inlines {
         match inline {
+            // Li fanno le regole di `blocks.rs` dopo la lettura, e il loro span è
+            // quello di tutto il blocco: toglierlo toglierebbe la frase intera. I
+            // commenti li trova `comments`, le parole evidenziate sono prosa.
+            Inline::Custom { custom_kind, .. }
+                if matches!(
+                    custom_kind.as_str(),
+                    custom_kind::COMMENT | custom_kind::HIGHLIGHT
+                ) => {}
             Inline::Link { span, .. }
             | Inline::TagRef { span, .. }
             | Inline::Custom { span, .. } => excluded.push(*span),
@@ -211,6 +279,116 @@ fn code_spans(text: &str, base: usize) -> Vec<(usize, usize)> {
     }
     out
 }
+
+/// I commenti `%%…%%` di `text` (che comincia al byte `base` del sorgente),
+/// segni compresi: ciò che l'autore scrive per sé non è una frase della nota. Il
+/// modello non dice dove sta un commento, e lo porta solo quando sta tutto in un
+/// testo: lo dicono i segni. Dentro ciò che testo non è (`skip`, in ordine:
+/// codice, formule, link) e sotto un escape `%%` non è un segno; uno senza
+/// compagno non toglie niente. Un messaggio dell'archivio delle discussioni che
+/// finisce per `%` si chiude con `%\%%` (`docs/reference/note-conventions.md`).
+fn comments(text: &str, base: usize, skip: &[(usize, usize)]) -> Vec<(usize, usize)> {
+    let bytes = text.as_bytes();
+    let mut skip = skip.iter().peekable();
+    let mut out = Vec::new();
+    let mut open = None;
+    let mut i = 0;
+    while i < bytes.len() {
+        if let Some(&(_, end)) = skip.next_if(|&&(start, _)| start <= base + i) {
+            i = i.max(end - base);
+        } else if bytes[i] == b'\\' {
+            let archive = open.filter(|&start| {
+                let message = &text[start - base + 2..];
+                bytes[i - 1] == b'%'
+                    && bytes[i + 1..].starts_with(b"%%")
+                    && (message.starts_with('>') || message.starts_with("fub:"))
+            });
+            i += 2;
+            if let Some(start) = archive {
+                i += 1;
+                out.push((start, base + i));
+                open = None;
+            }
+        } else if bytes[i..].starts_with(b"%%") {
+            i += 2;
+            match open.take() {
+                Some(start) => out.push((start, base + i)),
+                None => open = Some(base + i - 2),
+            }
+        } else {
+            i += 1;
+        }
+    }
+    out
+}
+
+/// Gli indirizzi scritti nudi in `text` (che comincia al byte `base` del
+/// sorgente): `schema://…`, `mailto:…`, `www.…` dal loro inizio fino allo
+/// spazio o a un `<`, e la parola che contiene una mail. Un po' più largo dei
+/// link della Lettura apposta: una menzione in meno costa un gesto, una dentro
+/// un indirizzo lo rompe.
+fn bare_addresses(text: &str, base: usize) -> Vec<(usize, usize)> {
+    let mut out = Vec::new();
+    let mut at = 0;
+    for word in text.split(|c: char| c.is_whitespace() || matches!(c, '<' | '>')) {
+        if let Some(start) = address_start(word) {
+            out.push((base + at + start, base + at + word.len()));
+        }
+        // Un separatore può essere lungo più di un byte (uno spazio unificatore).
+        at += word.len();
+        at += text[at..].chars().next().map_or(0, char::len_utf8);
+    }
+    out
+}
+
+/// Dove comincia l'indirizzo nella parola `word`, se c'è.
+fn address_start(word: &str) -> Option<usize> {
+    let after = |at: usize| word[at..].chars().next().is_some_and(char::is_alphanumeric);
+    let scheme = word.match_indices("://").find_map(|(at, sign)| {
+        let start = word[..at]
+            .rfind(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.')))
+            .map_or(0, |i| {
+                i + word[i..].chars().next().map_or(1, char::len_utf8)
+            });
+        (start < at && word.len() > at + sign.len()).then_some(start)
+    });
+    let prefix = ["www.", "mailto:"].into_iter().filter_map(|sign| {
+        // Il segno vale con qualunque maiuscola (`WWW.`).
+        let mut windows = word.as_bytes().windows(sign.len()).enumerate();
+        windows.find_map(|(at, seen)| {
+            (seen.eq_ignore_ascii_case(sign.as_bytes())
+                && after(at + sign.len())
+                && !word[..at]
+                    .chars()
+                    .next_back()
+                    .is_some_and(char::is_alphanumeric))
+            .then_some(at)
+        })
+    });
+    let mail = word.match_indices('@').find_map(|(at, _)| {
+        let start = word[..at]
+            .rfind(|c: char| !(c.is_alphanumeric() || matches!(c, '+' | '-' | '.' | '_')))
+            .map_or(0, |i| {
+                i + word[i..].chars().next().map_or(1, char::len_utf8)
+            });
+        let host = word[at + 1..].find('.').map(|dot| at + 1 + dot);
+        (start < at && after(at + 1) && host.is_some_and(|dot| after(dot + 1))).then_some(start)
+    });
+    scheme.into_iter().chain(prefix).chain(mail).min()
+}
+
+/// I nomi che si cercano di una nota: il suo e i suoi alias, una volta l'uno,
+/// il suo per primo.
+pub(super) fn names(doc: &DocId, aliases: Vec<String>) -> Vec<String> {
+    let mut seen = std::collections::BTreeSet::new();
+    std::iter::once(doc.page_name().to_string())
+        .chain(aliases)
+        .filter(|name| !name.is_empty() && seen.insert(name.clone()))
+        .collect()
+}
+
+/// Quanti nomi di una nota si cercano al più.
+pub(super) const MAX_NAMES: usize = 32;
 
 /// Il comando che collega una menzione.
 pub struct MentionCommands;
@@ -302,7 +480,8 @@ fn link_mention(
     if host.document_revision(&doc)? != expected || source.get(start..end) != Some(mention) {
         return Err(changed());
     }
-    if !Prose::of(&model, &source).is_mention(&source, start, end) {
+    let prose = Prose::of(&model, &source);
+    if !prose.is_mention(&source, start, end) {
         return Err(PluginError::Conflict(Text::message(
             E_NOT_A_MENTION,
             vec![Arg::text(A_MENTION, mention)],
@@ -317,6 +496,11 @@ fn link_mention(
         &doc,
         &crate::formats::wikilink(&reference, Some(mention), false),
     )?;
+    let link = if prose.in_cell(start) {
+        crate::formats::in_table_cell(&link)
+    } else {
+        link
+    };
     let request = EditRequest::new(
         expected,
         vec![TextEdit::replace(Span::new(start, end), link)],
@@ -356,11 +540,26 @@ mod tests {
     use fub_abi::FormatProvider;
     use fub_sdk::testing::MemoryHost;
 
-    fn prose(source: &str) -> Prose {
-        let model = fub_format_markdown::MarkdownProvider::new()
-            .parse(&source.into(), &ParseContext::obsidian("nota.md"))
+    /// Il modello come lo dà il kernel: la lettura e poi le regole di
+    /// `blocks.rs`, i cui nodi hanno lo span di tutto il blocco.
+    fn model(source: &str) -> DocumentModel {
+        let ctx = ParseContext::obsidian("nota.md");
+        let mut model = fub_format_markdown::MarkdownProvider::new()
+            .parse(&source.into(), &ctx)
             .expect("si legge");
-        Prose::of(&model, source)
+        let mut rules = fub_kernel::SyntaxRegistry::new();
+        rules
+            .register(Box::new(crate::blocks::CommentRule))
+            .expect("si registra");
+        rules
+            .register(Box::new(crate::blocks::HighlightRule))
+            .expect("si registra");
+        rules.apply(&mut model, &ctx, "markdown");
+        model
+    }
+
+    fn prose(source: &str) -> Prose {
+        Prose::of(&model(source), source)
     }
 
     fn found(source: &str, name: &str) -> Vec<String> {
@@ -369,6 +568,35 @@ mod tests {
             .mentions(source, name)
             .map(|(start, end)| format!("{start}:{}", &source[start..end]))
             .collect()
+    }
+
+    /// Un indirizzo scritto nudo è un collegamento già da sé: «Collega» su un
+    /// suo pezzo lo spezzerebbe. Vale anche in una cella, e per una mail.
+    #[test]
+    fn a_bare_address_is_not_prose() {
+        for source in [
+            "Vedi https://sito.it/Alpha/doc per il resto.\n",
+            "Vedi (www.sito.it/Alpha).\n",
+            "Vedi **HTTPS://sito.it/?q=Alpha&b=1**.\n",
+            "Vedi <https://sito.it/Alpha>.\n",
+            "Vedi obsidian://open?file=Alpha.\n",
+            "Scrivi a Alpha@sito.it o a mailto:x@Alpha.it.\n",
+            "Vedi WWW.sito.it/Alpha, o Www.Alpha.it.\n",
+            "Vedi MAILTO:Alpha@localhost.\n",
+            "| a | b |\n| --- | --- |\n| https://sito.it/Alpha | x |\n",
+        ] {
+            assert!(found(source, "Alpha").is_empty(), "{source}");
+        }
+        for (source, at) in [
+            ("https://sito.it/Alpha e Alpha dopo\n", "24:Alpha"),
+            ("Alpha: https://sito.it\n", "0:Alpha"),
+            ("Alpha(https://sito.it)\n", "0:Alpha"),
+            ("Le www. e Alpha, @Alpha no\n", "10:Alpha"),
+            ("sito.it/Alpha\n", "8:Alpha"),
+            ("tra // e Alpha :// niente\n", "9:Alpha"),
+        ] {
+            assert_eq!(found(source, "Alpha")[0], at, "{source}");
+        }
     }
 
     /// IMP-102: il testo dentro un collegamento non è una menzione, né il
@@ -403,6 +631,76 @@ mod tests {
 
     /// Una parola dentro un'altra non è una menzione; frontmatter, tag e
     /// formule nemmeno.
+    /// Ciò che l'autore scrive per sé non è una frase della nota, nemmeno quando
+    /// un grassetto o un a capo spezzano il commento.
+    #[test]
+    fn the_text_inside_a_comment_is_not_a_mention() {
+        for hidden in [
+            "%%riunione%%",
+            "a %%la riunione di ieri%% b",
+            "a %%b **c** riunione%% d",
+            "a %%b\nriunione%% c",
+            "%%a `%%` riunione%% b",
+            "$100%%$ e %%b **c** riunione%% d",
+            "[a](https://sito.it/%%) e %%b **c** riunione%% d",
+            "%%fub:risolto 2026-11-16 14:02: sconto 10%\\%%\n%%> @Luca: **ok** riunione%%",
+        ] {
+            assert_eq!(found(hidden, "riunione"), Vec::<String>::new(), "{hidden}");
+        }
+        for (shown, at) in [
+            ("%%a%% riunione %%b%%", 6),
+            ("sconto 100%% riunione", 13),
+            ("`%%` riunione `%%`", 5),
+            ("\\%%a riunione %%b%%", 5),
+            ("$100%%$ alla riunione vale $50%%$.", 13),
+            (
+                "[a](https://sito.it/%%) riunione [b](https://sito.it/%%)",
+                24,
+            ),
+        ] {
+            assert_eq!(
+                found(shown, "riunione"),
+                [format!("{at}:riunione")],
+                "{shown}"
+            );
+        }
+    }
+
+    /// Le parole evidenziate sono della frase, e un'evidenziazione non toglie
+    /// quelle accanto.
+    #[test]
+    fn highlighted_words_are_prose() {
+        for (source, at) in [
+            ("==giallo== e riunione", 13),
+            ("la ==riunione== di ieri", 5),
+            ("# ==Titolo== riunione", 13),
+        ] {
+            assert_eq!(
+                found(source, "riunione"),
+                [format!("{at}:riunione")],
+                "{source}"
+            );
+        }
+        let table = "| a |\n|---|\n| ==x== riunione |\n";
+        assert_eq!(found(table, "riunione").len(), 1);
+    }
+
+    /// Il link scritto dopo una `[` o una barra rovescia non sarebbe un link, e
+    /// dopo un `!` mostrerebbe la nota intera.
+    #[test]
+    fn a_name_after_a_bracket_or_a_backslash_is_not_a_mention() {
+        for held in [
+            "[riunione]",
+            "[riunione di ieri]",
+            "a \\riunione",
+            "Ecco!riunione",
+        ] {
+            assert_eq!(found(held, "riunione"), Vec::<String>::new(), "{held}");
+        }
+        assert_eq!(found("[la riunione]", "riunione"), ["4:riunione"]);
+        assert_eq!(found("- [ ] riunione", "riunione"), ["6:riunione"]);
+    }
+
     #[test]
     fn a_mention_is_a_whole_word_in_the_body() {
         assert!(found("reindexing\n", "index").is_empty());
@@ -415,6 +713,52 @@ mod tests {
         assert_eq!(found(source, "Alfa"), [format!("{at}:Alfa")]);
     }
 
+    /// L'id di un blocco è il nome con cui altre note lo citano: collegarlo lo
+    /// toglierebbe, e i collegamenti al blocco non porterebbero più lì.
+    #[test]
+    fn the_id_of_a_block_is_not_a_mention() {
+        let source = "Parlato alla riunione. ^riunione\n\n- la riunione ^riunione\n";
+        let at = source.rfind("riunione ^").unwrap();
+        assert_eq!(
+            found(source, "riunione"),
+            ["13:riunione".to_owned(), format!("{at}:riunione")]
+        );
+        // Anche in una nota a piè di pagina che nessuno cita.
+        for source in [
+            "[^1]: parlato qui ^riunione\n",
+            "[^1]: # Titolo ^Riunione\n",
+            "[^1]: Titolo ^riunione\n    ===\n",
+        ] {
+            assert!(found(source, "riunione").is_empty(), "{source}");
+            assert!(found(source, "Riunione").is_empty(), "{source}");
+        }
+        assert_eq!(
+            found("[^1]: la riunione ^riunione\n", "riunione"),
+            ["9:riunione"]
+        );
+    }
+
+    /// Un accento scritto come segno a parte è della parola che segna.
+    #[test]
+    fn a_combining_accent_belongs_to_the_word() {
+        assert!(found("il Caffe\u{301} qui\n", "Caffe").is_empty());
+        assert_eq!(found("il Caffe qui\n", "Caffe"), ["3:Caffe"]);
+    }
+
+    /// Il nome dentro un tag HTML o un commento HTML non si legge nella nota.
+    #[test]
+    fn the_text_inside_an_html_tag_is_not_a_mention() {
+        for hidden in [
+            "un <span title=\"Alpha\">nome</span> qui\n",
+            "un <!-- Alpha --> qui\n",
+            "<div class=\"Alpha\">\nx\n</div>\n",
+            "vedi[^Alpha]\n\n[^Alpha]: nota\n",
+        ] {
+            assert!(found(hidden, "Alpha").is_empty(), "{hidden}");
+        }
+        assert_eq!(found("un <b>Alpha</b>\n", "Alpha"), ["6:Alpha"]);
+    }
+
     /// Le liste, le citazioni e le tabelle sono prosa.
     #[test]
     fn lists_quotes_and_tables_are_prose() {
@@ -423,12 +767,9 @@ mod tests {
     }
 
     fn note(source: &str) -> MemoryHost {
-        let model = fub_format_markdown::MarkdownProvider::new()
-            .parse(&source.into(), &ParseContext::obsidian("nota.md"))
-            .expect("si legge");
         MemoryHost::new()
             .with_document("nota.md", source)
-            .with_model("nota.md", model)
+            .with_model("nota.md", model(source))
     }
 
     fn revision(host: &MemoryHost) -> String {
@@ -507,6 +848,55 @@ mod tests {
             let err = link(&mut host, "index", at, &read, InvokeMode::Apply).expect_err(text);
             assert!(matches!(err, PluginError::Conflict(_)), "{text}: {err:?}");
             assert_eq!(source(&host), text);
+        }
+    }
+
+    /// In una cella la `|` del testo del link chiuderebbe la colonna: si scrive
+    /// `\\|`, la riga tiene le sue celle e il link porta dove deve.
+    #[test]
+    fn an_alias_in_a_table_cell_keeps_the_row_whole() {
+        for before in [
+            "| chi | quando |\n|---|---|\n| Mario Rossi | ieri |\n",
+            "| Mario Rossi | quando |\n|---|---|\n| io | ieri |\n",
+            "> | chi | quando |\n> |---|---|\n> | con Mario Rossi | ieri |\n",
+        ] {
+            let mut host = note(before);
+            let read = revision(&host);
+            let at = before.find("Mario").unwrap();
+            let outcome =
+                link(&mut host, "Mario Rossi", at, &read, InvokeMode::Apply).expect("collega");
+            let after = source(&host);
+            assert_eq!(
+                after,
+                before.replace("Mario Rossi", "[[people/Rossi.md\\|Mario Rossi]]")
+            );
+            let model = fub_format_markdown::MarkdownProvider::new()
+                .parse(&after.as_str().into(), &ParseContext::obsidian("nota.md"))
+                .expect("si legge");
+            let [link] = model.links.as_slice() else {
+                panic!("un link solo: {:?}", model.links);
+            };
+            assert_eq!(
+                link.target,
+                fub_abi::model::LinkTarget::wiki("people/Rossi.md")
+            );
+            let table = match &model.body[0] {
+                Block::Quote { blocks, .. } => &blocks[0],
+                block => block,
+            };
+            let Block::Table { head, rows, .. } = table else {
+                panic!("resta una tabella: {table:?}");
+            };
+            for row in head.iter().chain(rows) {
+                assert_eq!(row.cells.len(), 2, "{after}");
+            }
+            let undo = outcome.undo.expect("si annulla");
+            let [UndoStep::Edit(step)] = undo.steps.as_slice() else {
+                panic!("un passo solo: {:?}", undo.steps);
+            };
+            host.apply_edit(&step.doc, step.edit.clone())
+                .expect("annulla");
+            assert_eq!(source(&host), before);
         }
     }
 

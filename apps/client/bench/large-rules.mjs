@@ -57,6 +57,41 @@ export function worst(values) {
   return values.reduce((a, b) => Math.max(a, b), 0);
 }
 
+// # I giri di conferma dei compiti lunghi
+//
+// Il compito lungo peggiore fuori dai passi, a 49 900 elementi, non ha tre
+// giri uguali. In 151 corse di CI fra il 30 dicembre 2026 e il 1° gennaio
+// 2027 il primo giro della scelta passava i 50 ms 54 volte (il lavoro che si
+// fa una volta, a pagina fredda), gli altri due 5 volte su 302; per il tratto
+// 42 volte e 7 su 302.
+// Col primo giro già sopra, la mediana di tre la decide un solo giro caldo
+// storto: 75, 58 e 0 ms, o 211, 0 e 60, su commit di soli documenti. Non sono
+// pause senza codice: il compito è quello dei pannelli (`panelsTask`), che
+// negli altri giri caldi delle stesse corse ne dura da 12 a 24.
+//
+// Così, quando la mediana dei primi giri è sopra la soglia ma i giri non sono
+// d'accordo, se ne fanno altri `CONFIRM_REPEATS` e giudica la mediana di
+// tutti, con la stessa soglia. Una lentezza vera torna in quasi ogni giro e
+// resta rossa; tre giri tutti sopra lo sono subito, e un verde non costa
+// niente. Passi, assestamenti e pause si giudicano sempre sui primi giri.
+
+/// Quanti giri in più, quando i primi non sono d'accordo. Pari, perché con
+/// `REPEATS` la mediana resti una misura vera.
+export const CONFIRM_REPEATS = 4;
+
+/// Se i primi giri sono rossi ma discordi: la mediana è sopra la soglia, e
+/// almeno uno non la passa.
+export function needsConfirm(samples, limit) {
+  return !judgeSamples(samples, limit).pass && samples.some((ms) => ms <= limit);
+}
+
+/// Il giudizio dei primi giri, e dei giri di conferma se servivano. Quelli
+/// fatti senza bisogno (Annulla segue il tratto) non contano: un esito già
+/// deciso non cambia.
+export function judgeConfirmed(samples, extra, limit) {
+  return judgeSamples(needsConfirm(samples, limit) ? [...samples, ...extra] : samples, limit);
+}
+
 // # L'apertura, in proporzione alla macchina
 //
 // L'apertura si misura una volta per disegno, e il suo tempo dipende dal

@@ -128,19 +128,21 @@ quello di sempre.
   non si sceglie. Le maschere d'opacità, il gruppo a foratura e la fusione
   isolata non ci sono ancora.
 - **Contorno**, solo col Disegno completo: lo Spessore, gli Estremi (Piatti,
-  Arrotondati, Sporgenti), gli Angoli (Vivi, Arrotondati, Smussati) e
-  «Tratteggiato», che acceso apre Trattino e Spazio; spento, il contorno torna
-  pieno. Un tratteggio con più di due lunghezze lo dice, e scrivere un trattino
-  o uno spazio lo sostituisce con quei due. Lo spessore e le lunghezze non
-  scendono sotto zero: un valore negativo diventa zero, e uno sopra 1000 porta a
-  1000. Lo stesso spessore che c’è già non fa nessun passo di Annulla. Un oggetto
-  senza contorno ha la sezione spenta: il pannello non gliene aggiunge uno. Il
-  Limite dell’angolo e
-  l’Allineamento si vedono spenti, a 4 e «Al centro», perché il file SVG non li
-  scrive. Con niente di scelto, con soli testi o tratti dell’Inchiostro, che un
-  contorno non l’hanno, o con un oggetto bloccato, la sezione è spenta e dice
-  perché; valori diversi fra gli oggetti scelti dicono «Più valori». Ogni
-  cambio è un passo di Annulla. Il profilo dello spessore non c’è ancora.
+  Arrotondati, Sporgenti), gli Angoli (Vivi, Arrotondati, Smussati), il Limite
+  dell’angolo (solo con gli angoli vivi) e l’Allineamento: al centro, o
+  all’interno e all’esterno se ogni oggetto scelto è una forma chiusa.
+  «Tratteggiato» apre tre coppie di Trattino e Spazio, con le lunghezze esatte o
+  adattate ad angoli ed estremità; spento, il contorno torna pieno. Le punte
+  d’inizio e di fine si scelgono e si scambiano; con almeno una punta si
+  cambiano la loro scala, legata o no fra le due, e il loro allineamento. Lo
+  spessore e le lunghezze non scendono sotto zero: un valore negativo diventa
+  zero, e uno sopra 1000 porta a 1000. Lo stesso spessore che c’è già non fa
+  nessun passo di Annulla. Un oggetto senza contorno ha la sezione spenta, che
+  dice dove darglielo: in «Colore». Con niente di scelto, con soli testi o
+  tratti dell’Inchiostro, che un contorno non l’hanno, o con un oggetto
+  bloccato, la sezione è spenta e dice perché; valori diversi fra gli oggetti
+  scelti dicono «Più valori». Ogni cambio è un passo di Annulla. Il profilo
+  dello spessore non c’è ancora.
 - **Sfumatura**, solo col Disegno completo: la sfumatura, lineare o radiale,
   del Riempimento o del Contorno, scelti in «Colore». Un colore pieno ha
   «Crea una sfumatura», che lo fa sfumare dal bianco al nero; il pulsante
@@ -271,13 +273,15 @@ vista, in `grid.bar`.
 
 Nel Semplice, sopra la scelta, c'è una **barretta** con le azioni di tutti i
 giorni: «Punti» (un tracciato o una forma sola), «Scrivi» (un testo solo),
-«Duplica», «Ruota di 90°», «Blocca» o «Sblocca», «Elimina» e «Altro», che apre
-il menu della scelta. Con «Punti» la barretta diventa quella dei punti: «Rendi
+«Duplica», «Ruota di 90°», «Blocca», «Elimina» e «Altro», che apre
+il menu della scelta. Un oggetto bloccato non si sceglie: si riprende con
+«Sblocca tutto» ([Disegni, selezione
+avanzata](drawing-selection.md#bloccare-e-nascondere)). Con «Punti» la barretta diventa quella dei punti: «Rendi
 curvo», «Togli il punto» e «Fine»; i primi due valgono sui punti scelti, con gli
 stessi comandi della fila dei punti del Completo
 (`apps/client/src/editors/spatial/motore/comando-punti.ts`). Una voce che adesso
-non vale resta spenta ma raggiungibile: il suggerimento dice perché (la scelta
-bloccata, nessun punto scelto), e premuta lo dice a chi usa un lettore di
+non vale resta spenta ma raggiungibile: il suggerimento dice perché (il
+documento in sola lettura, nessun punto scelto), e premuta lo dice a chi usa un lettore di
 schermo. Le parole sono quelle del catalogo, in italiano e in inglese
 (`apps/client/src/editors/spatial/tools/editor/barretta.ts`).
 
@@ -285,7 +289,7 @@ La barretta sta al centro della scelta, sopra la manopola che ruota (14 pixel
 sopra i punti); se lì non entra o coprirebbe gli strumenti che galleggiano
 sulla tavola (la barra fluttuante o la colonna) va sotto la scelta, e resta
 sempre a 6 pixel dai bordi. Compare salendo di 4 pixel in 140 ms; col moto
-ridotto solo con la dissolvenza. Durante un trascinamento si nasconde.
+ridotto c'è subito. Durante un trascinamento si nasconde.
 
 Nel Semplice prende il posto della barra della selezione del Completo, che
 lì non ha azioni: la barra «Disponi», i collegamenti e l'opacità sono parti

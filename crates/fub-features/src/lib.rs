@@ -113,11 +113,65 @@ mod counted;
 mod formats;
 #[cfg(feature = "formatting")]
 pub mod formatting;
+// Dove stanno i link delle proprietà: li riscrivono la rinomina di una nota,
+// quella di un titolo e l'unione.
+#[cfg(any(feature = "commands", feature = "outline", feature = "template"))]
+mod frontmatter_links;
+// Quali link delle proprietà arrivano a una nota, e il nome nuovo da scriverci.
+#[cfg(any(feature = "commands", feature = "template"))]
+#[allow(dead_code)]
+mod property_links;
+// Il frontmatter nella sorgente (dove finisce, quali righe sono di quale
+// chiave): lo usano proprietà, tag, link rinominati e modelli.
+#[cfg(any(
+    feature = "commands",
+    feature = "outline",
+    feature = "properties",
+    feature = "tags",
+    feature = "template",
+    feature = "draw"
+))]
+#[allow(dead_code)]
+mod frontmatter;
+// I link e le note a piè di pagina di un testo che cambia nota: «Sposta in…»,
+// l'estrazione, l'unione e il passaggio fra una nota e una lavagna; il pannello
+// delle note a piè di pagina usa le stesse.
+#[cfg(any(
+    feature = "commands",
+    feature = "template",
+    feature = "outline",
+    feature = "lavagna"
+))]
+#[allow(dead_code)]
+mod carried;
+#[cfg(any(
+    feature = "commands",
+    feature = "template",
+    feature = "outline",
+    feature = "lavagna"
+))]
+#[allow(dead_code)]
+mod footnotes;
 #[cfg(feature = "graph")]
 pub mod graph;
 pub mod inventory;
 #[cfg(feature = "lavagna")]
 pub mod lavagna;
+// Un file che nasce da un comando, col suo nome: disegni, annotazioni di un
+// PDF, lavagne e Basi; non nomina nessuna feature.
+#[cfg(any(feature = "draw", feature = "lavagna", feature = "base"))]
+#[allow(dead_code)]
+mod new_names;
+// Le righe intere di una nota e ciò che si toglie quando un blocco la lascia:
+// le usano i comandi sui blocchi e la lavagna; non nomina nessuna feature.
+#[cfg(any(
+    feature = "commands",
+    feature = "lavagna",
+    feature = "template",
+    feature = "outline"
+))]
+#[allow(dead_code)]
+mod source_lines;
 // I tipi di nota: i modelli ne creano le note, le proprietà ne cambiano il
 // tipo e dicono quando manca. Ognuna ne usa una parte.
 // Anche il PDF delle note (coi disegni) li legge: il profilo predefinito per
@@ -152,6 +206,16 @@ pub mod template;
 pub mod trash;
 #[cfg(feature = "versioning")]
 pub mod versioning;
+// Un errore detto dentro la frase di un altro: nella lingua della persona, mai
+// la sua forma tecnica; non nomina nessuna feature.
+#[cfg(any(
+    test,
+    feature = "commands",
+    feature = "template",
+    feature = "versioning"
+))]
+#[allow(dead_code)]
+mod refusal;
 // La regola delle parole: la usano le statistiche (contare) e il versioning
 // (il conto fra due versioni); non nomina nessuna feature.
 #[cfg(any(feature = "stats", feature = "versioning"))]
@@ -165,8 +229,8 @@ pub use backlinks::{
 };
 #[cfg(feature = "backup")]
 pub use backup::{
-    BackupCommands, BackupView, BACKUP_ID, BACKUP_KEEP_KEY, BACKUP_VIEW, VAULT_BACKUP,
-    VAULT_BACKUP_RESTORE,
+    BackupCommands, BackupView, BACKUP_ATTACHMENTS_KEY, BACKUP_ID, BACKUP_KEEP_KEY, BACKUP_VIEW,
+    VAULT_BACKUP, VAULT_BACKUP_RESTORE,
 };
 #[cfg(feature = "base")]
 pub use base::{BaseIndex, BASE_ID};

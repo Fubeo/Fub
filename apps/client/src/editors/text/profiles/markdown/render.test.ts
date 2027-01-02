@@ -16,6 +16,13 @@ describe("contenuto Markdown reso", () => {
     expect(root.querySelector("h2")?.textContent).toBe("Dopo");
   });
 
+  it("una tabella senza i `|` esterni ha gli allineamenti sulle sue colonne", () => {
+    const aligned = (source: string) => Array.from(content(source).querySelectorAll<HTMLElement>("th"), (cell) => cell.style.textAlign || cell.getAttribute("align") || "");
+    const rows = "| A | B | C |\n| :-- | :-: | --: |\n| 1 | 2 | 3 |\n";
+    expect(new Set(aligned(rows)).size).toBe(3);
+    expect(aligned("A | B | C\n:-- | :-: | --:\n1 | 2 | 3\n")).toEqual(aligned(rows));
+  });
+
   it("mostra una task una sola volta, conservando le voci annidate", () => {
     const root = content("- [ ] Da fare\n  - dettaglio\n- [x] Fatto\n");
     expect(Array.from(root.querySelectorAll("li.task"), (item) => item.textContent)).toEqual(["Da faredettaglio", "Fatto"]);
@@ -148,14 +155,83 @@ describe("contenuto Markdown reso", () => {
     expect(root.querySelector("mark")?.textContent).toBe("sì");
   });
 
-  it("evidenziato e commento stanno in un testo del modello, come nel provider", () => {
-    // Un wikilink o un tag spezzano il testo, e un evidenziato si legge prima
-    // di un commento: di questo commento non resta niente.
+  it("un commento nasconde tutto ciò che ha dentro, come nel provider", () => {
     const root = content("Prima %%segreto [[Altra]] #tag ==no==%% dopo ==sì==");
-    expect(root.textContent).toBe("Prima %%segreto Altra #tag no%% dopo sì");
-    expect(root.querySelector(".wikilink")?.textContent).toBe("Altra");
-    expect(root.querySelector(".tag")?.textContent).toBe("#tag");
-    expect(Array.from(root.querySelectorAll("mark"), (mark) => mark.textContent)).toEqual(["no", "sì"]);
+    expect(root.textContent).toBe("Prima  dopo sì");
+    expect(root.querySelector(".wikilink, .tag")).toBeNull();
+    expect(Array.from(root.querySelectorAll("mark"), (mark) => mark.textContent)).toEqual(["sì"]);
+  });
+
+  it("un commento sparisce da ogni testo che si legge, su più righe comprese", () => {
+    for (const [source, expected] of [
+      ["a %%uno #x\ndue%% b", "a  b"],
+      ["> a %%uno #x\n> due%% b", "a  b"],
+      ["- voce %%[[n]] x%% fine", "voce  fine"],
+      ["# Titolo %%#x segreto%% fine", "Titolo  fine"],
+      ["| a %%#x segreto%% b |\n| - |\n| **c** %%*d*%% |", "a  bc"],
+      ["> [!note] Capo %%**segreto** #x%%\n> corpo %%#y z%% qui", "Capo corpo  qui"],
+      // Il titolo di un riquadro è un testo a sé: un segno non passa al corpo.
+      ["> [!note] Capo %%uno\n> due%% qui", "Capo %%unodue%% qui"],
+      ["a ^[nota %%#x segreto%% qui] b", "a nota  qui b"],
+      ["a ^[%%#x segreto%%] b", "a  b"],
+      ["a [link %%#x segreto%% qui](https://e.it) b", "a link  qui b"],
+      ["a [[nota|alias %%segreto%% qui]] b", "a alias  qui b"],
+      ["<details><summary>Capo %%segreto%%</summary>\n\ncorpo\n\n</details>", "Capo corpo"],
+      // I commenti sul testo restano legati ai loro segni.
+      ["%%a {==b==}{>>messaggio<<} c%% d", "d"],
+      ["{==a %%#x segreto%% b==}{>>messaggio<<} c", "a  b c"],
+      ["%%x {==a%% b==}{>>messaggio<<} c", "b c"],
+      // Ciò che non è un commento resta com'è scritto.
+      ["sconto 100%% netto **ora**", "sconto 100%% netto ora"],
+      ["codice `%%x%%` e %%#y z%% qui", "codice %%x%% e  qui"],
+      ["$a %%b%%$ c", "a %%b%% c"],
+      ["\\%%a #x b%% c", "%%a #x b%% c"],
+      ["a %%> @A: 100%\\%% b", "a  b"],
+      ["%%%% a", "%%%% a"],
+    ] as const) {
+      expect((content(source).textContent ?? "").trim(), source).toBe(expected);
+    }
+  });
+
+  it("l'indice, il testo alternativo e la didascalia non dicono i commenti", () => {
+    const { html } = renderMarkdown("```toc\n```\n\n# Uno %%*segreto* #x%%\n\n![Foto %%*segreto* qui%% bella](foto.png)");
+    expect(html).not.toContain(">segreto");
+    expect(html).not.toContain("%%");
+    expect(html).toContain("<figcaption");
+    // L'ancora resta quella dei link già scritti.
+    expect(html).toContain('id="uno-segreto-x"');
+  });
+
+  it("l'id di un titolo sottolineato vale come quello di un titolo con i cancelletti", () => {
+    for (const source of ["# Uno ^mio-id\n", "Uno ^mio-id\n===\n", "Uno ^mio-id  \n---\n", "> Uno ^mio-id\n> ===\n"]) {
+      const heading = content(`\`\`\`toc\n\`\`\`\n\n${source}`).querySelector("h1, h2")!;
+      expect(heading.id, source).toBe("mio-id");
+      expect(heading.textContent, source).toBe("Uno");
+    }
+    expect(renderMarkdown("```toc\n```\n\nUno ^mio-id\n===\n").html).not.toContain("^mio-id");
+    // Prima dei cancelletti di chiusura non è un id, come per il provider.
+    const closed = content("## Uno ^mio-id ##\n").querySelector("h2")!;
+    expect(closed.id).not.toBe("mio-id");
+    expect(closed.textContent).toBe("Uno ^mio-id");
+  });
+
+  it("un wikilink scritto dentro il codice resta com'è nell'indice e nell'ancora", () => {
+    const { html } = renderMarkdown("```toc\n```\n\n# Usa `[[Nota|Alias]]`");
+    expect(html.match(/\[\[Nota\|Alias\]\]/g)).toHaveLength(2);
+    expect(html).toContain('id="usa-notaalias"');
+  });
+
+  it("un wikilink che tocca un codice è testo anche nell'indice e nell'ancora", () => {
+    const { html } = renderMarkdown("```toc\n```\n\n# Usa [[Nota|`Alias]]`");
+    expect(html).toContain('id="usa-notaalias"');
+    expect(html.match(/\[\[Nota\|/g)).toHaveLength(2);
+  });
+
+  it("un riquadro dentro una citazione è uno solo, col suo titolo", () => {
+    const { html } = renderMarkdown("> > [!note] Titolo\n> > testo");
+    expect(html.match(/class="callout"/g)).toHaveLength(1);
+    expect(html).toMatch(/^<blockquote[^>]*><div class="callout"/);
+    expect(html).toMatch(/<div class="callout-title"><span[^>]*>Titolo<\/span><\/div>/);
   });
 
   it("evidenziato, commento e nota in riga non attraversano un inline del provider", () => {
@@ -187,14 +263,14 @@ describe("contenuto Markdown reso", () => {
       ["==a <b>x</b> c== z", "==a <b>x</b> c== z"],
       ["==a [^1] c== z\n\n[^1]: n", "==a [1] c== z"],
       ["==a [^no] c== z", "==a [^no] c== z"],
-      ["%%a *b* c%% z", "%%a *b* c%% z"],
+      ["%%a *b* c%% z", " z"],
       ["*a %%b* c%% z", "*a %%b* c%% z"],
       ["%%a *b%% c* z", "%%a *b%% c* z"],
-      ["%%a [[b]] c%% z", "%%a [[b]] c%% z"],
+      ["%%a [[b]] c%% z", " z"],
       ["[[a %%b]] c%% z", "[[a %%b]] c%% z"],
       ["%%a [[b%% c]] z", "%%a [[b%% c]] z"],
-      ["%%a $b$ c%% z", "%%a $b$ c%% z"],
-      ["%%a #b c%% z", "%%a #b c%% z"],
+      ["%%a $b$ c%% z", " z"],
+      ["%%a #b c%% z", " z"],
       ["^[a $b] c$ z", "^[a $b] c$ z"],
       ["^[a](u) z", "^[a] z"],
       ["==a ^[b== c] z", "==a ^(b== c) z"],
@@ -212,9 +288,9 @@ describe("contenuto Markdown reso", () => {
       // Ogni regola cerca in ogni testo, e l'evidenziato viene prima.
       ["==a *b* c== d== z", "==a *b* c=( d)= z"],
       ["==a\nb== c== z", "==a\nb=( c)= z"],
-      ["==a %%b%% c== z", "=(a %%b%% c)= z"],
-      ["%%a ==b== c%% z", "%%a =(b)= c%% z"],
-      ["==a %%b== c%% z", "=(a %%b)= c%% z"],
+      ["==a %%b%% c== z", "==a  c== z"],
+      ["%%a ==b== c%% z", " z"],
+      ["==a %%b== c%% z", "==a  z"],
       // Il dollaro che un wikilink ha preso non apre una formula.
       ["[[a$]] ==b$ c== z", "[[a$]] =(b$ c)= z"],
       // Anche dentro un'enfasi un inline spezza il testo, e un nodo che

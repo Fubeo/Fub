@@ -126,12 +126,59 @@ fn applying_claim_blocks_open_and_releases_on_drop() {
     let host = Host::without_watcher();
     let claim = host.claim_snapshot(&root).expect("snapshot claim");
     assert!(matches!(host.open(&root), Err(PluginError::Conflict(_))));
-    let close_errors = host.close();
+    let close_errors = host.close_within(std::time::Duration::ZERO);
     assert!(matches!(
         close_errors.as_slice(),
         [PluginError::Conflict(_)]
     ));
     drop(claim);
+    assert!(host.sessions.read().expect("sessions").slots.is_empty());
+}
+
+#[test]
+fn a_snapshot_in_progress_does_not_keep_the_other_vaults_open() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let base = Utf8PathBuf::from_path_buf(dir.path().to_path_buf()).expect("utf8");
+    let base = base.canonicalize_utf8().expect("canonical root");
+    let (busy, other) = (base.join("occupato"), base.join("altro"));
+    std::fs::create_dir(&busy).expect("vault root");
+    std::fs::create_dir(&other).expect("vault root");
+    let host = Host::without_watcher();
+    host.open(&other).expect("the other vault opens");
+    let claim = host.claim_snapshot(&busy).expect("snapshot claim");
+
+    let troubles = host.close_within(std::time::Duration::ZERO);
+
+    assert!(matches!(troubles.as_slice(), [PluginError::Conflict(_)]));
+    assert!(host.vaults().is_empty(), "l'altro vault si è chiuso");
+    drop(claim);
+}
+
+#[test]
+fn closing_waits_for_the_snapshot_and_closes_the_vault_it_reopens() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let root = Utf8PathBuf::from_path_buf(dir.path().join("vault")).expect("utf8");
+    std::fs::create_dir(&root).expect("vault root");
+    let root = root.canonicalize_utf8().expect("canonical root");
+    let host = Host::without_watcher();
+    let (claimed_tx, claimed_rx) = std::sync::mpsc::channel();
+    std::thread::scope(|scope| {
+        scope.spawn(|| {
+            // Lo stesso giro di `close_and_reopen`: il lease copre anche il
+            // momento in cui lo slot non c'è.
+            let _writer = host.writer_lease(&root).expect("writer lease");
+            let claim = host.claim_snapshot(&root).expect("snapshot claim");
+            claimed_tx.send(()).expect("the closer waits");
+            std::thread::sleep(std::time::Duration::from_millis(80));
+            drop(claim);
+            std::thread::sleep(std::time::Duration::from_millis(80));
+            // `open_in_place`, come `close_and_reopen`: `open` poi lo renderebbe
+            // corrente, e chi chiude può averlo già richiuso.
+            host.open_in_place(&root).expect("the vault reopens");
+        });
+        claimed_rx.recv().expect("the snapshot has begun");
+        assert_eq!(host.close(), Vec::new());
+    });
     assert!(host.sessions.read().expect("sessions").slots.is_empty());
 }
 

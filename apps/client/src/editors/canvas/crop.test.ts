@@ -241,7 +241,7 @@ describe("il ritaglio sopra la scheda", () => {
     expect(handles.map((handle) => handle.dataset.corner)).toEqual(["nw", "ne", "sw", "se"]);
     for (const handle of handles) {
       expect(handle.getAttribute("role")).toBe("slider");
-      expect(handle.tabIndex).toBe(-1);
+      expect(handle.tabIndex).toBe(0);
     }
     expect(made.handle("nw").getAttribute("aria-label")).toBe(t("canvas.crop.handle", { corner: t("canvas.crop.corner.nw") }));
     expect(made.handle("nw").getAttribute("aria-valuenow")).toBe("45");
@@ -381,6 +381,13 @@ describe("il ritaglio sopra la scheda", () => {
     expect(draws).toHaveLength(1);
     made.editor.layout();
     expect(made.measured).toHaveBeenCalledTimes(1);
+    expect(draws).toHaveLength(1);
+    // Lo stesso `<canvas>` ridisegnato più grande: il ritaglio lo ridisegna.
+    picture.width = 20;
+    picture.height = 40;
+    made.editor.layout();
+    expect(draws).toHaveLength(2);
+    expect(made.measured).toHaveBeenCalledTimes(2);
   });
 
   it("chiusa la vita di chi lo apre, il ritaglio sparisce", () => {

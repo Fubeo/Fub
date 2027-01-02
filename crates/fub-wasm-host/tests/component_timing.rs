@@ -159,7 +159,11 @@ fn crashed(error: &PluginError) -> String {
 #[test]
 fn a_component_that_not_returns_becomes_stopped_and_the_host_remains_live() {
     let v = Vault::new();
+    let before = fub_wasm_host::budgets::snapshot();
     let (host, events) = bench(&v, &[cycle(), ping()]);
+    let mounted = fub_wasm_host::budgets::snapshot();
+    assert!(mounted.live_instances >= 2, "due montati: {mounted:?}");
+    assert!(mounted.total_calls > before.total_calls);
     let key = fub_abi::settings::permission_key(PING, fub_abi::options::permission::READ_VAULT);
     host.set_setting_for_user(None, &key, fub_abi::settings::SettingValue::Toggle(true))
         .expect("il permesso di lettura del ping è concesso esplicitamente");
@@ -194,10 +198,16 @@ fn a_component_that_not_returns_becomes_stopped_and_the_host_remains_live() {
     // perché non rispondeva e non si distingue da un `unwrap` di là dal confine.
     // `componente::guasto` riconosce quella trap — è l'unica che **non** è del
     // componente, perché è l'host ad averla causata — e la nomina. Il presidio
-    // sta sulla frase, non sul tipo: è la frase che qualcuno leggerà.
+    // sta sulla frase del catalogo: l'errore di un lavoro arriva già nella
+    // lingua dell'app, non come chiave.
     assert!(
-        said.contains("entro il tempo concesso"),
+        said.contains("non ha risposto entro il tempo"),
         "la scadenza arriva al contratto detta com'è, non come `interrupt`: {said}"
+    );
+
+    assert!(
+        fub_wasm_host::budgets::snapshot().timed_out_calls > mounted.timed_out_calls,
+        "le Impostazioni contano la chiamata fermata"
     );
 
     // Il tempo è la seconda metà dell'asserzione. Senza, un componente che
@@ -295,6 +305,11 @@ fn a_component_that_devours_memory_finds_the_ceiling() {
     assert!(
         amount < Duration::from_secs(2),
         "a fermarlo è stato il tetto e non la scadenza: {amount:?}"
+    );
+
+    assert!(
+        fub_wasm_host::budgets::snapshot().oom_calls > 0,
+        "le Impostazioni contano la chiamata a cui è stata negata memoria"
     );
 
     // E il plugin è ancora vivo: non ha trappato, ha solo finito lo spazio.

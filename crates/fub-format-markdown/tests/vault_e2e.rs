@@ -483,6 +483,66 @@ fn a_rewritten_destination_reads_back_as_the_new_name() {
     );
 }
 
+/// Un blocco si ritaglia anche dentro un elenco, una citazione o un riquadro.
+/// Una voce porta la sua casella, il suo numero e ciò che le sta sotto.
+#[test]
+fn an_embed_carves_out_a_block_inside_a_container() {
+    let (_scratch, mut ws) = open_scratch();
+    ws.write_document(
+        &DocId::new("Nota B.md"),
+        "- prima\n- [x] pane ^voce\n  - integrale\n- ultima\n\n\
+         3. tre\n4. quattro ^passo\n\n\
+         - madre\n  - figlia ^figlia\n  - sorella\n\n\
+         > detto\n>\n> ridetto ^citato\n\n\
+         > [!note] Riquadro\n> - dentro ^riquadro\n",
+        WriteBase::Dictated,
+    )
+    .unwrap();
+    let block = |id: &str| {
+        ws.render_embed("Nota B", None, Some(id))
+            .unwrap_or_else(|error| panic!("{id}: {error}"))
+            .1
+            .html
+    };
+
+    let item = block("voce");
+    assert!(
+        item.contains("pane") && item.contains("integrale"),
+        "{item}"
+    );
+    assert!(item.contains("checked"), "{item}");
+    assert!(
+        !item.contains("prima") && !item.contains("ultima"),
+        "{item}"
+    );
+
+    let step = block("passo");
+    assert!(
+        step.contains("<ol") && step.contains("start=\"4\""),
+        "{step}"
+    );
+    assert!(step.contains("quattro") && !step.contains("tre<"), "{step}");
+
+    let child = block("figlia");
+    assert!(child.contains("figlia"), "{child}");
+    assert!(
+        !child.contains("madre") && !child.contains("sorella"),
+        "{child}"
+    );
+
+    let quoted = block("citato");
+    assert!(
+        quoted.contains("ridetto") && !quoted.contains(">detto"),
+        "{quoted}"
+    );
+
+    let framed = block("riquadro");
+    assert!(
+        framed.contains("dentro") && !framed.contains("Riquadro"),
+        "{framed}"
+    );
+}
+
 /// Il riferimento **incorporato** alla markdown (`![alt](path)`) è un arco come
 /// gli altri — e prima della decisione 0003 non esisteva affatto: comrak lo dava come
 /// `Image`, il provider ne teneva l'inline e **non** lo metteva in `links`,

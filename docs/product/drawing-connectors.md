@@ -45,7 +45,8 @@ agganci in `scene/connectors.ts`.
   mentre lo si trascina e nello stesso passo di annulla. Vale per spostarlo,
   ridimensionarlo e girarlo, e per cambiarne la misura dal pannello.
 - **Un connettore spostato, girato o ridimensionato da solo,** con la
-  Selezione o dal pannello, si stacca, e l'annuncio lo dice: i due capi
+  Selezione, coi tasti, dal pannello o con un comando del menu ≡, si stacca, e
+  l'annuncio lo dice: i due capi
   diventano liberi e la linea resta dove la si è messa. Spostato insieme agli
   oggetti che unisce, resta agganciato.
 - **Togliere un oggetto** lascia libero il capo che vi era agganciato, e la

@@ -71,4 +71,16 @@ describe("la scadenza: modello, Live e Lettura dicono la stessa cosa", () => {
       }
     });
   }
+
+  it("i segni di un evidenziato attorno alla data e un commento `%%…%%` non sono testo", () => {
+    const source = "- [ ] Pagare 📅 ==2026-10-27== poi %%📅 2020-01-04%%\n";
+    const state = parsed(EditorState.create({ doc: source, extensions: [markdown({ base: markdownGrammar })] }));
+    const decorations = computeDecorations(state, new Set());
+    expect(decorations.filter((d) => d.kind === "task-due").map((d) => [visible(source, d, decorations), d.data === "bad"]))
+      .toEqual([["📅 2026-10-27", false]]);
+    const container = document.createElement("div");
+    container.innerHTML = renderMarkdown(source).html;
+    markTaskDues(container, "2000-01-01");
+    expect([...container.querySelectorAll(".task-due")].map((pill) => pill.textContent)).toEqual(["📅 2026-10-27"]);
+  });
 });

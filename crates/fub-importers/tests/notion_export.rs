@@ -91,7 +91,7 @@ fn export() -> Vec<(String, Vec<u8>)> {
 }
 
 /// Uno ZIP con le voci memorizzate (senza compressione), nomi in UTF-8.
-fn stored_zip(entries: &[(String, Vec<u8>)]) -> Vec<u8> {
+pub(crate) fn stored_zip(entries: &[(String, Vec<u8>)]) -> Vec<u8> {
     fn crc32(data: &[u8]) -> u32 {
         let mut crc = !0u32;
         for &byte in data {
@@ -663,4 +663,70 @@ fn a_column_becomes_numbers_only_when_every_value_is_one() {
             &[("Voto", json!(5)), ("Negativo", json!(-0.5))],
         );
     }
+}
+
+/// Notion mette accanto al CSV con tutte le voci quello della vista: le righe
+/// entrano una volta sola, e la vista resta un file.
+#[test]
+fn il_csv_della_vista_non_raddoppia_le_righe() {
+    let imported = |entries: &[(String, Vec<u8>)]| {
+        let mut host = MemoryHost::new();
+        let report = ArchiveImport
+            .import(
+                &ImportSource::from_bytes("export.zip", stored_zip(entries)),
+                &ImportRequest::apply(),
+                &mut host,
+            )
+            .unwrap();
+        report
+            .documents
+            .iter()
+            .map(|d| d.doc.as_str().to_string())
+            .collect::<BTreeSet<String>>()
+    };
+    let notes = |docs: &BTreeSet<String>| -> Vec<String> {
+        docs.iter()
+            .filter(|d| d.ends_with(".md"))
+            .cloned()
+            .collect()
+    };
+    let single = export();
+    let alone = imported(&single);
+    let at = single
+        .iter()
+        .position(|(name, _)| name.ends_with(&format!("Fatture {INVOICES}.csv")))
+        .unwrap();
+    let view = single[at].clone();
+    let all = (view.0.replace(".csv", "_all.csv"), view.1.clone());
+    for view_first in [true, false] {
+        let mut both = single.clone();
+        both.insert(if view_first { at + 1 } else { at }, all.clone());
+        let docs = imported(&both);
+        assert_eq!(notes(&docs), notes(&alone), "vista prima: {view_first}");
+        assert_eq!(
+            docs.iter().filter(|d| d.ends_with(".csv")).count(),
+            2,
+            "{docs:?}"
+        );
+    }
+}
+
+/// La seconda parte di un export diviso può avere soltanto immagini: la
+/// cartella `Export-…` basta a riconoscerla, e gli id lasciano i nomi.
+#[test]
+fn una_parte_di_sole_immagini_e_ancora_un_export() {
+    let top = "Export-0f3c1d2e-4a5b-6c7d-8e9f-0a1b2c3d4e5f";
+    let page = "Schema del flusso 0123456789abcdef0123456789abcdef";
+    let entries = vec![(format!("{top}/{page}/disegno.png"), b"PNG".to_vec())];
+    let mut host = MemoryHost::new();
+    let report = ArchiveImport
+        .import(
+            &ImportSource::from_bytes("export.zip", stored_zip(&entries)),
+            &ImportRequest::apply(),
+            &mut host,
+        )
+        .unwrap();
+    let doc = report.documents[0].doc.as_str();
+    assert!(doc.ends_with("Schema del flusso/disegno.png"), "{doc}");
+    assert!(!doc.contains("Export-"), "{doc}");
 }

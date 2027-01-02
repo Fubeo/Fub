@@ -48,6 +48,7 @@ import { settings } from "../host/query";
 import { type Key, t } from "../i18n/strings";
 import { onEvent } from "../state/kernel";
 import { components } from "../state/components";
+import { trimmed } from "../rules/mirrored";
 import { UI_CANVAS, UI_GRID, UI_RICH, UI_SPATIAL } from "../editors/core/component-surfaces";
 import { errorText } from "../host/errors";
 import { state } from "../state/store";
@@ -770,7 +771,7 @@ export function listedCommands(entries: readonly CommandEntry[]): CommandEntry[]
 }
 
 function emptyToNull(binding: string | null | undefined): string | null {
-  const s = (binding ?? "").trim();
+  const s = trimmed(binding ?? "");
   return s === "" ? null : s;
 }
 
@@ -849,10 +850,10 @@ const FUNCTION_KEY = /^f([1-9]|1\d|2[0-4])$/;
 /// valore che si confonde con «nessuna scorciatoia» è esattamente il modo in cui
 /// non lo saprebbe.
 export function parseChords(binding: string | null | undefined): Chord[] | null {
-  const text = (binding ?? "").trim();
+  const text = trimmed(binding ?? "");
   if (text === "") return null;
   const chords: Chord[] = [];
-  for (const piece of text.split(/\s+/)) {
+  for (const piece of text.split(/\p{White_Space}+/u)) {
     // `Mod--` è il tasto meno: il separatore non può essere anche il tasto.
     const minus = piece === "-" || piece.endsWith("--");
     const parts = minus ? piece.slice(0, -2).split("-").filter(Boolean) : piece.split("-");
@@ -900,11 +901,11 @@ export const ALTERNATIVE_SEP = " || ";
 /// scartano. La validità sta in `parseAlternatives`/`normalizeAlternatives`,
 /// che invece rifiutano esplicitamente una parte vuota o troppe alternative.
 export function splitAlternatives(binding: string | null | undefined): string[] {
-  const text = (binding ?? "").trim();
+  const text = trimmed(binding ?? "");
   if (text === "") return [];
   return text
     .split(/\|\|/)
-    .map((part) => part.trim())
+    .map(trimmed)
     .filter((part) => part !== "");
 }
 
@@ -918,15 +919,13 @@ export function splitAlternatives(binding: string | null | undefined): string[] 
 /// premendo. La stringa vuota (comando disabilitato) torna `null` come
 /// `parseChords`: a distinguerla dall'errore è `binding === null` a valle.
 export function parseAlternatives(binding: string | null | undefined): Chord[][] | null {
-  const text = (binding ?? "").trim();
+  const text = trimmed(binding ?? "");
   if (text === "") return null;
   const raw = text.split(/\|\|/);
   if (raw.length > MAX_ALTERNATIVES) return null;
   const out: Chord[][] = [];
   for (const part of raw) {
-    const trimmed = part.trim();
-    if (trimmed === "") return null;
-    const chords = parseChords(trimmed);
+    const chords = parseChords(part);
     if (!chords) return null;
     out.push(chords);
   }
@@ -1394,8 +1393,8 @@ export type KeybindingValidation =
   | { readonly valid: false; readonly reason: "empty-alternative" | "too-many" | "invalid-chord" | "duplicate" };
 
 export function validateKeybinding(binding: string): KeybindingValidation {
-  if (binding.trim() === "") return { valid: true, normalized: null };
-  const parts = binding.split(/\|\|/).map((part) => part.trim());
+  if (trimmed(binding) === "") return { valid: true, normalized: null };
+  const parts = binding.split(/\|\|/).map(trimmed);
   if (parts.length > MAX_ALTERNATIVES) return { valid: false, reason: "too-many" };
   if (parts.some((part) => part.length === 0)) return { valid: false, reason: "empty-alternative" };
   const normalized: string[] = [];
@@ -1413,5 +1412,5 @@ export function rejectedChords(entries: CommandEntry[]): CommandEntry[] {
   // `validateKeybinding`: rifiutarlo diceva «non valida» a ogni comando senza
   // scorciatoia (IMP-140).
   return entries.filter((e) =>
-    e.binding !== null && e.binding.trim() !== "" && normalizeAlternatives(e.binding) === null);
+    e.binding !== null && trimmed(e.binding) !== "" && normalizeAlternatives(e.binding) === null);
 }

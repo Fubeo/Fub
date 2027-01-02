@@ -34,6 +34,8 @@ colonna le categorie, le altre celle i numeri.
   partono subito, insieme ai dati scritti.
 - **Applica** ridisegna il grafico e lascia la finestra aperta;
   **Ripristina** torna ai dati del grafico; **Chiudi** non cambia niente.
+- **Mentre il grafico si legge o si ridisegna** le celle non si scrivono; se il
+  comando non riesce, ciò che si è scritto resta e si può riprovare.
 
 La finestra lavora sul grafico scelto quando si è aperta. I limiti sono del
 motore: 256 serie e 10 000 categorie.

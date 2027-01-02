@@ -106,8 +106,13 @@ pub(crate) fn punto_rifiutato(id: &str, copia: &Copia, valore: &Value) -> Option
     }
     let dati = copia.documento.node(nodo)?.path_data()?;
     let aperto = match valore.get("subpath") {
-        None => dati.subpaths.iter().any(|sp| !sp.closed),
-        Some(v) => !dati.subpaths.get(usize::try_from(v.as_u64()?).ok()?)?.closed,
+        None | Some(Value::Null) => dati.subpaths.iter().any(|sp| !sp.closed),
+        Some(v) => {
+            !dati
+                .subpaths
+                .get(usize::try_from(v.as_u64()?).ok()?)?
+                .closed
+        }
     };
     (!aperto).then_some(DrawingRefusal::Empty)
 }
@@ -139,13 +144,21 @@ fn intero_dovuto(id: &str, o: &Map<String, Value>, chiave: &str) -> Result<usize
 /// Quanto dev'essere lasciato di un tracciato accorciato (pt): il `MIN_LEFT` di pathops.
 const LASCIA_ALMENO: f64 = 1e-3;
 
-fn controlla_gli_indici(id: &str, o: &Map<String, Value>, dati: &PathData) -> Result<(), PluginError> {
+fn controlla_gli_indici(
+    id: &str,
+    o: &Map<String, Value>,
+    dati: &PathData,
+    radice: Affine,
+) -> Result<(), PluginError> {
     let quanti = dati.subpaths.len();
     let sotto = intero(id, o, "subpath")?;
     let sottotracciato = |si: usize| {
-        dati.subpaths
-            .get(si)
-            .ok_or_else(|| sbagliato(id, format!("the path has {quanti} subpaths, there is no subpath {si}")))
+        dati.subpaths.get(si).ok_or_else(|| {
+            sbagliato(
+                id,
+                format!("the path has {quanti} subpaths, there is no subpath {si}"),
+            )
+        })
     };
     let punto = |ai: usize| -> Result<(), PluginError> {
         let si = sotto.unwrap_or(0);
@@ -153,7 +166,10 @@ fn controlla_gli_indici(id: &str, o: &Map<String, Value>, dati: &PathData) -> Re
         if ai < n {
             Ok(())
         } else {
-            Err(sbagliato(id, format!("subpath {si} has {n} anchors, there is no anchor {ai}")))
+            Err(sbagliato(
+                id,
+                format!("subpath {si} has {n} anchors, there is no anchor {ai}"),
+            ))
         }
     };
     let segmento = |sg: usize| -> Result<(), PluginError> {
@@ -162,7 +178,10 @@ fn controlla_gli_indici(id: &str, o: &Map<String, Value>, dati: &PathData) -> Re
         if sg < n {
             Ok(())
         } else {
-            Err(sbagliato(id, format!("subpath {si} has {n} segments, there is no segment {sg}")))
+            Err(sbagliato(
+                id,
+                format!("subpath {si} has {n} segments, there is no segment {sg}"),
+            ))
         }
     };
     match id {
@@ -177,31 +196,56 @@ fn controlla_gli_indici(id: &str, o: &Map<String, Value>, dati: &PathData) -> Re
         "addon.pathtools.slideAnchor" => {
             match o.get("t").and_then(Value::as_f64) {
                 Some(t) if t.is_finite() && t.abs() <= 0.98 => {}
-                _ => return Err(sbagliato(id, "il parametro `t` è un numero da -0.98 a 0.98: dove va il punto sul tracciato")),
+                _ => return Err(sbagliato(
+                    id,
+                    "il parametro `t` è un numero da -0.98 a 0.98: dove va il punto sul tracciato",
+                )),
             }
             let ai = intero_dovuto(id, o, "anchor")?;
             // L'estremo di un tracciato aperto non va da nessuna parte: lo dice l'italiano, non il motore.
-            if (ai == 0 || ai + 1 == sottotracciato(sotto.unwrap_or(0))?.anchors.len()) && !sottotracciato(sotto.unwrap_or(0))?.closed {
-                return Err(sbagliato(id, "questo è un estremo di un tracciato aperto: non scorre, non ha dove andare"));
+            if (ai == 0
+                || ai.checked_add(1) == Some(sottotracciato(sotto.unwrap_or(0))?.anchors.len()))
+                && !sottotracciato(sotto.unwrap_or(0))?.closed
+            {
+                return Err(sbagliato(
+                    id,
+                    "questo è un estremo di un tracciato aperto: non scorre, non ha dove andare",
+                ));
             }
             punto(ai)
         }
         // Allungare: un tracciato aperto, con l'estremo «start» o «end».
         "addon.pathtools.extend" => {
             if sottotracciato(sotto.unwrap_or(0))?.closed {
-                return Err(sbagliato(id, "questo tracciato è chiuso: non ha estremi da allungare"));
+                return Err(sbagliato(
+                    id,
+                    "questo tracciato è chiuso: non ha estremi da allungare",
+                ));
             }
             match o.get("end").and_then(Value::as_str) {
                 Some("start" | "end") => {}
-                _ => return Err(sbagliato(id, "`end` è «start» o «end»: l'estremo da allungare")),
+                _ => {
+                    return Err(sbagliato(
+                        id,
+                        "`end` è «start» o «end»: l'estremo da allungare",
+                    ))
+                }
             }
             // Accorciare: il motore lascia almeno un millesimo di punto (`MIN_LEFT` di pathops). La
-            // lunghezza è quella di geometria del motore (`PathData::length`), sul solo sottotracciato.
-            if let Some(accorcia) = o.get("length").and_then(Value::as_f64).filter(|l| l.is_finite() && *l < 0.0) {
+            // lunghezza è quella di geometria del motore (`PathData::length`), sul solo sottotracciato:
+            // quella chiesta, nella scena, prende la scala della radice.
+            if let Some(accorcia) = o
+                .get("length")
+                .and_then(Value::as_f64)
+                .filter(|l| l.is_finite() && *l < 0.0)
+            {
                 let mut solo = dati.clone();
                 solo.subpaths = vec![sottotracciato(sotto.unwrap_or(0))?.clone()];
-                if -accorcia >= solo.length() - LASCIA_ALMENO {
-                    return Err(sbagliato(id, "il tracciato è troppo corto per accorciarlo di tanto: resterebbe un punto"));
+                if -accorcia * radice.determinant().abs().sqrt() >= solo.length() - LASCIA_ALMENO {
+                    return Err(sbagliato(
+                        id,
+                        "il tracciato è troppo corto per accorciarlo di tanto: resterebbe un punto",
+                    ));
                 }
             }
             Ok(())
@@ -244,7 +288,10 @@ fn numero(x: f64) -> Value {
 /// punto `x`, `y` (se ci sono tutti e due, numeri) e le maniglie `in`, `out`.
 /// Il resto lo controlla il motore, che rifiuta ciò che non è un numero.
 fn nel_documento(o: &mut Map<String, Value>, radice: Affine) {
-    if let (Some(x), Some(y)) = (o.get("x").and_then(Value::as_f64), o.get("y").and_then(Value::as_f64)) {
+    if let (Some(x), Some(y)) = (
+        o.get("x").and_then(Value::as_f64),
+        o.get("y").and_then(Value::as_f64),
+    ) {
         let p = radice * Point::new(x, y);
         o.insert("x".into(), numero(p.x));
         o.insert("y".into(), numero(p.y));
@@ -257,35 +304,48 @@ fn nel_documento(o: &mut Map<String, Value>, radice: Affine) {
     }
 }
 
+/// Porta `dx` e `dy` nel documento del motore: la parte lineare della radice, senza la
+/// traslazione. Uno dei due può mancare; uno che non è un numero si rifiuta.
+fn spostamento_nel_documento(
+    id: &str,
+    o: &mut Map<String, Value>,
+    radice: Affine,
+) -> Result<(), PluginError> {
+    let leggi = |chiave: &str| match o.get(chiave) {
+        None | Some(Value::Null) => Ok(None),
+        Some(v) => v
+            .as_f64()
+            .map(Some)
+            .ok_or_else(|| sbagliato(id, format!("`{chiave}` must be a number"))),
+    };
+    let (dx, dy) = (leggi("dx")?, leggi("dy")?);
+    if dx.is_some() || dy.is_some() {
+        let [a, b, c, d, _, _] = radice.as_coeffs();
+        let (x, y) = (dx.unwrap_or(0.0), dy.unwrap_or(0.0));
+        o.insert("dx".into(), numero(a * x + c * y));
+        o.insert("dy".into(), numero(b * x + d * y));
+    }
+    Ok(())
+}
+
 /// Gli argomenti del comando su un punto `id` come li vuole il motore:
 /// `element` diventa l'`id` del suo oggetto, le coordinate passano nel
 /// documento del motore, e gli indici si controllano sulla copia.
 /// `path.moveAnchors` porta lo spostamento nel documento. Gli altri comandi
 /// restano come sono.
-pub(crate) fn argomenti_del_punto(id: &str, copia: &Copia, mut valore: Value) -> Result<Value, PluginError> {
+pub(crate) fn argomenti_del_punto(
+    id: &str,
+    copia: &Copia,
+    mut valore: Value,
+) -> Result<Value, PluginError> {
     if SPOSTAMENTO.contains(&id) {
         if let Some(o) = valore.as_object_mut() {
-            let dx = o.get("dx").and_then(Value::as_f64);
-            let dy = o.get("dy").and_then(Value::as_f64);
-            if dx.is_some() || dy.is_some() {
-                let [a, b, c, d, _, _] = copia.radice.as_coeffs();
-                let (x, y) = (dx.unwrap_or(0.0), dy.unwrap_or(0.0));
-                o.insert("dx".into(), numero(a * x + c * y));
-                o.insert("dy".into(), numero(b * x + d * y));
-            }
+            spostamento_nel_documento(id, o, copia.radice)?;
         }
     }
     if id == SPOSTA_I_PUNTI {
         if let Some(o) = valore.as_object_mut() {
-            let dx = o.get("dx").and_then(Value::as_f64);
-            let dy = o.get("dy").and_then(Value::as_f64);
-            if dx.is_some() || dy.is_some() {
-                // Uno spostamento: la parte lineare della radice, senza la traslazione.
-                let [a, b, c, d, _, _] = copia.radice.as_coeffs();
-                let (x, y) = (dx.unwrap_or(0.0), dy.unwrap_or(0.0));
-                o.insert("dx".into(), numero(a * x + c * y));
-                o.insert("dy".into(), numero(b * x + d * y));
-            }
+            spostamento_nel_documento(id, o, copia.radice)?;
         }
         return Ok(valore);
     }
@@ -303,13 +363,14 @@ pub(crate) fn argomenti_del_punto(id: &str, copia: &Copia, mut valore: Value) ->
         .and_then(|v| v.as_str().map(str::to_owned))
         .ok_or_else(|| sbagliato(id, "missing `element`"))?;
     // `punto_rifiutato` ha già detto perché l'elemento non si cambia.
-    let nodo = tracciato(copia, &element).map_err(|_| sbagliato(id, format!("`{element}` is not a path to edit")))?;
+    let nodo = tracciato(copia, &element)
+        .map_err(|_| sbagliato(id, format!("`{element}` is not a path to edit")))?;
     let dati = copia
         .documento
         .node(nodo)
         .and_then(|n| n.path_data())
         .ok_or_else(|| sbagliato(id, format!("`{element}` is not a path to edit")))?;
-    controlla_gli_indici(id, o, dati)?;
+    controlla_gli_indici(id, o, dati, copia.radice)?;
     nel_documento(o, copia.radice);
     o.insert("id".into(), json!(nodo.0));
     Ok(valore)

@@ -15,8 +15,9 @@ import type { CoverFacts } from "./sections/cover-toc";
 import type { VaultFontSource } from "./sections/fonts";
 import type { ExportMount } from "./space";
 import type { DiagramMemory } from "./vectors";
-import { WRITE_COMMAND, type ExportRequest, type HeadlessDeps } from "./headless";
+import { WRITE_COMMAND, type ExportRequest, type HeadlessDeps, type VaultStay } from "./headless";
 import { bookmarksOf, pageListOf, type Bookmark } from "./page-list";
+import { savedText } from "./save";
 
 /// L'id del lavoro che `pdf.write_pages` ha accodato.
 function queuedJobOf(outcome: CommandOutcome): string | null {
@@ -28,11 +29,15 @@ function queuedJobOf(outcome: CommandOutcome): string | null {
 
 /// Esegue una richiesta: salva, impagina fuori dallo schermo, misura e manda
 /// l'elenco al core. Ogni errore diventa un avviso che dice quale nota.
-export async function exportRequested(request: ExportRequest, deps: HeadlessDeps): Promise<void> {
+export async function exportRequested(request: ExportRequest, deps: HeadlessDeps, stay?: VaultStay): Promise<void> {
   const title = deps.title(request.note);
   deps.notify(t("pdf_export.headless.started", { doc: title }), "info");
   let laid: OffscreenPages | null = null;
+  const sameVault = () => {
+    if (stay && !stay.holds()) throw new Error(t("pdf_export.headless.vault_changed"));
+  };
   try {
+    sameVault();
     // Prima di tutto la nota sul disco: le modifiche non salvate entrano.
     await deps.save(request.note);
     const pipeline = await loadPipeline();
@@ -55,7 +60,12 @@ export async function exportRequested(request: ExportRequest, deps: HeadlessDeps
       scheduler: deps.scheduler,
       waitMs: deps.waitMs,
       measure: deps.measure,
+      settleLimitMs: deps.settleLimitMs,
     }, pipeline);
+    // Impaginata a cavallo di un cambio di vault, la resa può essere
+    // dell'omonima: non si scrive.
+    sameVault();
+    if (laid.baseLate) deps.notify(t("pdf_export.headless.base_late", { doc: title }), "info");
     const memory = laid.memory;
     const list = pageListOf(laid.sheets, laid.layout.page, { title, bookmarks: profile.frontespizio.segnalibri ? laid.bookmarks : [] }, {
       vectorOf: (img) => pipeline.vectorOf(img, memory),
@@ -70,9 +80,10 @@ export async function exportRequested(request: ExportRequest, deps: HeadlessDeps
       images: uscita.immagini === "alleggerite" ? "light" : "full",
       accessible: uscita.accessibile,
       pdfa: uscita.pdfa,
-    }, "apply");
+    }, "apply", stay?.vault);
     const job = queuedJobOf(outcome);
-    if (job !== null) deps.queued?.(job, request);
+    if (job !== null) deps.queued?.(job, request, (end) =>
+      end.ok && end.warnings ? { text: savedText(request.target, end.warnings), tone: "info" } : null);
   } catch (error) {
     deps.notify(t("pdf_export.headless.failed", { doc: title, reason: errorText(error) }), "guasto");
   } finally {
@@ -177,6 +188,8 @@ export interface OffscreenPages {
   readonly memory: DiagramMemory;
   /// Le regole `@font-face` dei caratteri del vault caricati per i fogli.
   readonly fontFaces: readonly string[];
+  /// Una Base non ha disegnato entro il limite: i fogli sono senza le sue righe.
+  readonly baseLate: boolean;
   dispose(): void;
 }
 
@@ -282,7 +295,8 @@ export async function paginateOffscreen(options: OffscreenOptions, pipeline?: Pi
       if (inFlight > 0 || measuredAt !== wanted) return;
       const host = paginator.host;
       const left = limit - (Date.now() - started);
-      if (left > 0 && p.basesPending(host)) {
+      const baseLate = p.basesPending(host);
+      if (left > 0 && baseLate) {
         // Il Contenuto guarda le Basi e misura da capo quando disegnano; se
         // non disegnano entro il limite, i fogli escono come sono.
         window.clearTimeout(settleTimer);
@@ -296,9 +310,9 @@ export async function paginateOffscreen(options: OffscreenOptions, pipeline?: Pi
         pages.show(result, host, settings.layout, decor);
         const sheets = pages.printable();
         sheetsHost.replaceChildren(...sheets);
-        const bookmarks = bookmarksOf(result, headings, decor.front, settings.layout.page.margin.top);
+        const bookmarks = bookmarksOf(result, headings, decor.front, settings.layout.page.margin.top, sheets.length);
         // Il paginatore ha finito: i fogli restano, la resa misurata no.
-        resolve({ sheets, layout: settings.layout, bookmarks, memory, fontFaces: fonts.fontFaces(), dispose });
+        resolve({ sheets, layout: settings.layout, bookmarks, memory, fontFaces: fonts.fontFaces(), baseLate, dispose });
       } catch (error) {
         dispose();
         reject(error);

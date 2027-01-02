@@ -1,11 +1,10 @@
 // Named `.base` views on indexed notes. The surface owns only its local view
 // choice and rendering; edits go through registered commands with CAS.
 import { currentTheme, type Theme } from "../../theme/theme";
-import { COMMANDS, EVERY_DOCUMENT } from "../../host/contract";
-import { api } from "../../host/ipc";
+import { COMMANDS, EVERY_DOCUMENT, type UndoStep } from "../../host/contract";
 import { settings } from "../../host/query";
 import { errorText, isErrorKind } from "../../host/errors";
-import { onLanguage, resolvedLanguage, t } from "../../i18n/strings";
+import { resolvedLanguage, t } from "../../i18n/strings";
 import { iconEl } from "../../ui/icons";
 import type { DocumentUpdate } from "../core/text-operation";
 import { onEvent } from "../../state/kernel";
@@ -17,61 +16,42 @@ import { uniformRowRange } from "../core/row-window";
 import { readStatus } from "../core/read-status";
 import {
   BASE_FORMAT, MAP_TILE_HOSTS_KEY, NEW_VIEW_KINDS,
-  addBaseView, allowedBaseTileUrl, baseRowsToCsv, baseTileUrl, baseSurfaceModes, cellText, deriveBaseRows, expectedProperty, groupBaseRows,
-  fetchAllDocuments, linkedNotes, newNoteFolder, listBaseViews, persistBaseView,
-  planBaseView, prepareBaseMutations, removeBaseView, restoreBaseView, sameExpected, setBaseViewKey, writtenLines,
+  addBaseView, baseRowsToCsv, baseSurfaceModes, cellText, deriveBaseRows, expectedProperty, fitsOneField, groupBaseRows,
+  fetchAllDocuments, linkedNotes, newNoteFolder, listBaseViews, persistBaseView, planBaseView, prepareBaseMutations, removeBaseView, restoreBaseView, sameExpected, setBaseViewKey, writtenLines,
   type BaseCellValue, type BaseDocumentWrites, type BaseExpected, type BaseGroupOrder, type BaseMutation, type BasePlan, type BaseRow, type BaseRowInput, type BaseSurfaceDeps, type BaseViewKey, type BaseViewKind, type BaseViewWrite,
 } from "./data";
 import { decimalOf, filterValue, isOpaque, propertyKind, propertyValues, type ValueKind } from "./filter";
 import { mountBaseToolbar, statusText } from "./toolbar";
+import { typedValue } from "./typed-value";
 import { announceMove, choiceCell } from "./choice-cell";
-import { declareCells, type CellDraft } from "./cell-field";
-import { NOTE_COLUMN, columnKind, columnMenu, columnMenuItems, columnProperty, columnSurfaceItems, relationColumn, renamedInView, valueShape, type ColumnEntry } from "./column-menu";
+import { declareCells, placeBoxes, type CellDraft } from "./cell-field";
+import { controlAt, refocus, tableFocusOf, type TableFocus } from "./cell-focus";
+import { keepRowFocus } from "./row-focus";
+import { createMapView, placed, type BaseMapTiles, type MapView } from "./map-view";
+import { NOTE_COLUMN, columnKind, columnMenu, columnMenuItems, columnProperty, columnSurfaceItems, createHeadMenu, relationColumn, renamedInView, valueShape, type ColumnEntry } from "./column-menu";
 import { fieldLetterAt } from "../../ui/letter-at";
 import { listFooter, rawCaret, shownText, tableFooter } from "./footer";
 import { columnIcon, viewIcon } from "./icons";
-import { BASE_DOC_MIME, calendarState, firstWeekday, localDay, movedDateValue, renderCalendar, type CalendarState, type IsoDay } from "./calendar";
-import { byDatedRows, defaultDateKey, defaultLaneKey, viewKeyPicker } from "./view-keys";
-import { renderTimeline, timelineState, type TimelineRow, type TimelineState } from "./timeline";
+import { addDays, backToDay, BASE_DOC_MIME, calendarState, keepCalendarFocus, localDay, MARKDOWN_NOTE, movedDateValue, onBaseLocale, renderCalendar, weekStart, type CalendarState } from "./calendar";
+import { byDatedRows, defaultDateKey, defaultLaneKey, isDay, viewKeyPicker } from "./view-keys";
+import { dateMoves } from "./date-moves";
+import { keepTimelineFocus, renderTimeline, timelineState, unitStart, type TimelineState } from "./timeline";
 import { readOnlyColumn, sameKey, sortedBy } from "./sort";
 import { declaredType, freeColor, NO_TYPES, optionsOf, parsePropertyTypes, sameTypes, type PropertyTypes } from "../text/profiles/markdown/page/properties/kind";
-import { closeContextMenu, showContextMenu, type MenuItem } from "../../ui/menu";
+import type { MenuItem } from "../../ui/menu";
 import { notify } from "../../ui/notify";
 import { keyboardPlatform } from "../../ui/commands";
 import { TEXT_INPUT_TYPES, fieldHistoryStep, isPlainTextField } from "../../ui/field-history";
 import { writeClipboardText } from "../../platform/clipboard";
+import { vaultLink } from "../media/vault-link";
 import { composingKey } from "../../kit/ime";
 import { laneDropTarget } from "./lane-drop";
 import { listTemplates } from "./templates";
 import { relationKeys } from "../../state/relation-linkers";
-import { boardLanes, laneDefault, laneLabel, laneWrite } from "./kanban-lanes";
+import { undoFailed } from "../../state/undo-failed";
+import { createAddedLanes } from "./added-lanes";
+import { boardLanes, laneAdded, laneLabel, laneRename, MAX_ADDED_LANES, writeLane } from "./kanban-lanes";
 import { laneFields } from "./lane-fields";
-
-/// Le tessere della vista Mappa. Le scarica l'host (`map_tile`), soltanto da
-/// un host che `map.tile-hosts` ammette su questa macchina: il file `.base`
-/// non può darlo.
-export interface BaseMapTiles {
-  /// Gli host ammessi (`map.tile-hosts`): servono a non chiedere ciò che
-  /// l'host rifiuterebbe e a dire perché; l'autorità resta l'host.
-  hosts(): Promise<readonly string[]>;
-  /// I byte di una tessera, già controllati dall'host.
-  tile(url: string, kind: "raster" | "vector"): Promise<ArrayBuffer>;
-  /// Apre le Impostazioni sulla riga `key`.
-  readonly openSettings?: (key: string) => void;
-}
-
-/// Quante tessere una vista chiede insieme.
-const TILES_PER_VIEW = 2;
-
-/// Il tipo con cui una tessera diventa un blob. L'host ha già controllato tipo
-/// dichiarato e primi byte: qui si sceglie soltanto l'etichetta.
-function tileMime(kind: "raster" | "vector", bytes: ArrayBuffer): string {
-  if (kind === "vector") return "image/svg+xml";
-  const head = new Uint8Array(bytes, 0, Math.min(4, bytes.byteLength));
-  if (head[0] === 0x89 && head[1] === 0x50) return "image/png";
-  if (head[0] === 0xff && head[1] === 0xd8) return "image/jpeg";
-  return "image/webp";
-}
 
 export interface BaseMountDeps extends BaseSurfaceDeps {
   readonly onOpenDocument: (doc: string) => void | Promise<void>;
@@ -102,13 +82,6 @@ const TEMPLATE_COMMAND = "note.from_template";
 const WRITE_SETTLE_MS = 4000;
 /// Quante proprietà e quanti valori la barra raccoglie dalle righe.
 const PROPERTY_LIMIT = 200;
-/// Quanto aspetta, dopo la risposta di «Annulla», l'evento della riscrittura
-/// del `.base` prima di ritirarne l'annuncio. L'esito di `vault.undo` non dice
-/// quale file ha riscritto: se non era questo (niente da annullare, o
-/// l'ultima operazione era su un altro file) l'annuncio non resta a zittire
-/// per dieci secondi un cambio vero. L'evento parte mentre il comando scrive,
-/// prima della risposta; uno in ritardo oltre l'attesa si dice soltanto.
-const UNDO_EVENT_GRACE_MS = 1500;
 const SUGGESTION_LIMIT = 50;
 /// Un gesto della barra in volo: il testo di prima, quello che l'host ha
 /// rimandato (prima o dopo la risposta), e se il comando ha risposto e il
@@ -133,7 +106,6 @@ const PROPERTY_TYPES_KEY = "properties.types";
 /// se le righe le hanno.
 const LATITUDE_KEYS = ["lat", "latitude", "latitudine"];
 const LONGITUDE_KEYS = ["lon", "lng", "long", "longitude", "longitudine"];
-const SVG = "http://www.w3.org/2000/svg";
 const VISIBLE_STEP = 100;
 const TABLE_ROW_HEIGHT = 38;
 const TABLE_VIEWPORT_HEIGHT = 560;
@@ -160,19 +132,6 @@ const NOTE_NAME = "file.name";
 /// aperto: la dipendenza `propertyTypes` della Base nell'app.
 export async function vaultPropertyTypes(): Promise<unknown> {
   return (await settings()).find((entry) => entry.spec.key === PROPERTY_TYPES_KEY)?.value;
-}
-
-/// Le tessere della Mappa nell'app: gli host dalla riga di macchina
-/// `map.tile-hosts`, i byte dal comando `map_tile` dell'host.
-export function appMapTiles(openSettings?: (key: string) => void): BaseMapTiles {
-  return {
-    hosts: async () => {
-      const value = (await settings()).find((entry) => entry.spec.key === MAP_TILE_HOSTS_KEY)?.value;
-      return Array.isArray(value) ? value.filter((host): host is string => typeof host === "string") : [];
-    },
-    tile: (url, kind) => api.mapTile(url, kind),
-    ...(openSettings ? { openSettings } : {}),
-  };
 }
 
 export function noteTitle(doc: string): string {
@@ -207,38 +166,8 @@ function button(text: string, action: () => void): HTMLButtonElement {
   element.addEventListener("click", action);
   return element;
 }
-function svg<K extends keyof SVGElementTagNameMap>(tag: K, attributes: Record<string, string>): SVGElementTagNameMap[K] {
-  const element = document.createElementNS(SVG, tag);
-  for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
-  return element;
-}
 
-/// Il posto del fuoco nella tabella, per ritrovarlo dopo un ridisegno: la cella
-/// (la nota e la colonna, e nel suo campo la scelta) o la griglia. Un fuoco
-/// fuori dalla tabella non ne ha.
-type TextChoice = readonly [start: number, end: number, direction: "forward" | "backward" | "none"];
-type TableFocus = { readonly doc: string; readonly column: string; readonly choice?: TextChoice } | "grid";
-/// Il fuoco che la Base ridà a una cella: il cursore torna dov'era (`choice`), o
-/// in fondo. Non si sceglie tutto come arrivando con Tab: la battuta dopo
-/// cancellerebbe il valore.
-function refocus(control: HTMLElement, choice?: TextChoice): void {
-  control.focus({ preventScroll: true });
-  if (!(control instanceof HTMLInputElement) || control.type !== "text" || document.activeElement !== control) return;
-  const end = control.value.length;
-  control.setSelectionRange(...(choice ?? [end, end, "none"] as const));
-}
 const draftKey = (doc: string, column: string): string => `${doc}\u0000${column}`;
-function tableFocusOf(target: Element | null): TableFocus | null {
-  if (target === null || target.closest(".base-table-viewport") === null) return null;
-  const cell = target.closest<HTMLTableCellElement>("tbody > tr[data-doc] > td[data-cell]");
-  const doc = cell?.parentElement?.dataset.doc;
-  if (cell === null || doc === undefined) return "grid";
-  const column = cell.dataset.cell === "0" ? FILE_COLUMN : cell.querySelector<HTMLElement>("[data-column]")?.dataset.column;
-  if (column === undefined) return "grid";
-  if (!(target instanceof HTMLInputElement) || target.type !== "text") return { doc, column };
-  const end = target.value.length;
-  return { doc, column, choice: [target.selectionStart ?? end, target.selectionEnd ?? end, target.selectionDirection ?? "none"] };
-}
 
 export function mountBaseSurface(
   profile: string, context: SurfaceMountContext, deps: BaseMountDeps,
@@ -304,8 +233,6 @@ export function mountBaseSurface(
   let creating = false;
   let writing: WriteAttempt | null = null;
   let settleTimer = 0;
-  // Gli annunci di «Annulla» che aspettano il loro evento (`UNDO_EVENT_GRACE_MS`).
-  const undoGraces = new Map<number, () => void>();
   // Le scritture di una cella che aspettano il passaggio del fuoco (il `change`
   // in `editable` le consegna dopo): ciascuna col suo timer. `destroy` le fa
   // partire subito, non le disdice (IMP-124).
@@ -344,6 +271,9 @@ export function mountBaseSurface(
   // Per proprietà, quante note il filtro non ha letto come date (IMP-511).
   let notDates: Record<string, number> = {};
   let displayed = VISIBLE_STEP;
+  // La vista di cui `displayed` conta le note: una rilettura per una nota
+  // salvata lascia mostrate quelle chieste con «Mostra altri».
+  let displayedView: string | null = null;
   let error: string | null = null;
   let generation = 0;
   // Il piano va riletto (il testo è cambiato) e nessuna ricarica l'ha ancora
@@ -351,9 +281,11 @@ export function mountBaseSurface(
   let replanWanted = false;
   const reading = readStatus();
   let pending: AbortController | null = null;
-  let tileCleanup: (() => void) | null = null;
+  // La mappa disegnata: finché la vista e le sue tessere sono le stesse resta
+  // lei, col punto mostrato e il consenso, e cambiano solo i segnaposto.
+  let map: MapView & { readonly key: string } | null = null;
   let persistQueue = Promise.resolve();
-  const localLanes = new Map<string, Set<string>>();
+  const addedLanes = createAddedLanes(deps, context.documentId, (failure) => { if (!destroyed) presentError(failure); });
   // I gruppi chiusi di tabella, schede ed elenco, per vista: stato della
   // superficie, come lo scroll, che il file `.base` non conosce.
   const collapsedGroups = new Map<string, Set<string>>();
@@ -519,10 +451,6 @@ export function mountBaseSurface(
     );
   };
   const downloads = new Map<string, number>();
-  const saveLanes = (view: string) => {
-    const laneNames = [...(localLanes.get(view) ?? [])];
-    persistQueue = persistQueue.then(() => destroyed ? undefined : deps.setViewState(`base.kanban-lanes:${context.documentId}:${view}`, laneNames)).catch(presentError);
-  };
   const container = options.container === undefined ? context.documentId || null : options.container;
   const valid = (ticket: number) => !destroyed && generation === ticket;
   const filteredRows = (): BaseRow[] => {
@@ -596,7 +524,7 @@ export function mountBaseSurface(
         const nextNames = listed.names;
         if (!valid(ticket)) return;
         if (options.persistSelection === false && options.view && !nextNames.includes(options.view)) {
-          throw new Error(`base: vista inesistente ${options.view}`);
+          throw new Error(t("base.view_missing", { view: options.view }));
         }
         let chosen = activeView;
         if (!chosen || !nextNames.includes(chosen)) {
@@ -604,7 +532,7 @@ export function mountBaseSurface(
           if (!valid(ticket)) return;
           chosen = restored && nextNames.includes(restored) ? restored : (nextNames[0] ?? null);
         }
-        if (!chosen) throw new Error("base: nessuna vista definita");
+        if (!chosen) throw new Error(t("base.no_views"));
         const nextPlan = await planBaseView(deps, definition, chosen);
         if (!valid(ticket)) return;
         names = nextNames;
@@ -623,11 +551,8 @@ export function mountBaseSurface(
         if (savedOrder === "asc" || savedOrder === "desc" || savedOrder === "rows") groupOrders.set(nextPlan.view, savedOrder);
         else groupOrders.delete(nextPlan.view);
         if (nextPlan.viewType === "kanban") {
-          const saved = await deps.viewState<unknown>(`base.kanban-lanes:${context.documentId}:${nextPlan.view}`);
+          await addedLanes.load(nextPlan.view, nextPlan.group, () => valid(ticket));
           if (!valid(ticket)) return;
-          if (saved === null) localLanes.set(nextPlan.view, new Set());
-          else if (Array.isArray(saved) && saved.length <= 128 && saved.every((lane) => typeof lane === "string" && lane.length <= 256)) localLanes.set(nextPlan.view, new Set(saved));
-          else throw new Error("base: corsie salvate malformate");
         }
         pushModel();
         fillGroupBy();
@@ -660,7 +585,8 @@ export function mountBaseSurface(
       kindCache = new Map();
       summaries = result.summaries;
       notDates = result.notDates;
-      displayed = VISIBLE_STEP;
+      if (displayedView !== nextPlan.view) displayed = VISIBLE_STEP;
+      displayedView = nextPlan.view;
       error = null;
       draw();
       pushModel();
@@ -732,12 +658,14 @@ export function mountBaseSurface(
   // la scelta non si può mostrare: si prova la scrittura, e un rifiuto è un
   // avviso.
   const confirmCell = (key: string, closing = false): Promise<void> => cells.track(writeCell(key, closing));
+  const refusedNotice = (doc: string, column: string, reason: string, text: string): string =>
+    t("base.cell.refused", { name: noteTitle(doc), column: labelOf(column), reason, text });
   /// La ragione se la scrittura non è riuscita, o `null`.
   const writeCell = async (key: string, closing: boolean): Promise<string | null> => {
     const draft = cellDrafts.get(key);
     if (!draft || draft.state !== "writing") return null;
+    delete draft.again;
     const { doc, column, text, expected } = draft;
-    const value = text === "" ? null : JSON.stringify(text);
     const current = rows.find((each) => each.doc === doc);
     if (!closing && (!current || !sameExpected(expectedProperty(current, column), expected))) {
       draft.state = "conflict";
@@ -745,49 +673,70 @@ export function mountBaseSurface(
       return null;
     }
     try {
-      if (!plan) throw new Error(t("base.not_ready"));
-      const mutations = await prepareBaseMutations(deps, source, plan.view, [{ doc, key: column, expected, value }]);
+      const view = names.includes(draft.view) ? draft.view : plan?.view;
+      if (view === undefined) throw new Error(t("base.not_ready"));
+      const value = text === "" ? null : JSON.stringify(typedValue(text, expected, column, rows, propertyTypes));
+      const mutations = await prepareBaseMutations(deps, source, view, [{ doc, key: column, expected, value }]);
       for (const mutation of mutations) await writeProperty(mutation);
-      // Scritta. Un testo cambiato intanto nel campo resta in modifica, e il
-      // suo valore letto diventa quello appena scritto, come la riga riletta
-      // lo dice.
-      const typedOn = cellDrafts.get(key) === draft && draft.text !== text;
-      if (typedOn) draft.state = "editing";
-      else if (cellDrafts.get(key) === draft) cellDrafts.delete(key);
+      // Scritta: il testo resta in attesa fino a fine rilettura, poi si decide.
       if (!destroyed) await reload(true);
-      const fresh = rows.find((each) => each.doc === doc);
-      if (typedOn && fresh && cellDrafts.get(key) === draft) draft.expected = expectedProperty(fresh, column);
-      return null;
+      const read = (): BaseExpected | undefined => { const row = rows.find((each) => each.doc === doc); return row ? expectedProperty(row, column) : undefined; };
+      let fresh = read();
+      if (!destroyed && fresh && sameExpected(fresh, expected)) { await reload(true); fresh = read(); }
+      if (cellDrafts.get(key) !== draft) return null;
+      if (draft.text === text) { cellDrafts.delete(key); if (!destroyed && !(fresh && sameExpected(fresh, expected))) draw(); return null; }
+      if (destroyed) {
+        cellDrafts.delete(key);
+        const message = refusedNotice(doc, column, t("base.cell.closed"), draft.text);
+        notify(message, "guasto"); return message;
+      }
+      if (fresh) draft.expected = fresh;
+      if (draft.again && !readOnly && fresh) return writeCell(key, closing);
+      delete draft.again;
+      if (!fresh) { draft.state = "conflict"; draw(); return null; }
+      if (readOnly) { draft.state = "refused"; draft.reason = t("base.cell.read_only"); draw(); return draft.reason; }
+      draft.state = "editing"; return null;
     } catch (failure) {
+      // Esc o «Svuota cella» l'ha lasciata: nessun avviso su testo scartato.
+      if (cellDrafts.get(key) !== draft) return null;
       const conflict = isErrorKind(failure, "conflict");
-      if (conflict && !destroyed && cellDrafts.get(key) === draft) {
-        draft.state = "conflict";
+      if (conflict && !destroyed) {
+        delete draft.again; draft.state = "conflict";
         draw();
         // La nota sul disco non è quella letta: la riga si rilegge, e la
         // scelta sa se la nota è ancora nella vista.
         void reload(false);
         return null;
       }
-      // Chi stava per chiudere resta, e dice lui la ragione: il testo è ancora nella cella.
-      if (!destroyed && cells.committing && cellDrafts.get(key) === draft) { draft.state = "editing"; draw(); return errorText(failure); }
-      if (cellDrafts.get(key) === draft) cellDrafts.delete(key);
-      // Il testo che non si è scritto per un conflitto si legge nell'avviso.
-      const reason = conflict ? t("base.cell.conflict_closed", { column: labelOf(column), text }) : errorText(failure);
-      const message = t("base.cell.unsaved", { name: noteTitle(doc), reason });
-      if (destroyed || conflict || failure instanceof BaseReadOnly) unwritten(message, () => { draw(); status.textContent = message; });
-      else presentError(failure);
+      const why = errorText(failure);
+      if (!destroyed) {
+        delete draft.again; draft.state = "refused";
+        draft.reason = why;
+        draw();
+        const message = t("base.cell.unsaved", { name: noteTitle(doc), reason: why });
+        return cells.committing ? why : message;
+      }
+      cellDrafts.delete(key);
+      // A Base chiusa il testo che non si è scritto si legge nell'avviso.
+      const message = conflict
+        ? t("base.cell.unsaved", { name: noteTitle(doc), reason: t("base.cell.conflict_closed", { column: labelOf(column), text: draft.text }) })
+        : refusedNotice(doc, column, why, draft.text);
+      if (destroyed) notify(message, "guasto");
       return message;
     }
+  };
+  // Il testo tornato al valore letto non ha niente da scrivere.
+  const unchanged = (draft: CellDraft): boolean =>
+    rows.some((row) => row.doc === draft.doc && draft.column in row.values && cellText(row.values[draft.column]) === draft.text);
+  const deliverPending = (): void => {
+    for (const [timer, write] of [...pendingWrites]) { window.clearTimeout(timer); pendingWrites.delete(timer); write(); }
   };
   const cells = declareCells({
     name: () => noteTitle(context.documentId),
     at: () => root,
     drafts: cellDrafts,
-    // Il testo tornato al valore letto non ha niente da scrivere.
-    same: (draft) => rows.some((row) => row.doc === draft.doc && cellText(row.values[draft.column]) === draft.text),
-    deliver: () => {
-      for (const [timer, write] of [...pendingWrites]) { window.clearTimeout(timer); pendingWrites.delete(timer); write(); }
-    },
+    same: unchanged,
+    deliver: deliverPending,
     confirm: (key) => confirmCell(key),
     waiting: (draft) => t("base.cell.conflict", { name: noteTitle(draft.doc), column: labelOf(draft.column), text: draft.text }),
   });
@@ -806,6 +755,15 @@ export function mountBaseSurface(
     const current = draft && rows.find((each) => each.doc === draft.doc);
     if (!draft || draft.state !== "conflict" || !current) return;
     draft.expected = expectedProperty(current, draft.column);
+    draft.state = "writing";
+    draw();
+    focusCell(draft.doc, draft.column);
+    void confirmCell(key);
+  };
+  const retryCell = (key: string): void => {
+    const draft = cellDrafts.get(key);
+    if (!draft || draft.state !== "refused") return;
+    delete draft.reason;
     draft.state = "writing";
     draw();
     focusCell(draft.doc, draft.column);
@@ -830,26 +788,30 @@ export function mountBaseSurface(
     if (control) refocus(control);
     else root.focus({ preventScroll: true });
   };
-  // Le celle in conflitto, sopra le righe: una scelta per cella, come il
-  // conflitto di una nota. Una nota uscita dalla vista non ha più la cella:
-  // il testo scritto si legge nell'avviso e si può copiare.
+  // Le celle in conflitto o rifiutate, sopra le righe: una scelta per cella,
+  // come il conflitto di una nota. Una nota uscita dalla vista o in sola
+  // lettura non ha più la cella scrivibile: il testo scritto si legge
+  // nell'avviso e si può copiare.
   const conflicts = document.createElement("div");
   conflicts.hidden = true;
   body.before(conflicts);
   // Una scelta già mostrata resta la stessa a ogni ridisegno (un evento del
   // vault, una ricarica): non si riannuncia e non perde il fuoco. Si rifà solo
-  // se cambia quello che dice.
-  const conflictBoxes = new Map<string, { said: string; box: HTMLElement }>();
+  // se cambia quello che dice o il bottone che offre.
+  const conflictBoxes = new Map<string, { said: string; copyOnly: boolean; box: HTMLElement }>();
   const drawConflicts = (): void => {
-    const waiting = [...cellDrafts.entries()].filter(([, draft]) => draft.state === "conflict");
+    const waiting = [...cellDrafts.entries()].filter(([, draft]) => draft.state === "conflict" || draft.state === "refused");
     conflicts.hidden = waiting.length === 0;
-    const kept = new Map<string, { said: string; box: HTMLElement }>();
+    const kept = new Map<string, { said: string; copyOnly: boolean; box: HTMLElement }>();
     const boxes = waiting.map(([key, draft]) => {
       const gone = !rows.some((each) => each.doc === draft.doc);
+      const copyOnly = readOnly || gone;
       const names = { name: noteTitle(draft.doc), column: labelOf(draft.column), text: draft.text };
-      const said = gone ? t("base.cell.conflict_gone", names) : t("base.cell.conflict", names);
+      const said = draft.state === "refused"
+        ? refusedNotice(draft.doc, draft.column, draft.reason ?? "", draft.text)
+        : gone ? t("base.cell.conflict_gone", names) : t("base.cell.conflict", names);
       const shown = conflictBoxes.get(key);
-      if (shown && shown.said === said) { kept.set(key, shown); return shown.box; }
+      if (shown && shown.said === said && shown.copyOnly === copyOnly) { kept.set(key, shown); return shown.box; }
       const box = document.createElement("div");
       box.className = "conflict-banner";
       box.setAttribute("role", "alert");
@@ -859,9 +821,11 @@ export function mountBaseSurface(
       line.textContent = said;
       const actions = document.createElement("div");
       actions.className = "conflict-actions";
-      const mine = gone
+      const mine = copyOnly
         ? button(t("base.cell.conflict_copy"), () => void writeClipboardText(draft.text).then(() => { status.textContent = t("editor_menu.copied"); }, presentError))
-        : button(t("document.conflict.keep_mine"), () => keepCellText(key));
+        : draft.state === "refused"
+          ? button(t("app.retry"), () => retryCell(key))
+          : button(t("document.conflict.keep_mine"), () => keepCellText(key));
       mine.classList.add("primary");
       mine.dataset.choice = "mine";
       const theirs = button(t("document.conflict.use_disk"), () => dropCellText(key));
@@ -870,16 +834,14 @@ export function mountBaseSurface(
       box.append(line, actions);
       // Il fuoco che era sulla scelta di prima della stessa cella resta lì.
       const focused = shown?.box.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.choice : undefined;
-      kept.set(key, { said, box });
+      kept.set(key, { said, copyOnly, box });
       if (focused) queueMicrotask(() => box.querySelector<HTMLElement>(`[data-choice="${focused}"]`)?.focus({ preventScroll: true }));
       return box;
     });
     conflictBoxes.clear();
     for (const [key, entry] of kept) conflictBoxes.set(key, entry);
-    // Solo se l'elenco è cambiato: rimettere gli stessi nodi toglierebbe il
-    // fuoco dal bottone.
-    const same = boxes.length === conflicts.children.length && boxes.every((box, index) => conflicts.children[index] === box);
-    if (!same) conflicts.replaceChildren(...boxes);
+    // I nodi che restano non si tolgono e rimettono: perderebbero il fuoco.
+    placeBoxes(conflicts, boxes);
   };
   // ---- I gesti della barra ------------------------------------------------
   // Ogni gesto riscrive una sola chiave della vista, con la revisione del file
@@ -901,23 +863,14 @@ export function mountBaseSurface(
   const maybeSettle = (): void => {
     if (writing && writing.answered && writing.after !== null && writing.planned) settle(true);
   };
-  // «Annulla» dopo un gesto: `vault.undo` disfa l'ultima operazione del
-  // vault, come dalla palette; anche la sua riscrittura si annuncia.
-  const undoWrite = async (): Promise<void> => {
-    const withdraw = deps.documentWrites?.expect(context.documentId);
+  // Con `undoes`, i passi dell'avviso, l'host rifiuta se l'ultima operazione è un'altra.
+  // Senza (il tasto) disfa l'ultima del vault, come la palette.
+  const undoWrite = async (undoes?: readonly UndoStep[]): Promise<void> => {
     try {
-      const outcome = await deps.invokeCommand(COMMANDS.undo);
+      const outcome = await (undoes ? deps.invokeCommand(COMMANDS.undo, undefined, undefined, undoes) : deps.invokeCommand(COMMANDS.undo));
       if (outcome?.notify) notify(outcome.notify, "info");
-      if (withdraw) {
-        if (destroyed) withdraw();
-        else {
-          const timer = window.setTimeout(() => { undoGraces.delete(timer); withdraw(); }, UNDO_EVENT_GRACE_MS);
-          undoGraces.set(timer, withdraw);
-        }
-      }
     } catch (failure) {
-      withdraw?.();
-      notify(t("commands.undo_failed", { reason: errorText(failure) }), "guasto");
+      notify(undoFailed("commands.undo_failed", undoes ? { steps: [...undoes] } : null, failure), "guasto");
     }
   };
   // Ctrl+Z fuori da un campo di testo chiede lo stesso «Annulla» del vault,
@@ -958,8 +911,9 @@ export function mountBaseSurface(
   // la barra spenta fra un passo e l'altro: un gesto che entrasse fra due
   // passi partirebbe da un piano a metà.
   let sequencing = 0;
-  const writeView = async (key: BaseViewKey, value: unknown): Promise<void> => {
-    if (!plan || sequencing > 0) return;
+  /// Vero se il file è stato scritto.
+  const writeView = async (key: BaseViewKey, value: unknown): Promise<boolean> => {
+    if (!plan || sequencing > 0) return false;
     const view = plan.view;
     const local = groupChoices.get(view);
     // Togliere un gruppo scelto solo in questa finestra (in «Ordina») toglie
@@ -969,7 +923,7 @@ export function mountBaseSurface(
       fillGroupBy();
       draw();
       pushModel();
-      return;
+      return false;
     }
     // Raggruppare dal menu della colonna scrive `group` nel file: la scelta
     // di questa finestra non gli resta sopra. Si toglie prima del comando,
@@ -980,7 +934,7 @@ export function mountBaseSurface(
       forgetGroupChoice(view);
       await persistQueue;
       // La Base chiusa intanto: il gesto non parte più, e lo dice (#484).
-      if (destroyed) { notify(t("base.write.closed"), "guasto"); return; }
+      if (destroyed) { notify(t("base.write.closed"), "guasto"); return false; }
     }
     const written = await perform((base) => setBaseViewKey(deps, context.documentId, view, key, value, base));
     if (forgotten !== undefined && !written && !destroyed && !groupChoices.has(view)) {
@@ -988,10 +942,10 @@ export function mountBaseSurface(
       persistQueue = persistQueue.then(() => destroyed ? undefined : deps.setViewState(`base.group:${context.documentId}:${view}`, forgotten)).catch(presentError);
       if (plan?.view === view) { fillGroupBy(); draw(); pushModel(); }
     }
+    return written;
   };
   const run = async (attempt: WriteAttempt, invoke: (base: string | null) => Promise<BaseViewWrite>, quiet: boolean): Promise<void> => {
     const writes = deps.documentWrites;
-    let withdraw: (() => void) | undefined;
     // Un gesto partito va fino in fondo anche se intanto la Base si chiude
     // (#484): il conflitto lo dice la revisione del comando. Un passo che non
     // scrive lo dice sotto la barra, a Base chiusa con un avviso; un passo di
@@ -1011,15 +965,10 @@ export function mountBaseSurface(
           return;
         }
       }
-      // Annunciata prima del comando: il suo evento arriva mentre scrive.
-      withdraw = writes?.expect(context.documentId);
       const written = await invoke(deps.revision?.() ?? null);
-      // Nessuna revisione: il file non è cambiato (o l'host non lo dice), e
-      // nessun evento consumerà l'annuncio.
-      if (written.revision === null) withdraw?.();
       if (written.notify && !quiet) {
         notify(written.notify, "info", written.undo
-          ? { label: t("app.undo"), hint: written.undo.label, run: () => void undoWrite() }
+          ? { label: t("app.undo"), hint: written.undo.label, run: () => void undoWrite(written.undo?.steps) }
           : undefined);
       }
       lastWrite = written;
@@ -1035,7 +984,6 @@ export function mountBaseSurface(
       // conflitto invece di scrivere sopra.
       if (writing === attempt) settleTimer = window.setTimeout(() => { settleTimer = 0; settle(true); }, WRITE_SETTLE_MS);
     } catch (failure) {
-      withdraw?.();
       if (writing !== attempt) return;
       // Niente è stato scritto: il comando ha rifiutato il valore, o il file
       // è cambiato altrove. La vista resta quella del file com'è.
@@ -1089,9 +1037,10 @@ export function mountBaseSurface(
     return keys;
   };
   const lanes = (): string | null => grouping() ?? plan?.group ?? declaredLane("status") ?? declaredLane("select") ?? defaultLaneKey(laneChoices(), rows);
-  // Le proprietà delle righe i cui valori sono date: la data di un
-  // calendario, dalla più presente nelle note della vista.
-  const dateProperties = (): string[] => byDatedRows(rowProperties().filter((key) => kinds(key) === "date"), rows);
+  // Le proprietà che in almeno una nota sono una data (un elenco di date non
+  // sta in un giorno): dalla più presente nelle note della vista. Una nota col
+  // valore sbagliato non toglie la proprietà alle altre.
+  const dateProperties = (): string[] => byDatedRows(rowProperties().filter((key) => (read.get(key) ?? []).some(isDay)), rows);
   // La data di un calendario nuovo: quella della vista aperta, o la
   // proprietà data che più note della vista hanno (IMP-3810).
   const calendarDate = (): string | null => plan?.dateKey ?? defaultDateKey(dateProperties(), rows);
@@ -1171,13 +1120,8 @@ export function mountBaseSurface(
   // dopo non scrive. Lo stesso piano riletto (un'altra nota cambiata) li
   // lascia com'erano.
   const planKey = (of: BasePlan | null): string => of === null ? "" : JSON.stringify(of);
-  let menuOpen = false;
-  const closeMenus = (): void => {
-    toolbar.closeMenu();
-    if (!menuOpen) return;
-    menuOpen = false;
-    closeContextMenu();
-  };
+  const headMenu = createHeadMenu();
+  const closeMenus = (): void => { toolbar.closeMenu(); headMenu.close(); };
   const columnEntries = (column: string): ColumnEntry[] | null => {
     if (!plan) return null;
     const opened = planKey(plan);
@@ -1198,13 +1142,7 @@ export function mountBaseSurface(
   const openColumnMenu = (anchor: HTMLElement, column: string): void => {
     const entries = columnEntries(column);
     if (!entries) return;
-    anchor.setAttribute("aria-expanded", "true");
-    menuOpen = true;
-    showContextMenu(anchor, columnMenuItems(entries), {
-      label: t("base.column.menu", { name: labelOf(column) }),
-      header: { icon: "base-table", kind: t("base.column.kind"), name: labelOf(column) },
-      onClose: () => { menuOpen = false; anchor.setAttribute("aria-expanded", "false"); },
-    });
+    headMenu.toggle(anchor, columnMenuItems(entries), labelOf(column));
   };
   // Il nome nuovo della proprietà, chiesto accanto all'intestazione.
   const startRename = (column: string): void => {
@@ -1217,7 +1155,9 @@ export function mountBaseSurface(
   // di questo file che la nominano: ogni chiave toccata, una per volta, con
   // la revisione. Le altre Basi del vault non si toccano.
   const renameProperty = async (from: string, to: string): Promise<void> => {
-    if (readOnly || lock() !== null || sequencing > 0 || busy) return;
+    if (readOnly || lock() !== null) return;
+    // Il nome chiesto prima che il file si scrivesse non si perde zitto.
+    if (sequencing > 0 || busy) { status.textContent = t("base.column.busy"); return; }
     sequencing++;
     pushModel();
     try {
@@ -1281,6 +1221,14 @@ export function mountBaseSurface(
   };
   function chooseView(name: string): void {
     if (name === activeView || !names.includes(name)) return;
+    deliverPending();
+    for (const [key, draft] of [...cellDrafts]) {
+      if (draft.state === "writing") { draft.again = true; continue; }
+      if (draft.state !== "editing") continue;
+      if (unchanged(draft)) { cellDrafts.delete(key); continue; }
+      draft.state = "writing";
+      void confirmCell(key);
+    }
     closeMenus();
     activeView = name;
     plan = null;
@@ -1312,6 +1260,7 @@ export function mountBaseSurface(
     field.dataset.column = column;
     const value = row.values[column];
     const writable = !readOnly && !readOnlyColumn(column) && value?.kind !== "error";
+    const view = plan?.view ?? "";
     const pill = choiceCell({ types: propertyTypes, property: columnProperty(column), value, doc: row.doc, writable, label: `${row.doc} ${column}`, write: (name) => editCell(row, column, JSON.stringify(name)) });
     if (value?.kind === "bool") {
       const control = document.createElement("input");
@@ -1321,7 +1270,7 @@ export function mountBaseSurface(
       control.setAttribute("aria-label", `${row.doc} ${column}`);
       control.addEventListener("change", () => void editCell(row, column, control.checked ? "true" : "false"));
       field.append(control);
-    } else if (pill) { field.append(pill); } else if (writable && (!value || value.kind === "empty" || value.kind === "text" || value.kind === "number")) {
+    } else if (pill) { field.append(pill); } else if (writable && (fitsOneField(value) || cellDrafts.has(draftKey(row.doc, column)))) {
       const control = document.createElement("input");
       control.type = "text";
       control.value = cellText(value);
@@ -1330,12 +1279,12 @@ export function mountBaseSurface(
       control.defaultValue = control.value;
       control.setAttribute("aria-label", `${row.doc} ${column}`);
       // Una cella che si stava scrivendo prima del ridisegno riprende il suo
-      // testo, non il valore del disco (IMP-137); in conflitto lo dice.
+      // testo, non il valore del disco (IMP-137); in conflitto o rifiutata lo dice.
       const key = draftKey(row.doc, column);
       const draft = cellDrafts.get(key);
       if (draft) {
         control.value = draft.text;
-        if (draft.state === "conflict") control.setAttribute("aria-invalid", "true");
+        if (draft.state === "conflict" || draft.state === "refused") control.setAttribute("aria-invalid", "true");
       } else {
         // Una cella non ancora scritta non ha niente da disfare: lì Ctrl+Z è
         // della Base (`undoKey`), finché non si scrive nel campo.
@@ -1348,22 +1297,33 @@ export function mountBaseSurface(
       control.addEventListener("input", () => {
         if (retired()) return;
         const typing = cellDrafts.get(key);
-        if (typing) typing.text = control.value;
-        else cellDrafts.set(key, { doc: row.doc, column, text: control.value, expected: expectedProperty(row, column), state: "editing" });
+        if (typing) {
+          typing.text = control.value;
+          delete typing.again;
+          if (typing.state === "refused") {
+            typing.state = "editing";
+            delete typing.reason;
+            control.removeAttribute("aria-invalid");
+            drawConflicts();
+          }
+        } else cellDrafts.set(key, { doc: row.doc, column, view, text: control.value, expected: expectedProperty(row, column), state: "editing" });
       });
-      // Invio chiude la modifica: il fuoco passa alla griglia, e la scrittura
+      // Invio chiude la modifica: il fuoco passa alla griglia (nelle schede e
+      // nell'elenco, che non l'hanno, alla Base), e la scrittura
       // parte perdendo il fuoco. Il fuoco non cade così sul corpo della
       // pagina, e Ctrl+Z arriva alla Base (IMP-124). Esc lascia il testo
       // scritto e torna al valore del disco.
       control.addEventListener("keydown", (event) => {
         if (composingKey(event)) return;
-        if (event.key === "Enter") control.closest<HTMLElement>(".base-table-viewport")?.focus({ preventScroll: true });
-        else if (event.key === "Escape") {
+        if (event.key === "Enter") {
+          if (cellDrafts.get(key)?.state === "refused") save(false);
+          (control.closest<HTMLElement>(".base-table-viewport") ?? root).focus({ preventScroll: true });
+        } else if (event.key === "Escape") {
           const left = cellDrafts.get(key);
           cellDrafts.delete(key);
           control.value = control.defaultValue;
           control.removeAttribute("aria-invalid");
-          if (left?.state === "conflict") drawConflicts();
+          if (left?.state === "conflict" || left?.state === "refused") drawConflicts();
         }
       });
       // La scrittura della cella. Il `change` (o il `blur`, per un testo
@@ -1376,15 +1336,22 @@ export function mountBaseSurface(
       let closing = false;
       const save = (now: boolean): void => {
         const pending = cellDrafts.get(key);
-        if (control.value === control.defaultValue && pending?.state !== "conflict" && pending?.state !== "writing") { cellDrafts.delete(key); return; }
-        const next = pending ?? { doc: row.doc, column, text: control.value, expected: expectedProperty(row, column), state: "editing" as const };
+        if (control.value === control.defaultValue && pending?.state !== "conflict" && pending?.state !== "writing") {
+          cellDrafts.delete(key);
+          if (pending?.state === "refused") { control.removeAttribute("aria-invalid"); drawConflicts(); }
+          return;
+        }
+        const next = pending ?? { doc: row.doc, column, view, text: control.value, expected: expectedProperty(row, column), state: "editing" as const };
         cellDrafts.set(key, next);
         next.text = control.value;
         // In conflitto la scelta aspetta: il testo nuovo è quello che «Mantieni»
         // scriverà.
         if (next.state === "conflict") { drawConflicts(); status.textContent = t("base.cell.conflict_waiting"); return; }
-        if (next.state === "writing") return;
+        if (next.state === "writing") { next.again = true; return; }
+        const wasRefused = next.state === "refused";
+        delete next.reason;
         next.state = "writing";
+        if (wasRefused && !now) { control.removeAttribute("aria-invalid"); drawConflicts(); }
         const write = (): void => { void confirmCell(key, now); };
         if (now) { write(); return; }
         const timer = window.setTimeout(() => { pendingWrites.delete(timer); write(); }, 0);
@@ -1396,9 +1363,9 @@ export function mountBaseSurface(
         save(true);
       });
       control.addEventListener("change", () => { if (!closing && !retired()) save(false); });
-      control.addEventListener("blur", () => { if (!closing && !retired() && cellDrafts.get(key)?.state === "editing") save(false); });
-      // Un numero si legge coi separatori della lingua; col fuoco il campo
-      // torna al valore com'è, quello che si scrive. Un testo in modifica si
+      control.addEventListener("blur", () => { const state = cellDrafts.get(key)?.state; if (!closing && !retired() && (state === "editing" || state === "writing")) save(false); });
+      // Un numero si legge coi separatori della lingua e una data come giorno e
+      // mese; col fuoco il campo torna al valore com'è, quello che si scrive. Un testo in modifica si
       // mostra com'è.
       //
       // Qui la forma non resta ferma: i separatori che spariscono spostano le
@@ -1407,16 +1374,17 @@ export function mountBaseSurface(
       // butta quella battuta, e copiando si prenderebbe il numero scritto per
       // chi legge, non il valore. Il cursore invece va sulla cifra cliccata.
       const shown = shownText(value, resolvedLanguage());
-      if (!draft && value?.kind === "number" && shown !== control.value) {
-        const raw = control.value;
-        control.value = shown;
+      if ((value?.kind === "number" || value?.kind === "date") && shown !== control.defaultValue) {
+        const raw = control.defaultValue;
+        if (!draft) control.value = shown;
         // Vero finché il campo mostra i separatori: un «1.200» battuto a mano è
-        // uno virgola due, e non si confonde col 1200 che si leggeva.
-        let dressed = true;
+        // uno virgola due, e non si confonde col 1200 che si leggeva. Un testo
+        // in modifica li riprende lasciando il campo, se è tornato al valore.
+        let dressed = !draft;
         // La cifra premuta, nel valore, finché il clic non finisce.
         let pressed: number | null = null;
         control.addEventListener("mousedown", (event) => {
-          pressed = dressed && event.button === 0 ? rawCaret(shown, raw, fieldLetterAt(control, event.clientX) ?? shown.length) : null;
+          pressed = dressed && event.button === 0 ? (value.kind === "date" ? raw.length : rawCaret(shown, raw, fieldLetterAt(control, event.clientX) ?? shown.length)) : null;
         });
         control.addEventListener("focus", () => {
           if (!dressed) return;
@@ -1444,7 +1412,7 @@ export function mountBaseSurface(
       // vuoto, e non si stringe sotto il testo (un valore non si taglia: se
       // non ci sta, la tabella scorre di lato). Il resto della cella lo
       // riempie comunque.
-      const chars = Math.max(CELL_MIN_CHARS, control.value.length + 1);
+      const chars = Math.max(CELL_MIN_CHARS, control.value.length + 1, value?.kind === "date" ? control.defaultValue.length + 1 : 0);
       control.size = chars;
       control.style.minWidth = `calc(${chars}ch + ${CELL_INSET_PX}px)`;
       field.append(control);
@@ -1533,17 +1501,14 @@ export function mountBaseSurface(
     // che non c'è in sola lettura.
     const addRow = readOnly ? null : newNoteRow(columns);
     // Il fuoco torna dov'era dopo un ridisegno: sulla cella della stessa nota e
-    // colonna, se la tabella ne ha ancora una, altrimenti sulla griglia (che
-    // resta nella tabella, e lì Ctrl+Z arriva alla Base).
+    // colonna, sul gruppo o su «Nuova nota», se ci sono ancora; altrimenti sulla
+    // griglia (che resta nella tabella, e lì Ctrl+Z arriva alla Base).
     const focusKept = (wanted: TableFocus | null): void => {
       if (wanted === null) return;
       if (wanted !== "grid") {
-        const row = [...tableBody.querySelectorAll<HTMLTableRowElement>("tr[data-doc]")].find((each) => each.dataset.doc === wanted.doc);
-        const at = wanted.column === FILE_COLUMN ? 0 : gridColumns().indexOf(wanted.column) + 1;
-        const cell = at > 0 || wanted.column === FILE_COLUMN ? row?.querySelector(`td[data-cell="${at}"]`) : null;
-        const control = cell?.querySelector<HTMLElement>("input, button");
+        const control = controlAt(tableBody, wanted, gridColumns());
         if (control) {
-          refocus(control, wanted.choice);
+          refocus(control, typeof wanted === "object" && "choice" in wanted ? wanted.choice : undefined);
           if (document.activeElement === control) return;
         }
       }
@@ -1562,7 +1527,7 @@ export function mountBaseSurface(
       drawnRows = wantedRows;
       // Il ridisegno delle righe toglie il campo col fuoco: il fuoco torna su
       // di lui (la stessa cella), come dopo un ridisegno della tabella intera.
-      const kept = tableFocusOf(document.activeElement);
+      const kept = tableFocusOf(body, document.activeElement);
       const swap = (...nodes: Node[]): void => {
         retire(() => tableBody.replaceChildren(...nodes));
         if (kept !== null && kept !== "grid") focusKept(kept);
@@ -1624,10 +1589,10 @@ export function mountBaseSurface(
       if (!cell || !tableBody.contains(cell)) return null;
       return { row: Number(cell.parentElement!.dataset.index), column: Number(cell.dataset.cell) };
     };
-    // La riga del fuoco resta in vista quando le frecce la portano fuori.
+    // La riga delle frecce resta in vista, fra l'intestazione e il piede.
     const reveal = (row: number): void => {
       const top = row * TABLE_ROW_HEIGHT;
-      const height = viewport.clientHeight || TABLE_VIEWPORT_HEIGHT;
+      const height = (viewport.clientHeight || TABLE_VIEWPORT_HEIGHT) - table.tHead!.offsetHeight - (table.tFoot?.offsetHeight ?? 0);
       if (top < viewport.scrollTop) viewport.scrollTop = top;
       else if (top + TABLE_ROW_HEIGHT > viewport.scrollTop + height) viewport.scrollTop = top + TABLE_ROW_HEIGHT - height;
       else return;
@@ -1776,7 +1741,11 @@ export function mountBaseSurface(
     if (!view) throw new Error("base: board senza vista");
     // La testa: la proprietà delle corsie, che si cambia da qui e si scrive
     // in `group` (IMP-3809). Le corsie aggiunte a mano erano della proprietà
-    // di prima: non restano sulla nuova.
+    // di prima: se ne vanno quando il file prende la nuova, e solo allora.
+    const lanesBy = async (next: string): Promise<void> => {
+      if (await addedLanes.follow(view, next, () => writeView("group", { key: next }))) return;
+      if (!destroyed && plan?.view === view) draw();
+    };
     const head = document.createElement("div");
     head.className = "base-kanban-head";
     head.append(viewKeyPicker({
@@ -1784,7 +1753,7 @@ export function mountBaseSurface(
       choices: laneChoices(), current: key ?? null,
       labelOf: (each) => plan?.columnLabels[each] ?? each, same: sameKey,
       disabled: lock() !== null || busy || sequencing > 0,
-      choose: (next) => { localLanes.set(view, new Set()); saveLanes(view); void writeView("group", { key: next }); },
+      choose: (next) => void lanesBy(next),
     }));
     body.append(head);
     if (!key) {
@@ -1797,20 +1766,20 @@ export function mountBaseSurface(
     // Le corsie: le opzioni di una Selezione o di uno Stato (T9), «Sì», «No»,
     // «Vuoto» di una casella, o i valori come compaiono (`kanban-lanes.ts`).
     const property = columnProperty(key);
-    const { choice, checkbox, groups, lanes } = boardLanes({ types: propertyTypes, key, property, page, rows, remembered: localLanes.get(view) ?? [] });
+    const { choice, checkbox, lanes, written, fresh } = boardLanes({ types: propertyTypes, key, property, page, rows, remembered: addedLanes.of(view) });
     const board = document.createElement("div");
     board.className = "base-kanban";
     const writable = !readOnly && !readOnlyColumn(key);
     /// Sposta una scheda in una corsia: la nota prende il valore, e un avviso lo dice.
     const move = (row: BaseRow, name: string) => {
-      if (cellText(row.values[key]) !== name) void announceMove(editCell(row, key, laneWrite(name, checkbox)), row.doc, property ?? key, laneLabel(name, checkbox));
+      if (cellText(row.values[key]) !== name) void announceMove(editCell(row, key, written(name, row)), row.doc, property ?? key, laneLabel(name, checkbox));
     };
-    const remember = (name: string) => {
-      let lanes = localLanes.get(view);
-      if (!lanes) { lanes = new Set(); localLanes.set(view, lanes); }
-      if (lanes.size >= 128 && !lanes.has(name)) throw new Error("base: troppe corsie");
-      lanes.add(name);
-      saveLanes(view);
+    /// Falso se le corsie aggiunte sono già troppe: niente è cambiato.
+    const remember = (name: string, instead?: string): boolean => {
+      const lanes = laneAdded(addedLanes.of(view), name, instead);
+      if (!lanes) return false;
+      addedLanes.set(view, lanes);
+      return true;
     };
     lanes.forEach(({ name, label, members, option, fixed }, index) => {
       const lane = document.createElement("section");
@@ -1842,36 +1811,38 @@ export function mountBaseSurface(
       if (writable && name && !option && !fixed) {
         lane.append(button(t("base.lane.rename"), () => {
           const input = laneInputs.rename(name, {
-            taken: (next) => next.length > 256 || groups.has(next),
+            // Tutte le righe della vista, anche quelle che la ricerca o la
+            // pagina non mostrano, e le corsie vuote: due corsie non si fondono.
+            taken: (next) => next.length > 256 || lanes.some((each) => each.name === next) || rows.some((row) => cellText(row.values[key]) === next),
             write: async (next) => {
-              remember(next);
-              localLanes.get(view)?.delete(name);
-              saveLanes(view);
+              const refuse = (message: string): string => { notice = message; draw(); return message; };
               // Le schede e il file di quando la colonna è stata rinominata:
               // ognuna si scrive col valore che si vedeva (`writeProperty`).
-              const members = rows.filter((row) => cellText(row.values[key]) === name);
+              const members = rows.filter((row) => cellText(row.values[key]) === name)
+                .map((row) => ({ doc: row.doc, key, expected: expectedProperty(row, key), value: laneRename(expectedProperty(row, key), next) }));
+              // O tutte o nessuna: una sola che non tiene la sua specie ferma la colonna.
+              if (members.some((edit) => edit.value === null)) return refuse(t("base.lane.rename_kind", { name, next }));
+              if (!laneAdded(addedLanes.of(view), next, name)) return refuse(t("base.lane.too_many", { count: MAX_ADDED_LANES }));
               const definition = source;
               try {
-                await persistQueue;
-                for (const member of members) {
-                  const mutations = await prepareBaseMutations(deps, definition, view, [{ doc: member.doc, key, expected: expectedProperty(member, key), value: JSON.stringify(next) }]);
-                  for (const mutation of mutations) await writeProperty(mutation);
-                }
+                await addedLanes.saved();
+                await writeLane(() => prepareBaseMutations(deps, definition, view, members), members.length, writeProperty, name, next);
+                // «Corsie per» cambiato intanto: il nome era dell'altra proprietà.
+                if (addedLanes.follows(view, key)) remember(next, name);
                 if (!destroyed) await reload(true);
                 return null;
               } catch (failure) {
-                const message = t("base.lane.rename_failed", { name, next, reason: errorText(failure) });
+                const message = errorText(failure);
                 unwritten(message, () => { notice = message; status.textContent = message; void reload(true); });
                 return message;
               }
             },
           });
           heading.replaceWith(input);
-          input.focus();
-          input.select();
+          input.focus(); input.select();
         }));
       }
-      if (writable) lane.append(button(t("base.card.add"), () => void createNote(laneDefault(name, checkbox))));
+      if (writable) lane.append(button(t("base.card.add"), () => void createNote(fresh(name))));
       for (const row of members) {
         const card = document.createElement("article");
         card.className = "base-kanban-card";
@@ -1887,9 +1858,11 @@ export function mountBaseSurface(
           title.setAttribute("aria-keyshortcuts", "Alt+ArrowLeft Alt+ArrowRight");
           title.addEventListener("keydown", (event) => {
             if (!event.altKey || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
+            // Anche in fondo: Alt con la freccia è pure «Indietro» e
+            // «Avanti» della finestra, e la Base se ne andrebbe.
+            event.preventDefault();
             const next = lanes[index + (event.key === "ArrowLeft" ? -1 : 1)];
             if (!next) return;
-            event.preventDefault();
             move(row, next.name);
           });
         }
@@ -1910,7 +1883,7 @@ export function mountBaseSurface(
         // Su una Selezione o uno Stato la corsia nuova è un'opzione nuova
         // del registro (lo Stato in Da fare, con un colore libero).
         if (choice && property !== null) return addLaneOption(property, name, choice.kind);
-        remember(name);
+        if (!remember(name)) return t("base.lane.too_many", { count: MAX_ADDED_LANES });
         draw();
         return true;
       }));
@@ -1960,223 +1933,35 @@ export function mountBaseSurface(
   const drawMap = (page: BaseRow[]): void => {
     const config = plan?.map;
     if (!config) throw new Error("base: coordinate non configurate");
-    const wrapper = document.createElement("div");
-    wrapper.className = "base-map";
-    wrapper.dataset.provider = "offline";
-    // Un'applicazione, non un'immagine: tiene i suoi tasti (frecce, + e -) e
-    // contiene i segnaposto, che sono pulsanti raggiungibili col Tab.
-    const atlas = svg("svg", { viewBox: "0 0 720 360", role: "application", "aria-label": t("base.map.label"), tabindex: "0" });
-    atlas.classList.add("base-map-atlas");
-    const world = svg("g", {});
-    const tiles = svg("g", { class: "base-map-tiles" });
-    const grid = svg("g", { class: "base-map-grid" });
-    const mercatorY = (lat: number) => {
-      const phi = Math.max(-85.0511, Math.min(85.0511, lat)) * Math.PI / 180;
-      return (1 - Math.asinh(Math.tan(phi)) / Math.PI) * 180;
-    };
-    world.append(tiles);
-    for (let lon = -150; lon <= 150; lon += 30) grid.append(svg("line", { x1: String((lon + 180) * 2), x2: String((lon + 180) * 2), y1: "0", y2: "360", stroke: "currentColor", opacity: ".25" }));
-    for (let lat = -60; lat <= 60; lat += 30) grid.append(svg("line", { x1: "0", x2: "720", y1: String(mercatorY(lat)), y2: String(mercatorY(lat)), stroke: "currentColor", opacity: ".25" }));
-    world.append(grid);
-    for (const row of page) {
-      const lat = row.values[config.lat_key], lon = row.values[config.lon_key];
-      if (lat?.kind !== "number" || lon?.kind !== "number" || !Number.isFinite(lat.value) || !Number.isFinite(lon.value) || Math.abs(lat.value) > 90 || Math.abs(lon.value) > 180) continue;
-      const name = config.label_key ? cellText(row.values[config.label_key]) || row.doc : row.doc;
-      const marker = svg("circle", { cx: String((lon.value + 180) * 2), cy: String(mercatorY(lat.value)), r: "5", class: "base-map-marker", role: "button", tabindex: "0", "aria-label": name });
-      const color = config.color_key ? row.values[config.color_key] : undefined;
-      if (color?.kind === "text" && /^#[0-9a-fA-F]{3,8}$/.test(color.value)) marker.setAttribute("fill", color.value);
-      marker.append(svg("title", {}));
-      marker.querySelector("title")!.textContent = name;
-      marker.addEventListener("click", () => open(row.doc));
-      // Invio e Spazio sono il clic del pulsante, come per un `button`: uno solo.
-      marker.addEventListener("keydown", (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); marker.dispatchEvent(new MouseEvent("click", { bubbles: true })); } });
-      world.append(marker);
+    const key = JSON.stringify([plan?.view, config, tileHosts, resolvedLanguage()]);
+    if (map?.key !== key) {
+      map?.release();
+      map = { key, ...createMapView({ config, tileHosts, tileSource: deps.mapTiles, open }) };
     }
-    atlas.append(world);
-    let zoom = 1, x = 0, y = 0;
-    const update = () => { world.setAttribute("transform", `translate(${x} ${y}) scale(${zoom})`); };
-    const provider = config.provider;
-    const tileSource = deps.mapTiles;
-    const template = provider?.url_template;
-    const kind = provider && provider.kind !== "offline" ? provider.kind : null;
-    // Il sito del modello, se la Base chiede la rete con un indirizzo che
-    // l'host accetterebbe; poi se questa macchina lo ammette.
-    const site = provider?.network && kind && template && tileSource ? baseTileUrl(template, kind, 1, 0, 0)?.hostname ?? null : null;
-    const tileUrlAt = (level: number, col: number, row: number): string | null =>
-      kind && template ? allowedBaseTileUrl(template, kind, tileHosts, level, col, row) : null;
-    const firstTile = site ? tileUrlAt(1, 0, 0) : null;
-    const attribution = document.createElement("p");
-    attribution.className = "base-map-attribution";
-    let tileRequest: AbortController | null = null;
-    const tileUrls = new Set<string>();
-    const releaseTiles = () => {
-      tileRequest?.abort();
-      tileRequest = null;
-      for (const url of tileUrls) URL.revokeObjectURL(url);
-      tileUrls.clear();
-      tiles.replaceChildren();
-    };
-    tileCleanup = releaseTiles;
-    const providerName = (): string => provider?.attribution ?? site ?? "";
-    // Tessere non ammesse su questa macchina: lo si dice, col rimando alla
-    // riga delle Impostazioni che le ammette.
-    const showNotAllowed = (name: string) => {
-      wrapper.dataset.provider = "offline";
-      wrapper.querySelector(".base-map-enable")?.remove();
-      attribution.replaceChildren(t("base.map.tiles_not_allowed", { site: name }));
-      const open = tileSource?.openSettings;
-      if (open) {
-        const link = button(t("base.map.open_settings"), () => open(MAP_TILE_HOSTS_KEY));
-        link.className = "link-button base-map-settings";
-        attribution.append(" ", link);
-      }
-    };
-    const paintTiles = async () => {
-      if (!tileSource || !kind || !firstTile || wrapper.dataset.provider === "offline") return;
-      releaseTiles();
-      const request = new AbortController();
-      tileRequest = request;
-      const level = Math.min(3, Math.floor(Math.log2(zoom)) + 1), count = 2 ** level;
-      const cells: { col: number; row: number }[] = [];
-      for (let col = 0; col < count; col++) for (let row = 0; row < count; row++) cells.push({ col, row });
-      const images: (SVGElement | undefined)[] = [];
-      let next = 0;
-      // Le tessere le scarica l'host (`map_tile`), che fa rispettare host
-      // ammessi, redirect, peso e tipo; qui al più TILES_PER_VIEW insieme.
-      const worker = async (): Promise<void> => {
-        while (next < cells.length && !request.signal.aborted) {
-          const index = next++;
-          const { col, row } = cells[index]!;
-          const url = tileUrlAt(level, col, row);
-          if (!url) throw { kind: "permission_denied", message: "" };
-          const bytes = await tileSource.tile(url, kind);
-          if (request.signal.aborted || !wrapper.isConnected) return;
-          const blobUrl = URL.createObjectURL(new Blob([bytes], { type: tileMime(kind, bytes) }));
-          tileUrls.add(blobUrl);
-          images[index] = svg("image", { x: String(col * 720 / count), y: String(row * 360 / count), width: String(720 / count), height: String(360 / count), preserveAspectRatio: "none", href: blobUrl });
-        }
-      };
-      try {
-        await Promise.all(Array.from({ length: TILES_PER_VIEW }, worker));
-        if (request.signal.aborted || !wrapper.isConnected) return;
-        tiles.replaceChildren(...images.filter((image): image is SVGElement => image !== undefined));
-        attribution.textContent = providerName();
-      } catch (reason) {
-        if (request.signal.aborted) return;
-        request.abort();
-        releaseTiles();
-        if (isErrorKind(reason, "permission_denied")) { showNotAllowed(site ?? ""); return; }
-        wrapper.dataset.provider = "offline";
-        attribution.textContent = t("base.map.tiles_failed", { reason: errorText(reason) });
-        // Il consenso resta: un altro clic riprova.
-        const retry = wrapper.querySelector<HTMLButtonElement>(".base-map-enable");
-        if (retry) retry.hidden = false;
-      }
-    };
-    const zoomBy = (factor: number) => { zoom = Math.max(1, Math.min(8, zoom * factor)); update(); if (wrapper.dataset.provider !== "offline") void paintTiles(); };
-    let drag: { x: number; y: number } | null = null;
-    atlas.addEventListener("pointerdown", (event) => { if (event.target !== atlas && event.target !== grid && !(event.target instanceof SVGLineElement)) return; drag = { x: event.clientX, y: event.clientY }; atlas.setPointerCapture(event.pointerId); });
-    atlas.addEventListener("pointermove", (event) => { if (!drag) return; const bounds = atlas.getBoundingClientRect(); x += (event.clientX - drag.x) * 720 / bounds.width; y += (event.clientY - drag.y) * 360 / bounds.height; drag = { x: event.clientX, y: event.clientY }; update(); });
-    atlas.addEventListener("pointerup", () => { drag = null; });
-    atlas.addEventListener("lostpointercapture", () => { drag = null; });
-    atlas.addEventListener("wheel", (event) => { event.preventDefault(); zoomBy(event.deltaY < 0 ? 1.2 : 1 / 1.2); }, { passive: false });
-    atlas.addEventListener("keydown", (event) => {
-      if (event.target !== atlas) return;
-      if (event.key === "+" || event.key === "=") zoomBy(1.2);
-      else if (event.key === "-") zoomBy(1 / 1.2);
-      else if (event.key === "ArrowLeft") x += 25;
-      else if (event.key === "ArrowRight") x -= 25;
-      else if (event.key === "ArrowUp") y += 25;
-      else if (event.key === "ArrowDown") y -= 25;
-      else return;
-      event.preventDefault(); update();
-    });
-    if (firstTile && kind) {
-      // Il sito è ammesso: il pulsante è il consenso per questa vista.
-      attribution.textContent = t("base.map.offline", { provider: providerName() });
-      const enable = button(t("base.map.enable"), () => {
-        enable.hidden = true;
-        atlas.focus();
-        wrapper.dataset.provider = kind;
-        attribution.textContent = t("base.map.tiles_loading", { provider: providerName() });
-        void paintTiles();
-      });
-      enable.classList.add("base-map-enable");
-      wrapper.append(enable);
-    } else if (site) {
-      showNotAllowed(site);
-    } else {
-      attribution.textContent = kind ? t("base.map.tiles_denied") : t("base.map.offline_only");
-    }
-    const zoomIn = button("+", () => zoomBy(1.2));
-    zoomIn.setAttribute("aria-label", t("base.map.zoom_in"));
-    const zoomOut = button("−", () => zoomBy(1 / 1.2));
-    zoomOut.setAttribute("aria-label", t("base.map.zoom_out"));
-    wrapper.append(zoomIn, zoomOut, atlas, attribution);
-    body.append(wrapper);
+    map.place(page);
+    body.append(map.wrapper);
   };
   // ---- Il calendario ----------------------------------------------------
   // Il mese mostrato, il fuoco e i giorni aperti restano fra un ridisegno e
   // l'altro; nascono col primo calendario disegnato, sul mese di oggi.
   let calendar: CalendarState | null = null;
-  // Una nota in viaggio verso un altro giorno: niente altri gesti finché la
-  // sua scrittura non è finita.
-  let moving = false;
-  const dateFormat = (day: IsoDay): string => new Intl.DateTimeFormat(resolvedLanguage(), { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
-    .format(new Date(`${day}T00:00:00Z`));
-  // La data di una nota spostata su un altro giorno, con `note.property.set`:
-  // il valore letto fa da confronto (una nota cambiata nel frattempo non si
-  // sovrascrive), la data resta nella sua forma (l'ora resta), e l'avviso
-  // offre l'annulla del vault.
-  const moveNote = async (row: BaseRow, day: IsoDay): Promise<void> => {
-    const key = plan?.dateKey;
-    if (!plan || !key || moving || destroyed) return;
-    const value = movedDateValue(row.properties[key], day);
-    if (value === null) return;
-    const view = plan.view;
-    const definition = source;
-    const name = noteTitle(row.doc);
-    moving = true;
-    notice = null;
-    draw();
-    try {
-      const mutations = await prepareBaseMutations(deps, definition, view, [{ doc: row.doc, key, expected: expectedProperty(row, key), value: JSON.stringify(value) }]);
-      let outcome: Awaited<ReturnType<typeof writeProperty>> | undefined;
-      for (const mutation of mutations) outcome = await writeProperty(mutation);
-      // L'avviso è della shell: lo spostamento e il suo annulla si dicono
-      // anche a Base chiusa.
-      const undo = outcome?.undo;
-      notify(t("base.calendar.moved", { note: name, date: dateFormat(day) }), "info", undo
-        ? { label: t("app.undo"), hint: typeof undo.label === "string" ? undo.label : undefined, run: () => void undoNoteMove() }
-        : undefined);
-    } catch (failure) {
-      // Niente è stato scritto: la nota resta dov'era, e il calendario la
-      // rilegge com'è ora. A Base chiusa non c'è un calendario che la
-      // mostri: l'avviso dice il motivo.
-      const message = isErrorKind(failure, "conflict") && !destroyed ? t("base.calendar.conflict", { note: name }) : t("base.calendar.failed", { note: name, reason: errorText(failure) });
-      unwritten(message, () => {
-        notice = message;
-        if (calendar && row.day) calendar.focus = row.day;
-      });
-    } finally {
-      moving = false;
-      if (!destroyed) await reload(false);
-    }
-  };
-  // «Annulla» di uno spostamento: l'annulla del vault, una volta per ogni
-  // proprietà scritta (le due date di una barra sono due scritture).
-  const undoNoteMove = async (count = 1, quiet = false): Promise<void> => {
-    try {
-      let said: string | null = null;
-      for (let index = 0; index < count; index++) {
-        const outcome = await deps.invokeCommand(COMMANDS.undo);
-        if (typeof outcome?.notify === "string" && outcome.notify !== "") said = outcome.notify;
-      }
-      if (said && !quiet) notify(said, "info");
-    } catch (failure) {
-      notify(t("commands.undo_failed", { reason: errorText(failure) }), "guasto");
-    }
-  };
+  // Le note che cambiano giorno, dal calendario e dalla linea del tempo.
+  const moves = dateMoves({
+    plan: () => destroyed ? null : plan,
+    preparing: () => {
+      const definition = source, view = plan!.view;
+      return (edits) => prepareBaseMutations(deps, definition, view, edits);
+    },
+    write: (mutation) => writeProperty(mutation),
+    title: noteTitle,
+    closed: () => destroyed,
+    started: () => { notice = null; draw(); },
+    unwritten: (message, day) => unwritten(message, () => {
+      notice = message;
+      if (calendar && day) backToDay(calendar, day);
+    }),
+    finished: async () => { if (!destroyed) await reload(false); },
+  });
   const drawCalendar = (page: BaseRow[]): void => {
     const today = localDay();
     calendar ??= calendarState(today);
@@ -2184,14 +1969,14 @@ export function mountBaseSurface(
     const writableKey = key !== null && !readOnlyColumn(key);
     body.append(renderCalendar({
       rows: page, state: calendar, locale: resolvedLanguage(), today, dateKey: key,
-      title: noteTitle,
-      movable: (row) => writableKey && !readOnly && /\.md$/i.test(row.doc) && movedDateValue(row.properties[key!], row.day ?? today) !== null,
-      busy: moving || busy,
+      title: noteTitle, figure: options.figure,
+      movable: (row) => writableKey && !readOnly && MARKDOWN_NOTE.test(row.doc) && movedDateValue(row.properties[key!], row.day ?? today) !== null,
+      busy: moves.busy || busy,
       dateChoices: lock() === null ? dateProperties() : null,
       labelOf: (key) => plan?.columnLabels[key] ?? key,
       chooseDateKey: (date) => void writeView("date", date),
       open,
-      move: (row, day) => void moveNote(row, day),
+      move: (row, day) => void moves.note(row, day),
       redraw: () => draw(),
     }));
   };
@@ -2199,83 +1984,27 @@ export function mountBaseSurface(
   // La scala, i giorni mostrati e la riga col fuoco restano fra un ridisegno
   // e l'altro; nascono col primo disegno, con oggi nella seconda colonna.
   let timeline: TimelineState | null = null;
-  // Le date di una barra spostata: una `note.property.set` per proprietà,
-  // ognuna col valore letto come confronto e la data nella sua forma. Se la
-  // seconda non passa, la prima si disfa: la barra non resta a metà. Una
-  // sola «Annulla» disfa tutte e due.
-  const moveSpan = async (row: TimelineRow, dates: { start?: IsoDay; end?: IsoDay }): Promise<void> => {
-    if (!plan || moving || destroyed) return;
-    const keys = { start: plan.startKey, end: plan.endKey };
-    const edits: { doc: string; key: string; expected: BaseExpected; value: string }[] = [];
-    for (const edge of ["start", "end"] as const) {
-      const day = dates[edge];
-      const key = keys[edge];
-      if (day === undefined) continue;
-      if (!key) return;
-      // Inizio e fine sulla stessa proprietà: una data sola.
-      if (edits.some((edit) => edit.key === key)) continue;
-      const value = movedDateValue(row.properties[key], day);
-      if (value === null) return;
-      edits.push({ doc: row.doc, key, expected: expectedProperty(row, key), value: JSON.stringify(value) });
-    }
-    if (edits.length === 0) return;
-    const view = plan.view;
-    const definition = source;
-    const name = noteTitle(row.doc);
-    const both = row.span.start !== null && row.span.end !== null;
-    const start = dates.start ?? row.span.start, end = dates.end ?? row.span.end;
-    const said = !both ? t("base.timeline.moved_point", { note: name, date: dateFormat((dates.start ?? dates.end)!) })
-      : dates.start !== undefined && dates.end !== undefined ? t("base.timeline.moved_span", { note: name, start: dateFormat(start!), end: dateFormat(end!) })
-        : dates.start !== undefined ? t("base.timeline.moved_start", { note: name, date: dateFormat(start!) })
-          : t("base.timeline.moved_end", { note: name, date: dateFormat(end!) });
-    moving = true;
-    notice = null;
-    draw();
-    let written = 0;
-    let undoable = true;
-    let hint: string | undefined;
-    try {
-      const mutations = await prepareBaseMutations(deps, definition, view, edits);
-      for (const mutation of mutations) {
-        const outcome = await writeProperty(mutation);
-        written++;
-        if (!outcome?.undo) undoable = false;
-        else if (typeof outcome.undo.label === "string") hint ??= outcome.undo.label;
-      }
-      // L'avviso è della shell: lo spostamento e il suo annulla si dicono
-      // anche a Base chiusa.
-      const count = written;
-      notify(said, "info", undoable
-        ? { label: t("app.undo"), hint, run: () => void undoNoteMove(count) }
-        : undefined);
-    } catch (failure) {
-      // Ciò che è già scritto si disfa, anche a Base chiusa, perché la barra
-      // non resti a metà; poi la linea del tempo rilegge la nota com'è.
-      if (written > 0) await undoNoteMove(written, true);
-      const message = isErrorKind(failure, "conflict") && !destroyed ? t("base.timeline.conflict", { note: name }) : t("base.timeline.failed", { note: name, reason: errorText(failure) });
-      unwritten(message, () => { notice = message; });
-    } finally {
-      moving = false;
-      if (!destroyed) await reload(false);
-    }
-  };
   const drawTimeline = (page: BaseRow[], undated: number): void => {
     const today = localDay();
-    timeline ??= timelineState(today, firstWeekday(resolvedLanguage()));
+    timeline ??= timelineState(today, weekStart());
+    // Il primo giorno della settimana può essere cambiato dopo il primo disegno:
+    // dal giorno di mezzo si torna sempre alla stessa settimana.
+    if (timeline.zoom === "weeks") timeline.start = unitStart(addDays(timeline.start, 3), "weeks", weekStart());
     const startKey = plan?.startKey ?? null, endKey = plan?.endKey ?? null;
     const writableKey = (key: string | null): key is string => key !== null && !readOnlyColumn(key);
     body.append(renderTimeline({
       rows: page, undated, state: timeline, locale: resolvedLanguage(), today, startKey, endKey,
-      title: noteTitle,
+      title: noteTitle, figure: options.figure,
       writable: (row, edge) => {
         const key = edge === "start" ? startKey : endKey;
-        return writableKey(key) && !readOnly && /\.md$/i.test(row.doc) && movedDateValue(row.properties[key], today) !== null;
+        return writableKey(key) && !readOnly && MARKDOWN_NOTE.test(row.doc) && movedDateValue(row.properties[key], today) !== null;
       },
-      busy: moving || busy,
+      busy: moves.busy || busy,
       dateChoices: lock() === null ? dateProperties() : null,
+      labelOf: (key) => plan?.columnLabels[key] ?? key,
       chooseStartKey: (key) => void writeView("start", key),
       open,
-      move: (row, dates) => void moveSpan(row, dates),
+      move: (row, dates) => void moves.span(row, dates),
       redraw: () => draw(),
     }));
   };
@@ -2285,20 +2014,15 @@ export function mountBaseSurface(
   const draw = (): void => {
     const drawing = planKey(plan);
     if (drawing !== drawnPlan) { closeMenus(); drawnPlan = drawing; }
-    tileCleanup?.();
-    tileCleanup = null;
     // Il fuoco dentro il calendario torna dov'era dopo il ridisegno: sul
-    // giorno, o sulla nota se aveva quella.
+    // giorno, sulla nota o sul comando della testa che aveva.
     const active = document.activeElement;
     if (calendar && active instanceof HTMLElement && body.querySelector(".base-calendar")?.contains(active)) {
-      const note = active.closest<HTMLElement>(".base-cal-event")?.dataset.doc;
-      if (note !== undefined) calendar.chosen = note;
-      calendar.refocus ??= note !== undefined ? "note" : "day";
+      keepCalendarFocus(calendar, active);
     }
-    // E nella linea del tempo, sulla riga.
+    // E nella linea del tempo, sulla riga o sul comando della testa.
     if (timeline && active instanceof HTMLElement && body.querySelector(".base-timeline")?.contains(active)) {
-      const doc = active.closest<HTMLElement>(".base-tl-row")?.dataset.doc;
-      if (doc !== undefined) { timeline.focus = doc; timeline.refocus = true; }
+      keepTimelineFocus(timeline, active);
     }
     const shown = body.querySelector<HTMLElement>(".base-table-viewport");
     if (scrollReset) tableScroll = { top: 0, left: 0 };
@@ -2306,8 +2030,9 @@ export function mountBaseSurface(
     scrollReset = false;
     // Il fuoco nella tabella (una cella, o la griglia) lo perde la tabella che
     // si disegna: `drawTable` lo riprende dov'era.
-    tableFocus = tableFocusOf(document.activeElement);
+    tableFocus = tableFocusOf(body, document.activeElement);
     const refocusLane = laneInputs.keepFocus();
+    const refocusRow = keepRowFocus(body);
     retire(() => body.replaceChildren());
     drawConflicts();
     // Le righe di prima non ci sono più: la scelta torna, se le sue celle ci
@@ -2319,7 +2044,9 @@ export function mountBaseSurface(
     picked = null;
     try {
       drawView();
+      if (map && !body.contains(map.wrapper)) { map.release(); map = null; }
       refocusLane();
+      refocusRow();
     } finally {
       // Anche le stesse celle possono mostrare valori nuovi: chi le somma
       // rilegge.
@@ -2334,8 +2061,11 @@ export function mountBaseSurface(
     const whole = plan?.viewType === "table" || plan?.viewType === "calendar";
     // La linea del tempo mostra cento note con le date per volta; quelle
     // senza date le conta in testa.
-    const pool = plan?.viewType === "timeline" ? matches.filter((row) => row.span && (row.span.start !== null || row.span.end !== null)) : matches;
-    const page = whole ? pool : pool.slice(0, displayed);
+    const pool = plan?.viewType === "timeline" ? matches.filter((row) => row.span && (row.span.start !== null || row.span.end !== null))
+      : plan?.viewType === "map" && plan.map ? matches.filter((row) => placed(row, plan!.map!) !== null) : matches;
+    // Un segnaposto costa poco, e una mappa a metà inganna: dieci volte tante.
+    const shown = plan?.viewType === "map" ? displayed * 10 : displayed;
+    const page = whole ? pool : pool.slice(0, shown);
     try {
       if (plan?.viewType === "table") drawTable(page);
       else if (plan?.viewType === "calendar") drawCalendar(page);
@@ -2344,7 +2074,7 @@ export function mountBaseSurface(
       else if (plan?.viewType === "list") drawCards(page, true);
       else if (plan?.viewType === "kanban") drawKanban(page);
       else if (plan?.viewType === "map") drawMap(page);
-      if (!whole && displayed < pool.length) body.append(button(t("search.more", { shown: Math.min(displayed, pool.length), total: pool.length }), () => { displayed += VISIBLE_STEP; draw(); }));
+      if (!whole && shown < pool.length) body.append(button(t("search.more", { shown: Math.min(shown, pool.length), total: pool.length }), () => { displayed += VISIBLE_STEP; draw(); }));
       if (plan && plan.viewType !== "table") {
         body.append(listFooter({ columns: plan.columns, summaries: plan.summaries, values: summaries, count: matches.length, total: rows.length, searching: search.value.trim() !== "", locale: resolvedLanguage(), labelOf }));
       }
@@ -2359,7 +2089,7 @@ export function mountBaseSurface(
       const defaults: Record<string, unknown> = Object.assign(Object.create(null), plan?.createDefaults ?? {});
       if (lane !== undefined && plan?.group) {
         const key = plan.group.replace(/^prop\./, "");
-        if (Object.prototype.hasOwnProperty.call(defaults, key) && defaults[key] !== lane) throw new Error("base: corsia incompatibile con il filtro");
+        if (Object.prototype.hasOwnProperty.call(defaults, key) && JSON.stringify(defaults[key]) !== JSON.stringify(lane)) throw new Error("base: corsia incompatibile con il filtro");
         defaults[key] = lane;
       }
       await deps.invokeCommand("note.create", { ...(Object.keys(defaults).length ? { properties: JSON.stringify(defaults) } : {}), folder: newNoteFolder(plan, context.documentId) });
@@ -2446,9 +2176,12 @@ export function mountBaseSurface(
     groupOrder.setAttribute("aria-label", t("base.group.order"));
     if (plan) fillGroupBy();
     toolbar.relabel();
-    if (!error && rows.length) draw();
+    // Anche senza note: il calendario vuoto ha i suoi giorni.
+    if (!error && plan) draw();
   };
-  const stopLanguage = onLanguage(relabel);
+  const stopLanguage = onBaseLocale(relabel, () => {
+    if (!error && (plan?.viewType === "calendar" || plan?.viewType === "timeline")) draw();
+  });
   relabel();
   groupBy.addEventListener("change", () => {
     const view = plan?.view;
@@ -2518,7 +2251,7 @@ export function mountBaseSurface(
     const items: SurfaceMenuItem[] = [
       { id: "base.row.open", label: t("base_menu.open"), run: () => open(row.doc) },
       ...(deps.onPeekDocument ? [{ id: "base.row.peek", label: t("base_menu.peek"), run: () => void Promise.resolve(deps.onPeekDocument!(row.doc)).catch(presentError) }] : []),
-      { id: "base.row.copy_link", label: t("base_menu.copy_link"), run: () => copy(`[[${row.doc.replace(/\.md$/i, "")}]]`) },
+      { id: "base.row.copy_link", label: t("base_menu.copy_link"), run: () => copy(vaultLink(row.doc, { target: row.doc.replace(/\.md$/i, "") })) },
       {
         id: "base.row.copy",
         label: t("base_menu.row.copy"),
@@ -2532,13 +2265,17 @@ export function mountBaseSurface(
       items.push(
         { id: "base.cell.copy", label: t("base_menu.cell.copy"), enabled: value !== "", run: () => copy(value) },
         { id: "base.cell.search", label: t("base_menu.cell.search"), enabled: value !== "", run: () => searchFor(value) },
-        { id: "base.cell.clear", label: t("base_menu.cell.clear"), enabled: writable && value !== "", danger: true, run: () => void editCell(row, column, null) },
+        { id: "base.cell.clear", label: t("base_menu.cell.clear"), enabled: writable && value !== "", danger: true, run: () => {
+          // Un testo in attesa sulla stessa cella (un conflitto) se ne va con lei.
+          cellDrafts.delete(draftKey(row.doc, column)); drawConflicts();
+          void editCell(row, column, null);
+        } },
       );
     }
     return {
       target: column === undefined ? { kind: "row", ref: row.doc } : { kind: "cell", ref: column },
       context: items,
-      note: /\.md$/i.test(row.doc) ? { kind: "note", id: row.doc } : { kind: "file", id: row.doc },
+      note: MARKDOWN_NOTE.test(row.doc) ? { kind: "note", id: row.doc } : { kind: "file", id: row.doc },
       tail: viewItems(),
     };
   };
@@ -2559,7 +2296,15 @@ export function mountBaseSurface(
     cellSelection,
     setReadOnly(next: boolean) {
       if (readOnly === next) return;
-      if (next) toolbar.closePopover();
+      if (next) {
+        toolbar.closePopover();
+        for (const [key, draft] of [...cellDrafts]) {
+          if (draft.state !== "editing") continue;
+          if (unchanged(draft)) { cellDrafts.delete(key); continue; }
+          draft.state = "refused";
+          draft.reason = t("base.cell.read_only");
+        }
+      }
       readOnly = next;
       root.dataset.readOnly = String(next);
       pushModel();
@@ -2576,23 +2321,30 @@ export function mountBaseSurface(
       for (const [timer, write] of pendingWrites) { window.clearTimeout(timer); write(); }
       pendingWrites.clear();
       // Le altre celle in modifica, senza più il campo (uno scorrimento, un
-      // ridisegno le ha tolte): partono anche loro. Una cella in conflitto non
-      // si scrive sopra la nota cambiata: l'avviso ne riporta il testo (IMP-137).
-      for (const [key, draft] of cellDrafts) {
-        if (draft.state === "editing") { draft.state = "writing"; void confirmCell(key, true); }
-        else if (draft.state === "conflict") {
+      // ridisegno le ha tolte) o rifiutate prima: partono ora. In sola lettura
+      // una cella rifiutata non riprova e l'avviso ne riporta il testo; una
+      // cella in conflitto non si scrive sopra la nota cambiata: l'avviso ne
+      // riporta il testo (IMP-137).
+      for (const [key, draft] of [...cellDrafts]) {
+        if (draft.state === "editing" && unchanged(draft)) { cellDrafts.delete(key); continue; }
+        if (draft.state === "editing" || (draft.state === "refused" && !readOnly)) {
+          delete draft.reason;
+          draft.state = "writing";
+          void confirmCell(key, true);
+        } else if (draft.state === "refused") {
+          cellDrafts.delete(key);
+          notify(refusedNotice(draft.doc, draft.column, draft.reason ?? "", draft.text), "guasto");
+        } else if (draft.state === "conflict") {
           cellDrafts.delete(key);
           notify(t("base.cell.unsaved", { name: noteTitle(draft.doc), reason: t("base.cell.conflict_closed", { column: labelOf(draft.column), text: draft.text }) }), "guasto");
         }
       }
       closeMenus(); cells.stop(); laneInputs.stop();
-      destroyed = true; generation++; pending?.abort(); tileCleanup?.(); cellListeners.clear();
+      destroyed = true; generation++; pending?.abort(); map?.release(); cellListeners.clear();
       // Un gesto della barra già scritto non aspetta più il testo nuovo, che
       // a Base chiusa non arriva: finisce, e un gesto di più passi sa com'è andato.
       if (writing?.answered) settle(true);
       window.clearTimeout(settleTimer);
-      for (const [timer, withdraw] of undoGraces) { window.clearTimeout(timer); withdraw(); }
-      undoGraces.clear();
       toolbar.destroy();
       for (const stop of stopEvents) stop();
       for (const [url, timer] of downloads) { window.clearTimeout(timer); URL.revokeObjectURL(url); }

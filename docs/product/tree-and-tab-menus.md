@@ -12,14 +12,20 @@ voci sono parenti, «Sposta nel cestino» in rosso per ultimo.
 
 | Dove | Voci |
 |---|---|
-| Nota | Apri a lato, Apri in una nuova finestra, Rinomina, Sposta in…, Duplica, Copia ▸ (il link, il percorso, il file), Appuntata, Organizza ▸ (icona, segnalibri, converti in cartella, ordine, mostra nella cartella del sistema, apri con un'altra app), Sposta nel cestino |
+| Nota | Apri a lato, Apri in una nuova finestra, Rinomina, Sposta in…, Duplica, Copia ▸ (il link, il percorso, il file), Appuntata, Organizza ▸ (icona, segnalibri, converti in cartella, usa come pagina della cartella, ordine, mostra nella cartella del sistema, apri con un'altra app), Sposta nel cestino |
 | Altro file | Apri, Apri a lato, Apri con un'altra app, Rinomina, Sposta in…, Copia ▸, Mostra le note che lo usano, Sposta nel cestino |
 | Cartella | Nuova nota qui, Nuovo ▸ (l'elenco del «+», sotto), Importa ▸, Rinomina, Sposta in…, Cerca nella cartella, Esporta in PDF…, Organizza ▸ (icona, usa come spazio, segnalibri, ordine, copia il percorso, esporta la cartella, mostra nella cartella del sistema), Sposta nel cestino |
 | Titolo e spazio vuoto | Nuova nota, Nuovo ▸ (l'elenco del «+»), Ordina ▸, Comprimi tutto, Importa ▸ |
 | Scelta multipla | Sposta in…, In una cartella nuova…, Copia i link, Esporta in PDF…, Sposta nel cestino |
 | Scheda | Chiudi, Chiudi le altre, Chiudi anche ▸ (a destra, non appuntate, tutte), Appuntata, Dividi a destra, Apri in una nuova finestra, Pila ▸, Copia il percorso, Mostra nell'esploratore |
-| Riquadro (⋯) di una nota | Scrittura: Blocchi: maniglie e selezione, Barra di formato ▸, Riga dei suggerimenti, Clic su un link ▸, Larghezza piena, Carattere ▸, Concentrazione, Macchina da scrivere. Questa pagina: Rinomina (apre il campo del nome nel titolo del foglio, lo stesso del doppio clic e di F2), Sposta in… (il selettore delle cartelle dell'albero), Copia il link alla nota, Esporta in PDF…, Esporta… (gli altri formati, mai il PDF), Presenta come slide, Registra audio, Riquadro ▸ (Dividi a destra, Dividi in basso, Sorgente accanto, Chiudi la scheda, Chiudi il riquadro) |
-| Riquadro (⋯) di un altro file | Dividi a destra, Dividi in basso, Sorgente accanto, Esporta ▸ (i formati, poi «Altro formato…»), Stampa, Presenta come slide, Registra audio, Chiudi la scheda, Chiudi il riquadro |
+| Riquadro (⋯) di una nota | Scrittura: Blocchi: maniglie e selezione, Barra di formato ▸, Riga dei suggerimenti, Clic su un link ▸. Questa pagina: Larghezza piena, Carattere ▸, Concentrazione, Macchina da scrivere. Poi, senza titolo: Rinomina (apre il campo del nome nel titolo del foglio, lo stesso del doppio clic e di F2), Sposta in… (il selettore delle cartelle dell'albero), Copia il link alla nota, Cronologia delle versioni, Esporta in PDF…, Esporta… (gli altri formati, mai il PDF), Presenta come slide, Registra audio. In fondo: Pagina ▸ (zoom), Riquadro ▸ (Dividi a destra, Dividi in basso, Sorgente accanto, Chiudi la scheda, Chiudi il riquadro) |
+| Riquadro (⋯) di un altro file | Dividi a destra, Dividi in basso, Sorgente accanto, Affianca la Lettura, Collega il riquadro, Pagina ▸ (zoom e adatta), Esporta ▸ (i formati, poi «Altro formato…»), Stampa, Presenta come slide, Registra audio, Chiudi la scheda, Chiudi il riquadro |
+
+Il menu di una scheda agisce sempre su quella scheda: se mentre è aperto una
+sincronizzazione ne chiude o ne sposta un'altra, ogni voce ritrova la sua, e se
+la sua non c'è più non fa niente (`placeOfTab` in
+`apps/client/src/state/layout.ts`). Un file che si importa in un disegno porta
+per prima «Importa in un disegno…».
 
 ## Il menu «Nuovo»
 
@@ -109,7 +115,9 @@ dice nominando la cartella. Chi viene da Obsidian la prende dal plugin
 «Template» con «Importa le impostazioni di Obsidian»
 ([import-and-export.md](import-and-export.md)). La giornaliera senza un
 modello scelto (`daily.template` vuoto) usa `Daily` della cartella dei
-modelli. La regola è `templates_folder` in
+modelli, e se `Daily` non c'è nasce vuota. Un modello scelto che non c'è più
+non ferma la nota del giorno, ma l'avviso lo nomina. La regola è
+`templates_folder` in
 `crates/fub-features/src/template/names.rs`; il client legge la stessa
 impostazione per le sue proposte (`settingFolder` in
 `apps/client/src/state/palette-host.ts`).
@@ -199,9 +207,10 @@ Zoom (ingrandisci, riduci, ripristina) e adattamento della carta (larghezza e pa
 
 ## Dove si trova
 
-- `apps/client/src/panels/explorer.ts`, `explorer-selection.ts` e
-  `document.ts`: i menu dell'albero, della scelta, delle schede e del
-  riquadro;
+- `apps/client/src/panels/explorer-rows.ts`, `explorer-entries.ts` ed
+  `explorer-selection.ts`: i menu dell'albero e della scelta;
+- `apps/client/src/panels/document-tabs.ts`, `document-head.ts` e
+  `pane-menu.ts`: i menu delle schede e del riquadro;
 - `apps/client/src/ui/commands.ts` (`newEntries`): l'elenco del menu «Nuovo»;
 - `apps/client/src/ui/inspector-tabs.ts`: i gruppi, il contesto e «Altre
   schede» dell'ispettore;

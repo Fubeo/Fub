@@ -16,6 +16,7 @@
 // gruppi della finestra «Penna e dita» (`hand-controls.ts`), che scrivono la
 // griglia appena una scelta è fatta.
 
+import { cutText } from "../../../../../rules/short-text";
 import { numberField } from "../../../../../kit/number-field";
 import { openPopover, type PopoverHandle } from "../../../../../kit/popover";
 import { inkPath } from "../../../../../ink/outline";
@@ -227,7 +228,7 @@ export function installPenOptions(ctx: EditorContext, penGroup: HTMLElement, era
       ctx.asking = false;
     }
     if (ctx.disposed || name === null) return;
-    const clean = name.trim().slice(0, MAX_PEN_NAME);
+    const clean = cutText(name.trim(), MAX_PEN_NAME);
     if (clean === "") return;
     const { color, width } = ctx.style();
     const saved: SavedPen = { name: clean, pen: ctx.penId, size: width, color, opacity: ctx.inkOpacity.pen };

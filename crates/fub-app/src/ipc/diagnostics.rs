@@ -18,6 +18,7 @@ pub(crate) async fn open_demo(
     app: AppHandle,
     corsie: State<'_, domande::Corsie>,
 ) -> Result<fub_host::support::DemoOpened, PluginError> {
+    corsie.scelta();
     vault_port(app, &corsie, "demo open", support::open_demo).await
 }
 
@@ -27,6 +28,7 @@ pub(crate) async fn close_demo(
     corsie: State<'_, domande::Corsie>,
     return_to: Option<String>,
 ) -> Result<support::DemoClosed, PluginError> {
+    corsie.scelta();
     vault_port(app, &corsie, "demo close", move |host, windows| {
         support::close_demo(host, windows, return_to)
     })
@@ -38,6 +40,7 @@ pub(crate) async fn reset_demo(
     app: AppHandle,
     corsie: State<'_, domande::Corsie>,
 ) -> Result<String, PluginError> {
+    corsie.scelta();
     vault_port(app, &corsie, "demo reset", support::reset_demo).await
 }
 

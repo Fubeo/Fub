@@ -3,6 +3,39 @@
 
 use super::*;
 
+/// Un documento con i soli nomi, per un grafo che risolve e non elenca link.
+struct NamesOnly<'a>(&'a DocMeta);
+
+impl GraphSource for NamesOnly<'_> {
+    fn graph_id(&self) -> &DocId {
+        &self.0.id
+    }
+
+    fn graph_aliases(&self) -> Vec<String> {
+        self.0.graph_aliases()
+    }
+
+    fn graph_links(&self) -> &[Link] {
+        &[]
+    }
+
+    fn graph_property_links(&self) -> Vec<(String, LinkTarget)> {
+        Vec::new()
+    }
+}
+
+/// Il documento del grafo che un wikilink o un path scritto in `source` nomina.
+/// Il mondo esterno non è nel vault, e dirlo è una risposta: chi passa qui
+/// l'esito di `classify` senza filtrarlo prima riceve `None` invece di un
+/// errore.
+fn named_doc(graph: &LinkGraph, source: &DocId, target: &LinkTarget) -> Option<DocId> {
+    match target {
+        LinkTarget::Wiki { page, .. } => graph.resolve_wiki(page),
+        LinkTarget::Path(raw) => graph.resolve_path(source, raw),
+        LinkTarget::Url(_) => None,
+    }
+}
+
 impl CoreIndex {
     /// I formati di data che **questo vault dichiara** (§8.2), letti adesso.
     ///
@@ -86,6 +119,7 @@ impl CoreIndex {
             names: EntryNames::default(),
             observed_at: BTreeMap::new(),
             learned_on: BTreeMap::new(),
+            link_texts: LinkTexts::default(),
             scanned: false,
             folders: BTreeSet::new(),
             tags: TagCounts::default(),
@@ -132,6 +166,7 @@ impl CoreIndex {
         self.tags.clear();
         self.observed_at.clear();
         self.learned_on.clear();
+        self.link_texts.clear();
         self.scanned = false;
         self.graph_epoch = 0;
     }
@@ -419,8 +454,8 @@ impl CoreIndex {
         // il file può essere riscritto in quello stesso millisecondo, dopo che
         // l'abbiamo guardato, e `mtime + size` direbbe lo stesso di prima.
         // Quella voce si tiene in memoria — dove è vera, perché il contenuto lo
-        // si è appena letto — e **non si scrive** in anagrafe, così la prossima
-        // apertura la rilegge invece di crederle.
+        // si è appena letto — e in anagrafe si scrive **senza impronta**, così la
+        // prossima apertura la rilegge invece di crederle.
         //
         // Sta qui e non nei chiamanti perché qui ci passano tutti: la
         // scansione, il rilevatore, la scrittura che sa cosa ha scritto. E la
@@ -464,7 +499,16 @@ impl CoreIndex {
         if !same {
             self.learned_on.remove(&entry.id);
         }
+        self.link_texts
+            .now_is(&entry.id, entry.fingerprint.as_ref());
         self.names.insert_entry(&entry.id, entry.kind);
+        let changed = match entry.kind {
+            EntryKind::Document => self.graph.unset_file(&entry.id),
+            _ => self.graph.set_file(&entry.id),
+        };
+        if changed {
+            self.graph_epoch = self.graph_epoch.wrapping_add(1);
+        }
         self.entries.insert(entry.id.clone(), entry);
     }
 
@@ -494,7 +538,7 @@ impl CoreIndex {
     /// fino alla prossima apertura**: la sua data non era nel passato quando
     /// la si è letta, quindi una scrittura arrivata subito dopo sarebbe
     /// indistinguibile da nessuna scrittura (difetto 0187). Chi scrive
-    /// l'anagrafe la salta. Un istante che non si conosce è un'osservazione
+    /// l'anagrafe la scrive senza impronta. Un istante che non si conosce è un'osservazione
     /// di cui non ci si fida.
     pub(crate) fn seen_in_its_own_instant(mtime: u64, observed_at: Option<u64>) -> bool {
         observed_at.is_none_or(|observed_at| mtime >= observed_at)
@@ -575,6 +619,10 @@ impl CoreIndex {
     /// sparizione deve portare con sé.
     pub(crate) fn remove_entry(&mut self, id: &DocId) -> Option<EntryKind> {
         self.names.remove_entry(id);
+        self.link_texts.forget(id);
+        if self.graph.unset_file(id) {
+            self.graph_epoch = self.graph_epoch.wrapping_add(1);
+        }
         self.observed_at.remove(id);
         self.learned_on.remove(id);
         self.entries.remove(id).map(|and| and.kind)
@@ -632,7 +680,20 @@ impl CoreIndex {
 
     pub(crate) fn rebuild_graph(&mut self) {
         let _phase = tracing::info_span!(target: "fub.apertura", "rebuild_graph").entered();
-        self.graph = LinkGraph::build_with(self.metas.values(), self.graph.prose().clone());
+        self.graph = LinkGraph::build_with_files(
+            self.metas.values(),
+            self.graph_files(),
+            self.graph.prose().clone(),
+        );
+    }
+
+    /// I file che non sono documenti, per il grafo
+    /// ([`LinkGraph::set_file`]).
+    pub(crate) fn graph_files(&self) -> impl Iterator<Item = &DocId> {
+        self.entries
+            .values()
+            .filter(|entry| entry.kind != EntryKind::Document)
+            .map(|entry| &entry.id)
     }
 
     /// Il frontmatter di un documento, per chi compone una riga di risposta.
@@ -657,6 +718,7 @@ impl CoreIndex {
     /// documento con `at: None` — un heading rinominato apre la nota in cima,
     /// che è più di quel che faceva prima e meno di una bugia.
     pub(super) fn resolve(&self, target: &LinkTarget, from: Option<&DocId>) -> Option<ResolvedRef> {
+        let source = from.cloned().unwrap_or_else(|| DocId::new(""));
         let doc = match target {
             // `[[#Sezione]]` e `[[#^blocco]]` nominano il documento che li
             // ospita, e senza un ospite non nominano niente: è la stessa
@@ -666,20 +728,10 @@ impl CoreIndex {
                 let host = from?;
                 self.metas.contains_key(host).then(|| host.clone())?
             }
-            LinkTarget::Wiki { page, .. } => self
-                .graph
-                .resolve_wiki(page)
-                .or_else(|| self.resolve_entry(from.unwrap_or(&DocId::new("")), target))?,
             // Un path relativo senza un documento che lo ospiti è relativo alla
             // radice: `DocId("")` è la cartella da cui `resolve_against` parte.
-            LinkTarget::Path(raw) => self
-                .graph
-                .resolve_path(from.unwrap_or(&DocId::new("")), raw)
-                .or_else(|| self.resolve_entry(from.unwrap_or(&DocId::new("")), target))?,
-            // Il mondo esterno non è nel vault, e dirlo è una risposta: chi
-            // passa qui l'esito di `classify` senza filtrarlo prima riceve
-            // `None` invece di un errore.
-            LinkTarget::Url(_) => return None,
+            _ => named_doc(&self.graph, &source, target)
+                .or_else(|| self.resolve_entry(&source, target))?,
         };
         let at = match target {
             LinkTarget::Wiki { heading, block, .. } => {
@@ -712,6 +764,39 @@ impl CoreIndex {
             _ => None,
         };
         Some(ResolvedRef { doc, at })
+    }
+
+    /// Il documento che `target` nomina se il vault contenesse solo ciò che
+    /// `keep` tiene: la regola è quella di [`Self::resolve`] dalla radice, e un
+    /// omonimo scartato non toglie il nome a uno tenuto. Costa una passata su
+    /// tutto il vault: è per chi ne vede una parte, non per ogni link.
+    pub(crate) fn resolve_among(
+        &self,
+        target: &LinkTarget,
+        keep: &dyn Fn(&DocId) -> bool,
+    ) -> Option<DocId> {
+        if target.names_host() || matches!(target, LinkTarget::Url(_)) {
+            return None;
+        }
+        let kept: Vec<NamesOnly> = self
+            .metas
+            .values()
+            .filter(|meta| keep(&meta.id))
+            .map(NamesOnly)
+            .collect();
+        let source = DocId::new("");
+        let files = self.graph_files().filter(|id| keep(id));
+        let graph = LinkGraph::build_with_files(&kept, files, self.graph.prose().clone());
+        named_doc(&graph, &source, target).or_else(|| {
+            let mut names = EntryNames::default();
+            let mut entries = BTreeMap::new();
+            for (id, entry) in self.entries.iter().filter(|(id, _)| keep(id)) {
+                names.insert_entry(id, entry.kind);
+                entries.insert(id.clone(), entry.clone());
+            }
+            let folder = self.attachment_folder();
+            resolve_entry_in_folder(&entries, &names, &source, target, folder.as_deref())
+        })
     }
 
     /// Il punto che un `[[Nota#Sezione]]` o un `[[Nota#^blocco]]` nomina dentro

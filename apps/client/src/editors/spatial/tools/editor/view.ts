@@ -4,6 +4,7 @@
 
 import { resolvedLanguage } from "../../../../i18n/strings";
 import type { FormField } from "../../../../ui/form-dialog";
+import { notify } from "../../../../ui/notify";
 import type { Bounds } from "../../scene/geometry";
 import type { Point } from "../../scene/matrix";
 import type { LengthUnit } from "../../scene/rulers";
@@ -31,9 +32,15 @@ const INTL_UNITS: Readonly<Record<LengthUnit, string | null>> = { px: null, mm: 
 /// Ciò che gli annunci, la camera, l'unità e i righelli dà agli altri pezzi dell'editor.
 export interface ViewContext {
   announce: (text: string) => void;
+  /// Dice perché una cosa chiesta non si è fatta: a voce come `announce`, e
+  /// in un avviso che si vede. La regione viva la legge solo un lettore di
+  /// schermo, e chi guarda vedrebbe un comando che non fa niente.
+  refuse: (text: string) => void;
   /// Annuncia `say()` dopo il fotogramma, se nel frattempo non si è detto
   /// altro: per le frasi che contano gli oggetti, che chiedono l'indice.
   announceAfterPaint: (say: () => string) => void;
+  /// Dice `text` dopo ciò che il gesto in corso sta per dire, senza coprirlo.
+  announceToo: (text: string) => void;
   /// Quante frasi si sono dette o messe in attesa: chi parla solo se un
   /// gesto non ha detto niente lo guarda prima e dopo.
   announcements: () => number;
@@ -128,6 +135,21 @@ export function installView(ctx: EditorContext): void {
     write(text);
   };
   ctx.announce = announce;
+  ctx.refuse = (text: string): void => {
+    announce(text);
+    // Un posto solo: il rifiuto di adesso prende quello di prima, e una fila
+    // di tratti su un livello bloccato non riempie la campanella.
+    notify(text, "info", undefined, { slot: "draw-refusal", spoken: true });
+  };
+
+  ctx.announceToo = (text: string): void => {
+    const before = said;
+    queueMicrotask(() => {
+      if (life.closed) return;
+      const gesture = said === before ? "" : (live.textContent ?? "").trim();
+      announce(gesture === "" ? text : `${gesture} ${text}`);
+    });
+  };
 
   /// La frase che aspetta il fotogramma. Dopo un tratto il numero degli
   /// oggetti chiede l'indice, che nel disegno grande costava decine di
@@ -592,7 +614,7 @@ export function installView(ctx: EditorContext): void {
   ctx.fitSelection = () => {
     const bounds = ctx.boundsOf(ctx.selectedUnits());
     if (bounds === null) {
-      ctx.announce(t("draw.fit.selection.none"));
+      ctx.refuse(t("draw.fit.selection.none"));
       return;
     }
     ctx.placed = true;

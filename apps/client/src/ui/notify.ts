@@ -225,6 +225,9 @@ export interface NotifyOptions {
   /// letti e senza annuncio, come `ntLog(…, quiet)` del simulatore. Nessuno
   /// l'ha chiesto, quindi non interrompe; chi apre la campanella lo trova.
   readonly quiet?: boolean;
+  /// Chi chiama l'ha già detto nella sua regione viva: qui si vede soltanto,
+  /// se no un lettore di schermo lo leggerebbe due volte.
+  readonly spoken?: boolean;
 }
 
 /// Dice un messaggio all'utente. È la porta di tutta la shell, e resta una
@@ -247,7 +250,7 @@ export function notify(
     if (!open) unreadCount += 1;
     said = history[0]!;
   }
-  announce(said);
+  if (!options.spoken) announce(said);
   const toast = show(said, action === undefined ? [] : "label" in action ? [action] : action, options.slot, options.persist, options.sole);
   redraw();
   if (!toast) return { withdraw: () => {}, rewrite: () => {} };
@@ -368,7 +371,10 @@ export function failureNotice(e: Extract<KernelEvent, { type: "trouble" }>): {
   // failed: rich codec…», in inglese) non arriva allo schermo (IMP-117). Il
   // suffisso «da parsando…» non si aggiunge: direbbe la stessa cosa in gergo.
   const unreadable = e.gate === "format_parse";
-  const reason = unreadable ? t("trouble.unreadable") : errorText(e.error);
+  // Il «non trovato» del kernel ha per messaggio il solo percorso: ripetuto
+  // accanto al nome della nota non direbbe che cosa è successo.
+  const missing = e.error.kind === "not_found" && e.error.message === e.subject;
+  const reason = unreadable ? t("trouble.unreadable") : errorText(e.error, missing ? "specie" : "messaggio");
   // Prima che cosa è successo, poi a quale nota: per nome, non per percorso.
   const base = e.subject
     ? t("trouble.about", { doc: pageName(e.subject), reason: reason.charAt(0).toLocaleUpperCase() + reason.slice(1) })
@@ -463,10 +469,6 @@ export function setWatcherOff(off: boolean, reopen?: () => Promise<void>): void 
   redraw();
 }
 
-export function isWatcherOff(): boolean {
-  return watcherOff;
-}
-
 export function clearHistory(): void {
   history = [];
   unreadCount = 0;
@@ -525,10 +527,10 @@ function show(notice: Notice, actions: readonly NoticeAction[], slot?: string, p
       held.dataset.tone = notice.tone;
       held.dataset["text"] = notice.text;
       const text = held.querySelector<HTMLElement>(".toast-text");
-      if (text) drawText(text, notice);
-      for (const old of held.querySelectorAll(".toast-action")) old.remove();
-      const close = held.querySelector(".toast-close");
-      for (const action of actions) held.insertBefore(actionButton(held, action), close);
+      if (text) {
+        drawText(text, notice);
+        layOut(held, text, actions);
+      }
       armToast(held, notice);
       return held;
     }
@@ -569,8 +571,6 @@ function show(notice: Notice, actions: readonly NoticeAction[], slot?: string, p
   // (stessa regola di `SearchHit.snippet` e `UiNode` non fidato). Il codice è
   // un pezzo tipizzato, scritto anche lui come testo (`drawText`).
   drawText(text, notice);
-  toast.append(text);
-  for (const action of actions) toast.append(actionButton(toast, action));
   const close = document.createElement("button");
   close.type = "button";
   close.className = "toast-close";
@@ -579,6 +579,7 @@ function show(notice: Notice, actions: readonly NoticeAction[], slot?: string, p
   setTooltip(close, t("notices.dismiss"));
   close.addEventListener("click", () => dismissToast(toast));
   toast.append(close);
+  layOut(toast, text, actions);
   stack.appendChild(toast);
   enterSurface(toast);
   // Oltre il limite esce prima il più vecchio che non aspetta una scelta;
@@ -598,6 +599,28 @@ function show(notice: Notice, actions: readonly NoticeAction[], slot?: string, p
   armToast(toast, notice);
   drawMore(stack);
   return toast;
+}
+
+/// Il testo e i gesti di un toast, prima della crocetta. Un gesto sta accanto al
+/// testo; due lo stringerebbero in una colonna di poche lettere, e stanno sotto,
+/// nella cornice della card.
+function layOut(toast: HTMLElement, text: HTMLElement, actions: readonly NoticeAction[]): void {
+  const buttons = actions.map((action) => actionButton(toast, action));
+  const parts: HTMLElement[] = [text, ...buttons];
+  if (buttons.length > 1) {
+    const row = document.createElement("div");
+    row.className = "tf-a";
+    row.append(...buttons);
+    const body = document.createElement("div");
+    body.className = "tf-b";
+    body.append(text, row);
+    parts.splice(0, parts.length, body);
+  }
+  text.classList.toggle("tf-t", buttons.length > 1);
+  // La crocetta non si muove: spostarla le toglierebbe il fuoco.
+  const close = toast.querySelector(":scope > .toast-close");
+  for (const child of [...toast.children]) if (child !== close) child.remove();
+  toast.prepend(...parts);
 }
 
 /// Il pulsante di un gesto del toast: chiude il toast e fa il gesto; se il
@@ -636,12 +659,34 @@ function toastStack(): HTMLElement {
   stack.addEventListener("pointerout", (e) => {
     if (!inside(e.relatedTarget)) holdStack(stack, "pointer", false);
   });
-  stack.addEventListener("focusin", () => holdStack(stack, "focus", true));
+  stack.addEventListener("focusin", (e) => {
+    if (!inside(e.relatedTarget)) rememberFocus(e.relatedTarget);
+    holdStack(stack, "focus", true);
+  });
+  // Il clic può togliere il fuoco a chi lo aveva prima di darlo al pulsante.
+  stack.addEventListener("pointerdown", () => {
+    if (!inside(document.activeElement)) rememberFocus(document.activeElement);
+  }, true);
   stack.addEventListener("focusout", (e) => {
     if (!inside(e.relatedTarget)) holdStack(stack, "focus", false);
   });
   document.body.appendChild(stack);
   return stack;
+}
+
+/// Dove stava il fuoco prima di entrare nella pila: ci torna quando il toast che
+/// lo tiene se ne va, invece di cadere sulla pagina.
+let beforeStack: HTMLElement | null = null;
+
+function rememberFocus(from: EventTarget | null): void {
+  if (from instanceof HTMLElement && from !== document.body) beforeStack = from;
+}
+
+/// Prende ciò che c'era prima della pila, una volta sola; `null` se non c'è più.
+function takeBeforeStack(): HTMLElement | null {
+  const back = beforeStack;
+  beforeStack = null;
+  return back?.isConnected ? back : null;
 }
 
 /// L'avviso appena detto parla del campo che ha il fuoco (una chiusura fermata,
@@ -696,8 +741,9 @@ function drawMore(stack: HTMLElement): void {
   more.textContent = t("notices.more", { count: evicted });
   more.addEventListener("click", () => {
     evicted = 0;
+    const back = takeBeforeStack();
     for (const toast of stack.querySelectorAll<HTMLElement>(".toast:not([data-sole])")) dismissToast(toast);
-    openHistory(true);
+    openHistory(true, back);
   });
   stack.prepend(more);
 }
@@ -738,6 +784,9 @@ function disarm(toast: HTMLElement): void {
 function dismissToast(toast: HTMLElement): void {
   if (!toast.isConnected) return;
   disarm(toast);
+  // Prima di togliere il toast, e prima del gesto: una finestra che il gesto
+  // apre ricorda da dove viene il fuoco, e deve trovarlo al suo posto.
+  if (toast.contains(document.activeElement)) takeBeforeStack()?.focus({ preventScroll: true });
   const stack = toast.parentElement;
   const others = stack ? [...stack.querySelectorAll<HTMLElement>(".toast")].filter((other) => other !== toast) : [];
   // L'immagine sta nel `body`, fuori dalla pila: resta sopra i fogli come la

@@ -333,7 +333,10 @@ tiene, per ogni elemento:
   riga, si cancellano anche il ritorno a capo e il rientro che lo precedono,
   così non resta una riga vuota.
 - **`set` su `g` o `a`:** si sostituisce solo il tag di apertura, perché i
-  figli non cambiano. Un `g` o un `a` autochiuso si riscrive per intero.
+  figli non cambiano. Un `g` o un `a` autochiuso si riscrive per intero. Se
+  `attrs` ha `opacity` o `display`, e non `style`, quella dichiarazione se ne va
+  dallo `style`, dove varrebbe più dell'attributo; le altre restano come sono
+  scritte, uno `style` vuoto se ne va, e l'inversa rimette quello di prima.
 - **`ident`, `adopt` e `set` su `#root`:** si riscrive solo il tag
   dell'elemento o della radice, copiando così come sono gli attributi che non
   cambiano.

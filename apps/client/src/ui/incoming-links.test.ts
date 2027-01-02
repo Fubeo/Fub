@@ -8,15 +8,17 @@ import type { IncomingLink, IncomingPorts } from "./incoming-links";
 const fake = vi.hoisted(() => ({
   invoke: vi.fn(),
   ring: null as null | (() => void),
+  register: null as null | Promise<void>,
 }));
 vi.mock("../host/ipc", () => ({
   api: {
     invokeCommand: fake.invoke,
     // La coda passa dallo stesso finto dei comandi, col suo id.
     takePendingUris: () => fake.invoke("uri.pending", {}, "apply"),
-    onPendingUris: (handler: () => void) => {
+    onPendingUris: async (handler: () => void) => {
+      if (fake.register) await fake.register;
       fake.ring = handler;
-      return Promise.resolve(() => { fake.ring = null; });
+      return () => { fake.ring = null; };
     },
   },
 }));
@@ -38,6 +40,7 @@ type Mocked = { [K in keyof IncomingPorts]: ReturnType<typeof vi.fn<IncomingPort
 function ports(answer = true, allowed: readonly string[] = []): Mocked {
   return {
     confirm: vi.fn<IncomingPorts["confirm"]>(async () => answer),
+    currentVault: vi.fn<IncomingPorts["currentVault"]>(() => here.root),
     notify: vi.fn<IncomingPorts["notify"]>(),
     openVault: vi.fn<IncomingPorts["openVault"]>(async () => true),
     open: vi.fn<IncomingPorts["open"]>(async () => true),
@@ -66,6 +69,7 @@ function pendingSequence(...queues: CommandOutcome[]) {
 beforeEach(() => {
   vi.clearAllMocks();
   fake.ring = null;
+  fake.register = null;
 });
 
 describe("collegamenti fub:// in arrivo", () => {
@@ -161,6 +165,16 @@ describe("collegamenti fub:// in arrivo", () => {
     expect(fake.invoke).toHaveBeenCalledWith("uri.apply", { uri: capture.raw }, "apply");
   });
 
+  it("l'inizio di una cattura lunga non taglia a metà un'emoji", async () => {
+    const markdown = `${"a".repeat(399)}😀 fine`;
+    pendingSequence(queue([{ raw: "fub://capture?title=A&markdown=a", action: "capture", writes: true, vault: here, title: "A", markdown }]));
+    const p = ports();
+    mountIncomingLinks(openLifetime(), p);
+    await settle();
+    const [message] = p.confirm.mock.calls[0]!;
+    expect(message).toContain(`${"a".repeat(399)}…`);
+  });
+
   it("le catture si confermano una alla volta: la seconda aspetta la risposta alla prima", async () => {
     const first: IncomingLink = { raw: "fub://capture?title=A&markdown=a", action: "capture", writes: true, vault: here, title: "A", markdown: "a" };
     const second: IncomingLink = { raw: "fub://capture?title=B&markdown=b", action: "capture", writes: true, vault: here, title: "B", markdown: "b" };
@@ -198,6 +212,26 @@ describe("collegamenti fub:// in arrivo", () => {
     mountIncomingLinks(openLifetime(), failed);
     await settle();
     expect(failed.open).not.toHaveBeenCalled();
+  });
+
+  it("dopo un cambio di vault nello stesso giro, il vault corrente si guarda di nuovo", async () => {
+    const work = { asked: "Lavoro", root: "/v/Lavoro", current: false };
+    pendingSequence(queue([
+      { raw: "fub://open?vault=Lavoro&note=b", action: "open", vault: work, note: "b" },
+      { raw: "fub://open?vault=Lavoro&note=c", action: "open", vault: work, note: "c" },
+      { raw: "fub://open?vault=Diario&note=a", action: "open", vault: here, note: "a" },
+    ]));
+    const p = ports();
+    let now = here.root;
+    p.currentVault.mockImplementation(() => now);
+    p.openVault.mockImplementation(async (root) => { now = root; return true; });
+    const seen: string[] = [];
+    p.open.mockImplementation(async (note) => { seen.push(`${now} ${note}`); return true; });
+    mountIncomingLinks(openLifetime(), p);
+    await settle();
+    expect(seen).toEqual(["/v/Lavoro b", "/v/Lavoro c", "/v/Diario a"]);
+    // Una domanda per cambio: il secondo link di Lavoro lo trova già aperto.
+    expect(p.confirm).toHaveBeenCalledTimes(2);
   });
 
   it("un collegamento non valido e la coda piena si dicono", async () => {
@@ -248,5 +282,105 @@ describe("collegamenti fub:// in arrivo", () => {
   it("la ricerca porta i filtri nella sintassi della barra", () => {
     expect(searchQuery({ raw: "", q: "lago", tag: "#viaggi", folder: "note di viaggio" }))
       .toBe('lago tag:viaggi folder:"note di viaggio"');
+    expect(searchQuery({ raw: "", folder: 'Casa "al mare"' })).toBe('folder:"Casa \\"al mare\\""');
+  });
+
+  it("non chiede la coda finché l'iscrizione non finisce, e gestisce un link arrivato nel frattempo", async () => {
+    let registered!: () => void;
+    fake.register = new Promise<void>((resolve) => { registered = resolve; });
+    const queued: IncomingLink[] = [];
+    fake.invoke.mockImplementation(async (id: string) => {
+      if (id === "uri.pending") return queue(queued.splice(0));
+      throw new Error(id);
+    });
+    const p = ports();
+    mountIncomingLinks(openLifetime(), p);
+    await settle();
+    expect(fake.invoke).not.toHaveBeenCalledWith("uri.pending", expect.anything(), expect.anything());
+
+    queued.push({ raw: "fub://open?note=tardi", action: "open", writes: false, vault: here, note: "tardi" });
+    registered();
+    await settle();
+    expect(fake.invoke).toHaveBeenCalledWith("uri.pending", {}, "apply");
+    expect(p.open).toHaveBeenCalledWith("tardi", null, null, "here");
+  });
+
+  it("se la prima lettura della coda fallisce mentre arriva un campanello, rilegge e gestisce il link", async () => {
+    let failFirst!: (error: Error) => void;
+    let calls = 0;
+    const link: IncomingLink = { raw: "fub://open?note=dopo", action: "open", writes: false, vault: here, note: "dopo" };
+    fake.invoke.mockImplementation((id: string) => {
+      if (id !== "uri.pending") throw new Error(id);
+      calls += 1;
+      if (calls === 1) return new Promise((_, reject) => { failFirst = reject; });
+      return Promise.resolve(queue([link]));
+    });
+    const p = ports();
+    mountIncomingLinks(openLifetime(), p);
+    await settle();
+    expect(calls).toBe(1);
+    fake.ring?.();
+    failFirst(new Error("coda giù"));
+    await settle();
+    expect(calls).toBe(2);
+    expect(p.open).toHaveBeenCalledWith("dopo", null, null, "here");
+    expect(p.notify).toHaveBeenCalledWith(expect.stringContaining("coda giù"), "guasto");
+  });
+
+  it("se la lettura della coda fallisce senza campanelli, la chiede una volta sola", async () => {
+    let calls = 0;
+    fake.invoke.mockImplementation(async (id: string) => {
+      if (id !== "uri.pending") throw new Error(id);
+      calls += 1;
+      throw new Error("coda giù");
+    });
+    const p = ports();
+    mountIncomingLinks(openLifetime(), p);
+    await settle();
+    await settle();
+    expect(calls).toBe(1);
+    expect(p.notify).toHaveBeenCalledTimes(1);
+  });
+
+  it("se la shell si chiude durante la prova non chiede conferma", async () => {
+    const link: IncomingLink = { raw: "fub://new?title=Ciao", action: "new", writes: true, vault: here, title: "Ciao" };
+    let finishPlan!: (out: CommandOutcome) => void;
+    fake.invoke.mockImplementation((id: string, _args: unknown, mode: string) => {
+      if (id === "uri.pending") return Promise.resolve(queue([link]));
+      if (id === "uri.apply" && mode === "dry_run") {
+        return new Promise<CommandOutcome>((resolve) => { finishPlan = resolve; });
+      }
+      throw new Error(`${id}:${mode}`);
+    });
+    const life = openLifetime();
+    const p = ports();
+    mountIncomingLinks(life, p);
+    await settle();
+    life.close();
+    finishPlan(outcome({ kind: "plan", summary: "Crea Ciao.md", docs: ["Ciao.md"], edits: [] } as never));
+    await settle();
+    expect(p.confirm).not.toHaveBeenCalled();
+    expect(fake.invoke).not.toHaveBeenCalledWith("uri.apply", expect.anything(), "apply");
+  });
+
+  it("se la shell si chiude durante la scrittura non apre la nota", async () => {
+    const link: IncomingLink = { raw: "fub://new?title=Ciao", action: "new", writes: true, vault: here, title: "Ciao" };
+    let finishApply!: (out: CommandOutcome) => void;
+    fake.invoke.mockImplementation((id: string, _args: unknown, mode: string) => {
+      if (id === "uri.pending") return Promise.resolve(queue([link]));
+      if (id === "uri.apply" && mode === "apply") {
+        return new Promise<CommandOutcome>((resolve) => { finishApply = resolve; });
+      }
+      throw new Error(`${id}:${mode}`);
+    });
+    const life = openLifetime();
+    const p = ports(true, ["new"]);
+    mountIncomingLinks(life, p);
+    await settle();
+    life.close();
+    finishApply(outcome({ kind: "navigate", doc: "Ciao.md" }, "Creata Ciao.md"));
+    await settle();
+    expect(p.show).not.toHaveBeenCalled();
+    expect(p.notify).not.toHaveBeenCalled();
   });
 });

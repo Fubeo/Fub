@@ -55,15 +55,17 @@ punto è fatto di ciò che è dipinto prima dell'oggetto:
 
 1. **la carta:** il `fill` del `rect` con `fub:role="paper"`, con le sue
    opacità, sul bianco; senza carta, o con una carta nascosta o senza
-   riempimento, il bianco. Una carta di colore ignoto rende ignoto il fondo;
+   riempimento, il bianco. Con più tavole vale la carta che copre il punto, e
+   fuori da tutte la prima. Una carta di colore ignoto rende ignoto il fondo;
 2. **le forme piene modificabili e visibili** che coprono il punto, composte
    una sull'altra col loro `fill`, `fill-opacity` e le `opacity` dei gruppi:
    rettangoli, ellissi, cerchi, poligoni, polilinee, tracciati e forme
    sintetiche. Un punto sta dentro una forma con la regola `nonzero`, sulla
    sua geometria trasformata nella radice. Un `fill` `none` o un'opacità zero
    non dipingono niente;
-3. **le immagini** e le forme di colore ignoto rendono ignoto il fondo, finché
-   una forma opaca non lo copre di nuovo: dei loro pixel non si sa niente.
+3. **le immagini** e le forme di colore ignoto o fuse col fondo
+   (`mix-blend-mode`) rendono ignoto il fondo, finché una forma opaca non lo
+   copre di nuovo: dei loro pixel non si sa niente.
 
 Non contano, come per la carta, il CSS, l'opacità della radice e i blocchi
 estranei; né i contorni (`stroke`), né le linee, né i testi, né i tratti a

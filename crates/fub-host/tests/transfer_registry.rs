@@ -447,3 +447,57 @@ fn prepare_and_commit_name_their_jobs_and_import_for_real() {
         "il rollback toglie ciò che è entrato"
     );
 }
+
+/// **L'errore che il job scrive con le proprie chiavi arriva come frase**, a
+/// chi lo aspetta e sul bus da cui legge il centro attività: la copia di
+/// passaggio sparita e l'anteprima che non c'è più.
+#[test]
+fn a_failed_transfer_speaks_the_language_of_the_app() {
+    for (language, gone, no_preview) in [
+        (
+            "it",
+            "La sorgente di «Kant.zz» non c'è più: prepara di nuovo l'importazione.",
+            "L'importazione «persa» non ha più l'anteprima: preparala di nuovo.",
+        ),
+        (
+            "en",
+            "The source of «Kant.zz» is gone: prepare the import again.",
+            "The import «persa» has no preview any more: prepare it again.",
+        ),
+    ] {
+        let (_dir, _root, host) = open(&[]);
+        host.publish_locale(fub_abi::Locale {
+            language: language.into(),
+            ..fub_abi::Locale::default()
+        });
+        let events = host.subscribe(None).unwrap();
+        let source = ImportSource::text_source("Kant.zz", "");
+        for (payload, expected) in [
+            (
+                serde_json::json!({
+                    "op": "prepare", "job": "persa", "source": source, "incoming": true,
+                    "request": ImportRequest::apply(),
+                }),
+                gone,
+            ),
+            (
+                serde_json::json!({"op": "commit", "job": "persa"}),
+                no_preview,
+            ),
+        ] {
+            let error = host
+                .invoke_job(None, IMPORTERS, TRANSFER_JOB, payload)
+                .unwrap_err();
+            assert_eq!(error.message().as_literal(), Some(expected));
+            let told = loop {
+                let notice = events
+                    .recv_timeout(std::time::Duration::from_secs(30))
+                    .expect("the job ends");
+                if let fub_abi::Event::JobDone { result, .. } = notice.event {
+                    break result.unwrap_err();
+                }
+            };
+            assert_eq!(told.message().as_literal(), Some(expected));
+        }
+    }
+}

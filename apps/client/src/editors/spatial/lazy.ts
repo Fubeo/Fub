@@ -60,18 +60,20 @@ export function mountDrawingSurface(
     const shellCommand = callbacks.shellCommand;
     const images = callbacks.drawingImages;
     const pickImage = images?.pick;
-    return mountVectorSurfaceLazily(context, {
+    // Il nome del disegno adesso: rinominato, resta montato (`followRename`).
+    let doc = context.documentId;
+    const surface = mountVectorSurfaceLazily(context, {
       onChange: (change) => callbacks.onChange(context.paneId, change),
       onSelectionChange: () => callbacks.onSelectionChange(context.paneId),
       onOpenPath: openPath === undefined ? undefined : async (path) => {
-        await openPath(path, context.documentId);
+        await openPath(path, doc);
       },
-      onPickLink: pickLink === undefined ? undefined : (current) => pickLink(context.documentId, current),
+      onPickLink: pickLink === undefined ? undefined : (current) => pickLink(doc, current),
       // Le immagini, come i collegamenti, si risolvono dal disegno.
       images: images === undefined ? undefined : {
-        url: (path, life) => images.url(path, context.documentId, life),
-        read: (path, limit) => images.read(path, context.documentId, limit),
-        pick: pickImage === undefined ? undefined : () => pickImage(context.documentId),
+        url: (path, life) => images.url(path, doc, life),
+        read: (path, limit) => images.read(path, doc, limit),
+        pick: pickImage === undefined ? undefined : () => pickImage(doc),
       },
       vaultFonts: callbacks.drawingFonts,
       // «Esporta» apre la finestra dello Scrittoio.
@@ -84,6 +86,12 @@ export function mountDrawingSurface(
       // «Sorgente accanto» del vassoio: il testo del file in un riquadro a destra.
       onSourceBeside: shellCommand === undefined || context.compact === true || context.hosted === true ? undefined : () => shellCommand("shell.doc.source.side"),
     });
+    const follow = surface.followRename;
+    surface.followRename = (to) => {
+      doc = to;
+      follow?.(to);
+    };
+    return surface;
   }
   if (profile === PDF_PROFILE) {
     return mountPdfSurfaceLazily(context, {
@@ -109,12 +117,13 @@ export function mountVectorSurfaceLazily(
   const mountInner = (at: SurfaceMountContext): EditorSurface =>
     lazily(at, VECTOR_PROFILE, VECTOR_MODES, VECTOR_EXPORTS, async () => {
       const module = await load();
-      return () => (drawn = module.mountVectorSurface(at, options));
+      return (documentId) => (drawn = module.mountVectorSurface({ ...at, documentId }, options));
     });
   const drawing: DrawingLink = {
     write: (text) => drawn?.drawing.write(text) ?? false,
     history: (step) => drawn?.drawing.history(step) ?? false,
     good: () => drawn?.drawing.good() ?? null,
+    keeps: () => drawn?.drawing.keeps() ?? false,
     editable: () => drawn?.drawing.editable() ?? false,
   };
   // Una scheda (compatta) o una superficie ospitata non ha un riquadro suo:
@@ -135,14 +144,14 @@ export function mountPdfSurfaceLazily(
 }
 
 /// L'involucro di una superficie del profilo `profile`: `load` dà la
-/// funzione che la monta. I modi e gli export sono quelli del profilo, e ci
+/// funzione che la monta, col nome che il documento ha in quel momento. I modi e gli export sono quelli del profilo, e ci
 /// sono già prima che la superficie arrivi.
 function lazily(
   context: SurfaceMountContext,
   profile: string,
   modes: readonly SurfaceMode[],
   exports: readonly SurfaceExport[],
-  load: () => Promise<() => EditorSurface>,
+  load: () => Promise<(documentId: string) => EditorSurface>,
 ): EditorSurface {
   const pending = document.createElement("div");
   pending.className = "vector-pending";
@@ -159,6 +168,9 @@ function lazily(
   context.parent.append(pending);
 
   let surface: EditorSurface | null = null;
+  /// Il nome del documento adesso: rinominato prima che la superficie arrivi,
+  /// lei nasce con quello nuovo.
+  let doc = context.documentId;
   let destroyed = false;
   let text: string | null = null;
   let mode = "draw";
@@ -177,11 +189,11 @@ function lazily(
   const standingListeners = new Set<() => void>();
   let stopPanels: (() => void) | null = null;
 
-  const settle = (mount: () => EditorSurface): void => {
+  const settle = (mount: (documentId: string) => EditorSurface): void => {
     if (destroyed) return;
     const focused = pending.contains(document.activeElement);
     pending.remove();
-    const mounted = mount();
+    const mounted = mount(doc);
     surface = mounted;
     const unsubscribeList = mounted.panels?.subscribe(() => {
       for (const listener of [...panelListeners]) listener();
@@ -216,7 +228,7 @@ function lazily(
     if (reveal !== null && !mounted.reveal?.(reveal)) {
       // La shell ha già avuto il suo sì: il no lo dice la superficie, con le
       // stesse parole.
-      notify(t("document.reveal_unavailable", { doc: docTitle(context.documentId) }), "info");
+      notify(t("document.reveal_unavailable", { doc: docTitle(doc) }), "info");
     }
     reveal = null;
   };
@@ -258,6 +270,7 @@ function lazily(
         if (surface !== null) return surface.buffer?.syncDoc(update);
         text = typeof update === "string" ? update : update.text;
       },
+      reads: (next) => surface?.buffer?.reads?.(next) ?? true,
       getDoc: () => surface?.buffer?.getDoc() ?? text ?? "",
       pendingText: () => surface?.buffer?.pendingText?.() ?? null,
       commitPending: () => surface?.buffer?.commitPending?.(),
@@ -327,6 +340,16 @@ function lazily(
       if (surface !== null) surface.setReadOnly?.(next);
       else readOnly = next;
     },
+    // Il disegno segue il suo file rinominato; le annotazioni di un PDF no, e
+    // la shell le rimonta.
+    ...(profile === VECTOR_PROFILE
+      ? {
+          followRename: (to: string) => {
+            doc = to;
+            surface?.followRename?.(to);
+          },
+        }
+      : {}),
     // In una scheda (T46) «A tutta pagina» passa alla superficie, o aspetta
     // che arrivi.
     ...(context.compact === true && profile === VECTOR_PROFILE

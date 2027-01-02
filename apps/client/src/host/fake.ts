@@ -40,8 +40,10 @@
 // la forma dei record; questo file non ne è un secondo, e infatti le risposte
 // che compone sono tipizzate dal contratto e non da sé.
 import { refuseClosedVaults } from "./fake-closed-vaults";
+import { fakeViewStates } from "./fake-view-states";
 import { fakeBases } from "./fake-base";
 import { fakeNoteTypes } from "./fake-note-types";
+import { fakeDocumentMatch, fakePropertyLeaf } from "./fake-properties";
 import { type FakeLiveJob, fakeImports, importText } from "./fake-import";
 import { fakeUndoJournal } from "./fake-undo";
 import type {
@@ -207,7 +209,7 @@ export function createFakeHost(options: Options = {}): FakeHost {
   const docs = new Map<string, Document>();
   let known = [...(options.knownVaults ?? [])];
   const trash = new Map<string, Trashed>();
-  const viewStates = new Map<string, unknown>(Object.entries(options.viewStates ?? {}));
+  const viewStates = fakeViewStates(root, options.viewStates);
   const documentWindows = new Map<string, DocumentWindowRequest>();
   const windowCloseRequested = new Set<(event: DocumentWindowEvent) => void>();
   const windowClosed = new Set<(event: DocumentWindowEvent) => void>();
@@ -979,6 +981,7 @@ export function createFakeHost(options: Options = {}): FakeHost {
           return due !== null && inside(due[1]!);
         });
       }
+      case "property": return fakePropertyLeaf(text, p.filter);
       default:
         throw new Error(`host fake: non so leggere il predicato ${p.kind}`);
     }
@@ -1041,10 +1044,8 @@ export function createFakeHost(options: Options = {}): FakeHost {
         return { kind: "folders", value: paginate(folders, q.page) };
       }
       case "documents": {
-        const found = [...docs.keys()]
-          .filter((id) => matches(id, q.matching))
-          .sort()
-          .map((doc) => ({ doc }));
+        const found = [...docs.keys()].filter((id) => matches(id, q.matching)).sort()
+          .map((doc) => fakeDocumentMatch(doc, docs.get(doc)!.text, q.select));
         return { kind: "documents", value: paginate(found, q.page) };
       }
       case "vault_status":
@@ -1574,18 +1575,19 @@ export function createFakeHost(options: Options = {}): FakeHost {
       recoverConfig: (path, action) => gate("recoverConfig", [path, action], Promise.reject(new Error("host fake: recovery senza disco"))),
       openVault: (path) => {
         const extensions = ["md", "markdown", "docx", "odt", "rtf", "doc", "dot", ...XLSX_FAKE_EXTENSIONS, "canvas", "base", ...(options.draw === true ? ["svg", "fubann"] : []), ...(options.craft ? Object.keys(CRAFT_FAKE_APPS) : [])];
+        viewStates.enter(path);
         return gate("openVault", [path], Promise.resolve<VaultInfo>({ root: path, extensions, plugins: [], unread: [] }));
       },
       closeVault: (path) => gate("closeVault", [path], Promise.resolve([])),
       readDocument: (id, vault) => {
         const doc = docs.get(id);
-        if (!doc) return gate("readDocument", named([id], vault), Promise.reject(new Error(`«${id}» non c'è`)));
+        if (!doc) return gate("readDocument", named([id], vault), Promise.reject({ kind: "not_found", message: id } satisfies PluginError));
         return gate("readDocument", named([id], vault), Promise.resolve(sourceOf(id, doc)));
       },
       openDocument: (id, open, vault) => {
         if (!OPEN_KEY.test(open)) return gate("openDocument", named([id, open], vault), Promise.reject(badKey(open)));
         const doc = docs.get(id);
-        if (!doc) return gate("openDocument", named([id, open], vault), Promise.reject(new Error(`«${id}» non c'è`)));
+        if (!doc) return gate("openDocument", named([id, open], vault), Promise.reject({ kind: "not_found", message: id } satisfies PluginError));
         holdKey(id, open, vault);
         return gate("openDocument", named([id, open], vault), Promise.resolve(sourceOf(id, doc)));
       },
@@ -1893,7 +1895,7 @@ export function createFakeHost(options: Options = {}): FakeHost {
       },
       listCommands: (vault) =>
         gate("listCommands", named([], vault), Promise.resolve(listedCommands())),
-      invokeCommand: (commandId, args, mode, vault) => {
+      invokeCommand: (commandId, args, mode, vault, undoes) => {
         const callArgs = named([commandId, args, mode], vault);
         calls.push({ gate: "invokeCommand", args: callArgs });
         const execute = () => {
@@ -1902,7 +1904,7 @@ export function createFakeHost(options: Options = {}): FakeHost {
           // Un comando che rifiuta **rifiuta la promessa**, come attraverso l'IPC:
           // un'eccezione sincrona qui sfuggirebbe a chi aspetta con `.catch`.
           try {
-            return Promise.resolve(journaled(commandId, args ?? null, mode ?? "apply"));
+            return Promise.resolve(journaled(commandId, args ?? null, mode ?? "apply", undoes));
           } catch (error) {
             return Promise.reject(error);
           }
@@ -2122,11 +2124,9 @@ export function createFakeHost(options: Options = {}): FakeHost {
       pendingKeybindings: () => gate("pendingKeybindings", [], Promise.resolve({})),
       adoptKeybindings: () => gate("adoptKeybindings", [], Promise.resolve()),
       discardKeybindings: () => gate("discardKeybindings", [], Promise.resolve()),
-      viewState: <T>(key: string) =>
-        gate("viewState", [key], Promise.resolve((viewStates.get(key) ?? null) as T | null)),
-      setViewState: (key, value) => {
-        if (value === null || value === undefined) viewStates.delete(key);
-        else viewStates.set(key, value);
+      viewState: <T>(key: string, vault?: string | null) => gate("viewState", [key], Promise.resolve(viewStates.get(key, vault) as T | null)),
+      setViewState: (key, value, vault) => {
+        viewStates.set(key, value, vault);
         return gate("setViewState", [key, value], Promise.resolve());
       },
       openDocumentWindow: (request) =>
@@ -2141,11 +2141,11 @@ export function createFakeHost(options: Options = {}): FakeHost {
         }),
       closeDocumentWindow: ({ label }) =>
         installedOperation("closeDocumentWindow", [{ label }], () => {
-          const request = documentWindows.get(label);
-          if (!request) throw new Error(`host fake: finestra «${label}» non aperta`);
-          documentWindows.delete(label);
+          if (!documentWindows.delete(label)) throw new Error(`host fake: finestra «${label}» non aperta`);
           for (const handler of windowClosed) handler({ label, surface: "document" });
         }),
+      listDocumentWindows: () =>
+        gate("listDocumentWindows", [], Promise.resolve([...documentWindows].map(([label, request]) => ({ label, request })))),
       onDocumentWindowCloseRequested: (handler) => {
         calls.push({ gate: "onDocumentWindowCloseRequested", args: [] });
         windowCloseRequested.add(handler);

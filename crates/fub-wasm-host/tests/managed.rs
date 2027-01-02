@@ -239,7 +239,10 @@ fn metadata_and_unapproved_choices_never_load_a_corrupt_guest() {
     assert!(selected.bundles.is_empty());
     assert!(matches!(
         selected.diagnostics.as_slice(),
-        [PluginError::Conflict(_)]
+        [fub_host::StartupDiagnostic {
+            error: PluginError::Conflict(_),
+            ..
+        }]
     ));
 }
 
@@ -587,7 +590,7 @@ fn prepare_limited_skips_every_installation_without_mounting() {
         .expect("limited mode prepares");
     assert!(snapshot.bundles.is_empty());
     assert_eq!(snapshot.diagnostics.len(), 1);
-    let message = snapshot.diagnostics[0].message().to_string();
+    let message = snapshot.diagnostics[0].error.message().to_string();
     assert!(message.contains("manutenzione programmata"), "{message}");
     assert!(message.contains('1'), "{message}");
     drop(snapshot);
@@ -629,4 +632,101 @@ fn prepare_limited_skips_every_installation_without_mounting() {
     );
     assert!(host.close().is_empty());
     manager.shutdown().expect("manager drains");
+}
+
+/// I rifiuti di un'installazione si leggono nella lingua della shell e dicono
+/// che cosa è successo, non soltanto il nome dell'interfaccia o il testo di
+/// wasmtime.
+#[test]
+fn a_refused_installation_is_said_in_words() {
+    let config = tempfile::tempdir().expect("config tempdir");
+    let sources = tempfile::tempdir().expect("source tempdir");
+    let manager = Arc::new(InstalledPluginManager::open(root(&config)).expect("manager opens"));
+    let host = managed_host(Arc::clone(&manager));
+    let said = |error: PluginError| {
+        let error = host.localized_error(None, error);
+        error.message().to_string()
+    };
+
+    let text = root(&sources).join("appunti.wasm");
+    std::fs::write(&text, "# Una nota\n").expect("text fixture");
+    let refused = said(
+        manager
+            .install(&text)
+            .expect_err("a note is not a component"),
+    );
+    assert!(
+        refused.contains("non è un componente di Fub") || refused.contains("not a Fub component"),
+        "{refused}"
+    );
+
+    let first = manager.install(&common::ping("")).expect("installs");
+    let refused = said(
+        manager
+            .install(&common::ping(""))
+            .expect_err("already there"),
+    );
+    assert!(
+        refused.contains(ID) && refused.contains(&first.version),
+        "{refused}"
+    );
+    assert!(
+        refused.contains("è già installato") || refused.contains("already installed"),
+        "{refused}"
+    );
+
+    let gone = said(
+        manager
+            .remove(&host, 9_999)
+            .expect_err("unknown installation"),
+    );
+    assert!(
+        gone.contains("non è più fra quelli installati") || gone.contains("no longer among"),
+        "{gone}"
+    );
+}
+
+/// Con Fub in inglese un avvio limitato, un componente da spegnere prima e un
+/// mount che non c'è si dicono in inglese.
+#[test]
+fn an_english_shell_reads_the_manager_in_english() {
+    let config = tempfile::tempdir().expect("config tempdir");
+    let vault = Vault::new();
+    let manager = Arc::new(InstalledPluginManager::open(root(&config)).expect("manager opens"));
+    let installed = manager.install(&common::ping("")).expect("installs");
+    let host = Host::without_watcher()
+        .with_job_threads(1)
+        .with_startup_source(manager.limited_startup("maintenance"));
+    host.publish_locale(fub_abi::Locale {
+        language: "en".into(),
+        ..Default::default()
+    });
+    host.open(&vault.root).expect("limited vault opens");
+    host.wait_indexed(None).expect("limited opening finishes");
+    let diagnostics = host.startup_diagnostics(None).expect("diagnostics");
+    assert_eq!(
+        diagnostics[0].message().as_literal(),
+        Some("Limited startup (maintenance): installed components left off: 1."),
+        "{diagnostics:?}"
+    );
+
+    let _ = manager
+        .set_enabled(&host, installed.installation, true)
+        .expect("enabled persists");
+    let refused = manager
+        .remove(&host, installed.installation)
+        .expect_err("an enabled component stays");
+    assert!(matches!(refused, PluginError::PermissionDenied(_)));
+    let refused = host.localized_error(None, refused);
+    assert_eq!(
+        refused.message().as_literal(),
+        Some("Turn the component off before removing it.")
+    );
+    assert!(host.close().is_empty());
+    manager.shutdown().expect("manager drains");
+    let refused = host.localized_error(None, manager.remove(&host, 1).expect_err("closed"));
+    assert_eq!(
+        refused.message().as_literal(),
+        Some("Component management is closing.")
+    );
 }

@@ -9,7 +9,8 @@
 Il foglio, una volta nella nota, è una [scheda viva](live-cards.md#il-foglio-nella-nota).
 
 **Trasforma in foglio.** Nel menu di una tabella Markdown, accanto al grafico,
-e nel menu del blocco della tabella, **Trasforma in foglio** scrive la
+nel menu del blocco della tabella e nello spazio comandi (con una cella
+attiva), **Trasforma in foglio** scrive la
 tabella in una cartella di Excel accanto alla nota e mette al suo posto la
 scheda dell'intervallo, `![[Conti.xlsx#Foglio1!A1:C3]]`.
 
@@ -22,6 +23,8 @@ scheda dell'intervallo, `![[Conti.xlsx#Foglio1!A1:C3]]`.
   dopo), «12,5%» un percento,
   `(1.234)` un negativo fra parentesi. L'intestazione resta testo, e un
   testo resta testo (un `\|` è una barra, un `<br>` un a capo nella cella).
+  Resta testo anche un codice fatto di cifre, che da numero si rovinerebbe: un
+  CAP come «00184», un telefono col «+», un numero di più di 15 cifre.
 - È un comando del nucleo, `note.table.sheet`: scrive il foglio e la nota
   tutti e due o nessuno, e la nota solo se fra quei byte c'è ancora la
   tabella. **Annulla** toglie il foglio (nel cestino) e rimette la tabella;

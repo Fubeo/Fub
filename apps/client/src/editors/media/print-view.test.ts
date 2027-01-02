@@ -4,15 +4,8 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RenderedDocument } from "../../host/contract";
-import { copyRenderedText, mountPrintSurface, printRendered, settlePrint } from "./print-view";
-import { writeClipboardText } from "../../platform/clipboard";
-import { errorText } from "../../host/errors";
+import { mountPrintSurface, printPages, printRendered, settlePrint } from "./print-view";
 import { t } from "../../i18n/strings";
-
-vi.mock("../../platform/clipboard", async (original) => ({
-  ...(await original<typeof import("../../platform/clipboard")>()),
-  writeClipboardText: vi.fn(async () => {}),
-}));
 
 const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
@@ -274,19 +267,37 @@ describe("la stampa di una resa montata", () => {
     expect(print).not.toHaveBeenCalled();
     expect(document.querySelector(".print-host")).toBeNull();
   });
-});
 
-describe("copiare il testo reso", () => {
-  // Gli appunti che dicono di no arrivano con la prosa inglese del motore
-  // («NotAllowedError…»): la riga dice che cosa non è riuscito e la specie,
-  // nella lingua di chi legge.
-  it("un rifiuto degli appunti dice che cosa non è riuscito, senza la prosa del motore", async () => {
-    const refused = new DOMException("Write permission denied.", "NotAllowedError");
-    vi.mocked(writeClipboardText).mockRejectedValue(refused);
-    const said = await copyRenderedText("ciao").then(() => "", (error: Error) => error.message);
-    expect(said).toBe(t("errors.print.copy_failed", { reason: errorText(refused, "specie") }));
-    expect(said).not.toContain("cannot copy");
-    expect(said).not.toContain("permission denied");
+  it("printPages chiama onMounted una volta, prima di window.print, con i fogli già nel documento", () => {
+    const order: string[] = [];
+    let firstConnected = false;
+    print.mockImplementation(() => {
+      order.push("print");
+    });
+    const first = document.createElement("div");
+    const second = document.createElement("div");
+    const onMounted = vi.fn(() => {
+      order.push("mounted");
+      firstConnected = first.isConnected;
+    });
+    const teardown = printPages([first, second], { width: 794, height: 1123 }, undefined, onMounted);
+    expect(onMounted).toHaveBeenCalledOnce();
+    expect(print).toHaveBeenCalledOnce();
+    expect(order).toEqual(["mounted", "print"]);
+    expect(firstConnected).toBe(true);
+    teardown();
+    expect(document.querySelector(".print-host")).toBeNull();
+  });
+
+  it("se onMounted lancia in printPages non stampa, toglie .print-host e lascia passare l'errore", () => {
+    const sheet = document.createElement("div");
+    expect(() =>
+      printPages([sheet], { width: 794, height: 1123 }, undefined, () => {
+        throw new Error("posizionamento fallito");
+      }),
+    ).toThrow("posizionamento fallito");
+    expect(print).not.toHaveBeenCalled();
+    expect(document.querySelector(".print-host")).toBeNull();
   });
 });
 

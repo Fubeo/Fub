@@ -25,12 +25,14 @@
 //
 // [decisione 0032]: ../../../docs/decisions/0183-composizione-host-kernel.md
 // [decisione 0035]: ../../../docs/decisions/0184-eventi-accodati-e-job.md
+import { shortText } from "../rules/short-text";
 import { api } from "../host/ipc";
 import { activeJobs } from "../host/query";
-import { openVaultRoot, vaultArg } from "../state/store";
+import { on, openVaultRoot, vaultArg } from "../state/store";
 import type { CommandOutcome, ExportArtifact, JobProgress, JobStatus, KernelNotice, TransferNote } from "../host/contract";
+import type { TransferNoteArg } from "../host/contract-settings";
 import { ARTIFACT_JOB, INDEX_JOB } from "../ui/shell-ids.generated";
-import { onAnyEvent } from "../state/kernel";
+import { isLeftVault, onAnyEvent } from "../state/kernel";
 import { notify, registerBellJobs, registerDock, showPanel, syncBellRing } from "../ui/notify";
 import type { NoticeAction, Tone } from "../ui/notify";
 import { asPluginError, errorText } from "../host/errors";
@@ -180,11 +182,14 @@ export function nameJob(id: string, name: () => string, tell?: JobTeller): void 
 /// dà il nome dopo (`nameJob`), e il reso di un export sono i byte del file,
 /// fino a centinaia di MiB per sedici lavori. Chi ha bisogno del reso lo legge
 /// dal suo `job_done` (`exportArtifacts`, il controllo degli aggiornamenti).
+/// Gli avvisi invece si tengono: chi dice «salvato» dice anche che cosa manca.
 export interface JobEnd {
   readonly ok: boolean;
   /// Fermato perché lo si è chiesto: né riuscito né fallito.
   readonly cancelled: boolean;
   readonly reason: string;
+  /// Gli avvisi di un lavoro riuscito (`warnings` nel suo reso), se ne ha.
+  readonly warnings?: readonly unknown[];
 }
 
 /// L'avviso con cui chi ha chiesto un lavoro ne dice la fine: una frase sua
@@ -210,7 +215,10 @@ export function jobEndOf(notice: KernelNotice): JobEnd | null {
   if (notice.event.type !== "job_done") return null;
   const result = notice.event.result as { Ok?: unknown; Err?: unknown } | null;
   const error = result?.Err;
-  if (error === undefined) return { ok: true, cancelled: false, reason: "" };
+  if (error === undefined) {
+    const warnings = (result?.Ok as { warnings?: unknown } | null | undefined)?.warnings;
+    return { ok: true, cancelled: false, reason: "", ...(Array.isArray(warnings) && warnings.length > 0 ? { warnings } : {}) };
+  }
   const cancelled = asPluginError(error)?.kind === "cancelled";
   return { ok: false, cancelled, reason: cancelled ? "" : describeOutcome(error) };
 }
@@ -250,7 +258,7 @@ export function noticeOf(notice: KernelNotice, rows: readonly JobRow[] = []): Ou
   // L'esito annullato è un esito finale come gli altri: il job si è fermato
   // perché lo si è chiesto, e la riga che sparisce lo dice — non resta appesa.
   const error = (result as { Err?: unknown } | null)?.Err;
-  const ended = error === undefined || asPluginError(error)?.kind === "cancelled";
+  const cancelled = asPluginError(error)?.kind === "cancelled";
   if (error === undefined && QUIET_JOBS.has(notice.event.job)) {
     // «Indice aggiornato: 22 file», come il simulatore (che dice «note»: qui
     // l'indice legge ogni file del vault, non solo le note).
@@ -260,10 +268,12 @@ export function noticeOf(notice: KernelNotice, rows: readonly JobRow[] = []): Ou
       : t("activity.index_done.bare");
     return { text, tone: "info", retell: () => text, quiet: true };
   }
-  const retell = ended
+  const retell = error === undefined
     ? (name: string) => t("activity.finished", { job: name })
-    : (name: string) => t("activity.failed", { job: name, reason: describeOutcome(error) });
-  return { text: retell(job), tone: ended ? "info" : "guasto", retell };
+    : cancelled
+      ? (name: string) => t("activity.cancelled", { job: name })
+      : (name: string) => t("activity.failed", { job: name, reason: describeOutcome(error) });
+  return { text: retell(job), tone: error === undefined || cancelled ? "info" : "guasto", retell };
 }
 
 /// L'esito di un lavoro in una riga, e come ridirlo con un altro nome: il
@@ -347,6 +357,34 @@ export function exportArtifacts(notice: KernelNotice): ExportArtifact[] | null {
  * says. */
 const NOTES_MAX = 8;
 const NOTE_CHARS = 300;
+/** The bounds of a note's phrase: a longer key or a longer list of arguments
+ * is no phrase of a catalogue. */
+const NOTE_KEY_CHARS = 200;
+const NOTE_ARGS = 32;
+const ARG_KINDS: ReadonlySet<unknown> = new Set(["text", "int", "float", "timestamp"]);
+
+function clipNote(text: string): string {
+  return shortText(text, NOTE_CHARS);
+}
+
+/** The phrase of a note, a key with its arguments, when it reads as one: it is
+ * what lets the panel say the note in the language of the interface. Without
+ * it the note keeps its English `message`. */
+function notePhrase(value: unknown): TransferNote["text"] {
+  if (!value || typeof value !== "object") return undefined;
+  const { key, args = [] } = value as Record<string, unknown>;
+  if (typeof key !== "string" || key === "" || key.length > NOTE_KEY_CHARS) return undefined;
+  if (!Array.isArray(args) || args.length > NOTE_ARGS) return undefined;
+  const kept: TransferNoteArg[] = [];
+  for (const arg of args as unknown[]) {
+    const { name, value: held } = (arg ?? {}) as Record<string, unknown>;
+    if (typeof name !== "string" || !held || typeof held !== "object") return undefined;
+    const { kind, value: said } = held as Record<string, unknown>;
+    if (!ARG_KINDS.has(kind) || (typeof said !== "string" && typeof said !== "number")) return undefined;
+    kept.push({ name, value: { kind: kind as TransferNoteArg["value"]["kind"], value: said } });
+  }
+  return { key, args: kept };
+}
 
 /** The notes of an export report that read as notes, bounded: what the export
  * wants the user to know about the files (a size reduced to the limits, a
@@ -358,14 +396,16 @@ export function exportNotes(notice: KernelNotice): TransferNote[] {
   for (const note of log as unknown[]) {
     if (notes.length === NOTES_MAX) break;
     if (!note || typeof note !== "object") continue;
-    const { level, message, entry } = note as Record<string, unknown>;
+    const { level, message, entry, text: said } = note as Record<string, unknown>;
     if ((level !== "info" && level !== "warning" && level !== "error") || typeof message !== "string") continue;
     const text = message.trim();
     if (text === "") continue;
+    const phrase = notePhrase(said);
     notes.push({
       level,
-      message: text.length > NOTE_CHARS ? `${text.slice(0, NOTE_CHARS - 1)}…` : text,
+      message: clipNote(text),
       entry: typeof entry === "string" ? entry : null,
+      ...(phrase ? { text: phrase } : {}),
     });
   }
   return notes;
@@ -393,10 +433,22 @@ let staleReason = "";
 /// toccano né lista né stale — una risposta vecchia non può riaprire né
 /// svuotare ciò che una nuova ha già detto (I04).
 let generation = 0;
+/// Il vault a cui si è chiesto l'elenco per ultimo; `null` se non si è ancora
+/// chiesto niente.
+let askedOf: string | undefined | null = null;
 /// Chi ha aperto per ultimo il pannello, per riportargli il fuoco (C04).
 let opener: HTMLElement | null = null;
 let finished: FinishedExport[] = [];
 let activityEpoch = 0;
+/// Eventi sui lavori arrivati mentre una `request()` aspetta risposta: la query
+/// può aver fotografato il kernel un attimo prima, e questi fatti vincono su
+/// quella foto.
+interface WaitDelta {
+  done: Set<string>;
+  started: Map<string, JobRow>;
+  progress: Map<string, JobProgress>;
+}
+let waiting: WaitDelta | null = null;
 
 /// Un lavoro finito, come lo ricorda il centro: la frase del suo esito e quando.
 export interface Past {
@@ -444,6 +496,15 @@ export function mountActivity(lifetime: Lifetime): void {
   lifetime.add(() => {
     if (epoch !== activityEpoch) return;
     activityEpoch++;
+    // Invalida ogni `request()` in volo, così una risposta tardiva non riporta
+    // lavori né avvisi di un pannello smontato.
+    generation++;
+    askedOf = null;
+    waiting = null;
+    jobs = [];
+    stale = false;
+    staleReason = "";
+    opener = null;
     finished = [];
     past = [];
     named.clear();
@@ -537,19 +598,30 @@ export function mountActivity(lifetime: Lifetime): void {
   // qualcuno dimentica di allineare al contratto.
   lifetime.add(
     onAnyEvent((eventNotice) => {
+      // Nel cambio da vault A a vault B, A si chiude dopo che B è già aperto:
+      // il `vault_closed` di un altro vault non deve toccare lo stato di questo.
+      // Quello di A arriva quando la finestra lo ha lasciato e nomina ancora
+      // lui: i lavori già partiti, l'indice per primo, sono di B.
+      if (eventNotice.event.type === "vault_closed") {
+        const current = openVaultRoot();
+        if (isLeftVault(eventNotice.event.root)) return;
+        if (current !== undefined && eventNotice.event.root !== current) return;
+      }
       // Il dubbio della query fallita è del vault di prima: cambio vault non
       // eredita né lista né stale (I04/R07-R08) — la verità la ridà la query.
       if (eventNotice.event.type === "vault_opened" || eventNotice.event.type === "vault_closed") {
+        // Invalida le `request()` partite per il vault di prima.
+        generation++;
+        waiting = null;
         stale = false;
         staleReason = "";
         finished = [];
         past = [];
-      }
-      if (eventNotice.event.type === "vault_opened" || eventNotice.event.type === "vault_closed") {
         named.clear();
         tellers.clear();
         endings.clear();
       }
+      if (waiting) recordWhileWaiting(waiting, eventNotice);
       const told = toldOf(eventNotice);
       const resultNotice = noticeOf(eventNotice, jobs);
       if (resultNotice && eventNotice.event.type === "job_done") {
@@ -574,21 +646,19 @@ export function mountActivity(lifetime: Lifetime): void {
           });
           // Keep at most two completed exports; byte-bearing reports are
           // bounded by the producer's 32 MiB cap and released on vault close.
-          if (finished.length > 2) finished.shift();
+          dropOldExports();
         } else if (artifacts === null && exportReport(eventNotice)) {
           // Un export riuscito i cui artefatti non passano la validazione:
           // tacere vorrebbe dire un file promesso che non arriva mai.
           notify(t("activity.artifact_invalid"), "guasto");
         }
       }
-      // Un evento autorevole chiude la finestra di dubbio: la lista torna quella
-      // che il kernel racconta adesso, non quella dell'ultima query fallita.
+      // Gli altri eventi non sostituiscono una query fallita: `stale` torna
+      // falso solo quando una `request()` riesce o quando il vault cambia.
       if (result.reconcile) {
         redraw();
         void request();
       } else {
-        stale = false;
-        staleReason = "";
         redraw();
       }
       // L'esito di un lavoro lungo è l'unico dei tre eventi del ciclo che l'utente
@@ -597,6 +667,12 @@ export function mountActivity(lifetime: Lifetime): void {
       else if (resultNotice) notify(resultNotice.text, resultNotice.tone, undefined, resultNotice.quiet ? { quiet: true } : {});
     }),
   );
+  // L'apertura di un vault si annuncia prima che la finestra ci entri: l'elenco
+  // chiesto allora era ancora del vault di prima. Se non si è chiesto niente
+  // l'annuncio deve ancora arrivare, e chiederà lui.
+  lifetime.add(on("vault", () => {
+    if (askedOf !== null && openVaultRoot() !== askedOf) void request();
+  }));
   // La lingua che cambia rifà il pulsante e le righe: il pulsante porta un
   // conteggio, quindi il testo fermo di `index.html` non lo può possedere.
   lifetime.add(onLanguage(redraw));
@@ -627,6 +703,51 @@ function panelFirstFocusable(): HTMLElement | null {
   return focusableElements(panel)[0] ?? panel;
 }
 
+function recordWhileWaiting(delta: WaitDelta, notice: KernelNotice): void {
+  switch (notice.event.type) {
+    case "job_started": {
+      const { id, job } = notice.event;
+      if (!delta.done.has(id) && !delta.started.has(id)) {
+        delta.started.set(id, { id, job, progress: null });
+      }
+      break;
+    }
+    case "job_progress": {
+      const { id, progress } = notice.event;
+      if (!delta.done.has(id)) delta.progress.set(id, progress);
+      break;
+    }
+    case "job_done": {
+      const { id } = notice.event;
+      delta.done.add(id);
+      delta.started.delete(id);
+      delta.progress.delete(id);
+      break;
+    }
+  }
+}
+
+/// Fonde la risposta della query con gli eventi arrivati mentre aspettava:
+/// toglie i lavori finiti intanto, aggiunge quelli partiti senza doppioni e
+/// tiene l'avanzamento più recente arrivato dagli eventi.
+function mergeJobs(fresh: readonly JobRow[], delta: WaitDelta): JobRow[] {
+  const merged: JobRow[] = [];
+  const seen = new Set<string>();
+  for (const item of fresh) {
+    if (delta.done.has(item.id) || seen.has(item.id)) continue;
+    seen.add(item.id);
+    const latest = delta.progress.get(item.id);
+    merged.push(latest ? { ...item, progress: latest } : item);
+  }
+  for (const item of delta.started.values()) {
+    if (delta.done.has(item.id) || seen.has(item.id)) continue;
+    seen.add(item.id);
+    const latest = delta.progress.get(item.id);
+    merged.push(latest ? { ...item, progress: latest } : item);
+  }
+  return merged;
+}
+
 /// Richiede l'elenco al kernel. Un vault che non c'è o che non risponde lascia
 /// l'elenco com'era: un centro attività vuoto per un errore direbbe «non sta
 /// girando niente», che è la bugia peggiore che questo pannello possa dire.
@@ -634,14 +755,21 @@ function panelFirstFocusable(): HTMLElement | null {
 /// il recupero sta sull'evento/overflow che la richiama, o sul Riprova.
 async function request(): Promise<void> {
   const mine = ++generation;
+  askedOf = openVaultRoot();
+  // Ogni richiesta riparte pulita: ciò che è arrivato prima che partisse è già
+  // nello stato vivo che `activeJobs()` legge nel kernel.
+  const delta: WaitDelta = { done: new Set(), started: new Map(), progress: new Map() };
+  waiting = delta;
   try {
     const fresh = (await activeJobs()).map(fromStatus);
     if (mine !== generation) return;
-    jobs = fresh;
+    waiting = null;
+    jobs = mergeJobs(fresh, delta);
     stale = false;
     staleReason = "";
   } catch (e) {
     if (mine !== generation) return;
+    waiting = null;
     // Conserva la lista precedente e alza stale: la riconciliazione riparte al
     // prossimo evento/overflow o al Riprova — mai un retry loop nuovo.
     stale = true;
@@ -752,7 +880,7 @@ function redraw(): void {
     for (const note of report.notes) {
       const item = document.createElement("li");
       item.className = note.level === "info" ? "muted" : "activity-row";
-      const message = transferNoteText(note);
+      const message = clipNote(transferNoteText(note));
       item.textContent = note.level === "info" ? message : t(`activity.note.${note.level}`, { message });
       list.append(item);
     }
@@ -791,6 +919,26 @@ function pastRow(item: Past): HTMLLIElement {
   return el;
 }
 
+/// Oltre due esportazioni finite se ne va una: prima chi non ha più file da
+/// salvare, poi la più vecchia, e in quel caso lo si dice. Quella che si sta
+/// salvando o stampando aspetta la fine.
+function dropOldExports(): void {
+  while (finished.length > 2) {
+    const older = finished.slice(0, -1);
+    const busy = (report: FinishedExport): boolean =>
+      report.artifacts.some((each) => each.state === "saving" || each.state === "printing");
+    const unsaved = (report: FinishedExport): FinishedArtifact[] =>
+      report.artifacts.filter((each) => each.content.kind === "bytes");
+    const gone = older.find((report) => unsaved(report).length === 0) ?? older.find((report) => !busy(report));
+    if (!gone) return;
+    finished = finished.filter((report) => report !== gone);
+    const lost = unsaved(gone);
+    if (lost.length > 0) {
+      notify(plural(lost.length, "activity.artifact_dropped.one", "activity.artifact_dropped.other", { file: lost[0]!.path }), "guasto");
+    }
+  }
+}
+
 async function persistArtifact(report: FinishedExport, artifact: FinishedArtifact): Promise<void> {
   if (artifact.state === "saving" || artifact.state === "printing" || artifact.content.kind !== "bytes" ||
       !finished.includes(report)) return;
@@ -801,7 +949,7 @@ async function persistArtifact(report: FinishedExport, artifact: FinishedArtifac
   redraw();
   try {
     const basename = artifact.path.slice(artifact.path.lastIndexOf("/") + 1);
-    const outcome = await api.saveArtifact(basename, artifact.media_type, bytes);
+    const outcome = await api.saveArtifact(basename, artifact.media_type, Uint8Array.from(bytes));
     if (epoch !== activityEpoch || !finished.includes(report)) return;
     if (outcome.status === "saved") {
       artifact.state = "saved";
@@ -816,6 +964,8 @@ async function persistArtifact(report: FinishedExport, artifact: FinishedArtifac
     artifact.state = "failed";
     artifact.detail = errorText(error);
   }
+  // Mentre si salvava non poteva andarsene.
+  dropOldExports();
   redraw();
 }
 
@@ -832,7 +982,7 @@ async function printArtifact(report: FinishedExport, artifact: FinishedArtifact)
   redraw();
   try {
     const basename = artifact.path.slice(artifact.path.lastIndexOf("/") + 1);
-    const outcome = await api.printArtifact(basename, artifact.media_type, bytes);
+    const outcome = await api.printArtifact(basename, artifact.media_type, Uint8Array.from(bytes));
     if (epoch !== activityEpoch || !finished.includes(report)) return;
     artifact.detail = outcome.status === "opened" ? t("activity.artifact_printed") :
       outcome.status === "no_viewer" ? t("activity.artifact_print_no_viewer") :
@@ -842,6 +992,7 @@ async function printArtifact(report: FinishedExport, artifact: FinishedArtifact)
     artifact.detail = t("activity.artifact_print_failed", { reason: errorText(error) });
   }
   artifact.state = "ready";
+  dropOldExports();
   redraw();
 }
 
@@ -880,7 +1031,7 @@ function row(job: JobRow): HTMLLIElement {
   // una percentuale composta da testo (l'età del job non è un dato mostrato).
   // Indeterminato = `progress` nativo senza valore: il browser disegna l'attesa.
   const bar = document.createElement("progress");
-  if (job.progress && job.progress.total !== null) {
+  if (job.progress && job.progress.total !== null && job.progress.total > 0) {
     bar.max = job.progress.total;
     bar.value = job.progress.done;
     const state = document.createElement("span");

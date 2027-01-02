@@ -33,12 +33,16 @@ mod caratteri;
 mod collegare;
 #[path = "themes/collegata.rs"]
 mod collegata;
+#[path = "themes/esempi.rs"]
+mod esempi;
 #[path = "themes/extends.rs"]
 mod extends;
 #[path = "themes/icone.rs"]
 mod icone;
 #[path = "themes/installare.rs"]
 mod installare;
+#[path = "themes/lingua.rs"]
+mod lingua;
 #[path = "themes/serie.rs"]
 mod serie;
 #[cfg(feature = "notify-watcher")]
@@ -63,7 +67,14 @@ fn write_theme(root: &Utf8Path, id: &str, engine: &str, extra: &str) {
 
 fn folders() -> (tempfile::TempDir, Utf8PathBuf) {
     let dir = tempfile::tempdir().expect("tempdir");
-    let path = Utf8PathBuf::from_path_buf(dir.path().to_path_buf()).unwrap();
+    // Su macOS la cartella temporanea si raggiunge da un collegamento (`/var`):
+    // l'host risponde col path vero, e il banco parte da quello.
+    // (Su Windows il path canonico ha un'altra scrittura, e il collegamento non
+    // c'è.)
+    let mut path = Utf8PathBuf::from_path_buf(dir.path().to_path_buf()).unwrap();
+    if cfg!(unix) {
+        path = path.canonicalize_utf8().unwrap();
+    }
     (dir, path)
 }
 

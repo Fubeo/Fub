@@ -139,6 +139,16 @@ fn strings_cost(strings: &[String]) -> u64 {
         })
 }
 
+/// Il peso di ciò che un nodo porta oltre al suo contenuto: la chiave e la nota
+/// che si trascina.
+fn frame_cost(node: &w_ui::UiNode) -> u64 {
+    let drag = match &node.drag {
+        Some(w_ui::UiDrag::Document(doc)) => doc.len(),
+        None => 0,
+    };
+    (node.key.as_ref().map_or(0, String::len) as u64).saturating_add(drag as u64)
+}
+
 fn payload_cost(kind: &w_ui::UiKind) -> u64 {
     use w_ui::UiKind as W;
     let mut total = 0;
@@ -332,7 +342,7 @@ fn preflight(t: &w_ui::UiTree) -> Result<(), PluginError> {
     let mut wire = 0u64;
     for node in &t.nodes {
         add_cost(&mut wire, 1);
-        add_cost(&mut wire, node.key.as_ref().map_or(0, String::len) as u64);
+        add_cost(&mut wire, frame_cost(node));
         add_cost(&mut wire, payload_cost(&node.kind));
     }
     if wire > MAX_UNITS {
@@ -348,10 +358,7 @@ fn preflight(t: &w_ui::UiTree) -> Result<(), PluginError> {
             while let Some((at, leaving)) = stack.pop() {
                 if leaving {
                     let mut total = 1u64;
-                    add_cost(
-                        &mut total,
-                        t.nodes[at].key.as_ref().map_or(0, String::len) as u64,
-                    );
+                    add_cost(&mut total, frame_cost(&t.nodes[at]));
                     add_cost(&mut total, payload_cost(&t.nodes[at].kind));
                     let mut h = 1u32;
                     for &child in refs(&t.nodes[at].kind) {
@@ -731,6 +738,37 @@ mod tests {
         assert!(from_tree(w_ui::UiTree {
             nodes: vec![huge],
             root: 0
+        })
+        .is_err());
+    }
+
+    #[test]
+    fn the_dragged_note_weighs_like_the_rest_of_the_tree() {
+        let leaf = |len: usize| {
+            let mut leaf = text("nota");
+            leaf.drag = Some(w_ui::UiDrag::Document("x".repeat(len)));
+            leaf
+        };
+        let huge = (MAX_UNITS + 1) as usize;
+        let one = |node| w_ui::UiTree {
+            nodes: vec![node],
+            root: 0,
+        };
+        assert!(from_tree(one(leaf(1024))).is_ok());
+        assert!(from_tree(one(leaf(huge))).is_err());
+        // Un nodo solo, ripetuto: pesa ogni volta che si ricostruisce.
+        let shared = w_ui::UiNode {
+            key: None,
+            drag: None,
+            kind: w_ui::UiKind::Stack(w_ui::UiStack {
+                dir: w_ui::Axis::Column,
+                gap: 0,
+                children: vec![1; 64],
+            }),
+        };
+        assert!(from_tree(w_ui::UiTree {
+            nodes: vec![shared, leaf(huge / 32)],
+            root: 0,
         })
         .is_err());
     }

@@ -13,15 +13,19 @@
 // Le voci si leggono di nuovo quando si usano: la barra tiene il disegno e
 // chiede il gruppo fresco al clic, così un gesto agisce sempre sul blocco dove
 // sta il cursore adesso, anche dopo che il testo sopra è cambiato.
+import { syntaxTree } from "@codemirror/language";
 import type { EditorState, TransactionSpec } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
+import type { SyntaxNode } from "@lezer/common";
 import type { SurfaceBlockGroup } from "../../../core/registry";
 import type { SurfaceMenuEntry, SurfaceMenuItem } from "../../../core/editor-menu";
 import { t } from "../../../../i18n/strings";
-import { calloutHead, type CalloutHead } from "./callout-head";
+import { calloutHead, opensQuoted, type CalloutHead } from "./callout-head";
 import { calloutChoices, calloutName } from "./callout";
 import { parseImage, widthWritable, rewriteImage, openImageAt, type ImageSource } from "./image-live";
-import { codeBlockAt, linkAt, tableRowAt, taskAt } from "./menu";
+import { codeFenceAt, setLanguage } from "./code-fence";
+import type { LiveCards } from "./live-cards";
+import { codeBlockAt, linkAt, tableAt, taskAt } from "./menu";
 import { DUE_ACTION, REMINDER_ACTION } from "./slash";
 import { liveStrings } from "./strings";
 import {
@@ -64,7 +68,7 @@ const IMAGE_FILE = /\.(?:png|jpe?g|gif|webp|svg|bmp|avif|ico|tiff?)$/i;
 const MEDIA_FILE = /\.(?:pdf|mp3|mp4|m4a|mov|webm|ogg|ogv|wav|flac|canvas|excalidraw|drawio|xlsx|xls|ods|csv|docx|odt|pptx)$/i;
 /// Una riga che è soltanto un `![[…]]`.
 const EMBED_LINE = /^\s*!\[\[[^\]\n]+\]\]\s*$/;
-/// Una riga citata: un riquadro continua finché le righe cominciano con `>`.
+/// Una riga citata: il riquadro che la contiene lo dice l'albero (`calloutAt`).
 const QUOTED = /^\s*>/;
 
 /// Il blocco sotto il cursore che ha un gruppo nella barra, con ciò che i suoi
@@ -88,22 +92,14 @@ export function blockAt(state: EditorState, pos: number): MarkdownBlock | null {
   const code = codeBlockAt(state, pos);
   if (code) return { kind: "code", start: code.from, language: code.language, code: code.code, info: code.info };
   const line = state.doc.lineAt(pos);
-  if (QUOTED.test(line.text)) {
-    // Si sale fino alla testata: un riquadro è la citazione che comincia con
-    // `[!tipo]`, e una riga vuota o non citata lo chiude.
-    for (let number = line.number; number >= 1; number--) {
-      const above = state.doc.line(number);
-      if (!QUOTED.test(above.text)) break;
-      const head = calloutHead(above.text);
-      if (head) return { kind: "callout", start: above.from, head };
-    }
-    return null;
+  // Un compito in una citazione o in un riquadro ha il suo gruppo: la scadenza
+  // si scrive solo da lì, mentre il tipo del riquadro si cambia da ogni altra
+  // sua riga, testata compresa.
+  if (QUOTED.test(line.text) && !taskAt(state, pos)) {
+    return calloutAt(state, line.to);
   }
-  if (tableRowAt(state, pos)) {
-    let first = line.number;
-    while (first > 1 && tableRowAt(state, state.doc.line(first - 1).from)) first--;
-    return { kind: "table", start: state.doc.line(first).from };
-  }
+  const table = tableAt(state, pos);
+  if (table) return { kind: "table", start: state.doc.lineAt(table.from).from };
   const trimmed = line.text.trim();
   const image = trimmed === "" ? null : parseImage(trimmed);
   // Un disegno incorporato col wikilink è una scheda (T46), non un'immagine.
@@ -125,6 +121,22 @@ export function blockAt(state: EditorState, pos: number): MarkdownBlock | null {
     return null;
   }
   if (taskAt(state, pos)) return { kind: "task", start: line.from, end: line.to };
+  return null;
+}
+
+/// Il riquadro più interno che contiene `pos`: la citazione che comincia con
+/// `[!tipo]`. Una riga del riquadro di fuori, dopo uno annidato, è di quello di
+/// fuori. Le colonne sono un'impaginazione, non un riquadro: cambiarne il tipo
+/// le disferebbe, e il loro testo non ha un gruppo.
+function calloutAt(state: EditorState, pos: number): MarkdownBlock | null {
+  let node: SyntaxNode | null = syntaxTree(state).resolveInner(pos, -1);
+  for (; node; node = node.parent) {
+    if (node.name !== "Blockquote" || opensQuoted(node)) continue;
+    const line = state.doc.lineAt(node.from);
+    const head = calloutHead(line.text);
+    if (!head) continue;
+    return head.type === "columns" || head.type === "column" ? null : { kind: "callout", start: line.from, head };
+  }
   return null;
 }
 
@@ -193,6 +205,9 @@ export interface BlockGroupHost {
   /// Attiva la scheda viva del blocco che comincia in `start` (`live-cards.ts`):
   /// `false` se lì non c'è una scheda che si attiva. Senza, la voce non c'è.
   activateCard?(start: number): boolean;
+  /// La scheda che comincia in `start` si attiva adesso? Una mostrata come riga
+  /// o col file che manca no. Senza, si prova.
+  cardActivates?(start: number): boolean;
   /// «Stacca come tabella» (T52): la parte di foglio della scheda che
   /// comincia in `start` diventa una tabella coi valori mostrati. Senza, la
   /// voce non c'è.
@@ -234,6 +249,18 @@ function cardCell(block: Extract<MarkdownBlock, { kind: "card" }>): boolean {
 }
 
 /// La scheda è una cella mostrata come valore nel testo (`|value`, T53).
+/// Ciò che il menu «Scheda» chiede alle schede vive della nota.
+export function cardGroupHost(
+  cards: Pick<LiveCards, "activateAt" | "activatesAt" | "annotateAt">,
+  run: (gesture: (view: EditorView) => boolean) => boolean,
+): Pick<BlockGroupHost, "activateCard" | "cardActivates" | "annotateCard"> {
+  return {
+    activateCard: (start) => run((view) => cards.activateAt(view, start)),
+    cardActivates: (start) => run((view) => cards.activatesAt(view, start)),
+    annotateCard: (start) => run((view) => cards.annotateAt(view, start)),
+  };
+}
+
 function shownAsValue(block: Extract<MarkdownBlock, { kind: "card" }>): boolean {
   return cellShownAsValue(block.alias) && cardCell(block);
 }
@@ -416,7 +443,7 @@ const GROUPS: { readonly [K in BlockKind]: Build<K> } = {
       icon: "fmt-open",
       run: () => host.openLink(block.page, block.subpath === null ? null : block.subpath.slice(1), null),
     },
-    ...(host.activateCard && !shownAsValue(block) ? [{
+    ...(host.activateCard && !shownAsValue(block) && host.cardActivates?.(block.start) !== false ? [{
       id: "markdown.card.activate",
       label: liveStrings.t("blockgroup.card.activate"),
       run: () => void host.activateCard?.(block.start),
@@ -460,8 +487,8 @@ const GROUPS: { readonly [K in BlockKind]: Build<K> } = {
       radio: true,
       checked: current === value,
       run: () => void host.write((state) => {
-        const fresh = codeBlockAt(state, Math.min(block.start, state.doc.length));
-        return fresh ? { changes: { from: fresh.info.from, to: fresh.info.to, insert: value }, userEvent: "input" } : null;
+        const fresh = codeFenceAt(state, Math.min(block.start, state.doc.length));
+        return fresh ? setLanguage(state, fresh, value) : null;
       }),
     });
     return [

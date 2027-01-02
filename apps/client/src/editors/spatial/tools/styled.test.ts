@@ -106,6 +106,18 @@ describe("separare", () => {
     expect(after).toContain('<rect class="st0" width="1" height="1"/>');
   });
 
+  it("un riquadro che il foglio lascia uscire dai bordi resta così", () => {
+    const [opened, ops] = ungrouping(doc(`<style>#m svg{overflow:visible}</style>${LAYER}<g id="m"><svg width="1" height="1"><rect width="5" height="5"/></svg><rect id="oaaaaaaaa" width="1" height="1"/></g></g>`));
+    const [after] = kept(opened, ops);
+    expect(after).toMatch(/<svg [^>]*overflow(?:="|:\s*)visible/);
+  });
+
+  it("la regola di un ritaglio che dava il foglio passando dal gruppo resta", () => {
+    const [opened, ops] = ungrouping(doc(`<style>#m path{clip-rule:evenodd}</style>${LAYER}<g id="m"><clipPath id="c"><path d="M0 0H9V9H0ZM2 2H7V7H2Z"/></clipPath><rect class="x" clip-path="url(#c)" width="9" height="9"/><rect id="oaaaaaaaa" width="1" height="1"/></g></g>`));
+    const [after] = kept(opened, ops);
+    expect(after).toMatch(/<path [^>]*clip-rule(?:="|:\s*)evenodd/);
+  });
+
   it("su una parte estranea che un'altra regola sceglierebbe lo stile va in `style`, che la batte", () => {
     const [opened, ops] = ungrouping(doc(`<style>#m .a{fill:red} rect{fill:blue}</style>${LAYER}<g id="m"><rect class="a" width="1" height="1"/><rect id="oaaaaaaaa" x="2" width="1" height="1"/></g></g>`));
     const [after] = kept(opened, ops);
@@ -192,12 +204,86 @@ describe("spostare in un livello", () => {
   });
 });
 
+describe("una copia collegata che cambia livello", () => {
+  it("prende l'opacità del livello nuovo, come ogni oggetto", () => {
+    const opened = open(doc(`<style>rect{fill:#d55e00}</style><defs id="fub-defs"><symbol id="rpresa000" overflow="visible"><rect width="1" height="1"/></symbol></defs><g id="l1" fub:layer="A"><use id="occcccccc" transform="translate(5 0)" href="#rpresa000"/></g><g id="l2" fub:layer="B" opacity="0.5"/>`));
+    const layer = opened.index.layers.find((each) => each.id === "l2")!;
+    const units = opened.index.units.filter((unit) => unit.key === "occcccccc");
+    const [after] = kept(opened, opsOf(intoLayerOps(opened.engine.model!, units, layer, ids(opened))), "take");
+    expect(after).toMatch(/<g id="l2" fub:layer="B" opacity="0.5">\s*<use id="occcccccc" transform="translate\(5 0\)" href="#rpresa000"\/>\s*<\/g>/);
+  });
+});
+
+describe("il punto fermo scritto come attributo", () => {
+  /// La matrice di `id` in `text`, per intero: attorno al suo punto fermo.
+  const matrixOf = (text: string, id: string): number[] => {
+    const tag = new RegExp(`<\\w+ id="${id}"[^>]*>`).exec(text)![0];
+    const at = (/transform-origin="([^"]*)"/.exec(tag)?.[1] ?? "0 0").split(" ").map(Number);
+    const [a, b, c, d, e, f] = /transform="matrix\(([^)]*)\)"/.exec(tag)![1]!.split(/[ ,]+/).map(Number) as [number, number, number, number, number, number];
+    const [x, y] = at as [number, number];
+    return [a, b, c, d, e + x - a * x - c * y, f + y - b * x - d * y];
+  };
+
+  it("la trasformazione che riceve dal gruppo gira attorno al suo", () => {
+    const [opened, ops] = ungrouping(
+      doc(`<style>#m rect{fill:red}</style>${LAYER}<g id="m" transform="rotate(90)"><rect id="oaaaaaaaa" width="1" height="1" transform="rotate(90)" transform-origin="10 10"/><rect id="obbbbbbbb" width="1" height="1"/></g></g>`),
+    );
+    const [after] = kept(opened, ops);
+    // Un quarto di giro attorno a (10, 10), poi uno attorno all'origine:
+    // x' = -x, y' = 20 - y.
+    [-1, 0, 0, -1, 0, 20].forEach((n, i) => expect(matrixOf(after, "oaaaaaaaa")[i]).toBeCloseTo(n, 2));
+  });
+});
+
+describe("la trasformazione di un pezzo estraneo", () => {
+  it("che torna modificabile passa nel suo style senza contare due volte il punto fermo", () => {
+    const [opened, ops] = ungrouping(
+      doc(`<style>rect{transform-origin:10px 20px}</style>${LAYER}<g id="m" transform="rotate(90)"><rect transform="bogus()" x="0" y="0" width="10" height="10"/></g></g>`),
+    );
+    const result = keepLook(opened.engine.text, opened.engine.model!, ops, keeping(opened));
+    expect(refused(result)).toBe(false);
+  });
+});
+
 describe("nel dubbio non si fa, e si dice perché", () => {
   const GROUP = `${LAYER}<g id="m"><rect class="a" width="1" height="1"/><rect id="oaaaaaaaa" x="2" width="1" height="1"/></g></g>`;
 
   it("uno stile che dipende da dove si guarda il disegno", () => {
     const [opened, ops] = ungrouping(doc(`<style>@media (min-width: 400px){#m rect{fill:red}}</style>${GROUP}`));
     expect(refusal(opened, ops)).toEqual({ kind: "condition", text: "@media (min-width: 400px)" });
+  });
+
+  it.each([
+    ["una variabile", `svg{--c:#d55e00}@media (min-width: 400px){svg{--c:#0072b2}}#m rect{fill:var(--c)}`],
+    ["il colore del testo", `svg{color:#d55e00}@media (min-width: 400px){svg{color:#0072b2}}#m rect{fill:currentColor}`],
+    ["la dimensione del carattere", `svg{font-size:10px}@media (min-width: 400px){svg{font-size:20px}}#m rect{stroke-width:1em}`],
+  ])("uno stile calcolato da %s che dipende da dove si guarda", (_, css) => {
+    const [opened, ops] = ungrouping(doc(`<style>${css}</style>${GROUP}`));
+    expect(refusal(opened, ops)).toEqual({ kind: "condition", text: "@media (min-width: 400px)" });
+  });
+
+  it.each(["rotate:45deg", "transform-origin:5px 5px"])("una trasformazione che c'è solo in certi casi: %s", (style) => {
+    const [opened, ops] = ungrouping(doc(`<style>@media (min-width: 400px){#m{${style}}}</style>${GROUP.replace('id="m"', 'id="m" transform="rotate(90)"')}`));
+    expect(refusal(opened, ops)).toEqual({ kind: "object", property: "transform" });
+  });
+
+  it.each([
+    ["una variabile", "svg{--t:translate(10px,0px)}@media (min-width: 400px){svg{--t:translate(99px,0px)}#m{--t:translate(20px,0px)}}rect{transform:var(--t)}"],
+    ["la rotazione", "@media (min-width: 400px){#m rect{rotate:45deg}rect{rotate:90deg}}"],
+    ["il punto fermo", "rect{transform:rotate(90deg)}@media (min-width: 400px){#m rect{transform-origin:5px 5px}rect{transform-origin:20px 20px}}"],
+  ])("una trasformazione che cambierebbe solo in certi casi, per %s", (_, css) => {
+    const [opened, ops] = ungrouping(doc(`<style>${css}</style>${GROUP}`));
+    expect(refusal(opened, ops)).toEqual({ kind: "object", property: "transform" });
+  });
+
+  it("una trasformazione nel dubbio che non cambia non ferma il comando", () => {
+    const [opened, ops] = ungrouping(doc(`<style>@media (min-width: 400px){rect{rotate:90deg}}</style>${GROUP}`));
+    kept(opened, ops);
+  });
+
+  it("una misura in rem non guarda il carattere dell'elemento", () => {
+    const [opened, ops] = ungrouping(doc(`<style>@media (min-width: 400px){#m{font-size:20px}}#m rect{stroke-width:2rem}</style>${GROUP}`));
+    expect(kept(opened, ops)[0]).toContain('stroke-width="32px"');
   });
 
   it("un selettore che non si legge; uno che sceglie col puntatore no, perché un disegno non lo vede", () => {

@@ -25,9 +25,6 @@ use fub_abi::text::Text;
 use fub_abi::traits::HostApi;
 use fub_abi::{CommandProvider, PluginError};
 
-/// Provider id (registration namespace).
-pub const PUBLISH_COMMANDS_ID: &str = "fub.publish.commands";
-
 /// Command ids (stable: shortcuts, macros and automations name these).
 pub const PUBLISH_DRY_RUN: &str = "publish.dry_run";
 pub const PUBLISH_COMMIT: &str = "publish.commit";
@@ -737,6 +734,10 @@ impl PublishRunner {
             "dry-run" => {
                 let preview = dry_run_live(host, &self.token, site)?;
                 persist_dry_run(host, site, &preview)?;
+                // La prova rimette in pari anche ciò che il pannello sa del
+                // sito; un sito mai pubblicato, o la rete che cade, non la
+                // guasta.
+                let _ = refresh_record(host, &self.token, site);
                 let diff = &preview.plan.diff;
                 format!(
                     "dry run {site}: + [{}], ~ [{}], = [{}], - [{}]; {} private excluded; warnings: [{}]",
@@ -883,6 +884,14 @@ struct PreviewSnapshot {
     export: ExportSnapshot,
 }
 
+/// Quello che il pannello mostra di una prova, senza il corpo delle pagine e
+/// dei file: si rilegge a ogni ridisegno.
+#[derive(serde::Serialize)]
+struct PreviewShown<'a> {
+    plan: &'a DryRunPlan,
+    manifest: &'a site::ClientManifest,
+}
+
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 struct DryRunPlan {
     would_publish: Vec<String>,
@@ -931,9 +940,19 @@ fn persist_dry_run(
     site: &str,
     preview: &PreviewSnapshot,
 ) -> Result<(), PluginError> {
-    let bytes = serde_json::to_vec(preview)
-        .map_err(|e| PluginError::Internal(format!("publish plan encode: {e}").into()))?;
-    host.cache_write(&format!("sites/{site}/export.json"), &bytes)
+    let encode_error =
+        |e: serde_json::Error| PluginError::Internal(format!("publish plan encode: {e}").into());
+    let shown = PreviewShown {
+        plan: &preview.plan,
+        manifest: &preview.export.manifest,
+    };
+    let shown = serde_json::to_vec(&shown).map_err(encode_error)?;
+    let whole = serde_json::to_vec(preview).map_err(encode_error)?;
+    // Prima quello che si vede, poi quello che si pubblica: se il secondo non
+    // si scrive, il pannello non offre un sì a un elenco diverso da quello
+    // che partirebbe.
+    host.cache_write(&format!("sites/{site}/preview.json"), &shown)?;
+    host.cache_write(&format!("sites/{site}/export.json"), &whole)
 }
 
 fn next_manifest_version(
@@ -971,7 +990,7 @@ fn commit_live(
 ) -> Result<String, PluginError> {
     let bytes = host
         .cache_read(&format!("sites/{site}/export.json"))?
-        .ok_or_else(|| PluginError::BadArgs("publish requires a fresh dry-run".into()))?;
+        .ok_or_else(|| PluginError::BadArgs(Text::key("host.publish.needs_preview")))?;
     let preview: PreviewSnapshot = serde_json::from_slice(&bytes)
         .map_err(|_| PluginError::BadArgs("publish preview is invalid".into()))?;
     if preview.export.manifest.site_id != site {
@@ -980,10 +999,11 @@ fn commit_live(
         ));
     }
     let mut export = site::collect_export(host, site, 1)?;
-    if export != preview.export || export.manifest.pages.is_empty() {
-        return Err(PluginError::Conflict(
-            "publish source changed or preview is empty; dry-run again".into(),
-        ));
+    if export != preview.export {
+        return Err(PluginError::Conflict(Text::key("host.publish.changed")));
+    }
+    if export.manifest.pages.is_empty() {
+        return Err(PluginError::BadArgs(Text::key("host.publish.empty")));
     }
     export.manifest.version = next_manifest_version(host, token, site)?;
     let excluded_private = site::preflight_commit(
@@ -995,7 +1015,7 @@ fn commit_live(
     )
     .map_err(|reason| PluginError::BadArgs(reason.into()))?;
     let requested_version = export.manifest.version;
-    let value = post(
+    let value = post_change(
         host,
         token,
         "/v1/publish/commit",
@@ -1007,6 +1027,7 @@ fn commit_live(
             "assets": export.assets,
             "excluded_private": excluded_private,
         }),
+        site,
     )?;
     let version = value
         .get("version")
@@ -1018,8 +1039,17 @@ fn commit_live(
         .ok_or_else(|| {
             PluginError::Internal("publish /v1/publish/commit: bad version body".into())
         })?;
-    refresh_record(host, token, site)?;
-    Ok(version.to_string())
+    let version = version.to_string();
+    settle_record(host, token, site, |record| {
+        let known = record.versions.contains(&version);
+        if !known {
+            record.versions.push(version.clone());
+        }
+        record.live_version = Some(version.clone());
+        record.page_count = export.manifest.pages.len();
+        record.asset_count = export.manifest.assets.len();
+    })?;
+    Ok(version)
 }
 
 fn unpublish_live(
@@ -1027,11 +1057,12 @@ fn unpublish_live(
     token: &crate::remote::TokenSource,
     site: &str,
 ) -> Result<(), PluginError> {
-    let response = post(
+    let response = post_change(
         host,
         token,
         "/v1/publish/unpublish",
         &serde_json::json!({ "protocol": PUBLISH_PROTOCOL, "site_id": site }),
+        site,
     )?;
     if response.get("site_id").and_then(|v| v.as_str()) != Some(site)
         || response.get("unpublished").and_then(|v| v.as_bool()) != Some(true)
@@ -1040,7 +1071,7 @@ fn unpublish_live(
             "publish /v1/publish/unpublish: bad response".into(),
         ));
     }
-    refresh_record(host, token, site)
+    settle_record(host, token, site, |record| record.live_version = None)
 }
 
 fn rollback_live(
@@ -1049,7 +1080,7 @@ fn rollback_live(
     site: &str,
     to_version: u64,
 ) -> Result<(), PluginError> {
-    let response = post(
+    let response = post_change(
         host,
         token,
         "/v1/publish/rollback",
@@ -1058,6 +1089,7 @@ fn rollback_live(
             "site_id": site,
             "to_version": to_version.to_string(),
         }),
+        site,
     )?;
     if response.get("site_id").and_then(|v| v.as_str()) != Some(site)
         || response.get("version").and_then(wire_version) != Some(to_version)
@@ -1066,7 +1098,9 @@ fn rollback_live(
             "publish /v1/publish/rollback: bad response".into(),
         ));
     }
-    refresh_record(host, token, site)
+    settle_record(host, token, site, |record| {
+        record.live_version = Some(to_version.to_string());
+    })
 }
 
 fn wire_version(value: &serde_json::Value) -> Option<u64> {
@@ -1078,6 +1112,50 @@ fn wire_version(value: &serde_json::Value) -> Option<u64> {
                 .flatten()
         })
         .or_else(|| value.as_u64())
+}
+
+/// Un `POST` che cambia ciò che è online. Se la risposta si perde il servizio
+/// può averlo fatto lo stesso: il pannello rilegge com'è il sito, e l'errore
+/// resta quello del gesto.
+fn post_change(
+    host: &mut dyn HostApi,
+    token: &crate::remote::TokenSource,
+    path: &str,
+    payload: &serde_json::Value,
+    site: &str,
+) -> Result<serde_json::Value, PluginError> {
+    let answer = post(host, token, path, payload);
+    if matches!(
+        answer,
+        Err(PluginError::Io(_) | PluginError::Internal(_) | PluginError::Conflict(_))
+    ) {
+        let _ = refresh_record(host, token, site);
+    }
+    answer
+}
+
+/// Il registro locale dopo un cambio riuscito. La rete può cadere proprio
+/// adesso: allora ci si scrive ciò che il servizio ha già confermato, perché
+/// il pannello deve offrire il ritiro di un sito che è online.
+fn settle_record(
+    host: &mut dyn HostApi,
+    token: &crate::remote::TokenSource,
+    site: &str,
+    confirmed: impl FnOnce(&mut super::views::SiteView),
+) -> Result<(), PluginError> {
+    if refresh_record(host, token, site).is_ok() {
+        return Ok(());
+    }
+    let path = format!("sites/{site}/record.json");
+    let mut record = host
+        .data_read(&path)?
+        .and_then(|bytes| serde_json::from_slice::<super::views::SiteView>(&bytes).ok())
+        .unwrap_or_default();
+    record.site_id = site.to_string();
+    confirmed(&mut record);
+    let bytes = serde_json::to_vec(&record)
+        .map_err(|e| PluginError::Internal(format!("publish record encode: {e}").into()))?;
+    host.data_write(&path, &bytes)
 }
 
 /// Refresh the local record mirror from `GET /v1/publish/status` after every
@@ -1236,6 +1314,13 @@ mod tests {
             },
         )
         .unwrap();
+        // Il pannello legge un elenco senza il corpo delle pagine.
+        let shown = host.cache_read("sites/blog/preview.json").unwrap().unwrap();
+        let shown = String::from_utf8(shown).unwrap();
+        assert!(shown.contains("public.html"), "{shown}");
+        assert!(!shown.contains("<h1"), "{shown}");
+        let whole = host.cache_read("sites/blog/export.json").unwrap().unwrap();
+        assert!(String::from_utf8(whole).unwrap().contains("<h1"));
         let changed = "---\npublish: true\n---\n# Changed";
         let changed_model = provider
             .parse(&changed.into(), &ParseContext::obsidian("public.md"))
@@ -1293,6 +1378,101 @@ mod tests {
             )
             .unwrap_err();
         assert!(matches!(err, PluginError::BadArgs(_)));
+        assert!(host.network_requests().is_empty());
+    }
+
+    fn answer(value: serde_json::Value) -> fub_abi::net::HttpResponse {
+        fub_abi::net::HttpResponse {
+            status: 200,
+            headers: vec![],
+            body: serde_json::to_vec(&value).unwrap(),
+        }
+    }
+
+    /// Un servizio configurato, con il token salvato come lo salva `login`.
+    fn configured() -> (tempfile::TempDir, crate::remote::TokenSource, MemoryHost) {
+        let dir = tempfile::tempdir().unwrap();
+        let root = camino::Utf8PathBuf::from_path_buf(dir.path().to_path_buf()).unwrap();
+        crate::secret_file::write_owner_only(
+            root.join(crate::remote::TOKEN_FILE).as_std_path(),
+            "prova",
+        )
+        .unwrap();
+        let host = MemoryHost::new().with_setting(fub_abi::settings::SettingSpec::new(
+            SETTING_SERVER_URL,
+            "Servizio",
+            fub_abi::settings::SettingKind::Text {
+                default: "https://publish.example.test".into(),
+            },
+        ));
+        (dir, crate::remote::TokenSource::machine(Some(&root)), host)
+    }
+
+    /// Il servizio ha confermato e poi la rete è caduta: il registro dice
+    /// online, e il pannello può offrire il ritiro.
+    #[test]
+    fn a_confirmed_change_is_remembered_when_the_network_drops_after_it() {
+        let (_dir, token, host) = configured();
+        let mut host = host.with_network_fault("rete caduta");
+        settle_record(&mut host, &token, "blog", |record| {
+            record.versions.push("3".into());
+            record.live_version = Some("3".into());
+        })
+        .unwrap();
+        assert!(site_online(&host, "blog"));
+        settle_record(&mut host, &token, "blog", |record| {
+            record.live_version = None
+        })
+        .unwrap();
+        assert!(!site_online(&host, "blog"));
+    }
+
+    /// La risposta si è persa: l'errore resta, e il pannello rilegge il sito.
+    #[test]
+    fn a_lost_answer_still_rereads_the_site() {
+        let (_dir, token, host) = configured();
+        let mut host =
+            host.with_network_fault("rete caduta")
+                .with_response(answer(serde_json::json!({
+                    "site_id": "blog", "live_version": "1", "versions": ["1"],
+                    "page_count": 1, "asset_count": 0, "password_protected": false,
+                })));
+        post_change(
+            &mut host,
+            &token,
+            "/v1/publish/commit",
+            &serde_json::json!({}),
+            "blog",
+        )
+        .unwrap_err();
+        assert!(site_online(&host, "blog"));
+    }
+
+    /// Senza note da pubblicare il rifiuto dice di ritirare il sito.
+    #[test]
+    fn publishing_nothing_says_to_unpublish() {
+        let (_dir, token, mut host) = configured();
+        let export = site::collect_export(&host, "blog", 1).unwrap();
+        let preview = PreviewSnapshot {
+            plan: DryRunPlan {
+                would_publish: vec![],
+                excluded_private: vec![],
+                warnings: vec![],
+                diff: site::ManifestDiff {
+                    added: vec![],
+                    modified: vec![],
+                    unchanged: vec![],
+                    removed: vec!["public.html".into()],
+                },
+            },
+            export,
+        };
+        persist_dry_run(&mut host, "blog", &preview).unwrap();
+        let error = commit_live(&mut host, &token, "blog").unwrap_err();
+        assert!(
+            format!("{error:?}").contains("host.publish.empty"),
+            "{error:?}"
+        );
         assert!(host.network_requests().is_empty());
     }
 }

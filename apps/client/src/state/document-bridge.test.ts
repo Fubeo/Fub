@@ -4,7 +4,9 @@ import type * as SessionModule from "./document-session";
 import { operationFromText, type TextOperation } from "../editors/core/text-operation";
 import { state } from "./store";
 import { documentSessions } from "./document-session";
-import { attachChildBridge, attachRemoteSurface, DocumentWindowRefused, DocumentWindowSilent, DocumentWindowUnsupported, FREEZE_WAIT_MS, isRemoteMessage, setDocumentWindowKeeper, setDocumentWindowNavigation, type ChildBridge, type MirroredTheme, type RemoteSurfaceHandle } from "./document-bridge";
+import { lend, unlend } from "./lend";
+import { t } from "../i18n/strings";
+import { attachChildBridge, attachRemoteSurface, awaitRemoteSurface, DocumentWindowRefused, DocumentWindowSilent, DocumentWindowUnsupported, FREEZE_WAIT_MS, isRemoteMessage, setDocumentWindowKeeper, setDocumentWindowNavigation, type ChildBridge, type MirroredTheme, type RemoteSurfaceHandle } from "./document-bridge";
 import { mount } from "../theme/loader";
 import { emit } from "./store";
 
@@ -12,6 +14,8 @@ import { emit } from "./store";
 const disk = vi.hoisted(() => ({
   writeFails: false,
   draftFails: false,
+  /// Il testo che si legge dal disco, se non è quello di serie.
+  text: null as string | null,
   drafts: [] as Array<{ id: string; text: string }>,
 }));
 
@@ -21,11 +25,11 @@ vi.mock("./document-session", async (importOriginal) => {
     ...real,
     documentSessions: new real.DocumentSessionCollection({
       readDocument: async (id) => ({
-        text: id.includes("crlf") ? "\ufeffa\r\nb" : "abc",
+        text: disk.text ?? (id.includes("crlf") ? "\ufeffa\r\nb" : "abc"),
         revision: "disk-1", format_id: "plain", source_kind: "text", text_kind: "source",
       }),
       openDocument: async (id) => ({
-        text: id.includes("crlf") ? "\ufeffa\r\nb" : "abc",
+        text: disk.text ?? (id.includes("crlf") ? "\ufeffa\r\nb" : "abc"),
         revision: "disk-1", format_id: "plain", source_kind: "text", text_kind: "source",
       }),
       documentClosed: async () => {},
@@ -97,6 +101,7 @@ describe("document-window protocol", () => {
     disk.writeFails = false;
     disk.draftFails = false;
     disk.drafts = [];
+    disk.text = null;
     vi.unstubAllGlobals();
   });
 
@@ -191,13 +196,87 @@ describe("document-window protocol", () => {
     await settle();
     expect(documentSessions.text(doc)).toBe("aXc");
     expect(right).toBe("aYc");
-    expect(conflict).toMatch(/sovrapposte|Conflitto/);
+    expect(conflict).toBe(t("errors.bridge.diverged"));
     expect(children.map((child) => child.undelivered())).toEqual([false, true]);
     expect(children[1].dispose()).toBe(false);
     children[1].resolveConflict("mine");
     await settle();
     expect(documentSessions.text(doc)).toBe("aYc");
     expect(right).toBe("aYc");
+  });
+
+  // Le frasi che la finestra mostra vengono dai cataloghi: dicono che cosa fare,
+  // non il nome interno del conflitto.
+  describe.each([["it-IT"], ["en-US"]])("le ragioni di un fermo, in %s", (language) => {
+    let said: string[];
+    let text: string;
+    const open = async (doc: string): Promise<ChildBridge> => {
+      const only = await attachRemoteSurface(doc, state.vaultRoot, PLAIN);
+      handles.push(only.handle);
+      const child = attachChildBridge(only.request, (value) => { text = value; }, () => text,
+        (change) => { if (change.kind === "error") said.push(change.reason ?? ""); });
+      children.push(child);
+      await settle();
+      return child;
+    };
+    const write = (child: ChildBridge, next: string): void => {
+      const operation = operationFromText(text, next);
+      text = next;
+      child.sendEdit(next, operation);
+    };
+    beforeEach(() => {
+      said = [];
+      text = "";
+      vi.spyOn(navigator, "language", "get").mockReturnValue(language);
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+    });
+    afterEach(() => { vi.restoreAllMocks(); });
+
+    it("una nota prestata a un'altra app dice di riprenderla, e poi il testo passa", async () => {
+      const doc = `${number}-prestata-${language}.md`;
+      const child = await open(doc);
+      lend(doc, "Fogli");
+      try {
+        write(child, "abcd");
+        await settle();
+        const sentence = t("errors.bridge.locked", { resume: t("lend.resume"), keep: t("windows.keep_local") });
+        expect(said).toEqual([sentence]);
+        expect(sentence).toContain(language === "en-US" ? "open in another app" : "aperta in un'altra app");
+        expect(console.warn).toHaveBeenCalledWith(expect.any(String), "Conflitto realigned");
+        // «Conserva» troppo presto ridice la stessa cosa, e il testo resta qui.
+        child.resolveConflict("mine");
+        await settle();
+        expect(said).toEqual([sentence, sentence]);
+        expect(text).toBe("abcd");
+        expect(documentSessions.text(doc)).toBe("abc");
+      } finally {
+        unlend(doc);
+      }
+      child.resolveConflict("mine");
+      await settle();
+      expect(documentSessions.text(doc)).toBe("abcd");
+    });
+
+    it("una nota che la principale non ha più dice di copiare il testo", async () => {
+      const doc = `${number}-sparita-${language}.md`;
+      const child = await open(doc);
+      documentSessions.handleExternalRemoval(doc);
+      write(child, "abcd");
+      await settle();
+      expect(said).toEqual([t("errors.bridge.note_gone")]);
+      expect(text).toBe("abcd");
+      // Anche la fotografia nuova rifiutata dice la stessa frase, non quella
+      // scritta dalla finestra principale.
+      child.resolveConflict("theirs");
+      await settle();
+      expect(said).toEqual([t("errors.bridge.note_gone"), t("errors.bridge.note_gone")]);
+    });
+
+    it("una modifica che non torna col testo della finestra dice la stessa frase due volte", async () => {
+      const child = await open(`${number}-storta-${language}.md`);
+      expect(() => child.sendEdit("altro", operationFromText("abc", "abcd"))).toThrow(t("errors.bridge.out_of_step"));
+      expect(said).toEqual([t("errors.bridge.out_of_step")]);
+    });
   });
 
   // «Scarta» nella finestra a parte: il testo della finestra va prima nella
@@ -437,6 +516,8 @@ describe("document-window protocol", () => {
       expect(error).toBeInstanceOf(DocumentWindowRefused);
       expect(error).not.toBeInstanceOf(DocumentWindowSilent);
       expect((error as DocumentWindowRefused).reason).toMatch(/sovrapposte|Conflitto/);
+      // Chi guarda la finestra principale legge una frase sua, non la causa.
+      expect((error as Error).message).toBe(t("windows.error.refused"));
     } finally {
       vi.useRealTimers();
     }
@@ -446,6 +527,31 @@ describe("document-window protocol", () => {
     child.resolveConflict("mine");
     await settle();
     expect(documentSessions.text(doc)).toBe("aYc");
+  });
+
+  // La modifica era ancora in viaggio quando la finestra si è fermata per
+  // chiudersi, e torna rifiutata: la finestra resta aperta e ci si può scegliere.
+  it("una modifica rifiutata durante la chiusura lascia scegliere che cosa tenere", async () => {
+    const doc = `${number}-conflitto-in-chiusura.md`;
+    const first = await attachRemoteSurface(doc, state.vaultRoot, PLAIN);
+    const second = await attachRemoteSurface(doc, state.vaultRoot, PLAIN);
+    handles.push(first.handle, second.handle);
+    let left = "", right = "";
+    children.push(attachChildBridge(first.request, (value) => { left = value; }, () => left, observeState));
+    const child = attachChildBridge(second.request, (value) => { right = value; }, () => right, observeState);
+    children.push(child);
+    await settle();
+    left = "aXc";
+    right = "aYc";
+    children[0].sendEdit(left, operationFromText("abc", left));
+    child.sendEdit(right, operationFromText("abc", right));
+    await expect(second.handle.freeze()).rejects.toBeInstanceOf(DocumentWindowRefused);
+    expect(right).toBe("aYc");
+    child.resolveConflict("mine");
+    await settle();
+    expect(documentSessions.text(doc)).toBe("aYc");
+    // E adesso si chiude.
+    await second.handle.freeze();
   });
 
   // Una finestra che ha scelto «tengo il mio» ha il testo in `recovery` e non
@@ -515,6 +621,51 @@ describe("document-window protocol", () => {
     }
   });
 
+  it("una modifica fatta altrove mentre la finestra si ferma non la fa passare per muta", async () => {
+    vi.useFakeTimers();
+    try {
+      const doc = `${number}-incrocio.md`;
+      const { request, handle } = await attachRemoteSurface(doc, state.vaultRoot, PLAIN);
+      handles.push(handle);
+      let text = "";
+      children.push(attachChildBridge(request, (next) => { text = next; }, () => text, observeState));
+      await settle();
+      const freezing = handle.freeze();
+      const outcome = freezing.then(() => "ferma", (error: unknown) => (error instanceof DocumentWindowSilent ? "muta" : error));
+      // La conferma è partita, e prima che arrivi qui il testo cambia.
+      await Promise.resolve();
+      documentSessions.acceptSurfaceChange(doc, "altra", { text: "abcd", operation: operationFromText("abc", "abcd") });
+      await settle();
+      await vi.advanceTimersByTimeAsync(FREEZE_WAIT_MS);
+      expect(await outcome).toBe("ferma");
+      expect(text).toBe("abcd");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("tante battute in attesa di conferma arrivano tutte, nell'ordine", async () => {
+    const doc = `${number}-raffica.md`;
+    const { request, handle } = await attachRemoteSurface(doc, state.vaultRoot, PLAIN);
+    handles.push(handle);
+    let text = "";
+    children.push(attachChildBridge(request, (next) => { text = next; }, () => text, observeState));
+    await settle();
+    const type = (next: string): void => {
+      const operation = operationFromText(text, next);
+      text = next;
+      children[0].sendEdit(next, operation);
+    };
+    for (const letter of "defg") type(text + letter);
+    // Una modifica di un'altra superficie, in testa, sposta quelle in attesa.
+    documentSessions.acceptSurfaceChange(doc, "altra", { text: "Zabc", operation: operationFromText("abc", "Zabc") });
+    await settle();
+    type(`${text}h`);
+    await handle.freeze();
+    expect(text).toBe("Zabcdefgh");
+    expect(documentSessions.text(doc)).toBe("Zabcdefgh");
+  });
+
   // Una finestra ancora in caricamento quando si chiude Fub: il congelamento
   // la aspetta e le arriva subito dopo la sua fotografia, invece di essere
   // rifiutato.
@@ -554,18 +705,345 @@ describe("document-window protocol", () => {
     expect((await documentSessions.release(doc)).kind).toBe("closed");
   });
 
+  // La pagina principale si ricarica: il suo capo del canale muore senza dire
+  // niente (o dicendo che se ne va), la sessione rinasce dal disco, e la
+  // finestra è l'unica a sapere ciò che non era arrivato.
+  describe("una pagina principale nuova", () => {
+    const last = (states: string[]): string | undefined => states[states.length - 1];
+    interface Left { doc: string; request: Awaited<ReturnType<typeof attachRemoteSurface>>["request"]; child: ChildBridge;
+      text: () => string; type: (next: string) => void; states: string[]; die: () => Promise<void> }
+    async function open(name: string): Promise<Left> {
+      const doc = `${number}-${name}.md`;
+      const { request, handle } = await attachRemoteSurface(doc, state.vaultRoot, PLAIN);
+      const [main] = [...MemoryChannel.peers.get(request.channel)!];
+      let text = "";
+      const states: string[] = [];
+      const child = attachChildBridge(request, (next) => { text = next; }, () => text, (next) => { states.push(next.kind); });
+      children.push(child);
+      await settle();
+      return { doc, request, child, states, text: () => text,
+        type: (next) => { const operation = operationFromText(text, next); text = next; child.sendEdit(next, operation); },
+        // Il capo muore subito; la sessione si lascia, come alla fine della pagina.
+        die: async () => { main.close(); await handle.dispose(); } };
+    }
+    async function reload(left: Left): Promise<RemoteSurfaceHandle> {
+      const arrival = awaitRemoteSurface(left.request);
+      await arrival.answered;
+      const { handle } = await arrival.attach(PLAIN);
+      handles.push(handle);
+      await settle();
+      return handle;
+    }
+
+    it("riceve le battute mai arrivate a quella di prima", async () => {
+      const left = await open("mai-arrivate");
+      await left.die();
+      left.type("abcd");
+      left.type("abcde");
+      const handle = await reload(left);
+      expect(documentSessions.text(left.doc)).toBe("abcde");
+      expect(left.text()).toBe("abcde");
+      expect(last(left.states)).toBe("ready");
+      await handle.freeze(); // Si svuota e si chiude come ogni altra.
+    });
+
+    it("non riscrive ciò che era già sul disco e non era stato confermato", async () => {
+      const left = await open("gia-salvate");
+      await left.die();
+      left.type("abcd");
+      left.type("abcde");
+      disk.text = "abcd";
+      await reload(left);
+      expect(documentSessions.text(left.doc)).toBe("abcde");
+      expect(left.text()).toBe("abcde");
+    });
+
+    it("ricaricata due volte, il testo passa una volta sola", async () => {
+      const left = await open("due-volte");
+      await left.die();
+      left.type("abcd");
+      const interrupted = awaitRemoteSurface(left.request);
+      await interrupted.answered;
+      interrupted.stop(); // La seconda pagina muore prima di riprenderla.
+      await reload(left);
+      expect(documentSessions.text(left.doc)).toBe("abcd");
+    });
+
+    it("dopo un ripristino la finestra che non ha scritto mostra il file", async () => {
+      const left = await open("ripristinata");
+      await left.die();
+      disk.text = "prima";
+      await reload(left);
+      expect(left.text()).toBe("prima");
+      expect(last(left.states)).toBe("ready");
+    });
+
+    it("se il file dice altro la finestra chiede, tiene il suo testo, e «tengo il mio» lo passa", async () => {
+      const left = await open("diversa");
+      left.type("abcd");
+      await settle();
+      expect(documentSessions.text(left.doc)).toBe("abcd");
+      await left.die();
+      disk.text = "prima";
+      await reload(left);
+      expect(last(left.states)).toBe("error");
+      expect(left.text()).toBe("abcd");
+      expect(documentSessions.text(left.doc)).toBe("prima");
+      left.child.resolveConflict("mine");
+      await settle();
+      expect(documentSessions.text(left.doc)).toBe("abcd");
+      expect(last(left.states)).toBe("ready");
+    });
+
+    it("«tengo il mio» senza risposta torna una domanda davanti al file nuovo", async () => {
+      const left = await open("scelta-a-meta");
+      left.type("abcd");
+      await settle();
+      await left.die();
+      disk.text = "prima";
+      const handle = await reload(left);
+      handles.pop();
+      const [, main] = [...MemoryChannel.peers.get(left.request.channel)!];
+      main.close();
+      left.child.resolveConflict("mine");
+      await handle.dispose();
+      disk.text = "seconda";
+      await reload(left);
+      expect(last(left.states)).toBe("error");
+      expect(left.text()).toBe("abcd");
+      expect(documentSessions.text(left.doc)).toBe("seconda");
+      left.child.resolveConflict("theirs");
+      await settle();
+      expect(left.text()).toBe("seconda");
+    });
+
+    it("una domanda già aperta resta una domanda, anche se il testo passerebbe da solo", async () => {
+      const left = await open("domanda-aperta");
+      await left.die();
+      left.type("abcd");
+      const { document: doc, vault, session, surfaceId, channel } = left.request;
+      const port = new BroadcastChannel(channel);
+      port.postMessage({ v: 1, doc, vault, session, surfaceId, kind: "snapshot-error", reason: "guasto" });
+      await settle();
+      port.close();
+      expect(last(left.states)).toBe("error");
+      await reload(left);
+      expect(last(left.states)).toBe("error");
+      expect(left.text()).toBe("abcd");
+      expect(documentSessions.text(left.doc)).toBe("abc");
+      left.child.resolveConflict("mine");
+      await settle();
+      expect(documentSessions.text(left.doc)).toBe("abcd");
+    });
+
+    it("la nota rinominata si riprende col nome di adesso", async () => {
+      const left = await open("vecchio");
+      const renamed = `${number}-nuovo.md`;
+      await documentSessions.rename(left.doc, renamed);
+      left.type("abcd");
+      await settle();
+      expect(documentSessions.text(renamed)).toBe("abcd");
+      await left.die();
+      disk.text = "abcd";
+      const handle = await reload(left);
+      expect(handle.doc()).toBe(renamed);
+      expect(documentSessions.get(left.doc)).toBeFalsy();
+      left.type("abcde");
+      await settle();
+      expect(documentSessions.text(renamed)).toBe("abcde");
+    });
+
+    it("senza risposta la finestra dice che è rimasta sola, e torna a scrivere quando qualcuno risponde", async () => {
+      const left = await open("sola");
+      await left.die();
+      vi.useFakeTimers();
+      try {
+        left.type("abcd");
+        await vi.advanceTimersByTimeAsync(4999);
+        expect(last(left.states)).toBe("ready");
+        await vi.advanceTimersByTimeAsync(1);
+        expect(last(left.states)).toBe("lost");
+        expect(left.child.undelivered()).toBe(true);
+        expect(() => left.child.sendEdit("x", operationFromText("abcd", "x"))).toThrow();
+      } finally {
+        vi.useRealTimers();
+      }
+      await reload(left);
+      expect(last(left.states)).toBe("ready");
+      expect(documentSessions.text(left.doc)).toBe("abcd");
+    });
+
+    it("una pagina che se ne va lo dice subito", async () => {
+      const left = await open("saluta");
+      window.dispatchEvent(new Event("pagehide"));
+      await settle();
+      expect(last(left.states)).toBe("lost");
+      await left.die();
+      await reload(left);
+      expect(last(left.states)).toBe("ready");
+    });
+
+    it("chi torna sulla finestra ferma scopre se di là c'è ancora qualcuno", async () => {
+      const left = await open("ferma");
+      vi.useFakeTimers();
+      try {
+        left.child.check();
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(last(left.states)).toBe("ready");
+        await left.die();
+        left.child.check();
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(last(left.states)).toBe("lost");
+      } finally {
+        vi.useRealTimers();
+      }
+      await reload(left);
+    });
+
+    it("un testo che la principale non aveva salvato non sparisce dalla finestra che lo mostra soltanto", async () => {
+      disk.writeFails = true;
+      disk.draftFails = true;
+      const doc = `${number}-solo-mostrato.md`;
+      await documentSessions.readForSurface(doc);
+      const off = documentSessions.attachSurface(doc, { id: "riquadro", sync: () => {} });
+      const operation = operationFromText("abc", "abc SOLO QUI");
+      expect(documentSessions.acceptSurfaceChange(doc, "riquadro", { text: "abc SOLO QUI", operation }).kind).toBe("accepted");
+      // La finestra nasce davanti alla nota già sporca, e lì non si scrive.
+      const left = await open("solo-mostrato");
+      expect(left.text()).toBe("abc SOLO QUI");
+      off();
+      await left.die();
+      documentSessions.closeAll();
+      await reload(left);
+      expect(last(left.states)).toBe("error");
+      expect(left.text()).toBe("abc SOLO QUI");
+      left.child.resolveConflict("mine");
+      await settle();
+      expect(documentSessions.text(doc)).toBe("abc SOLO QUI");
+    });
+
+    it("un testo sostituito e non salvato (una bozza rientrata) non sparisce nemmeno lui", async () => {
+      disk.writeFails = true;
+      disk.draftFails = true;
+      const left = await open("bozza-rientrata");
+      documentSessions.get(left.doc)!.restoreDraft("dalla bozza", null);
+      await settle();
+      expect(left.text()).toBe("dalla bozza");
+      await left.die();
+      documentSessions.closeAll();
+      await reload(left);
+      expect(last(left.states)).toBe("error");
+      expect(left.text()).toBe("dalla bozza");
+      left.child.resolveConflict("theirs");
+      await settle();
+    });
+
+    it("ripresa due volte, il testo che la principale non salva resta l'ultima copia", async () => {
+      disk.writeFails = true;
+      disk.draftFails = true;
+      const left = await open("due-riprese");
+      await left.die();
+      documentSessions.closeAll();
+      const session = await documentSessions.readForSurface(left.doc).then(() => documentSessions.get(left.doc)!);
+      session.restoreDraft("abc", null); // Lo stesso testo, non salvato.
+      const handle = await reload(left);
+      handles.pop();
+      const ends = [...MemoryChannel.peers.get(left.request.channel)!];
+      ends[1].close();
+      await handle.dispose();
+      documentSessions.closeAll();
+      disk.text = "altro";
+      await reload(left);
+      expect(last(left.states)).toBe("error");
+      expect(left.text()).toBe("abc");
+      left.child.resolveConflict("theirs");
+      await settle();
+    });
+
+    it("un controllo fatto mentre la si riprende non la dice persa", async () => {
+      const left = await open("ripresa-e-fuoco");
+      await left.die();
+      vi.useFakeTimers();
+      try {
+        const arrival = awaitRemoteSurface(left.request);
+        await arrival.answered;
+        left.child.check(); // Chi aspetta il saluto non risponde ad altro.
+        await settle();
+        handles.push((await arrival.attach(PLAIN)).handle);
+        await settle();
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(left.states).not.toContain("lost");
+        left.type("abcd");
+        await settle();
+        expect(documentSessions.text(left.doc)).toBe("abcd");
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("una rinomina fatta nella pagina nuova prima che la finestra risponda la porta col nome nuovo", async () => {
+      const left = await open("rinominata-intanto");
+      await left.die();
+      const renamed = `${number}-nome-di-adesso.md`;
+      const arrival = awaitRemoteSurface(left.request);
+      await arrival.answered;
+      const { handle } = await arrival.attach(PLAIN, (doc) => (doc === left.doc ? renamed : doc));
+      handles.push(handle);
+      await settle();
+      expect(handle.doc()).toBe(renamed);
+      expect(last(left.states)).toBe("ready");
+    });
+
+    it("la rinomina arriva alla finestra anche se la principale muore senza dire altro", async () => {
+      const left = await open("prima-del-nome");
+      const renamed = `${number}-dopo-il-nome.md`;
+      expect(documentSessions.rename(left.doc, renamed).kind).toBe("renamed");
+      await settle();
+      await left.die();
+      const handle = await reload(left);
+      expect(handle.doc()).toBe(renamed);
+      const { document: doc, vault, session, surfaceId } = left.request;
+      const id = { v: 1, doc, vault, session, surfaceId, kind: "renamed" };
+      expect(isRemoteMessage({ ...id, now: renamed })).toBe(true);
+      expect(isRemoteMessage(id)).toBe(false);
+    });
+  });
+
   it("porta il profilo risolto e rifiuta un documento che non è testo", async () => {
     const board = `${number}-lavagna.canvas`;
     await expect(attachRemoteSurface(board, state.vaultRoot, () => null)).rejects.toBeInstanceOf(DocumentWindowUnsupported);
-    // Nessun prestito appeso e nessun canale aperto: la sessione letta per
-    // decidere si può chiudere.
-    expect((await documentSessions.release(board)).kind).toBe("closed");
+    // Nessun prestito appeso, nessun canale aperto, e la sessione letta per
+    // decidere non resta aperta; quella che già serviva sì.
+    expect(documentSessions.get(board)).toBeUndefined();
+    const shown = `${number}-aperta.canvas`;
+    await documentSessions.read(shown);
+    await expect(attachRemoteSurface(shown, state.vaultRoot, () => null)).rejects.toBeInstanceOf(DocumentWindowUnsupported);
+    expect(documentSessions.get(shown)).toBeDefined();
+    expect((await documentSessions.release(shown)).kind).toBe("closed");
     expect(MemoryChannel.peers.size).toBe(0);
 
     const doc = `${number}-profilo.md`;
     const opened = await attachRemoteSurface(doc, state.vaultRoot, (source) => `${source.formatId}-${source.sourceKind}`);
     handles.push(opened.handle);
     expect(opened.request.profile).toBe("plain-text");
+  });
+
+  it("una finestra chiesta su un punto lo riceve una volta, dopo il testo", async () => {
+    const doc = `${number}-punto.md`;
+    const opened = await attachRemoteSurface(doc, state.vaultRoot, PLAIN, 7);
+    handles.push(opened.handle);
+    const seen: string[] = [];
+    let text = "";
+    const child = () => attachChildBridge(opened.request, (next) => { text = next; seen.push("testo"); }, () => text,
+      observeState, undefined, (at) => seen.push(`punto ${at}`));
+    const first = child();
+    await settle();
+    expect(seen).toEqual(["testo", "punto 7"]);
+    // Ricaricata, la finestra non torna da sola al punto di partenza.
+    first.dispose();
+    children.push(child());
+    await settle();
+    expect(seen).toEqual(["testo", "punto 7", "testo"]);
   });
 
   it("manda il tema montato al saluto e a ogni cambio, e riporta i link cliccati", async () => {

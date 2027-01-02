@@ -1,7 +1,7 @@
 import { EditorState } from "@codemirror/state";
 import { describe, expect, it } from "vitest";
 import { propertyBlock, type PropertyEntry } from "../../properties";
-import { emptyWriteFor, freeColor, initials, linkName, MENU_TYPES, optionOf, parseNumber, parsePropertyTypes, rowKind, sameTypes, targetOf, typeIcon, validDate, type OptionColor, type PropertyTypes } from "./kind";
+import { emptyWriteFor, freeColor, initials, linkName, MENU_TYPES, numberDigits, optionOf, parseNumber, parsePropertyTypes, rowKind, sameTypes, targetOf, typeIcon, validDate, type OptionColor, type PropertyTypes } from "./kind";
 
 // Il tipo di una riga della testata (T8): il registro vince, se no il valore.
 
@@ -21,6 +21,9 @@ describe("il tipo letto dal valore", () => {
     expect(kind("scadenza: 2026-03-20").kind).toBe("date");
     expect(kind("scadenza: 2026-02-30").kind).toBe("text");
     expect(kind("inizio: 2026-03-20T10:30").kind).toBe("date_time");
+    expect(kind("inizio: 2026-03-20T23:59:60+01:00").kind).toBe("date_time");
+    // Un'ora che non c'è è un testo, come per le Basi.
+    for (const wrong of ["25:00", "24:00", "10:60", "10:30:61", "10:30+25:00", "10:30+0100"]) expect(kind(`inizio: 2026-03-20T${wrong}`).kind).toBe("text");
     expect(kind("sito: https://example.org").kind).toBe("url");
     expect(kind("luoghi: [Torino, Roma]").kind).toBe("list");
     expect(kind("persone: [\"[[Anna]]\", \"[[Bruno|Bru]]\"]").kind).toBe("people");
@@ -95,11 +98,30 @@ describe("le letture degli editor", () => {
     expect(parseNumber("")).toBeNull();
   });
 
+  it("nel file vanno le cifre scritte, non quelle che un `number` tiene", () => {
+    expect(numberDigits("12345678901234567890")).toBe("12345678901234567890");
+    expect(numberDigits("1.234.567,80")).toBe("1234567.80");
+    expect(numberDigits("-0,10")).toBe("-0.10");
+    expect(numberDigits("+007")).toBe("7");
+    expect(numberDigits(",5")).toBe("0.5");
+    expect(numberDigits("5.")).toBe("5");
+    expect(numberDigits("2.e3")).toBe("2e3");
+    expect(numberDigits("1e999")).toBeNull();
+    // In inglese la virgola davanti a tre cifre separa le migliaia.
+    expect(numberDigits("1,234", "en")).toBe("1234");
+    expect(numberDigits("-1,234,567", "en")).toBe("-1234567");
+    expect(numberDigits("1,5", "en")).toBe("1.5");
+    expect(numberDigits("0,125", "en")).toBe("0.125");
+    expect(numberDigits("1,234", "it")).toBe("1.234");
+  });
+
   it("una data del calendario, un link, le iniziali", () => {
     expect(validDate("2024-02-29")).toBe(true);
     expect(validDate("2026-02-29")).toBe(false);
     expect(linkName("[[Persone/Anna Rossi]]")).toBe("Anna Rossi");
     expect(linkName("[[Bruno Neri|Bruno]]")).toBe("Bruno");
+    // La sbarra di un alias è sua, non di una cartella.
+    expect(linkName("[[Persone/Bruno Neri|Ricerca/Sviluppo]]")).toBe("Ricerca/Sviluppo");
     expect(initials("Anna Maria Rossi")).toBe("AR");
     expect(initials("Élodie")).toBe("É");
   });
@@ -137,6 +159,9 @@ describe("la Relazione (T35)", () => {
     expect(targetOf(types, "libri")).toEqual({ kind: "type", page: "Tipi/Libro" });
     expect(targetOf(types, "autore")).toEqual({ kind: "folder", path: "Persone" });
     expect(targetOf(types, "x")).toBeNull();
+    // Due link non sono un tipo né una cartella, come in `RelationTarget::parse`.
+    const due = parsePropertyTypes(JSON.stringify({ version: 1, types: { libri: "relation" }, targets: { libri: "[[A]], [[B]]" } }));
+    expect(targetOf(due, "libri")).toBeNull();
     const other = parsePropertyTypes(JSON.stringify({ version: 1, types: { libri: "relation", autore: "relation", x: "relation" }, targets: { libri: "[[Tipi/Libro]]", autore: "Altro" } }));
     expect(sameTypes(types, other)).toBe(false);
   });

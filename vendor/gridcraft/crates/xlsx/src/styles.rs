@@ -468,7 +468,100 @@ pub fn style_sources(root: &El, palette: &[u32], theme: &Theme) -> Vec<Preserved
     for e in root.child("dxfs").into_iter().flat_map(|f| f.kids("dxf")).filter(|e| e.child("numFmt").is_none()) {
         push("dxf", crate::passthrough::model_of(&read_dxf(e, palette, &HashMap::new())), e);
     }
+    out.extend(table_style_sources(root));
+    // The palette that an `indexed` colour in the kept forms counts in, and the recent colours.
+    for e in root.child("colors").into_iter().flat_map(|c| &c.children) {
+        if let Some(xml) = crate::xml::plain_xml(e, &["indexedColors", "rgbColor", "mruColors", "color"], STYLE_ATTRS) {
+            out.push(PreservedSource { slot: "colors".into(), model: String::new(), data: Arc::from(xml.into_bytes()) });
+        }
+    }
     out
+}
+
+/// The custom number formats (`numFmts`) by id.
+fn custom_formats(root: &El) -> HashMap<u32, String> {
+    let list = root.child("numFmts").into_iter().flat_map(|n| n.kids("numFmt"));
+    list.filter_map(|f| Some((f.attr_u32("numFmtId")?, f.attr("formatCode")?.to_string()))).collect()
+}
+
+/// The workbook's own table and PivotTable styles and the default ones, which the model does not
+/// have: `<tableStyles>` with its `dxfId`s counting the `tableStyle.dxf` sources that go with it,
+/// since [`write_styles`] numbers the differential formats again, and the number formats in them
+/// too: those are kept by their code alone.
+fn table_style_sources(root: &El) -> Vec<PreservedSource> {
+    use crate::passthrough::attrs_of;
+    let Some(list) = root.child("tableStyles") else { return Vec::new() };
+    let formats: Vec<&El> = root.child("dxfs").into_iter().flat_map(|f| f.kids("dxf")).collect();
+    let fmts = custom_formats(root);
+    let mut used: Vec<u32> = Vec::new();
+    let mut numbers: HashMap<u32, usize> = HashMap::new();
+    let mut styles = String::new();
+    let mut count = 0;
+    for style in list.kids("tableStyle").filter(|s| s.attr("name").is_some()) {
+        let mut elements = String::new();
+        let mut own = 0;
+        for e in style.kids("tableStyleElement") {
+            let Some(id) = e.attr_u32("dxfId").filter(|id| (*id as usize) < formats.len()) else { continue };
+            let at = *numbers.entry(id).or_insert_with(|| {
+                used.push(id);
+                used.len() - 1
+            });
+            let _ = write!(elements, "<tableStyleElement{} dxfId=\"{at}\"/>", attrs_of(e, &["type", "size"]));
+            own += 1;
+        }
+        let _ = write!(styles, "<tableStyle{} count=\"{own}\">{elements}</tableStyle>", attrs_of(style, &["name", "pivot", "table"]));
+        count += 1;
+    }
+    let defaults = attrs_of(list, &["defaultTableStyle", "defaultPivotStyle"]);
+    let xml = format!("<tableStyles count=\"{count}\"{defaults}>{styles}</tableStyles>");
+    let mut out = vec![PreservedSource { slot: "tableStyles".into(), model: String::new(), data: Arc::from(xml.into_bytes()) }];
+    for (at, id) in used.into_iter().enumerate() {
+        // Every number stays taken: what cannot be written back is left out of its format.
+        let kept: String = formats[id as usize]
+            .children
+            .iter()
+            .filter(|e| valid_record(e))
+            .filter_map(|e| {
+                if e.name != "numFmt" {
+                    return crate::xml::plain_xml(e, STYLE_ELEMENTS, STYLE_ATTRS);
+                }
+                let id = e.attr_u32("numFmtId");
+                let code = e.attr("formatCode").or_else(|| id.and_then(|id| fmts.get(&id).map(String::as_str).or_else(|| builtin_format(id))))?;
+                Some(format!("<numFmt formatCode=\"{}\"/>", esc_attr(code)))
+            })
+            .collect();
+        let xml = format!("<dxf>{kept}</dxf>");
+        out.push(PreservedSource { slot: "tableStyle.dxf".into(), model: at.to_string(), data: Arc::from(xml.into_bytes()) });
+    }
+    out
+}
+
+/// A `tableStyle.dxf` source as the file gets it: its number format takes the id of this writing.
+fn table_format_xml(data: &[u8], nf: &mut NumFmts) -> Option<String> {
+    let mut dxf = crate::xml::parse(data).ok()?;
+    for e in dxf.children.iter_mut().filter(|e| e.name == "numFmt") {
+        let id = nf.id(e.attr("formatCode")?);
+        e.attrs.insert(0, ("numFmtId".into(), id.to_string()));
+    }
+    let names: Vec<&str> = STYLE_ELEMENTS.iter().copied().chain(["numFmt"]).collect();
+    let attrs: Vec<&str> = STYLE_ATTRS.iter().copied().chain(["numFmtId", "formatCode"]).collect();
+    crate::xml::plain_xml(&dxf, &names, &attrs)
+}
+
+/// The `<tableStyles>` of the file, with its formats numbered from `first`.
+fn table_styles_xml(wb: &Workbook, first: usize) -> Option<String> {
+    let source = wb.preserved.as_deref()?.sources.iter().find(|s| s.slot == "tableStyles")?;
+    let mut list = crate::xml::parse(&source.data).ok()?;
+    for e in list.children.iter_mut().flat_map(|s| &mut s.children) {
+        for (_, id) in e.attrs.iter_mut().filter(|(k, _)| k == "dxfId") {
+            *id = (id.parse::<usize>().ok()? + first).to_string();
+        }
+    }
+    crate::xml::plain_xml(
+        &list,
+        &["tableStyles", "tableStyle", "tableStyleElement"],
+        &["count", "defaultTableStyle", "defaultPivotStyle", "name", "pivot", "table", "type", "size", "dxfId"],
+    )
 }
 
 /// `checkboxes`: for each `xfComplement` index, whether it is a checkbox (see
@@ -487,14 +580,7 @@ pub fn read_styles(root: &El, checkboxes: &[bool]) -> StylesIn {
             palette = custom;
         }
     }
-    let mut fmts = HashMap::new();
-    if let Some(n) = root.child("numFmts") {
-        for f in n.kids("numFmt") {
-            if let (Some(id), Some(code)) = (f.attr_u32("numFmtId"), f.attr("formatCode")) {
-                fmts.insert(id, code.to_string());
-            }
-        }
-    }
+    let fmts = custom_formats(root);
     let fonts: Vec<Font> = root.child("fonts").map(|f| f.kids("font").map(|e| read_font(e, &palette)).collect()).unwrap_or_default();
     let fills: Vec<Fill> = root.child("fills").map(|f| f.kids("fill").map(|e| read_fill(e, &palette, false)).collect()).unwrap_or_default();
     let borders: Vec<Borders> = root.child("borders").map(|f| f.kids("border").map(|e| read_border(e, &palette)).collect()).unwrap_or_default();
@@ -922,6 +1008,12 @@ pub fn write_styles(wb: &Workbook, dxfs: &[Style], extra_fmts: &[String]) -> (St
     for f in extra_fmts {
         nf.id(f);
     }
+    // The formats of the workbook's table styles come after the others. Every number stays taken.
+    let mut formats = dxfs.len();
+    for f in wb.preserved.iter().flat_map(|p| &p.sources).filter(|f| f.slot == "tableStyle.dxf") {
+        dx.push_str(&table_format_xml(&f.data, &mut nf).unwrap_or_else(|| "<dxf/>".into()));
+        formats += 1;
+    }
 
     let mut s = String::from(
         "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">",
@@ -958,8 +1050,17 @@ pub fn write_styles(wb: &Workbook, dxfs: &[Style], extra_fmts: &[String]) -> (St
     let _ = write!(s, "</borders><cellStyleXfs count=\"{named}\">{style_xfs}</cellStyleXfs>");
     let _ = write!(s, "<cellXfs count=\"{count}\">{xfs}</cellXfs>");
     let _ = write!(s, "<cellStyles count=\"{named}\">{cell_styles}</cellStyles>");
-    let _ = write!(s, "<dxfs count=\"{}\">{dx}</dxfs>", dxfs.len());
-    s.push_str("<tableStyles count=\"0\" defaultTableStyle=\"TableStyleMedium2\" defaultPivotStyle=\"PivotStyleLight16\"/></styleSheet>");
+    let _ = write!(s, "<dxfs count=\"{formats}\">{dx}</dxfs>");
+    match table_styles_xml(wb, dxfs.len()) {
+        Some(x) => s.push_str(&x),
+        None => s.push_str("<tableStyles count=\"0\" defaultTableStyle=\"TableStyleMedium2\" defaultPivotStyle=\"PivotStyleLight16\"/>"),
+    }
+    let colors: String =
+        wb.preserved.iter().flat_map(|p| &p.sources).filter(|f| f.slot == "colors").map(|f| String::from_utf8_lossy(&f.data)).collect();
+    if !colors.is_empty() {
+        let _ = write!(s, "<colors>{colors}</colors>");
+    }
+    s.push_str("</styleSheet>");
     (s, nf.map)
 }
 

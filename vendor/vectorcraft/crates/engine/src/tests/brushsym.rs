@@ -1223,6 +1223,35 @@ fn sprayer_command_creates_a_symbol_set_and_alt_removes() {
 }
 
 #[test]
+fn sprayer_alt_keeps_hidden_and_locked_instances() {
+    for flag in [json!({"locked": true}), json!({"visible": false})] {
+        let mut s = session();
+        make_symbol(&mut s);
+        s.select(|_, sel| sel.clear()).unwrap();
+        let r = s.execute("symbol.spray", &json!({"points": [[200, 250]]})).unwrap();
+        let set = NodeId(r["id"].as_u64().unwrap());
+        s.execute("symbol.spray", &json!({"points": [[200, 250]]})).unwrap();
+        let kids: Vec<NodeId> = node(&s, set).children().unwrap().iter().map(|c| c.id).collect();
+        assert_eq!(kids.len(), 2);
+        let mut p = flag.clone();
+        p["ids"] = json!([kids[0].0]);
+        s.execute("object.setProps", &p).unwrap();
+        let erase = json!({"points": [[200, 250]], "radius": 60, "alt": true});
+        s.execute("symbol.spray", &erase).unwrap();
+        let left: Vec<NodeId> = node(&s, set).children().unwrap().iter().map(|c| c.id).collect();
+        assert_eq!(left, [kids[0]], "{flag}");
+        // A lock on the set holds for what it has.
+        let mut p = flag.clone();
+        p["ids"] = json!([set.0]);
+        s.execute("object.setProps", &json!({"ids": [kids[0].0], "locked": false, "visible": true})).unwrap();
+        s.execute("object.setProps", &p).unwrap();
+        s.select(|_, sel| sel.clear()).unwrap();
+        s.execute("symbol.spray", &erase).unwrap();
+        assert_eq!(node(&s, set).children().unwrap().len(), 1, "{flag}");
+    }
+}
+
+#[test]
 fn symbolism_adjustments() {
     let mut s = session();
     let (inst, _, b) = make_symbol(&mut s);

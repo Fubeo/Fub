@@ -67,7 +67,7 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
             ),
         ),
         (
-            "crates/fub-features/src/base.rs::contains",
+            "crates/fub-features/src/base/filter_values.rs::contains",
             (
                 Family::ContextualCase,
                 "è `rules/properties.rs::contains` detta sul valore valutato di una Base \
@@ -229,20 +229,13 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
             ),
         ),
         (
-            "crates/fub-kernel/src/documents.rs::extension_of",
+            "crates/fub-kernel/src/documents.rs::extension_in",
             (
                 Family::ContextualCase,
-                "è la chiave con cui il kernel interroga `registry.rs`, e piega come lei per \
-                 costruzione. Diverge da `media.rs::kind_of`, che sulla stessa estensione è \
-                 ASCII, perché quella risponde a «che specie di file è» e questa a «chi lo sa \
-                 parsare».",
-            ),
-        ),
-        (
-            "crates/fub-kernel/src/same_content.rs::extension_of",
-            (
-                Family::ContextualCase,
-                "è il «tipo» con cui lo stesso contenuto (T101) confronta due nomi del vault fra \
+                "è la chiave con cui il kernel interroga `registry.rs` (`extension_of`), e piega \
+                 come lui per costruzione. Diverge da `media.rs::kind_of`, che sulla stessa \
+                 estensione è ASCII, perché quella risponde a «che specie di file è» e questa a \
+                 «chi lo sa parsare». È anche il «tipo» con cui lo stesso contenuto (T101) confronta due nomi del vault fra \
                  loro: l'estensione grezza, piegata in minuscolo e confrontata uguale, senza \
                  interrogare il registro. `.md` e `.markdown` sono quindi due tipi, anche se il \
                  registro li servisse con lo stesso formato: è prudente di proposito, perché \
@@ -277,6 +270,18 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
                  (`Note`, `Tip`, …) per farne il campo `type` di un callout. La sorgente è \
                  generata dal compilatore, quindi la piegatura non ha un'altra regola con cui \
                  divergere.",
+            ),
+        ),
+        (
+            "crates/fub-format-markdown/src/rewrite.rs::normalized_label",
+            (
+                Family::ContextualCase,
+                "l'etichetta di una definizione di link (`[Foto]: img/foto.png`), per dire quale \
+                 definizione usa un riferimento quando la rinomina ne riscrive la destinazione. La \
+                 regola è di CommonMark, non di Fub: gli spazi si stringono a uno e il caso si \
+                 piega, senza NFC. Dove `comrak` piega di più (`ẞ` in `ss`) le due etichette \
+                 non si trovano: la definizione si cerca allora dal bersaglio, e nel dubbio il \
+                 link resta com'è. Non è il nome di una nota, di un tag o di un path.",
             ),
         ),
         (
@@ -516,6 +521,16 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
             ),
         ),
         (
+            "crates/fub-features/src/backlinks/mentions.rs::address_start",
+            (
+                Family::AsciiCase,
+                "riconosce `www.` e `mailto:` in testa a un indirizzo nudo, che il testo può \
+                 scrivere `WWW.` o `Mailto:`: l'host DNS e lo schema sono ASCII. Diverge dalla \
+                 piegatura dei nomi di nota cercati fra le menzioni perché qui non si confronta \
+                 un nome: si decide solo dove comincia un tratto da non collegare.",
+            ),
+        ),
+        (
             "crates/fub-host/src/map_tiles.rs::tile_host",
             (
                 Family::AsciiCase,
@@ -580,7 +595,7 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
             ),
         ),
         (
-            "crates/fub-ink/src/inkml.rs::to_inkml",
+            "crates/fub-ink/src/inkml.rs::brush_properties",
             (
                 Family::AsciiCase,
                 "scrive il colore del pennello InkML `#RRGGBB` in maiuscolo, la forma di Word: \
@@ -613,6 +628,15 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
                 "come `color_name`, per il colore di evidenziazione: lo scrive in minuscolo per \
                  confrontarlo col valore di default della proiezione, e le cifre esadecimali \
                  sono ASCII per costruzione.",
+            ),
+        ),
+        (
+            "crates/fub-format-rich/src/inventory/links.rs::open_range",
+            (
+                Family::AsciiCase,
+                "riconosce i campi di Word `TOC` e `ADDIN`, il cui risultato resta nel \
+                 testo: sono parole chiave ASCII del formato, che Word accetta senza \
+                 distinguere le maiuscole. Non tocca nomi scritti dall'utente.",
             ),
         ),
         (
@@ -889,6 +913,16 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
             ),
         ),
         (
+            "crates/fub-format-xlsx/src/rifiuti.rs::sheet_name",
+            (
+                Family::AsciiCase,
+                "dice perché il motore ha rifiutato il nome di un foglio: `History` è riservato, \
+                 e il confronto è quello di `Workbook::check_sheet_name`, che lo decide. È una \
+                 parola ASCII sola dentro un file, non un nome del vault, e la risposta sceglie \
+                 soltanto la frase da mostrare.",
+            ),
+        ),
+        (
             "crates/fub-format-xlsx/src/parts.rs::name_key",
             (
                 Family::ContextualCase,
@@ -897,6 +931,17 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
                  per le maiuscole, anche fuori dall'ASCII («Città» e «CITTÀ»), e la piegatura \
                  contestuale è quella che lo segue. Sono nomi dentro un file, non del vault, e la \
                  risposta sceglie soltanto che cosa mostrare: non scrive niente.",
+            ),
+        ),
+        (
+            "crates/fub-format-xlsx/src/ricalcolo.rs::accoda_nome",
+            (
+                Family::ContextualCase,
+                "ricorda quali nomi definiti di una cartella sono già stati seguiti cercando un \
+                 riferimento a un'altra cartella: Excel tiene uguali due nomi che differiscono \
+                 soltanto per le maiuscole, anche fuori dall'ASCII, come in `name_key`. Sono nomi \
+                 dentro un file, non del vault: un nome seguito due volte farebbe soltanto rifare \
+                 lo stesso giro, e la risposta non scrive niente da sola.",
             ),
         ),
         (
@@ -995,7 +1040,7 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
             ),
         ),
         (
-            "crates/fub-format-xlsx/src/nomi_italiani.rs::ha_legami",
+            "crates/fub-format-xlsx/src/nomi_italiani.rs::nomi_legati",
             (
                 Family::AsciiCase,
                 "riconosce le funzioni `LET` e `LAMBDA` (anche col prefisso `_xlfn.`) fra i token \
@@ -1140,6 +1185,33 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
             ),
         ),
         (
+            "crates/fub-disegno/src/trasparenza.rs::nome_css",
+            (
+                Family::AsciiCase,
+                "non confronta niente: scrive in CSS il nome di una fusione dall'etichetta del \
+                 motore di disegno (`Color Dodge` → `color-dodge`), parole inglesi e ASCII di un \
+                 vocabolario chiuso. Non c'è un nome di nota, di tag o di path da riconoscere.",
+            ),
+        ),
+        (
+            "crates/fub-disegno/src/campioni.rs::riferimento",
+            (
+                Family::AsciiCase,
+                "riconosce la parola `url(` in testa a un `fill` o a uno `stroke`, che in CSS si \
+                 scrive maiuscola o minuscola ed è ASCII. L'id che segue resta com'è scritto: non \
+                 si piega e non si confronta qui.",
+            ),
+        ),
+        (
+            "crates/fub-disegno/src/campioni.rs::ha_il_colore",
+            (
+                Family::AsciiCase,
+                "confronta due colori `#rrggbb`, quello di un oggetto e quello del campione a cui \
+                 si lega: cifre esadecimali, ASCII per costruzione, dove `#FF0000` e `#ff0000` \
+                 sono lo stesso colore. Il nome del campione non passa di qui.",
+            ),
+        ),
+        (
             "crates/fub-disegno/src/famiglie/livelli.rs::testo_in_carattere",
             (
                 Family::AsciiCase,
@@ -1190,13 +1262,22 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
             "crates/fub-abi/src/rules/path_policy.rs::is_dos_device",
             (
                 Family::AsciiCase,
-                "i device DOS sono undici nomi ASCII fissati da Windows: «`con`, `CON.md` e \
+                "i device DOS sono nomi fissati da Windows, con le lettere ASCII: «`con`, `CON.md` e \
                  `Con.txt.md` sono tutti la console» (path_policy.rs). Piegare in full-Unicode \
                  rifiuterebbe nomi che Windows accetta.",
             ),
         ),
         (
-            "crates/fub-kernel/src/snapshot.rs::validate_portable_component",
+            "crates/fub-abi/src/rules/path_policy.rs::is_machine_dir",
+            (
+                Family::ContextualCase,
+                "confronta in **maiuscolo**, e non con la minuscola di `resolution_key`, perché \
+                 deve unire ciò che unisce un disco che non distingue le maiuscole: macOS apre \
+                 `.tra\u{17f}h` come `.trash`, e solo la maiuscola porta `\u{17f}` su `s`.",
+            ),
+        ),
+        (
+            "crates/fub-kernel/src/snapshot.rs::validate_windows_component",
             (
                 Family::AsciiCase,
                 "canonizza soltanto il prefisso ASCII del componente per confrontarlo \

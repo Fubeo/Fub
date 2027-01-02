@@ -84,8 +84,8 @@ type Reset = (fn(&CharProps) -> bool, fn(&mut CharProps));
 /// Word keeps highlight, superscript and subscript, scale, shading, borders, the underline's
 /// colour, language, no-proof and the character style whatever they cover, so they are not here.
 const RESETS: [Reset; 24] = [
-    (|c| c.font.is_some(), |c| c.font = None),
-    (|c| c.font_cs.is_some(), |c| c.font_cs = None),
+    (|c| c.font.is_some(), |c| c.set_font(None)),
+    (|c| c.font_cs.is_some() || c.font_cs_theme.is_some(), |c| c.set_font_cs(None)),
     (
         |c| c.font_ea.is_some() || c.font_ea_theme.is_some(),
         |c| {
@@ -95,7 +95,7 @@ const RESETS: [Reset; 24] = [
     ),
     (|c| c.size.is_some(), |c| c.size = None),
     (|c| c.size_cs.is_some(), |c| c.size_cs = None),
-    (|c| c.color.is_some(), |c| c.color = None),
+    (|c| c.color.is_some(), |c| (c.color, c.color_theme) = (None, None)),
     (|c| c.bold.is_some(), |c| c.bold = None),
     (|c| c.bold_cs.is_some(), |c| c.bold_cs = None),
     (|c| c.italic.is_some(), |c| c.italic = None),
@@ -208,7 +208,7 @@ pub(super) fn create_style(s: &mut Session, v: &Value) -> CmdResult {
         // A symbol's own font is the symbol's, not the style's.
         st.chr = para.props_at(s.sel.focus.off).clone().without_symbol();
         st.chr.style = None;
-        st.chr.link = None;
+        st.chr.set_link(None);
         st.chr.ins = None;
         st.chr.del = None;
         st.chr.fmt_change = None;

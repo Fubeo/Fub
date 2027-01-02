@@ -423,7 +423,7 @@ fn print_line<'a>(
 /// nessuna password mai chiesta qui (il login usa file/stdin).
 fn repl_loop(connection: &mut Connection, global: &GlobalArgs) -> Result<(), commands::Failure> {
     connection.start_session();
-    let history_path = repl_history_path();
+    let history_path = repl_history_path(global);
     let mut history: Vec<String> = completer::load_history(&history_path);
     if !global.quiet {
         say(&format!(
@@ -497,7 +497,7 @@ fn repl_loop(connection: &mut Connection, global: &GlobalArgs) -> Result<(), com
         if completer::safe_history_line(line) {
             history.push(line.to_string());
         }
-        let argv = match shell_split(line) {
+        let argv = match shell_split(line, Backslash::HERE) {
             Ok(argv) => argv,
             Err(message) => {
                 complain(&format!("repl: {message}"));
@@ -553,38 +553,50 @@ fn repl_loop(connection: &mut Connection, global: &GlobalArgs) -> Result<(), com
     Ok(())
 }
 
-fn repl_history_path() -> std::path::PathBuf {
-    if let Ok(dir) = std::env::var("FUB_CONFIG_DIR") {
-        if !dir.trim().is_empty() {
-            return std::path::PathBuf::from(dir).join("cli-history");
-        }
-    }
-    if let Ok(home) = std::env::var("HOME") {
-        if !home.trim().is_empty() {
-            return std::path::PathBuf::from(home)
-                .join(".config")
-                .join("fub")
-                .join("cli-history");
-        }
-    }
-    std::env::temp_dir().join("fub-cli-history")
+fn repl_history_path(global: &GlobalArgs) -> std::path::PathBuf {
+    local::config_path(global, "cli-history")
+        .unwrap_or_else(|_| std::env::temp_dir().join("fub-cli-history"))
+}
+
+/// Che cosa vuol dire `\` in una riga del REPL. Fra virgolette singole è
+/// sempre un carattere.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Backslash {
+    /// Toglie il significato al carattere dopo, come nelle shell Unix.
+    Escape,
+    /// È il separatore dei percorsi di Windows, quindi un carattere; solo
+    /// `\"` resta un modo di scrivere una virgoletta.
+    PathSeparator,
+}
+
+impl Backslash {
+    /// La regola del sistema su cui si gira.
+    const HERE: Self = if cfg!(windows) {
+        Self::PathSeparator
+    } else {
+        Self::Escape
+    };
 }
 
 /// Split minimale con virgolette: il REPL non reinventa una shell.
-fn shell_split(line: &str) -> Result<Vec<String>, String> {
+fn shell_split(line: &str, backslash: Backslash) -> Result<Vec<String>, String> {
     let mut out = Vec::new();
     let mut current = String::new();
     let mut quote: Option<char> = None;
     let mut escaped = false;
     let mut in_word = false;
-    for ch in line.chars() {
+    let mut chars = line.chars().peekable();
+    while let Some(ch) = chars.next() {
         if escaped {
             current.push(ch);
             escaped = false;
             in_word = true;
             continue;
         }
-        if ch == '\\' && quote != Some('\'') {
+        if ch == '\\'
+            && quote != Some('\'')
+            && (backslash == Backslash::Escape || chars.peek() == Some(&'"'))
+        {
             escaped = true;
             in_word = true;
             continue;
@@ -623,4 +635,95 @@ fn shell_split(line: &str) -> Result<Vec<String>, String> {
         out.push(current);
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{local, repl_history_path, shell_split, Backslash, GlobalArgs};
+    use std::path::PathBuf;
+
+    #[track_caller]
+    fn si_divide(backslash: Backslash, casi: &[(&str, &[&str])]) {
+        for (riga, parole) in casi {
+            assert_eq!(shell_split(riga, backslash).unwrap(), *parole, "{riga}");
+        }
+    }
+
+    #[test]
+    fn su_windows_la_barra_rovescia_e_un_carattere_dei_percorsi() {
+        si_divide(
+            Backslash::PathSeparator,
+            &[
+                (
+                    r"files --vault C:\Users\x",
+                    &["files", "--vault", r"C:\Users\x"],
+                ),
+                (
+                    r"files --vault C:\v\ -q",
+                    &["files", "--vault", r"C:\v\", "-q"],
+                ),
+                (r"files --vault C:\v\", &["files", "--vault", r"C:\v\"]),
+                (
+                    r"vault use \\server\share",
+                    &["vault", "use", r"\\server\share"],
+                ),
+                (
+                    r#"vault use "\\server\le note""#,
+                    &["vault", "use", r"\\server\le note"],
+                ),
+                (
+                    r#"vault use "C:\Le mie\note""#,
+                    &["vault", "use", r"C:\Le mie\note"],
+                ),
+                (r"vault use 'C:\Le mie\'", &["vault", "use", r"C:\Le mie\"]),
+                (r#"--text \"a\" "b \"c\"""#, &["--text", "\"a\"", "b \"c\""]),
+                (
+                    r#"--json '{"v":"C:\\x","t":"\""}'"#,
+                    &["--json", r#"{"v":"C:\\x","t":"\""}"#],
+                ),
+                (r"C:\v\'due parole'", &[r"C:\v\due parole"]),
+            ],
+        );
+        // `\"` è una virgoletta anche in fondo a un percorso: quella che
+        // chiude manca, e lo si dice.
+        let aperta = shell_split(r#"vault use "C:\Le mie\""#, Backslash::PathSeparator);
+        assert_eq!(aperta.unwrap_err(), "virgolette non chiuse");
+    }
+
+    #[test]
+    fn altrove_la_barra_rovescia_protegge_il_carattere_dopo() {
+        si_divide(
+            Backslash::Escape,
+            &[
+                (
+                    r"vault use /le\ mie/note",
+                    &["vault", "use", "/le mie/note"],
+                ),
+                (r#"--text "a \"b\" \\ \c""#, &["--text", r#"a "b" \ c"#]),
+                (r"--text 'a\b' \'", &["--text", r"a\b", "'"]),
+                ("--text \"\" ''", &["--text", "", ""]),
+            ],
+        );
+        let finale = shell_split("write a\\", Backslash::Escape);
+        assert_eq!(finale.unwrap_err(), "escape finale senza carattere");
+    }
+
+    #[test]
+    fn la_history_del_repl_segue_config_dir() {
+        let con = |config_dir: Option<&str>| GlobalArgs {
+            config_dir: config_dir.map(str::to_owned),
+            ..Default::default()
+        };
+        let dir = "fub-config-di-prova";
+        assert_eq!(
+            repl_history_path(&con(Some(dir))),
+            PathBuf::from(dir).join("cli-history")
+        );
+        let predefinito = repl_history_path(&con(None));
+        let atteso = local::config_path(&con(None), "cli-history")
+            .unwrap_or_else(|_| std::env::temp_dir().join("fub-cli-history"));
+        assert_eq!(predefinito, atteso);
+        assert_eq!(repl_history_path(&con(Some(""))), predefinito);
+        assert_eq!(repl_history_path(&con(Some("   "))), predefinito);
+    }
 }

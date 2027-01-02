@@ -34,7 +34,8 @@ La banda di stato dice il modo della cella: «Pronto», «Inserisci», «Modific
 e «Punta» mentre si sceglie un riferimento dentro una formula, con le frecce o
 col puntatore. La riga dei suggerimenti, col fuoco nel foglio, dice i tasti
 che il foglio esegue in quel momento, come `xlsxHints` del simulatore: in
-Visualizzazione Ctrl+F e Ctrl+rotella; a cella chiusa F2, «=», Alt+= e
+Visualizzazione Ctrl+F e Ctrl+rotella, che lì ingrandisce soltanto ciò che si
+vede, fino al ritorno in Modifica; a cella chiusa F2, «=», Alt+= e
 Ctrl+F; nella cella aperta Invio, Tab ed Esc; in una formula F4, Invio ed Esc
 (`apps/client/src/editors/grid/suggerimenti.ts`). Si aggiornano al cambio di
 modo, all'apertura e chiusura della cella e quando il testo comincia o smette
@@ -113,7 +114,8 @@ come gli altri (`_closesFirst`): il testo aperto entra, Annulla lo toglie e
 Ripeti lo riporta; nel campo Ctrl+Z annulla le battute. Se una scrittura data
 prima di loro è rifiutata il passo non si fa (`_undoAfter`): ne toglierebbe uno più
 vecchio, e l'avviso resta col testo. Chi scrive nella barra può scorrere il foglio,
-col dito o con la barra di scorrimento, senza confermare. Una sola lettura decisa
+col dito o con la barra di scorrimento, senza confermare; chi scrive nella cella,
+con la rotella o con la barra di scorrimento. Una sola lettura decisa
 dalla shell aspetta che il testo aperto sia entrato; ciò che non può entrare lo
 ridice l'avviso. Gli id di righe e colonne sono la loro
 posizione, e dove va una cella dopo un comando lo sa soltanto il motore: il testo
@@ -169,7 +171,7 @@ griglia sulla selezione nuova. Un riferimento che la cartella non conosce si
 dice sotto la casella, e il fuoco resta lì per correggerlo; Esc rimette il nome
 della cella attiva e torna alla griglia senza cambiare niente
 (`apps/client/src/editors/grid/name-box.ts`). La larghezza della casella resta
-quella del nome della cella (4.25rem): il testo lungo scorre dentro mentre si
+quella del nome della cella (62 pixel): il testo lungo scorre dentro mentre si
 scrive, e la formula accanto non perde spazio nelle finestre strette.
 
 Casella e finestra dicono anche **perché** un riferimento non porta a una
@@ -181,8 +183,9 @@ una frase inglese sola («Reference isn't valid.») e il vendor non si cambia:
 il provider rilegge il riferimento sulla cartella con le regole della facciata
 e porta il perché come codice chiuso in un `bad_args`
 (`grid.reference.*`, `crates/fub-format-xlsx/src/rifiuti.rs`). Allo stesso
-modo Trova senza risultati (`grid.find.nothing_found`) e «Vai a formato
-speciale» senza celle (`grid.special.no_cells`). La shell confronta il codice
+modo Trova senza risultati (`grid.find.nothing_found`), «Vai a formato
+speciale» senza celle (`grid.special.no_cells`) e il nome dato a un foglio:
+vuoto, troppo lungo, con un carattere vietato, già preso (`grid.sheet.name_*`). La shell confronta il codice
 intero con il suo elenco e lo dice nella lingua di chi guarda
 (`apps/client/src/editors/grid/refusals.ts`, chiavi `grid.refusal.*`); un
 messaggio che non è nell'elenco resta quello che era, e la finestra di «Vai a»
@@ -213,9 +216,19 @@ Le formule si ricalcolano come in Excel, con il motore di GridCraft
   matrice o che versa in altre celle, un riferimento circolare) tiene il
   valore del file ed è segnata come non aggiornata, con ogni formula che la
   legge; una formula salvata senza valore che il motore non sa calcolare resta
-  vuota, e l'avviso lo dice;
+  vuota, e l'avviso lo dice. Un comando che ricalcola tutta la cartella (una
+  riga inserita, un ordinamento) lascia quei valori come sono, con quelli
+  versati nelle altre celle, che seguono la loro formula; se cambia una
+  cella che la formula legge, dopo un comando la formula dà il suo errore;
 - **con il calcolo manuale** della cartella niente si ricalcola, come in
-  Excel: le formule toccate restano segnate.
+  Excel: le formule toccate restano segnate. Vale anche per una riga
+  inserita, un ordinamento o un foglio nuovo: si calcolano soltanto le formule
+  che quel comando scrive, e «Calcola ora» aggiorna il resto.
+
+Si modificano anche le cartelle scritte da Excel nel cloud, Fogli Google,
+LibreOffice e openpyxl; le viste filtro di Google restano nel file, ma non si
+spostano con le righe inserite. Se un comando perdesse qualcosa del file che
+il motore non sa riscrivere, come uno scenario, Fub lo rifiuta.
 
 Il ricalcolo si fa alla conferma della cella, mai a ogni tasto: su un foglio
 di 10.000 celle con 1.000 formule in catena costa circa 3–8 ms, e il
@@ -228,9 +241,12 @@ Limiti, coordinate e invalidazione sono normati in [ABI e
 WIT](../reference/abi-and-wit.md).
 
 Il salvataggio automatico scrive le celle confermate e lascia aperta, col
-fuoco, la cella in cui si sta scrivendo: la sua bozza entra soltanto nella
-copia di recupero, e si scrive quando la si conferma (o quando si chiude il
-foglio). Una formula entra anche in una cartella che l'innesto ha segnato da
+fuoco, la cella in cui si sta scrivendo: si scrive quando la si conferma (o
+quando si chiude il foglio). Ctrl+S, e un file cambiato da fuori, ne registrano
+subito il testo e la lasciano aperta, così ciò che si scrive dopo lo continua
+(`_recordOpen`); una casella di testo invece si chiude. Fino ad allora un valore entra nella copia di
+recupero; una formula, o una cella battuta dopo un comando, no: la copia tiene
+ciò che era già confermato. Una formula entra anche in una cartella che l'innesto ha segnato da
 ricalcolare all'apertura (`fullCalcOnLoad`): la riscrittura tiene il segno.
 
 Scrivendo una formula, nella cella o nella barra, compare un elenco delle
@@ -277,7 +293,7 @@ aperte, senza riaprire il foglio. **Segno della copia nei fogli di calcolo**
 tratteggio» o «Solo il battito»; il taglio resta un tratteggio fitto.
 **Velocità della selezione nei fogli di calcolo**
 (`editor.grid.selection-speed`): «Svelta», «Come di norma» (di norma),
-«Morbida» o «A scatti», coi tasti, coi comandi e col puntatore. Col moto
+«Morbida» o «A scatti», coi tasti, col puntatore e coi riempimenti. Col moto
 ridotto la selezione si ferma subito con ogni scelta.
 
 ## Il filtro della colonna
@@ -293,13 +309,18 @@ tutto)» e una casella per valore col numero delle righe, «Cancella filtro» e
 «Fatto». Il filtro si applica mentre si spunta: più clic ravvicinati fanno un
 comando solo, e un passo solo di Annulla; ordinare manda prima le spunte in
 attesa. Se la cella attiva finisce in una riga nascosta, la selezione passa
-sull'intestazione. In sola lettura il riquadro mostra i valori con caselle e
-Ordina spenti.
+sull'intestazione. Una colonna filtrata con un criterio (maggiore di, i primi
+dieci, un colore, una data: «questo mese», un anno, un mese o un giorno scelti
+in Excel) ha spuntati soltanto i valori che lo passano. In sola
+lettura il riquadro mostra i valori con caselle e Ordina spenti. Il criterio
+segue la sua colonna quando se ne inseriscono, tolgono o spostano altre; tolta
+la colonna filtrata, le sue righe tornano visibili.
 
 «Filtro» nel vassoio accende il filtro se manca; se c'è e la cella attiva gli
 sta dentro apre il riquadro della sua colonna, fuori lo spegne. Quando il
 filtro nasconde righe, la voce di stato dice quante se ne vedono («Modifica ·
-3 di 9 righe»).
+3 di 9 righe»), e se fra quelle c'era la cella attiva la selezione passa
+all'intestazione della colonna filtrata.
 
 La griglia legge lo stato con `fub.filterState` del provider all'apertura, al
 cambio di foglio e dopo ogni modifica confermata, mai a ogni tasto; una
@@ -328,9 +349,9 @@ dell'interfaccia) e le somme della selezione.
   delle somme resta l'ultima.
 - **Rinomina.** Doppio clic o F2 sulla linguetta scelta aprono il campo sul
   posto: Invio o un clic fuori danno il comando `sheet.rename`, Esc lascia il
-  nome com'era. Un nome che il foglio rifiuta fa scuotere la linguetta e il
+  nome com'era; chi passa a un altro campo ci resta. Un nome che il foglio rifiuta fa scuotere la linguetta e il
   campo resta aperto, con l'avviso del motivo. In sola lettura non si
-  rinomina e il «+» non c'è.
+  rinomina e il «+» non c'è: un campo aperto si chiude senza dare il nome.
 - **Somme.** Con più celle scelte, dopo 200 ms di quiete (mai durante un
   trascinamento) il piede legge `fub.cellSide` e mostra Conteggio, e con
   almeno due numeri anche Media e Somma, nel formato della cella attiva se il
@@ -352,7 +373,8 @@ Con un foglio aperto la barra destra ha due schede, come nel simulatore.
   «Tutto il foglio»), le celle piene e, se ci sono numeri, somma, media,
   minimo, massimo e quanti sono. Sotto, i **Commenti** del foglio aperto:
   quello della cella scelta è segnato, il clic porta alla cella, il cestino
-  lo elimina (non in sola lettura).
+  lo elimina (non in sola lettura) o dice perché non si può. La riga del
+  commento in «Cella» porta alla sua scheda qui sotto.
 - **Proprietà del file**: fogli, foglio aperto, area usata, celle piene,
   formule, commenti, tabelle e cartella.
 
@@ -367,6 +389,11 @@ mai durante un trascinamento, una lettura per volta. In una scheda nascosta
 aspettano, e si rileggono una volta quando torna a vista. Il codice è
 in `apps/client/src/editors/grid/riquadri/` e
 `crates/fub-format-xlsx/src/grid/riquadri.rs`.
+
+Barra, finestre, riquadri e comandi della tavolozza arrivano dopo il foglio. Se
+una parte non si carica, un avviso lo dice una volta e ha «Riprova»; chiedere
+una finestra che manca la richiede da sé, e si apre appena arriva. Le celle
+restano scrivibili.
 
 ## La miniatura nel commutatore
 

@@ -69,7 +69,7 @@ async function openShortcuts(): Promise<void> {
       <button id="settings-close"></button>
       <div id="settings-body"></div>
     </section>`;
-  mountSettings({ openVault: async () => {}, reloadProvider: async () => {} });
+  mountSettings({ openVault: async () => "opened", reloadProvider: async () => {} });
   document.querySelector<HTMLButtonElement>("#open-settings")!.click();
   document.querySelector<HTMLButtonElement>('[data-settings-page="scorciatoie"]')!.click();
   await vi.waitFor(() => {
@@ -138,7 +138,7 @@ describe("una scorciatoia fra le righe sciolte (IMP-026)", () => {
         <button id="settings-close"></button>
         <div id="settings-body"></div>
       </section>`;
-    mountSettings({ openVault: async () => {}, reloadProvider: async () => {} });
+    mountSettings({ openVault: async () => "opened", reloadProvider: async () => {} });
     document.querySelector<HTMLButtonElement>("#open-settings")!.click();
     await vi.waitFor(() => expect(document.querySelector('[data-settings-page="avanzate"]')).not.toBeNull());
     document.querySelector<HTMLButtonElement>('[data-settings-page="avanzate"]')!.click();

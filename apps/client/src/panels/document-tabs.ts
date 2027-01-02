@@ -18,6 +18,7 @@ import {
   split,
   pane as paneState,
   panes as layoutPanes,
+  placeOfTab,
   tabOverride,
   type Tab,
 } from "../state/layout";
@@ -387,6 +388,9 @@ function openTabMenu(r: PaneFrame, index: number, target: Tab, at: MouseEvent): 
   const pinned = target.pinned === true;
   const paneIds = layoutPanes().filter((id) => id !== r.id);
   const tabs = paneState(r.id)?.tabs ?? [];
+  // Il menu e la domanda del nome della pila restano aperti quanto si vuole, e
+  // intanto una scheda può chiudersi o cambiare posto: ogni voce ritrova la sua.
+  const now = (): number => placeOfTab(r.id, target, index);
   const stacks = [...new Set(tabs.map((tab) => tab.stack).filter((name): name is string => !!name))];
   const chord = (id: string): string | undefined =>
     displayBinding(allCommands().find((entry) => entry.id === id)?.binding ?? null) || undefined;
@@ -394,7 +398,7 @@ function openTabMenu(r: PaneFrame, index: number, target: Tab, at: MouseEvent): 
   const hasRight = tabs.some((tab, i) => i > index && !tab.pinned);
   const hasUnpinned = tabs.some((tab) => !tab.pinned);
   const closeAlso: MenuItem[] = [
-    ...(hasRight ? [{ label: t("tabmenu.close_also.right"), run: () => void closeRightAndRelease(r.id, index) }] : []),
+    ...(hasRight ? [{ label: t("tabmenu.close_also.right"), run: () => void closeRightAndRelease(r.id, now()) }] : []),
     ...(hasUnpinned ? [{ label: t("tabmenu.close_also.unpinned"), run: () => void closeUnpinnedAndRelease(r.id) }] : []),
     { label: t("tabmenu.close_also.all"), run: () => void closeAllAndRelease(r.id) },
   ];
@@ -402,14 +406,14 @@ function openTabMenu(r: PaneFrame, index: number, target: Tab, at: MouseEvent): 
     ...stacks.filter((name) => name !== target.stack).map((name) => ({
       label: t("tabmenu.to_stack", { stack: name }),
       run: () => {
-        setTabStack(r.id, index, name);
+        setTabStack(r.id, now(), name);
         void synchronize();
       },
     })),
     ...(target.stack ? [{
       label: t("tabmenu.leave_stack"),
       run: () => {
-        setTabStack(r.id, index, null);
+        setTabStack(r.id, now(), null);
         void synchronize();
       },
     }] : []),
@@ -419,7 +423,7 @@ function openTabMenu(r: PaneFrame, index: number, target: Tab, at: MouseEvent): 
       run: async () => {
         const name = await promptText({ title: t("tabmenu.new_stack"), label: t("tabmenu.stack_name") });
         if (name?.trim()) {
-          setTabStack(r.id, index, name);
+          setTabStack(r.id, now(), name);
           void synchronize();
         }
       },
@@ -430,14 +434,16 @@ function openTabMenu(r: PaneFrame, index: number, target: Tab, at: MouseEvent): 
       label: t("tabmenu.left"),
       hint: chord("shell.tab.move.left"),
       run: () => {
-        if (moveTab(r.id, index, index - 1)) void synchronize();
+        const from = now();
+        if (moveTab(r.id, from, from - 1)) void synchronize();
       },
     }] : []),
     ...(index < tabs.length - 1 ? [{
       label: t("tabmenu.right"),
       hint: chord("shell.tab.move.right"),
       run: () => {
-        if (moveTab(r.id, index, index + 1)) void synchronize();
+        const from = now();
+        if (moveTab(r.id, from, from + 1)) void synchronize();
       },
     }] : []),
     // Gli stessi quattro bordi su cui si rilascia una linguetta: il gesto col
@@ -446,22 +452,26 @@ function openTabMenu(r: PaneFrame, index: number, target: Tab, at: MouseEvent): 
       ? (["left", "right", "top", "bottom"] as const).map((edge) => ({
           label: t(`tabmenu.move_split.${edge}` as const),
           run: () => {
-            void leaving((l, at) => splitWithTab(r.id, at(r.id, index), r.id, edge, l), (added) => { if (added) void synchronize(); });
+            const from = now();
+            void leaving((l, at) => splitWithTab(r.id, at(r.id, from), r.id, edge, l), (added) => { if (added) void synchronize(); });
           },
         }))
       : []),
     ...(!pinned ? paneIds.map((id) => ({
       label: t("tabmenu.to_pane", { pane: String(layoutPanes().indexOf(id) + 1) }),
-      run: () => void leaving((l, at) => moveTabToPane(r.id, at(r.id, index), id, l), (moved) => { if (moved) void synchronize(); }),
+      run: () => {
+        const from = now();
+        void leaving((l, at) => moveTabToPane(r.id, at(r.id, from), id, l), (moved) => { if (moved) void synchronize(); });
+      },
     })) : []),
   ];
   showContextMenu(at, [
     {
       label: t("tabmenu.close"),
       hint: chord("shell.tab.close"),
-      run: () => void closeTabAt(r.id, index),
+      run: () => void closeTabAt(r.id, now()),
     },
-    ...(tabs.length > 1 ? [{ label: t("tabmenu.close_others"), run: () => void closeOthersAndRelease(r.id, index) }] : []),
+    ...(tabs.length > 1 ? [{ label: t("tabmenu.close_others"), run: () => void closeOthersAndRelease(r.id, now()) }] : []),
     { label: t("tabmenu.close_also"), items: closeAlso },
     {
       separator: true,
@@ -469,7 +479,7 @@ function openTabMenu(r: PaneFrame, index: number, target: Tab, at: MouseEvent): 
       choice: "checkbox",
       checked: pinned,
       run: () => {
-        setPinnedTab(r.id, index, !pinned);
+        setPinnedTab(r.id, now(), !pinned);
         void synchronize();
       },
     },
@@ -477,6 +487,7 @@ function openTabMenu(r: PaneFrame, index: number, target: Tab, at: MouseEvent): 
       label: t("tabmenu.split_right"),
       hint: chord("shell.pane.split.right"),
       run: () => {
+        if (now() < 0) return;
         const added = split(r.id, "row");
         if (added) {
           openIn(added, doc);
@@ -485,7 +496,9 @@ function openTabMenu(r: PaneFrame, index: number, target: Tab, at: MouseEvent): 
       },
     }, ...(platformSupports("multipleWindows") ? [{
       label: t("tabmenu.new_window"),
-      run: () => void import("../state/document-windows").then((windows) => windows.openCurrentInNewWindow(doc)),
+      run: () => {
+        if (now() >= 0) void import("../state/document-windows").then((windows) => windows.openCurrentInNewWindow(doc));
+      },
     }] : [])] : []),
     // Le pile compaiono soltanto quando ce n'è una.
     ...(stacks.length > 0 ? [{ label: t("tabmenu.stacks"), items: stackItems }] : []),
@@ -493,6 +506,7 @@ function openTabMenu(r: PaneFrame, index: number, target: Tab, at: MouseEvent): 
       separator: true,
       label: t("tabmenu.copy_path"),
       run: () => {
+        if (now() < 0) return;
         void writeClipboardText(doc).then(
           () => notify(t("tabmenu.path_copied", { path: doc }), "info"),
           () => notify(t("tabmenu.copy_failed"), "guasto"),
@@ -501,7 +515,9 @@ function openTabMenu(r: PaneFrame, index: number, target: Tab, at: MouseEvent): 
     }, {
       label: t("tabmenu.reveal"),
       run: () => {
-        void leaving((l, at) => activateTab(r.id, at(r.id, index), l), () => {
+        const from = now();
+        if (from < 0) return;
+        void leaving((l, at) => activateTab(r.id, at(r.id, from), l), () => {
           void synchronize().then(() => allCommands().find((entry) => entry.id === "shell.explorer.reveal")?.run?.());
         });
       },

@@ -15,11 +15,12 @@ import type { CommandOutcome, CommandPlan } from "../host/contract";
 import { COMMANDS } from "../host/contract";
 import { api } from "../host/ipc";
 import { errorText } from "../host/errors";
-import { t } from "../i18n/strings";
-import { NO_OPTIONS, type SearchOptionName, type SearchOptions } from "../rules/search-options";
+import { plural, t } from "../i18n/strings";
+import { NO_OPTIONS, queryText, type SearchOptionName, type SearchOptions } from "../rules/search-options";
 import { deliverOutcome, planLines } from "../ui/palette";
 import { paletteHost } from "../state/palette-host";
-import { addBookmark } from "../state/bookmarks";
+import { openVaultRoot, vaultVisit } from "../state/store";
+import { addBookmark, stillInVault } from "../state/bookmarks";
 import { promptText } from "../ui/dialogs";
 import { notify } from "../ui/notify";
 import { Race } from "../ui/race";
@@ -45,6 +46,10 @@ export interface SearchTools {
   options(): SearchOptions;
   /// La query è cambiata: un piano letto per quella di prima non vale più.
   invalidate(): void;
+  /// Arriva una ricerca scritta nella sintassi della barra (un tag premuto, una
+  /// ricerca salvata): l'espressione regolare si spegne, perché leggerebbe
+  /// tutta la riga come un modello, e il piano letto non vale più.
+  readBarSyntax(): void;
   /// Disattiva gli strumenti (cambio vault): opzioni spente, piano scartato.
   reset(): void;
 }
@@ -58,6 +63,14 @@ const OPTION_BUTTONS: readonly { name: SearchOptionName; glyph: string; label: P
 
 type Prepared = { readonly note: string } | { readonly args: Record<string, unknown>; readonly plan: CommandPlan };
 
+/// Un piano letto: gli argomenti che lo hanno dato e il vault di cui parla.
+interface Pending {
+  readonly args: Record<string, unknown>;
+  readonly plan: CommandPlan;
+  readonly vault: string | undefined;
+  readonly visit: number | null;
+}
+
 const NOT_REPLACEABLE = {
   empty: "search.replace.empty",
   not_text: "search.replace.not_text",
@@ -69,7 +82,7 @@ export function mountSearchTools(lifetime: Lifetime, host: SearchToolsHost): Sea
   const race = new Race();
   /// Il piano che l'utente sta guardando, con gli argomenti che lo hanno dato:
   /// «Applica» riusa **quelli**, non quello che la casella dice adesso.
-  let pending: { args: Record<string, unknown>; plan: CommandPlan } | null = null;
+  let pending: Pending | null = null;
 
   // Le sei azioni stanno dietro «Opzioni»: chi cerca scrive, e le apre quando
   // gli servono. Chiuse, il bottone dice quante opzioni sono accese, perché
@@ -183,7 +196,7 @@ export function mountSearchTools(lifetime: Lifetime, host: SearchToolsHost): Sea
       say(t("search.replace.nothing"));
       return;
     }
-    pending = { args, plan: found };
+    pending = { args, plan: found, vault: openVaultRoot(), visit: vaultVisit() };
     const summary = document.createElement("p");
     summary.className = "search-replace-note";
     summary.textContent = found.summary;
@@ -210,7 +223,17 @@ export function mountSearchTools(lifetime: Lifetime, host: SearchToolsHost): Sea
       preview.focus();
     });
     actions.append(apply, cancel);
-    plan.append(summary, list, actions);
+    plan.append(summary, list);
+    // La ricerca non guarda maiuscole e accenti, la sostituzione sì: chi vede
+    // meno note di quante ne ha trovate deve sapere perché.
+    const untouched = (args.docs as readonly string[]).filter((doc) => !found.docs.includes(doc)).length;
+    if (untouched > 0) {
+      const note = document.createElement("p");
+      note.className = "search-replace-note";
+      note.textContent = plural(untouched, "search.replace.untouched.one", "search.replace.untouched.many");
+      plan.append(note);
+    }
+    plan.append(actions);
     apply.focus();
   }
 
@@ -248,19 +271,24 @@ export function mountSearchTools(lifetime: Lifetime, host: SearchToolsHost): Sea
     const approved = pending;
     if (!approved) return;
     invalidate();
+    // I percorsi del piano sono del vault in cui lo si è letto: nominano le sue
+    // note anche se, durante l'attesa, la finestra passa a un altro.
+    const stillHere = (): boolean => vaultVisit() === approved.visit;
     try {
       // Il piano è stato letto con certi buffer salvati: se nel frattempo ne è
       // sporcato uno, si chiede di nuovo invece di scrivere su un file mutato.
       const unsaved = await paletteHost.flushPendingSave();
+      if (!stillHere()) return;
       if (unsaved.length > 0) {
         say(t("document.unsaved_blocks", { doc: unsaved.join(", ") }));
         return;
       }
-      const outcome: CommandOutcome = await api.invokeCommand(COMMANDS.replace, approved.args, "apply");
-      await deliverOutcome(outcome, paletteHost, COMMANDS.replace);
-      host.rerun();
+      const outcome: CommandOutcome = await api.invokeCommand(COMMANDS.replace, approved.args, "apply", approved.vault);
+      await deliverOutcome(outcome, paletteHost, COMMANDS.replace, approved.vault, approved.visit);
+      if (stillHere()) host.rerun();
     } catch (error) {
-      say(errorText(error));
+      if (stillHere()) say(errorText(error));
+      else notify(errorText(error), "guasto");
     }
   }
 
@@ -285,12 +313,19 @@ export function mountSearchTools(lifetime: Lifetime, host: SearchToolsHost): Sea
     }
   });
   lifetime.listen(save, "click", () => {
-    void saveSearch(host.input.value.trim());
+    // Una ricerca salvata si riapre nella sintassi della barra: un modello ci va
+    // fra le sue barre, o tornerebbe come parole.
+    void saveSearch(queryText(host.input.value, options));
   });
 
   return {
     options: () => options,
     invalidate,
+    readBarSyntax() {
+      if (options.regex) options = { ...options, regex: false };
+      sync();
+      invalidate();
+    },
     reset() {
       options = NO_OPTIONS;
       sync();
@@ -309,8 +344,9 @@ async function saveSearch(query: string): Promise<void> {
     notify(t("search.save.empty"), "info");
     return;
   }
+  const vault = openVaultRoot();
   const title = await promptText({ title: t("search.save"), label: t("bookmarks.name_title"), value: query });
-  if (title === null) return;
-  if (addBookmark(title, { k: "search", query })) notify(t("search.save.done"), "info");
+  if (title === null || !stillInVault(vault)) return;
+  if (await addBookmark(title, { k: "search", query })) notify(t("search.save.done"), "info");
   else notify(t("bookmarks.save_failed"), "guasto");
 }

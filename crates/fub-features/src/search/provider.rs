@@ -1,6 +1,8 @@
 //! `IndexProvider` per `SearchIndex` e `SearchSettings`, l'handler che
 //! rinfresca i pesi quando cambiano le impostazioni.
 
+use std::collections::HashSet;
+
 use super::*;
 
 impl IndexProvider for SearchIndex {
@@ -55,6 +57,16 @@ impl IndexProvider for SearchIndex {
     ///   documenti, ma un provider che ci contasse leggerebbe il contratto più
     ///   stretto di com'è scritto.
     fn up_to_date(&self, entries: &[VaultEntry]) -> Vec<DocId> {
+        // Copia gli id rifiutati prima di prendere `announced`: mai due lock
+        // insieme. Le note rifiutate non vanno date per aggiornate, ma la loro
+        // revisione resta dichiarata in `announced` per la consegna seguente.
+        let refused: HashSet<DocId> = self
+            .refused
+            .lock()
+            .expect("mutex")
+            .iter()
+            .cloned()
+            .collect();
         let mut announced = self.announced.lock().expect("mutex");
         let mut current = Vec::new();
         for entry in entries {
@@ -79,7 +91,8 @@ impl IndexProvider for SearchIndex {
             else {
                 continue;
             };
-            if self.sources.get(&entry.id) == Some(revision)
+            if !refused.contains(&entry.id)
+                && self.sources.get(&entry.id) == Some(revision)
                 && self.fingerprints.contains_key(&entry.id)
             {
                 current.push(entry.id.clone());
@@ -113,6 +126,7 @@ impl IndexProvider for SearchIndex {
     /// Adesso la stessa riga produce un [`IndexLoss`] che nomina il documento,
     /// e il ripiego resta: si riprova alla riapertura **e** lo si dice adesso.
     fn on_documents_indexed(&mut self, docs: &[DocumentModel]) -> Vec<IndexLoss> {
+        self.forget_refused();
         let mut lost = Vec::new();
         for doc in docs {
             let print = fingerprint(doc);
@@ -137,8 +151,10 @@ impl IndexProvider for SearchIndex {
                 // Il writer è andato — chiuso (decisione 0028) o rotto — e in
                 // entrambi i casi l'indice non è più affidabile: mentire è
                 // peggio che perdere il documento. Si dimentica l'impronta, così
-                // il prossimo passaggio riproverà.
+                // il prossimo passaggio riproverà; il testo di prima, ancora
+                // nell'indice, si cancella appena un writer si riapre.
                 if guard.is_none() {
+                    self.refused.lock().expect("mutex").push(doc.id.clone());
                     drop(guard);
                     self.forget(&doc.id);
                     lost.push(IndexLoss::new(
@@ -154,7 +170,7 @@ impl IndexProvider for SearchIndex {
                 let mut pending = self.pending.lock().expect("mutex");
                 pending.ops.push(UserOperation::Delete(term));
                 pending.ops.push(UserOperation::Add(td));
-                pending.added.push(doc.id.clone());
+                pending.touched.push(doc.id.clone());
                 pending.bytes += doc.text.len();
             }
             self.fingerprints.insert(doc.id.clone(), print);
@@ -164,26 +180,33 @@ impl IndexProvider for SearchIndex {
         // Una coda troppo piena parte senza aspettare il commit: è ciò che
         // tiene la memoria limitata e, a freddo, i worker al lavoro insieme.
         let refused = {
-            let guard = self.writer.lock().expect("mutex");
-            match guard.as_ref() {
-                Some(writer) => {
-                    let mut pending = self.pending.lock().expect("mutex");
-                    match pending.bytes >= PENDING_BYTES {
-                        true => drain(writer, &mut pending).err(),
-                        false => None,
-                    }
+            let mut guard = self.writer.lock().expect("mutex");
+            let failed = guard.as_ref().and_then(|writer| {
+                let mut pending = self.pending.lock().expect("mutex");
+                match pending.bytes >= PENDING_BYTES {
+                    true => drain(writer, &mut pending).err(),
+                    false => None,
                 }
-                None => None,
-            }
+            });
+            failed.map(|and| (self.restart_writer(&mut guard), and))
         };
-        // Rifiutato il lotto, sono perduti tutti i documenti che c'erano
-        // dentro, anche quelli di una chiamata di prima: il kernel accetta le
+        // Rifiutato il lotto, sono perduti tutti i documenti non ancora in un
+        // commit, anche quelli di una chiamata di prima: il kernel accetta le
         // perdite per id, e un id che non dichiarassimo qui resterebbe con
-        // un'impronta che dice «ce l'ho».
+        // un'impronta che dice «ce l'ho». Gli id vanno anche in `refused`
+        // perché il passo successivo cancelli eventuali versioni vecchie
+        // rimaste in tantivy.
         if let Some((ids, and)) = refused {
-            let mut seen = std::collections::HashSet::new();
+            let mut seen = HashSet::new();
+            let mut retry = Vec::new();
             for id in ids {
                 if !seen.insert(id.clone()) {
+                    continue;
+                }
+                retry.push(id.clone());
+                // Una cancellazione si ritenta e basta: il documento non c'è
+                // più, e non ha niente da perdere.
+                if !self.fingerprints.contains_key(&id) {
                     continue;
                 }
                 self.forget(&id);
@@ -194,6 +217,9 @@ impl IndexProvider for SearchIndex {
                     ),
                 ));
             }
+            if !retry.is_empty() {
+                self.refused.lock().expect("mutex").extend(retry);
+            }
         }
         lost
     }
@@ -203,20 +229,39 @@ impl IndexProvider for SearchIndex {
     /// sparito dal vault — chi cerca lo trova e lo apre, e trova un file che
     /// non c'è.
     fn on_documents_removed(&mut self, ids: &[DocId]) -> Vec<IndexLoss> {
+        self.forget_refused();
+        // Con il writer rotto, una nota rifiutata non ha più l'impronta ma può
+        // avere una versione vecchia fra i risultati: anche lei è una perdita.
+        let waiting: HashSet<DocId> = self
+            .refused
+            .lock()
+            .expect("mutex")
+            .iter()
+            .cloned()
+            .collect();
         let mut lost = Vec::new();
         for id in ids {
             self.sources.remove(id);
-            if self.fingerprints.remove(id).is_none() {
+            // Finché il conto non è fatto (`unaccounted`), un documento senza
+            // impronta può essere comunque nell'indice.
+            let known = self.fingerprints.remove(id).is_some();
+            if !known && !self.unaccounted && !waiting.contains(id) {
                 continue;
             }
             let term = self.term_for(id);
             // In coda e non `delete_term`: deve prendere l'opstamp **dopo**
             // un'aggiunta dello stesso documento ancora in coda (vedi
             // [`Pending`]).
-            match self.writer.lock().expect("mutex").as_ref() {
+            let guard = self.writer.lock().expect("mutex");
+            if guard.is_none() {
+                // Si ritenta quando un writer si riapre.
+                self.refused.lock().expect("mutex").push(id.clone());
+            }
+            match guard.as_ref() {
                 Some(_) => {
                     let mut pending = self.pending.lock().expect("mutex");
                     pending.ops.push(UserOperation::Delete(term));
+                    pending.touched.push(id.clone());
                     self.dirty.store(true, Ordering::Release);
                 }
                 None => lost.push(IndexLoss::new(
@@ -233,6 +278,7 @@ impl IndexProvider for SearchIndex {
     }
 
     fn reconcile(&mut self, ids: &[DocId]) -> Vec<IndexLoss> {
+        self.forget_refused();
         // Fine del giro d'apertura: le consegne che la domanda annunciava sono
         // arrivate tutte, e ciò che resta dichiarato è di un documento che non
         // è arrivato — un parse fallito, un file sparito fra la scansione e la
@@ -240,6 +286,20 @@ impl IndexProvider for SearchIndex {
         self.announced.lock().expect("mutex").clear();
 
         let alive: std::collections::HashSet<&DocId> = ids.iter().collect();
+        // Le impronte non dicono tutto ciò che sta nell'indice: lo si chiede a
+        // lui. Se non risponde si riprova alla prossima apertura.
+        if self.unaccounted {
+            if let Ok(found) = self.indexed_ids() {
+                for id in found {
+                    // Zero non è l'impronta di nessun testo: un documento vivo
+                    // che non è stato riletto si riscrive alla prima consegna,
+                    // e se sparisce si sa che c'era.
+                    self.fingerprints.entry(id).or_insert(0);
+                }
+                self.unaccounted = false;
+                self.manifest_at = None;
+            }
+        }
         let dead: Vec<DocId> = self
             .fingerprints
             .keys()
@@ -250,8 +310,8 @@ impl IndexProvider for SearchIndex {
             return Vec::new();
         }
         let terms: Vec<Term> = dead.iter().map(|id| self.term_for(id)).collect();
-        // Senza writer i morti restano dentro, e `forget` qui sotto toglierebbe
-        // anche l'unica traccia che permette di riprovare: sono perdite, e sono
+        // Senza writer i morti restano dentro finché non se ne riapre uno
+        // (`refused` li ricorda): sono perdite, e sono
         // esattamente il caso che `reconcile` esiste per chiudere — ciò che è
         // sparito ad app chiusa.
         let mut lost = Vec::new();
@@ -262,9 +322,14 @@ impl IndexProvider for SearchIndex {
                 pending
                     .ops
                     .extend(terms.into_iter().map(UserOperation::Delete));
+                pending.touched.extend(dead.iter().cloned());
                 self.dirty.store(true, Ordering::Release);
             }
             None => {
+                self.refused
+                    .lock()
+                    .expect("mutex")
+                    .extend(dead.iter().cloned());
                 lost = dead
                     .iter()
                     .map(|id| {
@@ -287,6 +352,11 @@ impl IndexProvider for SearchIndex {
     }
 
     fn flush(&mut self, host: &mut dyn HostApi) -> Result<(), PluginError> {
+        // Un writer rotto che non si riapre è un errore, non un indice chiuso:
+        // il manifest resta quello di prima, che nomina ancora le note da
+        // togliere.
+        self.reopen_writer()?;
+        self.forget_refused();
         self.commit()?;
         self.persist(host)
     }
@@ -305,8 +375,11 @@ impl IndexProvider for SearchIndex {
     /// rifarli qui non costa niente (`dirty` è spento, il manifest cita
     /// l'opstamp corrente) e copre chi chiama `close` da solo.
     fn close(&mut self, host: &mut dyn HostApi) -> Result<(), PluginError> {
+        self.reopen_writer()?;
+        self.forget_refused();
         self.commit()?;
         self.persist(host)?;
+        self.closed = true;
         let Some(writer) = self.writer.lock().expect("mutex").take() else {
             // Già chiuso: chiudere due volte non è un errore, è un no-op — la
             // stessa regola di `data_remove`.

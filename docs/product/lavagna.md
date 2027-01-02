@@ -38,8 +38,12 @@ flowchart LR
 ```
 
 Un file del vault diventa una scheda senza copie; un file che arriva da fuori
-passa dal deposito, che non copia due volte lo stesso contenuto. Nel `.canvas`
-la scheda tiene solo il percorso: il file resta quello vero.
+passa dal deposito, che non copia due volte lo stesso contenuto. La copia
+può richiedere un momento: le schede nascono sulla lavagna com'è quando
+finisce, anche se nel frattempo è cambiata. Se intanto al suo posto c'è
+un'altra lavagna o questa è in sola lettura, non nasce nessuna scheda e un
+avviso dice che i file sono nel vault. Nel `.canvas` la scheda tiene solo il
+percorso: il file resta quello vero.
 
 ## Che cosa mostra una scheda
 
@@ -161,11 +165,13 @@ disco ([scrivere dentro una scheda](../reference/canvas-cards.md#scrivere-dentro
   quella appena nata. Le lettere scritte subito dopo un doppio clic che non
   apre niente (su un filo, su un controllo, a lavagna di sola lettura) non
   diventano tasti degli strumenti: la barra dice che non sono finite in nessuna
-  scheda; il clic seguente le rende di nuovo tasti. Il testo resta nel
+  scheda; il clic seguente le rende di nuovo tasti. Aprendo una scheda per
+  scriverci le righe restano dov'erano, anche in elenchi, compiti, citazioni e codice; sulla
+  riga del cursore compaiono i segni del Markdown. Il testo resta nel
   `.canvas`. La scheda cresce col testo fino a
   480 px di larghezza, poi va a capo; Ctrl+Invio apre una scheda nuova sotto,
-  Ctrl+Maiusc+Invio a destra con un filo. «Aggiungi testo» (la riga delle
-  opzioni, il menu, o cercato per nome con Ctrl+/) apre la scheda già in scrittura in un posto libero
+  Ctrl+Maiusc+Invio a destra con un filo. «Aggiungi testo» (la barra dei
+  comandi, il menu, o cercato per nome con Ctrl+/) apre la scheda già in scrittura in un posto libero
   vicino al centro della vista. Una scheda nuova lasciata vuota se ne va
   uscendo, anche con Esc, e non lascia niente da annullare. Mentre si scrive,
   Ctrl+W chiude la linguetta come fuori
@@ -212,7 +218,7 @@ stesso punto: «Apri a lato su B3», «Apri a lato alla pagina 3», «Apri a lat
 
 Mentre si trascina, rettangoli tratteggiati mostrano dove nasceranno le
 schede. Le schede nascono in griglia dal punto del rilascio, in ordine di
-nome, ognuna con la misura della sua specie (un foglio 480×300, un'immagine
+nome, ognuna con la misura della sua specie (un foglio 480×304, un'immagine
 con le sue proporzioni, un PDF con quelle della prima pagina). Oltre dodici
 file un gruppo le raccoglie. Tutto il gesto è un commit, che un solo Ctrl+Z
 toglie ([il rilascio e l'incolla](../reference/canvas-cards.md#il-rilascio-e-lincolla)).
@@ -258,7 +264,7 @@ oltre i limiti della domanda, o nel dubbio, si copia. Lo decide il kernel
   ([la riga delle opzioni](../reference/canvas-input.md#la-riga-delle-opzioni)).
 - **La barra della selezione**, sopra le schede scelte: Colore, Collega…,
   Raggruppa, «Allinea e distribuisci», Apri, Togli dalla lavagna. Raggruppa,
-  e «Aggiungi gruppo» della riga con delle schede scelte, fanno un gruppo
+  e «Aggiungi gruppo» della barra dei comandi con delle schede scelte, fanno un gruppo
   stretto attorno a loro, con un margine piccolo e uguale su ogni lato;
   senza scelta «Aggiungi gruppo» mette un gruppo vuoto in un posto libero. Sparisce
   mentre si spostano o si ridimensionano le schede e torna a fine gesto;
@@ -276,8 +282,9 @@ oltre i limiti della domanda, o nel dubbio, si copia. Lo decide il kernel
   ciò che non c'entra si vela, Invio va al risultato dopo
   ([cercare](../reference/canvas-view.md#cercare)).
 - **Lo stato nel menu ⋯**: la nota grigia in cima al menu del riquadro dice
-  lo zoom, le schede scelte, le copie, la sola lettura, la cartella dei file
-  trascinati; lo zoom apre il suo menu da lì.
+  le schede scelte, la sola lettura e il salvataggio. Sotto, lo zoom, le copie
+  e la cartella dei file trascinati sono voci da premere: aprono il menu dello
+  zoom, inquadrano le copie, portano all'impostazione della cartella.
 - **Completo e Semplice** (`canvas.workspace`): Semplice, di serie solo sui
   dispositivi che hanno soltanto il tocco, ha sei strumenti in caselle da
   44 px, senza tendine, e il navigatore chiuso. Ctrl+. toglie tutta
@@ -335,7 +342,7 @@ l'estratto lo segue ([gli estratti](../reference/canvas-parts.md)).
 - **Le sezioni di una nota:** portando dall'albero una nota sola con almeno
   due titoli si apre «Parti di {nota}», per tenerne solo alcune (Alt la porta
   intera; l'impostazione «Scegli le parti di una nota» lo spegne). «Parti…»
-  lo riapre. La testata mostra le sezioni («§ Varianza · § Media») e ↗ apre
+  lo riapre, e dice se le sezioni non si leggono. La testata mostra le sezioni («§ Varianza · § Media») e ↗ apre
   la nota accanto. Una sezione sparita lascia le altre e un avviso con
   «Scegli di nuovo…».
 - **Il ritaglio di un'immagine:** «Ritaglia e ruota» prende una zona e la gira
@@ -398,15 +405,15 @@ scrive. L'elenco completo sta in [comandi e tasti](../reference/canvas-input.md#
 | porta davanti, porta dietro | `Ctrl+]`, `Ctrl+[` |
 | mostra tutto, la selezione | `Maiusc+1` o `Ctrl+0`, `Maiusc+2` |
 | ingrandisci, riduci, 100% | `+` o `Ctrl+=`, `-` o `Ctrl+-`, `0` |
-
-«Ingrandisci» e «Riduci» sono lo zoom della lavagna; il pulsante della
-finestra che la allarga a tutto schermo si chiama «Massimizza», così un
-lettore di schermo non sente due comandi con lo stesso nome.
 | griglia, interfaccia | `Ctrl+'`, `Ctrl+.` |
 | indietro, avanti fra i salti | `Alt+←`, `Alt+→` |
 | scheda dopo, prima; la più vicina | `Tab`, `Maiusc+Tab`; `Alt`+frecce |
 | il lettore di una nota | `Spazio` toccato |
 | la penna da ogni strumento | `D` tenuto |
+
+«Ingrandisci» e «Riduci» sono lo zoom della lavagna; il pulsante della
+finestra che la allarga a tutto schermo si chiama «Finestra piena», così un
+lettore di schermo non sente due comandi con lo stesso nome.
 
 Sulla tastiera italiana `Ctrl+[` si preme con `Ctrl+è`; Porta davanti si fa
 dal menu o da `Ctrl+/`. Da tastiera e col lettore di schermo: F6 passa fra la

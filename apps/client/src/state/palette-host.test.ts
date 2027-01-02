@@ -10,6 +10,8 @@ import { api } from "../host/ipc";
 const showWritingMode = vi.hoisted(() => vi.fn(async (_doc: string) => undefined));
 vi.mock("./document-controller", () => ({ focusedSurfaceCommands: () => [], showWritingMode }));
 vi.mock("./document-session", () => ({ flushPendingSave: async () => [] }));
+const drainDocumentWindows = vi.hoisted(() => vi.fn(async () => false));
+vi.mock("./document-windows", () => ({ drainDocumentWindows }));
 vi.mock("../ui/intents", () => ({ applyIntent: () => undefined }));
 
 import { DOCUMENT_WINDOW, FOLDER_NOTES_WINDOW, openCreatedForWriting, paletteHost, settingFolder } from "./palette-host";
@@ -51,6 +53,11 @@ function answer(query: IndexQuery): IndexResult {
 }
 
 afterEach(() => vi.restoreAllMocks());
+
+it("chiudere le finestre di documento salva il loro testo, e dice se una è rimasta", async () => {
+  expect(await paletteHost.closeDocumentWindows?.()).toBe(false);
+  expect(drainDocumentWindows).toHaveBeenCalledOnce();
+});
 
 describe("i documenti che la palette suggerisce", () => {
   it("una nota oltre la finestra si trova scrivendone il nome, senza chiedere il vault intero", async () => {

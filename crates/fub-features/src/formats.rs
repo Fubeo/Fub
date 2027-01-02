@@ -61,6 +61,16 @@ pub(crate) fn link_text(
     host.format_link(doc, link)?.ok_or_else(|| unsupported(doc))
 }
 
+/// Un riferimento di [`link_text`] scritto dentro una cella di tabella, dove una
+/// `|` nuda chiude la colonna: `[[Rossi\|Mario]]`.
+///
+/// Sta qui e non in [`VaultRead::format_link`], che non sa dove il testo andrà:
+/// [`LinkInsert`] non porta il posto. Lo chiama chi scrive un testo del link in
+/// mezzo alla prosa; gli altri scrivono senza testo, o su una riga loro.
+pub(crate) fn in_table_cell(link: &str) -> String {
+    link.replace('|', "\\|")
+}
+
 /// Un collegamento alla pagina `page`, con `label` se diversa.
 pub(crate) fn wikilink(page: &str, label: Option<&str>, embed: bool) -> LinkInsert {
     LinkInsert {

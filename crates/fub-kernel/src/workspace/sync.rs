@@ -190,6 +190,12 @@ impl Workspace {
         self.docs.vault.prepare_is_ignored(abs)
     }
 
+    /// La rilettura del `.gitignore`, se `abs` è lui: chi guarda la cartella
+    /// la fa prima di chiedere quali path ammettere, e fuori dal prestito.
+    pub fn prepare_gitignore(&self, abs: &Utf8Path) -> Option<crate::vault::PreparedGitignore> {
+        self.docs.vault.prepare_gitignore(abs)
+    }
+
     /// Le cartelle che un rilevatore per-cartella deve guardare, con la
     /// politica di esclusione che vale **adesso** (§15.6).
     ///
@@ -299,7 +305,11 @@ impl Workspace {
             let Ok(parser) = self.docs.prepare_parse(&to_id) else {
                 return fallback(false);
             };
-            let side_data = self.prepare_rename_side_data(&from_id, &to_id);
+            let side_data = self.prepare_rename_side_data(
+                &from_id,
+                &to_id,
+                self.docs.plugin_data_roots_and_fault(),
+            );
             return ExternalRenamePlan::Document(Box::new(PreparedExternalDocumentRename {
                 snapshot: ExternalRenameSnapshot {
                     workspace_id: self.workspace_id,
@@ -346,6 +356,7 @@ impl Workspace {
             (path, plan)
         })
         .collect();
+        let (doc_data_roots, doc_data_fault) = self.docs.plugin_data_roots_and_fault();
         ExternalRenamePlan::Asset(Box::new(PreparedExternalAssetRename {
             snapshot: ExternalRenameSnapshot {
                 workspace_id: self.workspace_id,
@@ -360,7 +371,8 @@ impl Workspace {
             },
             storage: Arc::clone(self.docs.vault.storage()),
             organization: Arc::clone(&self.organization),
-            doc_data_roots: self.docs.plugin_data_roots(),
+            doc_data_roots,
+            doc_data_fault: doc_data_fault.map(|fault| fault.to_string()),
             fallback: fallback_plans,
         }))
     }
@@ -456,7 +468,7 @@ impl Workspace {
                 from: snapshot.from_id.clone(),
                 to: snapshot.to_id.clone(),
             });
-            ws.emit_event(Event::DocumentRenamed {
+            ws.emit_rename_before_data(Event::DocumentRenamed {
                 from: snapshot.from_id.clone(),
                 to: snapshot.to_id.clone(),
             });
@@ -511,7 +523,9 @@ impl Workspace {
         };
         self.report_losses(removal_losses);
         self.report_losses(feed.losses);
+        let left_behind = !side_data.errors.is_empty();
         self.report_rename_side_data(side_data);
+        self.record_external_rename(&snapshot.from_id, &snapshot.to_id, left_behind);
         let current = !self.indexes.core.entries.contains_key(&snapshot.from_id)
             && self.indexes.core.entries.get(&snapshot.to_id) == Some(&installed)
             && self.entry_fingerprint(&snapshot.to_id) == installed.fingerprint
@@ -542,6 +556,7 @@ impl Workspace {
             organization,
             storage,
             doc_data_roots,
+            doc_data_fault,
         } = parsed;
         let current_from = self.indexes.core.entries.get(&snapshot.from_id);
         let current_to = self.indexes.core.entries.get(&snapshot.to_id);
@@ -584,7 +599,7 @@ impl Workspace {
                 from: snapshot.from_id.clone(),
                 to: snapshot.to_id.clone(),
             });
-            ws.emit_event(Event::EntryRenamed {
+            ws.emit_rename_before_data(Event::EntryRenamed {
                 from: snapshot.from_id.clone(),
                 to: snapshot.to_id.clone(),
                 kind: installed.kind,
@@ -597,6 +612,7 @@ impl Workspace {
             organization,
             storage,
             doc_data_roots,
+            doc_data_fault,
         })
     }
 
@@ -617,6 +633,8 @@ impl Workspace {
             installed,
             doc_data_errors,
         } = completed;
+        let left_behind = !doc_data_errors.is_empty();
+        self.record_external_rename(&snapshot.from_id, &snapshot.to_id, left_behind);
         for error in doc_data_errors {
             self.doc_data_warnings.push(format!(
                 "lo stato per-documento di {} non ha potuto seguire la rinomina in {} — {error}",
@@ -781,13 +799,16 @@ impl Workspace {
                     }))
                 }
                 ParsedChangeState::Missing => {
-                    let removal =
-                        self.prepare_sync_document_removal(&snapshot.id)?
-                            .map(|removal| PendingSyncChange {
-                                snapshot,
-                                state: PendingSyncState::Removal(removal),
-                            });
-                    Ok(removal)
+                    let state = match self.prepare_sync_document_removal(&snapshot.id)? {
+                        Some(removal) => Some(PendingSyncState::Removal(removal)),
+                        // Un documento mai letto (troppo grande, illeggibile)
+                        // non è negli indici: di lui c'è solo la riga
+                        // d'anagrafe, che se ne va con il file.
+                        None => (!self.indexes.core.contains(&snapshot.id)
+                            && self.indexes.core.entries.contains_key(&snapshot.id))
+                        .then_some(PendingSyncState::Entry(None)),
+                    };
+                    Ok(state.map(|state| PendingSyncChange { snapshot, state }))
                 }
                 ParsedChangeState::Entry(stat) => Ok(Some(PendingSyncChange {
                     snapshot,
@@ -871,6 +892,7 @@ impl Workspace {
                 Ok(self.as_actor(Actor::Watcher, |ws| {
                     let before = ws.indexes.core.entries.get(&snapshot.id).cloned();
                     let Some(stat) = stat else {
+                        ws.vanish_live(&snapshot.id);
                         let Some(kind) = ws.indexes.core.remove_entry(&snapshot.id) else {
                             return false;
                         };
@@ -1069,6 +1091,12 @@ impl Workspace {
         let Err(and) = outcome else {
             return;
         };
+        self.queue_sync_failure(abs, and);
+        self.as_actor(Actor::Watcher, |ws| ws.dispatch_pending());
+    }
+
+    /// Il guasto di una sincronizzazione, contato e messo in coda.
+    fn queue_sync_failure(&mut self, abs: &Utf8Path, and: &KernelError) {
         self.indexes.core.notes_sync_failure(and);
         tracing::warn!(target: "fub.kernel", "sincronizzazione di {abs}: {and}");
         let subject = self.docs.vault.doc_id_for_path(abs).ok();
@@ -1079,16 +1107,17 @@ impl Workspace {
         let gate = matches!(and, KernelError::Format(_)).then_some(Gate::FormatParse);
         self.as_actor(Actor::Watcher, |ws| {
             ws.report_trouble(Severity::Warning, subject, reason, gate);
-            ws.dispatch_pending();
         });
     }
 
     /// Registra un fallimento della scansione detached di catch-up sulle stesse
     /// superfici delle sincronizzazioni per-path.
+    ///
+    /// Accoda soltanto: gli handler li chiama il drenaggio dell'host, dopo che
+    /// ha lasciato il workspace.
     pub fn note_catch_up_failure(&mut self, error: KernelError) {
         let root = self.docs.vault.root().to_owned();
-        let outcome: Result<()> = Err(error);
-        self.notes_sync(&root, &outcome);
+        self.queue_sync_failure(&root, &error);
     }
 
     pub(super) fn sync_path_here(&mut self, abs: &Utf8Path) -> Result<bool> {
@@ -1158,6 +1187,7 @@ impl Workspace {
                 ws.dispatch_pending();
                 return Ok(true);
             }
+            ws.vanish_live(id);
             let Some(kind) = ws.indexes.core.remove_entry(id) else {
                 return Ok(false);
             };
@@ -1172,6 +1202,7 @@ impl Workspace {
 
     /// Rimuove un documento (usato dal file watcher su cancellazione).
     pub fn remove_document(&mut self, id: &DocId) {
+        self.vanish_live(id);
         match self.prepare_document_removal(id) {
             Ok(Some(prepared)) => {
                 let completed = prepared.invoke();

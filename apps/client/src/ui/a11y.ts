@@ -14,6 +14,7 @@
 // alla prima view nuova.
 import { openLifetime, type Lifetime, type Teardown } from "./lifetime";
 import { composingKey } from "../kit/ime";
+import { isTab } from "../kit/sign-key";
 
 /// Dove stava il fuoco prima che il puntatore premesse `control`. Chi apre un
 /// pannello da un pulsante gli rende il fuoco alla chiusura: aperto da
@@ -303,7 +304,8 @@ export function trapFocus(root: HTMLElement, close: () => void, options: TrapOpt
       close();
       return;
     }
-    if (e.key !== "Tab") return;
+    // Maiusc+Tab su WebKitGTK arriva senza nome: lo dice il tasto fisico.
+    if (!isTab(e)) return;
     // Un menu non tiene il Tab: lo chiude, il fuoco torna a chi l'ha aperto e
     // il browser lo porta da lì al controllo dopo, o prima con Maiusc (WAI-ARIA,
     // «Menu»). Per questo niente `preventDefault`: lo spostamento è il suo.
@@ -337,6 +339,15 @@ export function trapFocus(root: HTMLElement, close: () => void, options: TrapOpt
   // (la palette dei comandi) non deve poter mangiare il tasto prima che la
   // trappola lo veda.
   lifetime.listen(document, "keydown", onKey, { capture: true });
+
+  // WebKitGTK scrive dove sta la **selezione**, non dove sta il fuoco: con il
+  // fuoco sulla superficie e non in un suo campo, uno spazio sostituiva il
+  // testo scelto nella nota di sotto. Ciò che si batte qui non esce di qui.
+  lifetime.listen(document, "beforeinput", (e) => {
+    if (trapStack[trapStack.length - 1] !== io) return;
+    if (!root.contains(document.activeElement)) return;
+    if (e.target instanceof Node && !root.contains(e.target)) e.preventDefault();
+  }, { capture: true });
 
   if (options.moveFocus !== false) {
     const inside = focusableElements(root);

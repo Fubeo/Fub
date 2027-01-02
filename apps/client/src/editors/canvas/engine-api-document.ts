@@ -1,6 +1,7 @@
 // Il motore della lavagna: i metodi pubblici del documento (aprire, seguire,
 // leggere, scrivere, annullare). Metodi della classe `CanvasEngine`, montati
 // sul suo prototipo da `engine.ts` (`editors/core/mix-methods.ts`).
+import { t } from "../../i18n/strings";
 import type { Theme } from "../../theme/theme";
 import type { SyntaxForm } from "../../host/contract";
 import { type TextOperation } from "../core/text-operation";
@@ -32,6 +33,7 @@ export const documentApi = {
       this._root.dataset.readOnly = String(this._readOnly);
     }
     this._epoch++;
+    this._board++;
     this._cancelGestures();
     // Un documento nuovo: il menu radiale era dell'altro (T63).
     this._radial?.close();
@@ -47,8 +49,7 @@ export const documentApi = {
     this._connectFrom = null;
     // Un documento nuovo: si esce dalla scheda dell'altro.
     this._leaveCard(false, false);
-    this._selection = [];
-    this._edgeSelection = [];
+    this._choose([]);
     this._undo = [];
     this._redo = [];
     this._inkOverField = [];
@@ -87,15 +88,32 @@ export const documentApi = {
       void this._revive();
       return;
     }
+    const pending = this._pending;
+    const pendingBefore = pending ? this._doc?.nodes.find((node) => node.id === pending.card.id) : undefined;
     this._doc = document;
+    if (changed && pending) {
+      const pendingAfter = document.nodes.find((node) => node.id === pending.card.id);
+      if (pendingAfter) {
+        const beforeText = pendingBefore?.[pending.field] ?? "";
+        const afterText = pendingAfter[pending.field] ?? "";
+        if (afterText !== beforeText && afterText !== pending.text) pending.overrode = true;
+      }
+    }
     // Lo stesso testo si riscrive come prima: la domanda serve solo a un testo nuovo.
     if (changed) this._checkWritable();
     this._pruneSelection();
+    if (changed) this._fieldBehind = true;
     // Modello e sorgente sono già quelli nuovi; il ridisegno, con una penna
     // giù, aspetta che si alzi (A9). Il tratto in corso non si perde: la
     // scheda si sceglie sul documento del momento in cui la penna si alza.
     this._quiet.defer("render", () => {
-      if (!this._destroyed) this._render();
+      if (this._destroyed) return;
+      // Adesso, e non alla consegna: con una penna giù possono arrivarne più
+      // d'una, e il campo si riapre una volta sola, sull'ultimo testo.
+      const reopen = this._fieldBehind ? this._realignField() : null;
+      this._fieldBehind = false;
+      this._render();
+      if (reopen && !this._destroyed && this._editor === null) this._beginCardEdit(reopen.node, reopen.born, null, reopen.focus);
     });
     // Fuori dalla consegna che ci ha portato il testo: la sessione la sta
     // ancora facendo agli altri riquadri.
@@ -122,11 +140,23 @@ export const documentApi = {
   /**
    * Un gesto dell'ispettore (T59): le toppe fanno un commit solo, col suo
    * annulla, come un gesto della tela. Senza lavagna o in sola lettura non
-   * cambia niente, come gli altri gesti.
+   * cambia niente, come gli altri gesti. Rende falso, e lo dice, se la lavagna
+   * non le ha prese: l'ispettore tiene ciò che si è scritto.
    */
-  commitPatches(this: CanvasEngine, patches: readonly CanvasPatch[]): void {
-    if (patches.length === 0) return;
-    this._commit(patches, "input");
+  commitPatches(this: CanvasEngine, patches: readonly CanvasPatch[]): boolean {
+    if (patches.length === 0 || this._commit(patches, "input")) return true;
+    if (!this._readOnly) this._showNotice(t(this._isSceneOversized() ? "canvas.too_large" : "canvas.change_refused"));
+    return false;
+  },
+
+  /** In sola lettura, per il pannello o perché il nucleo non la riscrive. */
+  isReadOnly(this: CanvasEngine): boolean {
+    return this._readOnly;
+  },
+
+  /** Un avviso dell'ispettore, dove la tela mette i suoi. */
+  notice(this: CanvasEngine, text: string): void {
+    this._showNotice(text);
   },
 
   /**
@@ -151,8 +181,7 @@ export const documentApi = {
     if (!node) return false;
     this._closeField(false);
     this._cancelGestures();
-    this._selection = [node.id];
-    this._edgeSelection = [];
+    this._choose([node.id]);
     if (how === "jump") this._jumpCamera(this._fitTarget([node]));
     else this._fitCamera(false, [node]);
     this._render();

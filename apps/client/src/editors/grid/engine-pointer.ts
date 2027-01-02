@@ -162,16 +162,29 @@ export const pointerMethods = {
   /// Se la pressione chiude `editing`. Chi scrive nella barra può scorrere per
   /// guardare il foglio: un dito giù sulle celle, o il mouse dove non c'è
   /// niente da prendere (la barra di scorrimento), non la chiude. Lei si
-  /// conferma quando il tocco sceglie, o il fuoco la lascia. Rifacendo la coda
-  /// il fuoco è già del foglio.
+  /// conferma quando il tocco sceglie, o il fuoco la lascia. Chi scrive nella
+  /// cella scorre con la barra di scorrimento; ogni altra pressione la chiude.
+  /// Rifacendo la coda il fuoco è già del foglio.
   _pressCloses(this: GridEngine, editing: EditingState, event: MouseEvent): boolean {
-    if (editing.owner === "cell" || this._leaping?.inside) return true;
+    if (this._leaping?.inside) return true;
+    if (editing.owner === "cell") return !this._onScrollBar(event);
     if (event.target instanceof Element && event.target.closest(".grid-object.movable")) return true;
     return !("pointerType" in event && event.pointerType === "touch") && (this._eventPosition(event) ?? this._hit(event.clientX, event.clientY, false)) !== null;
   },
 
-  /// Una pressione che non chiude la barra della formula le lascia il fuoco:
-  /// il browser lo darebbe al foglio, e lei si confermerebbe perdendolo. La
+  /// Vero se il mouse o la penna premono una barra di scorrimento del foglio:
+  /// l'evento è del riquadro, oltre lo spazio che resta alle celle.
+  _onScrollBar(this: GridEngine, event: MouseEvent): boolean {
+    const view = this._viewport;
+    if (event.target !== view || ("pointerType" in event && event.pointerType === "touch")) return false;
+    const rect = view.getBoundingClientRect();
+    const x = event.clientX - rect.left - view.clientLeft;
+    const y = event.clientY - rect.top - view.clientTop;
+    return (view.clientWidth > 0 && x >= view.clientWidth) || (view.clientHeight > 0 && y >= view.clientHeight);
+  },
+
+  /// Una pressione che non chiude ciò che si scrive gli lascia il fuoco: il
+  /// browser lo darebbe al foglio, e si confermerebbe perdendolo. La
   /// barra di scorrimento si trascina lo stesso.
   _keepBarFocus(this: GridEngine, event: MouseEvent): void {
     if (this._editing && !this._pressCloses(this._editing, event)) event.preventDefault();
@@ -194,13 +207,22 @@ export const pointerMethods = {
     const down = this._pinned(event, this._under(event));
     this._touchDown(event);
     const touch = this._touch;
-    this._afterFormula(() => {
-      if (!this._pressTaken(down()) || !touch) return;
+    const run = (): void => {
+      const press = down();
+      // Anche la cella aperta dietro la prima formula può averne una da
+      // provare: il tocco aspetta pure quella, come `_holdPress`.
+      const leap = this._leaping;
+      if (leap && this._pressTries(press)) {
+        leap.next.unshift({ run, moves: true });
+        return;
+      }
+      if (!this._pressTaken(press) || !touch) return;
       touch.taken = true;
       // Il dito è ancora giù: il riferimento lo segue dal vivo.
       if (this._touch === touch) this._cancelTouch();
       else this._endDrag(false, false);
-    }, undefined, true, true);
+    };
+    this._afterFormula(run, undefined, true, true);
   },
 
   /// Un dito giù sulla griglia (B4). Sulla presa di una maniglia del tocco
@@ -417,6 +439,11 @@ export const pointerMethods = {
     drag.y = event.clientY;
     this._dragTo(drag);
     this._dragScrollIfOutside(drag);
+  },
+
+  /// Vero mentre si trascina nella griglia: la selezione non è ancora quella.
+  dragging(this: GridEngine): boolean {
+    return this._drag !== null;
   },
 
   /// Porta il gesto al punto `drag.x`, `drag.y`: fuori dalla griglia vale il

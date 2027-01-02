@@ -14,7 +14,7 @@
 // su un suo pulsante lo ritrova dopo.
 
 import { createColorPicker, type ColorChoice } from "../../../../../kit/color/picker";
-import { displayBinding } from "../../../../../ui/commands";
+import { tastiDelMotore, tastoCheVale } from "../tasto-che-vale";
 import { iconEl } from "../../../../../ui/icons";
 import { openLifetime, type Lifetime } from "../../../../../ui/lifetime";
 import { plural, t } from "../../../strings";
@@ -23,6 +23,7 @@ import { gesture } from "../../edit";
 import { PALETTE } from "../../palette";
 import { SAME } from "../../selecting";
 import { coloriUsatiNelDisegno, COLORI_USATI_DESIGN_MAX, ricoloraColoreOps, type ColoriUsatiEntry } from "../colori-usati";
+import { formatUses } from "./colore-scheda";
 import type { EditorContext } from "../context";
 import type { CompletoMotore } from "./fila-motore";
 import { openAllForSheet, type AllForEntry } from "../../../chrome/tutto-per";
@@ -37,14 +38,6 @@ export interface DesignTestaHandle {
   sync(): void;
   /// La lingua è cambiata: la prossima `sync` rifà tutto.
   relabel(): void;
-}
-
-/// «2 riemp. · 3 contorni», come la scheda del colore.
-function usesText(entry: ColoriUsatiEntry): string {
-  const parts: string[] = [];
-  if (entry.fills > 0) parts.push(entry.fills === 1 ? t("draw.cornice.color.fills_one") : t("draw.cornice.color.fills_many", { count: entry.fills }));
-  if (entry.strokes > 0) parts.push(entry.strokes === 1 ? t("draw.cornice.color.strokes_one") : t("draw.cornice.color.strokes_many", { count: entry.strokes }));
-  return parts.join(" · ");
 }
 
 /// Monta la testa del Design in cima al pannello delle proprietà.
@@ -143,6 +136,9 @@ export function createDesignTesta(ctx: EditorContext, lifetime: Lifetime): Desig
     else client();
   };
 
+  /// Il tasto che fa partire il comando adesso, come si legge; `null` se non ne ha.
+  const keyOf = (binding: string, engine?: string): string | null => tastoCheVale(ctx, binding, engine)?.scritta ?? null;
+
   const quickButton = (key: string, icon: string, label: string, hint: string | null, run: () => void): HTMLButtonElement => {
     const control = button(key, "draw-design-testa-b", run);
     const glyph = iconEl(icon);
@@ -220,13 +216,13 @@ export function createDesignTesta(ctx: EditorContext, lifetime: Lifetime): Desig
       const push = (id: string, label: string, shortcut: string | undefined, run: () => void, opensDialog = false): void => {
         out.push({ id, group: arrangeGroup, label, run, ...(shortcut === undefined ? {} : { shortcut }), ...(opensDialog ? { opensDialog } : {}) });
       };
-      push("duplicate", t("draw.design.duplicate"), displayBinding("Mod-d"), () => ctx.duplicateSelection());
-      if (units.length === 1 && units[0]!.role === "group") push("ungroup", t("draw.design.ungroup"), displayBinding("Mod-Shift-g"), () => ctx.ungroupSelection());
-      else if (units.length > 1) push("group", t("draw.design.group"), displayBinding("Mod-g"), () => ctx.groupSelection());
+      push("duplicate", t("draw.design.duplicate"), keyOf("Mod-d", "edit.duplicate") ?? undefined, () => ctx.duplicateSelection());
+      if (units.length === 1 && units[0]!.role === "group") push("ungroup", t("draw.design.ungroup"), keyOf("Mod-Shift-g", "object.ungroup") ?? undefined, () => ctx.ungroupSelection());
+      else if (units.length > 1) push("group", t("draw.design.group"), keyOf("Mod-g", "object.group") ?? undefined, () => ctx.groupSelection());
       if (units.length > 1) push("align", t("draw.design.align_center"), undefined, () => ctx.runAction("align-center"));
-      push("front", t("draw.design.front"), displayBinding("Mod-Shift-]"), () => ctx.runAction("order-front"));
+      push("front", t("draw.design.front"), keyOf("Mod-Shift-]", "object.arrange.bringToFront") ?? undefined, () => ctx.runAction("order-front"));
     }
-    out.push({ id: "rotate", group: arrangeGroup, label: t("draw.design.rotate").replace(/…$/, ""), opensDialog: ctx.workspace === "simple", shortcut: "[ ]", run: () => rotate(allAnchor ?? ctx.stage) });
+    out.push({ id: "rotate", group: arrangeGroup, label: t("draw.design.rotate").replace(/…$/, ""), opensDialog: ctx.workspace === "simple", ...(keyOf("[ ]") === null ? {} : { shortcut: "[ ]" }), run: () => rotate(allAnchor ?? ctx.stage) });
     if (ctx.has("selection")) {
       for (const group of ctx.selectionGroups()) {
         group.items.forEach((item, at) => {
@@ -267,20 +263,20 @@ export function createDesignTesta(ctx: EditorContext, lifetime: Lifetime): Desig
     const grid = doc.createElement("div");
     grid.className = "draw-design-testa-g";
     if (arrange) {
-      grid.append(quickButton("duplicate", "draw-duplicate", t("draw.design.duplicate"), displayBinding("Mod-d"), engineOr("edit.duplicate", () => ctx.duplicateSelection())));
+      grid.append(quickButton("duplicate", "draw-duplicate", t("draw.design.duplicate"), keyOf("Mod-d", "edit.duplicate"), engineOr("edit.duplicate", () => ctx.duplicateSelection())));
       if (one && units[0]!.role === "group") {
-        grid.append(quickButton("ungroup", "draw-ungroup", t("draw.design.ungroup"), displayBinding("Mod-Shift-g"), engineOr("object.ungroup", () => ctx.ungroupSelection())));
+        grid.append(quickButton("ungroup", "draw-ungroup", t("draw.design.ungroup"), keyOf("Mod-Shift-g", "object.ungroup"), engineOr("object.ungroup", () => ctx.ungroupSelection())));
       } else if (units.length > 1) {
-        grid.append(quickButton("group", "draw-group", t("draw.design.group"), displayBinding("Mod-g"), engineOr("object.group", () => ctx.groupSelection())));
+        grid.append(quickButton("group", "draw-group", t("draw.design.group"), keyOf("Mod-g", "object.group"), engineOr("object.group", () => ctx.groupSelection())));
       }
       if (units.length > 1) grid.append(quickButton("align", "draw-align-center", t("draw.design.align_center"), null, engineOr("align.horizontalCenter", () => ctx.runAction("align-center"))));
-      grid.append(quickButton("front", "draw-order-front", t("draw.design.front"), displayBinding("Mod-Shift-]"), engineOr("object.arrange.bringToFront", () => ctx.runAction("order-front"))));
+      grid.append(quickButton("front", "draw-order-front", t("draw.design.front"), keyOf("Mod-Shift-]", "object.arrange.bringToFront"), engineOr("object.arrange.bringToFront", () => ctx.runAction("order-front"))));
     }
-    const rotateButton = quickButton("rotate", "draw-rotate", t("draw.design.rotate"), "[ ]", () => rotate(rotateButton));
+    const rotateButton = quickButton("rotate", "draw-rotate", t("draw.design.rotate"), keyOf("[ ]"), () => rotate(rotateButton));
     grid.append(rotateButton);
-    if (selection) {
-      grid.append(quickButton("lock", "draw-lock", t("draw.design.lock"), displayBinding("Mod-Shift-l"), engineOr("object.lock", () => ctx.flagSelection("locked"))));
-      grid.append(quickButton("hide", "draw-eye-off", t("draw.design.hide"), displayBinding("Mod-Shift-h"), engineOr("object.hide", () => ctx.flagSelection("hidden"))));
+    if (ctx.has("flags")) {
+      grid.append(quickButton("lock", "draw-lock", t("draw.design.lock"), keyOf("Mod-Shift-l", "object.lock"), engineOr("object.lock", () => ctx.flagSelection("locked"))));
+      grid.append(quickButton("hide", "draw-eye-off", t("draw.design.hide"), keyOf("Mod-Shift-h", "object.hide"), engineOr("object.hide", () => ctx.flagSelection("hidden"))));
     }
     block.append(grid);
     if (selection) {
@@ -382,7 +378,7 @@ export function createDesignTesta(ctx: EditorContext, lifetime: Lifetime): Desig
       // restano, spente col perché.
       block.append(heading(t("draw.design.colors"), ctx.editable() ? t("draw.design.colors.note") : ""));
       for (const entry of used) {
-        const uses = usesText(entry);
+        const uses = formatUses(entry.fills, entry.strokes);
         const control = button(`color ${entry.color}`, "draw-design-testa-crow", () => openRecolor(control, entry, used));
         control.setAttribute("aria-haspopup", "dialog");
         control.setAttribute("aria-label", t("draw.design.colors.row", { color: entry.color, uses }));
@@ -410,7 +406,10 @@ export function createDesignTesta(ctx: EditorContext, lifetime: Lifetime): Desig
     const chevron = iconEl("chevron");
     if (chevron !== null) tips.append(chevron);
     const summary = doc.createElement("span");
-    summary.textContent = [displayBinding("Mod-/"), "[ ]", displayBinding("Mod-d")].join(" · ");
+    const search = keyOf("Mod-/");
+    const duplicate = keyOf("Mod-d", "edit.duplicate");
+    const turns = keyOf("[ ]");
+    summary.textContent = [search, turns, duplicate].filter((key) => key !== null).join(" · ");
     tips.append(t("draw.design.tips"), summary);
     block.append(tips);
     if (tipsOpen) {
@@ -422,9 +421,9 @@ export function createDesignTesta(ctx: EditorContext, lifetime: Lifetime): Desig
         line.append(text);
         body.append(line);
       };
-      tip([displayBinding("Mod-/")], t("draw.design.tips.search"));
-      tip(["[", "]"], t("draw.design.tips.rotate"));
-      tip([displayBinding("Mod-d")], t("draw.design.tips.duplicate"));
+      if (search !== null) tip([search], t("draw.design.tips.search"));
+      if (turns !== null) tip(["[", "]"], t("draw.design.tips.rotate"));
+      if (duplicate !== null) tip([duplicate], t("draw.design.tips.duplicate"));
       const menu = doc.createElement("p");
       menu.textContent = t("draw.design.tips.menu");
       body.append(menu);
@@ -437,7 +436,7 @@ export function createDesignTesta(ctx: EditorContext, lifetime: Lifetime): Desig
   const signature = (): string => {
     const units = ctx.selectedUnits();
     if (units.length > 0) {
-      return ["quick", units.length, units.length === 1 ? units[0]!.role : "", ctx.has("arrange"), ctx.has("selection"), ctx.has("selection") ? allForEntries().length : 0, inAttesa, ctx.editable()].join("|");
+      return ["quick", units.length, units.length === 1 ? units[0]!.role : "", ctx.has("arrange"), ctx.has("selection"), ctx.has("selection") ? allForEntries().length : 0, inAttesa, ctx.editable(), keyOf("Mod-Shift-l", "object.lock"), tastiDelMotore(ctx)].join("|");
     }
     const model = ctx.engine.model;
     const page = ctx.scene.root.page;
@@ -447,6 +446,7 @@ export function createDesignTesta(ctx: EditorContext, lifetime: Lifetime): Desig
       page === null ? "" : ctx.measuresText([page.width, page.height]),
       ctx.currentIndex().units.length,
       ctx.editable(),
+      tastiDelMotore(ctx),
       tipsOpen,
       used.map((entry) => `${entry.color}:${entry.fills}:${entry.strokes}`).join(","),
     ].join("|");

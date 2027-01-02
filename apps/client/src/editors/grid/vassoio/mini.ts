@@ -21,8 +21,10 @@ import { useRibbonIcons } from "../comandi/icons";
 import { t as ribbonT, type RibbonKey } from "../comandi/strings";
 import { RIBBON_TABS } from "../comandi/tabs";
 import { numberFormatOf, type RibbonView } from "../comandi/tabs/base";
+import { bare } from "./pop-comune";
 import type { TrayContext } from "./sezioni";
 import { t } from "./strings-menu";
+import { isTab } from "../../../kit/sign-key";
 
 type Control = ButtonControl<RibbonView, RibbonKey> | SelectControl<RibbonView, RibbonKey>;
 
@@ -33,7 +35,6 @@ const RULE_BEFORE = new Set(["home.percent"]);
 const GLYPH_LOOK: Readonly<Record<string, string>> = { "home.bold": "", "home.italic": "of-gl-i" };
 
 const text = (label: RibbonKey | { readonly raw: string }): string => (typeof label === "string" ? ribbonT(label) : label.raw);
-const bare = (reason: string): string => reason.replace(/[.。]\s*$/, "");
 
 function controlOf(id: string): Control | null {
   for (const group of RIBBON_TABS[0]?.groups ?? []) {
@@ -169,7 +170,7 @@ export function mountTrayMini(ctx: TrayContext, host: HTMLElement): () => void {
       "keydown",
       (event) => {
         const list = officePopNow();
-        if ((event.key !== "Escape" && event.key !== "Tab") || composingKey(event) || !list || list.dataset.menuKeep === undefined) return;
+        if ((event.key !== "Escape" && !isTab(event)) || composingKey(event) || !list || list.dataset.menuKeep === undefined) return;
         event.preventDefault();
         event.stopImmediatePropagation();
         officePopOff(true);

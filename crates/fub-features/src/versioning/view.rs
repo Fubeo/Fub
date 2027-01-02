@@ -263,12 +263,13 @@ impl ViewProvider for HistoryView {
             // ridisegna a ogni scrittura, e un'anteprima che vivesse nel solo
             // albero sparirebbe al primo salvataggio di chi la sta leggendo.
             A_PREVIEW => {
-                let (Some(_), Some(ts)) = (
+                let (Some(doc), Some(ts)) = (
                     same_notes(&action, host),
                     action.payload.get(TS).and_then(|v| v.as_u64()),
                 ) else {
                     return Ok(ViewUpdate::None);
                 };
+                readable(&doc, ts, false, host)?;
                 host.set_view_state(PREVIEW_STATE, Some(serde_json::Value::from(ts)))?;
                 host.set_view_state(COMPARE_STATE, None)?;
                 // Un'altra versione in anteprima: la domanda era per quella di
@@ -279,17 +280,16 @@ impl ViewProvider for HistoryView {
             // Il confronto è la stessa anteprima vista in un altro modo: resta
             // nello stato di vista per la stessa ragione, e si chiude con lei.
             A_COMPARE | A_SHOW_TEXT => {
-                let (Some(_), Some(ts)) = (
+                let (Some(doc), Some(ts)) = (
                     same_notes(&action, host),
                     action.payload.get(TS).and_then(|v| v.as_u64()),
                 ) else {
                     return Ok(ViewUpdate::None);
                 };
+                let compare = action.action.0 == A_COMPARE;
+                readable(&doc, ts, compare, host)?;
                 host.set_view_state(PREVIEW_STATE, Some(serde_json::Value::from(ts)))?;
-                host.set_view_state(
-                    COMPARE_STATE,
-                    Some(serde_json::Value::Bool(action.action.0 == A_COMPARE)),
-                )?;
+                host.set_view_state(COMPARE_STATE, Some(serde_json::Value::Bool(compare)))?;
                 self.redraw(instance, host)
             }
             // Copiare non scrive niente nel vault: il testo va alla shell, che
@@ -364,13 +364,15 @@ impl ViewProvider for HistoryView {
                 ) else {
                     return Ok(ViewUpdate::None);
                 };
-                host.set_view_state(PREVIEW_STATE, None)?;
-                host.set_view_state(COMPARE_STATE, None)?;
-                host.set_view_state(UNDO_STATE, None)?;
+                // Prima il ripristino: se è rifiutato la nota è quella di prima,
+                // e l'anteprima aperta e l'«Annulla» di prima valgono ancora.
                 let outcome = host.run_command(
                     VERSION_RESTORE,
                     serde_json::json!({ DOC: doc.as_str(), TS: ts }),
                 )?;
+                host.set_view_state(PREVIEW_STATE, None)?;
+                host.set_view_state(COMPARE_STATE, None)?;
+                host.set_view_state(UNDO_STATE, None)?;
                 // L'annullamento che il comando ha dichiarato, se l'ha
                 // dichiarato: senza una preimmagine leggibile non promette
                 // niente, e il pannello non offre niente.
@@ -401,15 +403,17 @@ impl ViewProvider for HistoryView {
                 let Some(doc) = same_notes(&action, host) else {
                     return Ok(ViewUpdate::None);
                 };
-                let offer = RestoreUndo::current(&doc, host)?;
-                host.set_view_state(UNDO_STATE, None)?;
-                if let Some(offer) = offer {
+                // L'offerta si toglie dopo: un annullamento rifiutato non ha
+                // annullato niente, e deve potersi riprovare. Riuscito, la nota
+                // è cambiata e l'offerta è comunque scaduta.
+                if let Some(offer) = RestoreUndo::current(&doc, host)? {
                     for step in offer.undo.steps {
                         if let fub_abi::command::UndoStep::Command { command, args } = step {
                             host.run_command(&command, args)?;
                         }
                     }
                 }
+                host.set_view_state(UNDO_STATE, None)?;
                 self.redraw(instance, host)
             }
             _ => Ok(ViewUpdate::None),
@@ -442,6 +446,24 @@ fn same_notes(action: &UiAction, host: &dyn ReadApi) -> Option<DocId> {
     let drawn = action.payload.get(DOC).and_then(|v| v.as_str())?;
     let activate = host.active_context().and_then(|c| c.doc)?;
     (activate.as_str() == drawn).then_some(activate)
+}
+
+/// Se la versione `ts` si può mostrare, e con `compare` confrontare: lo si
+/// chiede **prima** di ricordarla come anteprima aperta. Ricordata, una
+/// versione col contenuto sparito o alterato tornerebbe a ogni ridisegno;
+/// rifiutata qui, chi ha scelto la riga legge perché e il pannello resta com'è.
+fn readable(doc: &DocId, ts: u64, compare: bool, host: &dyn ReadApi) -> Result<(), PluginError> {
+    let docs = read_index(host)?;
+    let found = docs
+        .get(doc.as_str())
+        .and_then(|entry| Some((entry, entry.versions.iter().find(|v| v.ts == ts)?)));
+    let (entry, version) = found.ok_or_else(|| {
+        PluginError::NotFound(Text::message(
+            NO_SUCH_VERSION,
+            vec![Arg::timestamp(WHEN, ts), Arg::text(DOC, doc.as_str())],
+        ))
+    })?;
+    view_tree::build_preview(doc, entry, version, compare, host).map(|_| ())
 }
 
 /// La Cronologia di una nota che non ha versioni, col perché (UX-033): spento
@@ -577,7 +599,9 @@ fn tree_asking(host: &dyn ReadApi, asked: Option<u64>) -> Result<UiNode, PluginE
     // L'anteprima testuale resta testo, mai HTML. Un contenuto non UTF-8
     // mostra la dimensione e resta ripristinabile come byte.
     if let Some(ts) = previewed {
-        let bytes = version_source_doc(entry, &doc, ts, host)?;
+        // Una versione che si è rotta mentre era aperta non chiude il pannello:
+        // al posto del testo c'è il perché, e la lista resta.
+        let bytes = version_source_doc(entry, &doc, ts, host);
         let current = on_disk == Some(ts);
         let note = versions
             .iter()
@@ -592,22 +616,26 @@ fn tree_asking(host: &dyn ReadApi, asked: Option<u64>) -> Result<UiNode, PluginE
             .and_then(|v| v.as_bool())
             .unwrap_or(!current);
         let payload = serde_json::json!({ DOC: doc.as_str(), TS: ts });
-        let text = std::str::from_utf8(&bytes).is_ok();
-        let body = if comparing {
-            if over_the_cap(&doc, None, host)? {
-                UiNode::text(Text::message(DIFF_CURRENT_TOO_LARGE, vec![cap_in_mib()]))
-            } else {
-                comparison(&bytes, &host.read_document_bytes(&doc)?)
+        let text = bytes
+            .as_ref()
+            .is_ok_and(|bytes| std::str::from_utf8(bytes).is_ok());
+        let body = bytes.and_then(|bytes| {
+            if comparing {
+                return Ok(if over_the_cap(&doc, None, host)? {
+                    UiNode::text(Text::message(DIFF_CURRENT_TOO_LARGE, vec![cap_in_mib()]))
+                } else {
+                    comparison(&bytes, &host.read_document_bytes(&doc)?)
+                });
             }
-        } else {
-            match String::from_utf8(bytes) {
+            Ok(match String::from_utf8(bytes) {
                 Ok(text) => UiNode::text(text),
                 Err(error) => UiNode::text(Text::message(
                     BINARY_PREVIEW,
                     vec![Arg::int("size", error.as_bytes().len() as i64)],
                 )),
-            }
-        };
+            })
+        });
+        let body = body.unwrap_or_else(|error| UiNode::text(error.message().clone()));
         // I gesti stanno sopra il testo, dove li si trova senza scorrerlo. Il
         // ripristino è l'unico primario, e c'è solo per le versioni passate:
         // ripristinare l'attuale riscriverebbe il file con ciò che contiene.

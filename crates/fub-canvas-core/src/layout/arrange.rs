@@ -372,7 +372,7 @@ impl Forest {
         let edges: Vec<(usize, usize)> = edges
             .iter()
             .copied()
-            .filter(|&(from, to)| from < count && to < count)
+            .filter(|&(from, to)| from < count && to < count && from != to)
             .collect();
         let mut outgoing = vec![Vec::new(); count];
         let mut has_incoming = vec![false; count];

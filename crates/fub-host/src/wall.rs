@@ -60,6 +60,22 @@ pub(crate) fn known_zone(name: &str) -> bool {
     TimeZone::get(name).is_ok()
 }
 
+/// Di quanti minuti l'orologio di `zone` è avanti su UTC in quell'istante, ora
+/// legale compresa. `None` se il fuso non si conosce: uno zero direbbe «UTC».
+pub(crate) fn offset_minutes(zone: &TimeZone, utc_millis: u64) -> Option<i16> {
+    if zone.is_unknown() {
+        return None;
+    }
+    let time = Timestamp::from_millisecond(i64::try_from(utc_millis).ok()?).ok()?;
+    i16::try_from(zone.to_offset(time).seconds().div_euclid(60)).ok()
+}
+
+/// Lo stesso per un fuso detto col nome: è ciò che il kernel chiede per il
+/// fuso del locale ([`fub_kernel::locale::ZoneOffset`]).
+pub(crate) fn named_offset(name: &str, utc_millis: u64) -> Option<i16> {
+    offset_minutes(&TimeZone::get(name).ok()?, utc_millis)
+}
+
 impl Zone {
     /// Il fuso di una sveglia: quello che dichiara, o quello della macchina.
     ///

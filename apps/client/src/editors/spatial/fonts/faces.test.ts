@@ -18,7 +18,6 @@ import {
   sameFamily,
   shownFamily,
   vaultNames,
-  writtenFamily,
   type FaceInfo,
   type FontRequest,
   type Generic,
@@ -77,22 +76,15 @@ describe("i nomi delle famiglie", () => {
     expect(cssFamily('Un "nome"')).toBe('"Un \\"nome\\""');
   });
 
+  it("una famiglia del vault con il nome di una parola dei CSS sta fra virgolette", () => {
+    for (const name of ["serif", "Monospace", "Inherit", "default", "Math", "emoji", "system-ui", "fangsong"]) expect(cssFamily(name)).toBe(`"${name}"`);
+    expect(parseFamilies(cssFamily("serif"))).toEqual([{ name: "serif" }]);
+  });
+
   it("si scrivono come stringhe dei CSS dentro un foglio nel markup", () => {
     expect(cssString("Inter, sans-serif")).toBe('"Inter, sans-serif"');
     expect(cssString('a"b\\c')).toBe('"a\\"b\\\\c"');
     expect(cssString("<a>&\n")).toBe('"\\3c a\\3e \\26 \\a "');
-  });
-
-  it("si scrivono in un font-family che il browser e l'export rileggono uguale", () => {
-    expect(writtenFamily("Roboto")).toBe("Roboto");
-    expect(writtenFamily("Roboto Flex")).toBe('"Roboto Flex"');
-    expect(writtenFamily("serif")).toBe('"serif"');
-    expect(writtenFamily("Café")).toBe('"Café"');
-    expect(writtenFamily('Un "nome"')).toBe("'Un \"nome\"'");
-    for (const name of ["", " Roboto", "a\\b", "a\tb", `l'"x"`]) expect(writtenFamily(name), name).toBeNull();
-    for (const name of ["Roboto", "Roboto Flex", "serif", "Café", 'Un "nome"', "Noto 日本語", "1Up"]) {
-      expect(parseFamilies(`${writtenFamily(name)}, sans-serif`), name).toEqual([{ name }, { generic: "sans-serif" }]);
-    }
   });
 });
 

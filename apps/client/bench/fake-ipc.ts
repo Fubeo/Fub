@@ -58,7 +58,7 @@ import type {
 import { catalogLanguage, resolvedLanguage } from "../src/i18n/strings";
 import { inShellLanguage } from "./fake-english";
 import { statsKind, statsTree } from "./fake-stats";
-import { frontmatterProperties, LIVE_DOC } from "./live-fixture";
+import { LIVE_DOC } from "./live-fixture";
 import { PHOTO_CRAFT, photoResources } from "./photo-fixture";
 import {
   craftSceneCraft,
@@ -1351,20 +1351,10 @@ export const api: typeof host.module.api = {
   queryIndex: (q) => timedQuery(q, async () => {
     const held = queryHolds.get(q.kind);
     if (held) await held;
-    // Le note con un'icona (`icon:` nel frontmatter), come le legge l'indice:
-    // il finto non sa leggere le proprietà, e del banco ce l'ha solo la nota
-    // della Live delle scene della pagina.
-    const asked = q.kind === "documents" ? q.matching.any[0]?.all[0]?.predicate : undefined;
-    if (q.kind === "documents" && asked?.kind === "property" && asked.filter.key === "icon") {
-      const icon = LIVE === null ? undefined : /^---\n(?:.*\n)*?icon: (.+)\n/.exec(LIVE.text)?.[1];
-      const items = icon === undefined ? [] : [{ doc: LIVE_DOC, properties: [{ key: "icon", value: icon }] }];
-      return { kind: "documents", value: { items, offset: 0, total: items.length } };
-    }
     const response = RESPONSES[q.kind];
     const result = response ? response(q) : await behind.queryIndex(q);
     if (BASE !== null && q.kind === "documents" && result.kind === "documents") {
-      // Le proprietà delle note della Base, come le leggerebbe l'indice dal
-      // frontmatter: il finto non le legge.
+      // Le proprietà delle note della Base stanno nel suo caso, non nel testo.
       return {
         ...result,
         value: { ...result.value, items: result.value.items.map((hit) => {
@@ -1372,26 +1362,6 @@ export const api: typeof host.module.api = {
           return properties === null ? hit : { ...hit, properties };
         }) },
       };
-    }
-    if (q.kind === "documents" && result.kind === "documents" && LIVE !== null && q.select?.kind === "keys") {
-      // Le classi della nota della Live (`cssclasses: [wide]`), come le
-      // leggerebbe l'indice dal frontmatter: le scene della pagina larga.
-      const classes = /^---\n(?:.*\n)*?cssclasses: \[([^\]]*)\]\n/.exec(LIVE.text)?.[1];
-      if (classes !== undefined && result.value.items.some((hit) => hit.doc === LIVE_DOC)) {
-        const value = classes.split(",").map((name) => name.trim()).filter(Boolean);
-        return {
-          ...result,
-          value: { ...result.value, items: result.value.items.map((hit) => hit.doc === LIVE_DOC ? { ...hit, properties: [{ key: "cssclasses", value }] } : hit) },
-        };
-      }
-    }
-    if (q.kind === "documents" && result.kind === "documents" && LIVE?.files && q.select?.kind === "keys") {
-      // Le proprietà delle note che la Live porta con sé (`files` del caso),
-      // come le leggerebbe l'indice dal frontmatter: la scheda della nota
-      // della scena `live-31-pezzi` mostra icona, descrizione e copertina.
-      const files = LIVE.files;
-      const items = result.value.items.map((hit) => ({ ...hit, ...frontmatterProperties(files[hit.doc]) }));
-      return { ...result, value: { ...result.value, items } };
     }
     if (q.kind === "entries" && result.kind === "entries") {
       // L'ultima modifica delle note della riga dei dati: il finto le dà

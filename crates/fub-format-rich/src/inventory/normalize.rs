@@ -1,6 +1,7 @@
 //! Il confronto fra due inventari: le differenze, le normalizzazioni
 //! dichiarate (`NORMALIZATIONS`) e le perdite.
 
+use super::plain;
 use super::*;
 
 /// Una chiave che il confronto trova diversa.
@@ -51,6 +52,14 @@ pub(crate) enum Skip {
         ns: &'static str,
         name: &'static str,
     },
+    /// Questi elementi nelle proprietà di un run che sta in un campo.
+    InField {
+        ns: &'static str,
+        names: &'static [&'static str],
+    },
+    /// Le forme che [`plain`](super::plain) toglie o riscrive prima del
+    /// conteggio.
+    Plain,
     /// Il paragrafo vuoto dopo una tabella che chiude il corpo: nel file si
     /// conta come se ci fosse.
     TrailingParagraph,
@@ -72,6 +81,11 @@ pub(crate) enum Skip {
     /// Il `w:val` vero (`true`, `1`, `on`) di questi interruttori di
     /// WordprocessingML (`CT_OnOff`): conta come la sua assenza.
     ImplicitTrue { elements: &'static [&'static str] },
+    /// L'interruzione di riga nelle sue forme: `w:cr`, e `w:br` col suo tipo
+    /// predefinito scritto (`textWrapping`), contano come `w:br` da solo.
+    LineBreak,
+    /// Un run di WordprocessingML senza contenuto, con o senza proprietà.
+    EmptyRun,
     /// Lo sporgente nullo (`w:hanging="0"`) di `w:ind`: conta come la prima
     /// riga nulla (`w:firstLine="0"`).
     ZeroHanging,
@@ -188,6 +202,22 @@ pub(crate) const NORMALIZATIONS: &[Normalization] = &[
         skip: Skip::ZeroHanging,
     },
     Normalization {
+        what: "run vuoti",
+        why: "un run senza contenuto (`<w:r><w:rPr><w:b/></w:rPr></w:r>`), che \
+              Word lascia nei rimandi e nei paragrafi vuoti: non c'è un \
+              carattere a cui dare la forma, e il codec non lo scrive. Con un \
+              testo, un campo o un oggetto il run conta, con le sue proprietà",
+        skip: Skip::EmptyRun,
+    },
+    Normalization {
+        what: "a capo",
+        why: "un'interruzione di riga scritta come ritorno (`w:cr`) o col tipo \
+              che vale quando manca (`<w:br w:type=\"textWrapping\"/>`): per \
+              ECMA-376 dicono tutte `<w:br/>`, che scrive il codec. \
+              Un'interruzione di pagina o di colonna conta, e un `w:clear` anche",
+        skip: Skip::LineBreak,
+    },
+    Normalization {
         what: "w:fldSimple",
         why: "un campo scritto nella forma semplice: il codec lo riscrive nella \
               forma complessa (inizio, istruzione, separatore, risultato, fine), \
@@ -205,6 +235,28 @@ pub(crate) const NORMALIZATIONS: &[Normalization] = &[
         skip: Skip::Elements {
             ns: NS_W,
             names: &["proofErr"],
+        },
+    },
+    Normalization {
+        what: "w:noProof in un campo",
+        why: "chiede a Word di non controllare l'ortografia del risultato di un \
+              campo; Word lo rimette quando lo ricalcola, spesso solo su una \
+              parte («Figura 1»: il numero), e il codec dà al risultato un \
+              formato solo",
+        skip: Skip::InField {
+            ns: NS_W,
+            names: &["noProof"],
+        },
+    },
+    Normalization {
+        what: "w:cnfStyle",
+        why: "in quali parti dello stile di tabella stanno una riga, una cella o \
+              un paragrafo: Word lo ricalcola dal loro posto e dalle opzioni \
+              della tabella (`w:tblLook`), che contano; il codec tiene i segni \
+              veri e corregge gli altri",
+        skip: Skip::Elements {
+            ns: NS_W,
+            names: &["cnfStyle"],
         },
     },
     Normalization {
@@ -257,6 +309,36 @@ pub(crate) const NORMALIZATIONS: &[Normalization] = &[
             prefix: "textId",
         },
     },
+    Normalization {
+        what: plain::NO_SHADING,
+        why: "uno sfondo senza motivo e senza riempimento (`<w:shd w:val=\"clear\" w:fill=\"auto\"/>`), che Google Documenti scrive su ogni corsa, paragrafo e cella: è lo sfondo che avrebbero senza, finché nessuno stile del file (né la tabella) ne mette uno. Se uno lo mette, conta",
+        skip: Skip::Plain,
+    },
+    Normalization {
+        what: plain::NO_BORDER,
+        why: "un bordo di paragrafo, di pagina o di carattere `none` è `nil`, che scrive il codec: nessun bordo. Fra le celle di una tabella i due valori si comportano in modo diverso, e contano",
+        skip: Skip::Plain,
+    },
+    Normalization {
+        what: plain::NO_LEADER,
+        why: "una tabulazione con il riempimento `none` è una tabulazione senza riempimento",
+        skip: Skip::Plain,
+    },
+    Normalization {
+        what: plain::ROW_OFF,
+        why: "una riga che «non» si ripete e «si può» dividere (`w:tblHeader` e `w:cantSplit` spenti) è una riga qualunque, finché nessuno stile del file ne parla. Se uno ne parla, conta",
+        skip: Skip::Plain,
+    },
+    Normalization {
+        what: plain::GRID_CHANGE,
+        why: "le colonne di prima di una revisione, che Google Documenti scrive in ogni tabella: Word non la mostra, e non la fa accettare né rifiutare",
+        skip: Skip::Plain,
+    },
+    Normalization {
+        what: plain::MEASURE,
+        why: "i ventesimi di punto sono numeri interi: quelli con la virgola di Google Documenti contano arrotondati, meno di mezzo ventesimo di punto. Una larghezza in percento (`100%`) conta in cinquantesimi, come la scrive Word, e una larghezza `nil` come una automatica",
+        skip: Skip::Plain,
+    },
 ];
 
 /// La normalizzazione che conta questo elemento come un campo complesso, se
@@ -289,6 +371,22 @@ pub(crate) fn side_element(parent: &str, name: &str) -> Option<(&'static str, &'
         Skip::Sides { boxes, .. } if boxes.contains(&parent) && matches!(name, "start" | "end") => {
             side(name).map(|left| (n.what, left))
         }
+        _ => None,
+    })
+}
+
+/// Un run senza contenuto non conta: la normalizzazione che lo dice.
+pub(crate) fn empty_run() -> Option<&'static str> {
+    NORMALIZATIONS
+        .iter()
+        .find_map(|n| matches!(n.skip, Skip::EmptyRun).then_some(n.what))
+}
+
+/// Il nome con cui conta un elemento di WordprocessingML che dice un'interruzione
+/// di riga in un altro modo, con la normalizzazione.
+pub(crate) fn line_break(name: &str) -> Option<(&'static str, &'static str)> {
+    NORMALIZATIONS.iter().find_map(|n| match n.skip {
+        Skip::LineBreak if name == "cr" => Some((n.what, "br")),
         _ => None,
     })
 }
@@ -429,6 +527,9 @@ pub(crate) fn equivalent_attribute(
         {
             Some((n.what, None))
         }
+        Skip::LineBreak if element == "br" && name == "type" && value.trim() == "textWrapping" => {
+            Some((n.what, None))
+        }
         Skip::ZeroHanging
             if element == "ind"
                 && name == "hanging"
@@ -471,6 +572,15 @@ pub(crate) fn empty_properties(ns: &str, name: &str) -> Option<&'static str> {
         Skip::EmptyProperties { ns: n_ns, names } if ns == n_ns && names.contains(&name) => {
             Some(n.what)
         }
+        _ => None,
+    })
+}
+
+/// La normalizzazione che salta questa proprietà di un run dentro un campo,
+/// se c'è.
+pub(crate) fn skipped_in_field(ns: &str, name: &str) -> Option<&'static str> {
+    NORMALIZATIONS.iter().find_map(|n| match n.skip {
+        Skip::InField { ns: n_ns, names } if ns == n_ns && names.contains(&name) => Some(n.what),
         _ => None,
     })
 }

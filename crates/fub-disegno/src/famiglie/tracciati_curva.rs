@@ -49,7 +49,10 @@ fn numero(x: f64) -> Value {
 /// Porta un punto `x`, `y` con le sue maniglie `in`, `out` dalla scena al
 /// documento del motore, dove ci sono; il resto lo controlla il motore.
 fn porta(o: &mut Map<String, Value>, radice: Affine) {
-    if let (Some(x), Some(y)) = (o.get("x").and_then(Value::as_f64), o.get("y").and_then(Value::as_f64)) {
+    if let (Some(x), Some(y)) = (
+        o.get("x").and_then(Value::as_f64),
+        o.get("y").and_then(Value::as_f64),
+    ) {
         let p = radice * Point::new(x, y);
         o.insert("x".into(), numero(p.x));
         o.insert("y".into(), numero(p.y));

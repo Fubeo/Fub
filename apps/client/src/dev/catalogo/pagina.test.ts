@@ -98,7 +98,7 @@ vi.mock("./carica", async (real) => {
 const { createFakeHost, developerModeSetting, rejectedTheme } = await import("../../host/fake");
 const { mountSettings } = await import("../../panels/settings");
 const { currentThemePreview, reloadThemeCatalog } = await import("../../theme/theme");
-const { COMPONENTS } = await import("../../theme/scrittoio/anatomia");
+const { LIVE_COMPONENTS } = await import("../../theme/scrittoio/anatomia");
 const { mountStrings } = await import("../../i18n/strings");
 const { openedCatalogPage } = await import("./pagina");
 
@@ -157,7 +157,7 @@ async function openSettings(developer: boolean, extra: SettingEntry[] = []): Pro
       <button id="settings-close"></button>
       <div id="settings-body"></div>
     </section>`;
-  teardown = mountSettings({ openVault: async () => {}, reloadProvider: async () => {} });
+  teardown = mountSettings({ openVault: async () => "opened", reloadProvider: async () => {} });
   document.querySelector<HTMLButtonElement>("#open-settings")!.click();
   // Le Impostazioni si aprono sulla pagina «Temi», dove sta il bottone: la
   // modalità sviluppatore sta in «Avanzate» e qui non si vede.
@@ -243,8 +243,8 @@ describe("la pagina «Tutti i componenti»", { timeout: 30_000 }, () => {
     const panel = root.querySelector<HTMLElement>('[data-panel="componenti"]')!;
     const items = [...panel.querySelectorAll<HTMLElement>(".dev-catalog-item")];
     // Ogni componente dell'anatomia, e dopo le viste dei componenti.
-    expect(items.length).toBeGreaterThan(COMPONENTS.length);
-    COMPONENTS.forEach((component, index) => {
+    expect(items.length).toBeGreaterThan(LIVE_COMPONENTS.length);
+    LIVE_COMPONENTS.forEach((component, index) => {
       const item = items[index]!;
       expect(item.querySelector(".dev-catalog-pick")!.textContent).toBe(component.name);
       expect(item.querySelectorAll(".dev-catalog-state")).toHaveLength(component.states.length);
@@ -252,18 +252,18 @@ describe("la pagina «Tutti i componenti»", { timeout: 30_000 }, () => {
     // Il primo è già scelto; un clic su un altro ne mostra il nome e gli hook.
     const info = root.querySelector<HTMLElement>(".dev-catalog-info")!;
     expect(items[0]!.getAttribute("aria-current")).toBe("true");
-    const other = COMPONENTS.findIndex((component) => component.states.length >= 3 && component.hooks.length > 0);
+    const other = LIVE_COMPONENTS.findIndex((component) => component.states.length >= 3 && component.hooks.length > 0);
     items[other]!.querySelector<HTMLButtonElement>(".dev-catalog-pick")!.click();
     expect(items[0]!.hasAttribute("aria-current")).toBe(false);
     expect(items[other]!.getAttribute("aria-current")).toBe("true");
-    expect(info.querySelector(".dev-catalog-info-title")!.textContent).toBe(COMPONENTS[other]!.name);
+    expect(info.querySelector(".dev-catalog-info-title")!.textContent).toBe(LIVE_COMPONENTS[other]!.name);
     expect([...info.querySelectorAll(".dev-catalog-hooks code")].map((code) => code.textContent)).toEqual(
-      COMPONENTS[other]!.hooks.map((hook) => `.${hook}`),
+      LIVE_COMPONENTS[other]!.hooks.map((hook) => `.${hook}`),
     );
 
     info.querySelector<HTMLButtonElement>(".settings-btn")!.click();
     await vi.waitFor(() => expect(box.clipboard).toHaveBeenCalledTimes(1));
-    expect(box.clipboard).toHaveBeenCalledWith(COMPONENTS[other]!.hooks.map((hook) => `.${hook}`).join("\n"));
+    expect(box.clipboard).toHaveBeenCalledWith(LIVE_COMPONENTS[other]!.hooks.map((hook) => `.${hook}`).join("\n"));
 
     openedCatalogPage()!.close();
   });

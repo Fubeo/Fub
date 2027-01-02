@@ -25,6 +25,7 @@ import type { CampioneDocumento, CampioniDocumento, ContestoSezione, ColoriSelez
 import type { MotoreDelDisegno } from "../motore/gesti";
 import { elementChildren, type ContainerNode, type DocumentModel } from "../scene/model";
 import { t } from "../strings";
+import { bozzaIn, fuocoDi } from "./kept-focus";
 import { resourcesOf } from "./resources";
 
 /// Il pannello Risorse, come lo monta l'editor nella sua scheda.
@@ -48,6 +49,8 @@ export interface OpzioniPannelloRisorse {
   readonly modello: () => DocumentModel | null;
   /// La selezione di adesso.
   readonly selezione: () => Selezione;
+  /// Il riempimento e il contorno della selezione, che «Temi di colore» salva; senza, non ce ne sono.
+  readonly colori?: () => ColoriSelezione;
 }
 
 /// Una lista di sezioni montata dentro un contenitore: le sezioni che si
@@ -143,9 +146,12 @@ export function campioniNonUsati(modello: DocumentModel): string[] {
 
 /// I campioni del documento per le sezioni della scheda: l'elenco subito, quelli non usati quando
 /// servono.
-function campioniPerSezioni(modello: DocumentModel | null): CampioniDocumento {
+function campioniPerSezioni(leggi: () => DocumentModel | null): CampioniDocumento {
+  const modello = leggi();
+  const elenco = (di: DocumentModel | null): CampioneDocumento[] => (di === null ? [] : campioniDel(di));
   return {
-    elenco: modello === null ? [] : campioniDel(modello),
+    elenco: elenco(modello),
+    adesso: () => elenco(leggi()),
     nonUsati: () => (modello === null ? [] : campioniNonUsati(modello)),
   };
 }
@@ -204,6 +210,7 @@ function sezioneCampioni(modello: () => DocumentModel | null): Sezione {
 /// sezioni che la selezione vuole, nell'ordine di `elenco`.
 export function createSezioniList(host: HTMLElement, life: Lifetime, opzioni: OpzioniSezioniList): SezioniList {
   const montate = new Map<Sezione, Montata>();
+  const bozza = bozzaIn(host, life);
   /// Un giro è in attesa del suo fotogramma, e il suo numero per annullarlo.
   let pendente = false;
   let frame = 0;
@@ -260,13 +267,21 @@ export function createSezioniList(host: HTMLElement, life: Lifetime, opzioni: Op
     return m;
   }
 
+  /// Il titolo dove un giro ha lasciato il fuoco perché il corpo non era ancora arrivato.
+  let sulTitolo: { readonly titolo: HTMLElement; readonly tieni: () => void } | null = null;
+
   /// Chiude il giro in corso: il disposer della sezione e la sua vita.
   function chiudi(m: Montata): void {
     const fine = m.fine;
     const giro = m.giro;
     m.fine = null;
     m.giro = null;
-    fine?.();
+    // Una sezione che non si chiude bene non ferma le altre né il suo giro.
+    try {
+      fine?.();
+    } catch (error) {
+      console.error(`sezione «${m.sezione.id}»: la chiusura non riesce`, error);
+    }
     giro?.close();
   }
 
@@ -297,7 +312,9 @@ export function createSezioniList(host: HTMLElement, life: Lifetime, opzioni: Op
       rileggi: () => opzioni.rileggi?.(),
       vita: giro,
       mostra: (visibile) => {
-        if (!giro.closed) m.root.hidden = !visibile;
+        if (giro.closed) return;
+        m.root.hidden = !visibile;
+        if (visibile) torna(m);
       },
     };
     try {
@@ -305,9 +322,21 @@ export function createSezioniList(host: HTMLElement, life: Lifetime, opzioni: Op
       m.fine = typeof fine === "function" ? fine : null;
     } catch {
       chiudi(m);
+      m.corpo.replaceChildren();
       m.errore.textContent = t("draw.resources.failed");
       m.errore.hidden = false;
       m.riprova.hidden = false;
+    }
+  }
+
+  /// Vero se la selezione vuole la sezione. Una che non sa rispondere resta
+  /// fuori, senza fermare le altre.
+  function voluta(sezione: Sezione, sel: ReturnType<OpzioniSezioniList["selezione"]>): boolean {
+    try {
+      return sezione.quando?.(sel) ?? true;
+    } catch (error) {
+      console.error(`sezione «${sezione.id}»: non dice se serve`, error);
+      return false;
     }
   }
 
@@ -316,7 +345,7 @@ export function createSezioniList(host: HTMLElement, life: Lifetime, opzioni: Op
   function rifai(): void {
     if (closed) return;
     const sel = opzioni.selezione();
-    const visibili = opzioni.elenco().filter((sezione) => sezione.quando?.(sel) ?? true);
+    const visibili = opzioni.elenco().filter((sezione) => voluta(sezione, sel));
     // Una sezione montata che non è più fra le visibili (la selezione non la
     // vuole più) si smonta; le altre si rifanno. Le sezioni si cercano per
     // oggetto, non per id: un id di famiglia può coincidere con quello di
@@ -334,9 +363,29 @@ export function createSezioniList(host: HTMLElement, life: Lifetime, opzioni: Op
       }
       return m;
     });
+    const prima = document.activeElement;
+    const tieni = fuocoDi(host, bozza);
+    // Prima di staccarle: un campo che esce dalla pagina può perdere il fuoco, e confermerebbe un
+    // testo a metà sul disegno di prima.
+    for (const m of nuove) chiudi(m);
     // L'ordine nel contenitore è quello di `visibili`.
     host.replaceChildren(...nuove.map((m) => m.root));
     for (const m of nuove) disegna(m);
+    tieni();
+    const ora = document.activeElement;
+    const titolo = nuove.find((m) => m.toggle === ora)?.toggle;
+    if (titolo === undefined) sulTitolo = null;
+    else if (titolo !== prima) sulTitolo = { titolo, tieni };
+  }
+
+  /// Il corpo di `m` è arrivato dopo il giro: il fuoco che aspettava sul titolo torna al suo controllo.
+  function torna(m: Montata): void {
+    if (sulTitolo?.titolo !== m.toggle) return;
+    const { titolo, tieni } = sulTitolo;
+    sulTitolo = null;
+    if (document.activeElement !== titolo) return;
+    titolo.blur();
+    tieni();
   }
 
   /// Un solo giro per fotogramma, anche se la selezione cambia in fretta: una
@@ -375,7 +424,7 @@ export function createSezioniList(host: HTMLElement, life: Lifetime, opzioni: Op
     aggiorna: pianifica,
     porta(id) {
       const m = [...montate.values()].find((each) => each.sezione.id === id);
-      if (m === undefined) return false;
+      if (m === undefined || m.root.hidden) return false;
       m.toggle.setAttribute("aria-expanded", "true");
       m.body.hidden = false;
       m.root.scrollIntoView?.({ block: "nearest" });
@@ -421,7 +470,8 @@ export function createResourcesPanel(life: Lifetime, opzioni: OpzioniPannelloRis
     },
     selezione: opzioni.selezione,
     motore: () => motore,
-    campioni: () => campioniPerSezioni(opzioni.modello()),
+    ...(opzioni.colori === undefined ? {} : { colori: opzioni.colori }),
+    campioni: () => campioniPerSezioni(opzioni.modello),
   });
 
   life.add(() => {

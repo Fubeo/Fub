@@ -37,7 +37,7 @@ pub(crate) fn call_rewrite_links(
     crate::limits::renew(&mut *store);
     let answered = links
         .call_rewrite_links(&mut *store, &source_wit, &ctx_wit, &rewrites_wit)
-        .map_err(|error| FormatError::Parse(format!("il componente è caduto: {error:#}")))?
+        .map_err(|error| FormatError::Parse(crate::component::crash_text(&error)))?
         .map_err(tr::from_format_error)?;
     let Some(edits) = answered else {
         return Ok(None);
@@ -77,7 +77,7 @@ pub(crate) fn call_format_link(
     crate::limits::renew(&mut *store);
     edits
         .call_format_link(&mut *store, &ctx_wit, &link_wit)
-        .map_err(|error| FormatError::Serialize(format!("il componente è caduto: {error:#}")))?
+        .map_err(|error| FormatError::Serialize(crate::component::crash_text(&error)))?
         .map_err(tr::from_format_error)
 }
 
@@ -103,7 +103,7 @@ pub(crate) fn call_set_task_state(
     crate::limits::renew(&mut *store);
     let answered = edits
         .call_set_task_state(&mut *store, &source_wit, marker_wit, done)
-        .map_err(|error| FormatError::Parse(format!("il componente è caduto: {error:#}")))?
+        .map_err(|error| FormatError::Parse(crate::component::crash_text(&error)))?
         .map_err(tr::from_format_error)?;
     let Some(edits) = answered else {
         return Ok(None);

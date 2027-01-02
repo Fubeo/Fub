@@ -14,7 +14,7 @@ import type { GrafoChart } from "./chart";
 import type { Graphics } from "./looks";
 import { arrowHead, EG, edgeGeom, HEAD_L, HEAD_N } from "./paint/edges";
 import type { NodeStyle, PathIx, PathLayer, ThemeColors } from "./paint/types";
-import { clearPath, currentPath, findPath, onPathChange, setPath, type GraphPath } from "./path";
+import { clearPath, currentPath, findPath, onPathChange, setPath, shown, type GraphPath } from "./path";
 import type { World } from "./sim";
 
 export interface PathViewOptions {
@@ -39,6 +39,17 @@ export function createPathView(options: PathViewOptions): PathView {
   const { stage, chart, isLocalScope, switchToAllScope, seedNote, lifetime } = options;
   const race = new Race();
   lifetime.add(() => race.cancel());
+
+  // Il grafo disegnato resta quello di quando si è aperto finché non lo si
+  // aggiorna: una nota rinominata nel frattempo vi sta ancora col nome di prima.
+  const drawnAs = new Map<string, string>();
+  const namedNow = new Map<string, string>();
+  const noteRenamed = (from: string, to: string): void => {
+    const drawn = drawnAs.get(from) ?? from;
+    drawnAs.delete(from);
+    drawnAs.set(to, drawn);
+    namedNow.set(drawn, to);
+  };
 
   let cachedPath: GraphPath | null = null;
   let cachedWorld: World | null = null;
@@ -71,7 +82,7 @@ export function createPathView(options: PathViewOptions): PathView {
     cachedPath = P;
     cachedWorld = s.w;
     const w = s.w;
-    const ix = P.ids.map((id) => s.idx.get(id));
+    const ix = P.ids.map((id) => s.idx.get(drawnAs.get(id) ?? id));
     const ok = ix.every((i) => i !== undefined);
     const set = new Set<number>(ix.filter((i): i is number => i !== undefined));
     const end = new Set<number>();
@@ -103,7 +114,7 @@ export function createPathView(options: PathViewOptions): PathView {
 
   const titleOf = (id: string): string => {
     const s = chart.state();
-    const idx = s.idx.get(id);
+    const idx = drawnAs.has(id) ? undefined : s.idx.get(id);
     if (idx !== undefined && s.meta[idx]?.t) return s.meta[idx]!.t;
     return pageName(id);
   };
@@ -116,7 +127,7 @@ export function createPathView(options: PathViewOptions): PathView {
     }
     const ix = computeIx();
     if (!ix) {
-      if (isLocalScope()) switchToAllScope();
+      removePill();
       return;
     }
     const doc = stage.ownerDocument;
@@ -127,7 +138,7 @@ export function createPathView(options: PathViewOptions): PathView {
       stage.append(pillEl);
       pillEl.addEventListener("click", (ev) => {
         if (ev.target instanceof Element && ev.target.closest('[data-gp="x"]')) {
-          clearPath();
+          clear();
           stage.focus({ preventScroll: true });
         }
       });
@@ -322,21 +333,32 @@ export function createPathView(options: PathViewOptions): PathView {
     },
   };
 
+  const hide = () => {
+    layer.frame = false;
+    removePill();
+    chart.state().labels.labDirty = true;
+    chart.kick(0);
+  };
+
   const apply = () => {
     const P = currentPath();
-    const s = chart.state();
     if (!P) {
-      layer.frame = false;
-      removePill();
-      s.labels.labDirty = true;
-      chart.kick(0);
+      hide();
       return;
     }
     const ix = computeIx();
     if (!ix) {
-      if (isLocalScope()) switchToAllScope();
+      hide();
+      if (isLocalScope()) {
+        if (!shown.has(P)) switchToAllScope();
+      } else if (!shown.has(P)) {
+        notify(t("grafo.path.not_in_graph"));
+        shown.add(P);
+      }
       return;
     }
+    shown.add(P);
+    const s = chart.state();
     layer.frame = true;
     t0 = performance.now();
     s.follow = true;
@@ -354,7 +376,17 @@ export function createPathView(options: PathViewOptions): PathView {
     chart.kick(0);
   };
 
-  lifetime.add(onPathChange(() => apply()));
+  lifetime.add(onPathChange((path, renamed) => {
+    if (renamed) {
+      // La strada è la stessa: cambia il nome nella pillola, non l'inquadratura.
+      noteRenamed(renamed.from, renamed.to);
+      if (pillEl && path?.ids.includes(renamed.to)) renderPill();
+      return;
+    }
+    // Una strada tolta o messa da altrove vince su quella ancora in cerca.
+    race.cancel();
+    apply();
+  }));
   lifetime.add(
     onLanguage(() => {
       if (currentPath()) renderPill();
@@ -374,12 +406,17 @@ export function createPathView(options: PathViewOptions): PathView {
       notify(t("grafo.path.open_first"));
       return;
     }
-    if (seed === m.id) {
+    const target = namedNow.get(m.id) ?? m.id;
+    if (seed === target) {
       notify(t("grafo.path.same_note", { title: m.t }));
       return;
     }
     void race.last(async (expected) => {
-      const res = await expected(findPath(seed, m.id));
+      const res = await expected(findPath(seed, target).catch(() => null));
+      if (!res) {
+        notify(t("grafo.state.error"), "guasto");
+        return;
+      }
       if ("miss" in res) {
         if (res.miss === "none") {
           notify(t("grafo.path.none_between", { from: titleOf(seed), to: m.t }));
@@ -395,17 +432,18 @@ export function createPathView(options: PathViewOptions): PathView {
   };
 
   const clear = (): boolean => {
+    // Una strada ancora in cerca non si accende dopo che la si è tolta.
+    race.cancel();
     if (!currentPath()) return false;
     clearPath();
     return true;
   };
 
+  // Chi crea la vista chiama sempre `onRebuild()` subito dopo.
   const onRebuild = () => {
     cachedWorld = null;
     apply();
   };
-
-  if (currentPath()) apply();
 
   return { layer, pathTo, clear, onRebuild };
 }

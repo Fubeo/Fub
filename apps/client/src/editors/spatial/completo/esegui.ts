@@ -16,7 +16,7 @@ import type { InFila } from "../motore/fila";
 import type { MotoreDelDisegno } from "../motore/gesti";
 import type { ArgomentiRifiutati } from "../motore/sessione";
 import { motivoDellaRisposta, perduta } from "../motore/in-viaggio";
-import { SUL_LIVELLO_CORRENTE } from "../motore/livello-gesto";
+import { colLivello } from "../motore/livello-gesto";
 import { motivoDelRifiuto } from "../motore/rifiuto";
 import type { Op } from "../scene/ops";
 import { t } from "../strings";
@@ -39,7 +39,16 @@ export interface AzioniEsito {
   readonly commit: (ops: readonly Op[], nome: string) => boolean;
   readonly seleziona: (ids: readonly string[]) => void;
   readonly annuncia: (testo: string) => void;
+  /// Dice perché un comando non si è fatto, anche a chi guarda
+  /// (`ctx.refuse`); senza, lo dice `annuncia`.
+  readonly rifiuta?: (testo: string) => void;
+  /// Chiesta prima del `commit`: la funzione che dà, chiamata dopo, dice i
+  /// connettori scelti che il comando ha staccato dai loro oggetti, o niente.
+  readonly staccati?: () => () => string;
 }
+
+/// Con che cosa si dice un rifiuto: `rifiuta`, o `annuncia` per chi non lo dà.
+export const rifiuto = (azioni: Pick<AzioniEsito, "annuncia" | "rifiuta">): ((testo: string) => void) => azioni.rifiuta ?? azioni.annuncia;
 
 /// La finestra di un comando con parametri: il suo schema e le sue parole, che
 /// dà la famiglia quando è arrivata. `null` se la famiglia non ne ha una.
@@ -65,9 +74,9 @@ export interface DipendenzeComando extends AzioniEsito {
   /// Media e Media e unisci li mandano nel `value` (`anchors`). Senza, o vuoti,
   /// quei comandi valgono sui tracciati scelti interi.
   readonly punti?: () => readonly DrawingAnchor[];
-  /// L'id di Fub del livello corrente del disegno (`livello-corrente.ts`), o
-  /// `null` se non ce n'è uno con un id: Sposta sul livello corrente lo manda
-  /// nel `value` (`layer`). Senza, il ponte usa il livello più alto libero.
+  /// L'id del livello corrente per il motore (`livelloPerMotore`): i comandi
+  /// che valgono lì lo mandano nel `value` (`layer`). Senza, o con `null`, il
+  /// ponte usa il livello più alto libero.
   readonly livello?: () => string | null;
   /// Mette l'anteprima sul foglio, o la toglie con `null`.
   readonly anteprima: (anteprima: DrawingPreview | null) => void;
@@ -82,9 +91,36 @@ export interface DipendenzeComando extends AzioniEsito {
   /// I comandi con finestra la cui finestra è aperta o si sta aprendo, per id: un secondo
   /// comando sulla stessa voce (un doppio clic) non apre una finestra in più. Senza, nessuna guardia.
   readonly finestreAperte?: Set<string>;
+  /// Il lato del colore, riempimento o contorno, che la sezione Colore mostra attivo. I tasti X e /
+  /// valgono su quello, anche quando il motore è ripartito e tiene davanti l'altro. Senza, decide il motore.
+  readonly lato?: LatoDelColore;
   /// Un effetto applicato con OK dalla sua finestra, coi valori della finestra: è l'«Ultimo
   /// effetto» (come VectorCraft). Le opzioni di un effetto già applicato non lo cambiano.
   readonly effettoApplicato?: (voce: VoceIndice, valori: Readonly<Record<string, ValoreCampo>>) => void;
+}
+
+/// Il lato attivo del colore, come lo leggono e lo cambiano i comandi del motore.
+export interface LatoDelColore {
+  leggi(): "fill" | "stroke";
+  /// Il motore ha portato davanti `lato`: chi lo mostra si ridisegna.
+  porta(lato: "fill" | "stroke"): void;
+}
+
+const ALTERNA_LATO = "disegno.paint.toggleActive";
+const NESSUN_COLORE = "disegno.paint.none";
+
+/// X e / chiesti senza un lato: partono per il lato che si vede attivo.
+function sulLatoAttivo(id: string, valore: Readonly<Record<string, unknown>>, lato: LatoDelColore | undefined): { readonly id: string; readonly valore: Readonly<Record<string, unknown>> } {
+  if (lato === undefined) return { id, valore };
+  if (id === ALTERNA_LATO && !("fill" in valore)) return { id, valore: { ...valore, fill: lato.leggi() !== "fill" } };
+  if (id === NESSUN_COLORE) return { id: lato.leggi() === "fill" ? "disegno.paint.setFill" : "disegno.paint.setStroke", valore: { none: true } };
+  return { id, valore };
+}
+
+/// Il lato che `paint.toggleActive` ha portato davanti, dalla sua lettura (`{fillActive}`).
+function latoDaLettura(lettura: unknown): "fill" | "stroke" | null {
+  const davanti = comeOggetto(lettura).fillActive;
+  return typeof davanti === "boolean" ? (davanti ? "fill" : "stroke") : null;
 }
 
 /// I comandi del motore che passano dagli appunti del Completo (`appunti.ts`). Le
@@ -142,14 +178,10 @@ const SUI_PUNTI_SCELTI: ReadonlySet<string> = new Set([
 
 /// Il valore di partenza del comando `id`: quello fisso della voce, più i punti
 /// scelti adesso per un comando che li usa e non li ha già, o il livello
-/// corrente per Sposta sul livello corrente.
+/// corrente per un comando che vale lì.
 function valoreDi(id: string, valore: unknown, dipendenze: DipendenzeComando): Readonly<Record<string, unknown>> {
   const base = comeOggetto(valore);
-  if (id === SUL_LIVELLO_CORRENTE && !("layer" in base)) {
-    const livello = dipendenze.livello?.() ?? null;
-    return livello === null ? base : { ...base, layer: livello };
-  }
-  if (!SUI_PUNTI_SCELTI.has(id) || "anchors" in base) return base;
+  if (!SUI_PUNTI_SCELTI.has(id) || "anchors" in base) return colLivello(id, base, dipendenze.livello?.() ?? null);
   const punti = dipendenze.punti?.() ?? [];
   return punti.length === 0 ? base : { ...base, anchors: [...punti] };
 }
@@ -199,40 +231,42 @@ export async function chiama(
   return esito === null || "kind" in esito ? null : esito;
 }
 
-/// Un esito che non è un'anteprima: la selezione, le operazioni in un passo, e
+/// Un esito che non è un'anteprima: le operazioni in un passo, la selezione, e
 /// lo si dice, con le perdite dell'esito se ce ne sono. Un rifiuto del motore si dice col suo motivo (`motivoDelRifiuto`,
 /// come per i colori) e non cambia niente. `true` se il comando è andato: le
 /// operazioni sono entrate (o non ce n'erano), senza un rifiuto.
 export function applicaEsito(esito: DrawingOutcome, etichetta: string, azioni: AzioniEsito): boolean {
+  const rifiuta = rifiuto(azioni);
   if (esito.refused !== null) {
-    azioni.seleziona(esito.selection);
+    // La selezione resta quella che c'è: un rifiuto del motore la porta vuota.
     const motivo = motivoDelRifiuto(esito.refused);
     // Un oggetto bloccato nella selezione dice da sé di sbloccarlo o toglierlo (T13).
     if (motivo === "draw.reason.lockedSelection") {
-      azioni.annuncia(t(motivo));
+      rifiuta(t(motivo));
       return false;
     }
-    azioni.annuncia(motivo === null ? t("draw.completo.key.unchanged", { command: etichetta }) : t("draw.rejected", { reason: t(motivo) }));
+    rifiuta(motivo === null ? t("draw.completo.key.unchanged", { command: etichetta }) : t("draw.rejected", { reason: t(motivo) }));
     return false;
   }
   const ops = azioni.leggi(esito.ops);
   if (ops === null) {
-    azioni.annuncia(t("draw.completo.key.failed"));
+    rifiuta(t("draw.completo.key.failed"));
     return false;
   }
+  const staccati = azioni.staccati?.();
   if (ops.length > 0 && !azioni.commit(ops, etichetta)) {
-    azioni.annuncia(t("draw.completo.key.failed"));
+    rifiuta(t("draw.completo.key.failed"));
     return false;
   }
   azioni.seleziona(esito.selection);
   // Quello che il comando non ha potuto scrivere (per esempio le sfumature di
   // «Campioni predefiniti») si dice con la frase del motore, mai in silenzio.
   const perdite = esito.losses.map((perdita) => perdita.detail).join(" ");
-  azioni.annuncia(
-    perdite === ""
-      ? t("draw.completo.key.done", { command: etichetta })
-      : t("draw.completo.key.doneWithLosses", { command: etichetta, losses: perdite }),
-  );
+  const fatto = perdite === ""
+    ? t("draw.completo.key.done", { command: etichetta })
+    : t("draw.completo.key.doneWithLosses", { command: etichetta, losses: perdite });
+  const nota = staccati?.() ?? "";
+  azioni.annuncia(nota === "" ? fatto : `${fatto} ${nota}`);
   return true;
 }
 
@@ -241,7 +275,7 @@ export function applicaEsito(esito: DrawingOutcome, etichetta: string, azioni: A
 /// modificabile. `true` solo se il comando è andato.
 export function applicaRisposta(esito: DrawingOutcome | ArgomentiRifiutati, etichetta: string, azioni: AzioniEsito): boolean {
   if ("kind" in esito) {
-    azioni.annuncia(esito.message);
+    rifiuto(azioni)(esito.message);
     return false;
   }
   return applicaEsito(esito, etichetta, azioni);
@@ -299,7 +333,7 @@ export function eseguiVoce(voce: VoceIndice, dipendenze: DipendenzeComando, altr
     return dipendenze.finestra(voce).then((opzioni) => {
       if (opzioni === null) {
         libera();
-        dipendenze.annuncia(t("draw.completo.key.nowindow"));
+        rifiuto(dipendenze)(t("draw.completo.key.nowindow"));
         return false;
       }
       if (dipendenze.vita.closed) {
@@ -319,8 +353,16 @@ export function eseguiVoce(voce: VoceIndice, dipendenze: DipendenzeComando, altr
         // I valori che il motore non prende: la finestra dice la sua frase e resta aperta.
         if ("kind" in esito) return { anteprima: null, rifiuto: null, argomenti: esito.message };
         // OK manda il comando una volta sola: un passo della cronologia.
-        if (!anteprima) applicaEsito(esito, etichetta, dipendenze);
-        if (!anteprima && esito.refused === null && altro === undefined && voce.fonte === "effetto") dipendenze.effettoApplicato?.(voce, valori);
+        if (!anteprima) {
+          const andato = applicaEsito(esito, etichetta, dipendenze);
+          // Il disegno non l'ha preso: la finestra resta aperta coi suoi valori.
+          if (!andato && esito.refused === null) return { anteprima: null, rifiuto: "not_ready" };
+          if (andato && altro === undefined && voce.fonte === "effetto") dipendenze.effettoApplicato?.(voce, valori);
+        }
+        // Trova successivo senza un altro testo: si dice così, e le parole restano da cambiare.
+        if (voce.id === "edit.findNext" && esito.refused === "empty") {
+          return { anteprima: null, rifiuto: null, argomenti: t("draw.completo.find.none") };
+        }
         return { anteprima: esito.preview, rifiuto: esito.refused };
       };
       // La finestra risolve quando si chiude (OK, Annulla o Esc): allora la voce è di nuovo libera.
@@ -354,26 +396,30 @@ export function eseguiVoce(voce: VoceIndice, dipendenze: DipendenzeComando, altr
   return dipendenze.carica.famiglia(voce.famiglia).then(async (stato) => {
     if (dipendenze.vita.closed) return false;
     if (stato.kind !== "pronta") {
-      dipendenze.annuncia(t("draw.window.failed"));
+      rifiuto(dipendenze)(t("draw.window.failed"));
       partito?.(perduta(t("draw.window.failed")));
       return false;
     }
     const parti = async (): Promise<boolean> => {
       if (dipendenze.vita.closed) return false;
-      const esito = await chiamaConArgomenti(dipendenze, comando.id, valoreDi(comando.id, comando.valore, dipendenze), false);
+      const chiesto = sulLatoAttivo(comando.id, valoreDi(comando.id, comando.valore, dipendenze), dipendenze.lato);
+      const esito = await chiamaConArgomenti(dipendenze, chiesto.id, chiesto.valore, false);
       if (dipendenze.vita.closed) return false;
       if (esito === null) {
-        dipendenze.annuncia(t("draw.window.unanswered"));
+        rifiuto(dipendenze)(t("draw.window.unanswered"));
         return false;
       }
-      return applicaRisposta(esito, etichetta, dipendenze);
+      const andata = applicaRisposta(esito, etichetta, dipendenze);
+      const davanti = andata && comando.id === ALTERNA_LATO && !("kind" in esito) ? latoDaLettura(esito.reading) : null;
+      if (davanti !== null) dipendenze.lato?.porta(davanti);
+      return andata;
     };
     if (dipendenze.inFila === undefined) return parti();
     const andato = await dipendenze.inFila(parti, () => {
       if (!dipendenze.vita.closed) dipendenze.annuncia(t("draw.queued"));
     });
     if (andato === null && !dipendenze.vita.closed) {
-      dipendenze.annuncia(t("draw.window.unanswered"));
+      rifiuto(dipendenze)(t("draw.window.unanswered"));
       partito?.(perduta(t("draw.window.unanswered")));
     }
     return andato === true;

@@ -89,6 +89,12 @@ fn every_char_prop_round_trips() {
         highlight: Some(Highlight::Turquoise),
         shading: Some(Rgb(0xEE, 0xEE, 0x00)),
         border: Some(Border { style: BorderStyle::Double, width: 1.5, color: Some(Rgb(0xC0, 0, 0)), space: 2.0 }),
+        border_theme: Some(wordcraft_doc::props::ThemeColor {
+            name: wordcraft_doc::props::ThemeColorName::Accent3,
+            slot: 6,
+            change: Some(wordcraft_doc::props::ThemeColorChange::Tint(255)),
+            fixed: Some(Rgb(0xC0, 0, 0)),
+        }),
         vert_align: Some(VertAlign::Superscript),
         caps: Some(true),
         small_caps: Some(false),
@@ -133,6 +139,10 @@ fn every_char_prop_round_trips() {
         font_cs: Some("B Nazanin".into()),
         font_ea: Some("宋体".into()),
         font_ea_theme: Some(wordcraft_doc::props::ThemeFont::MinorEastAsia),
+        // The Latin slots are written while they name `font` in the document's theme (below).
+        font_ascii_theme: Some(wordcraft_doc::props::ThemeFont::MinorHAnsi),
+        font_hansi_theme: Some(wordcraft_doc::props::ThemeFont::MinorAscii),
+        font_cs_theme: Some(wordcraft_doc::props::ThemeFont::MinorBidi),
         size_cs: Some(13.0),
         bold_cs: Some(false),
         italic_cs: Some(true),
@@ -146,13 +156,42 @@ fn every_char_prop_round_trips() {
             vert_compress: Some(true),
         }),
         link: None,
+        // Only with a link: `link_tooltip_and_history_round_trip`.
+        link_tooltip: None,
+        link_history: None,
+        link_frame: None,
         ins: None,
         del: None,
         fmt_change: None,
+        // Theme colours are written while they name the colour beside them (the theme is below).
+        color_theme: Some(wordcraft_doc::props::ThemeColor {
+            name: wordcraft_doc::props::ThemeColorName::Accent1,
+            slot: 4,
+            change: None,
+            fixed: Some(Rgb(0xAA, 0x10, 0x21)),
+        }),
+        underline_color_theme: Some(wordcraft_doc::props::ThemeColor {
+            name: wordcraft_doc::props::ThemeColorName::Text2,
+            slot: 2,
+            change: None,
+            fixed: None,
+        }),
+        shading_theme: Some(wordcraft_doc::props::ThemeColor {
+            name: wordcraft_doc::props::ThemeColorName::Accent2,
+            slot: 5,
+            change: Some(wordcraft_doc::props::ThemeColorChange::Tint(255)),
+            fixed: Some(Rgb(0xEE, 0xEE, 0x00)),
+        }),
+        font_hint: Some(wordcraft_doc::props::FontHint::EastAsia),
     };
     let auto =
         CharProps { color: Some(TextColor::Auto), highlight: Some(Highlight::None), vert_align: Some(VertAlign::Subscript), ..Default::default() };
-    let d = doc_with(vec![para_runs(&[("plain ", CharProps::default()), ("everything", all.clone()), (" auto", auto.clone())])]);
+    let mut d = doc_with(vec![para_runs(&[("plain ", CharProps::default()), ("everything", all.clone()), (" auto", auto.clone())])]);
+    d.settings.minor_font = "Georgia".into();
+    d.settings.theme_colors[4] = Rgb(0xAA, 0x10, 0x20);
+    d.settings.theme_colors[2] = Rgb(1, 2, 3);
+    d.settings.theme_colors[5] = Rgb(0xEE, 0xEE, 0x00);
+    d.settings.theme_colors[6] = Rgb(0xC0, 0, 0);
     let r = rt(&d);
     let p = paras(&r)[0];
     assert_eq!(p.text, "plain everything auto");
@@ -160,6 +199,22 @@ fn every_char_prop_round_trips() {
     assert_eq!(p.runs[1].props, all);
     assert_eq!(p.runs[2].props, auto);
     assert_eq!(p.runs[0].props, CharProps::default());
+}
+
+#[test]
+fn link_tooltip_and_history_round_trip() {
+    use wordcraft_doc::props::LinkHistory;
+    let link = |tooltip: Option<&str>, link_history| CharProps {
+        link: Some("https://example.invalid/".into()),
+        link_tooltip: tooltip.map(Into::into),
+        link_history,
+        ..Default::default()
+    };
+    let props = [link(Some("Go"), None), link(None, Some(LinkHistory::Off)), link(Some("On"), Some(LinkHistory::Omitted))];
+    let d = doc_with(props.iter().map(|p| para_runs(&[("here", p.clone())])).collect());
+    let r = rt(&d);
+    let read: Vec<_> = paras(&r).iter().map(|p| p.runs[0].props.clone()).collect();
+    assert_eq!(read, props);
 }
 
 #[test]
@@ -231,6 +286,23 @@ fn every_para_prop_round_trips() {
         snap_to_grid: Some(false),
         text_alignment: Some(TextAlignment::Top),
         list_item: None, // not a DOCX property
+        shading_theme: Some(wordcraft_doc::props::ThemeColor {
+            name: wordcraft_doc::props::ThemeColorName::Accent3,
+            slot: 6,
+            change: None,
+            fixed: Some(Rgb(0xDD, 0xEE, 0xFF)),
+        }),
+        cnf: None, // only in a table: see its own test
+        borders_theme: wordcraft_doc::props::BordersTheme {
+            bottom: Some(wordcraft_doc::props::ThemeColor {
+                name: wordcraft_doc::props::ThemeColorName::Accent2,
+                slot: 5,
+                change: Some(wordcraft_doc::props::ThemeColorChange::Tint(255)),
+                fixed: Some(Rgb(9, 8, 7)),
+            }),
+            ..Default::default()
+        }
+        .boxed(),
     };
     let variants = [
         ParaProps { line_spacing: Some(LineSpacing::AtLeast(14.0)), indent_first: Some(24.0), align: Some(Align::Center), ..Default::default() },
@@ -247,7 +319,10 @@ fn every_para_prop_round_trips() {
         p.props = v.clone();
         ps.push(p);
     }
-    let r = rt(&doc_with(ps));
+    let mut d = doc_with(ps);
+    d.settings.theme_colors[5] = Rgb(9, 8, 7);
+    d.settings.theme_colors[6] = Rgb(0xDD, 0xEE, 0xFF);
+    let r = rt(&d);
     let got = paras(&r);
     assert_eq!(got[0].props, pp);
     assert_eq!(got[0].mark, CharProps { bold: Some(true), size: Some(14.0), ..Default::default() });
@@ -364,7 +439,15 @@ fn tables_with_merges_round_trip() {
     t.props.look = TableLook { header_row: true, total_row: true, banded_rows: false, first_column: false, last_column: true, banded_columns: true };
     t.props.shading = Some(Rgb(1, 1, 1));
     t.props.caption = Some("Sales".into());
-    t.rows[0].props = RowProps { height: Some(20.0), height_rule: HeightRule::Exact, header: true, cant_split: true, ..Default::default() };
+    t.rows[0].props = RowProps {
+        height: Some(20.0),
+        height_rule: HeightRule::Exact,
+        header: true,
+        cant_split: true,
+        align: Some(Align::Center),
+        cell_spacing: Some(1.0),
+        ..Default::default()
+    };
     t.rows[1].props = RowProps { height: Some(15.0), height_rule: HeightRule::AtLeast, ..Default::default() };
     t.merge(0, 0, 0, 1); // horizontal
     t.merge(1, 2, 2, 2); // vertical
@@ -514,6 +597,23 @@ fn images_round_trip() {
         ole: None,
     };
     let mut floats = vec![floating.clone(), aligned];
+    // What the file said of the frame. Added in Fub's vendored copy.
+    let kept = wordcraft_doc::para::KeptFrame {
+        name: Some("Il mare".into()),
+        picture_name: Some("mare d'estate.jpg".into()),
+        anchor_id: "4A3B2C1D".into(),
+        edit_id: "1A2B3C4D".into(),
+        locked: true,
+        no_overlap: true,
+        dist: Some([0.0, 0.0, 1.0, 9.0]),
+        compression: "print".into(),
+        ..Default::default()
+    };
+    let mut framed = floating.clone();
+    if let InlineObject::Image { float, .. } = &mut framed {
+        float.kept = Some(std::sync::Arc::new(kept));
+    }
+    floats.push(framed);
     for wrap in [Wrap::Tight, Wrap::Through, Wrap::TopAndBottom, Wrap::BehindText, Wrap::InFrontOfText] {
         floats.push(InlineObject::Image {
             media: key.clone(),

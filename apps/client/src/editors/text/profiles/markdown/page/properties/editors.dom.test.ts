@@ -1,22 +1,13 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { markdown } from "@codemirror/lang-markdown";
-import { history, undo } from "@codemirror/commands";
-import { EditorState, Prec } from "@codemirror/state";
-import { EditorView } from "@codemirror/view";
-import { markdownGrammar } from "../../grammar";
-import { livePreview } from "../../livepreview";
-import { liveReveal } from "../../../../live-reveal";
-import { propertiesDisplay } from "../../../../properties-display";
-import { blocksMode } from "../../blocks/index";
-import type { BlocksOptions } from "../../blocks/handles";
+import { undo } from "@codemirror/commands";
+import type { EditorView } from "@codemirror/view";
 import { parsePropertyTypes } from "./kind";
 import { parseDateInput } from "./editors";
+import { byKeyboard, closeDay, key, mount, openDay, popover, row, settle, text, type, valueOf } from "./editors-test-support";
 import { loadLazyParts } from "../../../../../../ui/lazy-part";
-import { plainText } from "../../../../../../ui/notify";
 import "../../../../../../i18n/strings";
 import { commitFields, fieldsHold } from "../../../../../../state/open-fields";
-import { parsedView } from "../../test-support";
 
 // I pezzi che arrivano con un `import()` (`ui/lazy-part.ts`) qui ci sono già,
 // come dopo il riscaldamento: i gesti si guardano col loro codice.
@@ -26,74 +17,18 @@ beforeAll(loadLazyParts);
 // passo d'annullamento, e il file dice il valore nel modo in cui YAML lo
 // legge. Ognuno da tastiera e col puntatore.
 
-const views: EditorView[] = [];
+// Il primo giorno della settimana di chi guarda (1 lunedì … 7 domenica).
+const week = vi.hoisted(() => ({ first: 1 }));
+vi.mock("../../../../../../state/dates", async (real) => ({
+  ...await real<typeof import("../../../../../../state/dates")>(),
+  firstWeekday: () => week.first,
+}));
+
 beforeEach(() => {
-  vi.stubGlobal("navigator", { language: "it" });
-  vi.useFakeTimers({ toFake: ["Date"] });
-  // Venerdì 20 marzo 2026.
-  vi.setSystemTime(new Date(2026, 2, 20, 10, 0));
+  week.first = 1;
+  openDay();
 });
-afterEach(() => {
-  for (const view of views.splice(0)) view.destroy();
-  document.body.replaceChildren();
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
-});
-
-interface Mounted {
-  view: EditorView;
-  notices: string[];
-}
-
-function mount(doc: string, options: Partial<BlocksOptions> & { readOnly?: boolean } = {}): Mounted {
-  const notices: string[] = [];
-  const view = new EditorView({
-    parent: document.body,
-    state: EditorState.create({
-      doc,
-      extensions: [
-        history(),
-        markdown({ base: markdownGrammar }),
-        livePreview({ openWikilink() {}, searchTag() {} }),
-        Prec.highest(liveReveal.of("mai")),
-        propertiesDisplay.of("visible"),
-        EditorState.readOnly.of(options.readOnly ?? false),
-        blocksMode({ page: () => "Nota", notify: (message) => notices.push(plainText(message)), ...options }),
-      ],
-    }),
-  });
-  parsedView(view);
-  views.push(view);
-  return { view, notices };
-}
-
-const text = (view: EditorView) => view.state.doc.toString();
-const row = (view: EditorView, key: string) => view.dom.querySelector<HTMLElement>(`.cm-fub-page-prop[data-key="${key}"]`)!;
-const valueOf = (view: EditorView, key: string) => row(view, key).querySelector<HTMLElement>(".cm-fub-page-prop-value")!;
-const popover = () => document.querySelector<HTMLElement>(".cm-fub-prop-popover")!;
-const key = (target: Element, name: string, init: KeyboardEventInit = {}) => {
-  const event = new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true, ...init });
-  target.dispatchEvent(event);
-  return event;
-};
-const type = (input: HTMLInputElement, value: string) => {
-  input.value = value;
-  input.dispatchEvent(new Event("input", { bubbles: true }));
-};
-/// Il fuoco sul valore con ↓ dal titolo, come chi usa la tastiera, poi
-/// Invio (il clic che il browser fa su un pulsante).
-function byKeyboard(view: EditorView, name: string): HTMLElement {
-  const title = view.dom.querySelector<HTMLTextAreaElement>("textarea.cm-fub-page-title")!;
-  title.focus();
-  let at: HTMLElement = title;
-  for (let i = 0; i < 20 && at !== valueOf(view, name); i++) {
-    key(at, "ArrowDown");
-    at = document.activeElement as HTMLElement;
-  }
-  expect(document.activeElement).toBe(valueOf(view, name));
-  (document.activeElement as HTMLElement).click();
-  return valueOf(view, name);
-}
+afterEach(closeDay);
 
 describe("testo e numero, in riga", () => {
   it("col puntatore il cursore va sulla lettera cliccata; da tastiera si sceglie tutto", () => {
@@ -111,6 +46,18 @@ describe("testo e numero, in riga", () => {
     const again = row(view, "luogo").querySelector<HTMLInputElement>("input.cm-fub-prop-input")!;
     expect([again.selectionStart, again.selectionEnd]).toEqual([0, 6]);
   });
+  it("un clic oltre la fine di una riga a capo mette il cursore in fondo a quella riga", () => {
+    const { view } = mount("---\nluogo: Torino\n---\nTesto");
+    // «Tor» sulla prima riga, «ino» sulla seconda.
+    const box = vi.spyOn(Range.prototype, "getBoundingClientRect").mockImplementation(function (this: Range) {
+      return new DOMRect((this.startOffset % 3) * 10, Math.floor(this.startOffset / 3) * 20, 10, 20);
+    });
+    valueOf(view, "luogo").dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1, clientX: 90, clientY: 10 }));
+    box.mockRestore();
+    const input = row(view, "luogo").querySelector<HTMLInputElement>("input.cm-fub-prop-input")!;
+    expect([input.selectionStart, input.selectionEnd]).toEqual([3, 3]);
+  });
+
   it("col puntatore: il valore diventa un campo, Invio scrive, un annullo lo rimette", () => {
     const { view } = mount("---\nluogo: Torino\n---\nTesto");
     valueOf(view, "luogo").click();
@@ -128,6 +75,15 @@ describe("testo e numero, in riga", () => {
     expect(row(view, "luogo").querySelector("input")).toBeNull();
     undo(view);
     expect(text(view)).toBe("---\nluogo: Torino\n---\nTesto");
+  });
+
+  it("un testo fra virgolette con un a capo apre lo YAML: il campo di una riga lo butterebbe", () => {
+    const { view } = mount("---\nluogo: \"Torino\\nMilano\"\n---\nTesto");
+    valueOf(view, "luogo").click();
+    expect(view.dom.querySelector("input.cm-fub-prop-input")).toBeNull();
+    // Il cursore è sulla riga della voce, in fondo.
+    expect(view.state.selection.main.head).toBe(view.state.doc.line(2).to);
+    expect(text(view)).toBe("---\nluogo: \"Torino\\nMilano\"\n---\nTesto");
   });
 
   it("da tastiera: Esc torna al valore di prima e non scrive; l'uscita dal campo scrive", () => {
@@ -160,6 +116,15 @@ describe("testo e numero, in riga", () => {
     key(input, "Enter");
     expect(text(view)).toBe("---\npagine: 12.5\n---\nTesto");
     expect(notices).toContain("Non è un numero: il valore resta quello di prima.");
+  });
+
+  it("un numero lungo si scrive con tutte le sue cifre", () => {
+    const { view } = mount("---\ncodice: 12\n---\nTesto");
+    valueOf(view, "codice").click();
+    const input = row(view, "codice").querySelector<HTMLInputElement>("input")!;
+    input.value = "12345678901234567890";
+    key(input, "Enter");
+    expect(text(view)).toBe("---\ncodice: 12345678901234567890\n---\nTesto");
   });
 
   it("un valore che il registro dice numero e non lo è resta testo, segnato, e si scrive come testo", () => {
@@ -264,6 +229,24 @@ describe("la data", () => {
     expect(text(view)).toBe("---\nscadenza: 2026-04-10\n---\nTesto");
     key(input, "Enter");
     expect(text(view)).toBe("---\nscadenza: 2026-05-05\n---\nTesto");
+  });
+
+  it("il mese comincia dal primo giorno della settimana scelto, e Inizio e Fine vanno ai suoi bordi", () => {
+    const { view } = mount("---\nscadenza: 2026-03-04\n---\nTesto");
+    const edges = () => {
+      valueOf(view, "scadenza").click();
+      const names = [...popover().querySelectorAll(".cm-fub-prop-date-grid > span")].map((each) => each.textContent!.toLowerCase());
+      popover().querySelector<HTMLElement>("[data-day='2026-03-04']")!.focus();
+      key(document.activeElement!, "Home");
+      const start = (document.activeElement as HTMLElement).dataset.day;
+      key(document.activeElement!, "End");
+      const end = (document.activeElement as HTMLElement).dataset.day;
+      key(document.activeElement!, "Escape");
+      return { names: names.join(""), start, end };
+    };
+    expect(edges()).toEqual({ names: "lmmgvsd", start: "2026-03-02", end: "2026-03-08" });
+    week.first = 7;
+    expect(edges()).toEqual({ names: "dlmmgvs", start: "2026-03-01", end: "2026-03-07" });
   });
 
   it("data e ora: un giorno tiene l'ora; «Aggiungi l'ora» la porta a una data", () => {
@@ -471,207 +454,60 @@ describe("elenco ed etichette", () => {
     expect(text(view)).toBe("---\ntemi: [storia, musica]\n---\nTesto");
   });
 
+  it("una voce scritta due volte nel campo si aggiunge una volta sola", () => {
+    const { view } = mount("---\ntags: [casa]\n---\nTesto");
+    valueOf(view, "tags").click();
+    const input = popover().querySelector<HTMLInputElement>(".cm-fub-prop-list-input")!;
+    input.value = "musica, #musica, casa";
+    key(input, "Enter");
+    expect(text(view)).toBe("---\ntags: [casa, musica]\n---\nTesto");
+  });
+
+  it("i tag della riga chiusa si leggono come nel loro elenco", () => {
+    const { view } = mount('---\ntags: ["##lavoro", "# casa"]\n---\n');
+    expect([...valueOf(view, "tags").children].map((chip) => chip.textContent)).toEqual(["#lavoro", "#casa"]);
+  });
+
+  it("un'etichetta scritta nel file col suo # si mostra una volta sola col #, e non si aggiunge due volte", () => {
+    const { view } = mount("---\ntags: ['#lavoro', casa]\n---\nTesto");
+    valueOf(view, "tags").click();
+    const names = () => [...popover().querySelectorAll(".cm-fub-prop-chip")].map((chip) => chip.textContent!.replace("×", ""));
+    expect(names()).toEqual(["#lavoro", "#casa"]);
+    const input = popover().querySelector<HTMLInputElement>(".cm-fub-prop-list-input")!;
+    input.value = "lavoro";
+    key(input, "Enter");
+    expect(text(view)).toBe("---\ntags: ['#lavoro', casa]\n---\nTesto");
+    popover().querySelector<HTMLElement>("[aria-label='Togli «lavoro»']")!.click();
+    expect(text(view)).toBe("---\ntags: [casa]\n---\nTesto");
+  });
+
+  it("di due voci che si leggono uguali la «×» toglie la sua", () => {
+    const { view } = mount("---\ntemi: ['1', 1]\n---\nTesto");
+    valueOf(view, "temi").click();
+    const crosses = () => popover().querySelectorAll<HTMLElement>("[aria-label='Togli «1»']");
+    crosses()[0]!.click();
+    expect(text(view)).toBe("---\ntemi: [1]\n---\nTesto");
+    expect(crosses()).toHaveLength(1);
+  });
+
+  it("con una scelta da confermare la «×» toglie la voce mostrata, non quella che ne ha preso il posto", () => {
+    const { view } = mount("---\ntemi: [a, b, c]\n---\nTesto");
+    valueOf(view, "temi").click();
+    const at = text(view).indexOf("[a") + 1;
+    view.dispatch({ changes: { from: at, insert: "nuova, " } });
+    const cross = (name: string) => popover().querySelector<HTMLElement>(`[aria-label='Togli «${name}»']`)!.click();
+    cross("a");
+    expect(text(view)).toBe("---\ntemi: [nuova, a, b, c]\n---\nTesto");
+    cross("b");
+    expect(text(view)).toBe("---\ntemi: [c]\n---\nTesto");
+  });
+
   it("cento voci stanno nel riquadro, che scorre", () => {
     const items = Array.from({ length: 100 }, (_, i) => `v${i}`);
     const { view } = mount(`---\nvoci: [${items.join(", ")}]\n---\n`);
     valueOf(view, "voci").click();
     expect(popover().querySelectorAll(".cm-fub-prop-chip")).toHaveLength(100);
     expect(valueOf(view, "voci").querySelectorAll(".cm-fub-prop-chip")).toHaveLength(100);
-  });
-});
-
-describe("le persone", () => {
-  const people = async (text: string) => ["Anna Rossi", "Bruno Neri", "Carla Bianchi"].filter((name) => name.toLowerCase().includes(text.toLowerCase()));
-
-  it("da tastiera: la ricerca, ↓ e Invio mettono una persona; il valore è un elenco di link", async () => {
-    const { view } = mount("---\npersone:\n  - \"[[Anna Rossi]]\"\n---\nTesto", { searchPeople: people });
-    expect(row(view, "persone").dataset.kind).toBe("people");
-    expect(valueOf(view, "persone").textContent).toBe("ARAnna Rossi");
-    byKeyboard(view, "persone");
-    const input = popover().querySelector<HTMLInputElement>(".cm-fub-prop-search input")!;
-    expect(document.activeElement).toBe(input);
-    type(input, "bru");
-    await Promise.resolve();
-    await Promise.resolve();
-    const options = () => [...popover().querySelectorAll<HTMLElement>("[role=option]")];
-    expect(options().map((option) => option.textContent)).toEqual(["BNBruno Neri", "Aggiungi «bru»"]);
-    key(input, "Enter");
-    expect(text(view)).toBe("---\npersone:\n  - \"[[Anna Rossi]]\"\n  - \"[[Bruno Neri]]\"\n---\nTesto");
-    expect(options()[0]!.getAttribute("aria-selected")).toBe("true");
-  });
-
-  it("col puntatore: un clic toglie chi c'è; un nome che la ricerca non trova si aggiunge come link", async () => {
-    const { view } = mount("---\npersone: [\"[[Anna Rossi]]\", \"[[Bruno Neri]]\"]\n---\n", { searchPeople: people });
-    valueOf(view, "persone").click();
-    await Promise.resolve();
-    const option = (label: string) => [...popover().querySelectorAll<HTMLElement>("[role=option]")].find((element) => element.textContent?.includes(label))!;
-    option("Anna Rossi").click();
-    expect(text(view)).toBe("---\npersone: [\"[[Bruno Neri]]\"]\n---\n");
-    const input = popover().querySelector<HTMLInputElement>(".cm-fub-prop-search input")!;
-    type(input, "Dario Verdi");
-    await Promise.resolve();
-    option("Aggiungi «Dario Verdi»").click();
-    expect(text(view)).toBe("---\npersone: [\"[[Bruno Neri]]\", \"[[Dario Verdi]]\"]\n---\n");
-  });
-
-  describe("dichiarata Persone nel registro", () => {
-    const types = parsePropertyTypes(JSON.stringify({ version: 1, types: { persone: "people" } }));
-    // La sorgente di «@»: i documenti della cartella delle persone.
-    const docs = async (text: string) => ["Persone/Anna Bianchi.md", "Persone/Bruno Neri.md"].filter((doc) => doc.toLowerCase().includes(text.toLowerCase()));
-
-    it("un link solo è una persona scelta: la pastiglia, la spunta, e l'aggiunta fa un elenco", async () => {
-      const { view } = mount("---\npersone: \"[[Persone/Anna Bianchi]]\"\n---\n", { propertyTypes: () => types, searchPeople: docs });
-      expect(row(view, "persone").dataset.kind).toBe("people");
-      expect(valueOf(view, "persone").querySelector(".cm-fub-prop-avatar")?.textContent).toBe("AB");
-      expect(valueOf(view, "persone").textContent).toBe("ABAnna Bianchi");
-      valueOf(view, "persone").click();
-      await Promise.resolve();
-      await Promise.resolve();
-      const options = [...popover().querySelectorAll<HTMLElement>("[role=option]")];
-      // La persona già scelta non torna due volte dalla ricerca.
-      expect(options.map((option) => [option.textContent, option.getAttribute("aria-selected")])).toEqual([
-        ["✓ABAnna Bianchi", "true"],
-        ["BNBruno Neri", "false"],
-      ]);
-      options[1]!.click();
-      expect(text(view)).toBe("---\npersone: [\"[[Persone/Anna Bianchi]]\", \"[[Persone/Bruno Neri]]\"]\n---\n");
-      // Senza la cartella delle persone il piede dice soltanto che è una nota.
-      expect(popover().querySelector(".cm-fub-prop-foot")?.textContent).toBe("Una persona è una nota del vault: il valore è un link.");
-    });
-
-    it("vuota: la ricerca propone le persone col nome, e la scelta scrive il link per percorso", async () => {
-      const { view } = mount("---\npersone:\n---\nTesto", { propertyTypes: () => types, searchPeople: docs, peopleFolder: () => "Persone" });
-      expect(row(view, "persone").dataset.kind).toBe("people");
-      valueOf(view, "persone").click();
-      const input = popover().querySelector<HTMLInputElement>(".cm-fub-prop-search input")!;
-      expect(input.placeholder).toBe("Cerca una persona…");
-      expect(popover().querySelector(".cm-fub-prop-foot")?.textContent).toBe("Una persona è una nota della cartella Persone: il valore è un link.");
-      type(input, "bru");
-      await Promise.resolve();
-      await Promise.resolve();
-      expect([...popover().querySelectorAll<HTMLElement>("[role=option]")].map((option) => option.textContent)).toEqual(["BNBruno Neri", "Aggiungi «bru»"]);
-      key(input, "Enter");
-      expect(text(view)).toBe("---\npersone: [\"[[Persone/Bruno Neri]]\"]\n---\nTesto");
-    });
-
-    it("un valore che non è una persona (un numero) resta testo, segnato", () => {
-      const { view } = mount("---\npersone: 3\n---\n", { propertyTypes: () => types });
-      expect(row(view, "persone").dataset.kind).toBe("text");
-    });
-  });
-});
-
-describe("la Relazione (T35)", () => {
-  const notes = [
-    { doc: "Libri/Dune.md", link: "[[Libri/Dune]]" },
-    { doc: "Libri/Solaris.md", link: "[[Libri/Solaris]]" },
-    { doc: "Libri/Ubik.md", link: "[[Libri/Ubik]]" },
-  ];
-  const types = parsePropertyTypes(JSON.stringify({ version: 1, types: { libri: "relation" }, targets: { libri: "Libri" } }));
-  const port = (opened: string[] = [], asked: unknown[] = []) => ({
-    search: async (text: string, target: unknown) => {
-      asked.push(target);
-      return notes.filter((note) => note.doc.toLowerCase().includes(text.toLowerCase()));
-    },
-    create: async (name: string) => ({ doc: `Libri/${name}.md`, link: `[[Libri/${name}]]` }),
-    open: (link: string) => { opened.push(link); },
-  });
-  const settle = async () => { for (let i = 0; i < 4; i++) await Promise.resolve(); };
-  const options = () => [...popover().querySelectorAll<HTMLElement>("[role=option]")];
-
-  it("si legge come i nomi delle note, e il nome apre la nota", () => {
-    const opened: string[] = [];
-    const { view } = mount("---\nlibri: [\"[[Libri/Dune]]\", \"[[Solaris|Il pianeta]]\"]\n---\n", { propertyTypes: () => types, relations: port(opened) });
-    expect(row(view, "libri").dataset.kind).toBe("relation");
-    expect(valueOf(view, "libri").textContent).toBe("Dune, Il pianeta");
-    valueOf(view, "libri").querySelector<HTMLElement>(".cm-fub-prop-rel")!.click();
-    expect(opened).toEqual(["[[Libri/Dune]]"]);
-    expect(document.querySelector(".cm-fub-prop-popover")).toBeNull();
-    key(valueOf(view, "libri"), "Enter", { altKey: true });
-    expect(opened).toEqual(["[[Libri/Dune]]", "[[Libri/Dune]]"]);
-  });
-
-  it("un link solo scritto come testo è una Relazione: `tipo` mostra il nome, non il testo grezzo", () => {
-    const { view } = mount("---\ntipo: \"[[Tipi/Libro]]\"\n---\n", { relations: port() });
-    expect(row(view, "tipo").dataset.kind).toBe("relation");
-    expect(valueOf(view, "tipo").textContent).toBe("Libro");
-  });
-
-  it("da tastiera: la ricerca nel bersaglio, ↓ e Invio legano una nota; il valore è un elenco di link", async () => {
-    const asked: unknown[] = [];
-    const { view } = mount("---\nlibri: [\"[[Libri/Dune]]\"]\n---\nTesto", { propertyTypes: () => types, relations: port([], asked) });
-    byKeyboard(view, "libri");
-    const input = popover().querySelector<HTMLInputElement>(".cm-fub-prop-search input")!;
-    expect(document.activeElement).toBe(input);
-    await settle();
-    expect(asked[0]).toEqual({ kind: "folder", path: "Libri" });
-    expect(options().map((option) => option.getAttribute("aria-selected"))).toEqual(["false", "true", "false", "false"]);
-    type(input, "sol");
-    await settle();
-    expect(options().map((option) => option.textContent)).toEqual(["Note", "SolarisLibri", "Crea «sol»in «Libri», legata qui"]);
-    key(input, "Enter");
-    expect(text(view)).toBe("---\nlibri: [\"[[Libri/Dune]]\", \"[[Libri/Solaris]]\"]\n---\nTesto");
-  });
-
-  it("col puntatore: un clic toglie una nota legata; un nome che non c'è si crea e si lega", async () => {
-    const { view } = mount("---\nlibri: [\"[[Libri/Dune]]\", \"[[Libri/Ubik]]\"]\n---\n", { propertyTypes: () => types, relations: port() });
-    valueOf(view, "libri").click();
-    await settle();
-    const option = (label: string) => options().find((element) => element.textContent?.includes(label))!;
-    option("Dune").click();
-    expect(text(view)).toBe("---\nlibri: [\"[[Libri/Ubik]]\"]\n---\n");
-    const input = popover().querySelector<HTMLInputElement>(".cm-fub-prop-search input")!;
-    type(input, "Neuromante");
-    await settle();
-    expect(popover().querySelector(".cm-fub-prop-empty")!.hasAttribute("hidden")).toBe(true);
-    option("Crea «Neuromante»").click();
-    await settle();
-    expect(text(view)).toBe("---\nlibri: [\"[[Libri/Ubik]]\", \"[[Libri/Neuromante]]\"]\n---\n");
-  });
-
-  it("una nota che non si crea lo dice con la specie dell'errore, e il valore non cambia", async () => {
-    const refusing = { ...port(), create: async (): Promise<never> => { throw { kind: "conflict", message: "il registro è cambiato" }; } };
-    const { view } = mount("---\nlibri: [\"[[Libri/Dune]]\"]\n---\n", { propertyTypes: () => types, relations: refusing });
-    valueOf(view, "libri").click();
-    await settle();
-    type(popover().querySelector<HTMLInputElement>(".cm-fub-prop-search input")!, "Neuromante");
-    await settle();
-    options().find((element) => element.textContent?.includes("Crea «Neuromante»"))!.click();
-    await vi.waitFor(() => expect(popover().querySelector<HTMLElement>(".cm-fub-prop-note")!.hidden).toBe(false));
-    expect(popover().querySelector(".cm-fub-prop-note")!.textContent).toBe("La nota «Neuromante» non è stata creata: nel frattempo è cambiato");
-    expect(text(view)).toBe("---\nlibri: [\"[[Libri/Dune]]\"]\n---\n");
-  });
-
-  it("il bersaglio senza note lo dice; un link solo resta un link solo", async () => {
-    const empty = { search: async () => [], open: () => {} };
-    const { view } = mount("---\nautore: \"[[Mario]]\"\n---\n", { relations: empty });
-    valueOf(view, "autore").click();
-    await settle();
-    const option = (label: string) => options().find((element) => element.textContent?.includes(label))!;
-    option("Mario").click();
-    expect(text(view)).toBe("---\nautore:\n---\n");
-    // Niente di legato, niente trovato: il riquadro lo dice.
-    const said = popover().querySelector<HTMLElement>(".cm-fub-prop-empty")!;
-    expect(said.hidden).toBe(false);
-    expect(said.textContent).toBe("Il vault non ha ancora note: scrivi un nome per crearne una");
-  });
-
-  it("in sola lettura il nome è un link che apre la nota, e il valore non si modifica", () => {
-    const opened: string[] = [];
-    const { view } = mount("---\nlibri: [\"[[Libri/Dune]]\"]\n---\n", { readOnly: true, propertyTypes: () => types, relations: port(opened) });
-    const link = valueOf(view, "libri").querySelector<HTMLAnchorElement>("a.cm-fub-prop-rel")!;
-    link.click();
-    expect(opened).toEqual(["[[Libri/Dune]]"]);
-    expect(document.querySelector(".cm-fub-prop-popover")).toBeNull();
-  });
-
-  it("cento note legate stanno tutte nel riquadro, spuntate", async () => {
-    const many = Array.from({ length: 100 }, (_, i) => `"[[Libri/N${i}]]"`).join(", ");
-    const { view } = mount(`---\nlibri: [${many}]\n---\n`, { propertyTypes: () => types, relations: port() });
-    expect(valueOf(view, "libri").querySelectorAll(".cm-fub-prop-rel")).toHaveLength(100);
-    valueOf(view, "libri").click();
-    await settle();
-    expect(options().filter((option) => option.getAttribute("aria-selected") === "true")).toHaveLength(100);
   });
 });
 
@@ -1007,6 +843,25 @@ describe("Selezione e Stato: l'editor delle opzioni (prototipo, `propEditor`, pa
     expect(text(view)).toBe("---\nstato: Annullato\n---\n");
   });
 
+  it("con un conflitto da risolvere, cercare o creare senza riuscirci non toglie «Scrivi la mia»", async () => {
+    const addPropertyOption = async (): Promise<string | null> => "il registro è pieno";
+    const { view } = mount("---\nstato: Fatto\n---\n", { propertyTypes: registry, addPropertyOption });
+    valueOf(view, "stato").click();
+    view.dispatch({ changes: { from: 11, to: 16, insert: "In corso" } });
+    rows().find((element) => element.textContent?.endsWith("Annullato"))!.click();
+    const note = () => popover().querySelector<HTMLElement>(".cm-fub-prop-note")!;
+    type(search(), "Rivista");
+    expect(note().hidden).toBe(false);
+    expect(note().textContent).toContain("ora vale «In corso»");
+    key(search(), "Enter");
+    await vi.waitFor(() => expect(note().textContent).toContain("il registro è pieno"));
+    expect(note().textContent).toContain("ora vale «In corso»");
+    type(search(), "");
+    expect(note().textContent).not.toContain("il registro è pieno");
+    note().querySelector<HTMLElement>(".cm-fub-prop-note-action")!.click();
+    expect(text(view)).toBe("---\nstato: Annullato\n---\n");
+  });
+
   it("un'opzione che sembra un numero si scrive come testo", () => {
     const types = parsePropertyTypes(JSON.stringify({ version: 1, types: { voto: "select" }, options: { voto: [{ name: "3" }, { name: "true" }] } }));
     const { view } = mount("---\nvoto: \"3\"\n---\n", { propertyTypes: () => types });
@@ -1127,6 +982,17 @@ describe("i bordi", () => {
     expect(row(view, "fatto").querySelector("[role=checkbox]")).toBeNull();
   });
 
+  it("una mappa e un elenco di mappe non li riscrive nessun editor: si apre lo YAML", () => {
+    for (const value of [" {a: 1, b: 2}", "\n  - name: Mario\n  - name: Anna"]) {
+      const source = `---\nmeta:${value}\n---\nTesto`;
+      const { view } = mount(source);
+      valueOf(view, "meta").click();
+      expect(document.querySelector(".cm-fub-prop-popover, .cm-fub-page-prop input"), value).toBeNull();
+      expect(view.state.doc.lineAt(view.state.selection.main.head).text, value).toMatch(/^meta:/);
+      expect(text(view), value).toBe(source);
+    }
+  });
+
   it("una voce con un commento non la riscrive nessun editor: si apre lo YAML", () => {
     const { view } = mount("---\nfatto: true # controllato\n---\nTesto");
     valueOf(view, "fatto").click();
@@ -1136,7 +1002,6 @@ describe("i bordi", () => {
 });
 
 describe("gli avvisi dopo una scrittura nel frontmatter (prototipo, `propEditor`)", () => {
-  const settle = async () => { for (let i = 0; i < 4; i++) await Promise.resolve(); };
   const choices = () => [...popover().querySelectorAll<HTMLElement>("[role=option]")];
 
   it("Stato: l'opzione scelta si scrive e l'avviso dice la riga del file", () => {
@@ -1177,6 +1042,27 @@ describe("gli avvisi dopo una scrittura nel frontmatter (prototipo, `propEditor`
     popover().querySelector<HTMLElement>("[data-day='2026-03-12']")!.click();
     expect(text(view)).toBe("---\nscadenza: 2026-04-01\n---\nTesto");
     expect(notices).toEqual([]);
+  });
+
+  it("Persone: due persone omonime in cartelle diverse si vedono tutte e due, con la cartella", async () => {
+    const docs = async () => ["Lavoro/Anna Rossi.md", "Amici/Anna Rossi.md", "Amici/Bruno Neri.md"];
+    const { view } = mount("---\npersone: [\"[[Lavoro/Anna Rossi]]\"]\n---\n", { searchPeople: docs });
+    valueOf(view, "persone").click();
+    await settle();
+    const read = () => choices().map((row) => [
+      row.querySelector(".cm-fub-prop-person > span:last-child")!.textContent,
+      row.querySelector("small")?.textContent ?? "",
+    ]);
+    expect(read()).toEqual([["Anna Rossi", "Lavoro"], ["Anna Rossi", "Amici"], ["Bruno Neri", ""]]);
+    choices()[1]!.click();
+    expect(text(view)).toBe("---\npersone: [\"[[Lavoro/Anna Rossi]]\", \"[[Amici/Anna Rossi]]\"]\n---\n");
+  });
+
+  it("Persone: una persona scritta col nome solo è quella trovata, e non si ripete", async () => {
+    const { view } = mount("---\npersone: [\"[[Anna Rossi]]\"]\n---\n", { searchPeople: async () => ["Persone/Anna Rossi.md"] });
+    valueOf(view, "persone").click();
+    await settle();
+    expect(choices()).toHaveLength(1);
   });
 
   it("Persone: con la cartella delle persone un nome nuovo nasce come nota lì, si lega e lo si dice", async () => {
@@ -1288,5 +1174,55 @@ describe("chi porta via la pagina con un riquadro aperto", () => {
     expect(refused[0]!.reason).toContain("Esc");
     key(input, "Escape");
     expect(fieldsHold()).toBe(false);
+  });
+
+  it("se intanto il frontmatter non si legge più, il testo scritto resta nel campo e si dice", async () => {
+    const { view, notices } = mount("---\nluogo: Torino\n---\nTesto");
+    valueOf(view, "luogo").click();
+    const input = row(view, "luogo").querySelector<HTMLInputElement>(".cm-fub-prop-input")!;
+    type(input, "Milano");
+    const closing = text(view).indexOf("---\nTesto");
+    view.dispatch({ changes: { from: closing, insert: "una riga rotta\n" } });
+    key(input, "Enter");
+    expect(text(view)).not.toContain("Milano");
+    expect(input.isConnected).toBe(true);
+    expect(input.value).toBe("Milano");
+    expect(notices.join()).toContain("Non ho scritto «luogo»");
+    expect((await commitFields())[0]!.reason).toContain("Non ho scritto «luogo»");
+    // Tornato leggibile, lo stesso Invio scrive.
+    view.dispatch({ changes: { from: closing, to: closing + "una riga rotta\n".length } });
+    key(input, "Enter");
+    expect(text(view)).toBe("---\nluogo: Milano\n---\nTesto");
+  });
+
+  it("rifiutate, la voce di un elenco e la data a parole restano nel riquadro, e il tipo non cambia", async () => {
+    const types = parsePropertyTypes(JSON.stringify({ version: 1, types: { quando: "date" } }));
+    const setType = vi.fn(async () => null);
+    const { view, notices } = mount("---\nluoghi: [Torino]\nquando: 2026-03-20\n---\nTesto", { setPropertyType: setType, propertyTypes: () => types });
+    const broken = "una riga rotta\n";
+    valueOf(view, "luoghi").click();
+    const item = popover().querySelector<HTMLInputElement>(".cm-fub-prop-list-input")!;
+    type(item, "Milano");
+    const at = text(view).indexOf("---\nTesto");
+    view.dispatch({ changes: { from: at, insert: broken } });
+    key(item, "Enter");
+    expect(item.value).toBe("Milano");
+    expect(notices.join()).toContain("Non ho scritto «luoghi»");
+    view.dispatch({ changes: { from: at, to: at + broken.length } });
+    key(item, "Enter");
+    expect(text(view)).toContain("Milano");
+    key(item, "Escape");
+
+    valueOf(view, "quando").click();
+    const date = popover().querySelector<HTMLInputElement>("input")!;
+    type(date, "domani alle 9");
+    view.dispatch({ changes: { from: text(view).indexOf("---\nTesto"), insert: broken } });
+    key(date, "Enter");
+    expect(date.isConnected).toBe(true);
+    expect(date.value).toBe("domani alle 9");
+    expect(text(view)).toContain("quando: 2026-03-20\n");
+    expect(notices.join()).toContain("Non ho scritto «quando»");
+    await settle();
+    expect(setType).not.toHaveBeenCalled();
   });
 });

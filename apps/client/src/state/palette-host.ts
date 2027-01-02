@@ -4,7 +4,10 @@ import { notesByName, notesInFolder, settings, vaultEntries } from "../host/quer
 import { applyIntent, type ShellIntent } from "../ui/intents";
 import { notify } from "../ui/notify";
 import { flushPendingSave } from "./document-session";
+import { drainDocumentWindows } from "./document-windows";
 import { focusedSurfaceCommands, showWritingMode } from "./document-controller";
+import { activeDoc } from "./layout";
+import { leavesFor } from "./leave-pane";
 import type { CommandOutcome, SettingEntry } from "../host/contract";
 import type { FolderNotes, NoteInFolder } from "../ui/palette-shapes";
 
@@ -48,8 +51,11 @@ export const paletteHost = {
   afterOutcome: openCreatedForWriting,
   notify,
   flushPendingSave,
+  closeDocumentWindows: () => drainDocumentWindows(),
+  leavesForNew: () => leavesFor(null),
   // I comandi della superficie col fuoco: quelli del foglio, con «Foglio».
   editorCommands: focusedSurfaceCommands,
+  activeDocument: () => activeDoc(),
   // Dal canale dati (§14.4), **con una finestra** (§2.9). Questi path
   // riempiono un `<datalist>`, cioè dei suggerimenti sopra un campo che resta
   // libero: chiedere l'anagrafe intera per proporne una manciata mandava
@@ -87,8 +93,8 @@ export const paletteHost = {
 /// disegni si aprono in Visualizzazione.
 export const creationHost = {
   ...paletteHost,
-  onEffect: async (effect: ShellIntent): Promise<void> => {
-    await applyIntent(effect);
+  onEffect: async (effect: ShellIntent, vault?: string): Promise<void> => {
+    await applyIntent(effect, vault);
     if (effect.kind === "navigate" && "doc" in effect) await showWritingMode(effect.doc);
   },
 };

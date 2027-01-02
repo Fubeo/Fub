@@ -309,14 +309,14 @@ export async function openMenuOggetto(page) {
 
 /// Il secondo piano di un gruppo del menu ≡ del Completo (Piano 8 T12), come nel simulatore.
 /// Il menu si costruisce quando si apre: prima che il motore sia pronto la nota in fondo
-/// porta il tasto della ricerca, che col motore è un altro comando (`commands.ts`), e il
-/// menu aperto troppo presto si chiude e si riapre.
+/// porta Ctrl+/, il tasto della ricerca di Fub; col motore porta Ctrl+Maiusc+/
+/// (`commands.ts`). Il menu aperto troppo presto si chiude e si riapre.
 export async function apriGruppoDelMenu(page, gruppo) {
   for (let prova = 0; ; prova += 1) {
     await page.click('.draw-header button[aria-label="Disegno"]');
     await page.waitForSelector(`.draw-menu-foglio [data-gruppo]:has-text('${gruppo}')`);
-    if ((await page.locator(".draw-menu-foglio .menu-note kbd").count()) === 0) break;
-    if (prova === 10) throw new Error("il motore del Completo non è pronto: la nota del menu porta ancora il tasto della ricerca");
+    if ((await page.locator(".draw-menu-foglio .menu-note kbd").filter({ hasNotText: /^Ctrl[ +]\/$/ }).count()) > 0) break;
+    if (prova === 10) throw new Error("il motore del Completo non è pronto: la nota del menu porta ancora il tasto della ricerca di Fub");
     await page.keyboard.press("Escape");
     await page.waitForSelector(".draw-menu-foglio", { state: "hidden", timeout: 2000 }).catch(() => undefined);
     await page.waitForTimeout(500);
@@ -799,8 +799,11 @@ export async function openMenuUguale(page) {
   await apriGruppoDelMenu(page, "Selezione");
   const colore = rigaDelGruppo(page, /Colore tratto/);
   await colore.waitFor();
-  const scelta = (await colore.getAttribute("aria-disabled")) !== "true";
-  if (!scelta) throw new Error("l'ellisse non è scelta: le voci di Uguale restano spente");
+  // La riga compare prima che il motore abbia detto cosa è scelto: si aspetta che si accenda.
+  const riga = await colore.elementHandle();
+  await page.waitForFunction((el) => el.getAttribute("aria-disabled") !== "true", riga, { timeout: 5_000 }).catch(() => {
+    throw new Error("l'ellisse non è scelta: le voci di Uguale restano spente");
+  });
   await page.evaluate(() => document.fonts.ready);
 }
 
@@ -1094,4 +1097,22 @@ export async function openDrawingWindow(page, stato) {
     await page.waitForSelector(`${dialog} .kit-form-error`);
   }
   await page.evaluate(() => document.fonts.ready);
+}
+
+/// Apre un `.excalidraw.md` del banco e aspetta il disegno: le forme della
+/// scena dentro la superficie, non solo la barra.
+export async function openExcalidraw(page, path) {
+  await page.evaluate(async (doc) => {
+    const { openDocument } = await import("/src/state/document-controller.ts");
+    await openDocument(doc);
+  }, path);
+  await page.waitForFunction(() => (document.querySelector(".pane.focus .exv-svg")?.querySelectorAll("path, rect, ellipse, text").length ?? 0) > 3);
+  await page.locator(".pane.focus .exv").focus();
+}
+
+/// Lo stesso, in Modifica.
+export async function editExcalidraw(page, path) {
+  await openExcalidraw(page, path);
+  await page.keyboard.press("Control+e");
+  await page.waitForSelector('.pane.focus .exv[data-mode="draw"]');
 }

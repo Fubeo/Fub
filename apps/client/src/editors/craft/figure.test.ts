@@ -216,6 +216,14 @@ describe("la figura nella nota", () => {
     previewAsks(host);
   });
 
+  it("un XMP incorporato che non si legge lo dice", async () => {
+    const { figure, container, openLifetime } = await boot({ docs: { [XMP]: { info: { xmp: null } } } });
+    const embed = slot(container, "IMG_0001.xmp");
+    await figure.showEmbeddedCraft(container, embed, figure.craftPlaceholder(placeholderHtml(XMP, "xmp", "craft-xmp"))!, openLifetime());
+    expect(embed.querySelector(".craft-figure-box")!.textContent)
+      .toBe("IMG_0001.xmp · Dati di una foto per LightCraft · 3 B · I dati dell'XMP non si leggono");
+  });
+
   it("la stessa figura dieci volte fa una domanda sola", async () => {
     const { figure, host, container, openLifetime } = await boot({ docs: { [LOGO]: { image: png(8, 6) } } });
     const life = openLifetime();

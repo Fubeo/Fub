@@ -238,6 +238,15 @@ export function sezioneCarattere(esegui: EseguiTesto, vita: Lifetime): Sezione {
     nome.setAttribute("aria-hidden", "true");
     nome.textContent = t("draw.carattere.famiglia");
     famiglia.append(nome, pulsante.element);
+    pulsante.element.removeAttribute("aria-describedby");
+    if (testo.nota !== undefined) {
+      const nota = document.createElement("p");
+      nota.className = "draw-properties-note";
+      nota.id = identifier("draw-type-note");
+      nota.textContent = testo.nota;
+      pulsante.element.setAttribute("aria-describedby", nota.id);
+      famiglia.append(nota);
+    }
     radice.append(famiglia, campoStile(testo, esegui, contesto.vita), misure);
     contesto.corpo.append(radice);
     return () => contesto.corpo.replaceChildren();

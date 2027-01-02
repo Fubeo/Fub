@@ -105,19 +105,19 @@ viene da un UUID v4, dei cui byte si usano i 14 interamente casuali.
 
 L'apertura (`crates/fub-disegno/src/apertura.rs`) legge la scena con
 `fub_scene::read` e importa nel motore una **copia del testo** in cui ogni
-elemento senza id ha `id="fubtmp-<n>"`, le etichette che il motore
-preferirebbe all'id come nome (`data-name`, `aria-label`, `inkscape:label`,
-`serif:id`) sono tolte e i livelli di Fub hanno `data-vc-layer`: nel motore
-sono livelli, e i gruppi (anche i livelli di Inkscape) gruppi. Un elemento (tutti quelli della scena
-tranne `title` e `desc`) è mappato quando nel documento del motore c'è
-esattamente un oggetto con il suo nome; uno dentro `<defs>`, un'istanza
-(`<use>`) o uno che il motore non fa oggetto suo resta fuori, ed è una
-parte `Unmapped`. Il lettore SVG del motore toglie i gruppi vuoti: un
-livello di Fub sotto la radice che l'import non porta (un livello vuoto, come
-quello di un disegno nuovo) diventa un livello vuoto del motore con il suo
-nome, nascosto se lo è, così ci si può disegnare. Un documento che `fub_scene` dice non modificabile si apre
-lo stesso, con una parte `Unsupported` di nome `svg`, e ogni gesto è
-`Unsupported`; un import che il motore rifiuta apre una copia vuota.
+elemento senza id ha `id="fubtmp-<n>"`, le etichette che il motore preferirebbe
+all'id come nome (`data-name`, `aria-label`, `inkscape:label`, `serif:id`) sono
+tolte e i livelli di Fub hanno `data-vc-layer`: nel motore sono livelli, e i
+gruppi (anche i livelli di Inkscape) gruppi. Un elemento (tutti quelli della
+scena tranne `title` e `desc`) è mappato quando nel documento del motore c'è
+esattamente un oggetto con il suo nome; uno dentro `<defs>`, un'istanza (`<use>`)
+o uno che il motore non fa oggetto suo resta fuori, ed è una parte `Unmapped`. Il
+lettore SVG del motore toglie i gruppi vuoti: un livello di Fub sotto la radice
+senza oggetti, come quello di un disegno nuovo, diventa un livello vuoto del
+motore con nome, visibilità, opacità, fusione e isolamento del file, così ci si
+può disegnare. Un documento che `fub_scene` dice non modificabile si apre lo
+stesso, con una parte `Unsupported` di nome `svg`, e ogni gesto è `Unsupported`;
+un import che il motore rifiuta apre una copia vuota.
 
 L'import cuoce tutte le `transform` nella geometria del motore. La differenza
 (`crates/fub-disegno/src/differenza.rs`) le rimette: per ogni elemento conosce
@@ -140,9 +140,9 @@ fratelli. Il resto è `Unsupported`; un oggetto fuori dalla mappa toccato è
 Il client scrive le misure nella scena (le unità del `viewBox`); prima del
 motore ogni comando le porta nel suo documento con la radice (`copia.radice`):
 un punto la prende intera, uno spostamento o una misura la scala del suo asse,
-uno spessore o una distanza la scala media. I comandi con misure semplici sono
-in `src/famiglie/scala.rs`, che riporta anche ciò che `document.node` legge;
-gli altri punti passano nella loro famiglia.
+uno spessore o una distanza la scala media. La tabella è una sola,
+`src/famiglie/scala.rs`, e porta indietro anche ciò che le letture rendono;
+[le eccezioni](disegno-strumenti.md#che-cosa-un-comando-può-toccare).
 
 Dopo ogni gesto la sessione del motore torna alla copia: lo stato vero è il
 file. Un panico (`vectorcraft_engine::guard::catch_panic`) rende il gesto
@@ -204,16 +204,16 @@ annulla e selezione).
 ### Quando il motore manca
 
 `motoreDa` (`motore/gesti.ts`) sa perché il motore manca: **spento** (la riga
-spenta, che la superficie sente da `onComponents` e chiude subito la sessione, o
-un `unserved` a metà sessione: spento in un vault, l'host chiude le sue istanze
-e libera il motore se non ne resta nessuna) o **fermo** (ogni altro errore, o 10
+spenta, che la superficie sente da `onComponents`, o un `unserved` a metà
+sessione: spento in un vault, l'host chiude le sue istanze, tiene per 10 s
+quelle con un gesto a metà, perché il riquadro chiuda in un passo il tracciato
+aperto, e libera il motore se non ne resta nessuna) o **fermo** (ogni altro errore, o 10
 s senza risposta; un `bad_args` no: [la sessione resta
 aperta](disegno-completo.md#argomenti-rifiutati)). **Riacceso**, o con «Riprova»
 del chip, `riapri()` apre un'istanza nuova col testo di quel momento, senza
-rimontare l'editor e una alla volta. Un gesto a metà quando il motore manca si
-annulla senza scrivere e lo si annuncia; il gesto dopo usa gli strumenti
-semplici. La sessione finisce col riquadro e con la `DocumentSession` (file
-cancellato, vault chiuso o cambiato); col file rinominato resta.
+rimontare l'editor e una alla volta. Un trascinamento a metà si annulla senza
+scrivere e lo si annuncia; il gesto dopo usa gli strumenti semplici. La sessione finisce col riquadro e con la `DocumentSession` (file
+cancellato, vault chiuso o cambiato); col file rinominato restano lei e l'editor.
 
 ## I comandi IPC
 
@@ -249,7 +249,7 @@ prima di chiamare il motore; la chiusura del vault chiude i suoi disegni.
 | operazioni di un esito, id di una selezione | 10 000 | `MAX_DRAWING_OPS`, uguale a `MAX_BATCH` di `apps/client/src/editors/spatial/scene/ops.ts` |
 | byte delle operazioni di un esito | 8 MiB | `MAX_DRAWING_OPS_BYTES`, uguale a `MAX_OP_BYTES` dello stesso file |
 | eventi di una richiesta di gesto | 100 000 | `MAX_GESTURE_EVENTS` |
-| parti elencate all'apertura | 50 000 | `MAX_DRAWING_LOSSES` |
+| parti elencate all'apertura | 50 000 | `MAX_DRAWING_LOSSES`; le altre restano protette, ma non arrivano al client |
 | un colore dello stile | 64 byte | `MAX_DRAWING_COLOR_BYTES` |
 
 I limiti senza file accanto sono in `crates/fub-abi/src/drawing.rs`. Un
@@ -274,7 +274,7 @@ motore non riscrive mai un elemento intero, salvo la [ricetta](#la-ricetta) e
 la linea a spessore variabile (`fub:shape="width"`), che nel motore è un
 tracciato col solo contorno a profilo e torna nel file intera a ogni cambio
 che non è una `transform` ([formato](../reference/scene-format-width.md#5-lettura-e-scrittura),
-`src/profilo/motore.rs`). Fub salva da sé, quindi la perdita evitata si dice
+`src/profilo/motore.rs`). Un oggetto, un gruppo o un livello senza ricetta che torna pieno, o lascia la fusione o l'isolamento, resta il suo elemento: se ne vanno solo `opacity` o la dichiarazione dello `style`, e gli altri valori restano. Un'immagine, un livello e un link prendono allo stesso modo anche un'opacità o una fusione nuova, un livello e un link anche l'isolamento, e così un gruppo con dentro un'immagine, a qualunque profondità, che la sua ricetta non porterebbe. Un altro gruppo e una forma, invece, per un valore nuovo passano dalla ricetta (`trasparenza_scritta`, `src/differenza_livelli.rs`; le dichiarazioni, `src/trasparenza.rs`). Se il valore viene da un foglio di stile, o una sua regola vincerebbe su quello nuovo, il gesto è rifiutato, e così l'isolamento nuovo di un'immagine. Un oggetto col tratto stirato (una scala diversa sui due assi, o un'inclinazione) si copia, si incolla e si riscrive nello spazio di quel tratto, con una `transform`, perché il motore ne tiene solo lo spessore medio; se un corpo solo ne avrebbe dentro di stirati in modi diversi, o li stira un elemento che Fub non legge, il gesto è rifiutato `Unsupported` (`src/differenza_tratto.rs`). Ridimensionata senza il tratto, una forma semplice cambia le sue misure e non la `transform`. Una `transform` che viene da un CSS (`src/trasformazioni_css.rs`) conta per lo spazio del tratto, e non si sostituisce con l'attributo, che perderebbe. Un corpo riscritto tiene ogni link che l'oggetto ha dentro: se ne mancasse uno (la foratura scioglie i gruppi interni, Rasterizza, le Elaborazioni tracciati e la forma composta li fondono) la destinazione resterebbe solo nella ricetta, e il gesto è rifiutato `Unsupported` (`collegamenti_tenuti`, `src/espansa.rs`). Un gruppo si riscrive intero con la ricetta solo se ogni suo discendente è noto (`src/perdite.rs`, `dentro`): se contiene una parte `Unmapped` o `Approximated` (esclusi gli avvisi di ricetta e ciò che sta in `<defs>`, nelle risorse o in `<symbol>`) o un elemento estraneo che il motore non disegna, il gesto è rifiutato `Unmapped`. Il motivo nomina l'elemento e la sua perdita, oppure dice che il gruppo contiene qualcosa che il motore non conosce. La stessa regola vale per un contenitore sciolto, cioè tolto mentre qualche suo discendente resta vivo (separare un gruppo, fondere o appiattire livelli); eliminarlo con tutto il suo contenuto passa. Fub salva da sé, quindi la perdita evitata si dice
 all'apertura e al gesto: il chip «N parti restano come sono»
 (`motore/standing.ts`) apre «Che cosa manca?», un posto per parte col suo
 «Vai»; manca col motore spento o fermo, in Lettura e in sola lettura. Gli
@@ -285,7 +285,7 @@ L'elenco del corpus e dei modelli è `crates/fub-disegno/tests/corpus/perdite.ts
 
 ## La ricetta
 
-Ciò che la scena non sa dire (un effetto dal vivo, un aspetto impilato, una forma dal vivo) torna uguale dopo un salvataggio grazie alla ricetta, la forma nativa dell'oggetto in un `<vectorcraft:recipe>` dentro `<metadata>`, accanto al corpo espanso, la grafica che il motore disegna scritta dalla sua esportazione (`crates/fub-disegno/src/espansa.rs`). La possiede il ponte, `crates/fub-disegno/src/ricetta.rs`, con la tabella dei costrutti (`Corpo`, `Scena`, `Ricetta`) che le famiglie leggono: l'apertura la applica dopo l'import, la mappa la tiene accanto agli id, la differenza la scrive. È l'unico caso in cui il motore riscrive un elemento intero: un oggetto che diventa ricco, o che ha la ricetta e cambia altrimenti che con la `transform`, `display` o `fub:locked`, si toglie e torna con lo stesso id come corpo espanso, con lo stato in un `set`. L'impronta è per elemento senza la sua `transform`, il suo `display` e il suo `fub:locked`: spostare, nascondere e bloccare tengono la ricetta, ogni altro cambio fuori dal motore la fa cadere con un avviso fra le parti. Il formato: [la ricetta di un oggetto](../reference/scene-format-recipe.md).
+Ciò che la scena non sa dire (un effetto dal vivo, un aspetto impilato, una forma dal vivo) torna uguale dopo un salvataggio grazie alla ricetta, la forma nativa dell'oggetto in un `<vectorcraft:recipe>` dentro `<metadata>`, accanto al corpo espanso, la grafica che il motore disegna scritta dalla sua esportazione (`crates/fub-disegno/src/espansa.rs`). La possiede il ponte, `crates/fub-disegno/src/ricetta.rs`, con la tabella dei costrutti (`Corpo`, `Scena`, `Ricetta`) che le famiglie leggono: l'apertura la applica dopo l'import, la mappa la tiene accanto agli id, la differenza la scrive. È l'unico caso in cui il motore riscrive un elemento intero: un oggetto che diventa ricco, o che ha la ricetta e cambia altrimenti che con la `transform`, `display` o `fub:locked`, si toglie e torna con lo stesso id come corpo espanso, con lo stato in un `set`. L'impronta è per elemento senza la sua `transform`, il suo `display` e il suo `fub:locked`: spostare, nascondere e bloccare tengono la ricetta, ogni altro cambio fuori dal motore la fa cadere con un avviso fra le parti. Il formato: [la ricetta di un oggetto](../reference/scene-format-recipe.md). Una freccia, un connettore, un poligono o una stella coi punti cambiati uno per uno diventa invece un tracciato: perde `fub:shape` e `fub:geom` (e un connettore i suoi attacchi); mossi, scalati o riflessi tutti insieme cambiano la sola `transform`, e la forma resta. Dopo una scala diversa sui due assi il motore tiene il contorno uniforme, mentre un altro programma, che segue la `transform`, lo disegna più spesso su un asse: è voluto.
 
 Dentro un oggetto con la ricetta i figli che il file mostra si chiamano per ruolo, non per id. Il nome di un gruppo che il motore riconosce dal nome (il gruppo della Pittura dinamica, le sue sorgenti) si tiene nella ricetta e torna dopo l'import (`ricetta::nomi_di_ruolo`), così il gruppo riaperto resta vivo. Le facce e i bordi di un gruppo della Pittura dinamica si legano per posizione ai figli del suo elemento (`Mappa::lega_le_facce`): una faccia ha l'id del file e si sceglie e si colora da sola. Un bordo che la scena tiene estraneo (il motore lo scrive con `stroke-miterlimit`) resta senza legame; se i figli sono più dei pezzi del motore (un file cambiato a mano) nessuno si lega e il gruppo si sceglie intero.
 

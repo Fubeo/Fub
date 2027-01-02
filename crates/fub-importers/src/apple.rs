@@ -11,15 +11,16 @@ use fub_abi::traits::HostApi;
 use fub_abi::transfer::{ImportProvider, ImportReport, ImportRequest, ImportSource};
 use fub_abi::PluginError;
 
-use crate::common::{bad_args, unserved};
+use crate::source_errors::{self as errors, bad_file};
+
+/// Un formato che qui nessuno apre.
+fn refused(key: &str, name: &str) -> PluginError {
+    PluginError::Unserved(errors::said(key, vec![errors::file(name)]))
+}
 
 fn media_base(media: Option<&str>) -> Option<&str> {
     media.map(|m| m.split(';').next().unwrap_or(m).trim())
 }
-
-pub const ONENOTE_CONVERTER_OPTION: &str = "converter";
-pub const ONENOTE_DEFAULT_CONVERTER: &str = "onenote-export";
-pub const APPLE_NOTES_ROOT_OPTION: &str = "notes_root";
 
 #[derive(Default)]
 pub struct OneNoteImport;
@@ -27,19 +28,6 @@ pub struct OneNoteImport;
 impl OneNoteImport {
     pub fn boxed() -> Box<dyn ImportProvider> {
         Box::new(OneNoteImport)
-    }
-
-    /// The configured converter command. The binary format is proprietary;
-    /// this crate never parses it directly — that would be a fake parser.
-    /// Verification requires `<converter> --version` on an explicitly
-    /// authorized platform adapter; this importer does not execute it.
-    pub fn converter(request: &ImportRequest) -> String {
-        request
-            .options
-            .get(ONENOTE_CONVERTER_OPTION)
-            .and_then(|v| v.as_str())
-            .unwrap_or(ONENOTE_DEFAULT_CONVERTER)
-            .to_string()
     }
 }
 
@@ -56,14 +44,10 @@ impl ImportProvider for OneNoteImport {
     fn import(
         &mut self,
         source: &ImportSource,
-        request: &ImportRequest,
+        _request: &ImportRequest,
         _host: &mut dyn HostApi,
     ) -> Result<ImportReport, PluginError> {
-        let converter = Self::converter(request);
-        Err(unserved(format!(
-            "OneNote `{}` requires an authorized Microsoft Graph export or an installed `{converter}` converter with a platform execution adapter (`{converter} --version`); no converter is invoked and the source is untouched",
-            source.name
-        )))
+        Err(refused(errors::ONENOTE, &source.name))
     }
 }
 
@@ -106,33 +90,14 @@ impl ImportProvider for AppleImport {
                 .and_then(|v| v.as_bool())
                 .unwrap_or(false);
             if !granted {
-                return Err(unserved(format!(
-                    "Apple Journal import needs explicit consent (`options.journal_grant: true`); personal entries are never published by default; source `{}` untouched",
-                    source.name
-                )));
+                return Err(refused(errors::JOURNAL_CONSENT, &source.name));
             }
             // Granted: the bytes still arrive through the normal source; the
             // HTML importer owns the conversion. Hand off explicitly.
-            return Err(bad_args(format!(
-                "`{}`: journal grant recorded — re-submit these bytes as `.html` to convert (this adapter never reinterprets bytes itself)",
-                source.name
-            )));
+            return Err(bad_file(errors::JOURNAL_HTML, &source.name));
         }
-        // Local Notes store: needs Full Disk Access + an explicit root.
-        let root = request
-            .options
-            .get(APPLE_NOTES_ROOT_OPTION)
-            .and_then(|v| v.as_str())
-            .unwrap_or("");
-        if root.is_empty() {
-            return Err(unserved(format!(
-                "Apple Notes lives in a private local store: set `options.notes_root` to the authorized store path and grant Full Disk Access; locked notes, scans and attachments need the same grant; source `{}` untouched",
-                source.name
-            )));
-        }
-        Err(unserved(format!(
-            "Apple Notes `{}` requires macOS, Full Disk Access, an authorized Notes-store reader for `{root}`, and access to locked notes and attachments; this adapter cannot read that store on this platform and writes nothing",
-            source.name
-        )))
+        // The local Notes store needs Full Disk Access and a macOS reader that
+        // this crate does not have: nothing is read and nothing is written.
+        Err(refused(errors::APPLE_NOTES, &source.name))
     }
 }

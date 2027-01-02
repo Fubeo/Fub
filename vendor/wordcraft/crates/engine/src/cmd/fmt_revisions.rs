@@ -225,10 +225,10 @@ fn strip_table(t: &TableProps) -> TableProps {
     TableProps { fmt_change: None, ..t.clone() }
 }
 fn strip_row(r: &RowProps) -> RowProps {
-    RowProps { fmt_change: None, ..r.clone() }
+    RowProps { fmt_change: None, cnf: None, ..r.clone() }
 }
 fn strip_cell(c: &CellProps) -> CellProps {
-    CellProps { fmt_change: None, merge_change: None, span: 0, vmerge: VMerge::None, ..c.clone() }
+    CellProps { fmt_change: None, merge_change: None, cnf: None, span: 0, vmerge: VMerge::None, ..c.clone() }
 }
 fn strip_section(s: &SectionProps) -> SectionProps {
     SectionProps { fmt_change: None, headers: Default::default(), footers: Default::default(), ..s.clone() }
@@ -402,7 +402,15 @@ fn words(s: &str) -> String {
 pub fn resolve_char(c: &mut CharProps, accept: bool) {
     let Some(ch) = c.fmt_change.take() else { return };
     if !accept {
-        *c = CharProps { link: c.link.take(), ins: c.ins, del: c.del, ..ch.old.formatting() };
+        *c = CharProps {
+            link: c.link.take(),
+            link_tooltip: c.link_tooltip.take(),
+            link_history: c.link_history,
+            link_frame: c.link_frame.take(),
+            ins: c.ins,
+            del: c.del,
+            ..ch.old.formatting()
+        };
     }
 }
 

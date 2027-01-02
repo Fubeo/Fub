@@ -96,12 +96,63 @@ const RAIL_HIDDEN = "chrome.rail.hidden";
 /// Dove stavano ordine e icone nascoste prima di `chrome.*`: si legge una
 /// volta sola, per adottarne le icone nascoste (`state/machine-chrome.ts`).
 const LEGACY_RAIL = "fub.shell.rail.v1";
-/// Ordine e icone nascoste di un workspace applicato: valgono per la sessione
-/// sopra le impostazioni della macchina, che restano la base.
-let geometryOrder: string[] | null = null;
-let geometryHidden: string[] | null = null;
-let chromeOrder: string[] = [];
-let chromeHidden: string[] = [];
+/// Una scelta della persona che si sta scrivendo, e l'elenco del workspace
+/// sopra cui è stata fatta.
+interface Pending {
+  readonly list: string[];
+  readonly over: string[] | null;
+}
+
+/// Uno dei due elenchi della rail (ordine, icone nascoste), con chi lo dice:
+/// la scelta in scrittura vince sul workspace applicato, che vale per la
+/// sessione sopra le impostazioni della macchina.
+class RailList {
+  machine: string[] = [];
+  private workspace: string[] | null = null;
+  private pending: Pending | null = null;
+  private latest: Pending | null = null;
+
+  /// Ciò che va a schermo.
+  shown(): string[] {
+    return [...(this.pending?.list ?? this.workspace ?? this.machine)];
+  }
+
+  /// Un workspace applicato prende il posto anche di una scelta in scrittura.
+  apply(workspace: readonly string[] | undefined): void {
+    this.workspace = workspace ? [...workspace] : null;
+    this.pending = null;
+  }
+
+  choose(list: readonly string[]): Pending {
+    this.pending = { list: [...list], over: this.workspace };
+    this.latest = this.pending;
+    return this.pending;
+  }
+
+  /// Dopo questa scelta la persona ne ha fatta un'altra.
+  superseded(choice: Pending): boolean {
+    return this.latest !== choice;
+  }
+
+  /// La macchina ricorda `stored`: torna a comandare lei, se intanto non è
+  /// arrivato un altro workspace o un'altra scelta.
+  settled(choice: Pending, stored: readonly string[]): void {
+    this.machine = [...stored];
+    if (this.workspace === choice.over) this.workspace = null;
+    if (this.pending === choice) this.pending = null;
+  }
+
+  /// La scrittura è stata rifiutata: `false` se una scelta più nuova, che porta
+  /// l'elenco intero, ne ha già preso il posto.
+  refused(choice: Pending): boolean {
+    if (this.superseded(choice)) return false;
+    if (this.pending === choice) this.pending = null;
+    return true;
+  }
+}
+
+const orderList = new RailList();
+const hiddenList = new RailList();
 let chromeVisible = true;
 let order: string[] = [];
 let hiddenPanels: string[] = [];
@@ -127,12 +178,12 @@ export function applyRailMachineSettings(entries: readonly SettingEntry[]): void
   const values = new Map(entries.map((entry) => [entry.spec.key, entry.value]));
   if (values.get(CHROME_VERSION) !== 1) {
     chromeVisible = true;
-    chromeOrder = [];
-    chromeHidden = [];
+    orderList.machine = [];
+    hiddenList.machine = [];
   } else {
     chromeVisible = values.get(RAIL_VISIBLE) !== false;
-    chromeOrder = stringList(values.get(RAIL_ORDER));
-    chromeHidden = stringList(values.get(RAIL_HIDDEN));
+    orderList.machine = stringList(values.get(RAIL_ORDER));
+    hiddenList.machine = stringList(values.get(RAIL_HIDDEN));
   }
   const ribbon = document.getElementById("views-ribbon");
   if (ribbon) {
@@ -141,9 +192,7 @@ export function applyRailMachineSettings(entries: readonly SettingEntry[]): void
     // fuori dal binario (`frame-states.css`): un `:has()` su `[hidden]` fuori
     // dal soggetto a ogni `hidden` della pagina la ripasserebbe tutta.
     ribbon.closest("#workspace")?.toggleAttribute("data-ribbon-hidden", !chromeVisible);
-    if (!geometryOrder) order = [...chromeOrder];
-    if (!geometryHidden) hiddenPanels = [...chromeHidden];
-    arrangeRail();
+    showRail();
   }
 }
 
@@ -151,11 +200,22 @@ function railButtons(): HTMLButtonElement[] {
   return [...document.querySelectorAll<HTMLButtonElement>("#views-ribbon .rail-btn[data-panel]")];
 }
 
+/// Ordine e icone nascoste come li dice adesso chi comanda.
+function showRail(): void {
+  order = orderList.shown();
+  hiddenPanels = hiddenList.shown();
+  arrangeRail();
+}
+
 function arrangeRail(): void {
   const ribbon = $("#views-ribbon");
   for (const old of ribbon.querySelectorAll(":scope > .rail-sep")) old.remove();
   const buttons = railButtons();
-  order = [...order, ...buttons.map((button) => button.dataset.panel!).filter((id) => !order.includes(id))];
+  // Le icone che l'elenco non nomina vengono dopo, come nascono: non
+  // nell'ordine in cui stanno a schermo, che può essere di una scelta rifiutata.
+  const present = buttons.map((button) => button.dataset.panel!);
+  const natural = [...defaultOrder.filter((id) => present.includes(id)), ...present];
+  order = [...new Set([...order, ...natural])];
   buttons.sort((a, b) => order.indexOf(a.dataset.panel!) - order.indexOf(b.dataset.panel!));
   let previous: string | null = null;
   for (const button of buttons) {
@@ -182,23 +242,21 @@ function railSeparator(): HTMLElement {
 }
 
 export function configureRail(geometry: ShellGeometry): void {
-  geometryOrder = geometry.railOrder ? [...geometry.railOrder] : null;
-  order = geometryOrder ? [...geometryOrder] : [...chromeOrder];
-  geometryHidden = geometry.hiddenPanels ? [...geometry.hiddenPanels] : null;
-  hiddenPanels = geometryHidden ? [...geometryHidden] : [...chromeHidden];
-  arrangeRail();
+  orderList.apply(geometry.railOrder);
+  hiddenList.apply(geometry.hiddenPanels);
+  showRail();
 }
 
 /// Nasconde o mostra icone, e lo ricorda sulla macchina come l'ordine.
 function setHiddenPanels(next: string[]): void {
-  const previous = [...hiddenPanels];
-  hiddenPanels = next;
-  geometryHidden = [...next];
-  arrangeRail();
-  void writeChrome(RAIL_HIDDEN, [...next]).catch((error: unknown) => {
-    hiddenPanels = previous;
-    geometryHidden = [...previous];
-    arrangeRail();
+  const choice = hiddenList.choose(next);
+  showRail();
+  void writeChrome(RAIL_HIDDEN, [...choice.list]).then(() => {
+    hiddenList.settled(choice, choice.list);
+    showRail();
+  }, (error: unknown) => {
+    if (!hiddenList.refused(choice)) return;
+    showRail();
     notify(t("rail.hidden_failed", { reason: errorText(error) }), "guasto");
   });
 }
@@ -206,21 +264,28 @@ function setHiddenPanels(next: string[]): void {
 /// Ordine e icone nascoste tornano quelli di partenza, e la macchina li
 /// dimentica: scrive liste vuote, che per `arrangeRail` vogliono dire «come nascono».
 function resetRail(): void {
-  const previous = { order: [...order], hidden: [...hiddenPanels] };
-  order = [...defaultOrder];
-  hiddenPanels = [];
-  geometryOrder = [...order];
-  geometryHidden = [];
-  arrangeRail();
-  const restore = (error: unknown): void => {
-    order = previous.order;
-    hiddenPanels = previous.hidden;
-    geometryOrder = [...order];
-    geometryHidden = [...hiddenPanels];
-    arrangeRail();
-    notify(t("rail.reset_failed", { reason: errorText(error) }), "guasto");
-  };
-  void writeChrome(RAIL_ORDER, []).then(() => writeChrome(RAIL_HIDDEN, [])).catch(restore);
+  const newOrder = orderList.choose(defaultOrder);
+  const newHidden = hiddenList.choose([]);
+  showRail();
+  void (async () => {
+    try {
+      await writeChrome(RAIL_ORDER, []);
+      // Un ordine già dimenticato dalla macchina resta quello di partenza,
+      // anche se il resto fallisce: è ciò che si ritrova al prossimo avvio.
+      orderList.settled(newOrder, []);
+      // Un'icona nascosta o mostrata intanto è una scelta più nuova.
+      if (!hiddenList.superseded(newHidden)) {
+        await writeChrome(RAIL_HIDDEN, []);
+        hiddenList.settled(newHidden, []);
+      }
+      showRail();
+    } catch (error) {
+      orderList.refused(newOrder);
+      hiddenList.refused(newHidden);
+      showRail();
+      notify(t("rail.reset_failed", { reason: errorText(error) }), "guasto");
+    }
+  })();
 }
 
 /// C'è qualcosa da riportare indietro?
@@ -279,14 +344,14 @@ function movedOrder(id: string, target: string, side: "before" | "after"): strin
 /// Il nuovo ordine si vede subito e si ricorda sulla macchina; se la
 /// scrittura fallisce torna quello di prima, e lo si dice.
 function commitOrder(next: string[]): void {
-  const previous = [...order];
-  order = next;
-  geometryOrder = [...order];
-  arrangeRail();
-  void writeChrome(RAIL_ORDER, [...order]).catch((error: unknown) => {
-    order = previous;
-    geometryOrder = [...previous];
-    arrangeRail();
+  const choice = orderList.choose(next);
+  showRail();
+  void writeChrome(RAIL_ORDER, [...choice.list]).then(() => {
+    orderList.settled(choice, choice.list);
+    showRail();
+  }, (error: unknown) => {
+    if (!orderList.refused(choice)) return;
+    showRail();
     notify(t("rail.order_failed", { reason: errorText(error) }), "guasto");
   });
 }

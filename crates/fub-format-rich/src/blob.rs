@@ -53,8 +53,28 @@ use crate::RichError;
 /// - 6: una forma ha in più, facoltative, le estensioni delle sue proprietà
 ///   che il modello non legge (`extensions`: URI e markup com'erano), fra cui
 ///   quella in cui Fub tiene la penna e i campioni dei suoi tratti (ADR 0255,
-///   punto 6).
-pub const OPAQUE_SCHEMA: u32 = 6;
+///   punto 6);
+/// - 7: le proprietà del carattere hanno in più, tutti facoltativi, i posti del
+///   tema da cui viene il carattere (`fontAsciiTheme`, `fontHansiTheme`,
+///   `fontCsTheme`) e, di un link, il suggerimento (`linkTooltip`) e la
+///   cronologia (`linkHistory`);
+/// - 8: il posto di un oggetto mobile (`Float`) ha in più, facoltativo, ciò che
+///   il file diceva della sua cornice e Fub non mostra (`kept`: nome, blocchi,
+///   identificativi, distanze, bordo e forma di un'immagine);
+/// - 9: accanto a un colore di carattere, paragrafo o cella c'è in più,
+///   facoltativo, il colore del tema da cui viene (`colorTheme`,
+///   `underlineColorTheme`, `shadingTheme`);
+/// - 10: un paragrafo, una riga e una cella hanno in più, facoltative, le parti
+///   dello stile di tabella che Word vi segna (`cnf`), e un carattere il
+///   suggerimento su quale dei suoi tipi usare (`fontHint`);
+/// - 11: accanto ai bordi di un carattere, di un paragrafo e di una tabella
+///   ci sono in più, facoltativi, i colori del tema da cui vengono
+///   (`borderTheme`, `bordersTheme`), e una tabella e una riga hanno lo spazio
+///   fra le celle (`cellSpacing`) e, la riga, il suo allineamento (`align`);
+/// - 12: un link ha in più, facoltativa, la finestra in cui si apre
+///   (`linkFrame`), e le impostazioni le colonne dei segnalibri
+///   (`bookmarkColumns`).
+pub const OPAQUE_SCHEMA: u32 = 12;
 
 /// Se questo Fub legge i dati opachi dello schema `schema`. Ogni schema
 /// precedente ha qui il suo braccio, con il perché: alzare [`OPAQUE_SCHEMA`]
@@ -79,6 +99,26 @@ pub(crate) fn readable(schema: u32) -> bool {
         // Il 5 è la forma del 6 senza le `extensions` di una forma,
         // facoltative: in un suo dato mancano e valgono nessuna.
         5 => true,
+        // Il 6 è la forma del 7 senza i posti del tema e senza il suggerimento
+        // e la cronologia di un link, facoltativi: in un suo dato mancano e
+        // valgono assenti.
+        6 => true,
+        // Il 7 è la forma dell'8 senza ciò che il file diceva della cornice di
+        // un oggetto, facoltativo: in un suo dato manca e vale assente.
+        7 => true,
+        // L'8 è la forma del 9 senza i colori del tema, facoltativi: in un suo
+        // dato mancano e il colore vale da solo.
+        8 => true,
+        // Il 9 è la forma del 10 senza i segni dello stile di tabella e il
+        // suggerimento del carattere, facoltativi.
+        9 => true,
+        // Il 10 è la forma dell'11 senza i colori del tema nei bordi e senza
+        // l'allineamento e lo spazio fra le celle di righe e tabelle,
+        // facoltativi: in un suo dato mancano e valgono assenti.
+        10 => true,
+        // L'11 è la forma del 12 senza la finestra di un link e le colonne dei
+        // segnalibri, facoltative: in un suo dato mancano e valgono assenti.
+        11 => true,
         OPAQUE_SCHEMA => true,
         _ => false,
     }

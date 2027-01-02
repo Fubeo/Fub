@@ -341,6 +341,71 @@ describe("la griglia", () => {
     }
   });
 
+  it("copia e taglia dal menu che non riescono lo dicono, e il taglio non segna niente", async () => {
+    const undeclare = declareClipboard(() => Promise.reject(new Error("negato")));
+    try {
+      const { grid, cell } = mount(ROWS);
+      for (const label of [t("table.menu.cut"), t("table.menu.copy")]) {
+        grid.focus({ row: 1, col: 0 });
+        mouse(cell(1, 0), "contextmenu", { button: 2 });
+        [...document.querySelectorAll<HTMLButtonElement>("#context-menu [role=menuitem]")]
+          .find((button) => button.textContent?.startsWith(label))!.click();
+        await vi.waitFor(() => expect(document.body.textContent).toContain(t("editor_menu.copy_failed")));
+        for (const toast of document.querySelectorAll(".toast")) toast.remove();
+        expect(cell(1, 0).classList.contains("is-cut")).toBe(false);
+      }
+    } finally {
+      undeclare();
+    }
+  });
+
+  it("l'ordine e la somma leggono i numeri nella lingua della nota, anche in grassetto", () => {
+    const rows = [["n"], ["1.234"], ["5"], ["**3**"], [""]];
+    const { grid, root, writes } = mount(rows, false, "it");
+    grid.focus({ row: 4, col: 0 });
+    key(root, "=", { altKey: true, code: "Equal" });
+    expect(writes[0]!.rows[4]).toEqual(["1.242"]);
+    grid.runAction("markdown.table.sort.ascending");
+    expect(writes[1]!.rows.map((row) => row[0])).toEqual(["n", "**3**", "5", "1.234", "1.242"]);
+    const { grid: english, writes: written } = mount([["n"], ["5"], ["1.234"]], false, "en");
+    english.focus({ row: 1, col: 0 });
+    english.runAction("markdown.table.sort.ascending");
+    expect(written[0]!.rows.map((row) => row[0])).toEqual(["n", "1.234", "5"]);
+  });
+
+  it("il menu e «Link» valgono sulla cella attiva, non sull'ultima toccata", () => {
+    const { grid, root, cell } = mount(ROWS);
+    grid.focus({ row: 1, col: 0 });
+    mouse(cell(2, 1), "mousedown", { shiftKey: true });
+    document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+    key(root, "ContextMenu");
+    expect(document.querySelector("#context-menu .menu-head")?.textContent)
+      .toContain(t("table.menu.head.cell", { row: 1, column: "Nome" }));
+    closeContextMenu();
+    expect(grid.runAction("markdown.link")).toBe(true);
+    expect(cell(1, 0).querySelector("input")?.value).toBe("[Ada]()");
+    expect(cell(2, 1).querySelector("input")).toBeNull();
+  });
+
+  it("con più intervalli i formati valgono su tutti, in un passo; righe e colonne no", () => {
+    const { grid, cell, writes } = mount(ROWS);
+    grid.focus({ row: 1, col: 0 });
+    mouse(cell(2, 1), "mousedown", { ctrlKey: true });
+    document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+    expect(grid.runAction("markdown.bold")).toBe(true);
+    expect(writes).toHaveLength(1);
+    const [, first, second] = writes[0]!.rows;
+    expect([first![0], first![1], second![0]]).toEqual(["**Ada**", "10", "Bea"]);
+    expect(second![1]).toMatch(/^\*\*.*\*\*$/);
+    expect(grid.actionState("markdown.bold").active).toBe(true);
+    expect(grid.runAction("markdown.clear")).toBe(true);
+    expect(writes[1]!.rows).toEqual(ROWS);
+    grid.runAction("markdown.table.row.delete");
+    expect(writes).toHaveLength(2);
+    grid.runAction("markdown.table.sort.descending");
+    expect(writes).toHaveLength(3);
+  });
+
   it("in sola lettura si seleziona e si copia, ma non si scrive", () => {
     const { grid, root, cell, writes } = mount(ROWS, true);
     grid.focus({ row: 1, col: 0 });
@@ -484,11 +549,22 @@ describe("le celle scelte per la somma della banda (T55)", () => {
     expect(shownCellText("`42`")).toBe("42");
     expect(shownCellText("1 **e** 2")).toBe("1 **e** 2");
     expect(shownCellText("**")).toBe("**");
+    expect(shownCellText("**A** e **B**")).toBe("**A** e **B**");
+    expect(shownCellText("`a` e `b`")).toBe("`a` e `b`");
+  });
+
+  it("due tratti formattati non sono uno solo: il testo fra i due resta com'è", () => {
+    expect(shownCellText("**A** e **B**")).toBe("**A** e **B**");
+    expect(shownCellText("*A* e *B*")).toBe("*A* e *B*");
+    expect(shownCellText("`A` e `B`")).toBe("`A` e `B`");
+    expect(shownCellText("~~10~~ e ~~20~~")).toBe("~~10~~ e ~~20~~");
+    expect(shownCellText("====")).toBe("====");
   });
 
   it("il testo barrato non è un valore: non conta", () => {
     expect(shownCellText("~~100~~")).toBe("");
     expect(shownCellText("**~~1.240~~**")).toBe("");
     expect(shownCellText("~~100~~ 120")).toBe("~~100~~ 120");
+    expect(shownCellText("~~100~~ e ~~120~~")).toBe("~~100~~ e ~~120~~");
   });
 });

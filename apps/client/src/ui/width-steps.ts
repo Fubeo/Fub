@@ -2,7 +2,7 @@
 //
 // La pelle stringe il riquadro (`.pane`) e il foglio dell'editor
 // (`.pane-editor`) sotto certe larghezze: la testata perde la cartella, la
-// barra multifunzione si fa più fitta, la nota perde margine. Erano domande
+// barra in una fila e la nota perdono margine. Erano domande
 // `@container pane` e `@container sheet`. In WebKitGTK, il motore dell'app
 // Debian, un contenitore di query che cambia larghezza fa ricalcolare lo stile
 // di tutto ciò che contiene, anche di un solo pixel: aprire la barra laterale

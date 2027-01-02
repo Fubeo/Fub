@@ -421,10 +421,23 @@ fn i_documenti_del_corpus_si_salvano_per_innesto() {
 #[test]
 fn una_tabella_nuova_in_un_documento_col_corpo_soltanto_si_innesta() {
     use fub_format_rich::projection::{Cell, Layout, Role, Row, Table};
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/corpus/docx");
-    let file = std::fs::read(dir.join("scritture.docx")).unwrap();
+    let styles = format!(
+        r#"<w:styles xmlns:w="{W}"><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>"#
+    );
+    let closed = r#"<w:p><w:r><w:rPr><w:specVanish/></w:rPr><w:t>chiuso</w:t></w:r></w:p>"#;
+    let file = package(
+        "",
+        &format!("{closed}{}", para("Testo")),
+        &[Part {
+            name: "styles.xml",
+            content_type:
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml",
+            rel: "styles",
+            xml: styles,
+        }],
+    );
     let mut p = projection(&file);
-    assert!(p.body_only, "scritture.docx ha un blocco chiuso");
+    assert!(p.body_only, "un blocco chiuso vieta la scrittura intera");
     let empty = || Para {
         role: Role::Body,
         locked: false,
@@ -669,6 +682,64 @@ fn gli_spazi_dei_nomi_usati_si_dichiarano_sulla_radice() {
     }
 }
 
+/// Da pedice ad apice, e il contrario: Word li scrive nello stesso posto, e
+/// togliere l'uno non toglie l'altro appena messo.
+#[test]
+fn da_pedice_ad_apice_e_ritorno() {
+    use fub_format_rich::projection::Mark;
+    for (before, mark, after) in [
+        ("subscript", Mark::Sup, "superscript"),
+        ("superscript", Mark::Sub, "subscript"),
+    ] {
+        let run = format!(
+            r#"<w:p><w:r><w:rPr><w:vertAlign w:val="{before}"/></w:rPr><w:t>2</w:t></w:r></w:p>"#
+        );
+        let file = package("", &run, &[]);
+        let mut p = projection(&file);
+        let Some(Inline::Text { m, .. }) = para_mut(&mut p, 0).c.first_mut() else {
+            panic!("il paragrafo non ha un testo")
+        };
+        *m = vec![mark];
+        let xml = main_part(&saved(&file, &p));
+        assert_eq!(values(&xml, "w:vertAlign", "w:val"), [after], "{xml}");
+    }
+}
+
+/// Un pedice scritto sopra uno stile in apice, tolto, torna testo normale: non
+/// ricade nell'apice dello stile. E il contrario.
+#[test]
+fn togliere_il_pedice_non_fa_tornare_l_apice_dello_stile() {
+    for (style, direct) in [("superscript", "subscript"), ("subscript", "superscript")] {
+        let styles = Part {
+            name: "styles.xml",
+            rel: "styles",
+            content_type:
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml",
+            xml: format!(
+                r#"<w:styles xmlns:w="{W}"><w:style w:type="character" w:styleId="Nota"><w:name w:val="Nota"/><w:rPr><w:vertAlign w:val="{style}"/></w:rPr></w:style></w:styles>"#
+            ),
+        };
+        let run = format!(
+            r#"<w:p><w:r><w:rPr><w:rStyle w:val="Nota"/><w:vertAlign w:val="{direct}"/></w:rPr><w:t>2</w:t></w:r></w:p>"#
+        );
+        let file = package("", &run, &[styles]);
+        let mut p = projection(&file);
+        let Some(Inline::Text { m, .. }) = para_mut(&mut p, 0).c.first_mut() else {
+            panic!("il paragrafo non ha un testo")
+        };
+        assert_eq!(m.len(), 1, "{m:?}");
+        m.clear();
+        let out = saved(&file, &p);
+        let xml = main_part(&out);
+        assert_eq!(values(&xml, "w:vertAlign", "w:val"), ["baseline"], "{xml}");
+        let mut again = projection(&out);
+        let Some(Inline::Text { m, .. }) = para_mut(&mut again, 0).c.first_mut() else {
+            panic!("il paragrafo non ha un testo")
+        };
+        assert!(m.is_empty(), "{m:?}");
+    }
+}
+
 /// Un'immagine nuova entra con la sua relazione e il suo tipo di contenuto; un
 /// PNG che il file ha già riusa la sua.
 #[test]
@@ -900,13 +971,12 @@ fn i_numeri_nuovi_non_ripetono_quelli_delle_altre_storie() {
     assert!(id > 50, "{}", rest[0]);
 }
 
-/// Un paragrafo che il codec non riscriverebbe uguale (il suggerimento
-/// dei caratteri dell'Asia orientale, `w:hint`, storytold/wordcraft#3541) resta chiuso: si
-/// salvano gli altri, e lui resta i byte del file.
+/// Un paragrafo che il codec non riscriverebbe uguale (il segno di
+/// paragrafo nascosto, `w:specVanish`) resta chiuso: si salvano gli altri, e
+/// lui resta i byte del file.
 #[test]
 fn un_blocco_chiuso_resta_i_byte_del_file() {
-    let closed =
-        r#"<w:p><w:r><w:rPr><w:rFonts w:hint="eastAsia"/></w:rPr><w:t>chiuso</w:t></w:r></w:p>"#;
+    let closed = r#"<w:p><w:r><w:rPr><w:specVanish/></w:rPr><w:t>chiuso</w:t></w:r></w:p>"#;
     let file = package(
         "",
         &format!("{closed}{}{}", para("Primo"), para("Secondo")),

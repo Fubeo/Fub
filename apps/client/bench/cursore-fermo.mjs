@@ -55,6 +55,9 @@ async function prepara(page, caso) {
     view.focus();
   }, { testo: intero(caso), fine: intero(caso).length });
   if (caso.aspetta) await page.waitForSelector(caso.aspetta, { timeout: 15_000 });
+  // «1 commento» sotto il titolo arriva o se ne va poco dopo il testo, e può
+  // mandare a capo la sua riga: contato prima, non sposta la nota a metà misura.
+  await page.waitForFunction((atteso) => (document.querySelector(".pane.focus .note-fact-comments") !== null) === atteso, caso.testo.includes("{>>"), { timeout: 15_000 });
   await ferma(page);
 }
 
@@ -66,7 +69,9 @@ async function ferma(page) {
     const inizio = performance.now();
     const guarda = () => {
       const ora = [...document.querySelectorAll(".pane.focus .cm-content > *")].map((e) => { const r = e.getBoundingClientRect(); return `${r.top},${r.height}`; }).join("|");
-      uguali = ora === prima ? uguali + 1 : 0;
+      // Un'immagine che si sta caricando tiene ferma la pagina solo per ora.
+      const carica = [...document.querySelectorAll(".pane.focus .cm-content img")].some((img) => !img.complete);
+      uguali = ora === prima && !carica ? uguali + 1 : 0;
       prima = ora;
       const passati = performance.now() - inizio;
       if ((uguali >= 6 && passati > 160) || passati > 4_000) fatto();

@@ -293,18 +293,14 @@ pannelli) lo Scrittoio compone:
   pagine le lasciano;
 - `kit/`: le primitive di interfaccia senza framework (pulsante, campo,
   elenco, schede, popover, dialogo, divisore, scheda al passaggio). Ogni
-  primitiva ha un owner e un disposer per ciò che registra. `kit/ribbon/` è
-  la barra multifunzione comune (schede e schede contestuali, gruppi raccolti
-  da destra, lettere con Alt e F10, mini-barra), generica sulla vista e sulle
-  etichette di chi la monta (il foglio di calcolo);
-  non sta nell'indice del kit, perché arriva con
-  l'editor che la carica a parte. Le barre degli editor hanno tre forme,
-  scritte una volta nel tema e non in ogni editor: la barra a schede
-  (`kit/ribbon/`), la barra in una fila e la colonna degli strumenti. La
-  barra a schede mette su ogni pezzo due classi, quella col prefisso di chi
-  la monta (`rich-ribbon-…`) e `kit-ribbon-…`, che porta la
-  forma e la pelle comuni; le regole col prefisso restano alle parti solo di
-  quell'editor. La fila non ha un costruttore: chi costruisce la barra mette sul suo DOM
+  primitiva ha un owner e un disposer per ciò che registra. `kit/ribbon/types.ts`
+  è soltanto la forma delle schede di comandi (schede, gruppi, controlli) che
+  i fogli dichiarano e che «Comandi», la tavolozza e il vassoio leggono: una
+  barra a schede non c'è. I suoi hook `kit-ribbon…` restano nel contratto dei
+  temi, ritirati (`retired` nell'anatomia): un tema salvato che li nomina si
+  carica, e non veste niente. Le barre comuni degli editor hanno due forme,
+  scritte una volta nel tema e non in ogni editor: la barra in una fila e la
+  colonna degli strumenti. La fila non ha un costruttore: chi costruisce la barra mette sul suo DOM
   `kit-bar` (il vassoio), `kit-bar-group` (un foglietto), `kit-bar-button`
   e `kit-bar-field`, e per ciò che non ci sta usa `kit/options-bar.ts`
   (`kit-options`, «…»: un popover con gli stessi controlli, Su e Giù fra

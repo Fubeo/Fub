@@ -203,6 +203,47 @@ fn un_interruttore_acceso_e_uno_sporgente_nullo_contano_come_li_scrive_il_codec(
 }
 
 #[test]
+fn un_run_senza_contenuto_non_conta() {
+    let p = |dentro: &str| body_of(&format!("<w:p>{dentro}</w:p>"));
+    let testo = "<w:r><w:t>uno</w:t></w:r>";
+    let props = r#"<w:rPr><w:b/><w:sz w:val="20"/></w:rPr>"#;
+    for (vuoto, quanti) in [
+        ("<w:r/>".to_string(), 1),
+        ("<w:r></w:r>".to_string(), 1),
+        (format!("<w:r>{props}</w:r><w:r>{props}</w:r>"), 2),
+    ] {
+        for (file, codec) in [(format!("{vuoto}{testo}"), testo), (vuoto.clone(), "")] {
+            let file = p(&file);
+            assert_eq!(file.normalized.get("run vuoti"), Some(&quanti), "{vuoto}");
+            assert_eq!(open_differences(&file, &p(codec)), Vec::new(), "{vuoto}");
+        }
+    }
+    // Con un contenuto, anche senza testo, le proprietà contano.
+    for dentro in ["<w:t>due</w:t>", "<w:tab/>", "<w:br/>"] {
+        let (con, senza) = (
+            p(&format!("<w:r>{props}{dentro}</w:r>")),
+            p(&format!("<w:r>{dentro}</w:r>")),
+        );
+        assert_ne!(open_differences(&con, &senza), Vec::new(), "{dentro}");
+    }
+}
+
+#[test]
+fn un_a_capo_conta_uguale_comunque_sia_scritto() {
+    let p = |a_capo: &str| body_of(&format!(r#"<w:p><w:r>{a_capo}</w:r></w:p>"#));
+    let codec = p("<w:br/>");
+    for a_capo in ["<w:cr/>", r#"<w:br w:type="textWrapping"/>"#] {
+        let file = p(a_capo);
+        assert_eq!(file.normalized.get("a capo"), Some(&1), "{a_capo}");
+        assert_eq!(open_differences(&file, &codec), Vec::new(), "{a_capo}");
+    }
+    // Un'interruzione di pagina e una che salta gli oggetti ai lati contano.
+    for a_capo in [r#"<w:br w:type="page"/>"#, r#"<w:br w:clear="all"/>"#] {
+        assert_ne!(open_differences(&p(a_capo), &codec), Vec::new(), "{a_capo}");
+    }
+}
+
+#[test]
 fn le_normalizzazioni_saltano_soltanto_ciò_che_dichiarano() {
     let marked = body_of(
         r#"<w:p w:rsidR="00AA11BB" w14:paraId="1A2B3C4D" w14:textId="0F0F0F0F"><w:proofErr w:type="spellStart"/><w:r w:rsidRPr="00CC22DD"><w:lastRenderedPageBreak/><w:t>Testo</w:t></w:r><w:proofErr w:type="spellEnd"/><w:bookmarkStart w:id="5" w:name="Segno"/><w:bookmarkEnd w:id="5"/></w:p>"#,
@@ -219,6 +260,20 @@ fn le_normalizzazioni_saltano_soltanto_ciò_che_dichiarano() {
     assert_eq!(marked.normalized.get("w14:textId"), Some(&1));
     assert_eq!(marked.normalized.get("w:id"), Some(&2));
 
+    // I segni dello stile di tabella non contano, le opzioni della tabella sì.
+    let row = |look: &str, mark: &str| {
+        body_of(&format!(
+            r#"<w:tbl><w:tblPr><w:tblLook w:val="{look}"/></w:tblPr><w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid><w:tr>{mark}<w:tc><w:p><w:r><w:t>x</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"#
+        ))
+    };
+    let styled = row(
+        "04A0",
+        r#"<w:trPr><w:cnfStyle w:val="100000000000" w:firstRow="1"/></w:trPr>"#,
+    );
+    assert_eq!(styled.all, row("04A0", "").all);
+    assert_eq!(styled.normalized.get("w:cnfStyle"), Some(&1));
+    assert_ne!(styled.all, row("0480", "").all);
+
     // Ciò che non è dichiarato conta ancora: il contenuto di un elemento
     // saltato, un altro attributo dello stesso spazio dei nomi, il nome
     // del segnalibro, un id che non è un numero.
@@ -230,6 +285,30 @@ fn le_normalizzazioni_saltano_soltanto_ciò_che_dichiarano() {
     ] {
         assert_ne!(body_of(other).all, plain.all, "{other}");
     }
+}
+
+#[test]
+fn il_segno_di_non_controllare_non_conta_soltanto_dentro_un_campo() {
+    let mark = "<w:rPr><w:noProof/></w:rPr>";
+    let field = |mark: &str| {
+        body_of(&format!(
+            r#"<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText>REF a</w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>Figura </w:t></w:r><w:r>{mark}<w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#
+        ))
+    };
+    let simple = |mark: &str, after: &str| {
+        body_of(&format!(
+            r#"<w:p><w:fldSimple w:instr="REF a"><w:r>{mark}<w:t>1</w:t></w:r></w:fldSimple><w:r>{after}<w:t>x</w:t></w:r></w:p>"#
+        ))
+    };
+    assert_eq!(field(mark).all, field("").all);
+    assert_eq!(
+        field(mark).normalized.get("w:noProof in un campo"),
+        Some(&1)
+    );
+    assert_eq!(simple(mark, "").all, simple("", "").all);
+    // Dopo il campo, e per ogni altra proprietà, conta.
+    assert_ne!(simple("", mark).all, simple("", "").all);
+    assert_ne!(field("<w:rPr><w:b/></w:rPr>").all, field("").all);
 }
 
 #[test]

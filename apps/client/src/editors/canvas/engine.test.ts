@@ -221,9 +221,14 @@ describe("CanvasEngine", () => {
       }),
     );
     expect(host.querySelectorAll(".canvas-markdown .wikilink").length).toBe(1);
-    host.querySelector<HTMLElement>(".canvas-markdown .wikilink")!.dispatchEvent(
-      new MouseEvent("click", { bubbles: true }),
-    );
+    // Come in ogni scheda non attiva, il clic da solo non segue il link: lo fa Ctrl+clic.
+    const wikilink = host.querySelector<HTMLElement>(".canvas-markdown .wikilink")!;
+    const plain = new MouseEvent("click", { bubbles: true, cancelable: true });
+    wikilink.dispatchEvent(plain);
+    await Promise.resolve();
+    expect(plain.defaultPrevented).toBe(true);
+    expect(opened).toEqual([]);
+    wikilink.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true }));
     await vi.waitFor(() => expect(opened.some((o) => o.page === "Altra")).toBe(true));
     host.querySelector<HTMLElement>(".canvas-file-link")!.dispatchEvent(
       new MouseEvent("click", { bubbles: true }),
@@ -645,7 +650,7 @@ describe("CanvasEngine", () => {
     engine.destroy();
   });
 
-  it("una ricevuta di deposito tardiva non inserisce allegati nel canvas cambiato", async () => {
+  it("una ricevuta di deposito tardiva mette la scheda sulla lavagna com'è adesso", async () => {
     let release!: (paths: readonly string[]) => void;
     const deposit = vi.fn(() => new Promise<readonly string[]>((resolve) => { release = resolve; }));
     const { engine, host } = mounted(canvasSource(), { attachments: { deposit } });
@@ -659,10 +664,109 @@ describe("CanvasEngine", () => {
     remote.nodes[0].text = "Remote version";
     engine.syncDoc(JSON.stringify(remote));
     release(["attachments/late.png"]);
-    await Promise.resolve();
-    await Promise.resolve();
+    await vi.waitFor(() => expect(readCanvas(engine.getDoc()).nodes).toHaveLength(5));
+    const nodes = readCanvas(engine.getDoc()).nodes;
+    expect(nodes.find((node) => !["t", "f", "g", "w"].includes(node.id))).toMatchObject({
+      type: "file",
+      file: "attachments/late.png",
+    });
+    expect(nodes[0].text).toBe("Remote version");
+    engine.destroy();
+  });
+
+  it("una ricevuta di deposito tardiva su un'altra lavagna non mette schede e avvisa", async () => {
+    let release!: (paths: readonly string[]) => void;
+    const deposit = vi.fn(() => new Promise<readonly string[]>((resolve) => { release = resolve; }));
+    const { engine, host } = mounted(canvasSource(), { attachments: { deposit } });
+    const clipboard = new Event("paste", { bubbles: true, cancelable: true });
+    Object.defineProperty(clipboard, "clipboardData", { value: {
+      files: [new File(["bytes"], "late.png")], getData: () => "",
+    } });
+    host.querySelector(".canvas-viewport")!.dispatchEvent(clipboard);
+    expect(deposit).toHaveBeenCalledTimes(1);
+    const other = JSON.stringify({
+      nodes: [{ id: "altra", type: "text", x: 0, y: 0, width: 200, height: 100, text: "Altra lavagna" }],
+      edges: [],
+    });
+    engine.setDoc(other);
+    release(["attachments/late.png"]);
+    await vi.waitFor(() => expect(host.querySelector(".canvas-intake-error")?.textContent).toBe(t("canvas.intake_no_card")));
+    const nodes = readCanvas(engine.getDoc()).nodes;
+    expect(nodes).toHaveLength(1);
+    expect(nodes[0].id).toBe("altra");
+    engine.destroy();
+  });
+
+  it("una lavagna chiusa mentre i file entrano nel vault lo dice con una notifica, riusciti o no", async () => {
+    for (const fails of [false, true]) {
+      notices.notify.mockClear();
+      let release!: (paths: readonly string[]) => void;
+      let refuse!: (error: Error) => void;
+      const deposit = vi.fn(() => new Promise<readonly string[]>((resolve, reject) => { release = resolve; refuse = reject; }));
+      const { engine, host } = mounted(canvasSource(), { attachments: { deposit } });
+      const clipboard = new Event("paste", { bubbles: true, cancelable: true });
+      Object.defineProperty(clipboard, "clipboardData", { value: {
+        files: [new File(["bytes"], "late.png")], getData: () => "",
+      } });
+      host.querySelector(".canvas-viewport")!.dispatchEvent(clipboard);
+      expect(deposit).toHaveBeenCalledTimes(1);
+      engine.destroy();
+      if (fails) refuse(new Error("disco pieno"));
+      else release(["attachments/late.png"]);
+      await vi.waitFor(() => expect(notices.notify).toHaveBeenCalledTimes(1));
+      if (fails) expect(notices.notify).toHaveBeenCalledWith(expect.stringContaining("disco pieno"), "guasto");
+      else expect(notices.notify).toHaveBeenCalledWith(t("canvas.intake_no_card"), "info");
+    }
+  });
+
+  it("una ricevuta di deposito tardiva in sola lettura non mette schede e avvisa", async () => {
+    let release!: (paths: readonly string[]) => void;
+    const deposit = vi.fn(() => new Promise<readonly string[]>((resolve) => { release = resolve; }));
+    const { engine, host } = mounted(canvasSource(), { attachments: { deposit } });
+    const clipboard = new Event("paste", { bubbles: true, cancelable: true });
+    Object.defineProperty(clipboard, "clipboardData", { value: {
+      files: [new File(["bytes"], "late.png")], getData: () => "",
+    } });
+    host.querySelector(".canvas-viewport")!.dispatchEvent(clipboard);
+    expect(deposit).toHaveBeenCalledTimes(1);
+    engine.setReadOnly(true);
+    release(["attachments/late.png"]);
+    await vi.waitFor(() => expect(host.querySelector(".canvas-intake-error")?.textContent).toBe(t("canvas.intake_no_card")));
     expect(readCanvas(engine.getDoc()).nodes).toHaveLength(4);
-    expect(readCanvas(engine.getDoc()).nodes[0].text).toBe("Remote version");
+    engine.destroy();
+  });
+
+  it("un file trascinato su una scheda di file sparita nel frattempo fa nascere una scheda nuova", async () => {
+    let release!: (paths: readonly string[]) => void;
+    const deposit = vi.fn(() => new Promise<readonly string[]>((resolve) => { release = resolve; }));
+    const { engine, host } = mounted(canvasSource(), { attachments: { deposit } });
+    const fileCard = host.querySelector('.canvas-node[data-node="f"]');
+    expect(fileCard).not.toBeNull();
+    const pointing = vi.spyOn(document, "elementFromPoint").mockReturnValue(fileCard);
+    try {
+      const drop = new DragEvent("drop", { bubbles: true, cancelable: true, clientX: 0, clientY: 0 });
+      Object.defineProperties(drop, {
+        dataTransfer: { value: { files: [new File(["bytes"], "drop.png")], getData: () => "" } },
+        clientX: { value: 0 },
+        clientY: { value: 0 },
+      });
+      host.querySelector(".canvas-viewport")!.dispatchEvent(drop);
+    } finally {
+      pointing.mockRestore();
+    }
+    expect(deposit).toHaveBeenCalledTimes(1);
+    const without = JSON.parse(canvasSource()) as CanvasDocument;
+    without.nodes = without.nodes.filter((node) => node.id !== "f");
+    without.edges = [];
+    engine.syncDoc(JSON.stringify(without));
+    release(["attachments/drop.png"]);
+    await vi.waitFor(() => expect(readCanvas(engine.getDoc()).nodes).toHaveLength(4));
+    const nodes = readCanvas(engine.getDoc()).nodes;
+    expect(nodes.some((node) => node.id === "f")).toBe(false);
+    expect(nodes.find((node) => node.file === "attachments/drop.png")).toMatchObject({
+      type: "file",
+      file: "attachments/drop.png",
+    });
     engine.destroy();
   });
 

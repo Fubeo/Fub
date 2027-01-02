@@ -55,6 +55,25 @@ fn trash_base() -> io::Result<Utf8PathBuf> {
     Ok(base.join("Trash"))
 }
 
+/// I secondi Unix come li segna l'orologio di questo computer: freedesktop
+/// vuole l'ora locale. Dove il sistema non sa dirla resta l'ora UTC.
+#[cfg(target_os = "linux")]
+fn local_seconds(secs: u64) -> u64 {
+    let Ok(at) = libc::time_t::try_from(secs) else {
+        return secs;
+    };
+    let mut local = std::mem::MaybeUninit::<libc::tm>::uninit();
+    // SAFETY: i due puntatori sono validi per la chiamata; `localtime_r`
+    // riempie `local` per intero quando non torna nullo.
+    let local = unsafe {
+        if libc::localtime_r(&at, local.as_mut_ptr()).is_null() {
+            return secs;
+        }
+        local.assume_init()
+    };
+    secs.saturating_add_signed(local.tm_gmtoff)
+}
+
 #[cfg(target_os = "linux")]
 fn deletion_date(secs: u64) -> String {
     let (y, m, d) = fub_abi::locale::civil_from_days((secs / 86_400) as i64);
@@ -104,12 +123,17 @@ fn move_to_trash_in(base: &Utf8Path, abs: &Utf8Path) -> io::Result<Utf8PathBuf> 
 
     let files = base.join("files");
     let info = base.join("info");
-    std::fs::create_dir_all(files.as_std_path())?;
-    std::fs::create_dir_all(info.as_std_path())?;
+    // Un cestino che nasce qui è del solo proprietario, come vuole freedesktop:
+    // dentro ci sono i file buttati e, in `info`, da dove venivano. Uno che c'è
+    // già tiene i permessi che ha.
+    let mut private = std::fs::DirBuilder::new();
+    std::os::unix::fs::DirBuilderExt::mode(private.recursive(true), 0o700);
+    private.create(files.as_std_path())?;
+    private.create(info.as_std_path())?;
     let name = abs
         .file_name()
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "nome del file assente"))?;
-    let stamp = deletion_date(crate::time::now_unix());
+    let stamp = deletion_date(local_seconds(crate::time::now_unix()));
     let source = escaped_trash_path(abs);
     for n in 0..10_000 {
         let candidate = if n == 0 {
@@ -199,5 +223,47 @@ mod tests {
             left.is_empty(),
             "il cestino del sistema ha lasciato {left:?}"
         );
+    }
+
+    /// Le cartelle del cestino che nascono qui sono del solo proprietario;
+    /// quelle che c'erano già restano come sono.
+    #[test]
+    fn a_trash_born_here_is_private_and_an_existing_one_is_left_alone() {
+        use std::os::unix::fs::PermissionsExt;
+        let vault = tempfile::tempdir().unwrap();
+        let system = tempfile::tempdir().unwrap();
+        let root = Utf8Path::from_path(vault.path()).unwrap();
+        let base = Utf8Path::from_path(system.path()).unwrap().join("Trash");
+        let mode = |path: &Utf8Path| std::fs::metadata(path).unwrap().permissions().mode() & 0o777;
+
+        std::fs::write(root.join("Una.md"), b"testo").unwrap();
+        move_to_trash_in(&base, &root.join("Una.md")).unwrap();
+        for dir in [base.clone(), base.join("files"), base.join("info")] {
+            assert_eq!(mode(&dir), 0o700, "{dir}");
+        }
+
+        let open = std::fs::Permissions::from_mode(0o755);
+        std::fs::set_permissions(base.join("files"), open).unwrap();
+        std::fs::write(root.join("Due.md"), b"testo").unwrap();
+        move_to_trash_in(&base, &root.join("Due.md")).unwrap();
+        assert_eq!(mode(&base.join("files")), 0o755);
+    }
+
+    /// La data del cestino è l'ora dell'orologio di chi butta, non quella UTC.
+    /// Il fuso è del processo: la prova si fa in un processo suo.
+    #[test]
+    fn the_deletion_date_is_the_local_time() {
+        const ZONE: &str = "FUB-9";
+        if std::env::var("TZ").as_deref() != Ok(ZONE) {
+            let name = std::thread::current().name().unwrap().to_owned();
+            let status = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", &name])
+                .env("TZ", ZONE)
+                .status()
+                .unwrap();
+            assert!(status.success());
+            return;
+        }
+        assert_eq!(deletion_date(local_seconds(0)), "1970-01-01T09:00:00");
     }
 }

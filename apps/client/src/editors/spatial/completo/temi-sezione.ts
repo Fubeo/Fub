@@ -3,20 +3,22 @@
 // Togli tema. Parla con il motore dalla porta (`temi-porta.ts`): nessun salvataggio nuovo.
 //
 // - **Lo stato di ogni momento.** Caricamento, libreria vuota (con la frase), un tema o più temi, il
-//   motore che non risponde: ognuno ha la sua frase.
+//   motore che non risponde (con «Riprova»): ognuno ha la sua frase.
 // - **Salva.** Prende i colori del riempimento e del contorno della selezione. Senza nessun colore
 //   scelto il pulsante è spento e lo dice; un nome vuoto o già di un tema è un errore sotto il campo,
 //   e il motore non lo riceve mai (un suo errore fermerebbe la sessione).
 // - **Togli.** Spento finché non c'è un tema scelto. Dopo, la lista si rifà dal motore.
+// - **Una richiesta alla volta.** Mentre Salva o Togli lavorano sono spenti tutti e due.
 // - **Sola lettura.** Salvare e togliere un tema non scrive il disegno: restano accesi anche su un
 //   disegno di sola lettura.
 
 import { textButton } from "../../../kit";
 import { formText } from "../../../kit/form";
-import type { Lifetime, Teardown } from "../../../ui/lifetime";
+import { openLifetime, type Lifetime, type Teardown } from "../../../ui/lifetime";
 import { t } from "../strings";
 import { registraSezione, type ContestoSezione, type Sezione, type Sezioni } from "./sezioni";
 import { problemaDelTema, type EsitoTema, type EsitoTemi, type PortaTemi, type Tema } from "./temi-porta";
+import { fuocoDi } from "../tools/kept-focus";
 
 /// Un colore `#rrggbb` (in minuscolo) o `null`: quello che il pannello dà al tema.
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -35,7 +37,7 @@ export function coloriDellaSelezione(colori: ContestoSezione["colori"] | undefin
 
 /// Lo stato del pannello, che resta da un giro all'altro della sezione.
 interface Stato {
-  /// La lista, o `null` finché non arriva.
+  /// La lista, o `null` finché il motore non l'ha data.
   temi: readonly Tema[] | null;
   /// Il motore non ha risposto all'ultima lettura.
   assente: boolean;
@@ -45,31 +47,53 @@ interface Stato {
   messaggio: string | null;
   /// Il nome che si sta scrivendo nel campo.
   nome: string;
+  /// Salva o Togli stanno lavorando.
+  occupato: boolean;
 }
 
 /// La sezione «Temi di colore» della scheda Risorse.
 export function sezioneTemi(porta: PortaTemi, vita: Lifetime): Sezione {
-  const stato: Stato = { temi: null, assente: false, scelto: null, messaggio: null, nome: "" };
+  const stato: Stato = { temi: null, assente: false, scelto: null, messaggio: null, nome: "", occupato: false };
+  /// Rifà il corpo del giro di adesso: una risposta può arrivare quando quello che l'ha chiesta è finito.
+  let mostra: () => void = () => undefined;
+  /// Le letture partite: conta solo l'ultima.
+  let letture = 0;
+  /// La lettura in corso, che un altro giro non ripete.
+  let legge = false;
 
-  /// Rilegge la lista dal motore e la porta nello stato; `aggiorna` la rifà sul corpo.
-  const rileggi = (aggiorna: () => void): void => {
-    void porta.elenco().then((esito: EsitoTemi) => {
-      if (vita.closed) return;
-      if (esito.kind === "assente") {
-        stato.assente = true;
-        stato.temi = stato.temi ?? [];
-      } else {
-        stato.assente = false;
-        stato.temi = esito.temi;
-        if (stato.scelto !== null && !esito.temi.some((tema) => tema.nome === stato.scelto)) stato.scelto = null;
-      }
-      aggiorna();
+  /// Rilegge la lista dal motore, la porta nello stato e rifà il corpo; `letta` parte
+  /// a lettura finita, prima che il corpo si rifaccia.
+  const rileggi = async (letta?: () => void): Promise<void> => {
+    const mia = ++letture;
+    legge = true;
+    const esito = await porta.elenco().catch((): EsitoTemi => ({ kind: "assente" }));
+    if (vita.closed) return;
+    letta?.();
+    if (mia !== letture) return;
+    legge = false;
+    stato.assente = esito.kind === "assente";
+    if (esito.kind === "pronti") {
+      stato.temi = esito.temi;
+      if (stato.scelto !== null && !esito.temi.some((tema) => tema.nome === stato.scelto)) stato.scelto = null;
+    }
+    mostra();
+  };
+
+  /// Manda Salva o Togli, uno alla volta, e poi rilegge la lista. `fatto` cambia lo stato e dà la frase.
+  const manda = async (richiesta: () => Promise<EsitoTema>, fatto: (nome: string) => string): Promise<void> => {
+    if (stato.occupato) return;
+    stato.occupato = true;
+    const esito = await richiesta().catch((): EsitoTema => ({ kind: "assente" }));
+    if (vita.closed) return;
+    stato.messaggio = esito.kind === "fatto" ? fatto(esito.nome) : frase(esito);
+    // Occupato fino alla lista nuova: quella di adesso non ha ancora ciò che è cambiato.
+    await rileggi(() => {
+      stato.occupato = false;
     });
   };
 
-  /// La frase di un esito di salvataggio o di rimozione.
-  const frase = (esito: EsitoTema, fatto: string): string => {
-    if (esito.kind === "fatto") return fatto;
+  /// Perché un salvataggio o una rimozione non è riuscito.
+  const frase = (esito: Exclude<EsitoTema, { kind: "fatto" }>): string => {
     if (esito.kind === "assente") return t("draw.temi.assente");
     if (esito.kind === "argomenti") return esito.frase;
     return t("draw.temi.non.salvato");
@@ -81,17 +105,33 @@ export function sezioneTemi(porta: PortaTemi, vita: Lifetime): Sezione {
     titolo: t("draw.temi.titolo"),
     disegna(ctx: ContestoSezione): Teardown | void {
       const corpo = ctx.corpo;
+      let giro = openLifetime();
+      ctx.vita.add(() => giro.close());
+      /// Il fuoco di chi ha premuto Salva o Togli, che si spengono mentre lavorano.
+      let premuto: (() => void) | null = null;
+      /// Rifà il corpo; chi ha premuto un pulsante dalla tastiera ci resta sopra.
       const costruisci = (): void => {
+        if (ctx.vita.closed) return;
+        const tieni = premuto ?? fuocoDi(corpo);
+        premuto = null;
+        componi();
+        tieni();
+      };
+      const componi = (): void => {
+        giro.close();
+        giro = openLifetime();
         corpo.replaceChildren();
         corpo.setAttribute("aria-label", t("draw.temi.aria"));
-        if (stato.temi === null) {
-          corpo.append(testo(t("draw.temi.caricamento")));
-          return;
-        }
-        if (stato.assente && stato.temi.length === 0) {
+        if (stato.assente) {
           corpo.append(testo(t("draw.temi.assente")));
-        } else if (stato.temi.length === 0) {
-          corpo.append(testo(t("draw.temi.vuoto")));
+          corpo.append(textButton({ label: t("draw.resources.retry"), onPress: riprova, lifetime: giro }));
+        } else if (stato.temi === null) {
+          corpo.append(testo(t("draw.temi.caricamento")));
+        }
+        if (stato.temi === null) return;
+        if (stato.temi.length === 0) {
+          // Senza risposta non si sa se è vuota.
+          if (!stato.assente) corpo.append(testo(t("draw.temi.vuoto")));
         } else {
           const lista = document.createElement("div");
           lista.setAttribute("role", "list");
@@ -104,7 +144,7 @@ export function sezioneTemi(porta: PortaTemi, vita: Lifetime): Sezione {
                 stato.messaggio = null;
                 costruisci();
               },
-              lifetime: vita,
+              lifetime: giro,
             });
             voce.setAttribute("aria-pressed", stato.scelto === tema.nome ? "true" : "false");
             const colori = document.createElement("span");
@@ -130,13 +170,18 @@ export function sezioneTemi(porta: PortaTemi, vita: Lifetime): Sezione {
             stato.nome = valore;
             campo.setError(null);
           },
-          lifetime: vita,
+          lifetime: giro,
         });
         corpo.append(campo.element);
 
         const colori = coloriDellaSelezione(ctx.colori);
         // Senza colori scelti Salva è spento, e la frase dice perché (sempre, non solo dopo un clic).
         if (colori.length === 0) corpo.append(testo(t("draw.temi.nessuna.scelta")));
+        const lavora = (): void => {
+          premuto = fuocoDi(corpo);
+          salva.disabled = true;
+          togli.disabled = true;
+        };
         const salva = textButton({
           label: t("draw.temi.salva"),
           kind: "normal",
@@ -151,19 +196,20 @@ export function sezioneTemi(porta: PortaTemi, vita: Lifetime): Sezione {
               return;
             }
             const nome = stato.nome.trim();
-            void porta.salva(nome, colori).then((esito) => {
-              if (vita.closed) return;
-              stato.messaggio = frase(esito, t("draw.temi.salvato", { nome }));
-              if (esito.kind === "fatto") {
-                stato.nome = "";
-                stato.scelto = esito.nome;
-              }
-              rileggi(costruisci);
-            });
+            lavora();
+            void manda(
+              () => porta.salva(nome, colori),
+              (salvato) => {
+                // Un nome scritto intanto resta.
+                if (stato.nome.trim() === nome) stato.nome = "";
+                stato.scelto = salvato;
+                return t("draw.temi.salvato", { nome });
+              },
+            );
           },
-          lifetime: vita,
+          lifetime: giro,
         });
-        salva.disabled = colori.length === 0;
+        salva.disabled = stato.occupato || colori.length === 0;
         corpo.append(salva);
 
         // Togli il tema scelto.
@@ -173,16 +219,18 @@ export function sezioneTemi(porta: PortaTemi, vita: Lifetime): Sezione {
           onPress: () => {
             const nome = stato.scelto;
             if (nome === null) return;
-            void porta.togli(nome).then((esito) => {
-              if (vita.closed) return;
-              stato.messaggio = frase(esito, t("draw.temi.tolto", { nome }));
-              stato.scelto = null;
-              rileggi(costruisci);
-            });
+            lavora();
+            void manda(
+              () => porta.togli(nome),
+              () => {
+                stato.scelto = null;
+                return t("draw.temi.tolto", { nome });
+              },
+            );
           },
-          lifetime: vita,
+          lifetime: giro,
         });
-        togli.disabled = stato.scelto === null || stato.temi.length === 0;
+        togli.disabled = stato.occupato || !stato.temi.some((tema) => tema.nome === stato.scelto);
         corpo.append(togli);
 
         if (stato.messaggio !== null) {
@@ -192,8 +240,15 @@ export function sezioneTemi(porta: PortaTemi, vita: Lifetime): Sezione {
           corpo.append(nota);
         }
       };
+      const riprova = (): void => {
+        stato.assente = false;
+        costruisci();
+        void rileggi();
+      };
+      mostra = costruisci;
       costruisci();
-      if (stato.temi === null) rileggi(costruisci);
+      // Una lettura non riuscita la rifà Riprova, non ogni cambio di selezione.
+      if (stato.temi === null && !stato.assente && !legge) void rileggi();
       return undefined;
     },
   };

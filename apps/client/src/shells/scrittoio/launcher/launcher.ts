@@ -19,6 +19,7 @@ import { mediaKindOfId, type MediaKind } from "../../../editors/media/media-type
 import { errorText } from "../../../host/errors";
 import { onLanguage, plural, t } from "../../../i18n/strings";
 import { createList, createTabs, type ListHandle, type TabsHandle } from "../../../kit";
+import { offerRows, startsDrag } from "./drag";
 import { DURATION, animate, motionLevel, prepareExit } from "../../../moto";
 import { pageName } from "../../../rules/mirrored";
 import { focusEditor } from "../../../state/document-controller";
@@ -37,6 +38,7 @@ import { ACTION_LOOKS } from "../../../panels/format-bar";
 import { isNoteDoc } from "../../../state/note-cards";
 import { Race } from "../../../ui/race";
 import { skeleton, SKELETON_DELAY_MS } from "../../../ui/skeleton";
+import { onEvent } from "../../../state/kernel";
 import { on, state } from "../../../state/store";
 import { actionRows, createNamed, step, toSearchPanel } from "./actions";
 import { declareLauncherCommands } from "./commands";
@@ -55,6 +57,7 @@ import { createPreview, folderOf, type PreviewCard, type PreviewFact } from "./p
 import { activateSetting, forgetSettings, prefetchSettings, settingCard, type SettingRow } from "./settings-mode";
 import { answersAtOnce, listing, prefetchFiles, rereadFiles, selectable, type ActionId, type Listing, type Row } from "./sources";
 import { composingKey } from "../../../kit/ime";
+import { isTab } from "../../../kit/sign-key";
 
 /// Quanto si aspetta dopo l'ultima battuta prima di chiedere a una sorgente
 /// che risponde da lontano (ms).
@@ -493,6 +496,9 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
     /// righe che si vedono sono ancora quelle, e un Invio vale per la riga
     /// scelta, se c'è ancora, non per la prima che arriva.
     let refreshing = false;
+    /// I documenti sono cambiati mentre una risposta era in arrivo o le azioni
+    /// erano aperte: quell'elenco nasce vecchio e, quando si vede, si rifà.
+    let outdated = false;
     /// La riga a cui va l'Invio dato durante un rifacimento.
     let deferredKey: string | null = null;
     /// Vero quando chi usa Fub ha mosso la scelta (frecce, puntatore): un
@@ -531,10 +537,23 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
       }
     };
 
+    // Dopo il rilascio il fuoco è di ciò che l'ha ricevuto; se non l'ha preso
+    // nessuno, torna a chi l'aveva prima di aprire.
+    const offerRow = offerRows({ layer, input, lifetime: life, done: () => {
+      if (life.closed) return;
+      leave(false);
+      if (document.activeElement && document.activeElement !== document.body) return;
+      if (origin?.isConnected) origin.focus();
+      else focusEditor();
+    } });
+
     const drawRow = (row: Row, cell: HTMLElement): void => {
       // Che riga è: chi prova il lanciatore (il banco WebView) distingue una
       // nota trovata dalla riga che la crea, che ne contiene lo stesso nome.
       cell.dataset.kind = row.kind;
+      cell.removeAttribute("draggable");
+      cell.ondragstart = null;
+      if (actionable(row)) offerRow(cell, row.doc);
       if (row.kind === "group") {
         // L'intestazione di un gruppo: non si sceglie, le frecce la saltano, e
         // non è un'opzione. Il ruolo `presentation` la lascia fuori dall'elenco
@@ -586,7 +605,7 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
         case "note": {
           // L'icona davanti alla riga è quella del formato di un documento che
           // non è una nota, o della specie di un file (un PDF, un'immagine).
-          named(pageName(row.doc));
+          named(row.alias ?? pageName(row.doc));
           // Un nome che nell'elenco c'è due volte porta accanto la cartella
           // che lo distingue, leggibile come il nome (UX-2800).
           if (row.place) {
@@ -603,6 +622,9 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
             // cercate, al posto della cartella (che dice l'anteprima).
             meta.append(highlighted(row.snippet.text, row.snippet.highlights));
             meta.setAttribute("data-snippet", "");
+          } else if (row.alias) {
+            // Trovata per un alias: il nome a sinistra è quello, qui di chi è.
+            meta.textContent = t("switcher.alias_of", { doc: row.doc });
           } else {
             // La cartella, anche fra le recenti: il gruppo «Recenti» dice già
             // che sono recenti, e scriverlo accanto a ogni riga sarebbe un doppione.
@@ -723,13 +745,15 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
     const toggleSettingInPlace = async (row: SettingRow): Promise<void> => {
       const outcome = await activateSetting(row.entry, "split");
       if (life.closed || outcome.kind === "opened") return;
-      const updatedRow: SettingRow = outcome.kind === "toggled"
-        ? { ...row, entry: outcome.entry, feedback: outcome.label, failed: false }
-        : { ...row, feedback: outcome.reason, failed: true };
+      // Un rifiuto tiene la voce che la riga mostra adesso: `row` può essere di
+      // prima di un altro Ctrl↵ andato a buon fine.
+      const updated = (candidate: SettingRow): SettingRow => outcome.kind === "toggled"
+        ? { ...candidate, entry: outcome.entry, feedback: outcome.label, failed: false }
+        : { ...candidate, feedback: outcome.reason, failed: true };
       if (shown) {
         shown = {
           ...shown,
-          rows: shown.rows.map((candidate) => (candidate.key === row.key ? updatedRow : candidate)),
+          rows: shown.rows.map((candidate) => (candidate.kind === "setting" && candidate.key === row.key ? updated(candidate) : candidate)),
         };
         paint(shown, true);
       }
@@ -916,7 +940,8 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
           : count === 1
             ? t("launcher.status.one")
             : t("launcher.status.count", { count });
-      if (status.textContent !== counted) status.textContent = counted;
+      const announced = answer.partial && counted ? `${counted} · ${t("launcher.status.indexing")}` : counted;
+      if (status.textContent !== announced) status.textContent = announced;
       if (!keep) rows.scrollTop = 0;
       offerCreate();
       watch();
@@ -941,6 +966,19 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
       if (target !== null) choose(target, way);
     };
 
+    /// Rifà la domanda dell'elenco che si vede, se mostra note (o se una ricerca
+    /// non ha trovato niente, o è stata fatta a indice incompleto), tenendo la
+    /// scelta.
+    const refresh = (): void => {
+      outdated = false;
+      if (mode !== "all" && mode !== "people") return;
+      const notes = shown?.rows.some((row) => row.kind === "note" || row.kind === "person") ?? false;
+      if (!notes && !shown?.partial && (visible > 0 || input.value.trim() === "")) return;
+      stale = true;
+      refreshing = true;
+      query(true);
+    };
+
     const failure = (error: unknown): Shown => ({
       rows: [],
       note: t("launcher.failed", { reason: errorText(error) }),
@@ -953,6 +991,7 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
     function query(keep = false): void {
       window.clearTimeout(askTimer);
       askTimer = undefined;
+      outdated = false;
       let answer: Listing | Promise<Listing>;
       try {
         answer = listing(mode, input.value);
@@ -974,6 +1013,10 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
       void race.last(async (expected) => {
         const first: Shown = await expected(coming.catch(failure));
         show(first, keep);
+        if (outdated && !life.closed && !stale) {
+          refresh();
+          return;
+        }
         if (first.more) addLater(await expected(first.more.catch(() => null)));
       });
     }
@@ -1129,8 +1172,10 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
       if (actionsOf === null) return;
       actionsOf = null;
       offerPanel();
-      if (shown !== null) paint(shown);
-      else {
+      if (shown !== null) {
+        paint(shown);
+        if (outdated) refresh();
+      } else {
         stale = true;
         query();
       }
@@ -1158,15 +1203,21 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
     // righe che si vedono intanto non sono quelle della risposta nuova
     // (`stale`): Maiusc-Invio non crea. Un risultato vecchio non scrive sopra
     // il nuovo: lo tiene la gara (`race`).
-    life.add(on("documents", () => {
+    const again = (): void => {
       rereadFiles();
-      if (stale || actionsOf !== null || (mode !== "all" && mode !== "people")) return;
-      const notes = shown?.rows.some((row) => row.kind === "note" || row.kind === "person") ?? false;
-      if (!notes && (visible > 0 || input.value.trim() === "")) return;
-      stale = true;
-      refreshing = true;
-      query(true);
-    }));
+      // Una risposta in arrivo può essere di prima del cambio, e le azioni non si
+      // rifanno sotto le mani: l'elenco si rifà appena si vede.
+      if (stale || actionsOf !== null) outdated = true;
+      else refresh();
+    };
+    life.add(on("documents", again));
+    // La fine dell'indicizzazione non cambia i documenti: la dice l'indice. Si
+    // rifà solo la risposta data a metà, o una in arrivo che può esserlo.
+    for (const event of ["index_updated", "batch_ended"] as const) {
+      life.add(onEvent(event, () => {
+        if (stale || shown?.partial) again();
+      }));
+    }
 
     life.listen(toPanel, "click", () => carry());
     life.listen(toCreate, "click", () => {
@@ -1208,7 +1259,7 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
 
     life.listen(surface, "keydown", (event) => {
       if (composingKey(event)) return;
-      if (event.key === "Tab") {
+      if (isTab(event)) {
         // Tab non esce e non cambia modo: mostra le azioni della riga, o le lascia.
         event.preventDefault();
         if (actionsOf !== null) leaveActions();
@@ -1225,7 +1276,7 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
     });
     // Premere dentro la superficie non toglie il fuoco al campo.
     life.listen(surface, "mousedown", (event) => {
-      if (event.target !== input) event.preventDefault();
+      if (event.target !== input && !startsDrag(event.target)) event.preventDefault();
     });
     life.listen(veil, "click", () => close());
     life.listen(dismiss, "click", () => close());

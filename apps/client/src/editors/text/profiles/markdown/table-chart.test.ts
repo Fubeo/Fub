@@ -84,6 +84,7 @@ describe("il grafico da una tabella (T54)", () => {
     // Una colonna con un testo fra i numeri non è di numeri.
     expect(tableChart(table([["Nome", "Voto"], ["Ada", "10"], ["Bea", "assente"]]), "it", NOTE)).toBeNull();
     expect(tableSeries(table([["Parte", "Quota"], ["A", "12,5%"], ["B", "87,5%"]]), "it")!.series[0]!.values).toEqual([12.5, 87.5]);
+    expect(tableSeries(table([["Parte", "Quota"], ["A", "12,5%"], ["B", "30"]]), "it")!.series[0]!.values).toEqual([12.5, 30]);
     expect(tableSeries(table([["Voce", "Importo"], ["A", "~~100~~"], ["B", "20"]]), "it")!.series[0]!.values).toEqual([null, 20]);
     // Una colonna sola di numeri: le etichette sono i numeri delle righe.
     expect(tableSeries(table([["Voto"], ["10"], ["9"]]), "it")!.labels).toEqual(["1", "2"]);

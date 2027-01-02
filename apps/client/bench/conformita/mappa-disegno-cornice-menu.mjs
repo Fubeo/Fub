@@ -39,7 +39,7 @@ async function gruppoNelPrototipo(page) {
 
 /// L'app: la scena ha il Completo con l'indice di prova e il primo oggetto
 /// scelto. Il menu aperto prima che il motore sia pronto ha la nota col tasto
-/// della ricerca (che col motore non c'è): si chiude e si riapre.
+/// della ricerca di Fub, Ctrl+/ (col motore è Ctrl+Maiusc+/): si chiude e si riapre.
 async function primoNellApp(page) {
   // La scena lascia aperta la ricerca con «sposta»: il primo Esc svuota il campo,
   // il secondo la chiude.
@@ -51,8 +51,8 @@ async function primoNellApp(page) {
   for (let prova = 0; ; prova += 1) {
     await page.click(ANCORA);
     await page.waitForSelector(".draw-menu-foglio [data-gruppo]", { timeout: 5000 });
-    if ((await page.locator(".draw-menu-foglio .menu-note kbd").count()) === 0) break;
-    if (prova === 10) throw new Error("il motore del Completo non è pronto: la nota del menu porta ancora il tasto della ricerca");
+    if ((await page.locator(".draw-menu-foglio .menu-note kbd").filter({ hasNotText: /^Ctrl[ +]\/$/ }).count()) > 0) break;
+    if (prova === 10) throw new Error("il motore del Completo non è pronto: la nota del menu porta ancora il tasto della ricerca di Fub");
     await page.keyboard.press("Escape");
     await page.waitForTimeout(500);
   }

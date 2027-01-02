@@ -4,6 +4,7 @@
 
 import { night } from "../pdf/night";
 import { openPdfRenderWorker, PDF_RENDER_WORKER_MAX_BYTES, PdfRenderUnavailable, type PdfRenderWorker, type RenderWorkerLike } from "./pdf-render-client";
+import { pdfOwnerDocument } from "./pdf-fonts";
 
 /// Required local pdf.js version. Composition installs/bundles the dependency
 /// and worker; this module never fetches a CDN or fabricates a loader.
@@ -157,7 +158,7 @@ export type PdfEngineLoader = (bytes: Uint8Array) => Promise<PdfEngine>;
 export interface PdfJsModule {
   version: string;
   GlobalWorkerOptions: { workerSrc: string };
-  getDocument(source: { data: Uint8Array }): {
+  getDocument(source: { data: Uint8Array; ownerDocument?: Document }): {
     promise: Promise<{
       numPages: number;
       getPage(page: number): Promise<{
@@ -216,7 +217,7 @@ export function makePdfJsLoader(
     pdfjs.GlobalWorkerOptions.workerSrc = worker.href;
     // Letta prima di `getDocument`, che dà i byte al worker di pdf.js.
     const size = bytes.byteLength;
-    const loading = pdfjs.getDocument({ data: bytes });
+    const loading = pdfjs.getDocument({ data: bytes, ownerDocument: pdfOwnerDocument(globalThis.document) });
     let document: Awaited<typeof loading.promise>;
     try {
       document = await loading.promise;

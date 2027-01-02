@@ -20,7 +20,12 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(ADD_SECTION, "Nuova proprietà")
             .with(REMOVE_LABEL, "Rimuovi")
             .with(E_EMPTY_KEY, "Manca il nome della proprietà.")
+            .with(E_SAME_KEY, "La proprietà si chiama già «{key}».")
+            .with(E_KEY_OTHER_TYPE, "Nel vault «{key}» ha già un tipo diverso: scegli un altro nome o cambia prima il tipo.")
+            .with(E_KEY_TAKEN, "La nota ha già una proprietà «{key}».")
+            .with(E_OBJECT, "«{key}» ha dentro altre voci, che andrebbero perse: si cambia nel sorgente della nota.")
             .with(AND_NO_NOTES, "Nessuna nota su cui scrivere la proprietà.")
+            .with(E_UNSAFE, "Non ho cambiato «{key}»: scrivendola si rovinerebbero altre proprietà della nota. Si cambia nel sorgente.")
             .with(E_YAML, "Non ho potuto scrivere le proprietà della nota: {reason}")
             .with(P_SET, "Proprietà «{key}» in {doc}")
             .with(P_REMOVE, "Tolta «{key}» da {doc}")
@@ -113,12 +118,14 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(GLOBAL_DOCS, "Apri {doc}")
             .with(
                 P_RENAME,
-                "Rinominata «{old_key}» in «{new_key}»: {count} note",
+                "Rinominata «{old_key}» in «{new_key}» · Note: {count}",
             )
             .with(U_RENAME, "Annulla rinomina «{old_key}» in «{new_key}»")
-            .with(P_DELETE, "Tolta «{key}»: {count} note")
+            .with(P_DELETE, "Tolta «{key}» · Note: {count}")
             .with(U_DELETE, "Annulla rimozione di «{key}» dal vault")
-            .with(P_MIGRATE, "Proprietà vecchie convertite: {count} note")
+            .with(P_MIGRATE, "Proprietà vecchie convertite · Note: {count}")
+            .with(P_NO_NOTE, "Nessuna nota ha la proprietà «{key}».")
+            .with(P_NOTHING_OLD, "Nessuna nota ha proprietà vecchie da convertire.")
             .with(U_MIGRATE, "Annulla la conversione delle proprietà vecchie")
             .with(
                 "property.keys.migrate.title",
@@ -190,6 +197,10 @@ pub fn catalog() -> Vec<StringCatalog> {
             )
             .with(E_NOTE_CHANGED, "{doc} è cambiata mentre sceglievi: riprova.")
             .with(
+                E_PROPERTY_CHANGED,
+                "Intanto la proprietà «{key}» è cambiata: riprova.",
+            )
+            .with(
                 P_NOTE_TYPE,
                 "Tipo «{type}» per {doc} · proprietà aggiunte: {count}",
             )
@@ -249,7 +260,12 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(ADD_SECTION, "New property")
             .with(REMOVE_LABEL, "Remove")
             .with(E_EMPTY_KEY, "The property needs a name.")
+            .with(E_SAME_KEY, "The property is already called «{key}».")
+            .with(E_KEY_OTHER_TYPE, "In this vault «{key}» already has a different type: choose another name, or change the type first.")
+            .with(E_KEY_TAKEN, "The note already has a property «{key}».")
+            .with(E_OBJECT, "«{key}» holds other entries, which would be lost: change it in the note's source.")
             .with(AND_NO_NOTES, "No note to write the property on.")
+            .with(E_UNSAFE, "«{key}» was not changed: writing it would damage other properties of the note. Change it in the source.")
             .with(E_YAML, "Could not write the note's properties: {reason}")
             .with(P_SET, "Property «{key}» in {doc}")
             .with(P_REMOVE, "Removed «{key}» from {doc}")
@@ -342,12 +358,14 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(GLOBAL_DOCS, "Open {doc}")
             .with(
                 P_RENAME,
-                "Renamed «{old_key}» to «{new_key}» in {count} notes",
+                "Renamed «{old_key}» to «{new_key}» · Notes: {count}",
             )
             .with(U_RENAME, "Undo rename «{old_key}» to «{new_key}»")
-            .with(P_DELETE, "Removed «{key}» from {count} notes")
+            .with(P_DELETE, "Removed «{key}» · Notes: {count}")
             .with(U_DELETE, "Undo removing «{key}» from the vault")
-            .with(P_MIGRATE, "Converted old properties: {count} notes")
+            .with(P_MIGRATE, "Old properties converted · Notes: {count}")
+            .with(P_NO_NOTE, "No note has the property «{key}».")
+            .with(P_NOTHING_OLD, "No note has old properties to convert.")
             .with(U_MIGRATE, "Undo converting old properties")
             .with("property.keys.migrate.title", "Convert old properties")
             .with(
@@ -414,6 +432,10 @@ pub fn catalog() -> Vec<StringCatalog> {
                 "The note; the active one if omitted.",
             )
             .with(E_NOTE_CHANGED, "{doc} changed while you were choosing: try again.")
+            .with(
+                E_PROPERTY_CHANGED,
+                "The property «{key}» changed in the meantime: try again.",
+            )
             .with(
                 P_NOTE_TYPE,
                 "Type «{type}» for {doc} · properties added: {count}",
@@ -521,7 +543,16 @@ fn options_it(catalog: StringCatalog) -> StringCatalog {
             E_NOT_CHOICE,
             "«{key}» non è una Selezione né uno Stato: le opzioni sono solo per questi due tipi.",
         )
-        .with(E_TYPES_SERIALIZE, "Non ho potuto scrivere il registro dei tipi: {reason}")
+        .with(E_TYPES_SERIALIZE, "Non ho potuto salvare i tipi delle proprietà.")
+        .with(E_TYPE_UNKNOWN, "«{value}» non è un tipo di proprietà.")
+        .with(
+            E_VALUE_OTHER_TYPE,
+            "Il valore non va bene per il tipo dichiarato di «{key}»: correggi il valore o cambia il tipo.",
+        )
+        .with(
+            E_EXPECTED_UNREADABLE,
+            "Il valore precedente di «{key}» non si legge: lascialo vuoto, o rileggi la nota e riprova.",
+        )
         .with(E_OPTION_EMPTY, "Il nome dell'opzione è vuoto.")
         .with(E_OPTION_TAKEN, "«{key}» ha già un'opzione «{option}».")
         .with(E_OPTION_MISSING, "«{key}» non ha un'opzione «{option}» da rinominare.")
@@ -530,11 +561,11 @@ fn options_it(catalog: StringCatalog) -> StringCatalog {
         .with(E_GROUP_NOT_STATUS, "Il gruppo vale solo per lo Stato, e «{key}» è una Selezione.")
         .with(
             E_TYPES_CHANGED,
-            "I tipi delle proprietà sono cambiati nel frattempo: riprova sul registro di adesso.",
+            "I tipi delle proprietà sono cambiati nel frattempo: riprova.",
         )
         .with(
             E_TYPES_UNREADABLE,
-            "Il registro dei tipi ({key}) è illeggibile o di una versione più nuova: non lo riscrivo.",
+            "I tipi delle proprietà ({key}) non si leggono o vengono da un Fub più nuovo: restano come sono.",
         )
         .with(
             "property.option.set.title",
@@ -566,10 +597,10 @@ fn options_it(catalog: StringCatalog) -> StringCatalog {
             "property.option.set.group.desc",
             "Solo per lo Stato: Da fare, In corso o Fatto.",
         )
-        .with("property.option.set.expected.title", "Registro letto")
+        .with("property.option.set.expected.title", "Tipi letti")
         .with(
             "property.option.set.expected.desc",
-            "Il testo del registro che si è letto: se nel frattempo è cambiato, non si scrive.",
+            "I tipi delle proprietà com'erano alla lettura: se nel frattempo sono cambiati, non si scrive.",
         )
         .with(
             "property.types.restore.title",
@@ -577,17 +608,22 @@ fn options_it(catalog: StringCatalog) -> StringCatalog {
         )
         .with(
             "property.types.restore.desc",
-            "Rimette il registro dei tipi a un testo di prima, se nessuno l'ha cambiato: è l'annullo delle opzioni.",
+            "Rimette i tipi delle proprietà com'erano, se nessuno li ha cambiati dopo: serve ad annullare una modifica alle opzioni o la rinomina di una proprietà.",
         )
-        .with("property.types.restore.value.title", "Registro di prima")
+        .with("property.types.restore.value.title", "Tipi di prima")
         .with(
             "property.types.restore.value.desc",
             "Il testo da rimettere.",
         )
-        .with("property.types.restore.expected.title", "Registro di adesso")
+        .with("property.types.restore.expected.title", "Tipi di adesso")
         .with(
             "property.types.restore.expected.desc",
-            "Il testo che il registro deve avere perché si rimetta quello di prima.",
+            "Come devono essere i tipi adesso perché si rimettano quelli di prima.",
+        )
+        .with("property.types.restore.key.title", "Solo questa proprietà")
+        .with(
+            "property.types.restore.key.desc",
+            "Se i tipi sono cambiati, rimette solo quello di questa proprietà, e solo se è ancora com'era stato lasciato.",
         )
         .with(P_TARGET_SET, "Le note di «{key}» si scelgono fra «{target}»")
         .with(P_TARGET_CLEAR, "Le note di «{key}» si scelgono fra tutte")
@@ -620,10 +656,10 @@ fn options_it(catalog: StringCatalog) -> StringCatalog {
             "property.target.set.target.desc",
             "Un tipo, come [[Tipi/Libro]], o una cartella, come Libri. Vuoto o assente toglie il bersaglio.",
         )
-        .with("property.target.set.expected.title", "Registro letto")
+        .with("property.target.set.expected.title", "Tipi letti")
         .with(
             "property.target.set.expected.desc",
-            "Il testo del registro che si è letto: se nel frattempo è cambiato, non si scrive.",
+            "I tipi delle proprietà com'erano alla lettura: se nel frattempo sono cambiati, non si scrive.",
         )
 }
 
@@ -639,7 +675,16 @@ fn options_en(catalog: StringCatalog) -> StringCatalog {
             E_NOT_CHOICE,
             "«{key}» is neither a Select nor a Status: options are only for these two types.",
         )
-        .with(E_TYPES_SERIALIZE, "Could not write the type registry: {reason}")
+        .with(E_TYPES_SERIALIZE, "Could not save the property types.")
+        .with(E_TYPE_UNKNOWN, "«{value}» is not a property type.")
+        .with(
+            E_VALUE_OTHER_TYPE,
+            "The value does not fit the declared type of «{key}»: correct the value or change the type.",
+        )
+        .with(
+            E_EXPECTED_UNREADABLE,
+            "The previous value of «{key}» cannot be read: leave it empty, or read the note again and retry.",
+        )
         .with(E_OPTION_EMPTY, "The option name is empty.")
         .with(E_OPTION_TAKEN, "«{key}» already has an option «{option}».")
         .with(E_OPTION_MISSING, "«{key}» has no option «{option}» to rename.")
@@ -648,11 +693,11 @@ fn options_en(catalog: StringCatalog) -> StringCatalog {
         .with(E_GROUP_NOT_STATUS, "Groups are only for Status, and «{key}» is a Select.")
         .with(
             E_TYPES_CHANGED,
-            "The property types changed in the meantime: try again on the current registry.",
+            "The property types changed in the meantime: try again.",
         )
         .with(
             E_TYPES_UNREADABLE,
-            "The type registry ({key}) is unreadable or from a newer version: it is not rewritten.",
+            "The property types ({key}) cannot be read or come from a newer Fub: they stay as they are.",
         )
         .with("property.option.set.title", "Add or change an option")
         .with(
@@ -681,22 +726,27 @@ fn options_en(catalog: StringCatalog) -> StringCatalog {
             "property.option.set.group.desc",
             "Status only: To do, In progress or Done.",
         )
-        .with("property.option.set.expected.title", "Registry read")
+        .with("property.option.set.expected.title", "Types read")
         .with(
             "property.option.set.expected.desc",
-            "The registry text that was read: if it changed in the meantime, nothing is written.",
+            "The property types as they were read: if they changed in the meantime, nothing is written.",
         )
         .with("property.types.restore.title", "Put back property types")
         .with(
             "property.types.restore.desc",
-            "Put the type registry back to an earlier text, if nobody changed it: the undo of options.",
+            "Put the property types back as they were, if nobody changed them since: it undoes a change to the options or the renaming of a property.",
         )
-        .with("property.types.restore.value.title", "Earlier registry")
+        .with("property.types.restore.value.title", "Earlier types")
         .with("property.types.restore.value.desc", "The text to put back.")
-        .with("property.types.restore.expected.title", "Current registry")
+        .with("property.types.restore.expected.title", "Current types")
         .with(
             "property.types.restore.expected.desc",
-            "The text the registry must have for the earlier one to be put back.",
+            "What the types must be now for the earlier ones to be put back.",
+        )
+        .with("property.types.restore.key.title", "This property only")
+        .with(
+            "property.types.restore.key.desc",
+            "If the types changed, put back only this property's, and only if it is still as it was left.",
         )
         .with(P_TARGET_SET, "Notes for «{key}» are picked from «{target}»")
         .with(P_TARGET_CLEAR, "Notes for «{key}» are picked from all notes")
@@ -729,9 +779,9 @@ fn options_en(catalog: StringCatalog) -> StringCatalog {
             "property.target.set.target.desc",
             "A type, like [[Types/Book]], or a folder, like Books. Empty or missing removes the target.",
         )
-        .with("property.target.set.expected.title", "Registry read")
+        .with("property.target.set.expected.title", "Types read")
         .with(
             "property.target.set.expected.desc",
-            "The registry text that was read: if it changed in the meantime, nothing is written.",
+            "The property types as they were read: if they changed in the meantime, nothing is written.",
         )
 }

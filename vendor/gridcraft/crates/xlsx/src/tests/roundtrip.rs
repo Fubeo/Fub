@@ -156,6 +156,7 @@ fn sample() -> Workbook {
         CfRule::IconSet {
             set: "3Arrows".into(),
             thresholds: vec![CfValueKind::Percent(0.0), CfValueKind::Percent(33.0), CfValueKind::Percent(67.0)],
+            above: vec![1],
             reverse: true,
             show_value: false,
         },
@@ -183,6 +184,7 @@ fn sample() -> Workbook {
         kind: ValidationKind::Decimal,
         op: CfOperator::GreaterOrEqual,
         f1: "0".into(),
+        ime: Some("off".into()),
         error_style: ErrorStyle::Information,
         error_title: "Bad".into(),
         error_message: "No".into(),
@@ -261,6 +263,7 @@ fn sample() -> Workbook {
     );
     s.autofilter = Some(AutoFilter {
         range: rr("K1:N20"),
+        hidden_buttons: vec![(1, HiddenButton::Hidden)],
         criteria: vec![
             (0, FilterCriterion::Values { values: vec!["a".into(), "b".into()], blanks: true }),
             (1, FilterCriterion::Custom { a: (">=".into(), "5".into()), b: Some(("<".into(), "9".into())), and: true }),
@@ -281,6 +284,7 @@ fn sample() -> Workbook {
         paper: "A4".into(),
         margins: [0.5, 0.6, 0.7, 0.8, 0.2, 0.25],
         print_area: Some(rr("A1:H30")),
+        more_print_areas: vec![rr("J1:K5")],
         title_rows: Some((0, 1)),
         title_cols: Some((0, 0)),
         scale: 80,
@@ -317,8 +321,17 @@ fn sample() -> Workbook {
                 formula: None,
                 unique_name: None,
                 xml: None,
+                formats: Default::default(),
             },
-            TableColumn { name: "Amount".into(), totals: TotalsFn::Sum, totals_label: None, formula: None, unique_name: None, xml: None },
+            TableColumn {
+                name: "Amount".into(),
+                totals: TotalsFn::Sum,
+                totals_label: None,
+                formula: None,
+                unique_name: None,
+                xml: None,
+                formats: Default::default(),
+            },
             TableColumn {
                 name: "Tax".into(),
                 totals: TotalsFn::Custom,
@@ -326,6 +339,7 @@ fn sample() -> Workbook {
                 formula: Some("Q2*0.1".into()),
                 unique_name: None,
                 xml: None,
+                formats: Default::default(),
             },
         ],
         style: "TableStyleLight9".into(),
@@ -340,6 +354,8 @@ fn sample() -> Workbook {
         ],
         table_type: None,
         connection_id: None,
+        formats: Default::default(),
+        description: Default::default(),
     });
     let png = b"\x89PNG\r\n\x1a\n0000IHDRfake".to_vec();
     s.images.push(Image {
@@ -825,8 +841,24 @@ fn writing_repairs_invalid_models() {
         header_row: true,
         totals_row: false,
         columns: vec![
-            TableColumn { name: "X".into(), totals: TotalsFn::None, totals_label: None, formula: None, unique_name: None, xml: None },
-            TableColumn { name: "x".into(), totals: TotalsFn::None, totals_label: None, formula: None, unique_name: None, xml: None },
+            TableColumn {
+                name: "X".into(),
+                totals: TotalsFn::None,
+                totals_label: None,
+                formula: None,
+                unique_name: None,
+                xml: None,
+                formats: Default::default(),
+            },
+            TableColumn {
+                name: "x".into(),
+                totals: TotalsFn::None,
+                totals_label: None,
+                formula: None,
+                unique_name: None,
+                xml: None,
+                formats: Default::default(),
+            },
         ],
         style: String::new(),
         banded_rows: true,
@@ -837,6 +869,8 @@ fn writing_repairs_invalid_models() {
         filter: vec![],
         table_type: None,
         connection_id: None,
+        formats: Default::default(),
+        description: Default::default(),
     });
     s.cells.set(at("B2"), Cell { value: Value::Number(1.0), formula: None, style: StyleId(9999), rich: None });
     let (back, _) = read_xlsx(&write_xlsx(&wb).unwrap()).unwrap();
@@ -945,7 +979,7 @@ fn icon_sets_always_write_one_cfvo_per_icon() {
     {
         s.cond_formats.push(CondFormat {
             ranges: vec![rr(&format!("A{}", i + 1))],
-            rule: CfRule::IconSet { set: set.into(), thresholds, reverse: false, show_value: true },
+            rule: CfRule::IconSet { set: set.into(), thresholds, above: vec![], reverse: false, show_value: true },
             priority: i as u32 + 1,
             stop_if_true: false,
         });
@@ -1100,7 +1134,15 @@ fn table_newline_column_and_backslash_name_survive() {
     s.set_value(at("A1"), Value::text("Handle\nBars"));
     s.set_value(at("B1"), Value::text("Name"));
     s.set_value(at("B2"), Value::text("x"));
-    let col = |n: &str| TableColumn { name: n.into(), totals: TotalsFn::None, totals_label: None, formula: None, unique_name: None, xml: None };
+    let col = |n: &str| TableColumn {
+        name: n.into(),
+        totals: TotalsFn::None,
+        totals_label: None,
+        formula: None,
+        unique_name: None,
+        xml: None,
+        formats: Default::default(),
+    };
     s.tables.push(Table {
         id: 1,
         name: "\\_Prime.1".into(),
@@ -1117,6 +1159,8 @@ fn table_newline_column_and_backslash_name_survive() {
         filter: vec![],
         table_type: None,
         connection_id: None,
+        formats: Default::default(),
+        description: Default::default(),
     });
     s.cells.set(at("D1"), Cell::formula(Formula::new("COUNTA(\\_Prime.1[Name])")));
     let (back, _) = read_xlsx(&write_xlsx(&wb).unwrap()).unwrap();
@@ -1148,8 +1192,17 @@ fn header_and_totals_table_without_data_row_survives() {
                 formula: None,
                 unique_name: None,
                 xml: None,
+                formats: Default::default(),
             },
-            TableColumn { name: "Amount".into(), totals: TotalsFn::Sum, totals_label: None, formula: None, unique_name: None, xml: None },
+            TableColumn {
+                name: "Amount".into(),
+                totals: TotalsFn::Sum,
+                totals_label: None,
+                formula: None,
+                unique_name: None,
+                xml: None,
+                formats: Default::default(),
+            },
         ],
         style: "TableStyleMedium2".into(),
         banded_rows: true,
@@ -1160,6 +1213,8 @@ fn header_and_totals_table_without_data_row_survives() {
         filter: vec![],
         table_type: None,
         connection_id: None,
+        formats: Default::default(),
+        description: Default::default(),
     });
     let (back, report) = read_xlsx(&write_xlsx(&wb).unwrap()).unwrap();
     assert!(report.warnings.is_empty(), "{:?}", report.warnings);
@@ -1391,7 +1446,15 @@ fn a_table_filter_criteria_survive_a_round_trip() {
         range: rr("A1:A4"),
         header_row: true,
         totals_row: false,
-        columns: vec![TableColumn { name: "Region".into(), totals: TotalsFn::None, totals_label: None, formula: None, unique_name: None, xml: None }],
+        columns: vec![TableColumn {
+            name: "Region".into(),
+            totals: TotalsFn::None,
+            totals_label: None,
+            formula: None,
+            unique_name: None,
+            xml: None,
+            formats: Default::default(),
+        }],
         style: "TableStyleMedium2".into(),
         banded_rows: true,
         banded_cols: false,
@@ -1401,11 +1464,16 @@ fn a_table_filter_criteria_survive_a_round_trip() {
         filter: vec![],
         table_type: None,
         connection_id: None,
+        formats: Default::default(),
+        description: Default::default(),
     });
     // The dropdown of a table's header cell installs the sheet AutoFilter over the table's
     // range, and `data.filterBy` stores its criteria there.
-    s.autofilter =
-        Some(AutoFilter { range: rr("A1:A4"), criteria: vec![(0, FilterCriterion::Values { values: vec!["East".into()], blanks: false })] });
+    s.autofilter = Some(AutoFilter {
+        range: rr("A1:A4"),
+        hidden_buttons: vec![],
+        criteria: vec![(0, FilterCriterion::Values { values: vec!["East".into()], blanks: false })],
+    });
     s.rows.entry(1).or_default().hidden = true;
 
     let (back, rep) = read_xlsx(&write_xlsx(&wb).unwrap()).unwrap();
@@ -1428,8 +1496,15 @@ fn a_partial_sheet_filter_is_not_folded_into_a_table() {
     for (a, v) in [("A1", "Id"), ("B1", "Region"), ("A2", "1"), ("B2", "East"), ("A3", "2"), ("B3", "West")] {
         s.set_value(at(a), Value::text(v));
     }
-    let column =
-        |name: &str| TableColumn { name: name.into(), totals: TotalsFn::None, totals_label: None, formula: None, unique_name: None, xml: None };
+    let column = |name: &str| TableColumn {
+        name: name.into(),
+        totals: TotalsFn::None,
+        totals_label: None,
+        formula: None,
+        unique_name: None,
+        xml: None,
+        formats: Default::default(),
+    };
     s.tables.push(Table {
         id: 1,
         name: "Sales".into(),
@@ -1446,9 +1521,14 @@ fn a_partial_sheet_filter_is_not_folded_into_a_table() {
         filter: vec![],
         table_type: None,
         connection_id: None,
+        formats: Default::default(),
+        description: Default::default(),
     });
-    s.autofilter =
-        Some(AutoFilter { range: rr("B1:B3"), criteria: vec![(0, FilterCriterion::Values { values: vec!["East".into()], blanks: false })] });
+    s.autofilter = Some(AutoFilter {
+        range: rr("B1:B3"),
+        hidden_buttons: vec![],
+        criteria: vec![(0, FilterCriterion::Values { values: vec!["East".into()], blanks: false })],
+    });
 
     let (back, rep) = read_xlsx(&write_xlsx(&wb).unwrap()).unwrap();
     assert!(rep.warnings.is_empty(), "{:?}", rep.warnings);

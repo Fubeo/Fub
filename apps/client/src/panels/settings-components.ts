@@ -8,7 +8,7 @@ import { state } from "../state/store";
 import { componentsReady, type Components } from "../state/components";
 import { notify } from "../ui/notify";
 import { setTooltip } from "../ui/tooltip";
-import { TRUST_LABELS, rows, type PermissionRow } from "../ui/permissions";
+import { declaredPhrases, TRUST_LABELS, rows, type PermissionRow } from "../ui/permissions";
 import { errorText } from "../host/errors";
 import { plural, t, type Key } from "../i18n/strings";
 import { show } from "./settings-model";
@@ -20,13 +20,13 @@ import {
   componentsPage,
   panelEl,
   pendingRows,
-  release,
   render,
   rowErrorNode,
   rowErrors,
   rowPending,
   sectionBlock,
   settingsHooks,
+  settingsOpen,
   tab,
   writeRow,
 } from "./settings";
@@ -171,32 +171,44 @@ function renderCatalogSearch(installed: InstalledPluginInfo[]): HTMLElement {
   return panel;
 }
 
+/// Che cos'è una voce del catalogo, come si legge.
+const CATALOG_KINDS: Record<CatalogEntry["kind"], Key> = {
+  plugin: "settings.catalog.kind.plugin",
+  theme: "settings.catalog.kind.theme",
+};
+
 function renderCatalogEntry(entry: CatalogEntry, installed: InstalledPluginInfo[]): HTMLElement {
   const item = document.createElement("section");
   item.className = "setting-row";
+  item.dataset.catalogEntry = entry.id;
   const details = document.createElement("div");
   details.className = "setting-text";
   details.append(
-    row("setting-label", `${entry.name} · ${entry.version} · ${entry.kind}`),
+    row("setting-label", `${entry.name} · ${entry.version} · ${t(CATALOG_KINDS[entry.kind])}`),
     row("setting-source", t("settings.catalog.provenance", { publisher: entry.provenance, license: entry.license, compatible: String(entry.compatible) })),
     row("setting-source", t("settings.catalog.digest", { digest: entry.digest, size: String(entry.size), abi: String(entry.abi) })),
     row("setting-source", entry.revoked
       ? t("settings.catalog.revoked")
-      : t("settings.catalog.permissions", { permissions: entry.permissions.join(", ") || t("settings.catalog.no_permissions") })),
+      : t("settings.catalog.permissions", { permissions: declaredPhrases(entry.permissions).join(" ") || t("settings.catalog.no_permissions") })),
   );
   item.append(details);
   const buttons = document.createElement("div");
   buttons.className = "setting-control settings-actions";
   item.append(buttons);
   const current = installed.find((plugin) => plugin.id === entry.id);
+  const key = `catalog:${entry.id}`;
   const action = (label: string, operation: (source: string) => Promise<unknown>, requiresSource = true, danger = false) => {
     const button = document.createElement("button");
     button.type = "button";
     button.className = danger ? "settings-btn settings-btn--danger" : "settings-btn";
     button.textContent = label;
+    button.disabled = pendingComponents.has(key);
     button.addEventListener("click", () => {
+      // Una voce fa una cosa per volta, anche se intanto l'elenco si ridisegna.
+      if (pendingComponents.has(key)) return;
       const generation = componentsGeneration;
-      button.disabled = true;
+      pendingComponents.add(key);
+      setPending([item], true);
       void (async () => {
         const accepted = await confirm(t(entry.revoked ? "settings.catalog.confirm_revoked" : "settings.catalog.confirm", { action: label, name: entry.name, version: entry.version, publisher: entry.provenance, license: entry.license, digest: entry.digest }), {
           title: label, okLabel: label, danger,
@@ -207,11 +219,16 @@ function renderCatalogEntry(entry: CatalogEntry, installed: InstalledPluginInfo[
           : "";
         if (requiresSource && source === null) return;
         if (generation !== componentsGeneration || !item.isConnected) return;
-        await completeComponentAction(`catalog:${entry.id}`, [item],
+        await completeComponentAction(key, [item],
           () => operation(source ?? ""), "settings.component_not_changed");
       })().catch((error: unknown) =>
         notify(t("settings.catalog.failed", { reason: errorText(error) }), "guasto"))
-        .finally(() => { if (item.isConnected) button.disabled = false; });
+        .finally(() => {
+          pendingComponents.delete(key);
+          // Una ricerca rifatta intanto ha disegnato la stessa voce in un'altra riga.
+          setPending([...document.querySelectorAll<HTMLElement>("[data-catalog-entry]")]
+            .filter((each) => each.dataset.catalogEntry === entry.id), false);
+        });
     });
     buttons.append(button);
   };
@@ -262,7 +279,7 @@ function installAction(): HTMLElement {
       if (
         path === null ||
         generation !== componentsGeneration ||
-        release === null ||
+        !settingsOpen() ||
         panelEl.hidden ||
         tab !== "componenti"
       ) {
@@ -532,9 +549,9 @@ function renderInstalledComponent(plugin: InstalledPluginInfo, forKey: EntryMap)
         notify(t("settings.components.remove_failed", { reason: errorText(error) }), "guasto");
         return false;
       });
-      if (!accepted || !remove.isConnected || tab !== "componenti" || release === null) {
+      if (!accepted || !remove.isConnected || tab !== "componenti" || !settingsOpen()) {
         pendingComponents.delete(key);
-        if (remove.isConnected && release !== null && tab === "componenti") await render();
+        if (remove.isConnected && settingsOpen() && tab === "componenti") await render();
         return;
       }
       await completeComponentAction(
@@ -589,7 +606,7 @@ async function completeComponentAction(
     notify(t("settings.components.reload_failed", { reason: errorText(error) }), "guasto");
   }
   pendingComponents.delete(key);
-  if (release !== null && !panelEl.hidden && tab === "componenti") {
+  if (settingsOpen() && !panelEl.hidden && tab === "componenti") {
     await render();
   } else {
     setPending(nodes, false);

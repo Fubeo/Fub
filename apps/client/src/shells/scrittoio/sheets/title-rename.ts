@@ -51,13 +51,14 @@ import { flushPendingSave, renameKeepingBuffer } from "../../../state/document-s
 import { NAME_FAULT, pageRenameTarget, renamedPagePath } from "../../../state/page-rename";
 import { renameFolder } from "../../../state/vault";
 import { activeDoc } from "../../../state/layout";
-import { declareUnsent } from "../../../state/open-fields";
+import { declareField, declareUnsent } from "../../../state/open-fields";
 import { offerTitleRename } from "../../../state/title-rename";
 import { identifier } from "../../../ui/a11y";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 import { notify } from "../../../ui/notify";
 import { setTooltip } from "../../../ui/tooltip";
 import { paneIdOf, watchParts } from "./panes";
+import { isTab } from "../../../kit/sign-key";
 
 const TITLE = "sheet-title";
 
@@ -71,6 +72,8 @@ interface Edit {
   life: Lifetime;
   /// La rinomina è partita e non è ancora tornata.
   busy: boolean;
+  /// Perché l'ultima rinomina non è riuscita.
+  refused: string | null;
   /// Il messaggio sotto il campo, quando qualcosa non va.
   note: PopoverHandle | null;
 }
@@ -167,6 +170,7 @@ export function mountTitleRename(lifetime: Lifetime): void {
   /// e il nome scritto resta; col campo già chiuso si dice con un avviso.
   const fail = (mine: Edit, message: string, tone: "info" | "guasto", proposal: string | null = null): void => {
     mine.busy = false;
+    mine.refused = message;
     if (edit !== mine) {
       if (!lifetime.closed) notify(message, tone);
       return;
@@ -199,7 +203,7 @@ export function mountTitleRename(lifetime: Lifetime): void {
       // Il puntatore non porta via il fuoco dal campo, che chiuderebbe tutto.
       mine.life.listen(use, "mousedown", (event) => event.preventDefault());
       mine.life.listen(use, "keydown", (event) => {
-        if (event.key !== "Escape" && !(event.key === "Tab" && event.shiftKey)) return;
+        if (event.key !== "Escape" && !(isTab(event) && event.shiftKey)) return;
         event.preventDefault();
         event.stopPropagation();
         mine.input.focus({ preventScroll: true });
@@ -220,13 +224,35 @@ export function mountTitleRename(lifetime: Lifetime): void {
     });
   };
 
-  const submit = async (): Promise<void> => {
+  /// Rinomina, e finché la risposta non è arrivata lo dichiara: chi chiude o
+  /// ricarica Fub l'aspetta, perché dopo c'è ancora l'H1 da riscrivere, o un
+  /// rifiuto da dire. Un rifiuto ferma la chiusura.
+  const submit = (): Promise<void> => {
     const mine = edit;
-    if (!mine || mine.busy) return;
+    if (!mine || mine.busy) return Promise.resolve();
+    const write = rename(mine);
+    if (!mine.busy) return write;
+    const undeclare = declareField({
+      name: () => t("sheet.title.field", { name: pageName(mine.doc) }),
+      at: () => mine.bar,
+      holds: () => true,
+      text: () => null,
+      mark: () => write,
+      commit: async () => {
+        await write;
+        if (mine.refused !== null) throw new Error(mine.refused);
+      },
+      // A campo chiuso non c'è un Esc che lasci il nome di prima.
+      explained: () => edit !== mine,
+    });
+    return write.finally(undeclare);
+  };
+
+  const rename = async (mine: Edit): Promise<void> => {
     const from = mine.doc;
     const name = mine.input.value.trim();
     // Vuoto o uguale: non c'è niente da chiedere a nessuno.
-    if (name === "" || name === pageName(from)) {
+    if (name === "" || name === pageName(from).trim()) {
       close(true);
       return;
     }
@@ -244,6 +270,7 @@ export function mountTitleRename(lifetime: Lifetime): void {
       return;
     }
     mine.busy = true;
+    mine.refused = null;
     mine.input.readOnly = true;
     mine.holder.setAttribute("aria-busy", "true");
     clearNote(mine);
@@ -312,18 +339,18 @@ export function mountTitleRename(lifetime: Lifetime): void {
     const holder = document.createElement("span");
     holder.className = "sheet-title-edit";
     holder.append(field.element);
-    const mine: Edit = { doc, bar, crumb, holder, input: field.input, life, busy: false, note: null };
+    const mine: Edit = { doc, bar, crumb, holder, input: field.input, life, busy: false, refused: null, note: null };
     edit = mine;
     // Il campo tiene il posto del nome letto: i vicini non si spostano.
     holder.style.setProperty("--title-w", `${crumb.getBoundingClientRect().width}px`);
     crumb.hidden = true;
     crumb.after(holder);
     // Il fuoco che esce lascia il nome di prima: chi chiude Fub si ferma sul
-    // nome scritto. Una rinomina già partita non è più da confermare.
+    // nome scritto. Una rinomina già partita si aspetta (`submit`).
     life.add(declareUnsent({
       name: () => t("sheet.title.field", { name }),
       field: () => mine.input,
-      holds: () => !mine.busy && mine.input.value.trim() !== "" && mine.input.value.trim() !== name,
+      holds: () => !mine.busy && mine.input.value.trim() !== "" && mine.input.value.trim() !== name.trim(),
       gesture: "confirm",
     }));
 
@@ -331,7 +358,7 @@ export function mountTitleRename(lifetime: Lifetime): void {
       // Da tastiera il nome proposto si raggiunge con Tab, come il prossimo
       // controllo: il riquadro del messaggio non sta accanto al campo nel DOM.
       if (composingKey(event)) return;
-      if (event.key === "Tab" && !event.shiftKey) {
+      if (isTab(event) && !event.shiftKey) {
         const use = mine.note?.element.querySelector<HTMLElement>(".sheet-title-proposal");
         if (use) {
           event.preventDefault();

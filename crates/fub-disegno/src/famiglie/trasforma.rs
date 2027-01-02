@@ -23,9 +23,9 @@ use super::tracciati::sceglie_inchiostro;
 
 #[path = "trasforma_marionetta.rs"]
 mod marionetta;
-use marionetta::{MARIONETTA, MARIONETTA_PINS};
 use super::{nodi_scelti, selezione_spenta, StatoFamiglia};
 use crate::apertura::Copia;
+use marionetta::{MARIONETTA, MARIONETTA_PINS};
 
 /// Le voci di ≡ › Oggetto › Disponi (`addon.arrange.*`, K6 T13): il motore le fa
 /// sulla selezione, e ognuna vuole un numero di oggetti suo.
@@ -69,7 +69,9 @@ const TESTO_IN_AREA_ORIZZONTALE: &str =
 fn quanti_servono(id: &str) -> (usize, Option<usize>) {
     match id {
         "addon.arrange.swap" => (2, Some(2)),
-        "addon.arrange.replace" | "addon.arrange.groupOverlapping" | "addon.arrange.sort" => (2, None),
+        "addon.arrange.replace" | "addon.arrange.groupOverlapping" | "addon.arrange.sort" => {
+            (2, None)
+        }
         _ => (1, None),
     }
 }
@@ -118,7 +120,10 @@ impl StatoFamiglia for Stato {
                 text: TESTO_IN_AREA_ORIZZONTALE.into(),
             });
         }
-        let allinea = matches!(id, "object.align" | "object.distribute" | "object.distributeSpacing");
+        let allinea = matches!(
+            id,
+            "object.align" | "object.distribute" | "object.distributeSpacing"
+        );
         if allinea && selezione.is_empty() {
             return Some(DrawingDisabledReason::NoSelection);
         }
@@ -129,7 +134,12 @@ impl StatoFamiglia for Stato {
     /// nuovo la stessa matrice (la matrice si scrive con quattro decimali, e il riquadro che ne esce è
     /// più preciso di così): il passo non si fa. Vale se il riquadro (a due decimali) e la larghezza del
     /// tratto di ognuno sono gli stessi.
-    fn rifiuto_dopo(id: &str, copia: &Copia, dopo: &Document, scelti_dopo: &[NodeId]) -> Option<DrawingRefusal> {
+    fn rifiuto_dopo(
+        id: &str,
+        copia: &Copia,
+        dopo: &Document,
+        scelti_dopo: &[NodeId],
+    ) -> Option<DrawingRefusal> {
         if id != RENDI_PERFETTO || scelti_dopo.is_empty() {
             return None;
         }
@@ -137,8 +147,13 @@ impl StatoFamiglia for Stato {
             let (Some(prima), Some(dopo)) = (copia.documento.node(*n), dopo.node(*n)) else {
                 return false;
             };
-            let riquadro = |nodo: &Node| nodo.geometric_bounds().map(|b| [b.x0, b.y0, b.x1, b.y1].map(arrotonda));
-            riquadro(prima) == riquadro(dopo) && arrotonda(prima.appearance.stroke_width()) == arrotonda(dopo.appearance.stroke_width())
+            let riquadro = |nodo: &Node| {
+                nodo.geometric_bounds()
+                    .map(|b| [b.x0, b.y0, b.x1, b.y1].map(arrotonda))
+            };
+            riquadro(prima) == riquadro(dopo)
+                && arrotonda(prima.appearance.stroke_width())
+                    == arrotonda(dopo.appearance.stroke_width())
         });
         invariato.then_some(DrawingRefusal::Empty)
     }
@@ -164,33 +179,45 @@ impl StatoFamiglia for Stato {
         if id == "object.distort" && contiene_testo(copia, selezione, |_| true) {
             return Some(DrawingRefusal::Unsupported);
         }
-        (RUOTANO_IL_TESTO.contains(&id) && contiene_testo(copia, selezione, in_area)).then_some(DrawingRefusal::Unsupported)
+        (RUOTANO_IL_TESTO.contains(&id) && contiene_testo(copia, selezione, in_area))
+            .then_some(DrawingRefusal::Unsupported)
     }
 
     /// Gli angoli di Distorci (TL, TR, BR, BL) devono formare un quadrilatero: due angoli
     /// uguali, cioè un lato di lunghezza zero, o quattro angoli allineati danno una trasformazione
     /// che schiaccia il tracciato (il motore ne scrive un punto solo, in 0 0). Angoli che si
     /// incrociano (un quadrilatero che si rovescia) sono uno specchio, e valgono.
-    fn legge(&self, id: &str) -> bool {
+    fn legge(id: &str) -> bool {
         id == MARIONETTA_PINS
     }
 
     /// Gli spilli della marionetta: il motore li vuole in documento; senza spilli, o con due liste di
     /// lunghezza diversa, è `BadArgs` in italiano (`trasforma_marionetta.rs`).
-    fn rifiuto_valore(id: &str, copia: &Copia, selezione: &[String], valore: &Value) -> Option<DrawingRefusal> {
+    fn rifiuto_valore(
+        id: &str,
+        copia: &Copia,
+        selezione: &[String],
+        valore: &Value,
+    ) -> Option<DrawingRefusal> {
         if id != MARIONETTA {
             return None;
         }
         marionetta::rifiuto_valore(copia, selezione, valore)
     }
 
-    fn argomenti_della_copia(id: &str, copia: &Copia, _selezione: &[String], valore: Value) -> Result<Value, PluginError> {
+    fn argomenti_della_copia(
+        id: &str,
+        copia: &Copia,
+        _selezione: &[String],
+        valore: Value,
+    ) -> Result<Value, PluginError> {
         if id == MARIONETTA || id == MARIONETTA_PINS {
             return marionetta::argomenti(id, copia, valore);
         }
         if id == "object.distort" {
             let angoli = valore.get("corners").unwrap_or(&Value::Null);
-            quadrilatero_valido(angoli).map_err(|perche| PluginError::BadArgs(format!("{id}: {perche}").into()))?;
+            quadrilatero_valido(angoli)
+                .map_err(|perche| PluginError::BadArgs(format!("{id}: {perche}").into()))?;
         }
         Ok(nel_motore(id, copia.radice, valore))
     }
@@ -209,7 +236,9 @@ fn nel_motore(id: &str, radice: Affine, mut valore: Value) -> Value {
     let [a, _, _, d, e, f] = radice.as_coeffs();
     let scala = radice.determinant().abs().sqrt();
     let numero = |x: f64| serde_json::Number::from_f64(x).map_or(Value::Null, Value::Number);
-    let Some(campi) = valore.as_object_mut() else { return valore };
+    let Some(campi) = valore.as_object_mut() else {
+        return valore;
+    };
     let mut cambia = |chiave: &str, come: &dyn Fn(f64) -> f64| {
         if let Some(n) = campi.get(chiave).and_then(Value::as_f64) {
             campi.insert(chiave.into(), numero(come(n)));
@@ -223,12 +252,20 @@ fn nel_motore(id: &str, radice: Affine, mut valore: Value) -> Value {
             cambia("height", &|h| h * scala);
         }
         "object.rotate" | "object.shear" | "object.reflect" | "object.scale" => {
-            if let Some([x, y]) = campi.get("origin").and_then(Value::as_array).and_then(|o| match o.as_slice() {
-                [x, y] => Some([x.as_f64()?, y.as_f64()?]),
-                _ => None,
-            }) {
+            if let Some([x, y]) =
+                campi
+                    .get("origin")
+                    .and_then(Value::as_array)
+                    .and_then(|o| match o.as_slice() {
+                        [x, y] => Some([x.as_f64()?, y.as_f64()?]),
+                        _ => None,
+                    })
+            {
                 let p = radice * Point::new(x, y);
-                campi.insert("origin".into(), Value::Array(vec![numero(p.x), numero(p.y)]));
+                campi.insert(
+                    "origin".into(),
+                    Value::Array(vec![numero(p.x), numero(p.y)]),
+                );
             }
         }
         _ => {}
@@ -243,17 +280,10 @@ const RENDI_PERFETTO: &str = "object.makePixelPerfect";
 
 /// Vero se uno degli oggetti scelti è nascosto, da sé o perché sta in un livello o un gruppo nascosto.
 pub(crate) fn scelto_nascosto(copia: &Copia, selezione: &[String]) -> bool {
-    selezione.iter().any(|id| {
-        let mut i = copia.mappa.dell_id(id);
-        while let Some(indice) = i {
-            let Some(elemento) = copia.mappa.elemento(indice) else { break };
-            if elemento.nascosto {
-                return true;
-            }
-            i = elemento.genitore;
-        }
-        false
-    })
+    selezione
+        .iter()
+        .filter_map(|id| copia.mappa.dell_id(id))
+        .any(|i| copia.mappa.nascosto(i))
 }
 
 /// Una voce di Disponi (K6 T13): una selezione che il motore tocca, col numero di
@@ -276,7 +306,8 @@ fn disponi_spenta(id: &str, copia: &Copia, selezione: &[String]) -> Option<Drawi
     }
     let (minimo, massimo) = quanti_servono(id);
     let scelti = selezione.len();
-    (scelti < minimo || massimo.is_some_and(|m| scelti > m)).then_some(DrawingDisabledReason::NeedsTwo)
+    (scelti < minimo || massimo.is_some_and(|m| scelti > m))
+        .then_some(DrawingDisabledReason::NeedsTwo)
 }
 
 /// Vero se `angoli` sono quattro punti `[x, y]` che formano un quadrilatero: nessun lato di
@@ -327,7 +358,12 @@ fn contiene_testo(copia: &Copia, selezione: &[String], vale: fn(&TextKind) -> bo
         }
     }
     let nodi: Vec<NodeId> = nodi_scelti(copia, selezione).unwrap_or_default();
-    nodi.iter().any(|n| copia.documento.node(*n).is_some_and(|nodo| cerca(nodo, vale)))
+    nodi.iter().any(|n| {
+        copia
+            .documento
+            .node(*n)
+            .is_some_and(|nodo| cerca(nodo, vale))
+    })
 }
 
 /// Il testo è un testo in area.

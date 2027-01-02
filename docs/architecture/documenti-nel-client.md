@@ -85,6 +85,12 @@ alla prima miniatura.
   con i loro rettangoli in punti, quanti sono in tutto e qual è il primo da
   quella posizione (dopo l'ultimo si ricomincia). Non cambia il documento, né
   la selezione.
+- Il testo scelto (o il cursore) di un riquadro ha un nome nella selezione,
+  `place`, che dà la risposta a un comando o al cursore chiesti col suo `pane`
+  (`places.rs`, gli ultimi 4 di ogni riquadro, al più 64 per documento). Un
+  comando di un altro riquadro sposta quel posto col testo (`carry.rs`): chi
+  rimanda il nome con gli stessi estremi parte da lì, e la risposta lo dice in
+  `from`. Con altri estremi, o un nome sconosciuto, valgono gli estremi.
 - Le celle scelte per intero hanno un nome nella selezione
   (`"sel": {"anchor", "focus", "cells"}`), dato dal ponte (`cells.rs`), che
   ricorda le ultime 4 scelte di ogni riquadro (il campo `pane` dei comandi) e
@@ -209,7 +215,9 @@ suo posto, il pittore non misura e non riordina niente.
 - **Immagini** (`images.ts`): il formato dai byte; PNG, JPEG, GIF, BMP e WebP
   con `createImageBitmap`, SVG con un `<img>`, TIFF, EMF e WMF dalla resa
   dell'host (`rendition.ts`, ancora nessuna). Una parte illeggibile lascia la
-  cornice «Immagine non mostrata».
+  cornice «Immagine non mostrata». Le decodificate stanno in 256 MiB per
+  documento: oltre si lasciano quelle non chieste da più tempo, e si rileggono
+  quando la loro pagina torna in vista.
 - **Tasselli** (`tiles.ts`): tele da 512 pixel del dispositivo dentro la
   carta, solo quelle visibili più un margine, ridipinte quando cambiano la
   versione della pagina, lo zoom o un carattere (di una fascia solo le tele
@@ -289,9 +297,12 @@ shell vede un documento solo.
   in bozza, con un'attesa di quattro volte la serializzazione e almeno un
   secondo, e si butta dopo un salvataggio riuscito. All'apertura una bozza
   sulla stessa revisione del file si riprende (avviso «Modifiche non salvate
-  ritrovate»); una bozza di un'altra revisione resta da parte e la banda lo
-  dice. Il banco del recupero delle bozze di testo non le mostra
-  (`toRecover` in `state/drafts.ts`).
+  ritrovate»); quella di un'altra revisione si apre sulla sua base e trova il
+  conflitto, o resta da parte se il file è di sola lettura. Una sessione chiusa
+  non tocca più la bozza di chi ha riaperto il documento dopo di lei. Il banco del recupero delle bozze di testo non le mostra
+  (`toRecover` in `state/drafts.ts`). Una bozza che non si scrive si dice come
+  quelle delle note, con un avviso solo per tutti: resta finché ogni documento
+  non salvato ha di nuovo la sua bozza (`BlindDrafts`).
 - **Il conflitto**: un file cambiato sotto la base ferma i salvataggi
   automatici (le bozze continuano) finché non si sceglie «mio» (si scrive
   sulla revisione nuova) o «loro» (si riapre il file e si butta la bozza). Un
@@ -300,6 +311,10 @@ shell vede un documento solo.
   pulito si guarda di nuovo appena prima di sostituirlo: ciò che si scrive
   mentre il file si legge resta, e il cambio diventa un avviso. Se con «loro» il
   file non si legge, o intanto si scrive, il conflitto resta da scegliere.
+  Quando si sono persi degli eventi un documento pulito si rilegge, e il motore
+  si riapre solo se la revisione è un'altra.
+- **La rinomina** su un nome che un documento aperto tiene già, a pacchetto o di
+  testo, è una collisione e non parte (`occupies`).
 - **Il guasto del motore**: la sessione aspetta la scrittura in corso e riapre
   il documento dall'ultima copia (avviso «Riaperto dopo un guasto del motore»):
   i byte dell'ultima serializzazione, tenuti in memoria fino a 16 MiB, o la

@@ -102,18 +102,28 @@ impl<H: VaultRead, P: Policy> VaultRead for Guard<H, P> {
 
     fn list_trash(&self) -> Result<Vec<TrashEntry>, PluginError> {
         self.check(Capability::VaultRead, || "listing trash".into())?;
-        let entries = self
-            .inner
-            .list_trash()?
-            .into_iter()
-            .filter(|entry| {
-                self.policy
-                    .denies_path(Capability::VaultRead, entry.original.as_str())
-                    .is_none()
-            })
-            .collect();
-        Ok(entries)
+        Ok(readable_trash(&self.policy, self.inner.list_trash()?))
     }
+
+    fn list_emptiable_trash(&self) -> Result<Vec<TrashEntry>, PluginError> {
+        self.check(Capability::VaultRead, || "listing trash".into())?;
+        Ok(readable_trash(
+            &self.policy,
+            self.inner.list_emptiable_trash()?,
+        ))
+    }
+}
+
+/// Le voci del cestino la cui origine la regola lascia leggere.
+fn readable_trash(policy: &impl Policy, entries: Vec<TrashEntry>) -> Vec<TrashEntry> {
+    entries
+        .into_iter()
+        .filter(|entry| {
+            policy
+                .denies_path(Capability::VaultRead, entry.original.as_str())
+                .is_none()
+        })
+        .collect()
 }
 
 impl<H: VaultWrite, P: Policy> VaultWrite for Guard<H, P> {

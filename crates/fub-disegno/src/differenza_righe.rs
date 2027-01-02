@@ -11,7 +11,7 @@ use serde_json::{json, Value};
 use vectorcraft_doc::text::{FirstBaseline, Justify, TextKind, TextObject, VerticalAlign};
 use vectorcraft_geom::{shapes, Affine, Point, Rect};
 
-use super::{numero, DECIMALI_GEOMETRIA};
+use super::{decimali_nel, numero};
 
 /// Il perché di un testo che va a capo in modo che il file non dice.
 pub(crate) const RIQUADRO_FUORI: &str =
@@ -103,7 +103,8 @@ fn colonne_scritte(t: &TextObject, m: Affine, righe_di_punto: Option<Vec<String>
         Some(c) => c[i],
         None => Point::new(o.x - interlinea * i as f64, o.y),
     };
-    let geo = |v: f64| numero(v, DECIMALI_GEOMETRIA);
+    let decimali = decimali_nel(m * t.xf.inverse());
+    let geo = |v: f64| numero(v, decimali);
     let primo = punto(0);
     let figli = righe
         .into_iter()
@@ -147,7 +148,8 @@ pub(crate) fn righe_scritte(
     {
         return Err("il testo è ruotato, inclinato o schiacciato: le sue righe non si riscrivono");
     }
-    let passo = |dy: f64| numero(dy * s, DECIMALI_GEOMETRIA);
+    let decimali = decimali_nel(m * t.xf.inverse());
+    let passo = |dy: f64| numero(dy * s, decimali);
     match &t.kind {
         TextKind::Point if t.vertical => Ok(colonne_scritte(t, m, righe_di_punto)),
         TextKind::Point => {
@@ -163,7 +165,7 @@ pub(crate) fn righe_scritte(
             let basi: Option<Vec<f64>> = (lay.lines.len() == righe.len())
                 .then(|| lay.lines.iter().map(|l| l.baseline).collect());
             let o = m * Point::ZERO;
-            let x = numero(o.x, DECIMALI_GEOMETRIA);
+            let x = numero(o.x, decimali);
             let figli = righe
                 .into_iter()
                 .enumerate()
@@ -178,7 +180,7 @@ pub(crate) fn righe_scritte(
                 .collect();
             Ok(RigheScritte {
                 x: x.clone(),
-                y: numero(o.y, DECIMALI_GEOMETRIA),
+                y: numero(o.y, decimali),
                 wrap: None,
                 righe: figli,
             })
@@ -222,7 +224,7 @@ pub(crate) fn righe_scritte(
             // La larghezza come il file la scrive, coi suoi decimali: le righe
             // sono quelle di quel riquadro, e chi riapre il file ritrova gli
             // stessi a capo.
-            let scritta = numero(fb.width() * s, DECIMALI_GEOMETRIA);
+            let scritta = numero(fb.width() * s, decimali);
             let larghezza = scritta
                 .parse::<f64>()
                 .ok()
@@ -284,7 +286,7 @@ pub(crate) fn righe_scritte(
             }
             let base = lay.lines.first().map_or(fb.y0, |l| l.baseline);
             let o = m * Point::new(fb.x0 + ancora * larghezza, base);
-            let x = numero(o.x, DECIMALI_GEOMETRIA);
+            let x = numero(o.x, decimali);
             let basi: Vec<f64> = lay.lines.iter().map(|l| l.baseline).collect();
             let figli = righe
                 .into_iter()
@@ -306,7 +308,7 @@ pub(crate) fn righe_scritte(
                 .collect();
             Ok(RigheScritte {
                 x: x.clone(),
-                y: numero(o.y, DECIMALI_GEOMETRIA),
+                y: numero(o.y, decimali),
                 wrap: Some(scritta),
                 righe: figli,
             })

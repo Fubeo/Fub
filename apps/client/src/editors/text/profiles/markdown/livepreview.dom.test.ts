@@ -27,7 +27,7 @@ vi.mock("mermaid", () => ({
 
 const source = "Titolo\n\n- [ ] Fare";
 
-function editor(readOnly = false) {
+function editor(readOnly = false, text = source) {
   const parent = document.createElement("div");
   document.body.append(parent);
   const engine = createTextEngine(parent, {
@@ -39,7 +39,7 @@ function editor(readOnly = false) {
       EditorState.readOnly.of(readOnly),
     ],
   });
-  engine.setDoc(source);
+  engine.setDoc(text);
   return {
     engine,
     checkbox: () => parent.querySelector<HTMLInputElement>('input[type="checkbox"]')!,
@@ -58,6 +58,16 @@ describe("checkbox Live Preview", () => {
       click(mounted.checkbox());
       expect(mounted.engine.getDoc()).toBe(source);
       expect(mounted.checkbox().checked).toBe(false);
+    } finally {
+      mounted.destroy();
+    }
+  });
+
+  it("una casella con un'emoji per segno si spunta", () => {
+    const mounted = editor(false, "Titolo\n\n- [🔥] Fare");
+    try {
+      click(mounted.checkbox());
+      expect(mounted.engine.getDoc()).toBe("Titolo\n\n- [x] Fare");
     } finally {
       mounted.destroy();
     }
@@ -618,6 +628,28 @@ describe("un diagramma in Live", () => {
       scope(menu, "all").click();
       style(menu, "aurora").click();
       expect(engine.getDoc()).toBe(note);
+    } finally {
+      cleanup();
+    }
+  });
+
+  it("in un riquadro le righe nuove hanno il loro prefisso", () => {
+    const { parent, engine, cleanup } = mountNote(false);
+    try {
+      // Anche un riquadro dentro un altro, e un elenco dentro il riquadro.
+      for (const [head, rest] of [["> ", "> "], ["> > ", "> > "], ["> - ", ">   "]] as const) {
+        const written = (...body: string[]) =>
+          `Testo\n\n> [!note] Flusso\n>\n${head}\`\`\`mermaid\n${body.map((line) => `${rest}${line}\n`).join("")}${rest}\`\`\`\n\nFine`;
+        engine.setDoc(written("flowchart LR", "A-->B"));
+        let menu = openMenu(parent);
+        scope(menu, "this").click();
+        style(menu, "armonia").click();
+        expect(engine.getDoc()).toBe(written("%% stile: armonia", "flowchart LR", "A-->B"));
+        menu = openMenu(parent);
+        scope(menu, "all").click();
+        style(menu, "armonia").click();
+        expect(engine.getDoc()).toBe(written("flowchart LR", "A-->B"));
+      }
     } finally {
       cleanup();
     }

@@ -55,7 +55,11 @@ impl Host {
         let (read, format, open_rich) = self.in_session(vault, |session| {
             let workspace = session.workspace.read()?;
             let format = workspace.format_of(id);
-            let bytes = || workspace.read_source_bytes(id).map_err(PluginError::from);
+            let bytes = || {
+                workspace
+                    .read_source_bytes_to_open(id)
+                    .map_err(PluginError::from)
+            };
             let read = match crate::rich::codec(format.as_ref()) {
                 Some(codec) => Read::Rich(codec, bytes()?),
                 None if crate::workbook::is_workbook(format.as_ref()) => Read::Workbook(bytes()?),
@@ -221,7 +225,8 @@ impl Host {
                 )));
             }
             (
-                ws.read_source_bytes(doc).map_err(PluginError::from)?,
+                ws.read_source_bytes_to_open(doc)
+                    .map_err(PluginError::from)?,
                 prepared,
             )
         };

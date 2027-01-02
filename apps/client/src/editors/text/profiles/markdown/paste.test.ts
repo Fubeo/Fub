@@ -483,6 +483,18 @@ describe("Markdown clipboard paste", () => {
     }
   });
 
+  it("un `_` dentro una parola o un indirizzo non fa del testo semplice un Markdown", async () => {
+    const copied = (plain: string) => ({
+      getData: (type: string) => type === "text/html" ? "<p>Vedi <strong>qui</strong>.</p>" : type === "text/plain" ? plain : "",
+    }) as DataTransfer;
+    for (const plain of ["nome_di_file e altro_nome_qui", "https://esempio.it/una_pagina_lunga", "https://esempio.it/_a_/b"]) {
+      expect(await markdownFromClipboard(copied(plain)), plain).toContain("**qui**");
+    }
+    for (const plain of ["_già_ scritto", "(__forte__)", "è _corsivo_, sì"]) {
+      expect(await markdownFromClipboard(copied(plain)), plain).toBeNull();
+    }
+  });
+
   it("un testo copiato da una nota torna com'è, coi link interni e senza segni di troppo", async () => {
     const copied = (plain: string, marked: boolean) => ({
       getData: (type: string) =>
@@ -501,7 +513,7 @@ describe("Markdown clipboard paste", () => {
           ? '<p>vedi <img src="Risorse/logo [1].png" alt="logo [x]"> e <img src="https://remoto/x.png" alt="r"></p>'
           : type === "text/plain" ? "vedi e" : "",
     } as DataTransfer;
-    expect(await markdownFromClipboard(data)).toBe("vedi ![logo \\[x\\]](<Risorse/logo [1].png>) e");
+    expect(await markdownFromClipboard(data)).toBe("vedi ![logo \\[x\\]](<Risorse/logo [1].png>) e ![r](https://remoto/x.png)");
   });
 
   it("pastes GFM tables, strikethrough and tasks as GFM", async () => {
@@ -524,6 +536,9 @@ describe("Markdown clipboard paste", () => {
     )))!;
     expect(tasks).toContain("[x] fatto");
     expect(tasks).toContain("[ ] da fare");
+    // Nel codice la barra rovesciata è un carattere: la `|` non va scoperta.
+    const code = (await markdownFromClipboard(clipboard("<table><tr><th>a</th></tr><tr><td><code>a\\|b</code></td></tr></table>")))!;
+    expect(code.trim().split("\n")[2]).toBe("| `a\\|b` |");
     // L'involucro di Google Docs non è un grassetto.
     expect(await markdownFromClipboard(clipboard(
       '<b style="font-weight:normal;" id="docs-internal-guid-1"><p>testo <b>forte</b></p></b>',
@@ -608,6 +623,18 @@ describe("celle incollate da un foglio (T52)", () => {
     host.remove();
   });
 
+  it("con più cursori le celle entrano in ognuno, come testo, e nessuno resta senza", () => {
+    const two = EditorSelection.create([EditorSelection.cursor(5), EditorSelection.cursor(11)]);
+    const { engine, event, host, view } = paste("", "a\tb", "", two, true, BLANK);
+    // Il testo semplice lo scrive CodeMirror; qui conta che la tabella non vada in un cursore solo.
+    const text = event.defaultPrevented ? engine.getDoc() : null;
+    expect(text === null || text.split("a\tb").length === 3).toBe(true);
+    expect(engine.getDoc()).not.toContain("| a");
+    expect(view.state.selection.ranges).toHaveLength(2);
+    engine.destroy();
+    host.remove();
+  });
+
   it("le celle di un foglio del vault offrono «Incolla come scheda», che scrive l'embed", () => {
     // Il foglio copia col formato di GridCraft: i numeri prendono i separatori della nota.
     const shown = "Voce\tImporto\nAffitto\t1,240.50 €\n";
@@ -635,5 +662,22 @@ describe("celle incollate da un foglio (T52)", () => {
     expect(code.engine.getDoc()).not.toContain("| a");
     code.engine.destroy();
     code.host.remove();
+  });
+});
+
+describe("il testo degli appunti resta testo", () => {
+  const converted = (html: string) =>
+    markdownFromClipboard({ getData: (type: string) => (type === "text/html" ? html : "") } as unknown as DataTransfer);
+
+  it("un tag o un'entità che si leggono non diventano HTML", async () => {
+    expect(await converted('<p>uno &lt;img src="https://esempio.invalid/x.png"&gt; due</p>')).toBe('uno \\<img src="https://esempio.invalid/x.png"> due');
+    expect(await converted("<p>si scrive &amp;lt; e a &lt; b &amp; c</p>")).toBe("si scrive \\&lt; e a < b & c");
+    expect(await converted("<p><code>&lt;b&gt;</code></p>")).toBe("`<b>`");
+  });
+
+  it("il testo e il percorso di un'immagine non escono dal loro posto", async () => {
+    expect(await converted('<p><img src="foto.png" alt="a\\](https://esempio.invalid) b"></p>')).toBe("![a\\\\\\](https://esempio.invalid) b](foto.png)");
+    expect(await converted('<p><img src="foto.png" alt="riga&#10;&#10;# titolo"></p>')).toBe("![riga # titolo](foto.png)");
+    expect(await converted('<p><img src="a&#10;b.png" alt="n"></p>')).toBe("![n](<a%0Ab.png>)");
   });
 });

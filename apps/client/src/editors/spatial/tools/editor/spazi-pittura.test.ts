@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { EditorContext } from "./context";
 import { installSpaziPittura, spaziDellaLettura } from "./spazi-pittura";
 
-const lettura = (color: string) => ({ gapOptions: { detect: true, size: "small", color }, gaps: [[[0, 0], [3, 0]], [[5, 5], [5, 8]]] });
+const lettura = (color: string) => ({ gapOptions: { detect: true, size: "small", color }, gaps: [[0, 0, 3, 0], [5, 5, 5, 8]] });
 
 /// Un editor finto con la griglia, la scelta e un motore che risponde a `livePaint.info`.
 function fingi(risposta: (id: string) => unknown) {
@@ -28,7 +28,7 @@ describe("view.livePaintGaps: Visualizza › Mostra spazi vuoti pittura dinamica
       { kind: "gap", from: [5, 5], to: [5, 8], color: "#00ff00" },
     ]);
     expect(spaziDellaLettura(lettura("url(x)")).every((h) => h.kind === "gap" && h.color === "#ff4f4f")).toBe(true);
-    expect(spaziDellaLettura({ gaps: [[[0, "a"], [1, 1]], "x"] })).toEqual([]);
+    expect(spaziDellaLettura({ gaps: [[0, "a", 1, 1], [0, 0, 1], "x"] })).toEqual([]);
     expect(spaziDellaLettura(null)).toEqual([]);
   });
 

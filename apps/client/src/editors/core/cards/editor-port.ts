@@ -506,6 +506,7 @@ export function createCardEditorPort(deps: CardEditorDeps): CardEditorHub {
         return stop;
       },
       select: (sheet, cell) => !editor.destroyed && (editor.surface.activeCell?.select?.(sheet, cell) ?? false),
+      openCell: (sheet, cell) => !editor.destroyed && (editor.surface.activeCell?.openCell?.(sheet, cell) ?? false),
       surface: () => (editor.destroyed ? null : editor.surface),
       destroy: (options) => destroy(editor, options?.quiet !== true),
     };
@@ -656,7 +657,7 @@ export function createCardEditorPort(deps: CardEditorDeps): CardEditorHub {
           sync: (update) => sync(editor, update),
           closed: () => close(editor),
           pendingText: buffer.pendingText ? () => buffer.pendingText?.() ?? null : undefined,
-          commitPending: buffer.commitPending ? () => commitBuffer(buffer) : undefined,
+          commitPending: buffer.commitPending ? (keepOpen) => commitBuffer(buffer, keepOpen) : undefined,
           watchPending: buffer.watchPending ? (listener) => buffer.watchPending!(listener) : undefined,
           inFlight: buffer.inFlight,
         });
@@ -834,11 +835,11 @@ export function createCardEditorPort(deps: CardEditorDeps): CardEditorHub {
         // La superficie era indietro: la battuta si ribasa sul testo
         // autorevole, come in un riquadro; se non regge vince il testo
         // autorevole.
-        const rebased = rebaseStaleChange(outcome.text, change);
+        const rebased = rebaseStaleChange(outcome.text, change, (text) => editor.surface.buffer?.reads?.(text) ?? true);
         if (rebased && sessions.acceptSurfaceChange(doc, surfaceId, rebased).kind === "accepted") {
-          editor.surface.buffer?.syncDoc({ text: rebased.text, operation: rebased.catchUp });
+          sync(editor, { kind: "operation", text: rebased.text, operation: rebased.catchUp });
         } else {
-          editor.surface.buffer?.syncDoc(outcome.text);
+          sync(editor, { kind: "text", text: outcome.text });
         }
       }
       announce(editor);

@@ -81,6 +81,7 @@ pub struct PreparedExternalAssetRename {
     pub(super) storage: Arc<dyn crate::storage::VaultStorage>,
     pub(super) organization: Arc<OrganizationStore>,
     pub(super) doc_data_roots: Vec<Utf8PathBuf>,
+    pub(super) doc_data_fault: Option<String>,
     pub(super) fallback: Vec<(Utf8PathBuf, Option<SyncPlan>)>,
 }
 
@@ -97,6 +98,7 @@ pub struct ParsedExternalAssetRename {
     pub(super) organization: Arc<OrganizationStore>,
     pub(super) storage: Arc<dyn crate::storage::VaultStorage>,
     pub(super) doc_data_roots: Vec<Utf8PathBuf>,
+    pub(super) doc_data_fault: Option<String>,
 }
 
 /// Core già migrato, side-data ancora da spostare fuori dal workspace.
@@ -106,6 +108,7 @@ pub struct PendingExternalAssetRename {
     pub(super) organization: Arc<OrganizationStore>,
     pub(super) storage: Arc<dyn crate::storage::VaultStorage>,
     pub(super) doc_data_roots: Vec<Utf8PathBuf>,
+    pub(super) doc_data_fault: Option<String>,
 }
 
 /// Side-data già migrato, pronto per l'unica finalizzazione e notifica.
@@ -350,6 +353,7 @@ impl PreparedExternalAssetRename {
             storage,
             organization,
             doc_data_roots,
+            doc_data_fault,
             fallback,
         } = self;
         let verified = match storage.stat(&snapshot.to_path) {
@@ -375,6 +379,7 @@ impl PreparedExternalAssetRename {
                     organization,
                     storage,
                     doc_data_roots,
+                    doc_data_fault,
                 }))
             }
             None => ParsedExternalRename::Sync(
@@ -396,6 +401,7 @@ impl PendingExternalAssetRename {
             organization,
             storage,
             doc_data_roots,
+            doc_data_fault,
         } = self;
         if let Err(error) = organization.migrate(snapshot.from_id.as_str(), snapshot.to_id.as_str())
         {
@@ -404,12 +410,13 @@ impl PendingExternalAssetRename {
                 snapshot.from_id, snapshot.to_id
             ));
         }
-        let doc_data_errors = crate::docdata::migrate_data(
+        let mut doc_data_errors = crate::docdata::migrate_data(
             storage.as_ref(),
             &doc_data_roots,
             &snapshot.from_id,
             &snapshot.to_id,
         );
+        doc_data_errors.extend(doc_data_fault);
         CompletedExternalAssetRename {
             snapshot,
             installed,

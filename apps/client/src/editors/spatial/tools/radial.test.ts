@@ -7,7 +7,7 @@ import { checkAccessibility, formatIssues } from "../../../ui/a11y-check";
 import { registerIcon } from "../../../ui/icons";
 import { setReducedMotionPreference } from "../../../theme/reduced-motion";
 import { createManualDriver, setMotionDriver } from "../../../moto";
-import { closeRadial, DEAD_PX, openRadial, radialCenter, sectorOf, type RadialItem } from "./radial";
+import { closeRadial, DEAD_PX, openRadial, radialCenter, sectorOf, type RadialItem, type RadialTexts, type RadialView } from "./radial";
 
 const runs: string[] = [];
 const item = (label: string, extra: Partial<RadialItem> = {}): RadialItem => ({ label, icon: "draw-pen", run: () => runs.push(label), ...extra });
@@ -454,5 +454,90 @@ describe("openRadial", () => {
     ring().querySelector<HTMLButtonElement>('[aria-label="Spessore 2 px"]')!.click();
     expect(onWidth).toHaveBeenCalledWith(2);
     expect(layer()).toBeNull();
+  });
+
+  // WebKitGTK passa Maiusc+Tab senza nome, col tasto fisico in `code`.
+  it("Maiusc+Tab di WebKitGTK torna alla voce prima", () => {
+    openRadial(500, 400, ITEMS, { label: "Menu radiale", keyboard: true });
+    const prima = document.activeElement;
+    key(ring(), "Tab");
+    expect(document.activeElement).not.toBe(prima);
+    ring().dispatchEvent(new KeyboardEvent("keydown", { key: "Unidentified", code: "Tab", shiftKey: true, bubbles: true, cancelable: true }));
+    expect(document.activeElement).toBe(prima);
+  });
+
+  describe("aperto, si aggiorna dov'è", () => {
+    const TEXTS: RadialTexts = { close: ["Chiudi", "senza fare niente"], pinned: "fissato", pinTip: "tasto destro: fissa qui", unpinTip: "tasto destro: non fissare più" };
+    const move = (x: number, y: number): void => {
+      layer()!.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 1, pointerType: "mouse", clientX: x, clientY: y }));
+    };
+    const over = (control: HTMLElement, type: "pointerenter" | "pointerleave" = "pointerenter"): void => {
+      control.dispatchEvent(new PointerEvent(type, { pointerId: 1, pointerType: "mouse" }));
+    };
+
+    it("una voce che resta rilegge le altre, tiene il fuoco e dice che cosa ha fatto", () => {
+      let steps = 1;
+      const view = (): RadialView => ({
+        items: ITEMS.map((each, i) => (each && i === 0 ? { ...each, stay: true, disabled: steps === 0, why: "Niente da annullare", run: () => void (steps -= 1), done: () => ["Annullato «Tratto»", "era il primo passo"] as const } : each && i === 4 ? { ...each, disabled: steps > 0 } : each)),
+        idle: ["Penna", "Nero"],
+      });
+      const refresh = vi.fn(view);
+      openRadial(500, 400, view().items, { ...view(), label: "Menu radiale", keyboard: true, refresh, texts: TEXTS });
+      const layerBefore = layer();
+      expect(document.activeElement).toBe(byLabel("Annulla"));
+      byLabel("Annulla").click();
+      expect(refresh).toHaveBeenCalledTimes(1);
+      expect(layer()).toBe(layerBefore);
+      expect(items()).toHaveLength(7);
+      expect(document.activeElement).toBe(byLabel("Annulla"));
+      expect(byLabel("Annulla").getAttribute("aria-disabled")).toBe("true");
+      expect(byLabel("Ripeti").hasAttribute("aria-disabled")).toBe(false);
+      expect(caption()).toBe("Annullato «Tratto» · era il primo passo");
+      // Indicata un'altra voce, il messaggio è finito.
+      over(byLabel("Penna"));
+      expect(caption()).toBe("Penna");
+      over(byLabel("Penna"), "pointerleave");
+      expect(document.activeElement).toBe(byLabel("Annulla"));
+    });
+
+    it("fissare una casella la rilegge sul posto; ferma sulla casella, la pillola dice come si fissa", () => {
+      vi.useFakeTimers();
+      let pinned = false;
+      const view = (): RadialView => ({ items: ITEMS.map((each, i) => (each && i === 2 ? { ...each, slot: "t0", pinned } : each)) });
+      openRadial(500, 400, view().items, { ...view(), label: "Menu radiale", refresh: view, texts: TEXTS, onPin: () => void (pinned = !pinned) });
+      over(byLabel("Penna"));
+      expect(caption()).toBe("Penna");
+      vi.advanceTimersByTime(1100);
+      expect(caption()).toBe("Penna · tasto destro: fissa qui");
+      byLabel("Penna").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+      expect(byLabel("Penna").querySelector(".draw-radial-pin")).not.toBeNull();
+      expect(caption()).toBe("Penna · tasto destro: non fissare più");
+      over(byLabel("Gomma"));
+      over(byLabel("Penna"));
+      expect(caption()).toBe("Penna · fissato");
+    });
+
+    it("sul centro la pillola dice che si chiude, su uno spessore il centro ne mostra il punto", () => {
+      openRadial(500, 400, ITEMS, {
+        label: "Menu radiale",
+        texts: TEXTS,
+        idle: ["Penna", "Nero · 2 pt"],
+        center: { icon: "draw-pen", color: "none", zoom: 2 },
+        rightArc: [{ key: "w0", kind: "width", widthPx: 2, label: "Spessore 2 px", run: () => {} }],
+      });
+      const center = ring().querySelector<HTMLElement>(".draw-radial-center")!;
+      expect(center.hasAttribute("data-none")).toBe(true);
+      expect(center.style.getPropertyValue("--radial-color")).toBe("");
+      over(byLabel("Penna"));
+      over(byLabel("Penna"), "pointerleave");
+      expect(caption()).toBe("Penna · Nero · 2 pt");
+      move(505, 400);
+      expect(caption()).toBe("Chiudi · senza fare niente");
+      expect(center.hasAttribute("data-hot")).toBe(true);
+      move(540, 400);
+      expect(caption()).toBe("Penna · Nero · 2 pt");
+      over(ring().querySelector<HTMLElement>(".draw-radial-arc-item")!);
+      expect(center.querySelector<HTMLElement>(".draw-radial-center-dot")!.style.getPropertyValue("--d")).toBe("12.4px");
+    });
   });
 });

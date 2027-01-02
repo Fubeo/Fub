@@ -3,7 +3,7 @@
 // CanvasOwner riusa `ResourceTransport`/`ResourcePort` con porte opzionali
 // iniettate (mai import diretti verso l'IPC). `transport.ts` NON importa
 // `@tauri-apps`: la `invoke` arriva iniettata da `host/ipc.ts` (§1.3).
-export type { MediaKind, ResourceDescriptor, ResourceHandle } from "./media-types";
+export type { MediaKind, ResourceDescriptor } from "./media-types";
 export {
   MEDIA_IPC_CHUNK,
   MEDIA_MAX_INLINE_BYTES,
@@ -21,10 +21,10 @@ export {
   attachmentTarget,
   depositAttachment,
   depositFiles,
-  mountAttachmentDropPaste,
   saveRemoteAttachment,
   type AttachmentDeposit,
   type AttachmentReceipt,
+  type DepositOutcome,
   relativeUrl,
   sanitizeFileName,
   splitFileName,
@@ -55,5 +55,5 @@ export {
 export { createViewStateCrashDeposit, type RecordingStatePort } from "./recorder-store";
 export { mountRecorderSurface, type RecorderSurfaceDeps } from "./recorder-surface";
 export { mountMediaSurface, profileForKind, type MediaSurfaceDeps } from "./media-surface";
-export { buildPrintDocument, copyRenderedText, printDocument, printRendered, type PrintOptions, type PrintRenderer } from "./print-view";
-export { makeAttachmentDeposit, makeResourceTransport, openViewer, saveViewer, writeResource, PDF_LOADER_REF, RESOURCE_WRITE_HEADER, type TauriInvoke, type ResourceWriteReceipt } from "./transport";
+export { printDocument, printRendered, type PrintOptions, type PrintRenderer } from "./print-view";
+export { openViewer, saveViewer, writeResource, RESOURCE_WRITE_HEADER, type TauriInvoke, type ResourceWriteReceipt } from "./transport";

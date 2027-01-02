@@ -27,6 +27,7 @@ function finto(punti: readonly DrawingAnchor[], risposta: unknown) {
     selection: ["p1"],
     options: { motore: { pronta: async () => ({ comando }) } },
     announce: vi.fn(),
+    refuse: vi.fn(),
     commit: vi.fn(() => ({})),
     select: vi.fn(),
     rileggiStato: vi.fn(),
@@ -58,17 +59,17 @@ describe("motore/comando-punti: i comandi della barretta sui punti scelti", () =
     const { ctx, spia } = finto([PUNTO], esito({ refused: "empty" as DrawingOutcome["refused"] }));
     await comandoSuiPunti(ctx, COMANDO_TOGLI_PUNTI, {});
     expect(spia.commit).not.toHaveBeenCalled();
-    expect(spia.announce).toHaveBeenCalledTimes(1);
+    expect(spia.refuse).toHaveBeenCalledTimes(1);
     expect(spia.rileggiStato).toHaveBeenCalledWith("directSelection");
   });
 
   it("gli argomenti rifiutati si dicono con la frase del motore; il motore muto lo si dice", async () => {
     const rifiutati = finto([PUNTO], { kind: "argomenti", message: "Punto non valido" });
     await comandoSuiPunti(rifiutati.ctx, COMANDO_TOGLI_PUNTI, {});
-    expect(rifiutati.spia.announce).toHaveBeenCalledWith("Punto non valido");
+    expect(rifiutati.spia.refuse).toHaveBeenCalledWith("Punto non valido");
     const muto = finto([PUNTO], null);
     await comandoSuiPunti(muto.ctx, COMANDO_TOGLI_PUNTI, {});
-    expect(muto.spia.announce).toHaveBeenCalledTimes(1);
+    expect(muto.spia.refuse).toHaveBeenCalledTimes(1);
     expect(muto.spia.commit).not.toHaveBeenCalled();
   });
 

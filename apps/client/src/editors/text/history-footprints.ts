@@ -189,35 +189,55 @@ export function footprintsOverlap(state: FootprintState, changes: ChangeDesc): b
   return overlap;
 }
 
-/** Small mutable owner used by TextEngine; it retains metadata, never text. */
-export class HistoryFootprints {
-  private value: FootprintState = emptyFootprints;
+/** Which branch of the native history a change writes to. */
+export type HistoryStep = "edit" | "undo" | "redo" | null;
 
+/**
+ * Small mutable owner used by TextEngine; it retains metadata, never text.
+ *
+ * One state per branch: an undo or a redo writes text too, and the opposite
+ * command takes exactly that text away. What an undo wrote stops mattering as
+ * soon as there is nothing left to redo.
+ */
+export class HistoryFootprints {
+  private undoable: FootprintState = emptyFootprints;
+  private redoable: FootprintState = emptyFootprints;
+
+  /** Every retained coordinate, of both branches. */
   public get state(): FootprintState {
-    return this.value;
+    if (this.unknown) return unknownFootprints();
+    return boundedState(
+      [...this.undoable.ranges, ...this.redoable.ranges],
+      [...this.undoable.anchors, ...this.redoable.anchors],
+    );
   }
 
   public get unknown(): boolean {
-    return this.value.unknown;
+    return this.undoable.unknown || this.redoable.unknown;
   }
 
   public reset(): void {
-    this.value = emptyFootprints;
+    this.undoable = emptyFootprints;
+    this.redoable = emptyFootprints;
   }
 
   public markUnknown(): void {
-    this.value = unknownFootprints();
+    this.undoable = unknownFootprints();
+    this.redoable = unknownFootprints();
   }
 
-  public advance(changes: ChangeDesc, addLocal: boolean): void {
-    this.value = advanceFootprints(this.value, changes, addLocal);
+  public advance(changes: ChangeDesc, step: HistoryStep): void {
+    this.undoable = advanceFootprints(this.undoable, changes, step === "edit" || step === "redo");
+    this.redoable = advanceFootprints(this.redoable, changes, step === "undo");
   }
 
   public overlaps(changes: ChangeDesc): boolean {
-    return footprintsOverlap(this.value, changes);
+    return footprintsOverlap(this.undoable, changes) || footprintsOverlap(this.redoable, changes);
   }
 
-  public clearIfNoHistory(undoDepth: number, redoDepth: number): void {
-    if (undoDepth === 0 && redoDepth === 0) this.reset();
+  /** Forgets each branch the native history no longer has. */
+  public keepBranches(undoDepth: number, redoDepth: number): void {
+    if (undoDepth === 0) this.undoable = emptyFootprints;
+    if (redoDepth === 0) this.redoable = emptyFootprints;
   }
 }

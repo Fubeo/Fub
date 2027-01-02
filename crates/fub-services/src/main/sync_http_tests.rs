@@ -535,6 +535,51 @@ fn a_stalled_publish_does_not_stop_other_tenants() {
     committing.join().unwrap();
 }
 
+/// Reading the status may repair the live tree, so it waits for whoever is
+/// writing the same site.
+#[test]
+fn a_status_request_waits_for_the_site_being_written() {
+    let dir = TempDir::new();
+    let state = Arc::new(Mutex::new(ServiceState::open(Some(dir.0.clone())).unwrap()));
+    let token = {
+        let mut state = state.lock();
+        let a = state
+            .accounts
+            .create_account("editore", "correct-horse-99")
+            .unwrap();
+        format!("Bearer {}", state.accounts.issue_session_token(&a).unwrap())
+    };
+    let blog = Arc::clone(&state.lock().site_locks).of("blog");
+    let held = blog.lock();
+    let asking = {
+        let state = Arc::clone(&state);
+        let dir = dir.0.clone();
+        std::thread::spawn(move || {
+            request(
+                &state,
+                &dir,
+                "GET",
+                "/v1/publish/status?site_id=blog",
+                Some(&token),
+                json!(null),
+            )
+        })
+    };
+    std::thread::sleep(Duration::from_millis(200));
+    assert!(!asking.is_finished(), "the status did not wait");
+    let (status, _) = request(
+        &state,
+        &dir.0,
+        "GET",
+        "/v1/publish/status?site_id=blog",
+        None,
+        json!(null),
+    );
+    assert_eq!(status, 401, "without a session nobody waits");
+    drop(held);
+    assert_eq!(asking.join().unwrap().0, 404);
+}
+
 #[test]
 fn every_sync_handler_is_reachable_through_loopback_http() {
     let dir = TempDir::new();
@@ -1230,4 +1275,51 @@ fn static_site_password_uses_header_and_domain_requires_provisioning() {
     );
     assert_eq!(domain.0, 200);
     assert_eq!(domain.1, canonical.1);
+}
+
+/// Un indirizzo tolto rimanda alla home: la risposta porta il tipo della
+/// pagina servita, non quello che direbbe l'indirizzo chiesto.
+#[test]
+fn a_vanished_path_is_served_with_the_type_of_its_target() {
+    use fub_services::publish::site;
+    let dir = TempDir::new();
+    let state = Arc::new(Mutex::new(ServiceState::open(Some(dir.0.clone())).unwrap()));
+    site::create_site(&dir.0, "web", "alice", None).unwrap();
+    let mut record = site::load_record(&dir.0, "web").unwrap();
+    record.live_version = Some(1);
+    record
+        .redirects
+        .insert("vecchia".to_string(), "index.html".to_string());
+    site::save_record(&dir.0, &record).unwrap();
+    let live = site::public_base_path(&dir.0, "web");
+    std::fs::create_dir_all(&live).unwrap();
+    std::fs::write(live.join(".fub-cache-epoch"), b"1").unwrap();
+    std::fs::write(live.join("index.html"), b"<h1>site</h1>").unwrap();
+
+    let bytes = exchange_raw(
+        &state,
+        &dir.0,
+        b"GET /s/web/vecchia HTTP/1.1\r\nHost: localhost\r\n\r\n",
+    );
+    let text = String::from_utf8(bytes).unwrap();
+    assert!(text.starts_with("HTTP/1.1 200"), "{text}");
+    assert!(
+        text.contains("\r\ncontent-type: text/html; charset=utf-8\r\n"),
+        "{text}"
+    );
+    assert!(text.ends_with("<h1>site</h1>"), "{text}");
+}
+
+/// Oltre 64 header la risposta è 431, come promette il front-end.
+#[test]
+fn too_many_headers_are_a_431() {
+    let dir = TempDir::new();
+    let state = Arc::new(Mutex::new(ServiceState::open(Some(dir.0.clone())).unwrap()));
+    let status = |headers: usize| {
+        let extra: String = (0..headers).map(|i| format!("x-{i}: 1\r\n")).collect();
+        let wire = format!("GET /v1/hello HTTP/1.1\r\nHost: localhost\r\n{extra}\r\n");
+        exchange(&state, &dir.0, wire.as_bytes()).0
+    };
+    assert_eq!(status(63), 200);
+    assert_eq!(status(64), 431);
 }

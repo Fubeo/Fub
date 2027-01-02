@@ -33,7 +33,9 @@
 //! i valori a elenco che non conosce restano `Altro(...)`. Il file di un
 //! profilo futuro non si riscrive ([`salva`] risponde
 //! [`ErroreProfilo::Futuro`]): chi vuole cambiarlo ne fa una copia
-//! ([`copia`]), che porta con sé anche ciò che questa versione non capisce.
+//! ([`copia`]), che nasce con [`VERSIONE_PROFILO`] così si può salvare e
+//! rinominare qui, porta con sé anche ciò che questa versione non capisce e
+//! non tocca il file originale.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -66,6 +68,10 @@ pub const MAX_ID_BYTE: usize = 200;
 
 /// Il nome del profilo che c'è sempre, anche senza nessun file.
 pub const NOME_DI_SERIE: &str = "Di serie";
+
+/// Lo stesso nome come lo mostra l'interfaccia in inglese: si può scrivere nel
+/// comando, non finisce mai in un file.
+pub const NOME_DI_SERIE_INGLESE: &str = "Built-in";
 
 /// Le chiavi che non si conoscono, conservate com'erano.
 pub type Altro = Map<String, Value>;
@@ -1239,6 +1245,10 @@ pub fn crea(host: &mut dyn DataWrite, profilo: &Profilo) -> Result<IdProfilo, Er
 
 /// Copia un profilo con un nome nuovo, compreso ciò che questa versione non
 /// conosce: è la strada per cambiare un profilo futuro.
+///
+/// La copia prende [`VERSIONE_PROFILO`], così [`salva`] e [`rinomina`] la
+/// accettano; le chiavi e i valori sconosciuti restano e il file originale
+/// non viene toccato.
 pub fn copia(
     host: &mut dyn DataWrite,
     id: &IdProfilo,
@@ -1246,6 +1256,7 @@ pub fn copia(
 ) -> Result<IdProfilo, ErroreProfilo> {
     let mut profilo = leggi(host, id)?;
     profilo.nome = nome.to_owned();
+    profilo.versione = VERSIONE_PROFILO;
     crea(host, &profilo)
 }
 

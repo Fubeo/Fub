@@ -61,8 +61,8 @@ I sedici modi, coi nomi e nei gruppi di Illustrator e di Photoshop:
   attraverso i livelli: un oggetto in Moltiplica sulla carta bianca resta
   com'è, sopra una foto la scurisce. Mai l'editor o la pagina attorno al
   disegno.
-- **Un gruppo che isola la fusione** tiene le fusioni dei suoi oggetti
-  dentro di lui: si fondono fra loro, e il gruppo si posa intero su ciò che
+- **Un gruppo o un livello che isola la fusione** tiene le fusioni dei suoi
+  oggetti dentro di lui: si fondono fra loro, e lui si posa intero su ciò che
   sta sotto.
 - **Un filtro scritto da un altro programma** si vede e si conserva come gli
   effetti di Fub.
@@ -75,18 +75,16 @@ contorno fa lo stesso col contorno, con spessore 1 se non ce n'è uno. Più
 oggetti scelti ricevono ciascuno il proprio, in un solo passo. Il file tiene
 più riempimenti come ricetta e si riapre con tutti. Su un testo, su una maschera
 di opacità, su un oggetto nascosto e su un tratto dell'Inchiostro il comando è
-spento, con la sua ragione (K6 T15 aggiungi aspetto).
+spento, con la sua ragione.
 
 ## Riduci ad aspetto di base
 
-Il comando Riduci ad aspetto di base (il pannello Aspetto con i suoi comandi
-arriva dopo) lascia un solo riempimento e un
-solo contorno visibili: con più riempimenti il file è una ricetta, e la
+Il comando Riduci ad aspetto di base lascia un solo riempimento e un solo
+contorno visibili: con più riempimenti il file è una ricetta, e la
 riapertura conserva quei riempimenti finché Riduci non ne toglie uno. Con
 niente scelto, con un oggetto bloccato o con una maschera di opacità il
 comando non parte e dice perché. Svuota l'aspetto non c'è ancora: un oggetto
-svuotato si riapre come grafica semplice, e questo il file non lo tiene (K6
-T15 aspetto).
+svuotato si riapre come grafica semplice, e questo il file non lo tiene.
 
 ## L'opacità nella barra
 
@@ -148,17 +146,20 @@ oggetto bloccato o su un disegno di sola lettura. Le voci:
 - **Stilizza ›** Arrotonda angoli, Ombra esterna, Bagliore interno, Bagliore
   esterno, Sfuma bordi, Scarabocchio (il metodo di fusione dell'ombra e dei
   bagliori si sceglie fra quelli del pannello Trasparenza);
-- **Sfocatura ›** Sfocatura gaussiana, Sfocatura radiale, Sfocatura migliore;
+- **Sfocatura ›** Sfocatura gaussiana, Sfocatura radiale, Sfocatura intelligente;
 - **Nitidezza ›** Maschera di contrasto;
 - **Artistico, Pennellate, Schizzo, Texture, Pixel, Video, Distorci ›** tutti
-  i filtri a pixel (Matita colorata, Neon, Acquerello, Sumi-e, Carboncino,
-  Cromatura, Mosaico, Vetro, Increspatura, Cristallizza, Deinterlaccia…), più
-  Bordi luminosi in Stilizza e **Rasterizza**: nel file l'oggetto diventa
+  i filtri a pixel (Matita colorata, Bagliore neon, Acquerello, Sumi-e,
+  Carboncino, Cromo, Tessere di mosaico, Vetro, Increspatura oceanica,
+  Cristallizza, Deinterlaccia…), più Bordi luminosi in Stilizza e
+  **Rasterizza**: nel file l'oggetto diventa
   un'immagine di come appare, e la ricetta tiene l'oggetto e l'effetto per
-  cambiarlo ancora;
+  cambiarlo ancora. Su un gruppo con dentro un
+  [collegamento](drawing.md#collegamenti) non si applicano: l'immagine lo
+  farebbe sparire dal file;
 - **Distorci e trasforma ›** Contrai e gonfia, Torci, Zig-zag, Irruvidisci,
   Ritocca, Trasforma (con le copie), Distorsione libera;
-- **Tracciato ›** Sposta tracciato, Contorna oggetto, Contorna traccia;
+- **Tracciato ›** Sposta tracciato, Contorna oggetto, Contorna tratto;
 - **Converti in forma ›** Rettangolo, Rettangolo arrotondato, Ellisse.
 - **Effetti tracciato ›** Tratti in geometria, Aggiungi punti di ancoraggio,
   Estendi tracciato, Chiudi tracciato, Smussa e Semplifica punti di
@@ -166,7 +167,8 @@ oggetto bloccato o su un disegno di sola lettura. Le voci:
 - **Elaborazione tracciati ›** Aggiungi, Intersezione, Escludi, Sottrai, Meno
   dietro, Dividi, Rifila, Fondi, Ritaglia, Contorno, Miscela intensa, Miscela
   soffice, Trapping: lavorano sugli oggetti dentro un gruppo (o un livello),
-  come in VectorCraft, e il gruppo resta modificabile;
+  come in VectorCraft, e il gruppo resta modificabile. Anche questi non si
+  applicano se fondendo gli oggetti sparirebbe un collegamento, e Fub lo dice;
 - **Regolazioni colore ›** Luminosità/contrasto, Curve, Tonalità/saturazione,
   Livelli tonali, Sposta verso colore, Temperatura/tinta;
 - **Effetti colore ›** Desatura, Bicromia, Esposizione, Inverti colori, Retino
@@ -214,7 +216,8 @@ Se il primo oggetto scelto ha già nella sua pila l'effetto scelto dal menu,
 Fub chiede prima che cosa fare: **Modifica** apre la finestra di quell'effetto
 con i valori che ha, e OK li cambia al loro posto (con più oggetti scelti, in
 ognuno che ha l'effetto nello stesso posto); **Aggiungi nuovo** apre la finestra
-con i valori di serie e ne aggiunge un altro. Un effetto di un
+con i valori di serie e ne aggiunge un altro; **Annulla** o `Esc` non fanno
+niente. Un effetto di un
 riempimento o di un contorno si cambia dalla sezione Aspetto.
 
 ## Ultimo effetto

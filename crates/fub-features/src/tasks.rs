@@ -1064,7 +1064,7 @@ fn toggle(
 fn toggle_failure(error: &PluginError) -> &'static str {
     match error {
         PluginError::PermissionDenied(_) => READ_ONLY,
-        PluginError::Conflict(_) => CHANGED,
+        PluginError::Conflict(_) | PluginError::NotFound(_) => CHANGED,
         _ => TOGGLE_FAILED,
     }
 }
@@ -1153,6 +1153,16 @@ mod tests {
 
     fn day(text: &str) -> i64 {
         civil_day(text).unwrap_or_else(|| panic!("{text} è una data"))
+    }
+
+    /// Una nota cambiata o sparita sotto la spunta lo dice: non è un guasto.
+    #[test]
+    fn a_note_gone_under_a_toggle_says_it_changed() {
+        let of = |error: PluginError| toggle_failure(&error);
+        assert_eq!(of(PluginError::Conflict("x".into())), CHANGED);
+        assert_eq!(of(PluginError::NotFound("x".into())), CHANGED);
+        assert_eq!(of(PluginError::PermissionDenied("x".into())), READ_ONLY);
+        assert_eq!(of(PluginError::Internal("x".into())), TOGGLE_FAILED);
     }
 
     #[test]

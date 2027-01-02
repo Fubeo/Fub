@@ -23,11 +23,13 @@
 //   niente, perché non si vedrebbe.
 
 import { parseInkBrush } from "../../../ink/brush";
-import { elementChildren, type ContainerNode, type DocumentModel, type ElementPart } from "../scene/model";
-import { fubAttributes, nodeOf, Plan, type Arranged } from "./arrange";
+import { elementChildren, pathOf, tagName, type ContainerNode, type DocumentModel, type ElementPart } from "../scene/model";
+import type { Op } from "../scene/ops";
+import { fubAttributes, type Arranged } from "./arrange";
 import type { NewIds } from "./edit";
+import { lockedAbove } from "./follow";
 import type { SceneIndex, Unit } from "./hit";
-import { lookOf } from "./look";
+import { fillOf, nodesOf, outlineWidthOf, partsFrom, strokeOf, type Parts } from "./look/read";
 
 /// Che cosa hanno in comune gli oggetti simili.
 export type Likeness = "fill" | "stroke" | "width" | "kind" | "tool" | "layer";
@@ -60,16 +62,18 @@ function tipOf(node: ElementPart): string {
   }
 }
 
-/// Ciò che di `unit` conta per `by`, come chiave; `null` se non ne ha.
-export function likenessOf(model: DocumentModel, index: SceneIndex, unit: Unit, by: Likeness): string | null {
+/// Ciò che di `unit` conta per `by`, come chiave; `null` se non ne ha. Legge
+/// solo ciò che serve: si chiede a ogni oggetto del disegno. `parts` sono le
+/// parti di `unit`.
+function likenessOf(index: SceneIndex, unit: Unit, by: Likeness, parts: () => Parts): string | null {
   const stroke = unit.role === "stroke" ? unit.node.details?.stroke ?? null : null;
   switch (by) {
     case "fill":
-      return lookOf(model, [unit]).fill.value;
+      return fillOf(parts()).value;
     case "stroke":
-      return lookOf(model, [unit]).stroke.value;
+      return strokeOf(parts()).value;
     case "width": {
-      const width = lookOf(model, [unit]).width.value;
+      const width = outlineWidthOf(parts()).value;
       return width === null ? null : String(width);
     }
     case "kind":
@@ -85,17 +89,20 @@ export function likenessOf(model: DocumentModel, index: SceneIndex, unit: Unit, 
 
 /// Vero se fra `chosen` c'è qualcosa da cui cercare i simili per `by`.
 export function hasLikeness(model: DocumentModel, index: SceneIndex, chosen: readonly Unit[], by: Likeness): boolean {
-  return chosen.some((unit) => likenessOf(model, index, unit, by) !== null);
+  const nodes = nodesOf(model, chosen);
+  return chosen.some((unit, i) => likenessKey(index, unit, nodes[i]!, [by]) !== null);
 }
 
 /// «Scegli quelli uguali» del Design: stesso tipo, stesso riempimento e
 /// stesso contorno, tutti e tre insieme.
 export const SAME: readonly Likeness[] = ["kind", "fill", "stroke"];
 
-/// La chiave di `unit` per tutti i `by` insieme; `null` se non ne ha nessuna.
-function likenessKey(model: DocumentModel, index: SceneIndex, unit: Unit, by: readonly Likeness[]): string | null {
-  const parts = by.map((each) => likenessOf(model, index, unit, each));
-  return parts.every((part) => part === null) ? null : parts.map((part) => part ?? "").join("\u0000");
+/// La chiave di `unit`, il cui nodo è `node`, per tutti i `by` insieme; `null`
+/// se non ne ha nessuna.
+function likenessKey(index: SceneIndex, unit: Unit, node: ElementPart, by: readonly Likeness[]): string | null {
+  let read: Parts | null = null;
+  const keys = by.map((each) => likenessOf(index, unit, each, () => (read ??= partsFrom([node]))));
+  return keys.every((key) => key === null) ? null : keys.map((key) => key ?? "").join("\u0000");
 }
 
 /// Gli oggetti simili a `chosen` per `by` (uno o più criteri insieme),
@@ -104,15 +111,17 @@ function likenessKey(model: DocumentModel, index: SceneIndex, unit: Unit, by: re
 export function similarTo(model: DocumentModel, index: SceneIndex, chosen: readonly Unit[], by: Likeness | readonly Likeness[]): Unit[] | null {
   const all: readonly Likeness[] = typeof by === "string" ? [by] : by;
   const wanted = new Set<string>();
-  for (const unit of chosen) {
-    const key = likenessKey(model, index, unit, all);
+  const nodes = nodesOf(model, chosen);
+  chosen.forEach((unit, i) => {
+    const key = likenessKey(index, unit, nodes[i]!, all);
     if (key !== null) wanted.add(key);
-  }
+  });
   if (wanted.size === 0) return null;
   const containers = chosen.some((unit) => CONTAINERS.has(unit.role));
   const pool = by === "layer" ? index.units : allUnits(index).filter((unit) => containers || !CONTAINERS.has(unit.role));
-  return pool.filter((unit) => {
-    const key = likenessKey(model, index, unit, all);
+  const pooled = nodesOf(model, pool);
+  return pool.filter((unit, i) => {
+    const key = likenessKey(index, unit, pooled[i]!, all);
     return key !== null && wanted.has(key);
   });
 }
@@ -140,22 +149,24 @@ export function inverseOf(index: SceneIndex, chosen: readonly Unit[]): Unit[] {
 
 /// Blocca o sblocca, nasconde o mostra `nodes`, in un `batch`: tocca solo
 /// quelli che cambiano. Le chiavi sono quelle degli oggetti cambiati.
-export function flagOps(model: DocumentModel, nodes: readonly ElementPart[], flag: Flag, on: boolean, ids: NewIds): Arranged {
-  const plan = new Plan(model, ids);
+export function flagOps(nodes: readonly ElementPart[], flag: Flag, on: boolean, ids: NewIds): Arranged {
+  const idents: Op[] = [];
+  const ops: Op[] = [];
   const keys: string[] = [];
   for (const node of nodes) {
     if ((node.details?.[flag] === true) === on) continue;
-    const id = plan.idOf(node);
-    plan.ops.push({ op: "set", id, attrs: flag === "locked" ? { "fub:locked": on ? "true" : null } : { display: on ? "none" : null } });
+    const id = node.facts.id ?? ids.next("object");
+    // Dentro un gruppo bloccato l'id si scrive solo dopo che il gruppo è
+    // sbloccato; gli altri id vengono prima di tutto.
+    if (node.facts.id === null) (lockedAbove(node) ? ops : idents).push({ op: "ident", path: pathOf(node), tag: tagName(node), id });
+    ops.push({ op: "set", id, attrs: flag === "locked" ? { "fub:locked": on ? "true" : null } : { display: on ? "none" : null } });
     keys.push(id);
   }
-  return plan.finish(keys);
+  return { ops: [...idents, ...ops], keys };
 }
 
 /// I nodi di `units`, per [`flagOps`].
-export function nodesOf(model: DocumentModel, units: readonly Unit[]): ElementPart[] {
-  return units.map((unit) => nodeOf(model, unit));
-}
+export { nodesOf };
 
 /// Gli oggetti bloccati o nascosti che «Sblocca tutto» e «Mostra tutto»
 /// cambiano, in ordine di documento: dentro `scope`, il gruppo isolato, o in

@@ -107,7 +107,7 @@ export interface PageFrame {
   /// Una colonna o due: con due, si riempie la prima e poi la seconda.
   readonly columns: 1 | 2;
   /// La larghezza del margine che ospita le note (quello destro; a specchio,
-  /// il più stretto dei due). Decide con `columns` dove vanno le note.
+  /// sulle pagine pari, lo stesso margine passato a sinistra). Decide con `columns` dove vanno le note.
   readonly noteMargin: number;
   /// Lo spazio sotto una scatola rimpicciolita, dove la pagina dice «è stata
   /// rimpicciolita» (la scritta la mette chi disegna). Facoltativo, 0.

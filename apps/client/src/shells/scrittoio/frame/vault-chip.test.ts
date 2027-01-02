@@ -99,7 +99,7 @@ function command(id: string): CommandEntry {
 }
 
 function vault(root: string, extra: Partial<KnownVault> = {}): KnownVault {
-  return { root, name: "", icon: null, favorite: false, last_opened: 0, keys_seen: {}, ...extra };
+  return { root, name: "", icon: null, favorite: false, last_opened: 0, keys_seen: {}, keys_seen_profiles: {}, ...extra };
 }
 
 function changeLanguage(next: string): void {
@@ -452,6 +452,19 @@ describe("il chip premuto con un vault aperto", () => {
     choose("frame.vault.rename");
     await settled();
     expect(world.looks).toEqual([["/home/io/Lavoro", "💼", ""]]);
+  });
+
+  it("annullare la rinomina tiene l'icona scelta intanto", async () => {
+    state.vaultRoot = "/home/io/Lavoro";
+    world.answer = { name: "Studio" };
+    mountVaultChip(lifetime);
+    await openChipMenu();
+    choose("frame.vault.rename");
+    await settled();
+    const before = await world.knownVaults() as KnownVault[];
+    world.knownVaults = () => Promise.resolve(before.map((known) => ({ ...known, icon: "🧭" })));
+    await world.noticeActions[0]!.run();
+    expect(world.looks[1]?.[1]).toBe("🧭");
   });
 
   it("annullata, o con lo stesso nome, la rinomina non scrive niente", async () => {

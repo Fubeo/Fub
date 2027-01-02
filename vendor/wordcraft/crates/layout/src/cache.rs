@@ -1,8 +1,9 @@
 use super::ctx::Outlines;
-use super::placed::Placed;
+use super::index::PageIndex;
+use super::resume::Kept;
 use super::{
-    Arc, Blocks, Document, Hash, HashMap, HashSet, Hasher, HideDeleted, InlineObject, LayoutOptions, Page, ParaLayout, Paragraph, SectionProps,
-    StoryRef, ViewMode, fields, styleref,
+    Arc, Blocks, Document, Hash, HashMap, HashSet, Hasher, HideDeleted, InlineObject, LayoutOptions, ParaLayout, Paragraph, ViewMode, fields,
+    styleref,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -47,9 +48,9 @@ pub(crate) struct StylesEnv {
 /// Memoised paragraph layouts.
 #[derive(Default)]
 pub struct LayoutCache {
-    pub(crate) paras: HashMap<Key, Arc<ParaLayout>>,
+    pub(crate) paras: HashMap<Key, Arc<ParaLayout>, KeyHash>,
     /// Narrowest and widest content of paragraphs measured for table autofit ([`Ctx::para_measured`]).
-    pub(crate) measures: HashMap<Key, (f32, f32)>,
+    pub(crate) measures: HashMap<Key, (f32, f32), KeyHash>,
     /// Outlines of pictures' opaque pixels (Tight and Through wrapping), by media key, the
     /// media's bytes (address and length) and crop. Kept from one layout to the next, so each
     /// entry holds a weak reference to its bytes: their allocation isn't freed while the entry is
@@ -57,11 +58,13 @@ pub struct LayoutCache {
     pub(crate) outlines: Outlines,
     pub(crate) env: u64,
     pub(crate) styles_env: Option<StylesEnv>,
-    pub(crate) used: HashSet<Key>,
+    pub(crate) used: HashSet<Key, KeyHash>,
     /// The STYLEREF style index of the last pass and what it was built from: the body blocks
     /// (shared, so an edited block is a different pointer) and `env` (styles and numbering). Kept
     /// while both are unchanged, so headers using STYLEREF don't rebuild it on every pass.
     pub(crate) styleref: Option<(Blocks, u64, Arc<styleref::StyleIndex>)>,
+    /// Quello che serve a riprendere l'impaginazione da una pagina ([`crate::resume`]).
+    pub(crate) kept: Option<Box<Kept>>,
     pub hits: u64,
     pub misses: u64,
     /// How many body blocks the passes placed, and how many style chains they walked for it: the
@@ -86,20 +89,64 @@ impl LayoutCache {
         self.outlines.clear();
         self.styles_env = None;
         self.styleref = None;
+        self.kept = None;
     }
 
-    /// The STYLEREF style index for `doc`, rebuilt only when the body or the styles changed.
+    /// The STYLEREF style index for the headers and footers of `doc`, rebuilt only when the body,
+    /// the styles or their fields changed.
     pub(crate) fn style_index(&mut self, doc: &Document) -> Arc<styleref::StyleIndex> {
+        let asked = styleref::margin_instructions(doc);
         if let Some((body, env, ix)) = &self.styleref
             && *env == self.env
             && body.len() == doc.body.len()
             && body.iter().zip(doc.body.iter()).all(|(a, b)| Arc::ptr_eq(a, b))
+            && ix.asked() == asked
         {
             return ix.clone();
         }
-        let ix = Arc::new(styleref::StyleIndex::build(doc));
+        let ix = Arc::new(styleref::StyleIndex::for_margins(doc, asked));
         self.styleref = Some((doc.body.to_vec(), self.env, ix.clone()));
         ix
+    }
+}
+
+/// How the maps of paragraph layouts hash their keys: each pass looks every paragraph up, and the
+/// standard hash, made to withstand chosen keys, was a good part of a long document's pass. The
+/// revision in a [`Key`] is counted by the program, so a document can't choose keys that collide.
+pub(crate) type KeyHash = std::hash::BuildHasherDefault<KeyHasher>;
+
+/// Mixes in each word with a multiplication, then folds its high bits onto the low ones, as the
+/// maps look at both ends (64-bit steps only: 128-bit ones are slow in WebAssembly).
+#[derive(Default)]
+pub(crate) struct KeyHasher(u64);
+
+impl KeyHasher {
+    fn mix(&mut self, word: u64) {
+        let mixed = (self.0 ^ word).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+        self.0 = mixed ^ (mixed >> 32);
+    }
+}
+
+impl std::hash::Hasher for KeyHasher {
+    fn finish(&self) -> u64 {
+        self.0
+    }
+    fn write(&mut self, bytes: &[u8]) {
+        for chunk in bytes.chunks(8) {
+            self.mix(chunk.iter().rev().fold(0, |word, b| (word << 8) | u64::from(*b)));
+        }
+    }
+    fn write_u8(&mut self, n: u8) {
+        self.mix(n.into());
+    }
+    fn write_u32(&mut self, n: u32) {
+        self.mix(n.into());
+    }
+    fn write_u64(&mut self, n: u64) {
+        self.mix(n);
+    }
+    fn write_usize(&mut self, n: usize) {
+        self.mix(n as u64);
     }
 }
 
@@ -211,6 +258,14 @@ pub(crate) fn has_total_fields(p: &Paragraph) -> bool {
     })
 }
 
+impl LayoutCache {
+    /// Dimentica i paragrafi che mostrano un numero di pagine diverso da `pages`: rifatte le
+    /// intestazioni non servono più. Una pagina sola è la prima ipotesi di ogni passata.
+    pub(crate) fn forget_totals(&mut self, pages: u32) {
+        self.paras.retain(|k, _| k.page.is_none_or(|(_, total, ..)| [0, 1, pages].contains(&total)));
+    }
+}
+
 /// Page totals: of the document, and of each section (by index).
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Totals {
@@ -225,26 +280,11 @@ impl Totals {
     }
     /// Count each section on every page containing its body, including a shared continuous
     /// start page. The page owner still selects headers and footers; empty sections count one.
-    pub(crate) fn of(pages: &[Page], sections: &[(usize, &SectionProps)]) -> Totals {
-        let mut per = vec![0u32; sections.len()];
-        for page in pages {
-            let mut present = HashSet::from([page.section]);
-            for item in &page.items {
-                let path = match item {
-                    Placed::Lines { story: StoryRef::Body, path, .. }
-                    | Placed::Image { story: StoryRef::Body, path, .. }
-                    | Placed::Graphic { story: StoryRef::Body, path, .. }
-                    | Placed::Object { story: StoryRef::Body, path, .. }
-                    | Placed::Cell { story: StoryRef::Body, table: path, .. } => path,
-                    _ => continue,
-                };
-                let Some(&block) = path.0.first() else { continue };
-                present.insert(sections.partition_point(|(end, _)| *end < block as usize));
-            }
-            for section in present {
-                if let Some(n) = per.get_mut(section) {
-                    *n = n.saturating_add(1);
-                }
+    pub(crate) fn of(pages: &[Arc<PageIndex>], sections: usize) -> Totals {
+        let mut per = vec![0u32; sections];
+        for section in pages.iter().flat_map(|p| &p.sections) {
+            if let Some(n) = per.get_mut(*section) {
+                *n = n.saturating_add(1);
             }
         }
         for n in &mut per {

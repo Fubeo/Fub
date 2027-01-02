@@ -16,6 +16,7 @@ import { on as onSignal, openVaultRoot, state as shellState, vaultArg } from "..
 import type { GridHost } from "../grid/engine";
 import { onLanguage, t, type Key } from "../../i18n/strings";
 import { onEvent } from "../../state/kernel";
+import { watchFileArrivals, watchFileDepartures } from "./file-arrivals";
 import { noteFactsSource } from "../../state/note-facts";
 import { notify } from "../../ui/notify";
 import { revealSidePanel } from "../../ui/side-panels";
@@ -479,6 +480,14 @@ async function loadCanvasCards(options: SurfaceBootstrapOptions, ports: CanvasCa
       registry: cards.createCardRegistry(renderers),
       snapshots,
       watch,
+      ...(media ? {
+        // Aprire il file legge solo i suoi dati, non i byte: basta a sapere se c'è.
+        exists: async (path: string): Promise<boolean> => {
+          const port = await openCardResource(media.transport, path);
+          await port?.close();
+          return port !== null;
+        },
+      } : {}),
       citations: CANVAS_CITATIONS,
       ...(pdfPort ? { pdfPages: pdf.pdfPagesReader(pdfPort) } : {}),
     };
@@ -542,7 +551,6 @@ function noteLiveCards(options: SurfaceBootstrapOptions, ports: CanvasCardPorts,
         return {
           registry: cards.registry,
           snapshots: cards.snapshots,
-          watch: cards.watch,
           ...(ports.editors ? { editors: ports.editors } : {}),
           kindOf: (path) => contract.noteCardKindOf(path),
           maxLive: contract.MAX_LIVE_CARDS,
@@ -558,6 +566,8 @@ function noteLiveCards(options: SurfaceBootstrapOptions, ports: CanvasCardPorts,
     )),
     resolve: async (page, from) =>
       (await resolvedReference({ kind: "wiki", value: { page, heading: null, block: null } }, from))?.doc ?? null,
+    arrivals: watchFileArrivals,
+    departures: watchFileDepartures,
     open: (path, subpath) => ports.open(path, subpath),
     ...(options.onPickCanvasFile ? { pick: (name: string) => options.onPickCanvasFile!(name) } : {}),
   };
@@ -584,6 +594,7 @@ function noteCellValues(options: SurfaceBootstrapOptions, ports: CanvasCardPorts
     resolve: async (page, from) =>
       (await resolvedReference({ kind: "wiki", value: { page, heading: null, block: null } }, from))?.doc ?? null,
     watch: (path, changed) => ports.watch(path, changed),
+    arrivals: watchFileArrivals,
     open: (path, subpath) => ports.open(path, subpath),
   };
 }
@@ -798,6 +809,7 @@ export function createDocumentSurfaceRegistry(
             onOpenPath: options.onOpenPath,
             ...(options.onOpenFigure ? { onOpenFigure: options.onOpenFigure } : {}),
             onOpenWikilinkBeside: options.onOpenWikilinkBeside,
+            ...(options.onOpenPathBeside ? { onOpenPathBeside: options.onOpenPathBeside } : {}),
             ...(options.onPeekLink ? { onPeekLink: options.onPeekLink } : {}),
             ...(options.linkClick ? { linkClick: options.linkClick } : {}),
             onOpenDocument: options.onOpenDocument,
@@ -872,8 +884,9 @@ export function createDocumentSurfaceRegistry(
     // shell condivide con gli altri editor.
     factory: {
       load: async () => {
-        const [{ appMapTiles, mountBaseSurface, vaultPropertyTypes }, { baseSourceMode }, { withTextSource }] = await Promise.all([
+        const [{ mountBaseSurface, vaultPropertyTypes }, { appMapTiles }, { baseSourceMode }, { withTextSource }] = await Promise.all([
           import("../base/surface"),
+          import("../base/map-view"),
           import("../base/data"),
           import("../text/source-mode"),
         ]);
@@ -885,9 +898,9 @@ export function createDocumentSurfaceRegistry(
             // file, che si scrive come una nota.
             const inner = (context: SurfaceMountContext) => mountBaseSurface(profile, context, {
               queryIndex: (query) => api.queryIndex(query, ...vaultArg(vault)),
-              invokeCommand: (command, args, mode) => api.invokeCommand(command, args, mode, ...vaultArg(vault)),
-              viewState: api.viewState,
-              setViewState: api.setViewState,
+              invokeCommand: (command, args, mode, undoes) => api.invokeCommand(command, args, mode, vault, undoes),
+              viewState: (key) => api.viewState(key, ...vaultArg(vault)),
+              setViewState: (key, value) => api.setViewState(key, value, ...vaultArg(vault)),
               onOpenDocument: options.onOpenDocument,
               // «Sbircia» su una riga: la nota col suo percorso nel vault.
               ...(options.onPeekLink ? { onPeekDocument: (doc: string) => options.onPeekLink!({ kind: "path", path: `/${doc}` }, context.documentId) } : {}),

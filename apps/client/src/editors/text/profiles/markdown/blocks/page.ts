@@ -19,6 +19,7 @@ import {
   hasAnchors,
   moveEntryBefore,
   renamePropertyKey,
+  removeProperties,
   setProperty,
   type PropertyWrite,
   type PropertyBlock,
@@ -27,15 +28,17 @@ import { blocksOptions, type BlocksOptions } from "./handles";
 import { headerHiddenUntil } from "./header-guard";
 import { atTextStart } from "../block-prefix";
 import { fileText, withLineBreaks } from "../../../line-breaks";
-import { noteFactsElement, noteFactsOf, sameLabels, type NoteFactsLabels } from "../note-facts";
+import { factsFocus, noteFactsElement, noteFactsOf, sameLabels, type NoteFactsLabels } from "../note-facts";
 import { fitPageTitle, pageData as pageDataOf, pageStops, pageTitleTyped, renderPageHeader, samePage, type PageData, type PageHost } from "../page/header";
 import { firstHeading, retitled, sameTitle, type FirstHeading } from "../page/title";
 import { TITLE_KEY } from "../page/title-source";
 import { freshTitle } from "./fresh-title";
+import { buildBlocks } from "./model";
+import { closerOf, isListItem, wholeTree } from "./pieces";
 import { FEATURED_LIMIT, featuredProperties } from "../page/featured";
 import { entryStamp, type WriteOutcome } from "../page/properties/row";
 import { liveStrings } from "../strings";
-import { typedChanges } from "../page/note-type";
+import { typedChanges, TYPE_KEY } from "../page/note-type";
 import type { NoteType } from "../../../../../state/note-types";
 import { errorText } from "../../../../../host/errors";
 import { offerUndo, undoOffers } from "../undo-offer";
@@ -86,13 +89,15 @@ export function retitleView(view: EditorView, before: string, after: string): bo
 /// non legge non scrive niente; una voce con un commento, un'ancora, un
 /// alias o in una forma che la riscrittura perderebbe non la tocca, e apre lo
 /// YAML su di lei; un valore uguale a quello che c'è non lo riscrive.
-function writeProperty(view: EditorView, key: string, value: PropertyWrite | null): void {
+/// `gone` è una voce che valeva per il valore di prima (`cover-y` per
+/// `cover`): se ne va nella stessa scrittura, se la testata la sa riscrivere.
+function writeProperty(view: EditorView, key: string, value: PropertyWrite | null, gone?: string): void {
   if (view.state.readOnly) return;
   const block = propertyBlock(view.state);
   if (block?.unreadable) return;
   const entry = block ? lastEntry(block.entries, key) : undefined;
   if (entry) {
-    const shown = value === null ? null : Array.isArray(value) ? value.join(", ") : typeof value === "object" ? (value as { date: string }).date : String(value);
+    const shown = value === null ? null : Array.isArray(value) ? value.join(", ") : typeof value === "object" ? ("date" in value ? value.date : "number" in value ? value.number : null) : String(value);
     const same = shown !== null && entry.value === shown;
     if (same) return;
     if (!entry.simple) {
@@ -100,8 +105,11 @@ function writeProperty(view: EditorView, key: string, value: PropertyWrite | nul
       return;
     }
   }
-  const change = setProperty(view.state, key, value);
-  if (change) view.dispatch({ changes: change, annotations: isolateHistory.of("full"), userEvent: "input" });
+  const stale = gone !== undefined && block ? lastEntry(block.entries, gone) : undefined;
+  const written = value === null ? null : setProperty(view.state, key, value);
+  const removed = removeProperties(view.state, [...(value === null ? [key] : []), ...(stale?.simple ? [gone!] : [])], written !== null);
+  const changes = written ? [written, ...removed] : removed;
+  if (changes.length > 0) view.dispatch({ changes, annotations: isolateHistory.of("full"), userEvent: "input" });
 }
 
 /// La scrittura di un editor delle proprietà (T8): come `writeProperty`, ma
@@ -160,7 +168,8 @@ function removePropertyInNote(view: EditorView, key: string, expected: string | 
   }
   const change = setProperty(view.state, key, null);
   if (!change) return "written";
-  const text = fileText(view.state, change.from, change.to);
+  // Con l'ultima voce se ne va il frontmatter, ma si rimette la voce.
+  const text = fileText(view.state, entry.from, Math.min(entry.to + 1, view.state.doc.length));
   view.dispatch({
     changes: change,
     effects: offerUndo.of({
@@ -199,13 +208,16 @@ function restoreEntry(view: EditorView, key: string, text: string, at: number): 
 /// Rinomina la chiave nella nota, valore e posto restano: `null` se è
 /// andata (o non c'era niente da fare), se no il perché no.
 function renamePropertyInNote(view: EditorView, key: string, name: string): string | null {
-  if (view.state.readOnly) return null;
   const next = name.trim();
+  if (next === key) return null;
+  if (next === "") return liveStrings.t("page.properties.rename.empty");
+  const refused = liveStrings.t("page.properties.refused", { key });
   const block = propertyBlock(view.state);
-  if (!block || block.unreadable || next === "" || next === key) return null;
+  if (view.state.readOnly || !block || block.unreadable) return refused;
   if (lastEntry(block.entries, next)) return liveStrings.t("page.properties.rename.taken", { key: next });
   const change = renamePropertyKey(view.state, key, next);
-  if (change) view.dispatch({ changes: change, annotations: isolateHistory.of("full"), userEvent: "input" });
+  if (!change) return refused;
+  view.dispatch({ changes: change, annotations: isolateHistory.of("full"), userEvent: "input" });
   return null;
 }
 
@@ -239,9 +251,16 @@ function featurePropertyInNote(view: EditorView, key: string, on: boolean): void
 }
 
 /// «Scegli il tipo»: `tipo` diventa il link al tipo e le sue proprietà che
-/// mancano arrivano vuote, in un passo d'annullamento solo. Niente si toglie.
+/// mancano arrivano vuote, in un passo d'annullamento solo. Niente si toglie;
+/// un `tipo` con un commento o un'ancora si apre nello YAML, da cambiare lì.
 function chooseTypeInNote(view: EditorView, type: NoteType): void {
   if (view.state.readOnly) return;
+  const block = propertyBlock(view.state);
+  const typed = block && !block.unreadable ? lastEntry(block.entries, TYPE_KEY) : undefined;
+  if (typed && !typed.simple) {
+    openPropertyAt(view, typed.from);
+    return;
+  }
   const changes = typedChanges(view.state, type);
   if (changes) view.dispatch({ changes, annotations: isolateHistory.of("full"), userEvent: "input" });
 }
@@ -269,16 +288,39 @@ export function addPropertyKey(view: EditorView, key: string): void {
   view.focus();
 }
 
-/// Dove va il link alla sottopagina: in una riga vuota, se il cursore ci sta,
-/// altrimenti in un paragrafo suo dopo il blocco del cursore.
+/// Dove va il link alla sottopagina: in una riga vuota fra due blocchi, se il
+/// cursore ci sta, altrimenti in un paragrafo suo dopo il blocco del cursore
+/// (dopo tutto l'elenco, da una sua voce). Una riga vuota dentro un codice o un
+/// riquadro è del blocco: il link non ci entra. Dai vicini lo stacca sempre una
+/// riga vuota, se no li attaccherebbe in un paragrafo solo.
 export function subpageLink(state: EditorState, name: string): { from: number; insert: string; cursor: number } {
   const link = `[[${name}]]`;
-  const line = state.doc.lineAt(Math.max(state.selection.main.head, bodyStart(state)));
-  if (line.text.trim() === "") return { from: line.from, insert: link, cursor: line.from + link.length };
-  let end = line;
-  while (end.number < state.doc.lines && state.doc.line(end.number + 1).text.trim() !== "") end = state.doc.line(end.number + 1);
-  const insert = `\n\n${link}`;
-  return { from: end.to, insert: withLineBreaks(state, insert), cursor: end.to + insert.length };
+  const { doc } = state;
+  const filled = (number: number) => number >= 1 && number <= doc.lines && doc.line(number).text.trim() !== "";
+  const line = doc.lineAt(Math.max(state.selection.main.head, bodyStart(state)));
+  const tree = wholeTree(state);
+  const tops = buildBlocks(state, tree).blocks.filter((block) => block.parent === -1);
+  let at = tops.findIndex((block) => block.from <= line.to && line.from <= block.to);
+  let from: number;
+  let lead: string;
+  if (at >= 0) {
+    while (isListItem(tops[at]) && isListItem(tops[at + 1])) at++;
+    const closer = closerOf(state, tops[at]!, tree);
+    from = tops[at]!.to;
+    lead = closer ? `\n${closer}\n\n` : "\n\n";
+  } else if (line.text.trim() === "") {
+    from = line.from;
+    lead = filled(line.number - 1) ? "\n" : "";
+  } else {
+    // Righe che il modello non legge come blocchi: fin dove non c'è un vuoto.
+    let end = line;
+    while (filled(end.number + 1)) end = doc.line(end.number + 1);
+    from = end.to;
+    lead = "\n\n";
+  }
+  const insert = `${lead}${link}`;
+  const after = filled(doc.lineAt(from).number + 1) ? "\n" : "";
+  return { from, insert: withLineBreaks(state, insert + after), cursor: from + insert.length };
 }
 
 /// Rilegge la testata: dopo una rinomina il titolo è cambiato fuori dal testo.
@@ -365,7 +407,7 @@ function hostFor(view: EditorView, root: HTMLElement): PageHost {
   return {
     writing: true,
     mountImage: keptCoverMount(root, options.mountImage),
-    writeProperty: (key, value) => writeProperty(view, key, value),
+    writeProperty: (key, value, gone) => writeProperty(view, key, value, gone),
     writePropertyChecked: (key, value, expected) => writePropertyChecked(view, key, value, expected),
     removeProperty: (key, expected) => removePropertyInNote(view, key, expected),
     currentProperty: (key) => {
@@ -401,7 +443,10 @@ function hostFor(view: EditorView, root: HTMLElement): PageHost {
         view.state.facet(blocksOptions).notify?.(problem, "guasto");
         return;
       }
-      if (view.state.readOnly) return;
+      if (view.state.readOnly) {
+        view.state.facet(blocksOptions).notify?.(liveStrings.t("page.subpage.unlinked", { name }), "guasto");
+        return;
+      }
       const at = subpageLink(view.state, name);
       view.dispatch({ changes: { from: at.from, insert: at.insert }, selection: EditorSelection.cursor(at.cursor), userEvent: "input", scrollIntoView: true });
       view.focus();
@@ -501,9 +546,11 @@ function draw(root: HTMLElement, view: EditorView, data: PageData): void {
 /// Mette in fondo alla testata la riga dei dati dello stato, al posto di
 /// quella che c'era; la sua vita è `facts`, chiusa a ogni rifacimento.
 function placeFacts(root: HTMLElement, view: EditorView, facts: Lifetime): void {
+  const refocus = factsFocus(root);
   root.querySelector(":scope > .note-facts")?.remove();
   const row = noteFactsElement(view.state, facts);
   if (row) root.append(row);
+  refocus();
 }
 
 class PageHeaderWidget extends WidgetType {

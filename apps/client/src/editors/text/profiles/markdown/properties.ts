@@ -6,13 +6,16 @@
 // In Scrittura le proprietà le mostra la testata della pagina
 // (`page/header.ts`, `headerShowsProperties`): qui resta lo YAML.
 import {
+  Annotation,
+  ChangeSet,
+  EditorSelection,
   EditorState,
   Facet,
   StateField,
+  Text,
   Transaction,
   type Extension,
   type StateCommand,
-  type Text,
 } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, WidgetType } from "@codemirror/view";
 import { t } from "../../../../i18n/strings";
@@ -26,7 +29,8 @@ export interface PropertyEntry {
   readonly key: string;
   readonly value: string;
   /// Il valore si riscrive senza perdere niente: nessun commento, ancora,
-  /// alias, etichetta o testo a blocco. Se no, chi lo cambia apre lo YAML.
+  /// alias, etichetta, testo a blocco, mappa o elenco dentro un elenco. Se
+  /// no, chi lo cambia apre lo YAML.
   readonly simple: boolean;
   readonly from: number;
   readonly to: number;
@@ -35,6 +39,10 @@ export interface PropertyEntry {
   /// Le voci, se il valore è un elenco (`[a, b]` o una per riga), senza
   /// virgolette; `null` per un valore che non è un elenco.
   readonly items: readonly string[] | null;
+  /// Le voci come sono scritte (`'due'`, ` 1`), anche quelle vuote, che
+  /// `items` non dice; un valore solo è una voce, se non è vuoto. Chi riscrive
+  /// l'elenco le ridà così: rilette e riscritte, un numero diventerebbe un testo.
+  readonly written: readonly string[];
   /// Il rientro delle voci di un elenco scritto una per riga (`""` o `"  "`):
   /// chi lo riscrive tiene la forma. `null` per ogni altro valore.
   readonly blockIndent: string | null;
@@ -124,8 +132,18 @@ interface ValueReading {
   /// YAML non lo legge (`serde_yaml_ng`, come il modello).
   readonly unreadable: boolean;
   /// Si riscrive senza perdere niente: nessun commento, nessuna ancora,
-  /// alias o etichetta, nessun testo a blocco.
+  /// alias o etichetta, nessun testo a blocco, nessuna mappa e nessun elenco
+  /// dentro un elenco (riscritti diventerebbero testo).
   readonly simple: boolean;
+}
+
+/// La voce `text` di un elenco è un testo solo, che la riscrittura rende
+/// uguale: non una mappa (`nome: x`), un altro elenco, un'ancora, un alias,
+/// un'etichetta o un testo a blocco. Fra virgolette può dire qualsiasi cosa.
+function plainItem(text: string): boolean {
+  const value = text.trim();
+  if (value.startsWith("\"") || value.startsWith("'")) return quotedEnd(value) === value.length;
+  return !/^[&*!|>[{]/.test(value) && !/^[-?](?:\s|$)/.test(value) && !/:(?:\s|$)/.test(value);
 }
 
 /// Che cosa dice YAML del valore di una voce: `head` dopo i due punti, `rest`
@@ -138,9 +156,14 @@ function readValue(head: string, rest: readonly string[]): ValueReading {
   const lines = rest.map((line) => line.trim());
   const comments = lines.some((line) => line.startsWith("#"));
   if (value === "") {
-    // Un elenco o una mappa rientrati: semplice se ogni voce è `- valore`.
-    const items = lines.filter(Boolean);
-    const simple = !props && !comments && items.every((item) => /^-(?:\s|$)/.test(item) && !/\s#/.test(item) && !/^-\s+[&*!|>[{]/.test(item));
+    // Un elenco o una mappa rientrati: semplice se ogni voce è `- valore`,
+    // tutte allo stesso rientro (una più dentro è di un elenco annidato).
+    const items = rest.filter((line) => line.trim() !== "");
+    const indent = /^\s*/.exec(items[0] ?? "")![0];
+    const simple = !props && !comments && items.every((line) => {
+      const item = line.slice(indent.length);
+      return line.startsWith(indent) && /^-(?:\s|$)/.test(item) && !/\s#/.test(item) && plainItem(item.slice(1));
+    });
     return { unreadable: false, simple };
   }
   if (value.startsWith("\"") || value.startsWith("'")) {
@@ -155,7 +178,9 @@ function readValue(head: string, rest: readonly string[]): ValueReading {
     const joined = [value, ...lines].join("\n");
     const end = flowEnd(joined);
     if (end < 0 || !onlyComments(joined.slice(end))) return { unreadable: true, simple: false };
-    return { unreadable: false, simple: !props && end === value.length && lines.every((line) => line === "") && !/\s#/.test(value) };
+    const plain = value.startsWith("[") && end === value.length
+      && flowParts(value.slice(1, -1)).every((part) => plainItem(part) && (/^\s*["']/.test(part) || !/[[\]{}]/.test(part)));
+    return { unreadable: false, simple: !props && plain && lines.every((line) => line === "") && !/\s#/.test(value) };
   }
   if (/^[|>]/.test(value)) return { unreadable: false, simple: false };
   if (value.startsWith("*")) return { unreadable: false, simple: false };
@@ -246,9 +271,9 @@ function display(head: string, rest: readonly string[]): string {
   return [value, ...lines].map(withoutComment).filter(Boolean).join(" ");
 }
 
-/// Le voci di un elenco in riga, senza le parentesi: si divide alle virgole
-/// fuori dalle virgolette e dalle parentesi annidate.
-function flowItems(inner: string): string[] {
+/// Le voci di un elenco in riga, come sono scritte, senza le parentesi: si
+/// divide alle virgole fuori dalle virgolette e dalle parentesi annidate.
+function flowParts(inner: string): string[] {
   const out: string[] = [];
   let depth = 0;
   let start = 0;
@@ -266,22 +291,26 @@ function flowItems(inner: string): string[] {
     }
   }
   out.push(inner.slice(start));
-  return out.map(item).filter(Boolean);
+  return out;
 }
 
 /// Le voci di un elenco, e il rientro se è scritto una per riga; `null` per
 /// un valore che non è un elenco.
-function listOf(head: string, rest: readonly string[]): { items: string[]; indent: string | null } | null {
+function listOf(head: string, rest: readonly string[]): { items: string[]; written: string[]; indent: string | null } | null {
   const value = withoutProps(head.trim());
   if (value === "") {
     const lines = rest.filter((line) => line.trim() !== "" && !line.trim().startsWith("#"));
     if (lines.length === 0 || !lines.every((line) => /^\s*-(?:\s|$)/.test(line))) return null;
     const indent = /^\s*/.exec(lines[0]!)![0];
-    return { items: lines.map((line) => item(line.trim().slice(1))).filter(Boolean), indent };
+    const written = lines.map((line) => line.trim().slice(1));
+    return { items: written.map(item).filter(Boolean), written, indent };
   }
   if (!value.startsWith("[")) return null;
   const end = flowEnd(value);
-  return { items: flowItems(end > 0 ? value.slice(1, end - 1) : value.slice(1)), indent: null };
+  // In riga una voce vuota è `""`: niente fra due virgole, o dopo l'ultima,
+  // non è una voce.
+  const written = flowParts(end > 0 ? value.slice(1, end - 1) : value.slice(1)).filter((part) => part.trim() !== "");
+  return { items: written.map(item).filter(Boolean), written, indent: null };
 }
 
 /// L'ultima voce con quella chiave: con due voci uguali YAML (e il modello)
@@ -334,6 +363,7 @@ export function propertyBlock(state: EditorState): PropertyBlock | null {
         to: current.to,
         line: current.line,
         items: list?.items ?? null,
+        written: list?.written ?? (item(head) === "" ? [] : [head]),
         blockIndent: list?.indent ?? null,
         quoted: head.startsWith("\"") || head.startsWith("'"),
       });
@@ -455,8 +485,10 @@ interface PropertiesState {
 
 function decorate(state: EditorState, block: PropertyBlock | null): PropertiesState {
   if (!block || !folded(state, block)) return { block, decorations: Decoration.none };
+  // Una tabella direbbe solo le righe capite, o «Nessuna proprietà» sopra del
+  // testo che c'è: ciò che non si legge resta com'è scritto.
+  if (block.unreadable) return { block, decorations: Decoration.none };
   if (state.facet(headerShowsProperties)) {
-    if (block.unreadable) return { block, decorations: Decoration.none };
     return { block, decorations: Decoration.set([Decoration.replace({ block: true }).range(block.from, block.to)]) };
   }
   const mode = state.facet(propertiesDisplay) === "hidden" ? "hidden" : "visible";
@@ -475,11 +507,16 @@ const properties = StateField.define<PropertiesState>({
   provide: (field) => EditorView.decorations.from(field, (value) => value.decorations),
 });
 
+/// Il comando `clearProperties` toglie insieme apertura, voci e chiusura: non
+/// lascia il frontmatter a metà, quindi `guardOpening` lo lascia passare.
+const clearing = Annotation.define<true>();
+
 /// Col widget al posto del frontmatter, il cursore all'inizio del documento
 /// sta *prima* dell'apertura: ciò che si scrive lì andrebbe sopra `---` e
 /// farebbe del frontmatter testo qualunque, senza che lo si veda. Il testo
 /// scende sotto la chiusura; un `Canc` lì non mangia il `---`.
 const guardOpening = EditorState.transactionFilter.of((transaction) => {
+  if (transaction.annotation(clearing)) return transaction;
   if (!transaction.docChanged || !(transaction.isUserEvent("input") || transaction.isUserEvent("delete"))) return transaction;
   const before = transaction.startState.field(properties, false);
   const block = before?.block;
@@ -494,8 +531,12 @@ const guardOpening = EditorState.transactionFilter.of((transaction) => {
   const openingEnd = doc.lineAt(block.from).to;
   const closingFrom = doc.line(block.closing).from;
   const seen: { inserted: string | null } = { inserted: null };
+  // La testata che toglie l'ultima voce toglie il blocco intero: niente resta
+  // a metà. Una cancellazione da tastiera (`delete…`) non è questo caso.
+  const byHeader = transaction.annotation(Transaction.userEvent) === "input";
   transaction.changes.iterChanges((fromA, toA, _fromB, _toB, text) => {
     if (fromA > block.to || toA < block.from) return;
+    if (byHeader && text.length === 0 && toA >= block.to && /^\ufeff?$/u.test(doc.sliceString(block.from, fromA))) return;
     // Fino a `closingFrom` compreso solo da un inizio di riga: togliere l'a
     // capo prima della chiusura la attaccherebbe alla voce (`stato: x---`).
     if (fromA > openingEnd && (toA < closingFrom || (toA === closingFrom && fromA === doc.lineAt(fromA).from))) return;
@@ -505,12 +546,24 @@ const guardOpening = EditorState.transactionFilter.of((transaction) => {
   const inserted = seen.inserted;
   if (inserted === null) return transaction;
   if (inserted === "") return {};
-  const at = block.to < doc.length ? block.to + 1 : block.to;
-  // `inserted` va a capo con "\n" (`Text.toString`): la lunghezza è in posizioni.
-  const insert = block.to < doc.length ? inserted : `\n${inserted}`;
+  // Scende sotto la chiusura il solo testo scritto lì: le modifiche degli
+  // altri cursori restano dove sono, e ogni cursore segue il suo testo.
+  const head = transaction.changes.mapPos(block.from, -1);
+  const tail = head + inserted.length;
+  const ended = block.to < doc.length;
+  const at = transaction.changes.mapPos(ended ? block.to + 1 : block.to, -1);
+  const lead = ended ? 0 : 1;
+  const text = transaction.newDoc.slice(head, tail);
+  const moved = ChangeSet.of([
+    { from: head, to: tail },
+    { from: at, insert: ended ? text : Text.of(["", ""]).append(text) },
+  ], transaction.newDoc.length);
+  const start = moved.mapPos(at, -1) + lead;
+  const place = (pos: number) => pos > head && pos <= tail ? start + pos - head : moved.mapPos(pos, 1);
+  const { ranges, mainIndex } = transaction.newSelection;
   return {
-    changes: { from: at, insert: withLineBreaks(transaction.startState, insert) },
-    selection: { anchor: at + insert.length },
+    changes: transaction.changes.compose(moved),
+    selection: EditorSelection.create(ranges.map((range) => EditorSelection.range(place(range.anchor), place(range.head))), mainIndex),
     scrollIntoView: true,
     userEvent: transaction.annotation(Transaction.userEvent) ?? "input",
   };
@@ -581,7 +634,13 @@ export const clearProperties: StateCommand = ({ state, dispatch }) => {
   const block = propertyBlock(state);
   if (!block) return false;
   const to = state.doc.sliceString(block.to, block.to + 1) === "\n" ? block.to + 1 : block.to;
-  dispatch(state.update({ changes: { from: block.from, to }, selection: { anchor: block.from }, scrollIntoView: true, userEvent: "delete" }));
+  dispatch(state.update({
+    changes: { from: block.from, to },
+    selection: { anchor: block.from },
+    scrollIntoView: true,
+    userEvent: "delete",
+    annotations: clearing.of(true),
+  }));
   return true;
 };
 
@@ -626,7 +685,13 @@ const CONTROL_ESCAPES: Readonly<Record<string, string>> = { "\n": "\\n", "\t": "
 /// `{ date }` è una data (`aaaa-mm-gg`) o una data e ora ISO, scritta nuda
 /// perché YAML la legga come data; ogni altro testo che YAML leggerebbe come
 /// un altro tipo (un numero, un sì/no, `null`, una data) va fra virgolette.
-export type PropertyWrite = string | number | boolean | readonly string[] | { readonly date: string };
+///
+/// `{ number }` è un numero già scritto in cifre, che va nudo così com'è: uno
+/// lungo non passa per un `number`, che ne cambierebbe le ultime.
+///
+/// `{ without }` è l'elenco che c'è senza la voce a quel posto fra quelle che
+/// si vedono: due voci possono leggersi uguali (`'1'` e `1`).
+export type PropertyWrite = string | number | boolean | readonly string[] | { readonly date: string } | { readonly number: string } | { readonly without: number };
 
 const ISO_STAMP = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}(?::?\d{2})?)?)?$/;
 
@@ -658,11 +723,47 @@ export function setProperty(state: EditorState, key: string, value: PropertyWrit
     : typeof value === "number" ? `${name}: ${Number.isFinite(value) ? value : 0}`
     : typeof value === "boolean" ? `${name}: ${value}`
     : typeof value === "string" ? (value === "" ? `${name}:` : `${name}: ${scalar(value)}`)
+    : "without" in value ? listWithout(name, entry, value.without)
+    : "number" in value ? `${name}: ${value.number}`
     : "date" in value ? (value.date === "" ? `${name}:` : `${name}: ${ISO_STAMP.test(value.date) ? value.date : scalar(value.date)}`)
-    : entry?.blockIndent != null && value.length > 0
-      ? `${name}:${value.map((item) => `\n${entry.blockIndent}- ${scalar(item, true)}`).join("")}`
-      : `${name}: [${value.map((item) => scalar(item, true)).join(", ")}]`;
+    : listText(name, entry, value);
   return setPropertyText(state, block, entry, text);
+}
+
+function listWithout(name: string, entry: PropertyEntry | undefined, index: number): string {
+  const written = entry?.written ?? [];
+  const shown = written.flatMap((raw, at) => (item(raw) === "" ? [] : [at]));
+  const kept = written.filter((_, at) => at !== shown[index]);
+  return listText(name, entry && { ...entry, written: kept }, kept.map(item).filter(Boolean));
+}
+
+/// La voce `name` col valore a elenco `value`. Una voce che c'era resta scritta
+/// com'era, e una vuota resta dopo quella che aveva davanti: l'elenco che si
+/// cambia non le mostra, quindi `value` non dice di toglierle.
+function listText(name: string, entry: PropertyEntry | undefined, value: readonly string[]): string {
+  const indent = entry?.blockIndent ?? null;
+  const old = (entry?.simple ? entry.written : []).map((raw) => ({ raw, text: item(raw), at: -1 }));
+  value.forEach((text, at) => {
+    const same = old.find((part) => part.at < 0 && part.text !== "" && part.text === text);
+    if (same) same.at = at;
+  });
+  const parts: string[] = [];
+  const empties = (from: number) => {
+    for (let i = from; i < old.length && (old[i]!.text === "" || old[i]!.at < 0); i++) {
+      if (old[i]!.text === "") parts.push(old[i]!.raw);
+    }
+  };
+  empties(0);
+  value.forEach((text, at) => {
+    const kept = old.findIndex((part) => part.at === at);
+    // Un testo nudo con una virgola o una parentesi, in riga, sarebbe altro.
+    const bare = kept >= 0 && (indent !== null || /^\s*["']/.test(old[kept]!.raw) || !/[,[\]{}]/.test(old[kept]!.raw));
+    parts.push(bare ? old[kept]!.raw : ` ${scalar(text, true)}`);
+    if (kept >= 0) empties(kept + 1);
+  });
+  return indent !== null && parts.length > 0
+    ? `${name}:${parts.map((part) => `\n${indent}-${part}`).join("")}`
+    : `${name}: [${parts.map((part) => part.trim()).join(", ")}]`;
 }
 
 /// Quanto è lunga la chiave in testa alla riga `line`, fino ai due punti
@@ -671,6 +772,38 @@ function keyLength(line: string): number {
   if (!KEY_LINE.test(line)) return 0;
   if (line.startsWith("\"") || line.startsWith("'")) return Math.max(0, quotedEnd(line));
   return line.slice(0, line.indexOf(":")).trimEnd().length;
+}
+
+/// Toglie insieme le voci `keys`: con le ultime se ne va il frontmatter, che
+/// tolte una alla volta resterebbe vuoto. Con `keep` resta: la stessa
+/// scrittura ci mette un'altra voce.
+export function removeProperties(state: EditorState, keys: readonly string[], keep = false): { from: number; to: number; insert: string }[] {
+  const block = propertyBlock(state);
+  if (!block) return [];
+  const gone = keys.map((key) => lastEntry(block.entries, key)).filter((entry) => entry !== undefined).sort((a, b) => a.from - b.from);
+  if (gone.length === 0) return [];
+  const whole = keep ? null : emptiedBlock(state, block, gone);
+  return whole ? [whole] : gone.map((entry) => ({ from: entry.from, to: Math.min(entry.to + 1, state.doc.length), insert: "" }));
+}
+
+/// Il frontmatter intero, righe `---` comprese, se `gone` (in ordine) è tutto ciò che ha:
+/// due `---` rimaste sole non dicono niente. Un commento lo tiene, e lo tiene
+/// un testo che comincia con `---`, che diventerebbe lui il frontmatter.
+function emptiedBlock(state: EditorState, block: PropertyBlock, gone: readonly PropertyEntry[]): { from: number; to: number; insert: string } | null {
+  const doc = state.doc;
+  const opening = doc.lineAt(block.from);
+  const closing = doc.line(block.closing);
+  let others = "";
+  let at = opening.to;
+  for (const entry of gone) {
+    others += doc.sliceString(at, entry.from);
+    at = entry.to;
+  }
+  others += doc.sliceString(at, closing.from);
+  if (block.unreadable || others.trim() !== "") return null;
+  if (block.closing < doc.lines && doc.line(block.closing + 1).text.trim() === "---") return null;
+  const from = doc.sliceString(0, 1) === "\ufeff" ? 1 : block.from;
+  return { from, to: Math.min(closing.to + 1, doc.length), insert: "" };
 }
 
 function setPropertyText(
@@ -686,6 +819,8 @@ function setPropertyText(
   }
   if (entry) {
     if (text === null) {
+      const whole = emptiedBlock(state, block, [entry]);
+      if (whole) return whole;
       const to = entry.to < state.doc.length ? entry.to + 1 : entry.to;
       return { from: entry.from, to, insert: "" };
     }

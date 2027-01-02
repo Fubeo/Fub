@@ -9,6 +9,7 @@ import { invalidateDocumentCaches } from "./document-caches";
 import { api } from "../host/ipc";
 import { type PaneMode } from "../host/contract";
 import { CASE_KEY, caseOf, toRecover } from "./drafts";
+import { offerLeftDocuments } from "./recreate-document";
 import { addSheetNotice, dismissSheetNotice, setLimitedMode } from "./sheet-notices";
 import { unsavedDrafts } from "../host/query";
 import type { DraftInfo } from "../host/contract";
@@ -26,9 +27,9 @@ import { notify, type NoticeHandle } from "../ui/notify";
 import { unmountViewFromPane } from "../ui/views";
 import { unmountShellTabFromPane } from "./shell-tabs";
 import { errorText } from "../host/errors";
-import { forgetSaveFailure, moveSaveFailure, rememberSaveFailure } from "./saving";
+import { forgetSaveFailure, moveSaveFailure, rememberSaveFailure, saveFailureOf } from "./saving";
 import { resolvedLanguage, t, type Key } from "../i18n/strings";
-import { vaultArg } from "./store";
+import { openVaultRoot, vaultArg, vaultVisit } from "./store";
 import { panes, view } from "./document-controller-state";
 import { cardEditors } from "./document-controller-ports";
 import { synchronize, redrawTabs, docTitle } from "./document-controller-draw";
@@ -179,9 +180,13 @@ const closingDocs = new Set<string>();
 ///   aperta»: la nota torna, a `doc` (il nome nuovo, per una rinomina); con
 ///   `conflict` si tenta subito il salvataggio, che trova il disco cambiato e
 ///   mette la barra del conflitto.
+/// - `vault`: il vault sta cambiando o la shell si smonta; la domanda non vale
+///   più e non chiude, apre, scarta o scrive niente (del testo ancora sporco
+///   si occupa `closeAll`).
 type UnsavedWithdrawal =
   | { kind: "replaced" }
   | { kind: "removed" }
+  | { kind: "vault" }
   | { kind: "reopen"; doc: string; conflict: boolean };
 
 /// Le domande «Modifiche non salvate» aperte, per documento.
@@ -193,6 +198,11 @@ export function withdrawUnsavedQuestion(doc: string, why: UnsavedWithdrawal): vo
   if (!question) return;
   unsavedQuestions.delete(doc);
   question.abort(why);
+}
+
+/// Ritira tutte le domande aperte prima di lasciare il vault o smontare la shell.
+export function withdrawAllUnsavedQuestions(): void {
+  for (const doc of [...unsavedQuestions.keys()]) withdrawUnsavedQuestion(doc, { kind: "vault" });
 }
 
 /// Il buffer non si è potuto salvare: la sessione è ancora viva, ed è l'unica
@@ -215,30 +225,42 @@ export function withdrawUnsavedQuestion(doc: string, why: UnsavedWithdrawal): vo
 /// finestra si chiude come «Tienila aperta» e la scelta resta sua
 /// (`UnsavedWithdrawal`).
 export async function keepOrDiscardUnsaved(doc: string, paneId: string, options: { fromTab?: boolean } = {}): Promise<void> {
+  const visit = vaultVisit();
   withdrawUnsavedQuestion(doc, { kind: "replaced" });
   const question = new AbortController();
   unsavedQuestions.set(doc, question);
+  const withdrawn = (): UnsavedWithdrawal | null =>
+    question.signal.aborted ? (question.signal.reason as UnsavedWithdrawal) : null;
+  const gone = (): boolean => {
+    if (vaultVisit() !== visit) return true;
+    const why = withdrawn();
+    return why?.kind === "replaced" || why?.kind === "removed" || why?.kind === "vault";
+  };
   // La linguetta torna prima della domanda: la sua, al suo posto, se la si
   // ritrova fra le chiuse; sennò (un riquadro chiuso tutto insieme) una nuova
   // nel riquadro di prima, o in quello col fuoco.
   let shownIn: string | null = null;
-  if (options.fromTab && panesWithDoc(doc).length === 0 && !cardEditors.holds(doc)) {
-    shownIn = behindHeld((l) => {
-      const back = restoreClosedDoc(doc, l);
-      if (back !== null) return back;
-      const pane = paneState(paneId, l) ? paneId : l.focus;
-      openIn(pane, doc, l);
-      return pane;
-    });
-    await synchronize();
-    view.drawSave();
-  }
   let discard: boolean;
   try {
+    if (options.fromTab && panesWithDoc(doc).length === 0 && !cardEditors.holds(doc)) {
+      shownIn = behindHeld((l) => {
+        const back = restoreClosedDoc(doc, l);
+        if (back !== null) return back;
+        const pane = paneState(paneId, l) ? paneId : l.focus;
+        openIn(pane, doc, l);
+        return pane;
+      });
+      await synchronize();
+      if (gone()) return;
+      view.drawSave();
+    }
     // La domanda prende il fuoco: a chi scrive in un campo che lo tiene non si
     // fa, e la nota resta aperta come con «Tienila aperta».
     const may = leavesFocused();
-    discard = (may === true || await may) && await confirm(t("document.close_unsaved", { doc: pageName(doc) }), {
+    const allowed = may === true ? true : await may;
+    // Se il vault è cambiato o la domanda è stata ritirata nell'attesa, non si apre nulla.
+    if (gone()) return;
+    discard = allowed && await confirm(t("document.close_unsaved", { doc: pageName(doc) }), {
       title: t("document.close_unsaved.title"),
       okLabel: t("document.close_unsaved.discard"),
       cancelLabel: t("document.close_unsaved.keep"),
@@ -247,8 +269,9 @@ export async function keepOrDiscardUnsaved(doc: string, paneId: string, options:
   } finally {
     if (unsavedQuestions.get(doc) === question) unsavedQuestions.delete(doc);
   }
-  const why = question.signal.aborted ? (question.signal.reason as UnsavedWithdrawal) : null;
-  if (why?.kind === "replaced" || why?.kind === "removed") return;
+  if (vaultVisit() !== visit) return;
+  const why = withdrawn();
+  if (why?.kind === "replaced" || why?.kind === "removed" || why?.kind === "vault") return;
   const target = why?.kind === "reopen" ? why.doc : doc;
   if (discard && why === null) {
     // «Scarta» chiude la linguetta tornata per la domanda, poi il buffer se ne
@@ -259,6 +282,7 @@ export async function keepOrDiscardUnsaved(doc: string, paneId: string, options:
     if (shownIn !== null && index >= 0) {
       closeTab(shownIn, index);
       await synchronize();
+      if (vaultVisit() !== visit) return;
       view.drawSave();
     }
     if (panesWithDoc(doc).length > 0 || cardEditors.holds(doc)) return;
@@ -270,6 +294,7 @@ export async function keepOrDiscardUnsaved(doc: string, paneId: string, options:
   if (panesWithDoc(target).length === 0 && !cardEditors.holds(target)) {
     behindHeld((l) => openIn(paneState(paneId, l) ? paneId : l.focus, target, l));
     await synchronize();
+    if (vaultVisit() !== visit) return;
     view.drawSave();
   } else if (shownIn === null) {
     // Qualcuno l'ha riaperta intanto, senza che la domanda la rimettesse:
@@ -284,6 +309,7 @@ export async function keepOrDiscardUnsaved(doc: string, paneId: string, options:
     try {
       await documentSessions.flush(target);
     } catch (error) {
+      if (vaultVisit() !== visit) return;
       // Il salvataggio non è nemmeno partito: la persona lo deve sapere, con
       // l'avviso di sempre e il suo «Riprova».
       // A schermo, con la riga del foglio già lì, lo dice lei (UX-039): il
@@ -300,6 +326,7 @@ export async function keepOrDiscardUnsaved(doc: string, paneId: string, options:
         run: saveNow,
       }));
     }
+    if (vaultVisit() !== visit) return;
     drawPaneConflict(target);
     view.drawSave();
   }
@@ -487,6 +514,13 @@ export function handleSessionEvent(event: DocumentSessionEvent): void | Promise<
     syncBlindDraftNotice();
     return;
   }
+  if (event.kind === "save-failed" && event.left) {
+    // La nota che si vede adesso è di un'altra sessione, o di nessuna: niente
+    // riga sul foglio né «Riprova», che salverebbe lei.
+    console.warn(`l'ultimo testo di ${event.id} non è rimasto:`, event.error);
+    notify(t("document.save_failed", { doc: pageName(event.id), reason: saveFailureOf(event.error).reason }), "guasto");
+    return;
+  }
   if (event.kind === "save-failed") {
     if (event.outcome === "conflitto") {
       // A schermo basta la barra del conflitto; fuori schermo un avviso, uno
@@ -587,9 +621,34 @@ export function setReadOnlyForDocument(doc: string, readOnly: boolean): void {
 
 function lockForDocument(doc: string, readOnly: boolean): void {
   for (const paneId of panesWithDoc(doc)) {
+    // La superficie del riquadro è della scheda in vista: con `doc` in una
+    // scheda dietro, fermarla (o liberarla) toccherebbe un altro documento.
+    if (activeDoc(paneId) !== doc) continue;
     panes.get(paneId)?.surface?.setReadOnly?.(readOnly || closeDraining || lendHeld(doc));
   }
+  heldMayHaveChanged();
+}
+
+const heldWatchers = new Set<() => void>();
+
+/// Chi scrive un documento fuori da un riquadro, come una trasclusione, si
+/// riguarda `heldReadOnly` a ogni avviso. Il disposer smette.
+export function watchHeld(changed: () => void): () => void {
+  heldWatchers.add(changed);
+  return () => {
+    heldWatchers.delete(changed);
+  };
+}
+
+function heldMayHaveChanged(): void {
   cardEditors.refreshReadOnly();
+  for (const changed of [...heldWatchers]) {
+    try {
+      changed();
+    } catch (error) {
+      console.error(error);
+    }
+  }
 }
 
 /// Perché una scheda di `doc` non accetta modifiche: la chiusura in corso,
@@ -627,7 +686,7 @@ export function freezeDocumentSurfaces(frozen: boolean): void {
       failures.push(error);
     }
   }
-  cardEditors.refreshReadOnly();
+  heldMayHaveChanged();
   if (failures.length === 0) return;
   if (frozen) throw failures[0];
   console.error(...failures);
@@ -666,17 +725,27 @@ export function freezeDocumentSurfaces(frozen: boolean): void {
 /// che nessuno l'abbia mai visto.
 export async function recoverDrafts(): Promise<number> {
   void refreshLimitedMode();
+  const [vault, visit] = [openVaultRoot(), vaultVisit()];
+  let all: DraftInfo[];
   let drafts: DraftInfo[];
   try {
+    // Prima finisce chi si sta chiudendo: la sua bozza può essere ancora in viaggio.
+    await documentSessions.leftSettled();
     // Una bozza con lo stesso testo del file non è da recuperare: si toglie
     // invece di diventare un conflitto (IMP-1801).
-    drafts = await documentSessions.withoutSuperseded(toRecover(await unsavedDrafts()));
-  } catch {
+    all = await unsavedDrafts(vault);
+    drafts = await documentSessions.withoutSuperseded(toRecover(all));
+  } catch (error) {
     // Un recupero che non parte non deve impedire di aprire il vault: è una
     // rete di sicurezza, e una rete che blocca la porta è peggio di nessuna
-    // rete. Ciò che non si è letto lo dice il rapporto diagnostico.
+    // rete. Ma si dice: la bozza è l'unica copia di quel testo, e chi riapre
+    // la nota e ci scrive sopra la sostituisce con quella nuova.
+    if (vaultVisit() === visit) notify(t("draft.unread", { reason: errorText(error) }), "guasto");
     return 0;
   }
+  // Intanto la finestra può aver cambiato vault: queste bozze non sono del suo.
+  if (vaultVisit() !== visit) return 0;
+  offerLeftDocuments(all, vault);
   const rejoined = documentSessions.rejoin(drafts);
   // Editor, pallino sulla tab e barra di stato vengono portati dal recupero
   // stesso: `restoreDraft` sostituisce il testo autorevole e la sessione lo
@@ -743,7 +812,8 @@ export function written(paneId: string, change: EditorChange, from?: string): vo
   if (!doc) return;
   const outcome = documentSessions.acceptSurfaceChange(doc, paneId, change);
   if (outcome.kind !== "realigned") return;
-  const rebased = rebaseStaleChange(outcome.text, change);
+  const buffer = source?.surface?.buffer;
+  const rebased = rebaseStaleChange(outcome.text, change, (text) => buffer?.reads?.(text) ?? true);
   if (rebased && documentSessions.acceptSurfaceChange(doc, paneId, rebased).kind === "accepted") {
     if (source?.shown?.k === "doc" && source.shown.doc === doc) {
       source.surface?.buffer?.syncDoc({ text: rebased.text, operation: rebased.catchUp });
@@ -790,8 +860,8 @@ export async function applyExternalChange(id: string, outcome: ExternalChangeRes
   } else if (outcome.kind === "untracked") {
     return;
   } else if (outcome.kind === "reloaded" && outcome.changed && !outcome.quiet) {
-    // `quiet`: la scrittura di un gesto della barra di una Base, annunciata
-    // con `expectWrite`. Il file nuovo è quello che la persona ha chiesto.
+    // `quiet`: il file nuovo è quello che la persona ha chiesto in Fub, e non
+    // c'è niente da dire.
     addSheetNotice(id, "reloaded");
     drawPaneConflict(id);
   }

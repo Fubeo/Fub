@@ -49,7 +49,7 @@ import { type TouchCamera, type TouchPoint } from "./touch";
 import { type MotionState } from "../../spatial/camera";
 import { reducedMotion } from "../../theme/reduced-motion";
 import { DEFAULT_INK_CHOICE, inkStrokeTool, type InkPenChoice, type InkLayerRef } from "./ink-record";
-import { upsertNodePatch } from "./operation";
+import { patchesBetween } from "./chrome/drafts";
 import { type CanvasDocument, type CanvasNode } from "./model";
 import { CanvasViewRecorder, type CanvasView } from "./view-state";
 import { CanvasCoreError, type CanvasCore } from "./wasm/core";
@@ -181,6 +181,8 @@ export class CanvasEngine {
   _doc: CanvasDocument | null = null;
   _source = "";
   _epoch = 0;
+  /** Quale documento è aperto: cresce a ogni `setDoc`, non quando lo stesso documento cambia. */
+  _board = 0;
   _selection: string[] = [];
   _edgeSelection: string[] = [];
   _camera: Viewport = { x: 0, y: 0, zoom: 1 };
@@ -508,6 +510,8 @@ export class CanvasEngine {
   /** Le trappole di fila senza un commit riuscito in mezzo. */
   _traps = 0;
   _editor: CardEditor | null = null;
+  /** Il testo è cambiato da fuori e il campo aperto non l'ha ancora preso: con una penna giù aspetta il ridisegno. */
+  _fieldBehind = false;
   /**
    * Le schede ridimensionate a mano da quando la lavagna è aperta: scrivendoci
    * non crescono più in larghezza, perché la misura l'ha scelta chi usa (T44).
@@ -1060,22 +1064,27 @@ export class CanvasEngine {
    * Il testo intero del documento col testo in sospeso dentro, come lo
    * scriverebbe il commit, senza cambiare la lavagna; `null` se non c'è testo
    * in sospeso o il nucleo non lo prende (allora vale l'ultimo testo accettato,
-   * e lo si annota nel registro).
+   * e lo si annota nel registro). `typed` vi mette anche ciò che tiene
+   * l'ispettore; se il nucleo non prende l'insieme, resta quello della scheda.
    */
-  pendingText(): string | null {
+  pendingText(typed: ((doc: CanvasDocument) => CanvasDocument) | null = null): string | null {
     const pending = this._pending;
-    if (!pending || this._destroyed || !this._doc) return null;
+    if ((!pending && !typed) || this._destroyed || !this._doc) return null;
     const core = this._core;
     if (!core) return null;
     let doc: CanvasDocument = this._doc;
     for (let attempt = 0; attempt < 2; attempt++) {
-      const current = doc.nodes.find((node) => node.id === pending.card.id);
-      const next = withPending(current ?? pending.card, pending);
-      const patch = upsertNodePatch(doc, next);
-      // Il campo dice ciò che la lavagna ha già.
-      if (!patch) return this._source;
+      let next = doc;
+      if (pending) {
+        const at = doc.nodes.findIndex((node) => node.id === pending.card.id);
+        const card = withPending(doc.nodes[at] ?? pending.card, pending);
+        next = { ...doc, nodes: at < 0 ? [...doc.nodes, card] : doc.nodes.map((node, index) => (index === at ? card : node)) };
+      }
+      const patches = patchesBetween(doc, typed ? typed(next) : next);
+      // I campi dicono ciò che la lavagna ha già.
+      if (patches.length === 0) return this._source;
       try {
-        return core.preview([patch]);
+        return core.preview(patches);
       } catch (error) {
         if (lostCore(error)) {
           this._lose();
@@ -1085,7 +1094,7 @@ export class CanvasEngine {
         const fresh = error.code === "stale" && attempt === 0 ? this._coreModel() : null;
         if (!fresh) {
           console.warn(`canvas: il testo in sospeso non entra nella bozza (${error.code})`);
-          return null;
+          return typed ? this.pendingText() : null;
         }
         doc = fresh;
       }

@@ -24,8 +24,7 @@
 import type { GridCommandState } from "../../host/contract";
 import type { MenuOpening, MenuSession } from "../../kit/ribbon/types";
 import { showContextMenu, type MenuItem } from "../../ui/menu";
-import { motivo } from "./motivi";
-import { CATALOG_COMMANDS, CATALOG_TABS, commandTitle, type GridPaletteCommand } from "./palette/commands";
+import { CATALOG_COMMANDS, CATALOG_TABS, commandTitle, commandUnavailable, effectOf, type GridPaletteCommand } from "./palette/commands";
 import { t as fogliT, type FogliKey } from "./palette/strings";
 import { CELL_STYLE_GROUPS, STANDARD_COLORS, TABLE_FAMILIES } from "./comandi/palette";
 import { t, type RibbonKey } from "./comandi/strings";
@@ -88,8 +87,6 @@ interface Built {
   readonly off: string | null;
 }
 
-const EFFECTS: ReadonlyMap<string, string> = new Map(CATALOG_COMMANDS.map((command) => [command.motore, command.effetto]));
-
 let hints: ReadonlyMap<string, string> | null = null;
 
 /// La scorciatoia di un comando, come la scrive il menu: quelle di Excel che
@@ -144,12 +141,11 @@ export function commandMenuItems(view: RibbonView, host: CommandMenuHost, anchor
   /// Il perché una voce è spenta, o `null`. `context` è il contesto che
   /// manca a un controllo della barra.
   function reason(id: string | undefined, context: string | null): string | null {
-    const changes = id === undefined ? true : EFFECTS.get(id) === "cambia";
+    const changes = id === undefined ? true : effectOf(id) === "cambia";
     if (!writable && changes) return fogliT("fogli.palette.read_only");
     if (context !== null) return fogliT(`fogli.motivo.context.${context}` as FogliKey);
     const state = id === undefined ? undefined : states.get(id);
-    if (state && !state.enabled) return motivo(state.reason) ?? fogliT("fogli.palette.off");
-    return null;
+    return id === undefined || state === undefined ? null : commandUnavailable(id, state, writable);
   }
 
   function leaf(
@@ -264,7 +260,7 @@ export function commandMenuItems(view: RibbonView, host: CommandMenuHost, anchor
   /// barra ha già.
   function covers(control: RibbonControl, into: Set<string>): void {
     if ("id" in control && typeof control.id === "string") into.add(control.id);
-    const list = control.kind === "split" ? control.menu(view) : control.kind === "menu" && !control.open ? control.items(view) : [];
+    const list = control.kind === "split" ? control.menu(view) : control.kind === "menu" && !control.open && !control.later ? control.items(view) : [];
     if (list instanceof Promise) return;
     for (const entry of list) if (entry.id) into.add(entry.id);
   }
@@ -287,9 +283,14 @@ export function commandMenuItems(view: RibbonView, host: CommandMenuHost, anchor
         return branch(label, [...main, ...entries(menu, context)]);
       }
       case "menu": {
+        if (one.later) return later(label, context, () => one.items(view));
         const items = one.items(view);
-        if (items instanceof Promise) return later(label, context, () => one.items(view));
-        return branch(label, entries(items, context));
+        if (items instanceof Promise) return later(label, context, () => items);
+        const built = branch(label, entries(items, context));
+        // Un menu senza voci (nessun nome nella cartella) resta, col perché.
+        if (items.length > 0 || built.off !== null) return built;
+        const off = reason(undefined, context) ?? fogliT("fogli.menu.nothing");
+        return { item: { ...built.item, disabled: true, description: off }, off };
       }
       case "select": {
         const current = one.value(view);

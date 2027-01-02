@@ -1,10 +1,10 @@
 import { isStrictlyInsideCode } from "./parser";
 import { pasteHtml } from "../../paste-html";
 import { textLines } from "../../line-breaks";
-import { Prec, StateEffect, StateField } from "@codemirror/state";
+import { Prec, StateEffect, StateField, type EditorState, type Text } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, keymap, type Command } from "@codemirror/view";
 import type TurndownService from "turndown";
-import { inContentSpace, sanitizeFragment, VAULT_SRC_ATTRIBUTE } from "../../../../ui/sanitize";
+import { inContentSpace, sanitizeFragment, REMOTE_SRC_ATTRIBUTE, VAULT_SRC_ATTRIBUTE } from "../../../../ui/sanitize";
 import { readClipboard } from "../../../../platform/clipboard";
 import { escapeLinkLabel, linkDestination } from "./link-syntax";
 import { AddressChoiceWidget, bareUrl } from "./link-card";
@@ -14,12 +14,14 @@ import { cellsOrigin } from "./cells-clipboard";
 import { declaredLanguage } from "./render";
 import { resolvedLanguage } from "../../../../i18n/strings";
 import { cellsEmbed, tsvTable } from "./table-sheet";
+import { escapePipes } from "./table-model";
+import { editorLanguage, readForeignHtml, TEX_CLASS, TEX_DISPLAY_CLASS } from "./paste-source";
 
 // Un commento CriticMarkup (`{>>…<<}`, T21) è Markdown di Fub: incollato da
 // una nota resta commento, invece di passare dall'HTML che non lo porta. Lo
 // stesso un link interno `[[…]]`: dal menu gli appunti non hanno il segno di
 // Fub (`FUB_SOURCE_TYPE`), e decide il testo.
-const markdownSource = /(?:^|\n)[ \t]{0,3}(?:#{1,6}\s|>\s|[-*+]\s|\d+[.)]\s|```|~~~)|\[[^\]\n]+\]\([^\n)]+\)|\*{1,2}[^*\n]+\*{1,2}|_{1,2}[^_\n]+_{1,2}|`[^`\n]+`|\{>>[^\n]*?<<\}|\[\[[^\]\n]+\]\]/u;
+const markdownSource = /(?:^|\n)[ \t]{0,3}(?:#{1,6}\s|>\s|[-*+]\s|\d+[.)]\s|```|~~~)|\[[^\]\n]+\]\([^\n)]+\)|\*{1,2}[^*\n]+\*{1,2}|(?<=^|[\s([{"'«“‘*~])_{1,2}(?=\S)[^_\n]+(?<=\S)_{1,2}(?![\p{L}\p{N}_/])|`[^`\n]+`|\{>>[^\n]*?<<\}|\[\[[^\]\n]+\]\]/u;
 const contentAnchorPrefix = `#${inContentSpace("")}`;
 
 // Turndown serve solo a un incolla ricco, e stava nel chunk che le tre
@@ -49,6 +51,10 @@ function createConverter(Turndown: typeof TurndownService): TurndownService {
     emDelimiter: "*",
   });
   for (const [key, rule] of rules) created.addRule(key, rule);
+  // Turndown non protegge `<` e `&`: un testo che mostra `<b>` o `&lt;`
+  // rientrerebbe nella nota come un tag o un altro carattere.
+  const escape = created.escape.bind(created);
+  created.escape = (text) => escape(text).replace(/<(?=[a-z/!?])|&(?=#?\w+;)/giu, "\\$&");
   return created;
 }
 
@@ -66,13 +72,44 @@ addRule("vault-image", {
   filter: (node) => node.nodeName === "IMG" && node.hasAttribute(VAULT_SRC_ATTRIBUTE),
   replacement: (_content, node) => {
     const element = node as HTMLElement;
-    const alt = (element.getAttribute("alt") ?? "").replace(/[[\]]/g, "\\$&");
+    // Testo semplice su una riga: un segno di Markdown, `\` compreso, resta sé stesso.
+    const alt = (element.getAttribute("alt") ?? "").replace(/\s+/gu, " ").replace(/[\\[\]`*_<&]/gu, "\\$&");
     const path = element.getAttribute(VAULT_SRC_ATTRIBUTE) ?? "";
     // Spazi e parentesi chiudono la destinazione: fra `< >` resta un path solo.
-    const target = /[\s()<>]/.test(path) ? `<${path.replace(/[<>]/g, encodeURIComponent)}>` : path;
+    // Un a capo o un `\` la spezzerebbero anche lì.
+    const safe = path.replace(/[<>\\\r\n]/g, encodeURIComponent);
+    const target = /[\s()]/.test(safe) || safe !== path ? `<${safe}>` : path;
     return `![${alt}](${target})`;
   },
 });
+
+// Un'immagine di una pagina resta il suo indirizzo: la nota la mostra come un
+// segnaposto, e non si carica finché la persona non lo chiede.
+addRule("remote-image", {
+  filter: (node) => node.nodeName === "IMG" && node.hasAttribute(REMOTE_SRC_ATTRIBUTE),
+  replacement: (_content, node) => {
+    const element = node as HTMLElement;
+    const alt = (element.getAttribute("alt") ?? "").replace(/\s+/gu, " ").replace(/[\\[\]`*_<&|]/gu, "\\$&");
+    return `![${alt}](${linkDestination(element.getAttribute(REMOTE_SRC_ATTRIBUTE)!).replace(/\|/gu, "%7C")})`;
+  },
+});
+// Il TeX di una formula resa (`paste-source.ts`), coi dollari di Fub.
+addRule("formula", {
+  filter: (node) => node.nodeName === "CODE" && (node.classList.contains(TEX_CLASS) || node.classList.contains(TEX_DISPLAY_CLASS)),
+  replacement: (_content, node) => {
+    const tex = node.textContent ?? "";
+    if (!(node as HTMLElement).classList.contains(TEX_DISPLAY_CLASS)) return `$${tex}$`;
+    return (node as HTMLElement).closest("li, td, th, blockquote") ? `$$${tex}$$` : `\n\n$$\n${tex}\n$$\n\n`;
+  },
+});
+// I formati che la barra scrive e che Turndown non conosce. Apice, pedice ed
+// evidenziato hanno un segno solo per un testo che lo regge; se no il tag.
+for (const [tag, mark, plain] of [["sub", "~", /^[\p{L}\p{N}]+$/u], ["sup", "^", /^[\p{L}\p{N}]+$/u], ["mark", "==", /^[^=\n]+$/u], ["u", "", null]] as const) {
+  addRule(`fub-${tag}`, {
+    filter: [tag],
+    replacement: (content) => (!content.trim() ? content : plain?.test(content) ? `${mark}${content}${mark}` : `<${tag}>${content}</${tag}>`),
+  });
+}
 
 // Le estensioni GFM che il Markdown di Fub legge e che Turndown da solo non
 // scrive: senza, una tabella incollata da una pagina web diventava righe di
@@ -94,7 +131,7 @@ addRule("gfm-table-cell", {
   replacement: (content, node, options) => {
     // La cella in Markdown è una riga sola: gli a capo diventano spazi e la
     // barra, che chiuderebbe la colonna, si scrive protetta.
-    cellMarkdown.set(node, content.replace(/\s*\n+\s*/g, " ").replace(/\|/g, "\\|").trim());
+    cellMarkdown.set(node, escapePipes(content.replace(/\s*\n+\s*/g, " ")).trim());
     return options.defaultReplacement?.(content, node, options) ?? content;
   },
 });
@@ -161,7 +198,7 @@ addRule("list-item", {
     const body = content
       .replace(/^\n+/, "")
       .replace(/\n+$/, "\n")
-      .replace(/\n/gm, `\n${indent}`)
+      .replace(/\n(?=[^\n])/g, `\n${indent}`)
       .replace(/^\[( |x)\]\s+/, "[$1] ");
     return `${marker} ${body}${node.nextSibling && !/\n$/.test(body) ? "\n" : ""}`;
   },
@@ -173,7 +210,7 @@ addRule("list-item", {
 /// sanitizzatore, in un documento inerte (`DOMParser` non carica e non esegue
 /// niente). Il `<b style="font-weight:normal">` con cui Google Docs avvolge
 /// tutto non è un grassetto, e resta testo.
-function semanticHtml(html: string): string {
+function semanticHtml(html: string, language: string): string {
   const parsed = new DOMParser().parseFromString(html, "text/html");
   const rename = (from: string, to: string, keep: (el: Element) => boolean = () => true) => {
     for (const el of Array.from(parsed.body.getElementsByTagName(from))) {
@@ -185,6 +222,7 @@ function semanticHtml(html: string): string {
   rename("b", "strong", (el) => !/font-weight:\s*(normal|[1-5]00)\b/i.test(el.getAttribute("style") ?? ""));
   rename("i", "em");
   rename("strike", "del");
+  readForeignHtml(parsed.body, language);
   for (const cell of Array.from(parsed.body.querySelectorAll("th[align], td[align]"))) {
     const align = (cell.getAttribute("align") ?? "").toLowerCase();
     if (/^(left|center|right)$/.test(align) && !cell.getAttribute("style")) {
@@ -196,7 +234,7 @@ function semanticHtml(html: string): string {
 
 /// Cosa fare degli appunti, deciso durante l'evento: `null` lascia
 /// l'incolla a CodeMirror, `markdown` è già la sorgente, `html` va convertito.
-type RichPaste = { markdown: string } | { html: string };
+type RichPaste = { markdown: string } | { html: string; language: string };
 
 /** Plain source copied from a Markdown editor takes precedence over rich HTML. */
 function richPaste(data: DataTransfer): RichPaste | null {
@@ -205,14 +243,20 @@ function richPaste(data: DataTransfer): RichPaste | null {
   const declared = data.getData("text/markdown");
   if (declared) return data.getData("text/plain") ? null : { markdown: declared };
   const plain = data.getData("text/plain");
+  // Da VS Code il codice è codice anche se una sua riga sembra Markdown, e un
+  // file di testo o di Markdown resta il testo che è.
+  const language = editorLanguage(data.getData("vscode-editor-data"));
+  if (language !== null && plain) {
+    return /^(plaintext|markdown)?$/.test(language) || !plain.trim().includes("\n") ? null : { html, language };
+  }
   if (plain && (data.getData(FUB_SOURCE_TYPE) || markdownSource.test(plain))) return null;
-  return { html };
+  return { html, language: "" };
 }
 
-function convert(html: string, turndown: TurndownService): string | null {
+function convert({ html, language }: { html: string; language: string }, turndown: TurndownService): string | null {
   // Never mount the clipboard DOM. The shared sanitizer removes active elements,
   // event attributes and unsafe URLs before Turndown sees any nodes.
-  const safe = sanitizeFragment(semanticHtml(html));
+  const safe = sanitizeFragment(semanticHtml(html, language));
   // The renderer namespaces in-document anchors when mounting HTML; pasted
   // Markdown stays source text and must retain its original fragment name.
   for (const anchor of safe.querySelectorAll("a[href]")) {
@@ -228,7 +272,7 @@ function convert(html: string, turndown: TurndownService): string | null {
 export async function markdownFromClipboard(data: DataTransfer): Promise<string | null> {
   const rich = richPaste(data);
   if (rich === null) return null;
-  return "markdown" in rich ? rich.markdown : convert(rich.html, await loadConverter());
+  return "markdown" in rich ? rich.markdown : convert(rich, await loadConverter());
 }
 
 /// Un indirizzo incollato su un testo selezionato diventa un link Markdown,
@@ -243,12 +287,6 @@ const PASTED_URL = /^(?:https?:\/\/|mailto:)\S+$/iu;
 /// un paragrafo è lo stesso carattere, e nell'indirizzo `%7C`.
 function linkMarkdown(text: string, url: string): string {
   return `[${escapePipes(escapeLinkLabel(text))}](${linkDestination(url).replace(/\|/gu, "%7C")})`;
-}
-
-/// Un `|` preceduto da un numero pari di `\` non è escapato, e lo diventa; uno
-/// già escapato resta com'è.
-function escapePipes(text: string): string {
-  return text.replace(/(\\*)\|/gu, (run, slashes: string) => (slashes.length % 2 === 0 ? `${slashes}\\|` : run));
 }
 
 function linkOverSelection(view: EditorView, data: DataTransfer): string | null {
@@ -433,6 +471,52 @@ const addressChoiceGestures = EditorView.domEventHandlers({
   },
 });
 
+/// Un incolla che arriva dopo il tasto (gli appunti letti dal sistema, il
+/// convertitore ancora in viaggio) entra soltanto in un editor montato e che si
+/// può scrivere: smontato o diventato di sola lettura nel frattempo non riceve
+/// niente, e il testo resta negli appunti.
+function canReceive(view: EditorView): boolean {
+  return view.dom.isConnected && !view.state.readOnly;
+}
+
+/// Ciò che stacca un blocco messo fra `from` e `to` dal testo che c'è prima e
+/// dopo sulla riga: una riga vuota.
+function apart(doc: Text, from: number, to: number): { before: string; after: string } {
+  const start = doc.lineAt(from);
+  const end = doc.lineAt(to);
+  return {
+    before: doc.sliceString(start.from, from).trim() !== ""
+      ? "\n\n"
+      : from === start.from && start.number > 1 && doc.line(start.number - 1).text.trim() !== "" ? "\n" : "",
+    after: doc.sliceString(to, end.to).trim() !== ""
+      ? "\n\n"
+      : to === end.to && end.number < doc.lines && doc.line(end.number + 1).text.trim() !== "" ? "\n" : "",
+  };
+}
+
+const BLOCK_LINE = /^(?:#{1,6}\s|[-*+]\s|\d+[.)]\s|>|```|~~~|\||\$\$$)/;
+
+/// Il Markdown convertito, staccato dal testo intorno dove comincia o finisce
+/// con un blocco: in mezzo a una riga un elenco non sarebbe un elenco. Dopo il
+/// solo segno di una voce o di una citazione entra dov'è.
+function blockApart(state: EditorState, markdown: string): string {
+  const { ranges, main } = state.selection;
+  if (ranges.length !== 1) return markdown;
+  const text = markdown.trim();
+  const first = state.doc.lineAt(main.from);
+  const end = state.doc.lineAt(main.to);
+  const head = state.doc.sliceString(first.from, main.from);
+  const tail = state.doc.sliceString(main.to, end.to);
+  const { before, after } = apart(state.doc, main.from, main.to);
+  // In testa a una riga basta l'a capo che c'è, tranne che a una tabella.
+  const opens = BLOCK_LINE.test(text) && !/^[\s>]*(?:[-*+]|\d+[.)])?\s+(?:\[.\]\s+)?$/.test(head)
+    && (head.trim() !== "" || text.startsWith("|"));
+  // Un altro blocco che segue (la voce dopo di un elenco) resta attaccato.
+  const closes = BLOCK_LINE.test(text.slice(text.lastIndexOf("\n") + 1).trimStart())
+    && (tail.trim() !== "" || end.number === state.doc.lines || !BLOCK_LINE.test(state.doc.line(end.number + 1).text.trimStart()));
+  return `${opens ? before : ""}${markdown}${closes ? after : ""}`;
+}
+
 const pasteHandler = EditorView.domEventHandlers({
   paste(event, view) {
     if (view.state.readOnly || view.compositionStarted || !event.clipboardData) return false;
@@ -444,21 +528,14 @@ const pasteHandler = EditorView.domEventHandlers({
       view.dispatch(view.state.replaceSelection(carried), { userEvent: "input.paste" });
       return true;
     }
-    const cells = pastedCells(view, event.clipboardData);
+    // Con più cursori le celle entrano come testo in ognuno: una tabella vuole
+    // un blocco suo.
+    const cells = view.state.selection.ranges.length > 1 ? null : pastedCells(view, event.clipboardData);
     if (cells !== null) {
       event.preventDefault();
       const { from, to } = view.state.selection.main;
-      const doc = view.state.doc;
-      // La tabella sta in un blocco suo: una riga vuota la stacca dal testo
-      // che c'è prima o dopo sulla riga.
-      const start = doc.lineAt(from);
-      const end = doc.lineAt(to);
-      const before = doc.sliceString(start.from, from).trim() !== ""
-        ? "\n\n"
-        : from === start.from && start.number > 1 && doc.line(start.number - 1).text.trim() !== "" ? "\n" : "";
-      const after = doc.sliceString(to, end.to).trim() !== ""
-        ? "\n\n"
-        : to === end.to && end.number < doc.lines && doc.line(end.number + 1).text.trim() !== "" ? "\n" : "";
+      // La tabella sta in un blocco suo.
+      const { before, after } = apart(view.state.doc, from, to);
       const at = from + before.length;
       const offer = cells.embed === null
         ? null
@@ -508,10 +585,10 @@ const pasteHandler = EditorView.domEventHandlers({
       return true;
     }
     if (converter) {
-      const markdown = convert(rich.html, converter);
+      const markdown = convert(rich, converter);
       if (markdown === null) return false;
       event.preventDefault();
-      insert(markdown);
+      insert(blockApart(view.state, markdown));
       return true;
     }
     // Turndown non è ancora arrivato. Gli appunti si leggono adesso — finito
@@ -522,10 +599,10 @@ const pasteHandler = EditorView.domEventHandlers({
     event.preventDefault();
     const plain = event.clipboardData.getData("text/plain");
     void loadConverter()
-      .then((turndown) => convert(rich.html, turndown), () => null)
+      .then((turndown) => convert(rich, turndown), () => null)
       .then((markdown) => {
         const text = markdown ?? plain;
-        if (text) insert(text);
+        if (text && canReceive(view)) insert(markdown === null ? text : blockApart(view.state, markdown));
       });
     return true;
   },
@@ -552,8 +629,7 @@ async function plainClipboardText(): Promise<string | null> {
 export const pastePlainText: Command = (view) => {
   if (view.state.readOnly) return false;
   void plainClipboardText().then((text) => {
-    // Un editor smontato o diventato di sola lettura nel frattempo non riceve niente.
-    if (!text || !view.dom.isConnected || view.state.readOnly) return;
+    if (!text || !canReceive(view)) return;
     view.dispatch(view.state.replaceSelection(textLines(text)), { userEvent: "input.paste", scrollIntoView: true });
   });
   return true;

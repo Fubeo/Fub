@@ -240,10 +240,14 @@ function letterAt(value: HTMLElement, text: string, x: number, y: number): numbe
   if (!(node instanceof Text) || node.data !== text || text === "") return null;
   const range = document.createRange();
   let last = 0;
+  let bottom = Infinity;
   for (let i = 0; i < text.length; i++) {
     range.setStart(node, i);
     range.setEnd(node, i + 1);
     const box = range.getBoundingClientRect();
+    // Oltre la fine della riga cliccata: il cursore resta in fondo a quella.
+    if (box.top >= bottom && bottom > y) return last;
+    if (box.height > 0) bottom = box.bottom;
     if (box.bottom <= y || box.right <= x) last = i + 1;
     else return box.top <= y && x > box.left + box.width / 2 ? i + 1 : i;
   }

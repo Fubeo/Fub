@@ -341,6 +341,73 @@ describe("il catalogo del vault", () => {
     expect(vault.nameOf("Zilla Slab")).toBe("fubdraw-vault-2");
     expect(vault.nameOf("ROBOTO")).toBe("fubdraw-vault-1");
   });
+
+  it("non rilegge l'elenco a catena se files() fallisce, e riprova alla richiesta dopo", async () => {
+    let fail = true;
+    const fake = fakePort([
+      { id: "a.ttf", faces: [staticFace("Alfa")] },
+      { id: "b.ttf", faces: [staticFace("Beta")] },
+    ]);
+    const port: VaultFontPort = {
+      ...fake.port,
+      files: async () => {
+        const list = await fake.port.files();
+        if (fail) throw new Error("elenco non disponibile");
+        return list;
+      },
+    };
+    const vault = new VaultFonts(port, fakeRegistry().registry);
+    const req = { weight: 400, style: "normal" as const, stretch: 100 };
+    const first = vault.want("Alfa", req);
+    await settle();
+    await settle();
+    await settle();
+    expect(fake.listings()).toBe(1);
+    expect(first.state).toBe("absent");
+    fail = false;
+    const second = vault.want("Beta", req);
+    await second.done;
+    await first.done;
+    await settle();
+    expect(fake.listings()).toBe(2);
+    expect(first.state).toBe("ready");
+    expect(second.state).toBe("ready");
+  });
+
+  it("dopo una lettura riuscita, un cambiamento con files() che fallisce lascia intatta la faccia", async () => {
+    let fail = false;
+    const fake = fakePort([{ id: "r.ttf", faces: [staticFace("Roboto")] }]);
+    const port: VaultFontPort = {
+      ...fake.port,
+      files: async () => {
+        const list = await fake.port.files();
+        if (fail) throw new Error("elenco non disponibile");
+        return list;
+      },
+    };
+    const { registry, live } = fakeRegistry();
+    const vault = new VaultFonts(port, registry);
+    const slot = vault.want("Roboto", { weight: 400, style: "normal", stretch: 100 });
+    await slot.done;
+    const source = slot.source;
+    expect(fake.listings()).toBe(1);
+    expect(slot.state).toBe("ready");
+    expect(live().map((face) => face.text)).toEqual(["font:r.ttf"]);
+
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    fail = true;
+    fake.change("r.ttf");
+    vi.advanceTimersByTime(SETTLE_MS);
+    vi.useRealTimers();
+    await settle();
+    await settle();
+    await settle();
+    expect(fake.listings()).toBe(2);
+    expect(slot.state).toBe("ready");
+    expect(slot.source).toBe(source);
+    expect(vault.has("Roboto")).toBe(true);
+    expect(live().map((face) => face.text)).toEqual(["font:r.ttf"]);
+  });
 });
 
 describe("le facce registrate", () => {
@@ -371,6 +438,14 @@ describe("le facce registrate", () => {
     expect(slot.state).toBe("ready");
     expect(faces).toEqual([{ family: "fubdraw-vault-1", text: "font:r.ttf", weight: "700", style: "normal", removed: false }]);
     expect(fake.asked.filter((each) => each.kind === "font_instance")).toEqual([]);
+  });
+
+  it("chiedono all'host una faccia sola che non è la prima del file", async () => {
+    const fake = fakePort([{ id: "r.ttf", faces: [{ ...staticFace("Roboto"), index: 2 }] }]);
+    const { registry, faces } = fakeRegistry();
+    const slot = new VaultFonts(fake.port, registry).want("Roboto", { weight: 400, style: "normal", stretch: 100 });
+    await slot.done;
+    expect(faces.map((face) => face.text)).toEqual(["instance:r.ttf:2:[]"]);
   });
 
   it("chiedono all'host la faccia fissata di un carattere variabile", async () => {
@@ -470,6 +545,50 @@ describe("i caratteri di un disegno", () => {
     expect(fonts.fontNotes().over).toEqual(["Alfa"]);
     expect(fonts.live("Alfa")).toBe('Literata, Inter, "JetBrains Mono"');
     expect(fonts.live("Beta")).toBe('fubdraw-vault-1, Literata, Inter, "JetBrains Mono"');
+  });
+
+  it("una famiglia che supera il tetto rende i byte delle sue facce già contate", async () => {
+    const budget = 1000;
+    const vault = new VaultFonts(
+      fakePort([
+        { id: "a.ttf", faces: [staticFace("Alfa")], size: 600 },
+        { id: "a-bold.ttf", faces: [staticFace("Alfa", 700)], size: 600 },
+        { id: "b.ttf", faces: [staticFace("Beta")], size: 600 },
+      ]).port,
+      fakeRegistry().registry,
+    );
+    const fonts = new DrawingFonts(vault, budget);
+    fonts.useFonts([
+      { family: "Alfa", weight: 400, style: "normal" },
+      { family: "Alfa", weight: 700, style: "normal" },
+      { family: "Beta", weight: 400, style: "normal" },
+    ]);
+    await settle();
+    await settle();
+    expect(fonts.fontNotes().over).toEqual(["Alfa"]);
+    expect(fonts.shown("Beta")).toBe("Beta");
+  });
+
+  it("una famiglia che non ci sta intera non toglie il posto a quella dopo", async () => {
+    const vault = new VaultFonts(
+      fakePort([
+        { id: "a.ttf", faces: [staticFace("Alfa")], size: 600 },
+        { id: "a-bold.ttf", faces: [staticFace("Alfa", 700)], size: 600 },
+        { id: "b.ttf", faces: [staticFace("Beta")], size: 600 },
+      ]).port,
+      fakeRegistry().registry,
+    );
+    const fonts = new DrawingFonts(vault, 1000);
+    // Il grassetto di Alfa si incontra solo dopo Beta.
+    fonts.useFonts([
+      { family: "Alfa", weight: 400, style: "normal" },
+      { family: "Beta", weight: 400, style: "normal" },
+      { family: "Alfa", weight: 700, style: "normal" },
+    ]);
+    await settle();
+    await settle();
+    expect(fonts.fontNotes().over).toEqual(["Alfa"]);
+    expect(fonts.shown("Beta")).toBe("Beta");
   });
 
   it("danno alle immagini le facce pronte col nome della famiglia, e i byte dentro", async () => {
@@ -579,5 +698,88 @@ describe("i caratteri di un disegno", () => {
     expect(live().map((face) => face.text)).toEqual(["font:b.ttf"]);
     two.dispose();
     expect(live()).toEqual([]);
+  });
+
+  it("dopo un primo elenco fallito, catalog() riprova e ritrova la famiglia nel disegno e nel menu", async () => {
+    let fail = true;
+    const fake = fakePort([{ id: "r.ttf", faces: [staticFace("Roboto")] }]);
+    const port: VaultFontPort = {
+      ...fake.port,
+      files: async () => {
+        const list = await fake.port.files();
+        if (fail) throw new Error("elenco non disponibile");
+        return list;
+      },
+    };
+    const vault = new VaultFonts(port, fakeRegistry().registry);
+    const fonts = new DrawingFonts(vault);
+    fonts.useFonts([{ family: "Roboto", weight: 400, style: "normal" }]);
+    await settle();
+    expect(fonts.fontNotes().missing).toEqual(["Roboto"]);
+    expect(fonts.families()).toEqual([]);
+
+    fail = false;
+    fonts.catalog();
+    await settle();
+    await settle();
+    expect(fonts.fontNotes().missing).toEqual([]);
+    expect(fonts.live("Roboto")).toBe('fubdraw-vault-1, Literata, Inter, "JetBrains Mono"');
+    expect(fonts.families()).toEqual([{ name: "Roboto", generic: "sans-serif" }]);
+  });
+
+  it("mentre si riprova un primo elenco fallito non dicono che la famiglia manca", async () => {
+    let fail = true;
+    const fake = fakePort([{ id: "r.ttf", faces: [staticFace("Roboto")] }]);
+    const port: VaultFontPort = {
+      ...fake.port,
+      files: async () => {
+        const list = await fake.port.files();
+        if (fail) throw new Error("elenco non disponibile");
+        return list;
+      },
+    };
+    const vault = new VaultFonts(port, fakeRegistry().registry);
+    await vault.catalog();
+    expect(vault.loaded).toBe(true);
+
+    fail = false;
+    const fonts = new DrawingFonts(vault);
+    const roboto = { family: "Roboto", weight: 400, style: "normal" as const };
+    fonts.useFonts([roboto]);
+    expect(fonts.fontNotes().missing).toEqual([]);
+    expect(fonts.settled({ family: "Roboto", weight: "400", style: "normal" })).toBe(false);
+    expect(fonts.faces([roboto], true)).toBeNull();
+    await settle();
+    await settle();
+    expect(fonts.fontNotes().missing).toEqual([]);
+    expect(fonts.live("Roboto")).toContain("fubdraw-vault-1");
+  });
+
+  it("se files() fallisce sempre, chiede una volta dopo useFonts e una volta per ogni catalog()", async () => {
+    const fake = fakePort([{ id: "r.ttf", faces: [staticFace("Roboto")] }]);
+    const port: VaultFontPort = {
+      ...fake.port,
+      files: async () => {
+        await fake.port.files();
+        throw new Error("elenco non disponibile");
+      },
+    };
+    const vault = new VaultFonts(port, fakeRegistry().registry);
+    const fonts = new DrawingFonts(vault);
+    fonts.useFonts([{ family: "Roboto", weight: 400, style: "normal" }]);
+    await settle();
+    await settle();
+    await settle();
+    expect(fake.listings()).toBe(1);
+
+    fonts.catalog();
+    await settle();
+    await settle();
+    expect(fake.listings()).toBe(2);
+
+    fonts.catalog();
+    await settle();
+    await settle();
+    expect(fake.listings()).toBe(3);
   });
 });

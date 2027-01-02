@@ -11,6 +11,9 @@ import type { EditorState, Text } from "@codemirror/state";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { wikilink, type SyntaxForm } from "../../../../../rules/syntax";
 import { commentsDeclared, containerMath, isMathContainer, nativeInlines, writtenLink } from "../render-inline";
+import { closerAtEnd } from "../blocks/pieces";
+import { BOX } from "../card-rows";
+import { escapePipes } from "../table-model";
 import { MARK_LEN, type CommentThread } from "./syntax";
 import { threadsIn } from "./threads";
 
@@ -39,11 +42,12 @@ export function messageHeader(body: string): MessageHeader {
   const none = { author: null, date: null, text: body.trim() };
   if (body.startsWith("@")) {
     const after = body.slice(1);
-    for (let at = after.indexOf(" "); at >= 0; at = after.indexOf(" ", at + 1)) {
+    const colon = after.indexOf(":");
+    // Il nome non ha due punti: una data più avanti è del testo.
+    for (let at = after.indexOf(" "); at >= 0 && at < colon; at = after.indexOf(" ", at + 1)) {
       const found = dated(after.slice(at + 1));
       if (found) return { author: nonEmpty(after.slice(0, at)), date: found.date, text: found.text };
     }
-    const colon = after.indexOf(":");
     return colon >= 0 ? { author: nonEmpty(after.slice(0, colon)), date: null, text: after.slice(colon + 1).trim() } : none;
   }
   const found = dated(body);
@@ -179,7 +183,7 @@ export function stamp(now: Date): string {
 /// chiusura `<<}` che lo finirebbe prima; in una cella la `|` è `\|`.
 export function cleanMessage(text: string, inCell = false): string {
   let clean = oneLine(text).replace(/<<\}/g, "<< }");
-  if (inCell) clean = clean.replace(/(^|[^\\])\|/g, "$1\\|").replace(/(^|[^\\])\|/g, "$1\\|");
+  if (inCell) clean = escapePipes(clean);
   return clean;
 }
 
@@ -198,8 +202,9 @@ export type CommentPlace =
   /// blocco, e il commento sta nel primo.
   | { readonly kind: "passage"; readonly from: number; readonly to: number; readonly clipped: boolean; readonly inCell: boolean }
   /// Su un punto, in un paragrafo nuovo dopo il blocco che finisce a `at`
-  /// (codice, formula, tabella, HTML): lì un commento non sta.
-  | { readonly kind: "after"; readonly at: number; readonly block: "code" | "math" | "other" }
+  /// (codice, formula, tabella, HTML): lì un commento non sta. `indent` è il
+  /// rientro della voce di elenco che contiene il blocco.
+  | { readonly kind: "after"; readonly at: number; readonly block: "code" | "math" | "other"; readonly indent?: string }
   /// Dove c'è già un commento: si apre quello.
   | { readonly kind: "existing"; readonly discussion: Discussion }
   /// Niente da commentare: una riga vuota, la testata.
@@ -215,6 +220,22 @@ function topBlock(tree: Tree, pos: number): SyntaxNode | null {
   let node: SyntaxNode | null = tree.resolveInner(pos, 1);
   while (node?.parent && node.parent.name !== "Document") node = node.parent;
   return node && node.name !== "Document" ? node : null;
+}
+
+const LIST_NODES: ReadonlySet<string> = new Set(["ListItem", "BulletList", "OrderedList", "Document"]);
+
+/// Il codice chiuso che contiene `pos` dentro una voce di elenco, col rientro
+/// della voce: il commento resta lì, non in fondo a tutto l'elenco. Un codice
+/// rimasto aperto o dentro altro (una citazione) segue la regola generale.
+function listedCode(doc: Text, tree: Tree, pos: number): { block: SyntaxNode; indent: string } | null {
+  let block: SyntaxNode | null = tree.resolveInner(pos, 1);
+  while (block && block.name !== "FencedCode") block = block.parent;
+  if (!block || block.parent?.name !== "ListItem") return null;
+  for (let node: SyntaxNode | null = block.parent; node; node = node.parent) if (!LIST_NODES.has(node.name)) return null;
+  const last = block.lastChild;
+  if (last?.name !== "CodeMark" || last.from === block.from) return null;
+  const line = doc.lineAt(block.from);
+  return { block, indent: line.text.slice(0, block.from - line.from).replace(/\S/g, " ") };
 }
 
 /// Il contenitore di testo che contiene `pos`: un paragrafo, un titolo, una
@@ -238,6 +259,10 @@ function containerText(doc: Text, container: SyntaxNode): Span {
       if (child.from <= from + 1) from = Math.max(from, child.to);
       else to = Math.min(to, child.from);
     }
+  }
+  // La casella con uno stato scelto (`[/]`) per la grammatica è testo.
+  if (container.parent?.name === "ListItem" && container.name === "Paragraph" && container.prevSibling?.name === "ListMark") {
+    from += BOX.exec(doc.sliceString(from, Math.min(to, from + 8)))?.[0].length ?? 0;
   }
   while (from < to && /\s/.test(doc.sliceString(from, from + 1))) from += 1;
   while (to > from && /\s/.test(doc.sliceString(to - 1, to))) to -= 1;
@@ -299,12 +324,13 @@ export function placeComment(state: EditorState, forms?: readonly SyntaxForm[]):
   if (existing) return { kind: "existing", discussion: existing };
   const container = containerAt(tree, selection.from);
   if (!container) {
-    const block = topBlock(tree, selection.from);
+    const listed = listedCode(doc, tree, selection.from);
+    const block = listed?.block ?? topBlock(tree, selection.from);
     if (!block || block.name === "FrontMatter" || block.name === "Frontmatter") return { kind: "none" };
     const end = doc.lineAt(Math.max(block.from, block.to - (doc.sliceString(block.to - 1, block.to) === "\n" ? 1 : 0))).to;
     const fence = block.name === "FencedCode" ? doc.lineAt(block.from).text.trim().replace(/^[`~]+/, "").trim().split(/\s/)[0] : "";
     const kind = fence === "math" || fence === "latex" ? "math" : CODE_BLOCKS[block.name] ?? "other";
-    return { kind: "after", at: end, block: kind };
+    return { kind: "after", at: end, block: kind, ...(listed && { indent: listed.indent }) };
   }
   const own = containerText(doc, container);
   if (own.from >= own.to) return { kind: "none" };
@@ -325,7 +351,7 @@ export function placeComment(state: EditorState, forms?: readonly SyntaxForm[]):
 /// Le modifiche che scrivono il commento nuovo `message` (già intero, coi due
 /// segni) al posto `place`, e il punto da cui la discussione si guarda dopo.
 export function newCommentChanges(
-  doc: Text,
+  state: EditorState,
   place: Extract<CommentPlace, { kind: "passage" | "after" }>,
   message: string,
 ): { changes: { from: number; to?: number; insert: string }[]; anchor: number } {
@@ -335,9 +361,21 @@ export function newCommentChanges(
       anchor: place.from + MARK_LEN,
     };
   }
+  const { doc } = state;
   const nextLine = place.at < doc.length ? doc.lineAt(place.at + 1) : null;
+  // In una voce di elenco il commento sta subito sotto il codice, rientrato
+  // come lui: una riga vuota allargherebbe tutto l'elenco.
+  if (place.indent !== undefined) {
+    const text = nextLine?.text.trim() ?? "";
+    const gap = `\n${place.indent}`;
+    const tail = text !== "" && !/^(?:[-*+]|\d{1,9}[.)])(?:\s|$)/.test(text) ? "\n" : "";
+    return { changes: [{ from: place.at, insert: `${gap}${message}${tail}` }], anchor: place.at + gap.length };
+  }
   const tail = nextLine && nextLine.text.trim() !== "" ? "\n" : "";
-  return { changes: [{ from: place.at, insert: `\n\n${message}${tail}` }], anchor: place.at + 2 };
+  // Dentro un blocco lasciato aperto in fondo alla nota sarebbe testo suo.
+  const closer = doc.sliceString(place.at).trim() === "" ? closerAtEnd(state) : "";
+  const gap = `${closer && `\n${closer}`}\n\n`;
+  return { changes: [{ from: place.at, insert: `${gap}${message}${tail}` }], anchor: place.at + gap.length };
 }
 
 /// Il commento nuovo si legge davvero come commento nello stato `after`?

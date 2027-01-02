@@ -300,6 +300,29 @@ describe("il puntatore con la barra della formula aperta", () => {
     expect(sheet.written()).toBe("[]");
   });
 
+  it.each([
+    ["la barra a destra", { clientX: 607, clientY: 200 }],
+    ["la barra in basso", { clientX: 200, clientY: 407 }],
+  ])("nella cella aperta %s fa scorrere e non conferma; il vuoto oltre le celle conferma", async (_name, at) => {
+    const sheet = await opened("9");
+    sized(sheet);
+    const press = (where: { clientX: number; clientY: number }): void => {
+      sheet.viewport.dispatchEvent(new PointerEvent("pointerdown", { ...point, buttons: 1, ...where }));
+      const mouse = new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0, ...where });
+      if (sheet.viewport.dispatchEvent(mouse)) sheet.viewport.focus();
+      sheet.viewport.dispatchEvent(new PointerEvent("pointerup", { ...point, ...where }));
+    };
+    press(at);
+    await sheet.turns();
+    field(sheet).dispatch({ changes: { from: 1, insert: "1" }, userEvent: "input" });
+    expect(sheet.engine.editingDraft()).toBe("91");
+    expect(sheet.written()).toBe("[]");
+    press({ clientX: 599, clientY: 399 });
+    await sheet.turns();
+    expect(sheet.engine.editingDraft()).toBeNull();
+    expect(sheet.shown(3, 1)).toBe("91");
+  });
+
   it("la barra di scorrimento con la barra della formula non toccata: niente cambia", async () => {
     const sheet = await inBar("9");
     sized(sheet);
@@ -396,6 +419,22 @@ describe("la barra della formula di una cella aperta", () => {
     expect(sheet.engine.editingDraft()).toBe("7");
     expect(warning.hidden).toBe(false);
     [...warning.querySelectorAll("button")].find((button) => button.textContent === t("grid.draft.take"))!.click();
+    await sheet.turns();
+    expect(sheet.engine.editingDraft()).toBeNull();
+    expect(sheet.shown(3, 1)).toBe("altro");
+  });
+
+  it("«la cella è cambiata» si sceglie col tasto Tab anche dalla barra", async () => {
+    const sheet = await inBar("9");
+    sheet.engine.syncDoc(gridJournalText(recordGridJournal(parseGridJournal(""), { sheet: "s1", row: "r3", column: "c1" }, sheet.grid.disk("s1", "r3", "c1"), "altro")));
+    await sheet.turns();
+    const warning = sheet.host.querySelector<HTMLElement>(".grid-draft-notice")!;
+    expect(warning.hidden).toBe(false);
+    const take = [...warning.querySelectorAll("button")].find((button) => button.textContent === t("grid.draft.take"))!;
+    take.focus();
+    await sheet.turns();
+    expect(sheet.engine.editingDraft()).toBe("9");
+    take.click();
     await sheet.turns();
     expect(sheet.engine.editingDraft()).toBeNull();
     expect(sheet.shown(3, 1)).toBe("altro");

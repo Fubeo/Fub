@@ -18,6 +18,8 @@
 /// La cartella del cestino, dentro il vault.
 pub const TRASH_DIR: &str = ".trash";
 
+use super::path_policy::MAX_SEGMENT_BYTES;
+
 /// Il nome del file, senza la cartella che lo conteneva.
 ///
 /// È il primo passo del cestino piatto: `Progetti/Idea.md` ci entra come
@@ -30,11 +32,27 @@ pub fn file_name_of(path: &str) -> &str {
 ///
 /// Il suffisso va **prima** dell'estensione, non dopo: un file che finisce per
 /// `.md` resta un file markdown, aperto da Obsidian come dagli altri.
+///
+/// Un nome che col timbro passerebbe [`MAX_SEGMENT_BYTES`] perde la fine dello
+/// stelo: il nome intero lo dice il record del cestino, e senza accorciarlo la
+/// nota non si potrebbe cestinare.
 pub fn stamped_name(name: &str, stamp: &str) -> String {
+    let room = MAX_SEGMENT_BYTES.saturating_sub(stamp.len() + 1);
     match name.rsplit_once('.') {
-        Some((stem, ext)) if !stem.is_empty() => format!("{stem}.{stamp}.{ext}"),
-        _ => format!("{name}.{stamp}"),
+        Some((stem, ext)) if !stem.is_empty() && ext.len() + 1 < room => {
+            format!("{}.{stamp}.{ext}", head(stem, room - ext.len() - 1))
+        }
+        _ => format!("{}.{stamp}", head(name, room)),
     }
+}
+
+/// L'inizio di `text` che sta in `bytes` byte, senza spezzare un carattere.
+fn head(text: &str, bytes: usize) -> &str {
+    let mut end = bytes.min(text.len());
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    &text[..end]
 }
 
 /// L'inverso di [`stamped_name`]: il nome originale di un file cestinato.
@@ -121,6 +139,21 @@ mod tests {
             stamped_name(".env", "2026-07-24T15-30-00"),
             ".env.2026-07-24T15-30-00"
         );
+    }
+
+    #[test]
+    fn a_long_name_makes_room_for_the_stamp() {
+        let stamp = "2026-07-24T15-30-00";
+        for name in [
+            format!("{}.md", "è".repeat(126)),
+            "a".repeat(255),
+            format!("a.{}", "b".repeat(253)),
+        ] {
+            let stamped = stamped_name(&name, stamp);
+            assert!(stamped.len() <= MAX_SEGMENT_BYTES, "{stamped}");
+            assert!(stamped.contains(stamp), "{stamped}");
+        }
+        assert!(stamped_name(&format!("{}.md", "a".repeat(252)), stamp).ends_with(".md"));
     }
 
     #[test]

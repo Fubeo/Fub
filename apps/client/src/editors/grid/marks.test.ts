@@ -1,14 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   clipRect,
-  cornerPiece,
   cornerSeen,
   cornerZone,
   edgeParts,
   looseRect,
   rectPieces,
   selectionParts,
-  wholeRect,
   type Bands,
   type Rect,
 } from "./marks";
@@ -116,9 +114,6 @@ describe("rectPieces", () => {
 });
 
 describe("i segni d'angolo", () => {
-  // Il quadratino: 6 × 6 px col centro sull'angolo di fine.
-  const handle = (x: number, y: number): Rect => ({ x: x - 3, y: y - 3, w: 6, h: 6 });
-
   it("sul filo della colonna bloccata: l'angolo d'inizio di B5 è del corpo, quello di fine di A5 della colonna ferma", () => {
     expect(cornerZone(colX(1), rowY(4), true, COLUMN_ONLY)).toBe("body");
     expect(cornerZone(colX(1), rowY(5), false, COLUMN_ONLY)).toBe("left");
@@ -129,27 +124,6 @@ describe("i segni d'angolo", () => {
     expect(cornerZone(colX(1), rowY(1), false, FROZEN)).toBe("corner");
     expect(cornerZone(colX(2), rowY(1), false, FROZEN)).toBe("top");
     expect(cornerZone(colX(1), rowY(2), false, FROZEN)).toBe("left");
-  });
-
-  it("un segno d'angolo è un pezzo solo e intero, anche sul filo", () => {
-    for (const [x, y, bands] of [
-      [colX(1), rowY(5), COLUMN_ONLY],
-      [colX(2), rowY(1), FROZEN],
-      [colX(1), rowY(1), FROZEN],
-      [colX(3), rowY(6), FROZEN],
-    ] as const) {
-      const rect = handle(x, y);
-      const piece = cornerPiece(rect, { x, y, start: false }, bands);
-      expect(piece.rect.w).toBe(6);
-      expect(piece.rect.h).toBe(6);
-      expect(piece.rect).toEqual(wholeRect(piece.zone, rect, bands));
-    }
-  });
-
-  it("il quadratino di A5 sta nella colonna ferma, sotto la testa", () => {
-    const piece = cornerPiece(handle(colX(1), rowY(5)), { x: colX(1), y: rowY(5), start: false }, COLUMN_ONLY);
-    expect(piece.zone).toBe("left");
-    expect(piece.rect).toEqual({ x: colX(1) - 3, y: rowY(5) - 3 - COLUMN_ONLY.top, w: 6, h: 6 });
   });
 
   it("dopo uno scorrimento di lato l'inizio di B5 passa sotto la fascia, la fine di A5 resta sul filo", () => {

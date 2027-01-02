@@ -213,6 +213,10 @@ export const EFFECTS: readonly string[] = ["filter", "clip-path", "mask", "mix-b
 /// I contenitori che non disegnano niente da sé.
 const PURE: ReadonlySet<string> = new Set(["g", "a", "svg", "switch"]);
 
+/// Gli elementi con un riquadro loro, che `overflow` taglia o lascia uscire.
+/// Senza una dichiarazione lo taglia il browser, tranne sulla radice.
+const BOXED: ReadonlySet<string> = new Set(["svg", "image", "symbol", "marker", "pattern", "foreignObject"]);
+
 /// Gli elementi i cui figli non si disegnano dove stanno, ma dove li si usa.
 export const RESOURCES: ReadonlySet<string> = new Set([
   "defs", "symbol", "marker", "pattern", "clipPath", "mask", "linearGradient", "radialGradient", "filter", "font", "font-face",
@@ -289,9 +293,10 @@ export const inherits = (p: string): boolean => p.startsWith("--") || INHERITED.
 const isSvg = (node: StyleNode): boolean => node.uri === SVG_NS;
 
 /// Vero se la proprietà `p` si vede su `node`: un riempimento su una forma o
-/// su un testo, un carattere su un testo, un effetto dovunque. Un elemento
-/// che non si conosce, o che non è SVG, vede tutto.
-export function renders(node: StyleNode, p: string): boolean {
+/// su un testo, un carattere su un testo, un effetto dovunque, `clip-rule`
+/// sulle forme e sui testi di un ritaglio. Un elemento che non si conosce, o
+/// che non è SVG, vede tutto.
+export function renders(node: CascadeNode, p: string): boolean {
   if (!isSvg(node)) return true;
   const local = node.local;
   if (SILENT.has(local)) return false;
@@ -299,15 +304,23 @@ export function renders(node: StyleNode, p: string): boolean {
   if (local === "use" || local === "foreignObject") return true;
   const geometry = GEOMETRY.get(p);
   if (geometry !== undefined) return geometry.has(local);
+  if (p === "overflow" && BOXED.has(local)) return true;
   if (PURE.has(local) || RESOURCES.has(local)) return false;
   if (local === "stop") return p === "stop-color" || p === "stop-opacity";
   if (local.startsWith("fe")) return p === "flood-color" || p === "flood-opacity" || p === "lighting-color" || p === "color-interpolation-filters";
   if (local === "image") return p === "image-rendering" || p === "visibility";
+  if (p === "clip-rule" && (SHAPES.has(local) || TEXTS.has(local))) return clipping(node);
   const text = p.startsWith("font") || p.startsWith("text-") || p.startsWith("-webkit-text") || TEXT_EXTRA.has(p);
   if (TEXTS.has(local)) return text || PAINT.has(p) || p === "visibility";
   if (SHAPES.has(local)) return PAINT.has(p) || p === "visibility" || (MARKED.has(local) && p.startsWith("marker"));
   // Un elemento SVG che qui non si conosce.
   return true;
+}
+
+/// Vero se `node` sta in un ritaglio.
+function clipping(node: CascadeNode): boolean {
+  for (let at = node.parent; at !== null; at = at.parent) if (isSvg(at) && at.local === "clipPath") return true;
+  return false;
 }
 
 /// Vero se `p` è un attributo di presentazione di `node`.
@@ -530,7 +543,7 @@ function colorFunctions(text: string): string {
   return text.replace(/rgba?\(([\d.]+)(?:,| )([\d.]+)(?:,| )([\d.]+)(?:(?:,|\/)([\d.]+%?))?\)/g, (whole, r: string, g: string, b: string, a?: string) => {
     let alpha = 1;
     if (a !== undefined) alpha = a.endsWith("%") ? Number(a.slice(0, -1)) / 100 : Number(a);
-    if (![r, g, b].every((n) => Number.isFinite(Number(n)))) return whole;
+    if (![r, g, b, alpha].every((n) => Number.isFinite(Number(n)))) return whole;
     return hex(Number(r), Number(g), Number(b), alpha);
   });
 }
@@ -637,8 +650,9 @@ function cssStep(name: string, args: readonly string[]): Matrix | null {
     case "scale":
     case "scalex":
     case "scaley": {
-      const n = args.map((arg) => (arg.endsWith("%") ? Number(arg.slice(0, -1)) / 100 : Number(arg)));
-      if (n.some(Number.isNaN) || n.length === 0 || n.length > (name === "scale" ? 2 : 1)) return null;
+      // Una percentuale vale solo in alcuni motori: qui non si calcola.
+      const n = numbers();
+      if (n === null || n.length === 0 || n.length > (name === "scale" ? 2 : 1)) return null;
       if (name === "scalex") return [n[0]!, 0, 0, 1, 0, 0];
       if (name === "scaley") return [1, 0, 0, n[0]!, 0, 0];
       return [n[0]!, 0, 0, n[1] ?? n[0]!, 0, 0];
@@ -667,6 +681,9 @@ function cssStep(name: string, args: readonly string[]): Matrix | null {
 // La cascata.
 // ---------------------------------------------------------------------------
 
+/// Le proprietà che spostano un elemento.
+const MOVES: readonly string[] = ["transform", "transform-origin", "transform-box", "translate", "rotate", "scale"];
+
 /// Ciò che vince fra le dichiarazioni di una proprietà su un elemento: il
 /// valore scritto, `null` se nessuno lo scrive, `"unset"` per una variabile
 /// che non c'è; da dove viene; e i dubbi che lo precedono.
@@ -694,6 +711,13 @@ export class Cascade {
   private readonly alphas = new Map<CascadeNode, Alpha>();
   private readonly windows = new Map<CascadeNode, Window | null>();
   private readonly resolving = new Set<string>();
+  /// Le variabili di un cerchio (`--a` che usa `--b` che usa `--a`), che non
+  /// valgono tutte, anche se hanno un'alternativa; e la prima, fra quelle
+  /// ancora aperte, a cui ciascuna torna.
+  private readonly circles = new Map<string, string>();
+  /// I valori nel dubbio da cui dipende quello che si sta calcolando: una
+  /// variabile, il colore, la dimensione del carattere.
+  private leaning: Value[] = [];
   /// I contesti: ciò che un elemento riceve al posto di ciò che gli dà il
   /// genitore, come il contenuto di un simbolo lo riceve dal `use` che lo
   /// mostra.
@@ -839,7 +863,10 @@ export class Cascade {
   /// Il valore di `p` su `node`.
   value(node: CascadeNode, p: string): Value {
     const known = this.values.get(node)?.get(p);
-    if (known !== undefined) return known;
+    if (known !== undefined) {
+      if (this.circles.size > 0) this.reenter(`${this.identity(node)}\u0000${p}`);
+      return known;
+    }
     // Prima gli antenati, dall'alto: niente ricorsione lungo l'albero.
     const chain: CascadeNode[] = [];
     for (let at = node.parent; at !== null && this.values.get(at)?.get(p) === undefined; at = at.parent) chain.push(at);
@@ -847,24 +874,80 @@ export class Cascade {
     return this.compute(node, p);
   }
 
+  /// Segna come cerchio ciò che sta fra `key` e la fine di ciò che si sta
+  /// calcolando.
+  private circle(key: string): void {
+    let inside = false;
+    for (const each of this.resolving) {
+      inside ||= each === key;
+      if (!inside) continue;
+      const back = this.circles.get(each);
+      // Chi torna più indietro tiene il suo punto.
+      if (back === undefined || !this.resolving.has(back) || this.before(key, back)) this.circles.set(each, key);
+    }
+  }
+
+  /// Vero se `a` è aperta da prima di `b`.
+  private before(a: string, b: string): boolean {
+    for (const each of this.resolving) if (each === a || each === b) return each === a && a !== b;
+    return false;
+  }
+
+  /// `key` è già calcolata: se tornava a una variabile ancora aperta, chi la
+  /// usa sta nello stesso cerchio.
+  private reenter(key: string): void {
+    const back = this.circles.get(key);
+    if (back !== undefined && this.resolving.has(back)) this.circle(back);
+  }
+
   private compute(node: CascadeNode, p: string): Value {
     const known = this.values.get(node)?.get(p);
     if (known !== undefined) return known;
     const key = `${this.identity(node)}\u0000${p}`;
-    if (this.resolving.has(key)) return MISSING;
+    if (this.resolving.has(key)) {
+      this.circle(key);
+      return MISSING;
+    }
+    this.circles.delete(key);
     this.resolving.add(key);
+    const outer = this.leaning;
+    this.leaning = [];
     let value: Value;
     try {
       const won = this.won(node, p);
       value = this.resolve(node, p, won.text);
+      if (p.startsWith("--") && this.circles.has(key)) value = MISSING;
+      // Un valore calcolato da uno nel dubbio è nel dubbio anche lui: scritto
+      // com'è adesso, perderebbe l'altro.
+      if (this.leaning.length > 0) value = { ...value, key: `${this.leaning.map((each) => each.key).join(",")}>${value.key}`, doubt: value.doubt ?? this.leaning[0]!.doubt };
       if (won.marks.length > 0) value = { ...value, key: `${won.marks.join(",")};${value.key}`, doubt: won.doubt };
     } finally {
+      this.leaning = outer;
       this.resolving.delete(key);
     }
     let map = this.values.get(node);
     if (map === undefined) this.values.set(node, (map = new Map()));
     map.set(p, value);
     return value;
+  }
+
+  /// `value`, che serve a calcolarne un altro: se è nel dubbio, si segna.
+  private lean(value: Value): Value {
+    if (value.doubt !== null) this.leaning.push(value);
+    return value;
+  }
+
+  /// `text` coi `var()` sostituiti, fuori dal calcolo di un valore: `null` se
+  /// una variabile manca; e le chiavi di quelle nel dubbio.
+  private settled(node: CascadeNode, text: string): { readonly text: string | null; readonly unsure: readonly string[] } {
+    const outer = this.leaning;
+    this.leaning = [];
+    try {
+      const out = this.substitute(node, text);
+      return { text: out, unsure: this.leaning.map((each) => each.key) };
+    } finally {
+      this.leaning = outer;
+    }
   }
 
   /// Il valore di `p` che `node` riceve dal genitore, o dal suo contesto.
@@ -894,9 +977,16 @@ export class Cascade {
     return { key: normal(text), text, attr: true, own: true, doubt: null, number: null };
   }
 
+  /// Il valore di `p`, che non si eredita, su `node` senza una dichiarazione:
+  /// quello che gli dà il browser, o quello iniziale.
+  private browser(node: CascadeNode, p: string): Value {
+    if (p !== "overflow" || node.parent === null || !isSvg(node) || !BOXED.has(node.local)) return this.initial(p);
+    return { key: "hidden", text: "hidden", attr: true, own: true, doubt: null, number: null };
+  }
+
   /// Il valore di `p` su `node` per il testo `text` che ha vinto.
   private resolve(node: CascadeNode, p: string, written: string | null): Value {
-    if (written === null) return inherits(p) ? this.parentValue(node, p) : this.initial(p);
+    if (written === null) return inherits(p) ? this.parentValue(node, p) : this.browser(node, p);
     let text = written;
     // Una proprietà da un `font` con variabili: si sostituiscono, poi si
     // scioglie.
@@ -924,8 +1014,9 @@ export class Cascade {
       case "initial":
         return this.initial(p);
       case "unset":
-      case "revert":
         return inherits(p) ? this.parentValue(node, p) : this.initial(p);
+      case "revert":
+        return inherits(p) ? this.parentValue(node, p) : this.browser(node, p);
       case "revert-layer":
         return { key: `revert-layer#${doubts++}`, text: null, attr: false, own: true, doubt: null, number: null };
     }
@@ -942,7 +1033,7 @@ export class Cascade {
     let written: string | null = text;
     let suffix = "";
     if (/currentcolor/i.test(text)) {
-      const color = p === "color" ? this.parentValue(node, "color") : this.value(node, "color");
+      const color = this.lean(p === "color" ? this.parentValue(node, "color") : this.value(node, "color"));
       if (color.text !== null && color.attr) written = text.replace(/currentcolor/gi, color.text);
       else {
         written = null;
@@ -950,11 +1041,13 @@ export class Cascade {
       }
     }
     if (written !== null && /\d(?:r?em|ex|ch|cap|ic|r?lh)\b/i.test(written)) {
-      const size = this.value(node, "font-size");
-      const root = this.value(this.root, "font-size");
+      // Si guarda solo la dimensione che serve: `rem` e `rlh` partono dalla
+      // radice, le altre unità dall'elemento.
+      const size = /\d(?:em|ex|ch|cap|ic|lh)\b/i.test(written) ? this.lean(this.value(node, "font-size")) : null;
+      const root = /\dr(?:em|lh)\b/i.test(written) ? this.lean(this.value(this.root, "font-size")) : null;
       let unknown = false;
       written = written.replace(/([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)(r?em|ex|ch|cap|ic|r?lh)\b/gi, (whole, n: string, unit: string) => {
-        const base = unit.toLowerCase() === "em" ? size.number : unit.toLowerCase() === "rem" ? root.number : null;
+        const base = unit.toLowerCase() === "em" ? size!.number : unit.toLowerCase() === "rem" ? root!.number : null;
         if (base === null) {
           unknown = true;
           return whole;
@@ -962,7 +1055,8 @@ export class Cascade {
         return `${formatNumber(Number(n) * base, PLACES)}px`;
       });
       if (unknown) {
-        suffix += `|fs=${size.key}`;
+        if (size !== null) suffix += `|fs=${size.key}`;
+        if (root !== null) suffix += `|rs=${root.key}`;
         written = null;
       }
     }
@@ -995,7 +1089,7 @@ export class Cascade {
       const inner = text.slice(at + 4, end);
       const comma = topComma(inner);
       const name = (comma < 0 ? inner : inner.slice(0, comma)).trim();
-      const variable = name.startsWith("--") ? this.value(node, name) : MISSING;
+      const variable = name.startsWith("--") ? this.lean(this.value(node, name)) : MISSING;
       if (variable.text !== null) out += variable.text;
       else if (comma >= 0) {
         const fallback = inner.slice(comma + 1);
@@ -1015,16 +1109,16 @@ export class Cascade {
     const sized = (px: number): Value => ({ key: canonical(px), text: `${formatNumber(px, PLACES)}px`, attr: true, own: true, doubt: null, number: px });
     const keyword = FONT_SIZES.get(t);
     if (keyword !== undefined) return sized(keyword);
-    if ((t === "larger" || t === "smaller") && parent.number !== null) return sized(t === "larger" ? parent.number * 1.2 : parent.number / 1.2);
+    if ((t === "larger" || t === "smaller") && parent.number !== null) return sized(t === "larger" ? this.lean(parent).number! * 1.2 : this.lean(parent).number! / 1.2);
     const match = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)([a-z%]*)$/.exec(t);
     if (match !== null) {
       const n = Number(match[1]);
       const unit = match[2]!;
       const scale = ABSOLUTE.get(unit);
       if (scale !== undefined) return sized(n * scale);
-      if ((unit === "em" || unit === "%") && parent.number !== null) return sized((parent.number * n) / (unit === "%" ? 100 : 1));
+      if ((unit === "em" || unit === "%") && parent.number !== null) return sized((this.lean(parent).number! * n) / (unit === "%" ? 100 : 1));
       if (unit === "rem") {
-        const root = node === this.root ? 16 : this.value(this.root, "font-size").number;
+        const root = node === this.root ? 16 : this.lean(this.value(this.root, "font-size")).number;
         if (root !== null) return sized(root * n);
       }
     }
@@ -1039,7 +1133,7 @@ export class Cascade {
     else if (t === "bold") n = 700;
     else if (/^\d+(?:\.\d+)?$/.test(t)) n = Number(t);
     else if (t === "bolder" || t === "lighter") {
-      const parent = this.parentValue(node, "font-weight").number;
+      const parent = this.lean(this.parentValue(node, "font-weight")).number;
       if (parent !== null) {
         if (t === "bolder") n = parent < 350 ? 400 : parent < 550 ? 700 : Math.max(parent, 900);
         else n = parent < 100 ? parent : parent < 550 ? 100 : parent < 750 ? 400 : 700;
@@ -1054,9 +1148,10 @@ export class Cascade {
   // -------------------------------------------------------------------------
 
   /// La trasformazione di `node`, da sola: la matrice, o `null` se non si sa
-  /// calcolare, e come è scritta.
-  own(node: CascadeNode): { readonly m: Matrix | null; readonly text: string; readonly css: boolean } {
-    if (!isSvg(node)) return { m: IDENTITY, text: "", css: false };
+  /// calcolare; se la dà il CSS; e una chiave che dice da che cosa dipende,
+  /// per confrontare due trasformazioni che non si sanno calcolare.
+  own(node: CascadeNode): { readonly m: Matrix | null; readonly key: string; readonly css: boolean } {
+    if (!isSvg(node)) return { m: IDENTITY, key: "", css: false };
     const won = this.won(node, "transform");
     let m: Matrix | null = IDENTITY;
     let text = won.text ?? "";
@@ -1064,26 +1159,22 @@ export class Cascade {
     if (won.marks.length > 0) m = null;
     else if (won.from === "attr") m = svgTransform(text) ?? IDENTITY;
     else if (css) {
-      if (hasVar(text)) text = this.substitute(node, text) ?? "none";
+      const settled = hasVar(text) ? this.settled(node, text) : { text, unsure: [] };
+      text = settled.text ?? "none";
       const keyword = text.trim().toLowerCase();
-      m = keyword === "initial" || keyword === "unset" || keyword === "revert" ? IDENTITY : keyword === "inherit" || keyword === "revert-layer" ? null : cssTransform(text);
+      m = settled.unsure.length > 0 ? null : keyword === "initial" || keyword === "unset" || keyword === "revert" ? IDENTITY : keyword === "inherit" || keyword === "revert-layer" ? null : cssTransform(text);
     }
     // Un'origine in misure assolute sposta il punto fermo della
     // trasformazione; una che dipende dal riquadro, o un riquadro che non è
     // quello di SVG, non si sa calcolare.
     if (m !== null && !same(m, IDENTITY)) {
-      const origin = this.declared.has("transform-origin") ? this.won(node, "transform-origin") : null;
-      const box = this.declared.has("transform-box") ? this.won(node, "transform-box") : null;
-      if (box !== null && box.text !== null && (box.marks.length > 0 || !/^\s*view-box\s*$/i.test(box.text))) m = null;
-      else if (origin !== null && origin.text !== null) {
-        const at = origin.marks.length > 0 || hasVar(origin.text) ? null : cssOrigin(origin.text, origin.from === "attr");
-        m = at === null ? null : compose(compose(translate(at[0], at[1]), m), translate(-at[0], -at[1]));
-      }
+      const at = this.origin(node);
+      m = at === null ? null : compose(compose(translate(at[0], at[1]), m), translate(-at[0], -at[1]));
     }
     for (const name of ["translate", "rotate", "scale"]) {
       if (!this.declared.has(name)) continue;
-      const other = this.won(node, name).text;
-      if (other !== null && !/^\s*(?:none|initial|unset|revert)\s*$/i.test(other)) m = null;
+      const other = this.won(node, name);
+      if (other.marks.length > 0 || (other.text !== null && !/^\s*(?:none|initial|unset|revert)\s*$/i.test(other.text))) m = null;
     }
     // Un `svg` dentro il disegno porta ciò che contiene nella sua finestra,
     // dopo la sua trasformazione.
@@ -1091,7 +1182,32 @@ export class Cascade {
       const window = this.window(node);
       m = window === null ? null : compose(m, window.m);
     }
-    return { m, text, css };
+    return { m, key: m === null ? this.moves(node) : "", css };
+  }
+
+  /// Tutto ciò che decide la trasformazione di `node`, com'è scritto, coi
+  /// dubbi che lo precedono: due elementi con la stessa chiave si muovono
+  /// allo stesso modo anche dove il disegno si guarda in un altro modo.
+  private moves(node: CascadeNode): string {
+    let key = "";
+    for (const name of MOVES) {
+      const won = this.won(node, name);
+      if (won.text === null && won.marks.length === 0) continue;
+      const settled = won.text !== null && hasVar(won.text) ? this.settled(node, won.text) : { text: won.text, unsure: [] };
+      key += `|${name}=${won.marks.join(",")};${settled.unsure.join(",")}>${settled.text === null ? "" : normal(settled.text)}`;
+    }
+    return key;
+  }
+
+  /// Il punto fermo della trasformazione di `node`, da un foglio, da `style`
+  /// o dall'attributo; `null` se non si sa calcolare.
+  origin(node: CascadeNode): readonly [number, number] | null {
+    const box = this.won(node, "transform-box");
+    if (box.marks.length > 0 || (box.text !== null && !/^\s*view-box\s*$/i.test(box.text))) return null;
+    const origin = this.won(node, "transform-origin");
+    if (origin.marks.length > 0) return null;
+    if (origin.text === null) return [0, 0];
+    return hasVar(origin.text) ? null : cssOrigin(origin.text, origin.from === "attr");
   }
 
   /// Il valore di `p` che vince su `node`, com'è scritto: `null` se nessuno
@@ -1206,7 +1322,7 @@ export class Cascade {
       const at = chain[k]!;
       const parent = at.parent === null ? { m: IDENTITY, sym: "" } : this.worlds.get(at.parent)!;
       const own = this.own(at);
-      out = own.m !== null ? { m: compose(parent.m, own.m), sym: parent.sym } : { m: IDENTITY, sym: `${parent.sym}|${parent.m.map(canonical).join(" ")}*${this.identity(at)}:${normal(own.text)}` };
+      out = own.m !== null ? { m: compose(parent.m, own.m), sym: parent.sym } : { m: IDENTITY, sym: `${parent.sym}|${parent.m.map(canonical).join(" ")}*${this.identity(at)}:${own.key}` };
       this.worlds.set(at, out);
     }
     return out;

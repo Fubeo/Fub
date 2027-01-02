@@ -21,6 +21,7 @@ import { closeContextMenu } from "../../../ui/menu";
 import { readingOf } from "../../../ui/read-progress";
 import { createPaneMap } from "./pane-map";
 import { renderSwitcherPreview } from "./preview";
+import { isTab } from "../../../kit/sign-key";
 
 export const SW_TAP = 170;
 
@@ -29,6 +30,9 @@ export interface TabSwitcherOptions {
   readonly mod?: string;
   readonly step?: number;
   readonly paneId?: string;
+  /// Chi ha aperto la tavola con un clic aspetta anche il doppio clic: il
+  /// secondo colpo, se cade ancora sopra `over`, chiude la tavola e fa `run`.
+  readonly second?: { readonly over: Element; readonly run: () => void } | undefined;
 }
 
 interface SwitcherState {
@@ -415,6 +419,19 @@ export function openTabSwitcher(options: TabSwitcherOptions = {}): void {
     renderList();
   });
   escBtn.addEventListener("click", () => closeTabSwitcher(false));
+  const second = options.second;
+  if (second) {
+    // In cattura: il doppio clic vale anche se la carta copre quel punto.
+    host.addEventListener("click", (event) => {
+      if (event.detail !== 2) return;
+      const at = second.over.getBoundingClientRect();
+      if (event.clientX < at.left || event.clientX > at.right || event.clientY < at.top || event.clientY > at.bottom) return;
+      event.stopPropagation();
+      event.preventDefault();
+      closeTabSwitcher(false);
+      second.run();
+    }, { capture: true });
+  }
   host.addEventListener("click", (event) => {
     if (event.target === host) {
       closeTabSwitcher(false);
@@ -487,7 +504,7 @@ export function mountTabSwitcher(lifetime: Lifetime): void {
         closeTabSwitcher(false);
         return;
       }
-      if (event.key === "Tab" || (event.ctrlKey && event.code === "Tab")) {
+      if (isTab(event) || (event.ctrlKey && event.code === "Tab")) {
         event.preventDefault();
         event.stopPropagation();
         // Il fuoco finito fuori dalla tavola torna dentro, e la scelta resta.
@@ -514,7 +531,7 @@ export function mountTabSwitcher(lifetime: Lifetime): void {
       }
       return;
     }
-    if (event.ctrlKey && !event.altKey && !event.metaKey && event.key === "Tab") {
+    if (event.ctrlKey && !event.altKey && !event.metaKey && isTab(event)) {
       if (triggerTabSwitcher(event.shiftKey ? -1 : 1, "Control")) {
         event.preventDefault();
         event.stopPropagation();

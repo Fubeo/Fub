@@ -84,6 +84,12 @@ fn every_char_prop_round_trips() {
         highlight: Some(Highlight::Turquoise),
         shading: Some(Rgb(0xEE, 0xEE, 0x00)),
         border: Some(Border { style: BorderStyle::Double, width: 1.5, color: Some(Rgb(0xC0, 0, 0)), space: 2.0 }),
+        border_theme: Some(craft_wordmodel::props::ThemeColor {
+            name: craft_wordmodel::props::ThemeColorName::Accent3,
+            slot: 6,
+            change: Some(craft_wordmodel::props::ThemeColorChange::Tint(255)),
+            fixed: Some(Rgb(0xC0, 0, 0)),
+        }),
         vert_align: Some(VertAlign::Superscript),
         caps: Some(true),
         small_caps: Some(false),
@@ -144,14 +150,39 @@ fn every_char_prop_round_trips() {
         link: None,
         link_tooltip: None,
         link_history: None,
+        link_frame: None,
         ins: None,
         del: None,
         fmt_change: None,
+        // Theme colours are written while they name the colour beside them (the theme is below).
+        color_theme: Some(craft_wordmodel::props::ThemeColor {
+            name: craft_wordmodel::props::ThemeColorName::Accent1,
+            slot: 4,
+            change: None,
+            fixed: Some(Rgb(0xAA, 0x10, 0x21)),
+        }),
+        underline_color_theme: Some(craft_wordmodel::props::ThemeColor {
+            name: craft_wordmodel::props::ThemeColorName::Text2,
+            slot: 2,
+            change: None,
+            fixed: None,
+        }),
+        shading_theme: Some(craft_wordmodel::props::ThemeColor {
+            name: craft_wordmodel::props::ThemeColorName::Accent2,
+            slot: 5,
+            change: Some(craft_wordmodel::props::ThemeColorChange::Tint(255)),
+            fixed: Some(Rgb(0xEE, 0xEE, 0x00)),
+        }),
+        font_hint: Some(craft_wordmodel::props::FontHint::EastAsia),
     };
     let auto =
         CharProps { color: Some(TextColor::Auto), highlight: Some(Highlight::None), vert_align: Some(VertAlign::Subscript), ..Default::default() };
     let mut d = doc_with(vec![para_runs(&[("plain ", CharProps::default()), ("everything", all.clone()), (" auto", auto.clone())])]);
     d.settings.major_font = "Georgia".into();
+    d.settings.theme_colors[4] = Rgb(0xAA, 0x10, 0x20);
+    d.settings.theme_colors[2] = Rgb(1, 2, 3);
+    d.settings.theme_colors[5] = Rgb(0xEE, 0xEE, 0x00);
+    d.settings.theme_colors[6] = Rgb(0xC0, 0, 0);
     let r = rt(&d);
     let p = paras(&r)[0];
     assert_eq!(p.text, "plain everything auto");
@@ -159,6 +190,38 @@ fn every_char_prop_round_trips() {
     assert_eq!(p.runs[1].props, all);
     assert_eq!(p.runs[2].props, auto);
     assert_eq!(p.runs[0].props, CharProps::default());
+}
+
+/// A colour changed beside its theme colour, by a program that knows only the colour, is written
+/// alone: Word reads the theme's over it.
+#[test]
+fn a_theme_colour_that_no_longer_names_the_colour_is_not_written() {
+    use craft_wordmodel::props::{ThemeColor, ThemeColorName};
+    let accent = Some(ThemeColor { name: ThemeColorName::Accent1, slot: 4, change: None, fixed: None });
+    let run = CharProps { color: Some(TextColor::Rgb(Rgb(1, 2, 3))), color_theme: accent, ..Default::default() };
+    let r = rt(&doc_with(vec![para_runs(&[("a", run)])]));
+    let got = &paras(&r)[0].runs[0].props;
+    assert_eq!((got.color, got.color_theme), (Some(TextColor::Rgb(Rgb(1, 2, 3))), None));
+}
+
+/// Fixing a themed colour, and the reverse, are differences from the style, and one set replaces
+/// the theme colour under it.
+#[test]
+fn a_colour_and_its_theme_colour_go_together() {
+    use craft_wordmodel::props::{ThemeColor, ThemeColorName};
+    let accent = Some(ThemeColor { name: ThemeColorName::Accent1, slot: 4, change: None, fixed: None });
+    let color = Some(TextColor::Rgb(Rgb(1, 2, 3)));
+    let themed = CharProps { color, color_theme: accent, ..Default::default() };
+    let fixed = CharProps { color, ..Default::default() };
+    assert_eq!(fixed.clone().minus(&themed), fixed);
+    assert_eq!(themed.clone().minus(&fixed), themed);
+    assert_eq!(themed.clone().minus(&themed), CharProps::default());
+    let mut over = themed.clone();
+    over.overlay(&fixed);
+    assert_eq!(over, fixed);
+    over = themed.clone();
+    over.overlay(&CharProps { bold: Some(true), ..Default::default() });
+    assert_eq!(over.color_theme, accent);
 }
 
 #[test]
@@ -205,7 +268,7 @@ fn every_para_prop_round_trips() {
         drop_cap_margin: None,
         drop_cap_distance: None,
         drop_cap_font: None,
-        frame: Some(craft_wordmodel::props::TextFrame {
+        frame: Some(Box::new(craft_wordmodel::props::TextFrame {
             w: Some(144.0),
             h: Some(36.0),
             h_exact: true,
@@ -219,7 +282,7 @@ fn every_para_prop_round_trips() {
             anchor_lock: Some(true),
             h_space: 9.0,
             v_space: 0.0,
-        }),
+        })),
         kinsoku: Some(false),
         word_wrap: Some(false),
         overflow_punct: Some(false),
@@ -232,6 +295,23 @@ fn every_para_prop_round_trips() {
         text_alignment: Some(TextAlignment::Top),
         // A list item's further paragraph: WordprocessingML has no such paragraph.
         list_item: None,
+        shading_theme: Some(craft_wordmodel::props::ThemeColor {
+            name: craft_wordmodel::props::ThemeColorName::Accent3,
+            slot: 6,
+            change: None,
+            fixed: Some(Rgb(0xDD, 0xEE, 0xFF)),
+        }),
+        cnf: None, // only in a table: see its own test
+        borders_theme: craft_wordmodel::props::BordersTheme {
+            bottom: Some(craft_wordmodel::props::ThemeColor {
+                name: craft_wordmodel::props::ThemeColorName::Accent2,
+                slot: 5,
+                change: Some(craft_wordmodel::props::ThemeColorChange::Tint(255)),
+                fixed: Some(Rgb(9, 8, 7)),
+            }),
+            ..Default::default()
+        }
+        .boxed(),
     };
     let variants = [
         ParaProps { line_spacing: Some(LineSpacing::AtLeast(14.0)), indent_first: Some(24.0), align: Some(Align::Center), ..Default::default() },
@@ -248,7 +328,10 @@ fn every_para_prop_round_trips() {
         p.props = v.clone();
         ps.push(p);
     }
-    let r = rt(&doc_with(ps));
+    let mut d = doc_with(ps);
+    d.settings.theme_colors[5] = Rgb(9, 8, 7);
+    d.settings.theme_colors[6] = Rgb(0xDD, 0xEE, 0xFF);
+    let r = rt(&d);
     let got = paras(&r);
     assert_eq!(got[0].props, pp);
     assert_eq!(got[0].mark, CharProps { bold: Some(true), size: Some(14.0), ..Default::default() });
@@ -324,7 +407,15 @@ fn tables_with_merges_round_trip() {
     t.props.look = TableLook { header_row: true, total_row: true, banded_rows: false, first_column: false, last_column: true, banded_columns: true };
     t.props.shading = Some(Rgb(1, 1, 1));
     t.props.caption = Some("Sales".into());
-    t.rows[0].props = RowProps { height: Some(20.0), height_rule: HeightRule::Exact, header: true, cant_split: true, ..Default::default() };
+    t.rows[0].props = RowProps {
+        height: Some(20.0),
+        height_rule: HeightRule::Exact,
+        header: true,
+        cant_split: true,
+        align: Some(Align::Center),
+        cell_spacing: Some(1.0),
+        ..Default::default()
+    };
     t.rows[1].props = RowProps { height: Some(15.0), height_rule: HeightRule::AtLeast, ..Default::default() };
     t.merge(0, 0, 0, 1); // horizontal
     t.merge(1, 2, 2, 2); // vertical
@@ -1655,6 +1746,20 @@ fn compatibility_mode_omitted_round_trips_without_synthesizing() {
     let read_back2 = craft_docx::read(&saved_bytes2).unwrap();
     assert_eq!(read_back2.settings.compat_mode, None);
     assert!(read_back2.settings.do_not_expand_shift_return);
+}
+
+/// The window a link opens in is kept, and two links that differ only in it stay two.
+#[test]
+fn hyperlink_frame_round_trips() {
+    use craft_wordmodel::props::LinkFrame;
+    let link = |link_frame| CharProps { link: Some("https://example.com/".into()), link_frame, ..Default::default() };
+    let frames = [Some(LinkFrame::Blank), None, Some(LinkFrame::Top), Some(LinkFrame::Same), Some(LinkFrame::Parent)];
+    let runs: Vec<(&str, CharProps)> = frames.iter().map(|frame| ("one", link(*frame))).collect();
+    let again = rt(&doc_with(vec![para_runs(&runs)]));
+    let got = paras(&again)[0];
+    for (i, (_, want)) in runs.iter().enumerate() {
+        assert_eq!(got.props_of_char(i * 3), want, "run {i}");
+    }
 }
 
 /// #3305: a hyperlink keeps the `w:history` a .docx file gave it (on, off or none), and a link

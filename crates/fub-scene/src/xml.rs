@@ -439,11 +439,15 @@ struct Parser<'a> {
     top: Vec<NodeId>,
     root: Option<NodeId>,
     stack: Vec<NodeId>,
-    /// Le associazioni prefisso → namespace in vigore, dalla più vecchia.
-    bindings: Vec<(Option<&'a str>, usize)>,
+    /// I prefissi dichiarati dagli elementi aperti, dal più vecchio.
+    declared: Vec<Option<&'a str>>,
+    /// I namespace in vigore per ogni prefisso, l'ultimo è quello che vale. Si
+    /// cercano per nome: scorrerli costava dichiarazioni × elementi.
+    bindings: HashMap<Option<&'a str>, Vec<usize>>,
     /// Quante associazioni c'erano all'apertura di ogni elemento della pila.
     marks: Vec<usize>,
-    namespaces: Vec<String>,
+    /// Il numero di ogni namespace visto.
+    namespaces: HashMap<String, usize>,
     entities: HashMap<&'a str, Entity>,
     expanded: usize,
     encoding: Option<&'a str>,
@@ -470,9 +474,10 @@ impl<'a> Parser<'a> {
             top: Vec::new(),
             root: None,
             stack: Vec::new(),
-            bindings: vec![(Some("xml"), NS_XML)],
+            declared: Vec::new(),
+            bindings: HashMap::from([(Some("xml"), vec![NS_XML])]),
             marks: Vec::new(),
-            namespaces: namespaces.iter().map(|s| s.to_string()).collect(),
+            namespaces: namespaces.iter().map(|s| s.to_string()).zip(0..).collect(),
             entities: HashMap::new(),
             expanded: 0,
             encoding: None,
@@ -618,7 +623,7 @@ impl<'a> Parser<'a> {
         }
 
         // Prima le dichiarazioni, che valgono anche per il tag che le porta.
-        let mark = self.bindings.len();
+        let mark = self.declared.len();
         for (raw, value) in &attrs {
             let prefix = if raw.name == "xmlns" {
                 None
@@ -628,7 +633,8 @@ impl<'a> Parser<'a> {
                 continue;
             };
             let ns = self.declare(prefix, value, raw.start)?;
-            self.bindings.push((prefix, ns));
+            self.declared.push(prefix);
+            self.bindings.entry(prefix).or_default().push(ns);
         }
 
         let (prefix, local) = split_qname(tag.name).ok_or(XmlError {
@@ -683,7 +689,7 @@ impl<'a> Parser<'a> {
         }
         self.elements += 1;
         if empty {
-            self.bindings.truncate(mark);
+            self.undeclare(mark);
         } else {
             self.stack.push(id);
             self.marks.push(mark);
@@ -708,18 +714,31 @@ impl<'a> Parser<'a> {
                 return fail(at, XmlErrorKind::InvalidName);
             }
         }
-        Ok(match self.namespaces.iter().position(|ns| ns == uri) {
-            Some(ns) => ns,
-            None => {
-                self.namespaces.push(uri.to_owned());
-                self.namespaces.len() - 1
+        if let Some(&ns) = self.namespaces.get(uri) {
+            return Ok(ns);
+        }
+        let ns = self.namespaces.len();
+        self.namespaces.insert(uri.to_owned(), ns);
+        Ok(ns)
+    }
+
+    /// Toglie le dichiarazioni dalla `mark` in poi: l'elemento che le portava è
+    /// chiuso.
+    fn undeclare(&mut self, mark: usize) {
+        for prefix in self.declared.drain(mark..) {
+            if let Some(in_force) = self.bindings.get_mut(&prefix) {
+                in_force.pop();
             }
-        })
+        }
     }
 
     fn resolve(&self, prefix: Option<&str>) -> Option<usize> {
-        match self.bindings.iter().rev().find(|(p, _)| *p == prefix) {
-            Some(&(_, ns)) => Some(ns),
+        match self
+            .bindings
+            .get(&prefix)
+            .and_then(|in_force| in_force.last())
+        {
+            Some(&ns) => Some(ns),
             // Senza dichiarazioni il namespace predefinito è nessuno.
             None if prefix.is_none() => Some(NS_NONE),
             None => None,
@@ -744,7 +763,7 @@ impl<'a> Parser<'a> {
         if !empty {
             self.stack.pop();
             if let Some(mark) = self.marks.pop() {
-                self.bindings.truncate(mark);
+                self.undeclare(mark);
             }
         }
         if let Some(parent) = self.nodes[id].parent {
@@ -772,7 +791,7 @@ impl<'a> Parser<'a> {
         element.close_start = Some(start);
         node.end = end;
         if let Some(mark) = self.marks.pop() {
-            self.bindings.truncate(mark);
+            self.undeclare(mark);
         }
         Ok(())
     }
@@ -1310,6 +1329,9 @@ fn quoted(text: &str, i: usize) -> Option<(&str, usize)> {
 fn external_id(text: &str, mut i: usize) -> Option<usize> {
     let bytes = text.as_bytes();
     let public = text[i..].starts_with("PUBLIC");
+    if !public && !text[i..].starts_with("SYSTEM") {
+        return None;
+    }
     i += 6;
     if !skip_space(bytes, &mut i) {
         return None;
@@ -1409,6 +1431,7 @@ fn entity_decl<'a>(
     let entity = if matches!(bytes.get(i), Some(b'"' | b'\'')) {
         let (value, next) = quoted(text, i)?;
         i = next;
+        skip_space(bytes, &mut i);
         replacement_text(value)?
     } else {
         i = external_id(text, i)?;
@@ -1470,174 +1493,4 @@ fn replacement_text(value: &str) -> Option<Entity> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn error(source: &str) -> XmlErrorKind {
-        match parse(source, false) {
-            Ok(_) => panic!("doveva fallire: {source}"),
-            Err(error) => error.kind,
-        }
-    }
-
-    fn root_attr(source: &str, name: &str) -> String {
-        let doc = parse(source, false).unwrap();
-        let root = doc.element(doc.root).unwrap();
-        let attr = root.attrs.iter().find(|a| a.name == name).unwrap();
-        attr.value.to_string()
-    }
-
-    #[test]
-    fn spans_cover_every_node_and_count_the_bom() {
-        let source = "\u{feff}<?xml version=\"1.0\"?>\n<svg xmlns=\"http://www.w3.org/2000/svg\"><g>a&amp;b</g><!--c--></svg>\n";
-        let doc = parse(source, false).unwrap();
-        let root = &doc.nodes[doc.root];
-        assert_eq!(
-            &source[root.start..root.end],
-            &source[source.find("<svg").unwrap()..source.len() - 1]
-        );
-        let g = doc.children(doc.root)[0];
-        assert_eq!(
-            &source[doc.nodes[g].start..doc.nodes[g].end],
-            "<g>a&amp;b</g>"
-        );
-        let text = doc.children(g)[0];
-        match &doc.nodes[text].kind {
-            Kind::Text { value, blank } => {
-                assert_eq!(value, "a&b");
-                assert!(!blank);
-            }
-            _ => panic!("testo atteso"),
-        }
-        assert_eq!(doc.top.len(), 4);
-        assert_eq!(doc.elements, 2);
-    }
-
-    #[test]
-    fn attribute_values_are_normalized_like_a_browser_does() {
-        let svg = |value: &str| format!("<svg a=\"{value}\"/>");
-        assert_eq!(root_attr(&svg("1\r\n2\t3\n4"), "a"), "1 2 3 4");
-        assert_eq!(root_attr(&svg("&#10;&#x9;&lt;&amp;"), "a"), "\n\t<&");
-        let dtd = "<!DOCTYPE svg [<!ENTITY ns \"http://www.w3.org/2000/svg\"><!ENTITY e \"x&#38;#38;y\">]>";
-        assert_eq!(
-            root_attr(&format!("{dtd}<svg a=\"&ns;\"/>"), "a"),
-            crate::SVG_NS
-        );
-        assert_eq!(root_attr(&format!("{dtd}<svg a=\"&e;\"/>"), "a"), "x&y");
-    }
-
-    #[test]
-    fn namespaces_bind_on_expanded_values() {
-        let source =
-            "<!DOCTYPE svg [<!ENTITY ns \"http://www.w3.org/2000/svg\">]><svg xmlns=\"&ns;\"/>";
-        let doc = parse(source, false).unwrap();
-        assert_eq!(doc.element(doc.root).unwrap().ns, NS_SVG);
-    }
-
-    #[test]
-    fn malformed_documents_are_rejected_with_a_kind() {
-        use XmlErrorKind as K;
-        assert_eq!(error(""), K::MissingRoot);
-        assert_eq!(error("<svg>"), K::UnclosedElement);
-        assert_eq!(error("<svg></g>"), K::MismatchedEndTag);
-        assert_eq!(error("<svg/></svg>"), K::UnmatchedEndTag);
-        assert_eq!(error("<svg/><svg/>"), K::MultipleRoots);
-        assert_eq!(error("a<svg/>"), K::ContentOutsideRoot);
-        assert_eq!(error("<svg/>&#32;"), K::ContentOutsideRoot);
-        assert_eq!(error("<svg a=\"1\" a=\"2\"/>"), K::DuplicateAttribute);
-        assert_eq!(
-            error("<svg xmlns:p=\"u\" xmlns:q=\"u\" p:a=\"1\" q:a=\"2\"/>"),
-            K::DuplicateAttribute
-        );
-        assert_eq!(error("<svg a=\"1\"b=\"2\"/>"), K::InvalidMarkup);
-        assert_eq!(error("<svg a=\"<\"/>"), K::LessThanInAttribute);
-        assert_eq!(error("<svg a=\"&nope;\"/>"), K::UndeclaredEntity);
-        assert_eq!(error("<svg a=\"&#0;\"/>"), K::InvalidReference);
-        assert_eq!(error("<svg a=\"&#xD800;\"/>"), K::InvalidReference);
-        assert_eq!(error("<svg a=\"& b\"/>"), K::InvalidReference);
-        assert_eq!(error("<svg>&#1;</svg>"), K::InvalidReference);
-        assert_eq!(error("<svg>\u{1}</svg>"), K::InvalidChar);
-        assert_eq!(error("<svg>\u{fffe}</svg>"), K::InvalidChar);
-        assert_eq!(error("<svg>]]></svg>"), K::CdataEndInText);
-        assert_eq!(error("<svg><!-- a -- b --></svg>"), K::InvalidComment);
-        assert_eq!(error("<svg><!-- a ---></svg>"), K::InvalidComment);
-        assert_eq!(error("<svg><?xml x?></svg>"), K::MisplacedDeclaration);
-        assert_eq!(
-            error("<svg><?XML x?></svg>"),
-            K::InvalidProcessingInstruction
-        );
-        assert_eq!(error("<svg><?a:b?></svg>"), K::InvalidProcessingInstruction);
-        assert_eq!(
-            error(" <?xml version=\"1.0\"?><svg/>"),
-            K::MisplacedDeclaration
-        );
-        assert_eq!(
-            error("<?xml encoding=\"UTF-8\"?><svg/>"),
-            K::InvalidDeclaration
-        );
-        assert_eq!(
-            error("<?xml version=\"2.0\"?><svg/>"),
-            K::InvalidDeclaration
-        );
-        assert_eq!(error("<svg/><!DOCTYPE svg>"), K::MisplacedDoctype);
-        assert_eq!(error("<!doctype svg><svg/>"), K::InvalidDoctype);
-        assert_eq!(error("<p:svg/>"), K::UndeclaredPrefix);
-        assert_eq!(error("<svg p:a=\"1\"/>"), K::UndeclaredPrefix);
-        assert_eq!(error("<svg xmlns:p=\"\"/>"), K::InvalidNamespaceDeclaration);
-        assert_eq!(
-            error("<svg xmlns:xmlns=\"u\"/>"),
-            K::InvalidNamespaceDeclaration
-        );
-        assert_eq!(
-            error("<svg xmlns:xml=\"u\"/>"),
-            K::InvalidNamespaceDeclaration
-        );
-        assert_eq!(error("<svg a:b:c=\"1\"/>"), K::InvalidName);
-        assert_eq!(error("<svg 1a=\"1\"/>"), K::InvalidName);
-        assert_eq!(error("<svg><![CDATA[x</svg>"), K::UnclosedMarkup);
-        assert_eq!(error("<svg/><![CDATA[x]]>"), K::ContentOutsideRoot);
-        assert_eq!(error("<svg><!FOO></svg>"), K::InvalidMarkup);
-    }
-
-    #[test]
-    fn entity_expansion_is_bounded() {
-        let mut dtd = String::from("<!DOCTYPE svg [<!ENTITY a0 \"xxxxxxxxxxxxxxxx\">");
-        for i in 1..10 {
-            let previous = format!("&a{};", i - 1).repeat(10);
-            dtd.push_str(&format!("<!ENTITY a{i} \"{previous}\">"));
-        }
-        dtd.push_str("]>");
-        assert_eq!(
-            error(&format!("{dtd}<svg a=\"&a9;\"/>")),
-            XmlErrorKind::EntityLimit
-        );
-        let recursive = "<!DOCTYPE svg [<!ENTITY a \"&a;\">]><svg b=\"&a;\"/>";
-        assert_eq!(error(recursive), XmlErrorKind::EntityLimit);
-    }
-
-    #[test]
-    fn content_entities_stay_references() {
-        let source = "<!DOCTYPE svg [<!ENTITY who \"Fub\">]><svg>Ciao &who;!</svg>";
-        let doc = parse(source, false).unwrap();
-        let kinds: Vec<_> = doc
-            .children(doc.root)
-            .iter()
-            .map(|&id| match &doc.nodes[id].kind {
-                Kind::Text { value, .. } => value.to_string(),
-                Kind::EntityRef(name) => format!("&{name};"),
-                _ => String::from("?"),
-            })
-            .collect();
-        assert_eq!(kinds, ["Ciao ", "&who;", "!"]);
-    }
-
-    #[test]
-    fn the_head_stops_at_the_first_drawing() {
-        let source =
-            "<svg xmlns=\"http://www.w3.org/2000/svg\"><title>T</title><g><path/></g></svg>";
-        let doc = parse(source, true).unwrap();
-        assert!(!doc.complete);
-        assert_eq!(doc.children(doc.root).len(), 1);
-        assert_eq!(doc.elements, 2);
-    }
-}
+mod tests;

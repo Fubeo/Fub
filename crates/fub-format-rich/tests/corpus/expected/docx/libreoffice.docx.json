@@ -3,12 +3,12 @@
   "sha256": "3dba4d1e409c0f6df90cdfc321fea0714d6640633ad0bf1ec015eecc0a8aa40f",
   "open": {
     "readonly": null,
-    "projection": "8d15ade3f0d7be4c872cf4e5a025f8e67c55dd9a93e68c636b84f320a78c885d",
+    "projection": "572d4955193f0fa7f469db83c09f0de61f63c2d96eac42eb6f258a37a38c4ad7",
     "blocks": 8,
     "comments": 1
   },
   "preservation": [
-    "differenze all'apertura: 18",
+    "differenze all'apertura: 17",
     "  comments: <{http://schemas.openxmlformats.org/wordprocessingml/2006/main}annotationRef>: 1 → 0",
     "  core-properties: <{http://purl.org/dc/elements/1.1/}description>: 1 → 0",
     "  core-properties: <{http://purl.org/dc/elements/1.1/}language>: 1 → 0",
@@ -16,7 +16,6 @@
     "  core-properties: <{http://schemas.openxmlformats.org/package/2006/metadata/core-properties}lastModifiedBy>: 1 → 0",
     "  core-properties: <{http://schemas.openxmlformats.org/package/2006/metadata/core-properties}revision>: 1 → 0",
     "  comments: {http://schemas.openxmlformats.org/wordprocessingml/2006/main}comment @{http://schemas.openxmlformats.org/wordprocessingml/2006/main}initials=\"\": 1 → 0",
-    "  numbering: {http://schemas.openxmlformats.org/wordprocessingml/2006/main}rFonts @{http://schemas.openxmlformats.org/wordprocessingml/2006/main}hint=\"default\": 1 → 0",
     "  theme: {http://schemas.openxmlformats.org/drawingml/2006/main}clrScheme @{}name=\"LibreOffice\": 1 → 0",
     "  theme: {http://schemas.openxmlformats.org/drawingml/2006/main}cs @{}charset=\"1\": 2 → 0",
     "  theme: {http://schemas.openxmlformats.org/drawingml/2006/main}cs @{}pitchFamily=\"0\": 2 → 0",
@@ -50,19 +49,25 @@
   },
   "export": {
     "html": [
-      "la copia HTML non porta: 2 titoli, 43 caratteri in grassetto su 52, 1 nota a piè di pagina, 1 commento"
+      "headings that are no longer headings in the HTML copy: 2 of 2",
+      "comments missing from the HTML copy: 1 of 1"
     ],
     "txt": [
-      "la copia Testo semplice non porta: 2 titoli, 2 voci d'elenco, 1 tabella, 1 link, 52 caratteri in grassetto, 7 caratteri in corsivo, 1 nota a piè di pagina, 1 commento"
+      "headings that are no longer headings in the TXT copy: 2 of 2",
+      "list items that are no longer in a list in the TXT copy: 2 of 2",
+      "tables that are no longer tables in the TXT copy: 1 of 1",
+      "links that are no longer links in the TXT copy: 1 of 1",
+      "characters that lose bold in the TXT copy: 9 of 9",
+      "characters that lose italics in the TXT copy: 7 of 7",
+      "comments missing from the TXT copy: 1 of 1"
     ],
     "latex": [
-      "la copia LaTeX non porta: 2 titoli, 43 caratteri in grassetto su 52, 1 nota a piè di pagina, 1 commento"
+      "headings that are no longer headings in the LaTeX copy: 2 of 2",
+      "comments missing from the LaTeX copy: 1 of 1"
     ],
-    "rtf": [
-      "la copia RTF non porta: 43 caratteri in grassetto su 52"
-    ],
+    "rtf": [],
     "odt": [
-      "la copia OpenDocument non porta: 1 commento"
+      "comments missing from the OpenDocument copy: 1 of 1"
     ],
     "wordxml": []
   },

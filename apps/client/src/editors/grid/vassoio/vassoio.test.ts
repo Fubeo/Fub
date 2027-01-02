@@ -81,6 +81,8 @@ interface Fake {
   style: Partial<GridCellStyle> | undefined;
   tables: GridTable[];
   focus: { row: number; column: number };
+  /** Da dove è partita la selezione, se non è di una cella sola. */
+  anchor?: { row: number; column: number };
   writable: boolean;
   serves: boolean;
   refs: { sheet: string; range: string; active: string };
@@ -113,7 +115,7 @@ function fake(): Fake {
     book: () => fixture.session.book as never,
     hiddenSheets: () => [],
     viewportSize: () => ({ width: 800, height: 600 }),
-    selection: () => ({ focus: state.focus }),
+    selection: () => ({ focus: state.focus, anchor: state.anchor }),
     selectedObject: () => null,
     selectionRefs: () => state.refs,
     command: (id, params = "{}") => {
@@ -268,6 +270,16 @@ describe("le voci del vassoio", () => {
     const ids = all.map((item) => item.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect([...ids].sort()).toEqual([...TSV.keys()].sort());
+  });
+
+  it("la tabella della vista è quella della cella attiva, non di dove arriva la selezione", () => {
+    f.tables = [TABLE];
+    f.anchor = { row: 1, column: 1 };
+    f.focus = { row: 90, column: 40 };
+    expect(readView(f.engine).table).toBe(TABLE);
+    f.anchor = { row: 90, column: 40 };
+    f.focus = { row: 1, column: 1 };
+    expect(readView(f.engine).table).toBeNull();
   });
 
   it("ogni voce dà soltanto i comandi che vassoio.tsv le assegna", async () => {
@@ -461,6 +473,21 @@ describe("il vassoio montato", () => {
       ["edit.undo", {}],
       ["edit.redo", {}],
     ]);
+  });
+
+  it("Annulla si accende col testo battuto in una cella, anche su una cartella senza passi", () => {
+    f.commands = f.commands.map((command) => (command.id === "edit.undo" ? { ...command, enabled: false } : command));
+    let typed = false;
+    (f.engine as { hasPending?: () => boolean }).hasPending = () => typed;
+    tray = mountTray(f.engine);
+    const off = () => button("undo").matches(":disabled, [aria-disabled='true']");
+    expect(off()).toBe(true);
+    typed = true;
+    tray.refresh();
+    expect(off()).toBe(false);
+    f.writable = false;
+    tray.refresh();
+    expect(off()).toBe(true);
   });
 
   it("smontato non lascia niente: né l'elemento né gli ascolti", () => {

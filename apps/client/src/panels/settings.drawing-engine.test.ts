@@ -127,7 +127,7 @@ async function openForm(): Promise<HTMLDetailsElement | null> {
       <button id="settings-close"></button>
       <div id="settings-body"></div>
     </section>`;
-  mountSettings({ openVault: async () => {}, reloadProvider: async () => {} });
+  mountSettings({ openVault: async () => "opened", reloadProvider: async () => {} });
   document.querySelector<HTMLButtonElement>("#open-settings")!.click();
   document.querySelector<HTMLButtonElement>('button[data-settings-page="componenti"]')!.click();
   await vi.waitFor(() => expect(document.querySelector('[data-setting-key="draw.snap"]')).not.toBeNull());
@@ -186,7 +186,7 @@ describe("la sezione Motore del disegno", () => {
         <button id="settings-close"></button>
         <div id="settings-body"></div>
       </section>`;
-    mountSettings({ openVault: async () => {}, reloadProvider: async () => {} });
+    mountSettings({ openVault: async () => "opened", reloadProvider: async () => {} });
     document.querySelector<HTMLButtonElement>("#open-settings")!.click();
     document.querySelector<HTMLButtonElement>('button[data-settings-page="componenti"]')!.click();
     await vi.waitFor(() =>
@@ -219,6 +219,13 @@ describe("la sezione Motore del disegno", () => {
         "/vault",
       ),
     );
+  });
+
+  it("una lunghezza del motore è in pixel, l'unità della scena", async () => {
+    await openSection();
+    const generale = document.querySelector<HTMLDetailsElement>('details[data-details-key="drawing-engine:General"]')!;
+    expect(generale.textContent).toContain("px");
+    expect(generale.textContent).not.toMatch(/\bpt\b/);
   });
 
   it("il colore è il pozzo del kit col codice accanto, nella riga col nome a sinistra", async () => {

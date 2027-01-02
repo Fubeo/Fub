@@ -15,7 +15,8 @@ import { t } from "../../../i18n/strings";
 import { createList, openPopover } from "../../../kit";
 import type { PopoverAnchor, PopoverCloseReason, PopoverHandle } from "../../../kit/popover";
 import { rankCommands, type FoundCommand } from "../../spatial/tools/editor/chrome/command-search";
-import { openLifetime, type Lifetime } from "../../../ui/lifetime";
+import { openVaultRoot, vaultArg } from "../../../state/store";
+import type { Lifetime } from "../../../ui/lifetime";
 import { commandHint, type CanvasCommand } from "./commands";
 
 /// Quanti comandi recenti si ricordano per lavagna.
@@ -31,8 +32,8 @@ export function recentCommandsKey(documentId: string): string {
 
 /// Dove si leggono e si scrivono i recenti di una lavagna.
 export interface RecentCommandsStore {
-  read(documentId: string): Promise<unknown>;
-  write(documentId: string, value: unknown): Promise<void>;
+  read(documentId: string, ...vault: string[]): Promise<unknown>;
+  write(documentId: string, value: unknown, ...vault: string[]): Promise<void>;
 }
 
 /// Gli id ricordati in `value`, se è uno stato che si legge: un id del
@@ -49,6 +50,10 @@ export function parseRecentCommands(value: unknown): string[] {
   return found;
 }
 
+/// La lavagna `documentId` del vault aperto: due vault possono averne una con
+/// lo stesso nome.
+const here = (documentId: string): string => `${openVaultRoot() ?? ""}\n${documentId}`;
+
 /// I recenti di ogni lavagna: letti una volta, scritti a ogni scelta. Una
 /// lettura o una scrittura che non riesce non dice niente.
 export class RecentCommands {
@@ -62,7 +67,7 @@ export class RecentCommands {
 
   /// I recenti di `documentId`, dal più recente.
   list(documentId: string): readonly string[] {
-    return this.#lists.get(documentId) ?? [];
+    return this.#lists.get(here(documentId)) ?? [];
   }
 
   /// Legge i recenti ricordati di `documentId`, una volta. Quelli scelti
@@ -70,17 +75,19 @@ export class RecentCommands {
   load(documentId: string): Promise<void> {
     const store = this.#store;
     if (store === null) return Promise.resolve();
-    let loading = this.#loading.get(documentId);
+    const board = here(documentId);
+    const vault = vaultArg(openVaultRoot());
+    let loading = this.#loading.get(board);
     if (loading === undefined) {
       loading = Promise.resolve()
-        .then(() => store.read(documentId))
+        .then(() => store.read(documentId, ...vault))
         .then((value) => {
-          const now = this.list(documentId);
+          const now = this.#lists.get(board) ?? [];
           const merged = [...now, ...parseRecentCommands(value).filter((id) => !now.includes(id))];
-          this.#lists.set(documentId, merged.slice(0, RECENT_COMMANDS_LIMIT));
+          this.#lists.set(board, merged.slice(0, RECENT_COMMANDS_LIMIT));
         })
         .catch(() => undefined);
-      this.#loading.set(documentId, loading);
+      this.#loading.set(board, loading);
     }
     return loading;
   }
@@ -88,22 +95,24 @@ export class RecentCommands {
   /// `id` è appena stato scelto in `documentId`: va in cima e si ricorda.
   remember(documentId: string, id: string): void {
     const next = [id, ...this.list(documentId).filter((one) => one !== id)].slice(0, RECENT_COMMANDS_LIMIT);
-    this.#lists.set(documentId, next);
+    const board = here(documentId);
+    const vault = vaultArg(openVaultRoot());
+    this.#lists.set(board, next);
     const store = this.#store;
     if (store === null) return;
     // Una lettura in corso finisce prima: la scrittura non cancella i
     // ricordati che stanno arrivando, e scrive l'elenco unito.
-    const before = this.#loading.get(documentId) ?? Promise.resolve();
+    const before = this.#loading.get(board) ?? Promise.resolve();
     void before
-      .then(() => store.write(documentId, { version: RECENT_COMMANDS_VERSION, recent: [...this.list(documentId)] }))
+      .then(() => store.write(documentId, { version: RECENT_COMMANDS_VERSION, recent: [...(this.#lists.get(board) ?? [])] }, ...vault))
       .catch(() => undefined);
   }
 }
 
 /// I recenti di tutte le lavagne di questa finestra, negli stati di vista.
 export const SHARED_RECENT_COMMANDS = new RecentCommands({
-  read: (documentId) => api.viewState<unknown>(recentCommandsKey(documentId)),
-  write: (documentId, value) => api.setViewState(recentCommandsKey(documentId), value),
+  read: (documentId, ...vault) => api.viewState<unknown>(recentCommandsKey(documentId), ...vault),
+  write: (documentId, value, ...vault) => api.setViewState(recentCommandsKey(documentId), value, ...vault),
 });
 
 /// Un comando come lo cerca `rankCommands`.
@@ -145,8 +154,7 @@ export interface CommandSearchHandle {
 
 /// Apre la ricerca dei comandi. Esc la chiude e rimette il fuoco dov'era.
 export function openCommandSearch(options: CommandSearchOptions): CommandSearchHandle {
-  const own = openLifetime();
-  options.lifetime.add(() => own.close());
+  const own = options.lifetime.child();
   const byId = new Map(options.commands.map((command) => [command.id, command]));
   const all = options.commands.map(found);
 

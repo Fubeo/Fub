@@ -194,6 +194,161 @@ describe("drawingCardRenderer", () => {
     const still = mount(imagePort(() => ({ "Schizzo.svg": DRAWING })), "snapshot", "Schizzo.svg", { editors });
     expect(still.view.edit?.()).toBe(false);
   });
+
+  function drawingEditors(): { readonly port: CardEditorPort; readonly asked: string[] } {
+    const asked: string[] = [];
+    const port: CardEditorPort = {
+      open: (path) => {
+        asked.push(path);
+        const surface = {
+          family: "canvas",
+          profile: "vector",
+          surfaceId: "test-draw",
+          modes: [{ id: "draw", label: () => "Disegno", presentation: "surface", contextMode: "live_preview", looks: ["tema"] }],
+          defaultMode: "draw",
+          setMode: () => {},
+          focus: () => {},
+          setReadOnly: () => {},
+          setFullPage: () => {},
+          destroy: () => {},
+        } as unknown as EditorSurface;
+        const editor: CardEditor = {
+          focus: () => {},
+          leave: async () => {},
+          state: () => "salvato",
+          onState: () => () => {},
+          surface: () => surface,
+          destroy: () => {},
+        };
+        return Promise.resolve(editor);
+      },
+    };
+    return { port, asked };
+  }
+
+  function deferred<T>(): { readonly promise: Promise<T>; readonly resolve: (value: T) => void; readonly reject: (error: unknown) => void } {
+    let resolve!: (value: T) => void;
+    let reject!: (error: unknown) => void;
+    const promise = new Promise<T>((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    return { promise, resolve, reject };
+  }
+
+  it("se `port.read` fallisce prima di `edit()`, la scheda non resta in attesa e una lettura dopo apre l'editor", async () => {
+    let fail = true;
+    const watchers: Array<() => void> = [];
+    const port: ImageCardPort = {
+      read: (path) =>
+        fail
+          ? Promise.reject(new Error("lettura impossibile"))
+          : Promise.resolve({ bytes: encode(DRAWING), descriptor: descriptor(path) }),
+      open: () => {},
+      watch: (_path, changed) => {
+        watchers.push(changed);
+        return () => {};
+      },
+    };
+    const editors = drawingEditors();
+    const mounted = mount(port, "live", "Schizzo.svg", { editors: editors.port });
+    await settle();
+
+    const root = card(mounted.host);
+    // L'errore rilanciato lascia all'immagine il suo avviso; il file non diventa estraneo.
+    expect(root.querySelector<HTMLElement>(".canvas-card-image")?.dataset.cardState).toBe("unreadable");
+    expect(root.dataset.cardDrawing).toBeUndefined();
+
+    mounted.view.edit?.();
+    await settle();
+    expect(root.dataset.cardState).toBeUndefined();
+    expect(root.querySelector('[data-card-state="editing"]')).toBeNull();
+    expect(mounted.writings).toEqual([null]);
+    expect(editors.asked).toEqual([]);
+
+    // La scheda non rilegge da sola: una nuova lettura parte dal cambio del file (`watch`).
+    fail = false;
+    for (const changed of watchers) changed();
+    await settle();
+    expect(root.dataset.cardDrawing).toBe("fub");
+
+    expect(mounted.view.edit?.()).toBe(true);
+    await settle();
+    expect(editors.asked).toEqual(["Schizzo.svg"]);
+    expect(root.dataset.cardState).toBe("editing");
+    expect(mounted.writings[mounted.writings.length - 1]).toEqual({ toolbar: null });
+    mounted.view.destroy();
+  });
+
+  it("se `port.read` fallisce mentre `edit()` aspetta, sveglia l'attesa e una lettura dopo apre l'editor", async () => {
+    const first = deferred<ImageCardRead | null>();
+    const second = deferred<ImageCardRead | null>();
+    let attempt = 0;
+    const watchers: Array<() => void> = [];
+    const port: ImageCardPort = {
+      read: () => {
+        attempt++;
+        return attempt === 1 ? first.promise : second.promise;
+      },
+      open: () => {},
+      watch: (_path, changed) => {
+        watchers.push(changed);
+        return () => {};
+      },
+    };
+    const editors = drawingEditors();
+    const mounted = mount(port, "live", "Schizzo.svg", { editors: editors.port });
+
+    expect(mounted.view.edit?.()).toBe(true);
+    const root = card(mounted.host);
+    expect(root.querySelector('[data-card-state="editing"]')).not.toBeNull();
+
+    first.reject(new Error("lettura fallita"));
+    await settle();
+    expect(root.querySelector<HTMLElement>(".canvas-card-image")?.dataset.cardState).toBe("unreadable");
+    expect(root.dataset.cardDrawing).toBeUndefined();
+    expect(root.dataset.cardState).toBeUndefined();
+    expect(root.querySelector('[data-card-state="editing"]')).toBeNull();
+    expect(mounted.writings).toEqual([null]);
+    expect(editors.asked).toEqual([]);
+
+    // La seconda lettura azzera il flag di fallimento già all'avvio: `edit()` torna ad aspettarla.
+    for (const changed of watchers) changed();
+    expect(attempt).toBe(2);
+    expect(mounted.view.edit?.()).toBe(true);
+    second.resolve({ bytes: encode(DRAWING), descriptor: descriptor("Schizzo.svg") });
+    await settle();
+    expect(root.dataset.cardDrawing).toBe("fub");
+    expect(editors.asked).toEqual(["Schizzo.svg"]);
+    expect(root.dataset.cardState).toBe("editing");
+    expect(mounted.writings).toEqual([null, { toolbar: null }]);
+    mounted.view.destroy();
+  });
+
+  it("se la scheda è distrutta mentre `edit()` aspetta, il rifiuto della lettura non apre né avvisa niente", async () => {
+    for (const destroyAfterReject of [false, true]) {
+      const pending = deferred<ImageCardRead | null>();
+      const port: ImageCardPort = {
+        read: () => pending.promise,
+        open: () => {},
+        watch: () => () => {},
+      };
+      const editors = drawingEditors();
+      const mounted = mount(port, "live", "Schizzo.svg", { editors: editors.port });
+      expect(mounted.view.edit?.()).toBe(true);
+      if (destroyAfterReject) {
+        pending.reject(new Error("lettura fallita"));
+        await Promise.resolve();
+        mounted.view.destroy();
+      } else {
+        mounted.view.destroy();
+        pending.reject(new Error("lettura fallita"));
+      }
+      await settle();
+      expect(editors.asked).toEqual([]);
+      expect(mounted.writings).toEqual([]);
+    }
+  });
 });
 
 /// Una superficie dei disegni finta: tiene il testo del `.svg`; i tratti

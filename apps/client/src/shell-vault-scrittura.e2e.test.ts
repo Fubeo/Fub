@@ -463,7 +463,7 @@ describe("i confini del buffer", () => {
       "testo arrivato dal watcher\n",
       { kind: "dictated" },
     );
-    expect(host.emit({ type: "document_changed", id: "Benvenuto.md" })).toBe(true);
+    expect(host.emit({ type: "document_changed", id: "Benvenuto.md" }, undefined, { kind: "watcher" })).toBe(true);
 
     await waitFor(
       "il documento viene riletto dopo il cambio watcher",
@@ -490,7 +490,7 @@ describe("i confini del buffer", () => {
       "testo arrivato dal watcher\n",
       { kind: "dictated" },
     );
-    expect(host.emit({ type: "document_changed", id: "Benvenuto.md" })).toBe(true);
+    expect(host.emit({ type: "document_changed", id: "Benvenuto.md" }, undefined, { kind: "watcher" })).toBe(true);
 
     await settle();
     expect(documentReads(host).length).toBe(readsBefore);
@@ -628,6 +628,17 @@ describe("undo locale tra riquadri", () => {
     views[1]!.contentDOM.dispatchEvent(
       new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "z", ctrlKey: true }),
     );
+    await settle();
+    expect(editorTexts()).toEqual([`${initial} [A]`, `${initial} [A]`]);
+
+    // Un testo fuso che la superficie non sa leggere non entra: resta quello
+    // della sessione, in tutti e due i riquadri.
+    const end = views[1]!.state.doc.length;
+    views[1]!.dispatch({ changes: { from: end - " [A]".length, to: end }, userEvent: "sync" });
+    const { panes } = await import("./state/document-controller-state");
+    const buffers = [...panes.values()].map((pane) => pane.surface!.buffer!);
+    for (const buffer of buffers) Object.assign(buffer, { reads: () => false });
+    views[1]!.dispatch({ changes: { from: 0, insert: "[C] " } });
     await settle();
     expect(editorTexts()).toEqual([`${initial} [A]`, `${initial} [A]`]);
   });

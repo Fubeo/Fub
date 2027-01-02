@@ -47,6 +47,11 @@ describe("duplicateLines", () => {
     expect(run(duplicateLines, "‹a\nb›\nc").out).toBe("a\nb\n‹a\nb›\nc");
   });
 
+  it("duplica tutte le righe scelte anche quando la scelta arriva in fondo", () => {
+    expect(run(duplicateLines, "‹a\nb›").out).toBe("a\nb\n‹a\nb›");
+    expect(run(duplicateLines, "z\n‹a\nb\n›").out).toBe("z\na\nb\n‹a\nb\n›");
+  });
+
   it("regge emoji e accenti (l'ultima riga, senza newline finale)", () => {
     expect(run(duplicateLines, "🎯à|").out).toBe("🎯à\n🎯à|");
   });

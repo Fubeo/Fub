@@ -43,6 +43,7 @@ import type {
 import type { HealthCheck } from "./enums.generated";
 import { EVERY_DOCUMENT, nameQuery, theseDocuments, type BacklinkRef } from "./contract";
 import { parseSearch, type SearchFault, type SearchFaultKind } from "../rules/search-syntax";
+import { plainProperty, propertiesInFileOrder } from "../rules/property-value";
 import { t, type Key } from "../i18n/strings";
 
 /// Apre la risposta, o dice **cosa** è arrivato invece.
@@ -351,10 +352,13 @@ export async function notesByNameWithAliases(
 }
 
 function aliasesOf(properties: DocumentMatch["properties"]): string[] {
-  const value = properties?.find((p) => p.key === "aliases")?.value
-    ?? properties?.find((p) => p.key === "alias")?.value;
+  const value = plainProperty(properties?.find((p) => p.key === "aliases")?.value)
+    ?? plainProperty(properties?.find((p) => p.key === "alias")?.value);
   const list = Array.isArray(value) ? value : [value];
-  return list.filter((alias): alias is string => typeof alias === "string" && alias.trim() !== "");
+  // Un alias scritto come un numero (`aliases: [1984]`) è un nome come gli altri.
+  return list
+    .map((alias: unknown) => (typeof alias === "number" ? String(alias) : alias))
+    .filter((alias): alias is string => typeof alias === "string" && alias.trim() !== "");
 }
 
 /// Quali di questi documenti **esistono**, in una domanda sola.
@@ -375,9 +379,11 @@ export async function existingDocuments(docs: string[]): Promise<Set<string>> {
   return new Set(page.items.map((m) => m.doc));
 }
 
-/// Le proprietà del frontmatter di una nota come le ha lette l'indice (il
-/// frontespizio dell'esportazione in PDF, T73). Una nota che l'indice non
-/// conosce, o senza frontmatter, risponde con l'elenco vuoto.
+/// Le proprietà del frontmatter di una nota come le ha lette l'indice, coi
+/// valori semplici di `plainProperty` e nell'ordine del file (il frontespizio
+/// e le proprietà dell'esportazione in PDF, T73). Una nota che l'indice non
+/// conosce, o senza frontmatter, risponde con l'elenco vuoto; se il sorgente
+/// non si legge resta l'ordine dell'indice.
 export async function noteProperties(doc: string): Promise<{ key: string; value: unknown }[]> {
   const page = await runQuery({
     kind: "documents",
@@ -387,7 +393,11 @@ export async function noteProperties(doc: string): Promise<{ key: string; value:
     page: { offset: 0, limit: 1 },
     excerpts: "omit",
   });
-  return page.items.find((item) => item.doc === doc)?.properties ?? [];
+  const read = (page.items.find((item) => item.doc === doc)?.properties ?? [])
+    .map(({ key, value }) => ({ key, value: plainProperty(value) }));
+  if (read.length < 2) return read;
+  const source = await api.readDocument(doc, ...vaultArg(openVaultRoot())).then((found) => found.text, () => "");
+  return propertiesInFileOrder(read, source);
 }
 
 /// I titoli di un documento come li ha letti l'indice, in ordine di sorgente.
@@ -425,7 +435,7 @@ export async function noteTags(doc: string): Promise<string[]> {
   return runQuery(query).then((page) => page.items.map((tag) => tag.name));
 }
 
-/// Quante note citano `doc`: il `total` dei backlink, chiedendone uno solo.
+/// Quanti collegamenti citano `doc`: il `total` dei backlink, chiedendone uno solo.
 /// Dice quante, non quali: l'elenco è della scheda Collegamenti.
 export async function backlinkCount(doc: string): Promise<number> {
   return runQuery({ kind: "backlinks", target: doc, page: { offset: 0, limit: 1 } }).then((page) => page.total);
@@ -438,7 +448,7 @@ export async function backlinkRefs(doc: string, limit: number): Promise<readonly
   return page.items;
 }
 
-/// Quante note citano `doc` e, se sono al più `limit` citazioni, quali
+/// Quanti collegamenti citano `doc` e, se sono al più `limit` citazioni, quali
 /// (`null` se la finestra non le ha prese tutte). Una domanda sola, come
 /// [`backlinkCount`]: la usa la testata della lavagna per sapere quali conti
 /// un cambio di link può toccare.

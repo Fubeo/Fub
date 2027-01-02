@@ -4,6 +4,7 @@
 
 import { errorText } from "../../host/errors";
 import { t } from "../../i18n/strings";
+import { notify } from "../../ui/notify";
 import { parseTsv } from "../core/tsv";
 import { DROP_GROUP_THRESHOLD, markdownTable, sortedDrop, type DropFile } from "./drop-layout";
 import { ENTRIES_DRAG_TYPE, NOTE_DRAG_TYPE } from "../../ui/drag-types";
@@ -14,7 +15,8 @@ import { CanvasCoreError, type CanvasCompiled, type CanvasIntentOp } from "./was
 import { MEASURE_IMAGE_PARALLEL, MAX_DROP_GHOSTS, CanvasDepositCards } from "./engine-options";
 import { DropGhost } from "./engine-parts";
 import { snap, measuredImage, isVaultPath, externalUrl } from "./engine-geometry";
-import { setOp, lostCore } from "./engine-names";
+import { lostCore } from "./engine-names";
+import type { CanvasNode } from "./model";
 import type { CanvasEngine } from "./engine";
 
 export const intakeMethods = {
@@ -44,10 +46,8 @@ export const intakeMethods = {
     this._intakeError = "";
     this._drawToolbar();
     event.preventDefault();
-    const before = this._source;
-    const epoch = this._epoch;
-    const stale = (): boolean => this._destroyed || this._readOnly || this._source !== before
-      || this._epoch !== epoch || !this._doc;
+    const board = this._board;
+    const stale = (): boolean => this._destroyed || this._readOnly || !this._doc || this._board !== board || this._isSceneOversized();
     // Il punto e la scheda sotto si prendono subito: durante il deposito il
     // puntatore si muove.
     const point = this._intakePoint(event, drop);
@@ -68,15 +68,23 @@ export const intakeMethods = {
       try {
         paths = await port!.deposit(files, documentId!, this._depositCards(born));
       } catch (error) {
-        if (!(error instanceof CanvasDepositError)) throw error;
+        if (!(error instanceof CanvasDepositError)) {
+          if (!this._destroyed) throw error;
+          notify(errorText(error), "guasto");
+          return;
+        }
         paths = error.paths;
         failure = error;
       }
     } else if (port?.resolvePaths && documentId) {
       paths = await port.resolvePaths(data, documentId);
     }
+    let abandoned = false;
     try {
-      if (stale()) return;
+      if (stale()) {
+        abandoned = true;
+        return;
+      }
       const unique = [...new Set(paths)].filter(isVaultPath);
       if ((!unique.length && !text) || (paths.length > 0 && !unique.length)) return;
       const ops: CanvasIntentOp[] = [];
@@ -84,19 +92,22 @@ export const intakeMethods = {
       // il selettore delle sezioni (T74). Un file depositato dal computer non
       // è ancora nell'indice: lo si sceglie dopo, con «Parti…».
       const single = drop && !files.length && unique.length === 1 && !(event as DragEvent).altKey ? unique[0]! : null;
-      const file = this._doc!.nodes.find((node) => node.id === existing && node.type === "file");
+      const target = (): CanvasNode | undefined => this._doc!.nodes.find((node) => node.id === existing && node.type === "file");
+      // Le misure prima, e la scheda sotto dopo: mentre si misura può sparire
+      // o cambiare specie, e una `set` su di lei farebbe rifiutare tutto.
+      const items = unique.length === 1 && target() ? [{ path: unique[0]! }] : await this._bornItems(unique);
+      if (stale()) {
+        abandoned = true;
+        return;
+      }
+      const file = target();
       // Su una scheda di file il primo file ne prende il posto (A-8): una `set`.
-      if (file && unique.length) {
-        const path = unique.shift()!;
-        const op = setOp(file, { ...file, file: path, subpath: undefined });
-        if (op) ops.push(op);
+      if (file && items.length) {
+        const { path } = items.shift()!;
+        ops.push(...(this._replaceFileOps(file, path) ?? []));
         bear(path, file.id);
       }
-      if (unique.length) {
-        const items = await this._bornItems(unique);
-        if (stale()) return;
-        ops.push(...this._dropOps(items, point, bear));
-      }
+      if (items.length) ops.push(...this._dropOps(items, point, bear));
       // Gli appunti diventano testo solo se non c'era un file da depositare:
       // un file rifiutato non si trasforma in una scheda di testo (T15b).
       if (!paths.length && text && !failure) {
@@ -112,7 +123,15 @@ export const intakeMethods = {
       if (committed && card !== undefined && this._partsPickerSetting) void this._openParts(card, "drop");
     } finally {
       // Dopo le schede, e in ogni uscita: uscire presto non deve perdere l'errore.
-      if (failure) this._showIntakeError(failure);
+      // Se i file sono già nel vault ma la lavagna non li può più mettere, lo dice (salvo un guasto del deposito, che vince).
+      // Una lavagna chiusa nel frattempo non ha più dove scriverlo: lo dice una notifica.
+      if (failure) {
+        if (this._destroyed) notify(errorText(failure), "guasto");
+        else this._showIntakeError(failure);
+      } else if (abandoned && files.length > 0 && paths.length > 0) {
+        if (this._destroyed) notify(t("canvas.intake_no_card"), "info");
+        else this._showIntakeError(t("canvas.intake_no_card"));
+      }
     }
   },
 
@@ -123,7 +142,8 @@ export const intakeMethods = {
    * prima: tolta, o già puntata altrove, resta com'è. Tutte in un commit solo.
    */
   _depositCards(this: CanvasEngine, born: ReadonlyMap<string, readonly string[]>): CanvasDepositCards {
-    const live = (): boolean => !this._destroyed && !this._readOnly && this._doc !== null;
+    const board = this._board;
+    const live = (): boolean => !this._destroyed && !this._readOnly && this._doc !== null && this._board === board;
     return {
       live,
       repoint: (changes) => {
@@ -159,26 +179,33 @@ export const intakeMethods = {
 
   /**
    * I file lasciati cadere, ognuno con le dimensioni del suo contenuto quando
-   * si sanno: le immagini chiedono i loro pixel alla porta, poche alla volta;
-   * una misura che non c'è, fallisce o non arriva in tempo non si dà, e il
-   * nucleo prende la misura di serie della specie.
+   * si sanno: le immagini chiedono i loro pixel alla porta, i PDF la prima
+   * pagina a chi li legge, pochi alla volta; una misura che non c'è, fallisce
+   * o non arriva in tempo non si dà, e il nucleo prende quella di serie della
+   * specie.
    */
   async _bornItems(this: CanvasEngine, paths: readonly string[]): Promise<DropFile[]> {
     const items: DropFile[] = paths.map((path) => ({ path }));
-    const measure = this._options.measureImage;
-    if (!measure) return items;
-    const images = items
-      .map((item, index) => ({ item, index }))
-      .filter(({ item }) => cardKindOf({ id: "", type: "file", file: item.path, x: 0, y: 0, width: 0, height: 0 }) === "image");
+    const pages = this._options.cards?.pdfPages;
+    const measures = {
+      image: this._options.measureImage,
+      pdf: pages && (async (path: string) => (await pages.sizes(path, [1]))[0] ?? null),
+    };
+    const sized = items.flatMap((item, index) => {
+      const kind = cardKindOf({ id: "", type: "file", file: item.path, x: 0, y: 0, width: 0, height: 0 });
+      const measure = kind === "image" || kind === "pdf" ? measures[kind] : undefined;
+      return measure ? [{ item, index, measure }] : [];
+    });
+    if (sized.length === 0) return items;
     let next = 0;
     const worker = async (): Promise<void> => {
-      while (next < images.length && !this._destroyed) {
-        const { item, index } = images[next++]!;
+      while (next < sized.length && !this._destroyed) {
+        const { item, index, measure } = sized[next++]!;
         const size = await measuredImage(measure, item.path);
         if (size) items[index] = { ...item, contentSize: [size.width, size.height] };
       }
     };
-    await Promise.all(Array.from({ length: Math.min(MEASURE_IMAGE_PARALLEL, images.length) }, worker));
+    await Promise.all(Array.from({ length: Math.min(MEASURE_IMAGE_PARALLEL, sized.length) }, worker));
     return items;
   },
 

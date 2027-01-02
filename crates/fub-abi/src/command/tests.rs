@@ -179,6 +179,18 @@ fn a_document_written_by_name_is_the_one_the_command_accepts() {
     assert_eq!(one("LAVORO/RELAZIONE.DOCX"), relazione);
 }
 
+/// Il punto nel nome di una cartella non è un'estensione.
+#[test]
+fn a_dot_in_a_folder_is_not_an_extension() {
+    let docs = || ["v1.2/README", "v1.md"].into_iter().map(DocId::new);
+    let named = |raw: &str| document_named(raw, docs(), |_| true);
+    assert_eq!(named("v1"), DocumentNamed::One(DocId::new("v1.md")));
+    assert_eq!(
+        named("readme"),
+        DocumentNamed::One(DocId::new("v1.2/README"))
+    );
+}
+
 #[test]
 fn an_existing_id_is_itself_even_when_the_command_refuses_it() {
     assert_eq!(

@@ -8,11 +8,12 @@ import { createOfficeBar } from "../../../kit/office-bar";
 import { ensureFloatingBarIcons } from "../../../kit/floating-bar/icons";
 import { iconEl } from "../../../ui/icons";
 import { officePopNow } from "../../../kit/office-bar/popover";
+import { onLanguage } from "../../../i18n/strings";
 import { openLifetime } from "../../../ui/lifetime";
 import { notify } from "../../../ui/notify";
 import type { Disposer, DxPartContext } from "../context";
 import { placeLost, DocWorkerCallError, skipped } from "../engine/client";
-import type { DocCommandState, DocSelection } from "../engine/protocol";
+import type { DocCommandState, DocSelection, DocWrap } from "../engine/protocol";
 import { holdTyping } from "../input/hold";
 import { isCollapsed } from "../input/selection";
 import type { DocShellPorts } from "../ports";
@@ -24,6 +25,8 @@ import { openLinkForm } from "./link";
 import { createMedia } from "./media";
 import { createBarState } from "./state";
 import { mountMini } from "./mini";
+import { wrapsHere } from "../objects/choice";
+import { objectsText } from "../objects/strings";
 import { createPainter } from "./painter";
 import type { Band } from "./running-form";
 import { BAR_COMMANDS, docBarSpec, textColors, type BarDeps, type DocStyleEntry, type SendExtra } from "./spec";
@@ -85,7 +88,16 @@ export function mount(ctx: DxPartContext, ports: DocShellPorts = {}): Disposer {
     }
   };
   const send = (command: string, params?: Params, extra?: SendExtra): void => void run(command, params, extra);
+  /** «Testo intorno» della sezione Oggetto: la stessa regola e le stesse parole del menu del tasto destro. */
+  const sendFromBar: BarDeps["send"] = (command, params, extra) => {
+    const chosen = ctx.pane.selection();
+    const inLine = command === "arrange.wrap" && chosen !== null && !wrapsHere(params?.["wrap"] as DocWrap, [chosen.focus, ...ctx.pane.also()]);
+    if (inLine) notify(objectsText("wrapBodyOnly"));
+    else send(command, params, extra);
+  };
   const undo = (step: -1 | 1): void => {
+    // Come i tasti: ciò che si legge soltanto non torna nemmeno indietro.
+    if (ctx.state.get().readonly) return;
     void ctx.doc.undo(step).then(() => source.refresh(), (error: unknown) => {
       if (alive()) console.warn("documenti: annulla non è riuscito", error);
     });
@@ -174,14 +186,21 @@ export function mount(ctx: DxPartContext, ports: DocShellPorts = {}): Disposer {
   // (`styles.create` lo crea e lo dà al testo scelto, `styles.modify` gli
   // mette l'aspetto unito a quel passo).
   const saveStyle = (v: StyleSave): void => {
+    const { spaceBefore, spaceAfter, lineSpacing, color, ...letters } = v.look;
+    const chr = { ...letters, ...(color !== undefined ? { color: color || "auto" } : {}) };
+    const para = {
+      ...(spaceBefore !== undefined ? { spaceBefore } : {}),
+      ...(spaceAfter !== undefined ? { spaceAfter } : {}),
+      ...(lineSpacing !== undefined ? { lineSpacing: { rule: "multiple", value: lineSpacing } } : {}),
+    };
     const look = {
-      chr: { font: v.font, size: v.size, bold: v.bold, italic: v.italic, caps: v.caps, color: v.color || "auto" },
-      para: { spaceBefore: v.spaceBefore, spaceAfter: v.spaceAfter, lineSpacing: { rule: "multiple", value: v.lineSpacing } },
+      ...(Object.keys(chr).length > 0 ? { chr } : {}),
+      ...(Object.keys(para).length > 0 ? { para } : {}),
     };
     let created = false;
     const run = async (): Promise<string> => {
       if (v.id !== null) {
-        await ctx.doc.cmd("styles.modify", { style: v.id, ...look, next: v.next ?? v.id, ...(v.name !== null ? { name: v.name } : {}) });
+        await ctx.doc.cmd("styles.modify", { style: v.id, ...look, ...(v.next !== undefined ? { next: v.next ?? v.id } : {}), ...(v.name !== null ? { name: v.name } : {}) });
         return v.name ?? "";
       }
       const name = v.name ?? barText("stl.defaultName");
@@ -227,7 +246,7 @@ export function mount(ctx: DxPartContext, ports: DocShellPorts = {}): Disposer {
 
   const deps: BarDeps = {
     read: () => ({ ...source.read(), painter: painter.armed() }),
-    send,
+    send: sendFromBar,
     act: (id) => void actions.run(id),
     undo,
     async styles() {
@@ -281,18 +300,28 @@ export function mount(ctx: DxPartContext, ports: DocShellPorts = {}): Disposer {
 
   // La sezione scelta prima (un riquadro rimontato): la barra, nascendo, dice
   // la sua prima sezione a `onSection`.
-  const section = ctx.state.get().tab;
-  const bar = createOfficeBar({
-    ...docBarSpec(deps, colors),
-    lifetime: life,
-    onSection: (id) => ctx.state.set({ tab: id }),
-  });
-  bar.el.classList.add("dx-bar");
+  const build = () => {
+    const section = ctx.state.get().tab;
+    let born = section === null;
+    const own = openLifetime();
+    const made = createOfficeBar({
+      ...docBarSpec(deps, colors),
+      lifetime: own,
+      onSection: (id) => {
+        if (born) ctx.state.set({ tab: id });
+      },
+    });
+    born = true;
+    made.el.classList.add("dx-bar");
+    own.add(() => made.el.remove());
+    if (section) made.setSection(section, false);
+    return { made, own };
+  };
+  let { made: bar, own: barLife } = build();
+  life.add(() => barLife.close());
   // Nella scheda di una nota il vassoio non si mostra: resta il suo stato, che
   // le azioni, la mini-barra e il menu leggono.
   if (!ctx.compact) ctx.layers.root.prepend(bar.el);
-  life.add(() => bar.el.remove());
-  if (section) bar.setSection(section, false);
 
   // In Lettura il vassoio non ha comandi: lo dice al loro posto.
   let reading: boolean | null = null;
@@ -348,16 +377,35 @@ export function mount(ctx: DxPartContext, ports: DocShellPorts = {}): Disposer {
 
   // Annulla e ripeti valgono anche col fuoco nel vassoio, come nel foglio:
   // un campo tiene il suo annulla del testo.
-  life.listen(bar.el, "keydown", (event) => {
+  const barKeys = (event: KeyboardEvent): void => {
     const key = event.key.toLowerCase();
     if (!(event.ctrlKey || event.metaKey) || event.altKey || (key !== "z" && key !== "y")) return;
     if (ownField(event.target) || !editable()) return;
     event.preventDefault();
     event.stopPropagation();
     undo(key === "y" || event.shiftKey ? 1 : -1);
-  });
-
-  if (!ctx.compact) life.add(ctx.offer.zone(bar.el, BAR_ZONE_ORDER));
+  };
+  const attach = (): void => {
+    barLife.listen(bar.el, "keydown", barKeys);
+    if (!ctx.compact) barLife.add(ctx.offer.zone(bar.el, BAR_ZONE_ORDER));
+  };
+  attach();
+  // Le parole del vassoio si scrivono quando nasce: con un'altra lingua ne
+  // nasce uno nuovo al suo posto, sulla stessa sezione.
+  life.add(onLanguage(() => {
+    const old = bar;
+    const oldLife = barLife;
+    const held = old.el.contains(document.activeElement)
+      ? document.activeElement?.closest<HTMLElement>("[data-c]")?.dataset["c"] ?? null
+      : null;
+    ({ made: bar, own: barLife } = build());
+    if (!ctx.compact) old.el.before(bar.el);
+    oldLife.close();
+    attach();
+    reading = null;
+    sync();
+    if (held !== null) bar.btn(held)?.focus({ preventScroll: true });
+  }));
   life.add(ctx.offer.status(() => (
     bar.st.cmd?.track === true
       ? [{ id: "tracking", text: barText("track.status"), hint: barText("track"), beat: true }]

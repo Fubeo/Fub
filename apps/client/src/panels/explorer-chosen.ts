@@ -2,8 +2,8 @@
 // file nuovo senza una cartella detta nasce lì (`state/new-place.ts`), come in
 // un file manager.
 //
-// La scelta si vede (`data-chosen` sulla voce, il segno a sinistra della
-// riga) e dura finché quello che si guarda resta la cartella:
+// La voce porta `data-chosen`, senza un segno dipinto (la tacca a sinistra è
+// di ciò che è aperto), e la scelta dura finché quello che si guarda resta la cartella:
 // - aprire una nota che non è la pagina della cartella la toglie (dall'albero,
 //   dal selettore rapido, da un link);
 // - un clic nel vuoto dell'albero la toglie;

@@ -36,6 +36,7 @@ use crate::commands;
 use crate::display::page_json;
 use crate::geometry;
 use crate::objects;
+use crate::places::Places;
 use crate::stories::Stories;
 
 /// Un handle: il numero di un documento aperto.
@@ -175,6 +176,9 @@ struct CountWordsRequest {
 struct CaretRequest {
     #[serde(default)]
     sel: Option<PaneSelection>,
+    /// Il riquadro che chiede: la risposta dà un nome al suo posto.
+    #[serde(default)]
+    pane: Option<String>,
     /// Come in [`CommandRequest`].
     #[serde(default)]
     page: Option<usize>,
@@ -221,7 +225,7 @@ pub(crate) struct Doc {
     /// Quante liste di pagina sono state fatte, per provare il costo.
     #[cfg(test)]
     pub(crate) drawn_lists: usize,
-    /// Dove stanno le revisioni del corpo, con la revisione locale a cui
+    /// Dove stanno le revisioni, con la revisione locale a cui
     /// sono state lette: si rileggono solo dopo un cambio.
     changes: Option<(u64, Vec<(Pos, Pos)>)>,
     /// Se c'è dell'inchiostro, con la revisione locale a cui è stato contato.
@@ -233,6 +237,8 @@ pub(crate) struct Doc {
     cells: KeptBlocks,
     /// Dove stanno le caselle, le note e le intestazioni in cui si scrive.
     pub(crate) stories: Stories,
+    /// Dove sta ogni riquadro nel testo.
+    pub(crate) places: Places,
     /// Il riquadro dell'ultimo tasto, e dove ha lasciato il cursore.
     typed: Option<(Option<String>, Selection)>,
 }
@@ -347,6 +353,7 @@ impl Doc {
     /// stesso posto. Una lettura risponde da lì; un comando che cambia il
     /// documento non parte.
     pub(crate) fn select(&mut self, sel: &PaneSelection) -> Result<(), Failure> {
+        let sel = &sel.now(&self.places);
         let story = sel.story();
         if story != StoryRef::Body {
             let layout = self.session.layout();
@@ -371,6 +378,13 @@ impl Doc {
         let story = self.session.sel.focus.story;
         if let Some(name) = self.stories.name(&self.session, story) {
             answer["storyName"] = json!(name.to_string());
+        }
+        if let (Some(pane), None) = (pane, answer.get("cells")) {
+            let sel = &self.session.sel;
+            let name = self
+                .places
+                .name(&self.session, &mut self.stories, pane, sel);
+            answer["place"] = json!(name.to_string());
         }
         answer
     }
@@ -414,6 +428,7 @@ impl Doc {
         before: &Arc<DocLayout>,
         result: Value,
         pane: Option<&str>,
+        from: Option<Selection>,
     ) -> String {
         let after = self.session.layout();
         let ink_hidden = std::mem::replace(&mut self.ink_hidden, self.session.view.hide_ink);
@@ -438,6 +453,9 @@ impl Doc {
         // Senza, non è cambiata nessuna pagina.
         if !same {
             answer["checked"] = json!(self.checked());
+        }
+        if let Some(from) = from {
+            answer["from"] = json!(from);
         }
         if !self.session.also_selected.is_empty() {
             answer["also"] = json!(self.session.also_selected);
@@ -546,6 +564,7 @@ impl Docs {
                 ink_hidden: false,
                 cells: KeptBlocks::default(),
                 stories: Stories::default(),
+                places: Places::default(),
                 typed: None,
             },
         );
@@ -557,9 +576,11 @@ impl Docs {
 
     /// Esegue un comando: `{"result", "pages", "dirty", "sel", "caret",
     /// "rects", "revision"}`; `rects` sono i rettangoli della selezione
-    /// (`[[pagina, x, y, w, h], …]` in punti). Se restano scelti altri oggetti c'è anche `"also"`, le loro
+    /// (`[[pagina, x, y, w, h], …]` in punti). Se un altro riquadro aveva spostato il posto di chi lo
+    /// manda c'è `"from"`, da dove è partito. Se restano scelti altri oggetti c'è anche `"also"`, le loro
     /// posizioni. Un comando che non riesce lascia il documento com'era.
-    /// `review.comments` porta in più dove sta ogni commento e il testo che copre ([`crate::comments`]);
+    /// `review.comments` porta in più dove sta ogni commento e il testo che copre ([`crate::comments`]),
+    /// `review.changes` le revisioni fuori dal corpo ([`crate::changes`]);
     /// `view.webLayout` prende la larghezza della colonna ([`crate::view`]).
     pub fn command(&mut self, handle: Handle, request_bytes: &[u8]) -> Result<String, Failure> {
         let req: CommandRequest = request(request_bytes)?;
@@ -570,6 +591,7 @@ impl Docs {
             ));
         }
         let doc = self.doc(handle)?;
+        let from = req.sel.as_ref().and_then(|sel| sel.moved(&doc.places));
         if let Some(sel) = req.sel {
             let spec = doc.session.registry.get(&req.id);
             if spec.is_some_and(|spec| spec.mutates) {
@@ -605,6 +627,7 @@ impl Docs {
             req.params
         };
         doc.stories.before_command(&doc.session);
+        doc.places.before_command(&doc.session, req.pane.as_deref());
         if req.id == "insert.closeHeader" {
             // Il motore torna dov'era il cursore solo dalla fascia: da una casella
             // dell'intestazione ci si passa.
@@ -618,14 +641,25 @@ impl Docs {
         let kept = req
             .stay
             .then(|| (doc.session.sel.clone(), doc.session.keep_cells()));
+        // Il passo verso una revisione fuori dal corpo, che il motore non vede.
+        let step = match req.id.as_str() {
+            "review.nextChange" => crate::changes::step(&mut doc.session, true),
+            "review.previousChange" => crate::changes::step(&mut doc.session, false),
+            _ => None,
+        };
         // La vista Web porta la larghezza della colonna (`crate::view`).
         let mut result = if req.id == "view.webLayout" {
             crate::view::web_layout(&mut doc.session, &params)?
         } else {
-            doc.session.run(&req.id, &params)?
+            objects::run_on_chosen(&mut doc.session, &req.id, &params, req.join)?
         };
+        if let Some(sel) = step {
+            doc.session.choose_text(sel);
+        }
         let undone = matches!(req.id.as_str(), "edit.undo" | "edit.redo");
         doc.stories.after_command(&doc.session, undone);
+        doc.places
+            .after_command(&doc.session, &mut doc.stories, req.pane.as_deref());
         if req.id == "text.insert" {
             doc.typed = Some((req.pane.clone(), doc.session.sel.clone()));
         }
@@ -639,6 +673,9 @@ impl Docs {
         if req.id == "review.comments" {
             let layout = doc.session.layout();
             crate::comments::place(&doc.session.doc, &layout, &mut result);
+        }
+        if let ("review.changes", Value::Array(list)) = (req.id.as_str(), &mut result) {
+            list.extend(crate::changes::outside(&mut doc.session));
         }
         if req.id == "styles.list" {
             crate::styles::describe(&doc.session.doc.styles, &mut result);
@@ -655,7 +692,7 @@ impl Docs {
         if mutates || doc.session.undo_depth() != depth {
             doc.revision += 1;
         }
-        Ok(doc.outcome(&before, result, req.pane.as_deref()))
+        Ok(doc.outcome(&before, result, req.pane.as_deref(), from))
     }
 
     /// La lista di disegno di una pagina intera (vedi [`crate::display`]).
@@ -784,7 +821,10 @@ impl Docs {
         let layout = doc.session.layout();
         let caret = doc.caret(&layout);
         let rects = doc.rects(&layout, &caret);
-        Ok(json!({ "caret": caret, "rects": rects, "sel": doc.selection(None) }).to_string())
+        Ok(
+            json!({ "caret": caret, "rects": rects, "sel": doc.selection(req.pane.as_deref()) })
+                .to_string(),
+        )
     }
 
     /// Lo stato dei comandi alla selezione del riquadro (vedi
@@ -804,9 +844,9 @@ impl Docs {
             let _ = doc.select(&sel);
         }
         let read = doc.changes.take().filter(|(at, _)| *at == doc.revision);
-        let (_, changes) = doc.changes.insert(
-            read.unwrap_or_else(|| (doc.revision, crate::state::changes(&mut doc.session))),
-        );
+        let (_, changes) = doc
+            .changes
+            .insert(read.unwrap_or_else(|| (doc.revision, crate::changes::all(&mut doc.session))));
         let layout = doc.session.layout();
         let mut state = crate::state::of(&doc.session, &layout, &req.ids, changes);
         let counted = doc.ink.filter(|(at, _)| *at == doc.revision);
@@ -845,9 +885,10 @@ impl Docs {
         let words = match &req.sel {
             None => crate::state::words(&doc.session),
             Some(sel) => {
+                let sel = sel.now(&doc.places);
                 let Doc { session, cells, .. } = doc;
                 session.reading(|s| {
-                    cells.select(s, sel);
+                    cells.select(s, &sel);
                     crate::state::chosen_words(s)
                 })
             }

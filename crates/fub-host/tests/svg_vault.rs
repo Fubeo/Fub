@@ -760,8 +760,8 @@ fn renaming_a_note_rewrites_the_drawings_that_link_it() {
 }
 
 /// Un disegno che cambia cartella riscrive i propri collegamenti relativi
-/// come una nota: quelli verso i documenti seguono, e quelli verso gli
-/// allegati restano come sono, nell'uno e nell'altra.
+/// come una nota: verso i documenti e verso gli allegati, nell'uno e
+/// nell'altra. Un'immagine rimasta dov'era si perderebbe quanto una nota.
 #[test]
 fn moving_a_drawing_rebases_its_own_links_like_a_note() {
     let (_dir, root) = vault();
@@ -786,10 +786,11 @@ fn moving_a_drawing_rebases_its_own_links_like_a_note() {
                 r#""../note/Nuvole.md#Cumuli""#,
                 r#""../../note/Nuvole.md#Cumuli""#
             )
+            .replace(r#""foto/mare.png""#, r#""../../disegni/foto/mare.png""#)
     );
     assert_eq!(
         ws.read_source(&id("archivio/2026/nota.md")).unwrap(),
-        "# Nota\n\n![mare](foto/mare.png) e [pioggia](../../note/Pioggia.md)\n"
+        "# Nota\n\n![mare](../../disegni/foto/mare.png) e [pioggia](../../note/Pioggia.md)\n"
     );
     assert_eq!(
         backlinks(ws, "note/Nuvole.md")[0].0,

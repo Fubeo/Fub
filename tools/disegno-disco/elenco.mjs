@@ -69,7 +69,9 @@ export const PRIMITIVE = [
   { nome: "check_write", nomi: ["check_write"], chiamata: true },
   { nome: "File::open", percorso: ["File", "open"] },
   { nome: "File::create", percorso: ["File", "create"] },
+  { nome: "File::create_new", percorso: ["File", "create_new"] },
   { nome: "OpenOptions", nomi: ["OpenOptions"] },
+  { nome: "DirBuilder", nomi: ["DirBuilder"] },
   { nome: "read_dir", nomi: ["read_dir"], chiamata: true },
   { nome: "canonicalize", nomi: ["canonicalize"], chiamata: true },
   { nome: "std::env::var_os", percorso: ["env", "var_os"] },
@@ -77,6 +79,8 @@ export const PRIMITIVE = [
   { nome: "std::env::temp_dir", percorso: ["env", "temp_dir"] },
   { nome: "home_dir", nomi: ["home_dir"], chiamata: true },
   { nome: "std::fs", percorso: ["fs"] },
+  // Chiedere al disco se un percorso c'è: `Path::exists` e i suoi fratelli.
+  { nome: "Path::exists", metodi: ["exists", "try_exists", "is_dir", "is_file", "is_symlink", "metadata", "symlink_metadata", "read_link"] },
 ];
 
 export class ErroreElenco extends Error {}
@@ -92,10 +96,23 @@ function leggi(file) {
 function dipendenzeMotore(testo) {
   const out = [];
   let sezione = "";
+  // `[dependencies.vectorcraft-x]`: la dipendenza è la sezione stessa.
+  let aperta = null;
+  const chiudi = () => {
+    if (aperta && !aperta.opzionale) out.push(aperta.nome);
+    aperta = null;
+  };
   for (const riga of testo.split(/\r?\n/)) {
-    const s = /^\s*\[([^\]]+)\]\s*$/.exec(riga);
+    const s = /^\s*\[([^\]]+)\]\s*(?:#.*)?$/.exec(riga);
     if (s) {
+      chiudi();
       sezione = s[1].trim();
+      const sua = /^(?:target\..*\.)?dependencies\.(vectorcraft-[a-z0-9-]+)$/.exec(sezione);
+      if (sua) aperta = { nome: sua[1], opzionale: false };
+      continue;
+    }
+    if (aperta) {
+      if (/^\s*optional\s*=\s*true/.test(riga)) aperta.opzionale = true;
       continue;
     }
     const normale = sezione === "dependencies" || /^target\..*\.dependencies$/.test(sezione);
@@ -103,6 +120,7 @@ function dipendenzeMotore(testo) {
     const d = /^\s*(vectorcraft-[a-z0-9-]+)\s*=\s*(.*)$/.exec(riga);
     if (d && !/optional\s*=\s*true/.test(d[2])) out.push(d[1]);
   }
+  chiudi();
   return out;
 }
 
@@ -125,7 +143,8 @@ export function crateCompilati(vc = VECTORCRAFT, adattatore = ADATTATORE) {
 // --- Rust in pezzi ----------------------------------------------------------------
 
 /// I pezzi di un sorgente Rust: identificatori, punteggiatura (`::` è un pezzo),
-/// stringhe e caratteri come un pezzo opaco; i commenti spariscono.
+/// stringhe e caratteri come un pezzo opaco (le stringhe semplici tengono il
+/// loro `testo`, per gli attributi); i commenti spariscono.
 export function pezzi(src) {
   const out = [];
   let i = 0;
@@ -167,7 +186,7 @@ export function pezzi(src) {
     if (c === '"' || ((c === "b" || c === "c") && src[i + 1] === '"' && !/\w/.test(src[i - 1] ?? ""))) {
       let k = i + (c === '"' ? 1 : 2);
       while (k < src.length && src[k] !== '"') k += src[k] === "\\" ? 2 : 1;
-      out.push({ t: "s", v: "", riga });
+      out.push({ t: "s", v: "", riga, testo: src.slice(i + (c === '"' ? 1 : 2), k) });
       avanza(k + 1);
       continue;
     }
@@ -221,45 +240,87 @@ function fineAttributo(p, i) {
   return p.length;
 }
 
-/// Che cosa dice un attributo: `test` (`cfg(test)` o `cfg(all(test, …))`),
-/// le feature di un `cfg` positivo, o il `path` di un modulo.
+/// Il valore di un predicato `cfg` che comincia in `c[k]`, sapendo falso solo
+/// `spento` (`test`, o le feature date): vero, falso o `null` se non si può dire. Con lui, il pezzo dopo il predicato.
+function valutaCfg(c, k, spento) {
+  const nome = c[k]?.v;
+  if (["all", "any", "not"].includes(nome) && c[k + 1]?.v === "(") {
+    const valori = [];
+    let j = k + 2;
+    while (j < c.length && c[j].v !== ")") {
+      if (c[j].v === ",") {
+        j++;
+        continue;
+      }
+      const uno = valutaCfg(c, j, spento);
+      valori.push(uno.valore);
+      j = uno.dopo;
+    }
+    let valore = null;
+    if (nome === "not") valore = valori[0] === null || valori[0] === undefined ? null : !valori[0];
+    else if (nome === "all") valore = valori.includes(false) ? false : valori.includes(null) ? null : true;
+    else valore = valori.includes(true) ? true : valori.includes(null) ? null : false;
+    return { valore, dopo: j + 1 };
+  }
+  if (c[k + 1]?.v === "=") return { valore: nome === "feature" && spento.feature?.includes(c[k + 2]?.testo) ? false : null, dopo: k + 3 };
+  return { valore: nome === "test" && spento.test ? false : null, dopo: k + 1 };
+}
+
+/// Che cosa dice un attributo: `test` se senza i test l'elemento non c'è,
+/// `feature` quelle SPENTE che lo tolgono (`any(feature = "pdf", unix)` resta),
+/// `nonFeature` le altre che nomina, o il `path` di un modulo.
 function leggiAttributo(p, da, a) {
   const corpo = p.slice(da, a).filter((x) => x.v !== "#" && x.v !== "!");
   const nomi = corpo.map((x) => x.v);
   const out = { test: false, feature: [], percorso: null, nonFeature: [] };
-  if (nomi[1] === "cfg") {
-    const negato = nomi.includes("not");
-    if (!negato && nomi.includes("test") && !nomi.includes("any")) out.test = true;
+  if (nomi[1] === "cfg" && nomi[2] === "(") {
+    const manca = (spento) => valutaCfg(corpo, 3, spento).valore === false;
+    out.test = manca({ test: true });
+    const spento = manca({ test: true, feature: SPENTE });
     for (let k = 0; k < corpo.length; k++) {
-      if (corpo[k].v === "feature" && corpo[k + 1]?.v === "=") {
-        const f = corpo[k + 2]?.testo;
-        if (f !== undefined) (negato ? out.nonFeature : out.feature).push(f);
-      }
+      if (corpo[k].v !== "feature" || corpo[k + 1]?.v !== "=") continue;
+      const f = corpo[k + 2]?.testo;
+      if (f !== undefined) (spento && SPENTE.includes(f) ? out.feature : out.nonFeature).push(f);
     }
   }
   if (nomi[1] === "path" && nomi[2] === "=") out.percorso = corpo[3]?.testo ?? null;
   return out;
 }
 
-/// I pezzi con il testo delle stringhe semplici (per `feature = "…"` e
-/// `#[path = "…"]`).
-function pezziConTesto(src) {
-  const p = pezzi(src);
-  // Rilegge le stringhe semplici negli attributi: poche, e solo lì serve il testo.
-  const rx = /"((?:[^"\\]|\\.)*)"/g;
-  const righe = src.split("\n");
-  for (let k = 0; k < p.length; k++) {
-    if (p[k].t !== "s") continue;
-    if (p[k - 1]?.v !== "=") continue;
-    const nome = p[k - 2]?.v;
-    if (nome !== "feature" && nome !== "path") continue;
-    const testo = righe[p[k].riga - 1] ?? "";
-    const dopo = testo.slice(testo.indexOf(nome));
-    rx.lastIndex = 0;
-    const m = rx.exec(dopo);
-    if (m) p[k].testo = m[1];
+/// I nomi che le `use` del file portano dalla libreria standard, col loro
+/// cammino intero: `use std::fs::read as leggi` dà `leggi` → `std::fs::read`.
+/// Un nome importato in una funzione vale per tutto il file, e uno importato due
+/// volte tiene tutti i suoi cammini: al più un sito in più da spiegare, mai uno
+/// in meno.
+function importazioni(p) {
+  const out = new Map();
+  const albero = (i, prima) => {
+    const via = [...prima];
+    for (;;) {
+      if (p[i]?.v === "{") {
+        i++;
+        while (i < p.length && p[i].v !== "}") i = p[i].v === "," ? i + 1 : albero(i, via);
+        return i + 1;
+      }
+      if (p[i]?.t !== "i") return i + 1; // `*`, o una sintassi che non è un nome
+      via.push(p[i].v);
+      if (p[i + 1]?.v === "::") {
+        i += 2;
+        continue;
+      }
+      const alias = p[i + 1]?.v === "as" ? p[i + 2]?.v : undefined;
+      if (via.at(-1) === "self") via.pop();
+      if (via[0] === "std") {
+        const nome = alias ?? via.at(-1);
+        out.set(nome, [...(out.get(nome) ?? []), via]);
+      }
+      return alias === undefined ? i + 1 : i + 3;
+    }
+  };
+  for (let i = 0; i < p.length; i++) {
+    if (p[i].t === "i" && p[i].v === "use") i = albero(p[i + 1]?.v === "::" ? i + 2 : i + 1, []) - 1;
   }
-  return p;
+  return out;
 }
 
 /// Il tipo di un blocco `impl`: dopo l'ultimo `for`, o dopo i generici.
@@ -288,7 +349,8 @@ function tipoImpl(p, da, a) {
 /// I siti di un file e i moduli che dichiara in altri file. `contesto` è il
 /// cammino dei moduli in linea (per la cartella dei sottomoduli).
 export function siti(src) {
-  const p = pezziConTesto(src);
+  const p = pezzi(src);
+  const importati = importazioni(p);
   const trovati = [];
   const moduli = [];
   const feature = new Set();
@@ -299,6 +361,9 @@ export function siti(src) {
   // Le chiamate di `unconfined` aperte: la profondità delle parentesi.
   const libere = [];
   let parentesi = 0;
+  let quadre = 0;
+  // Dove si apre la chiamata di `unconfined` appena letta.
+  let apre = -1;
   const saltando = () => pila.some((b) => b.salta);
   const funzione = () => {
     for (let k = pila.length - 1; k >= 0; k--) {
@@ -339,7 +404,9 @@ export function siti(src) {
     if (
       x.t === "i" &&
       ((x.v === "fn" || x.v === "mod") || ((x.v === "impl" || x.v === "trait") && inizio && parentesi === 0)) &&
-      p[i - 1]?.v !== "::"
+      p[i - 1]?.v !== "::" &&
+      // Il tipo `fn(…)` in una firma non apre niente.
+      (x.v !== "fn" || p[i + 1]?.t === "i")
     ) {
       if (x.v === "fn" && p[i + 1]?.t === "i") attesa = { tipo: "fn", nome: p[i + 1].v };
       else if (x.v === "impl") attesa = { tipo: "impl", da: i };
@@ -358,6 +425,7 @@ export function siti(src) {
       if (attesa) {
         attesa.salta = attributi.test;
         attesa.feature = attributi.feature;
+        attesa.livello = parentesi + quadre;
         azzera();
       }
       continue;
@@ -379,13 +447,18 @@ export function siti(src) {
       continue;
     }
     if (x.v === ";") {
+      // Il `;` di un array nella firma (`[u8; 4]`) non la chiude.
+      if (attesa && parentesi + quadre > attesa.livello) continue;
       // Un `fn` senza corpo (in un trait), un `use`, un'istruzione.
       attesa = null;
       azzera();
       continue;
     }
+    if (x.v === "[") quadre++;
+    if (x.v === "]") quadre--;
     if (x.v === "(") {
       parentesi++;
+      if (i === apre) libere.push(parentesi);
       continue;
     }
     if (x.v === ")") {
@@ -396,9 +469,9 @@ export function siti(src) {
     if (x.t !== "i" || saltando()) continue;
     // Le dichiarazioni `use` non toccano il disco.
     if (inUse(p, i)) continue;
-    const prim = primitiva(p, i);
+    const prim = primitiva(p, i) ?? primitivaImportata(p, i, importati);
     if (!prim) continue;
-    if (prim === "unconfined" && p[i + 1]?.v === "(") libere.push(parentesi + 1);
+    if (prim === "unconfined") apre = parentesiDopo(p, i);
     trovati.push({
       funzione: funzione(),
       primitiva: prim,
@@ -438,6 +511,11 @@ function primitiva(p, i) {
       if (p[i - 1]?.v === "fn") continue;
       return pr.nome;
     }
+    if (pr.metodi && pr.metodi.includes(x.v)) {
+      if (p[i - 1]?.v === "." && p[i + 1]?.v === "(" && p[i + 2]?.v === ")") return pr.nome;
+      // Come funzione: `Path::exists(p)`, `.any(Path::is_dir)`.
+      if (p[i - 1]?.v === "::" && ["Path", "PathBuf"].includes(p[i - 2]?.v)) return pr.nome;
+    }
     if (pr.percorso) {
       const [a, ...resto] = pr.percorso;
       if (x.v !== a) continue;
@@ -469,6 +547,37 @@ function primitiva(p, i) {
     }
   }
   return null;
+}
+
+/// La primitiva che un nome importato chiama in `p[i]`: `read(p)` dopo `use
+/// std::fs::read`, `f::write(…)` dopo `use std::fs as f`.
+function primitivaImportata(p, i, importati) {
+  const prima = p[i - 1]?.v;
+  if (prima === "::" || prima === "." || prima === "fn") return null;
+  for (const via of importati.get(p[i].v) ?? []) {
+    const intero = via.flatMap((v, k) => (k === 0 ? [{ t: "i", v }] : [{ t: "p", v: "::" }, { t: "i", v }]));
+    const seguito = [...intero, ...p.slice(i + 1, i + 10)];
+    // Tutto il cammino, anche i pezzi scritti dopo il nome (`f::File::open`),
+    // salvo quelli che `primitiva` riconosce già al loro posto.
+    for (let k = 0; seguito[k]?.t === "i" && (k === 0 || seguito[k - 1].v === "::"); k += 2) {
+      const prim = primitiva(seguito, k);
+      if (prim) return k >= intero.length && primitiva(p, i + k - intero.length + 1) ? null : prim;
+    }
+  }
+  return null;
+}
+
+/// La parentesi che apre gli argomenti della chiamata in `p[i]`, anche dopo i
+/// generici (`unconfined::<T>(…)`).
+function parentesiDopo(p, i) {
+  let k = i + 1;
+  if (p[k]?.v !== "::") return k;
+  let livello = 0;
+  for (k++; k < p.length; k++) {
+    if (p[k].v === "<") livello++;
+    else if (p[k].v === ">" && p[k - 1].v !== "-" && --livello === 0) return k + 1;
+  }
+  return -1;
 }
 
 // --- i file di un crate -----------------------------------------------------------
@@ -657,6 +766,12 @@ export function controlla(estratti, elenco, ids) {
   return problemi;
 }
 
+/// Le righe con la chiave di una riga prima.
+function doppie(righe) {
+  const viste = new Set();
+  return righe.filter((r) => viste.has(chiave(r)) || !viste.add(chiave(r))).map((r) => `riga ${r.riga}: doppia`);
+}
+
 /// Le righe estratte con le colonne scritte a mano delle righe che c'erano.
 export function rigenera(vecchie, estratti) {
   const prima = new Map(vecchie.map((r) => [chiave(r), r]));
@@ -700,11 +815,21 @@ function main(args) {
     console.log(`disegno-disco: ${estratti.siti.length} siti del motore, ognuno con la sua riga.`);
     return 0;
   }
-  const vecchie = fs.existsSync(disco) ? leggiElenco(leggi(disco)).righe : [];
+  // Una riga che non si legge o doppia perderebbe le colonne scritte a mano.
+  const prima = fs.existsSync(disco) ? leggiElenco(leggi(disco)) : { righe: [], errori: [] };
+  const guasti = [...prima.errori, ...doppie(prima.righe)];
+  if (guasti.length) {
+    throw new ErroreElenco(`${path.relative(ROOT, disco) || disco} non si riscrive finché ha questi errori:\n- ${guasti.join("\n- ")}`);
+  }
+  const vecchie = prima.righe;
   const { righe, nuove, sparite } = rigenera(vecchie, estratti.siti);
   const testo = scriviElenco(revisione(vc), righe);
   if (args.includes("--stampa")) process.stdout.write(testo);
-  else fs.writeFileSync(disco, testo);
+  else {
+    const accanto = `${disco}.nuovo`;
+    fs.writeFileSync(accanto, testo);
+    fs.renameSync(accanto, disco);
+  }
   for (const k of nuove) console.error(`nuovo: ${k.replaceAll("\t", " · ")}`);
   for (const k of sparite) console.error(`sparito: ${k.replaceAll("\t", " · ")}`);
   return 0;

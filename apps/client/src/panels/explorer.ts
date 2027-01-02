@@ -26,8 +26,8 @@ import {
 import { mountExplorerFilter, type ExplorerFilter, type FilterEntry } from "./explorer-filter";
 import { CoalescingQueue, Race } from "../ui/race";
 import { onEvent } from "../state/kernel";
-import { loadOrganization, setOrder } from "../state/organization";
-import { markedDoc, on, saveActiveSpace, saveExpanded, state, vaultVisit } from "../state/store";
+import { loadOrganization, organizationKnown, setOrder } from "../state/organization";
+import { markedDoc, on, saveActiveSpace, saveExpanded, state, treeDrawnFor, treeOfOpenVault, vaultVisit } from "../state/store";
 import { openVaultRoot } from "../state/vault";
 import { offerOutside } from "../ui/vault-transfer";
 import {
@@ -120,9 +120,10 @@ import {
   renderPinned,
   renderSpaceStrip,
   renderSpaceTitle,
+  selectSpace,
   setSort,
 } from "./explorer-spaces";
-import { clearDropMarks, dropGesture, moveGroupInto, wireOutsideDrops } from "./explorer-drag";
+import { clearDropMarks, dropGesture, folderMoving, moveGroupInto, wireOutsideDrops } from "./explorer-drag";
 import { treeArrows } from "./explorer-keys";
 import { newEntryPlace } from "../state/new-place";
 import { markChosen, mountChosenFolder } from "./explorer-chosen";
@@ -215,6 +216,7 @@ export function mountExplorer(lifetime: Lifetime): void {
     treeLife = null;
     treeMotion = null;
     thumbnails = null;
+    legacyPages = false;
     treeShows = TREE_SHOWS_BY_DEFAULT;
     treeThumbs = false;
   });
@@ -456,7 +458,12 @@ export function mountExplorer(lifetime: Lifetime): void {
   // al ridisegno dopo (IMP-009). Si chiede, e il giro ridisegna se è cambiato.
   lifetime.add(on("organization", () => {
     renderFileList();
-    if (state.meta.pinned.some((id) => !view.existing.has(id))) void refreshFromKernel();
+    // Lo spazio selezionato può essere sparito tornando a una radice mai
+    // caricata: si chiede una volta sola, insieme a eventuali appuntate nuove.
+    // Con l'albero ancora vuoto la chiede già l'apertura del vault.
+    const missingRoot = view.folders.size > 0 && !view.folders.has(state.activeSpace ?? "")
+      && openVaultRoot() !== undefined && treeOfOpenVault();
+    if (missingRoot || state.meta.pinned.some((id) => !view.existing.has(id))) void refreshFromKernel(missingRoot);
   }));
   followNoteIcons(fileListEl, lifetime, renderFileList);
   lifetime.add(on("reveal-folder", (folder) => void revealPath(folder, true)));
@@ -493,7 +500,7 @@ export function mountExplorer(lifetime: Lifetime): void {
     const next = entries.find((entry) => entry.spec.key === FILES_LEGACY_FOLDER_PAGES)?.value === true;
     if (next === legacyPages) return;
     legacyPages = next;
-    await expected(refreshFromKernel(true));
+    if (openVaultRoot() !== undefined) await expected(refreshFromKernel(true));
   });
   void readLegacyPages();
   // Gli XMP e le miniature nell'albero (T26): cambiano soltanto ciò che si
@@ -513,6 +520,16 @@ export function mountExplorer(lifetime: Lifetime): void {
     renderFileList();
   });
   void readCraftTree();
+  // Le due preferenze sono del vault: aprendone o cambiandone uno vanno rilette.
+  lifetime.add(on("vault", () => {
+    void readLegacyPages();
+    void readCraftTree();
+  }));
+  lifetime.add(() => {
+    autoReads.cancel();
+    legacyReads.cancel();
+    craftTreeReads.cancel();
+  });
   lifetime.add(onEvent("setting_changed", (event) => {
     if (event.key === FILES_AUTO_REVEAL) void readAutoReveal();
     if (event.key === FILES_LEGACY_FOLDER_PAGES) void readLegacyPages();
@@ -531,10 +548,12 @@ export function mountExplorer(lifetime: Lifetime): void {
   // Sessanta note spostate insieme sono sessanta eventi e una rilettura in
   // corso più una in attesa, non sessanta (IMP-3804).
   const afterRenames = new CoalescingQueue();
-  lifetime.add(onEvent("document_renamed", () => void afterRenames.enqueueByKey("rinomina", async () => {
+  const renamed = (): void => void afterRenames.enqueueByKey("rinomina", async () => {
     await loadOrganization();
     await refreshFromKernel();
-  })));
+  });
+  lifetime.add(onEvent("document_renamed", renamed));
+  lifetime.add(onEvent("entry_renamed", renamed));
 
   // Dentro un lotto (decisione 0011) `index_updated` NON arriva: arriva
   // `batch_ended`, una volta sola. È tutta la differenza fra una rinomina con
@@ -544,7 +563,7 @@ export function mountExplorer(lifetime: Lifetime): void {
   // altrove (le appuntate, la striscia degli spazi).
   const panel = {
     id: "shell:explorer",
-    title: "Note",
+    get title() { return t("explorer.notes"); },
     placement: "left_sidebar" as const,
     refresh: refreshOn("index_updated", "batch_ended"),
     render: () => refreshFromKernel(),
@@ -590,6 +609,7 @@ export function mountExplorer(lifetime: Lifetime): void {
 const race = new Race();
 
 export async function refreshFromKernel(force = false): Promise<void> {
+  const vault = openVaultRoot();
   await race.last(async (expected) => {
     const [folders, total] = await expected(Promise.all([loadVisible(), visibleTotal()]));
     const expectedItems = [
@@ -600,6 +620,7 @@ export async function refreshFromKernel(force = false): Promise<void> {
     ];
     const newItem: View = { folders, existing: await expected(existingDocuments(expectedItems)), total };
     const signature = signatureOf(newItem, state.explorerSort);
+    treeDrawnFor(vault);
     if (!force && signature === lastSignature) return;
     lastSignature = signature;
     const before = view;
@@ -671,10 +692,12 @@ let renameFocus: { from: string; to: string } | null = null;
 /// il suo sottoalbero, e le altre righe restano gli stessi nodi.
 function renderFileList(only: string | null = null): void {
   // Uno spazio rimosso (o la cui cartella non esiste più) non può restare
-  // selezionato: si torna a casa senza dire niente.
-  if (state.activeSpace !== null && !state.meta.spaces.includes(state.activeSpace)) {
+  // selezionato: si torna a casa senza dire niente. Una cartella che si sta
+  // spostando no: lo spazio la segue appena il kernel risponde.
+  if (state.activeSpace !== null && organizationKnown() && !state.meta.spaces.includes(state.activeSpace) && !folderMoving(state.activeSpace)) {
     state.activeSpace = null;
-    saveActiveSpace();
+    saveActiveSpace("vault");
+    filter?.stale();
   }
   renderSpaceStrip();
   renderSpaceTitle();
@@ -861,7 +884,7 @@ export function treeEntries(): HTMLElement[] {
 }
 
 export function entry(path: string): HTMLElement | undefined {
-  return treeEntries().find((v) => v.dataset.path === path);
+  return fileListEl.querySelector<HTMLElement>(`li[role="treeitem"][data-path="${CSS.escape(path)}"]`) ?? undefined;
 }
 
 /// Accende il `tabindex` di **una** voce sola: quella che il tab troverà
@@ -910,7 +933,7 @@ function renderChildren(path: string, ul: HTMLElement): void {
     const li = document.createElement("li");
     const row = folderRow(sub);
     li.appendChild(row);
-    const open = state.expanded.has(sub.path);
+    const open = !empty(sub) && state.expanded.has(sub.path);
     const subPage = folderNoteIn(sub.path, state.handledExtensions, view.existing, legacyPages);
     // Il ruolo sta sul `<li>` e non sulla riga, perché il `<li>` è ciò che
     // contiene anche il sottoalbero: un `treeitem` che non contiene il proprio
@@ -1018,7 +1041,7 @@ export let selection: TreeSelection | null = null;
 /// (`patchFolder`).
 export function toggleFolder(path: string): void {
   if (!state.expanded.delete(path)) state.expanded.add(path);
-  saveExpanded();
+  if (!saveExpanded()) return void refreshFromKernel(true);
   toggled = path;
   const motion = drag === null ? beginTreeMotion(fileListEl, path, treeLife ?? undefined) : null;
   treeMotion = motion;
@@ -1097,7 +1120,7 @@ async function followActive(): Promise<void> {
     }
   }
   if (opened) {
-    saveExpanded();
+    saveExpanded("vault");
     await refreshFromKernel(true);
   }
   if (state.currentDoc !== doc) return;
@@ -1133,7 +1156,7 @@ function openFiltered(entry: FilterEntry): void {
     filter?.hide();
     void revealPath(entry.path, true);
   } else if (entry.kind === "document" || canShowFile(entry.path)) {
-    void openDocument(entry.path);
+    void openDocument(entry.path, { gesture: true });
   } else if (!(canImportFile(entry.path) && importDrawing({ kind: "vault", path: entry.path }))) {
     notify(t("explorer.no_viewer", { name: childName(entry.path) }), "info");
   }
@@ -1149,7 +1172,7 @@ async function revealActive(): Promise<void> {
 async function revealPath(path: string, open: boolean): Promise<boolean> {
   if (state.activeSpace !== null && !path.startsWith(`${state.activeSpace}/`)) {
     state.activeSpace = null;
-    saveActiveSpace();
+    saveActiveSpace("vault");
   }
   const root = state.activeSpace ?? "";
   let opened = false;
@@ -1159,14 +1182,14 @@ async function revealPath(path: string, open: boolean): Promise<boolean> {
       opened = true;
     }
   }
-  if (opened) saveExpanded();
+  if (opened) saveExpanded("vault");
   revealSidePanel("sidebar");
   showPanel("files");
   await refreshFromKernel(true);
   const li = entry(path);
   if (!li) {
     // Una cartella che non c'è non resta fra le aperte salvate.
-    if (open && state.expanded.delete(path)) saveExpanded();
+    if (open && state.expanded.delete(path)) saveExpanded("vault");
     return false;
   }
   roving(path);
@@ -1180,7 +1203,12 @@ async function revealPath(path: string, open: boolean): Promise<boolean> {
 async function revealAttachments(): Promise<void> {
   const configured = (await settings()).find((item) => item.spec.key === "files.attachment-folder")?.value;
   const folder = folderForNote(typeof configured === "string" ? configured : DEFAULT_ATTACHMENT_FOLDER, state.currentDoc ?? "");
-  if (!folder || !(await revealPath(folder, true))) {
+  if (folder === "") {
+    // Allegati accanto a una nota della radice: la cartella è il vault intero.
+    revealSidePanel("sidebar");
+    showPanel("files");
+    if (state.activeSpace !== null) selectSpace(null);
+  } else if (!(await revealPath(folder, true))) {
     notify(t("explorer.attachments_missing", { folder }));
   }
 }
@@ -1392,6 +1420,8 @@ export function wireDrag(row: HTMLElement, path: string, kind: "note" | "folder"
     clearDropMarks();
   });
   row.addEventListener("dragover", (e) => {
+    // Un trascinamento da fuori, sosta compresa, è di `wireOutsideDrops`.
+    if (!drag) return;
     const gesture = dropGesture(row, path, kind, e);
     if (!gesture) {
       cancelHoverOpen();
@@ -1431,7 +1461,8 @@ export function wireDrag(row: HTMLElement, path: string, kind: "note" | "folder"
 /// Al ridisegno le righe scivolano dal posto che avevano al nuovo ordine, che
 /// il gesto sia un rilascio o una voce di menu.
 export function applyReorder(parent: string, dragged: string, target: string, before: boolean): void {
-  const node = children(parent);
+  // Un ordine dell'albero di prima non è di questo vault.
+  const node = treeOfOpenVault() ? children(parent) : undefined;
   if (!node) return;
   const names = orderedNames(node).filter((n) => n !== dragged);
   const at = names.indexOf(target);
@@ -1454,7 +1485,11 @@ function wireRootDropTarget(lifetime: Lifetime): void {
       filesTitleEl.classList.add("drop-into");
     }
   });
-  lifetime.listen(filesTitleEl, "dragleave", () => filesTitleEl.classList.remove("drop-into"));
+  lifetime.listen(filesTitleEl, "dragleave", (e) => {
+    // Come in `wireDrag`: passare su un figlio del titolo non è lasciarlo.
+    if (e.relatedTarget instanceof Node && filesTitleEl.contains(e.relatedTarget)) return;
+    filesTitleEl.classList.remove("drop-into");
+  });
   lifetime.listen(filesTitleEl, "drop", async (e) => {
     filesTitleEl.classList.remove("drop-into");
     if (!drag) return;

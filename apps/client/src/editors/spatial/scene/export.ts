@@ -10,12 +10,16 @@
 //    tavola o del riquadro della selezione;
 // 2. **la selezione:** lungo la strada dalla radice a ogni oggetto scelto si
 //    tolgono gli elementi grafici che non sono scelti, non ne contengono uno e
-//    non sono una carta;
+//    non sono una carta; di ciò che si toglie resta in una `defs`, dove non si
+//    vede, quello che un oggetto scelto ripete o segue: l'originale di una
+//    copia collegata, il tracciato di un testo;
 // 3. **lo sfondo** `none` toglie le carte.
 
 import { formatNumber } from "../number";
 import { length, viewBox } from "./values";
 import { boardBox, classifyChild, resourceIndex } from "./classify";
+import { referencesWithin } from "./classify/children";
+import { referencesOf } from "./classify/resources";
 import { ReadError } from "./read";
 import { SourceText } from "./text";
 import { attrOf, isSvg, NS_FUB, NS_NONE, NS_SVG, parseXml, valueOf, XmlError, type ElementNode, type NodeId, type XmlDocument } from "./xml";
@@ -212,17 +216,83 @@ function selectionEdits(doc: XmlDocument, ids: readonly string[]): Edit[] {
   for (const node of chosen) {
     for (let at = doc.nodes[node]!.parent; at !== null; at = doc.nodes[at]!.parent) holders.add(at);
   }
-  const edits: Edit[] = [];
+  const removed = new Map<NodeId, NodeId>();
   for (const holder of holders) {
     if (chosen.has(holder) || inside(holder)) continue;
     for (const child of doc.children(holder)) {
       const element = doc.element(child);
       if (element === null || !isGraphic(element) || chosen.has(child) || holders.has(child)) continue;
       if (holder === doc.root && isPaper(element)) continue;
-      edits.push(removal(doc, child));
+      removed.set(child, holder);
     }
   }
-  return edits;
+  const kept = repeated(doc, chosen, holders, removed);
+  return [...removed].map(([child, holder]) => {
+    const targets = kept.get(child);
+    return targets === undefined ? removal(doc, child) : keepInDefs(doc, holder, child, targets);
+  });
+}
+
+/// Di ciò che si toglie (`gone`), gli elementi a cui rimandano gli oggetti
+/// `chosen`, ciò che li contiene (`holders`) e, via via, ciò a cui si arriva
+/// così: per ogni elemento tolto, quelli da tenere.
+function repeated(doc: XmlDocument, chosen: ReadonlySet<NodeId>, holders: ReadonlySet<NodeId>, gone: ReadonlyMap<NodeId, NodeId>): Map<NodeId, Set<NodeId>> {
+  const ids = new Map<string, NodeId>();
+  const stack: NodeId[] = [doc.root];
+  while (stack.length > 0) {
+    const node = stack.pop()!;
+    const element = doc.element(node);
+    if (element === null) continue;
+    const id = valueOf(element, NS_NONE, "id");
+    if (id !== undefined && !ids.has(id)) ids.set(id, node);
+    for (let i = element.children.length - 1; i >= 0; i--) stack.push(element.children[i]!);
+  }
+  const wanted: string[] = [];
+  for (const holder of holders) {
+    const element = doc.element(holder);
+    if (element !== null) wanted.push(...referencesOf(element));
+  }
+  for (const node of chosen) wanted.push(...referencesWithin(doc, doc.element(node)!));
+  const seen = new Set<NodeId>();
+  const kept = new Map<NodeId, Set<NodeId>>();
+  while (wanted.length > 0) {
+    const target = ids.get(wanted.pop()!);
+    if (target === undefined || seen.has(target)) continue;
+    seen.add(target);
+    wanted.push(...referencesWithin(doc, doc.element(target)!));
+    for (let at: NodeId | null = target; at !== null; at = doc.nodes[at]!.parent) {
+      if (!gone.has(at)) continue;
+      const targets = kept.get(at) ?? new Set<NodeId>();
+      kept.set(at, targets.add(target));
+      break;
+    }
+  }
+  return kept;
+}
+
+/// Il cambio che di `node`, figlio di `holder`, lascia solo gli elementi
+/// `kept`, in una `defs` al suo posto.
+function keepInDefs(doc: XmlDocument, holder: NodeId, node: NodeId, kept: ReadonlySet<NodeId>): Edit {
+  const nested = (target: NodeId): boolean => {
+    for (let at = target; at !== node;) {
+      const parent = doc.nodes[at]!.parent;
+      if (parent === null) return false;
+      if (kept.has(parent)) return true;
+      at = parent;
+    }
+    return false;
+  };
+  const inside = [...kept]
+    .filter((target) => !nested(target))
+    .map((target) => doc.nodes[target]!)
+    .sort((a, b) => a.start - b.start)
+    .map((target) => doc.source.text.slice(target.start, target.end))
+    .join("");
+  // Il prefisso di SVG è quello di chi li contiene.
+  const { name, local } = doc.element(holder)!;
+  const prefix = name.slice(0, name.length - local.length);
+  const { start, end } = doc.nodes[node]!;
+  return { start, end, text: `<${prefix}defs>${inside}</${prefix}defs>` };
 }
 
 /// Il documento intero, anche oltre la misura fino a cui l'editor lo modifica:
@@ -340,8 +410,6 @@ export function deriveExport(svg: string, scope: ExportScope, background: Export
 export const SIDE_MAX = 16_384;
 /// Quanti pixel può avere un'immagine: 32 milioni.
 export const AREA_MAX = 33_554_432;
-/// La scala più grande che si può chiedere.
-export const SCALE_MAX = 8;
 
 /// Come si chiede la misura: una scala, o una larghezza in pixel.
 export type ExportSize = { readonly scale: number } | { readonly pixels: number };

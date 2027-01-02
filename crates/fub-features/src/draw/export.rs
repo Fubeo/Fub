@@ -268,7 +268,7 @@ impl Format {
 /// intero, cioè un sink che non accetta più byte.
 pub(super) enum Outcome {
     Done,
-    Failed(String),
+    Failed(Reason),
 }
 
 /// Perché i file di un disegno non si scrivono: una richiesta che non vale
@@ -276,7 +276,7 @@ pub(super) enum Outcome {
 /// legge ferma soltanto sé.
 enum Problem {
     Stop(PluginError),
-    Failed(String),
+    Failed(Reason),
 }
 
 /// Una pagina di un file: il testo da cui esce, l'ambito con cui è stato
@@ -348,12 +348,12 @@ fn export_drawings(
         )));
     }
     let mut report = ExportReport::default();
-    if !others.is_empty() {
-        report.log.push(TransferNote::info(match others.len() {
-            1 => "1 selected document is not a drawing and was skipped".to_string(),
-            n => format!("{n} selected documents are not drawings and were skipped"),
-        }));
-    }
+    report.log.extend(counted(
+        NoteLevel::Info,
+        "skipped",
+        others.len(),
+        Vec::new(),
+    ));
     let mut first_failure: Option<(DocId, String)> = None;
     let mut exported = 0usize;
     // Ciò che l'export tiene ancora, per le immagini che l'SVG pulito porta
@@ -366,16 +366,19 @@ fn export_drawings(
         format.extension(),
         label.as_deref(),
     )) {
-        let mut failed = |reason: String, report: &mut ExportReport| {
-            report
-                .log
-                .push(TransferNote::warning(reason.clone()).about(doc.to_string()));
-            first_failure.get_or_insert((doc.clone(), reason));
+        let mut failed = |reason: Reason, about: String, report: &mut ExportReport| {
+            let note = reason.note(about);
+            first_failure.get_or_insert((doc.clone(), note.message.clone()));
+            report.log.push(note.about(doc.to_string()));
         };
         let bytes = match host.read_document_bytes(doc) {
             Ok(bytes) => bytes,
             Err(error) => {
-                failed(error.to_string(), &mut report);
+                failed(
+                    error.message().to_string().into(),
+                    String::new(),
+                    &mut report,
+                );
                 continue;
             }
         };
@@ -383,7 +386,7 @@ fn export_drawings(
             Ok(files) => files,
             Err(Problem::Stop(error)) => return Err(error),
             Err(Problem::Failed(reason)) => {
-                failed(reason, &mut report);
+                failed(reason, String::new(), &mut report);
                 continue;
             }
         };
@@ -392,7 +395,7 @@ fn export_drawings(
         for file in &files {
             match write(&mut drawing, file, out, &mut report)? {
                 Outcome::Done => done += 1,
-                Outcome::Failed(reason) => failed(format!("{}{reason}", file.about()), &mut report),
+                Outcome::Failed(reason) => failed(reason, file.about(), &mut report),
             }
         }
         room = drawing.room;
@@ -584,29 +587,9 @@ fn derive_problem(doc: &DocId, error: DeriveError) -> Problem {
         ),
         // Le opzioni le hanno già controllate: qui non arrivano.
         DeriveError::EmptySelection | DeriveError::BadBox => {
-            Problem::Failed("the selection has no objects or no area".to_string())
+            Problem::Failed(Reason::new("selection", Vec::new()))
         }
         DeriveError::Read(error) => Problem::Failed(unreadable(&error)),
-    }
-}
-
-pub(super) fn not_utf8() -> String {
-    "not a readable SVG drawing: the text is not UTF-8".to_string()
-}
-
-/// Il motivo, per il log, di un testo che la scena non legge.
-pub(super) fn unreadable(error: &ReadError) -> String {
-    match error {
-        ReadError::Malformed { offset, kind } => {
-            format!("not a readable SVG drawing: malformed XML at byte {offset} ({kind:?})")
-        }
-        ReadError::NotSvg { offset } => format!(
-            "not a readable SVG drawing: the root at byte {offset} is not an SVG svg element"
-        ),
-        ReadError::TooManyNodes { offset } => format!(
-            "the drawing is too large to export: more than {} XML nodes (the first one over is at byte {offset})",
-            fub_scene::MAX_EXPORT_NODES
-        ),
     }
 }
 
@@ -648,13 +631,13 @@ impl<'h> Drawing<'h> {
 
     /// L'albero di una pagina. `Err` è il motivo, per il log: un disegno che
     /// non si legge non ferma gli altri.
-    pub(super) fn tree(&mut self, text: &[u8]) -> Result<Tree, String> {
+    pub(super) fn tree(&mut self, text: &[u8]) -> Result<Tree, Reason> {
         let refused = Arc::new(Mutex::new(Refused::default()));
         let tree = Tree::from_data(
             text,
             &options(&refused, Some(&self.images), &self.typefaces),
         )
-        .map_err(|error| format!("not a readable SVG drawing: {error}"))?;
+        .map_err(|error| Reason::of("svg", error))?;
         self.refused.merge(std::mem::take(&mut *lock(&refused)));
         self.missing.extend(missing_glyphs(&tree));
         Ok(tree)
@@ -689,19 +672,8 @@ impl<'h> Drawing<'h> {
     /// che non ci sono e quelli che mancano, e l'abbondanza che non c'è.
     fn notes(&self, report: &mut ExportReport) {
         let refused = &self.refused;
-        let embedded = (refused.embedded > 0).then(|| {
-            let count = refused.embedded;
-            format!(
-                "{count} embedded {} and {} not exported",
-                if count == 1 {
-                    "image is not a readable PNG, JPEG, GIF or WebP image"
-                } else {
-                    "images are not readable PNG, JPEG, GIF or WebP images"
-                },
-                if count == 1 { "was" } else { "were" },
-            )
-        });
-        let notes = std::iter::once(external_note(&refused.external, "the vault"))
+        let within = phrases::listed("external_vault", &refused.external, Vec::new());
+        let notes = std::iter::once(within)
             .chain(
                 refused
                     .vault
@@ -709,15 +681,13 @@ impl<'h> Drawing<'h> {
                     .map(|(why, images)| vault_note(*why, images)),
             )
             .chain([
-                embedded,
+                counted(NoteLevel::Warning, "embedded", refused.embedded, Vec::new()),
                 glyphs_note(&self.missing),
-                self.unbled.then(|| UNBLED_NOTE.to_string()),
+                self.unbled.then(|| phrases::warning("unbled", Vec::new())),
             ])
             .chain(self.typefaces.notes().into_iter().map(Some));
-        for message in notes.flatten() {
-            report
-                .log
-                .push(TransferNote::warning(message).about(self.doc.to_string()));
+        for note in notes.flatten() {
+            report.log.push(note.about(self.doc.to_string()));
         }
     }
 }

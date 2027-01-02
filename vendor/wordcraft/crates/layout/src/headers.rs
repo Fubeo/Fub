@@ -1,3 +1,5 @@
+use std::ops::Range;
+
 use super::boxes::{BoxInput, layout_box};
 use super::cache::{Totals, hash_of};
 use super::ctx::{Ctx, with_pct_base, with_pin};
@@ -189,7 +191,7 @@ pub(crate) fn placed_cost_by(it: &Placed, limit: usize, cost: impl Fn(&Placed) -
     }
 }
 
-fn header_footer_slot(sect: &SectionProps, first: bool, even_odd: bool, page_number: u32) -> HfSlot {
+pub(crate) fn header_footer_slot(sect: &SectionProps, first: bool, even_odd: bool, page_number: u32) -> HfSlot {
     if sect.title_page && first {
         HfSlot::First
     } else if even_odd && page_number.is_multiple_of(2) {
@@ -255,7 +257,7 @@ pub(crate) fn header_table_areas(ctx: &mut Ctx, pb: &PageBuilder) -> Vec<Rect> {
     }
     let Some(page) = pb.pages.last() else { return Vec::new() };
     let hf = Arc::clone(&ctx.hf);
-    let first = begins_section(&hf.sections, pb.pages.iter().rev().nth(1), page);
+    let first = begins_section(&hf.sections, pb.pages.iter().rev().nth(1).map(|p| &**p), page);
     let key = (page.section, page.number, first);
     if let Some(areas) = ctx.header_tables.get(&key) {
         return areas.clone();
@@ -356,7 +358,7 @@ pub(crate) fn bookmark_names(doc: &Document) -> HashSet<String> {
 /// them, starts: the number and number format of the page it is placed on (with two of the same
 /// name, the first found). A bookmark in a text box is on the page of the box's anchor (measured
 /// in Word for Windows); one in a note, on the page that shows that part of the note.
-pub(crate) fn bookmark_pages(doc: &Document, pages: &[Page], sections: &[(usize, &SectionProps)]) -> fields::BookmarkPages {
+pub(crate) fn bookmark_pages(doc: &Document, pages: &[Arc<Page>], sections: &[(usize, &SectionProps)]) -> fields::BookmarkPages {
     use wordcraft_doc::PartKind;
     // Each paragraph's bookmarks: name, offset, and its line in the paragraph layout last looked
     // up (the pieces of a paragraph usually share one).
@@ -479,18 +481,49 @@ pub(crate) fn marks_key(marks: Option<&fields::BookmarkPages>) -> u64 {
     hash_of(&v).max(1)
 }
 
-pub(crate) fn headers_footers(ctx: &mut Ctx, pages: &mut [Page], sections: &[(usize, &SectionProps)], totals: &Totals) {
+/// Le pagine a cui mettere intestazioni e piè di pagina; le altre li hanno già.
+pub(crate) struct Fill {
+    /// Le pagine nuove.
+    pub(crate) fresh: Range<usize>,
+    /// Quelle tenute, già finite, che mostrerebbero un numero o un titolo vecchio, in ordine.
+    pub(crate) stale: Vec<usize>,
+    /// Quelle tenute che passano dal lato pari al dispari del foglio, o al contrario.
+    pub(crate) turned: Range<usize>,
+}
+
+/// Le ascisse del corpo di una pagina pari prima di [`mirror_even_pages`]; niente se non l'ha
+/// spostata. Tornare indietro sottraendo darebbe un altro arrotondamento.
+pub(crate) type Unturned = Option<Arc<[f32]>>;
+
+/// Passa a `f` le ascisse del corpo della pagina, senza i `borders` che la incorniciano.
+fn body_across(page: &mut Page, borders: usize, f: &mut dyn FnMut(&mut f32)) {
+    page.items.iter_mut().skip(borders).for_each(|it| it.across(f));
+    f(&mut page.body.x);
+}
+
+impl Fill {
+    fn pages(&self) -> impl Iterator<Item = usize> {
+        self.fresh.clone().chain(self.stale.iter().copied())
+    }
+}
+
+/// Mette intestazioni e piè di pagina sulle pagine di `fill`.
+pub(crate) fn headers_footers(ctx: &mut Ctx, pages: &mut [Arc<Page>], sections: &[(usize, &SectionProps)], (totals, fill): (&Totals, &Fill)) {
     let total = pages.len() as u32;
     let hf = Arc::clone(&ctx.hf);
     let even_odd = ctx.doc.settings.even_odd_headers;
     let styles = styleref::headers_use_styleref(ctx.doc).then(|| ctx.cache.style_index(ctx.doc));
-    let first_of_section: HashSet<usize> = (0..pages.len())
-        .filter(|&i| pages.get(i).is_some_and(|p| begins_section(sections, i.checked_sub(1).and_then(|k| pages.get(k)), p)))
+    let first_of_section: HashSet<usize> = fill
+        .pages()
+        .filter(|&i| pages.get(i).is_some_and(|p| begins_section(sections, i.checked_sub(1).and_then(|k| pages.get(k)).map(|p| &**p), p)))
         .collect();
-    for (i, page) in pages.iter_mut().enumerate() {
+    for i in fill.pages() {
+        let Some(page) = pages.get_mut(i).map(Arc::make_mut) else { continue };
         let Some((_, sect)) = sections.get(page.section) else { continue };
         // Inherit header/footer references from earlier sections (Word's "link to previous").
         page.hf_slot = header_footer_slot(sect, first_of_section.contains(&i), even_odd, page.number);
+        // Una pagina tenuta ha ancora quelli di prima, e il suo posto nuovo può non averne.
+        (page.header, page.footer, page.header_story, page.footer_story) = (Vec::new(), Vec::new(), None, None);
         let heads = hf.heads.set(page.section);
         let hid = part_for_slot(heads, page.hf_slot);
         let fid = part_for_slot(hf.feet.set(page.section), page.hf_slot);
@@ -501,11 +534,8 @@ pub(crate) fn headers_footers(ctx: &mut Ctx, pages: &mut [Page], sections: &[(us
         ctx.fields.section = page.section as u32 + 1;
         // STYLEREF: the body paragraphs on this page.
         ctx.fields.styleref = styles.as_ref().map(|ix| {
-            let paths = page.items.iter().filter_map(|it| match it {
-                Placed::Lines { story: StoryRef::Body, path, .. } => Some(path),
-                _ => None,
-            });
-            (ix.clone(), ix.page_at(paths, page.first_block))
+            let at = ix.at_page(page);
+            (ix.clone(), at)
         });
         let w = sect.text_width();
         let x = sect.margin_left + sect.gutter;
@@ -563,18 +593,39 @@ pub(crate) fn headers_footers(ctx: &mut Ctx, pages: &mut [Page], sections: &[(us
 
 /// Mirrored margins: even pages have the inside margin (and gutter) on the right, so their
 /// header, text, notes and footer move to start at the outside margin. Page borders, measured
-/// from the page edge, stay.
-pub(crate) fn mirror_even_pages(pages: &mut [Page], sections: &[(usize, &SectionProps)]) {
-    for page in pages.iter_mut().filter(|p| p.number % 2 == 0) {
+/// from the page edge, stay. Delle pagine tenute, già girate, solo intestazione e piè rifatti, e
+/// tutto il corpo di quelle che cambiano lato; `unturned`, una voce per pagina, ricorda com'era.
+pub(crate) fn mirror_even_pages(pages: &mut [Arc<Page>], sections: &[(usize, &SectionProps)], fill: &Fill, unturned: &mut Vec<Unturned>) {
+    unturned.resize(pages.len(), None);
+    for i in fill.fresh.clone().chain(fill.turned.clone()) {
+        let (Some(page), Some(was)) = (pages.get_mut(i), unturned.get_mut(i)) else { continue };
         let Some((_, s)) = sections.get(page.section) else { continue };
-        let dx = s.margin_right - s.margin_left - s.gutter;
-        if dx.abs() < 0.001 || !dx.is_finite() {
-            continue;
-        }
         let borders = page_border_rules(s).len();
-        for it in page.items.iter_mut().skip(borders).chain(page.header.iter_mut()).chain(page.footer.iter_mut()) {
+        // Una pagina nuova non ha niente da ricordare.
+        if let Some(was) = was.take() {
+            let mut was = was.iter();
+            body_across(Arc::make_mut(page), borders, &mut |x| *x = was.next().copied().unwrap_or(*x));
+        }
+        let Some(dx) = turn_of(page, s) else { continue };
+        let mut flat = Vec::new();
+        body_across(Arc::make_mut(page), borders, &mut |x| {
+            flat.push(*x);
+            *x += dx;
+        });
+        *was = Some(flat.into());
+    }
+    for i in fill.pages() {
+        let Some(page) = pages.get_mut(i) else { continue };
+        let Some(dx) = sections.get(page.section).and_then(|(_, s)| turn_of(page, s)) else { continue };
+        let page = Arc::make_mut(page);
+        for it in page.header.iter_mut().chain(page.footer.iter_mut()) {
             it.translate(dx, 0.0);
         }
-        page.body.x += dx;
     }
+}
+
+/// Di quanto si sposta `page` coi margini a specchio, se si sposta.
+fn turn_of(page: &Page, s: &SectionProps) -> Option<f32> {
+    let dx = s.margin_right - s.margin_left - s.gutter;
+    (page.number.is_multiple_of(2) && dx.abs() >= 0.001 && dx.is_finite()).then_some(dx)
 }

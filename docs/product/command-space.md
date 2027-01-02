@@ -44,6 +44,7 @@ mostra le azioni di una nota).
 | Tutto | nessuno | i file per nome, il testo delle note, i titoli della nota aperta e le impostazioni |
 | Comandi | `>` | i comandi del registro e le viste |
 | Impostazioni | `,` | le voci di configurazione (Invio apre in Impostazioni; Ctrl-Invio commuta un interruttore sul posto) |
+| Workspace | `\|` | le disposizioni dei riquadri salvate, e la voce che salva quella di adesso |
 | Etichette | `#` | le etichette del vault, con quante note le portano |
 | Persone | `@` | le note della cartella delle persone; una persona che non c'è si crea |
 | Blocchi | `/` | i blocchi che il «/» della nota aperta sa inserire, con «Testo» in testa |
@@ -64,7 +65,7 @@ A campo vuoto Tutto mostra le **note recenti** e tre comandi della **nota
 aperta**: esporta, duplica e nuova sottopagina. Se non c'è né una cosa né l'altra,
 lo dice.
 
-Con un testo Tutto mostra tre gruppi, nell'ordine:
+Con un testo Tutto mostra quattro gruppi, nell'ordine:
 
 - **File**: i file il cui nome contiene il testo: i documenti (le note, i
   documenti di Word, i fogli, le lavagne) e gli altri file che Fub sa mostrare
@@ -88,6 +89,8 @@ Con un testo Tutto mostra tre gruppi, nell'ordine:
   macOS, è la stessa `à`. Dentro un gradino i documenti
   vengono prima degli altri file (la nota `Capitolo 3` prima di
   `Capitolo 3.pdf`), e fra pari resta l'ordine di pertinenza dell'indice.
+  Una nota trovata soltanto per un suo alias mostra l'alias, e a destra «alias
+  di» col suo percorso.
   Tutto il gruppo dei nomi viene prima delle note che citano il testo nel
   contenuto. Due note con lo stesso nome in cartelle diverse portano accanto
   al nome, su un gettone, la cartella che le distingue: le ultime cartelle
@@ -123,6 +126,7 @@ metà o con un guasto la frase dice quello, e non si crea niente.
 |---|---|
 | Invio | apre la riga attiva qui, o esegue il comando, o inserisce il blocco |
 | Ctrl-Invio (Cmd-Invio su Mac) | apre a lato, in un riquadro accanto a quello col fuoco |
+| Trascinare la riga di una nota | la porta in una nota (un collegamento), sulle schede, nei segnalibri o fuori da Fub |
 | Alt-Invio | apre una nota nella [sbirciata](editor-links.md#la-sbirciata); un altro file a lato |
 | Maiusc-Invio | apre come Invio; quando la risposta offre di creare, crea la nota col nome scritto |
 | Tab | mostra le azioni della riga attiva, se è una nota o una persona |
@@ -178,7 +182,9 @@ la nota sparita esce dall'elenco e dall'anteprima, una ricerca che non trovava
 niente trova la nota arrivata nell'indice. La riga scelta con le frecce resta
 scelta, se c'è ancora; altrimenti la scelta è la prima riga. Un Invio dato
 mentre l'elenco si rifà vale per la riga su cui era; se quella è sparita, non
-apre niente. Le azioni aperte non si rifanno.
+apre niente. Le azioni aperte non si rifanno: l'elenco si rifà quando ci si
+torna. Se i documenti cambiano mentre una risposta è in arrivo, la domanda si
+ripete appena arriva.
 
 ### Riga e Aiuto
 
@@ -203,7 +209,10 @@ Cambia con la specie della riga:
   sintassi che lo scrive a inizio riga (o la sua scorciatoia) e dove finisce:
   dov'è il cursore, nella nota aperta;
 - **un'etichetta** dice quante note la portano, **un titolo** il suo livello e
-  la nota in cui sta, una riga d'**aiuto** il tasto.
+  la nota in cui sta, una riga d'**aiuto** il tasto;
+- **un'impostazione** dice che cosa regola, il gruppo in cui sta e il valore
+  che ha ora, con il tasto che la cambia sul posto se è un interruttore;
+  **un workspace** quanti riquadri e quante schede riapre.
 
 Il foglio della nota è rialzato,
 in una colonna di 288 px; sotto il foglio c'è la cartella della nota (niente
@@ -224,7 +233,7 @@ Il codice è in `apps/client/src/shells/scrittoio/launcher/`:
 - `model.ts`: i modi, il prefisso, il gesto di apertura;
 - `sources.ts`: che cosa elenca ciascun modo;
 - `settings-mode.ts`: il modo `,` delle impostazioni (lettura, ricerca, anteprima e commutazione sul posto);
-- `workspaces-mode.ts`: il modo `|` dei workspace salvati (salva la disposizione corrente, carica con avviso «Annulla» che ripristina la disposizione di prima, rinomina sul posto e anteprima `.wsv-card` dei riquadri);
+- `workspaces-mode.ts`: il modo `|` dei workspace salvati (salva la disposizione corrente; carica con avviso «Annulla» che ripristina i riquadri, le cartelle aperte dell'albero, lo spazio attivo se esiste ancora, visibilità e larghezza dei pannelli laterali, il pannello attivo, ordine e icone nascoste della rail e il workspace corrente di prima, e non agisce più appena la disposizione cambia di nuovo o si lascia o si cambia vault; rinomina sul posto; anteprima `.wsv-card` dei riquadri);
 - `actions.ts`: che cosa fa una riga scelta, le azioni di Tab, la creazione;
 - `commands.ts`: i comandi che aprono il lanciatore;
 - `preview.ts`: l'anteprima;
@@ -248,6 +257,15 @@ per chi riempie il campo, sul modello di «Nome della Base, accanto alla nota».
 Lo stesso presidio rifiuta, nelle due lingue, i modi della riga di comando:
 backtick, la parola «path» e «Assente =» (o «Absent =») per dire cosa succede
 a un campo vuoto.
+
+Il campo obbligatorio che chiede su quale documento agire (il parametro `doc`)
+parte dal documento aperto nel riquadro col fuoco. Se è il primo campo il suo
+testo è già scelto, e scrivere lo sostituisce. Gli altri campi che chiedono un
+documento, come la destinazione, restano vuoti.
+
+Un comando rifiutato lascia aperta la palette e dice il motivo in fondo al
+modulo o al piano, una volta sola. Se la palette è stata chiusa prima della
+risposta, il motivo arriva come avviso.
 
 ## Limiti
 

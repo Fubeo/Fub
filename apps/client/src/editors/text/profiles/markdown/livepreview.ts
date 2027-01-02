@@ -1,14 +1,9 @@
 // Inactive blocks share their HTML renderer with Reading. Active blocks keep
 // source coordinates, native selections and the existing inline decorations.
 import {
-  StateEffect,
-  type EditorState,
-  type Extension,
-  type Range,
-  type Text,
-  type Transaction,
+  EditorSelection, Facet, Prec, RangeSet, RangeValue, StateEffect, StateField,
+  type EditorState, type Extension, type Range, type SelectionRange, type Text, type Transaction,
 } from "@codemirror/state";
-import { EditorSelection, Facet, Prec, RangeSet, RangeValue, type SelectionRange, StateField } from "@codemirror/state";
 import {
   Decoration,
   type DecorationSet,
@@ -22,6 +17,7 @@ import { ensureSyntaxTree, syntaxTree, syntaxTreeAvailable } from "@codemirror/l
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { taskChecked } from "../../../../rules/mirrored";
 import { hidesPageBreak } from "../../../../rules/page-break";
+import { dayTurn } from "./day-turn";
 import { dueLook, liveProjection, liveTaskEnd, localDay, projectedDue } from "./task-due";
 import { projectedReminder } from "./task-reminder";
 import { openLifetime } from "../../../../ui/lifetime";
@@ -36,7 +32,6 @@ import {
 import {
   blockDependencies, blockOrigin,
   blocksAround,
-  findTrailingAnchor,
   frontmatterRange,
   linkReferences,
   movedBlock,
@@ -45,11 +40,12 @@ import {
   renderMarkdownStatePrefix,
   renderPatch,
 } from "./render";
+import { findTrailingAnchor } from "./trailing-anchor";
 import { decodeDestination, decodeEntities, normalizeLabel } from "./link-syntax";
 import { FOOTNOTE_DEFINITION } from "./grammar";
 import { commentCopy } from "./comments/copy";
-import { commentDecorations, commentEditing } from "./comments/mask";
-import { threadCuts } from "./comments/syntax";
+import { commentDecorations, commentEditing, hiddenDecorations } from "./comments/mask";
+import { COMMENTS_SYNTAX, threadCuts } from "./comments/syntax";
 import { emptyPairsExtension } from "./empty-pair";
 import { edgeSpaces } from "./edge-space";
 import { keepMarks } from "./keep-marks";
@@ -63,6 +59,7 @@ import {
   figureHtml,
   commentsDeclared,
   containerComments,
+  containerHidden,
   embedSizeOf,
   footnoteStands,
   FOOTNOTE_REFERENCE,
@@ -73,7 +70,7 @@ import {
   nativeCuts,
   nativeInlines,
   scanInlineFootnotes,
-  writtenLink,
+  shownText, writtenLink,
   type DollarMath,
   type NativeInline,
 } from "./render-inline";
@@ -99,6 +96,7 @@ import { typePage } from "./type-page";
 import { calloutGestures } from "./callout";
 import { detailsLive } from "./details-live";
 import { calloutHead } from "./callout-head";
+import { isTask } from "./card-rows";
 import { BelowWidget } from "./render-below";
 import { decorateCallout, decorateFence, decorateQuoteMark } from "./livepreview-blocks";
 import { hangingIndent } from "./hanging";
@@ -138,11 +136,13 @@ import {
   type CardTarget,
   INLINE_MARKS,
   INLINE_SYNTAX,
+  LIVE_SHAPE,
   type LiveDeco,
   type LiveDecoKind,
   type LivePreviewCallbacks,
   NOTE_HOLD_DELAY_MS,
   type Reveal,
+  crossesLine,
   footnoteLabelsField,
   footnoteLabelsOf,
   lineReveal,
@@ -150,6 +150,7 @@ import {
   pageIconsChanged,
   revealOf,
   touchesFootnoteLine,
+  wholeLines,
 } from "./livepreview-model";
 import {
   HEADING_LINES,
@@ -212,7 +213,8 @@ export function computeDecorations(
   cells = false,
 ): LiveDeco[] {
   const out: LiveDeco[] = [];
-  const declaredInline = inlineDelimiters(forms);
+  // I `%%…%%` li dà `containerHidden`, anche a cavallo di un inline.
+  const declaredInline = inlineDelimiters(forms).filter((delimiter) => delimiter.name !== COMMENTS_SYNTAX);
   const doc = state.doc;
   const reveal = revealed instanceof Set ? lineReveal(state, revealed) : revealed as Reveal;
   // Un'immagine selezionata (D8) resta immagine anche con `elemento`, e la
@@ -229,6 +231,9 @@ export function computeDecorations(
   // Il giro sull'albero le raccoglie in fila; il secondo strato le legge da un
   // indice ordinato (`SpanIndex`), a cui aggiunge i wikilink che trova.
   const exclusions: { from: number; to: number }[] = [];
+  /// Le ultime righe del testo dei titoli sottolineati: lì sotto non c'è una
+  /// riga vuota, ma il blocco finisce.
+  const setextEnds = new Set<number>();
   // Le entità HTML risolte (UX-102): si posano alla fine, fuori dai wikilink,
   // che le leggono come lettere, e da ciò che il secondo strato esclude.
   const entities: LiveDeco[] = [];
@@ -388,8 +393,8 @@ export function computeDecorations(
     // Un'immagine remota si vede come in Lettura: un segnaposto che non la
     // carica e offre di scaricarla nel vault (L04).
     if (!isVaultPath(href) && !/^https?:\/\//i.test(href)) return null;
-    const label = visibleText(doc, node);
-    const image = imageHtml(label, href, caption);
+    const label = visibleText(doc, node, commentsOn);
+    const image = imageHtml(label, href, caption && shownText(caption, forms));
     // Da sola nel suo paragrafo è una figura, con la didascalia dal testo
     // alternativo come in Lettura (K10).
     return aloneAt(node.from, node.to) ? figureHtml(image, label) ?? `<figure>${image}</figure>` : image;
@@ -401,7 +406,7 @@ export function computeDecorations(
     enter(node) {
       // Ciò che sta dentro un messaggio di un commento non è testo della nota:
       // né enfasi né link né codice, e sparisce col messaggio.
-      if (messages.length > 0 && node.from < node.to && inMessage(node.from, node.to)) return false;
+      if (messages.length > 0 && node.name !== "QuoteMark" && node.from < node.to && inMessage(node.from, node.to)) return false;
       if (isMathContainer(node.name)) {
         const text = collectFormulas(node.node);
         const found = nativeInlines(node.node, node.from, node.to, liveLink, around);
@@ -409,7 +414,18 @@ export function computeDecorations(
         // I commenti del contenitore: i segni e i messaggi tagliano il testo
         // per evidenziati, `%%`, wikilink e tag, e si disegnano qui.
         if (commentsOn) {
+          const hidden = containerHidden(text, node.node, found, around);
+          for (const range of hidden) {
+            const drawn = hiddenDecorations(range, reveal, doc, node.node.getChildren("QuoteMark"));
+            out.push(...drawn);
+            // Aperto per scriverci, un commento tiene i suoi tag e i suoi link.
+            if (drawn.some((deco) => deco.kind === "highlight")) continue;
+            natives.push(range);
+            exclusions.push(range);
+            messages.push(range);
+          }
           for (const thread of containerComments(text, node.node, found, around)) {
+            if (hidden.some((range) => range.from <= thread.from && thread.to <= range.to)) continue;
             for (const cut of threadCuts(thread)) {
               natives.push(cut);
               exclusions.push(cut);
@@ -433,13 +449,10 @@ export function computeDecorations(
           // nascondere il nodo intero cancellerebbe proprio il titolo.
           const underline = marks[marks.length - 1];
           const title = doc.lineAt(node.from);
+          setextEnds.add(doc.lineAt(underline.from).number - 1);
           out.push({ from: underline.from, to: underline.to, kind: reveal.lead(underline.from) || reveal.lead(node.from) ? "near" : "hide" });
           if (node.from < title.to) {
-            out.push({
-              from: node.from,
-              to: title.to,
-              kind: ("h" + heading[2]) as LiveDecoKind,
-            });
+            out.push({ from: node.from, to: title.to, kind: ("h" + heading[2]) as LiveDecoKind });
           }
           return;
         }
@@ -535,7 +548,7 @@ export function computeDecorations(
         // dove cade. Una voce con la casella ha già il suo segno.
         case "ListMark":
           if (node.node.parent?.parent?.name === "BulletList") {
-            const data = node.node.nextSibling?.name === "Task" ? "task" : undefined;
+            const data = isTask(node.node.parent!, doc) ? "task" : undefined;
             out.push({ from: node.from, to: node.to, kind: reveal.prefix(node.from, node.to + 1) ? "list-sign" : "list-bullet", data });
           }
           return;
@@ -575,11 +588,9 @@ export function computeDecorations(
           const pair = inlineHtmlPartner((a, b) => doc.sliceString(a, b), node.node);
           if (!pair) return;
           const close = pair.close;
-          if (reveal.marks(node.from, close.to, node.from)) {
-            out.push({ from: node.from, to: node.to, kind: "near" }, { from: close.from, to: close.to, kind: "near" });
-          } else {
-            out.push({ from: node.from, to: node.to, kind: "hide" }, { from: close.from, to: close.to, kind: "hide" });
-          }
+          // Un tag che va a capo si vede, e il compagno con lui (`wholeLines`).
+          const kind = reveal.marks(node.from, close.to, node.from) || crossesLine(doc, node) || crossesLine(doc, close) ? "near" : "hide";
+          out.push({ from: node.from, to: node.to, kind }, { from: close.from, to: close.to, kind });
           if (node.to < close.from) out.push({ from: node.to, to: close.from, kind: "html", data: pair.classes ? `${pair.name} ${pair.classes}` : pair.name });
           return;
         }
@@ -702,7 +713,6 @@ export function computeDecorations(
     if (codeRows.has(n)) continue;
     const row = doc.line(n);
     const text = row.text;
-    const rowActive = reveal.row(n);
 
     // La definizione di una nota (`[^1]: testo`): resta l'etichetta, `[^`
     // sparisce e `]:` diventa un ↩ verso il primo rimando. Con `elemento` i
@@ -762,7 +772,7 @@ export function computeDecorations(
       // sezione — due risposte per lo stesso link (§4.4).
       const data = w.target;
       const embedImage = w.embed && !w.heading && !w.block && mediaKindOfId(w.page) === "image";
-      const embedImageHtml = () => aloneAt(rangeStart, rangeEnd) ? `<figure>${embedHtml(w)}</figure>` : embedHtml(w);
+      const embedImageHtml = () => aloneAt(rangeStart, rangeEnd) ? `<figure>${embedHtml(w, "", commentsOn)}</figure>` : embedHtml(w, "", commentsOn);
       // Il valore di una cella in mezzo al testo (T53), fuori dal cursore come
       // un'immagine; da solo nel paragrafo è la scheda di foglio, a meno che
       // l'embed dica `|value`.
@@ -826,25 +836,15 @@ export function computeDecorations(
       out.push({ from: tagFrom, to: tagA, kind: "tag", data: t.name });
     }
 
-    // Evidenziati e commenti, nell'ordine di dichiarazione, soltanto dentro un
+    // Gli evidenziati e le altre sintassi dichiarate, soltanto dentro un
     // testo del modello (`textSpans`): non contengono e non attraversano un
     // link, un wikilink, un tag, il codice, un'enfasi, una formula o una nota
-    // in riga. Un commento lontano dal cursore sparisce intero, delimitatori
-    // compresi; toccato (con `mai` e `riga`, sulla riga attiva) resta, attenuato. Di un
-    // evidenziato il mark resta anche sulla riga attiva, e spariscono solo i
+    // in riga. Il mark resta anche sulla riga attiva, e spariscono solo i
     // marcatori.
     for (const t of textSpans(text, rowCuts, declaredInline)) {
       const rangeStart = row.from + t.from;
       const rangeEnd = row.from + t.to;
       const className = t.name.slice(t.name.lastIndexOf(":") + 1);
-      if (className === "comments") {
-        out.push(
-          (reveal.policy === "elemento" ? reveal.near(rangeStart, rangeEnd) : rowActive)
-            ? { from: rangeStart, to: rangeEnd, kind: "highlight", data: "comment" }
-            : { from: rangeStart, to: rangeEnd, kind: "hide" },
-        );
-        continue;
-      }
       const signs = reveal.marks(rangeStart, rangeEnd, rangeStart) ? "near" : "hide";
       out.push({ from: rangeStart, to: row.from + t.contentFrom, kind: signs });
       out.push({ from: row.from + t.contentTo, to: rangeEnd, kind: signs });
@@ -859,7 +859,7 @@ export function computeDecorations(
     // L'ID di blocco `^id` chiude l'**ultima** riga di un blocco: fuori dalla
     // riga attiva non si vede, come in Lettura. La regola è quella del
     // renderer (`findTrailingAnchor`), applicata solo dove un blocco finisce.
-    if (n === doc.lines || doc.line(n + 1).text.trim() === "") {
+    if (n === doc.lines || setextEnds.has(n) || doc.line(n + 1).text.trim() === "") {
       // Con `mai` lo dice `block-id.ts`, e quello che si sta scrivendo resta a vista.
       const anchor = reveal.policy === "mai" ? null : findTrailingAnchor(text);
       const anchorFrom = anchor ? row.from + anchor.start : -1;
@@ -912,16 +912,16 @@ export function computeDecorations(
       const projection = liveProjection(tree, source, row.from, paragraphEnd, taskEnd);
       const due = projectedDue(projection);
       // Il promemoria: una pastiglia al posto del testo, fuori dal cursore,
-      // quando il suo tratto è tutto testo del compito (niente segni in
-      // mezzo che un widget nasconderebbe) e non tocca altre decorazioni;
-      // altrimenti, e col cursore dentro, il testo resta e si segna.
+      // quando sta su una sola riga, il suo tratto è tutto testo del compito
+      // (niente segni in mezzo) e non tocca altre decorazioni; altrimenti, e
+      // col cursore dentro, il testo resta e si segna.
       const reminder = projectedReminder(projection);
       if (reminder) {
         const [from, to] = reminder.source;
         const look = reminder.when === null ? "bad" : checked ? "done" : "open";
         const data = `${look} ${reminder.when ?? ""}`;
         const touched = touchesMark(from, to);
-        if (reminder.when !== null && reminder.whole && !touched && !reveal.marks(from, to, from)) {
+        if (reminder.when !== null && reminder.whole && doc.lineAt(from).to >= to && !touched && !reveal.marks(from, to, from)) {
           out.push({ from, to, kind: "task-reminder", data });
         } else if (!touched) {
           out.push({ from, to, kind: "task-reminder-source", data });
@@ -938,6 +938,7 @@ export function computeDecorations(
     }
   }
 
+  wholeLines(doc, out);
   keepPunctuation(doc, out);
   for (const entity of entities) if (isFree(entity.from, entity.to)) out.push(entity);
   out.push(...wholePills(pills, out));
@@ -1536,6 +1537,8 @@ export function livePreview(
         const decoration = item.kind === "code-header" ? Decoration.replace({ widget: new CodeHeaderWidget(item.data ?? "", codeWraps(state, item.from)) })
           : item.kind === "code-tools" ? codeTools(item.data ?? "", codeWraps(state, state.doc.lineAt(item.from).from))
             : inDecoration(item, callbacks);
+        // Meglio un segno rimasto a vista di una nota che non si apre: un replace del plugin non attraversa mai un fine riga.
+        if (item.from < item.to && decoration.point && state.doc.lineAt(item.from).to < item.to) continue;
         // Un titolo porta anche la sua riga: lo stesso respiro verticale della
         // Lettura, così cambiare modalità non fa saltare la pagina.
         const level = HEADING_LINES[item.kind];
@@ -1553,9 +1556,7 @@ export function livePreview(
         } else {
           const range = decoration.range(item.from, item.to);
           out.decorations.push(range);
-          if (item.kind === "hide" || item.kind === "hr" || item.kind === "checkbox" || item.kind === "math" || item.kind === "entity"
-            || item.kind === "image" || item.kind === "cell-value" || item.kind === "embed-icon" || item.kind === "link-pill" || item.kind === "footnote-back" || item.kind === "task-reminder"
-            || item.kind === "code-header" || item.kind === "fence-close" || item.kind === "callout-name" || item.kind === "column-label") out.atomic.push(range);
+          if (LIVE_SHAPE[item.kind] === "replace") out.atomic.push(range);
           // Le righe dei recinti nascosti: la testata, e la chiusura raccolta.
           if (item.kind === "code-header") out.decorations.push(codeHeaderLine.range(state.doc.lineAt(item.from).from));
           if (item.kind === "fence-close") out.decorations.push(fenceCloseLine.range(item.from));
@@ -1727,7 +1728,7 @@ export function livePreview(
         const back = target?.closest<HTMLElement>(".cm-fub-footnote-back");
         if (back && event.button === 0) {
           event.preventDefault();
-          const at = firstFootnoteReference(view.state.doc, back.getAttribute(ATTR_FOOTNOTE) ?? "");
+          const at = firstFootnoteReference(view.state, back.getAttribute(ATTR_FOOTNOTE) ?? "");
           if (at !== null) view.dispatch({ selection: { anchor: at }, userEvent: "select.pointer", scrollIntoView: true });
           return true;
         }
@@ -1750,7 +1751,7 @@ export function livePreview(
         // coordinate testo e decide la mappa per coordinate.
         // La casella di un compito si spunta e basta: il cursore portato lì
         // la farebbe tornare `[ ]` prima del clic.
-        if (target?.matches(".cm-fub-checkbox") || (root && interactiveTarget(target, event))) return handleClick(event, view, callbacks);
+        if (target?.matches(".cm-fub-checkbox") || (root && interactiveTarget(target, event))) return handleClick(event, view);
         if (!root) return false;
         if (event.button !== 0) return false;
         event.preventDefault();
@@ -1782,7 +1783,7 @@ export function livePreview(
         }
         return true;
       },
-      click(event, view) { return handleClick(event, view, callbacks); },
+      click(event, view) { return handleClick(event, view); },
       // La composizione finita libera la rivelazione: se non ha cambiato il
       // testo, nessuna transazione lo direbbe al plugin.
       compositionend(_event, view) {
@@ -1884,6 +1885,7 @@ export function livePreview(
     callbacks.linkCard?.note ? noteCardGestures(callbacks) : [],
     callbacks.liveCards ? callbacks.liveCards.extension() : [],
     noteHolds,
+    dayTurn(),
     diagramBlockKeys,
     baseEmbedPointer,
     callbacks.dayPage ? dayPage(callbacks.dayPage) : [],

@@ -48,9 +48,6 @@ use crate::Host;
 /// Gli host da cui la vista Mappa può scaricare tessere, su questa macchina.
 pub const MAP_TILE_HOSTS: &str = "map.tile-hosts";
 
-/// Il fornitore che le Impostazioni propongono con un clic.
-pub const OPENSTREETMAP_TILE_HOST: &str = "tile.openstreetmap.org";
-
 /// Quanti byte può pesare una tessera.
 pub const MAX_TILE_BYTES: usize = 1024 * 1024;
 

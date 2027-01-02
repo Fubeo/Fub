@@ -16,28 +16,29 @@ compiti aperti di **tutte** le note del vault, non solo di quella aperta.
 Ogni compito cade in uno di cinque gruppi, nell'ordine in cui compaiono:
 
 - **Scaduti**: la scadenza è prima del giorno corrente.
-- il gruppo del **giorno corrente** (titolo `scrivania.tasks.today` del
-  catalogo): la scadenza è il giorno corrente.
-- **Questa settimana**: la scadenza va dal giorno dopo all'ultimo giorno della
-  settimana.
+- il gruppo del **giorno corrente** (titolo `today_group` del catalogo): la
+  scadenza è il giorno corrente.
+- **Questa settimana**: la scadenza va dal giorno dopo all'ultimo giorno della settimana.
 - **Più avanti**: la scadenza è dopo la fine di questa settimana.
 - **Senza data**: il compito non ha una scadenza, oppure la data non si legge.
 
 Il giorno corrente e la settimana sono quelli di chi guarda: seguono il fuso
-orario e il primo giorno della settimana della macchina. A mezzanotte del
-proprio fuso il giorno cambia: al disegno successivo il compito del giorno
-prima è in «Scaduti», anche se nessun file è cambiato.
+orario e il primo giorno della settimana della macchina, o quelli scelti nelle
+impostazioni del vault. A mezzanotte del
+proprio fuso il giorno cambia e le viste aperte si ridisegnano: il compito del
+giorno prima è in «Scaduti», anche se nessun file è cambiato. Se il computer
+dormiva, succede entro un minuto dal risveglio.
 
 La scadenza è la data scritta dopo l'ultimo `📅` del testo del compito, nel
 formato `AAAA-MM-GG`. Il testo del compito è il primo paragrafo della sua voce,
 righe che lo continuano comprese, senza la sintassi: conta ciò che si legge. Il
 testo dentro un codice o un evidenziato, l'etichetta di un link e un wikilink
 con ciò che mostra (`[[Mario]]` è «Mario», un alias conta per l'alias) contano;
-l'indirizzo di un link, un'immagine, un embed, una formula, le sottovoci e i
-blocchi sotto il primo paragrafo no. Così `📅 [[2026-10-19]]`, la data collegata
-alla nota del giorno, è una scadenza. Una data che non esiste,
-come `2026-02-30`, non sparisce: il compito va in «Senza data» con l'etichetta
-«Data non leggibile». La regola è una sola, in `fub_abi::rules::tasks`, con la
+l'indirizzo di un link, un'immagine, un embed, una formula, un commento, una
+nota, le sottovoci e i blocchi sotto il primo paragrafo no. Così
+`📅 [[2026-10-19]]`, la data collegata alla nota del giorno, è una scadenza. Una
+data che non esiste, come `2026-02-30`, non sparisce: il compito va in «Senza
+data» con l'etichetta «Data non leggibile». La regola è una sola, in `fub_abi::rules::tasks`, con la
 gemella TypeScript `taskDue` in `apps/client/src/rules/mirrored.ts` legata alla
 stessa fixture: la usano la ricerca (`due:`), la vista, il recinto e la
 pastiglia nel testo. Il corpus del formato Markdown tiene d'accordo le tre
@@ -53,7 +54,11 @@ qualunque altro. Un compito già fatto (`- [x]`) non compare.
 
 Un compito ricorrente (`🔁 every week`, e le altre forme del plugin Tasks)
 mostra la sua scadenza, come è scritta nella nota. Quando lo si spunta, la riga fatta resta nella
-nota e la successiva nasce sopra di lei, come fa il plugin Tasks. Vale da
+nota e la successiva nasce sopra di lei, come fa il plugin Tasks, con tutte le
+sue date spostate degli stessi giorni: anche il promemoria (`⏰`), che tiene la
+sua ora. I tag possono stare anche dopo la regola (`🔁 every week #casa`).
+L'ancora (`^id`), l'id (`🆔`) e le dipendenze (`⛔`) restano alla riga fatta,
+così i collegamenti a quel compito portano ancora a lui. Vale da
 qualunque punto lo si spunti: la vista dei compiti, un recinto ```` ```tasks ````,
 il dialogo dei promemoria, e nella nota la casella (in Scrittura e in Lettura),
 la voce «Fatto» del menu del compito e `Ctrl+Invio`.
@@ -63,8 +68,7 @@ file: l'editor chiede la riga successiva al componente dei compiti (la stessa
 regola di `note.task.toggle`, dal canale dati) e scrive spunta e riga nuova
 insieme, come una battuta. Si salvano con il resto della nota, e un solo
 `Ctrl+Z` le toglie tutte e due. Togliere la spunta non cancella la riga nata.
-Se il componente dei compiti è spento la casella si spunta lo stesso, senza
-riga nuova.
+Se il componente dei compiti è spento la casella si spunta lo stesso, senza riga nuova.
 
 ## Come si spunta
 
@@ -116,20 +120,25 @@ pastiglia nella vista e nel recinto). Il contratto delle viste non ha un
 intento «avviso»: la vista dice la scaduta `danger` e la vicina `primary`, e la
 shell veste `primary` d'arancio nelle viste dei compiti. La
 pastiglia mostra la data com'è scritta: il file non cambia. Un compito fatto
-resta grigio. Una data che non si legge (`2026-02-30`, `📅 domani`) ha la
-pastiglia tratteggiata in rosso, e passandoci sopra dice come si scrive. In Live
-la pastiglia resta anche sulla riga del cursore: la data si scrive dentro. Una
-pastiglia non si spezza mai: se la data sta a metà di un codice, di un link o di
-un evidenziato, la pastiglia prende l'elemento intero.
+resta grigio. A mezzanotte le pastiglie di una nota aperta si rivestono da sole,
+e un promemoria del giorno prima mostra anche il giorno. Una data che non si
+legge (`2026-02-30`, `📅 domani`) ha la pastiglia tratteggiata in rosso, e
+passandoci sopra dice come si scrive. In Live la pastiglia resta anche sulla
+riga del cursore: la data si scrive dentro. Una pastiglia non si spezza mai: se
+la data sta a metà di un codice, di un link o di un evidenziato, la pastiglia
+prende l'elemento intero.
 
-«Scadenza», nel gruppo **Compito** della barra di formato, apre il
+«Scadenza», nel gruppo **Compito** della barra di formato (anche per un compito
+in una citazione o in un riquadro), apre il
 **calendario della scadenza**: un campo che capisce le parole delle date
 («venerdì», «fra due settimane», «20 marzo»), le scelte rapide per il giorno stesso, domani,
-fra una settimana e venerdì, il mese che comincia di lunedì. Il giorno scelto
+fra una settimana e venerdì, il mese, che comincia dal primo giorno della
+settimana scelto nelle impostazioni. Il giorno scelto
 scrive `📅 AAAA-MM-GG`: al posto della scadenza che c'era, o in fondo al testo
 del compito; si annulla in un passo. Ciò che non si capisce resta scritto e lo
-dice, senza toccare la scadenza. «Togli la data» la cancella con lo spazio
-prima. La scadenza non ha ora: «Aggiungi l'ora» passa alla scelta del
+dice, senza toccare la scadenza. Una data dentro un codice, un link o un
+evidenziato cambia lì dentro. «Togli la data» la cancella con lo spazio prima, e
+con lei l'elemento che non mostra altro; un link che porta altrove resta. La scadenza non ha ora: «Aggiungi l'ora» passa alla scelta del
 promemoria, sullo stesso giorno.
 
 ## I promemoria
@@ -145,7 +154,9 @@ La data è `AAAA-MM-GG`, l'ora `HH:MM` dalle `00:00` alle `23:59`; senza ora il
 promemoria suona alle **9:00**. Conta l'ultimo `⏰` del compito. L'ora è quella
 **del muro**, cioè dell'orologio di chi guarda: un promemoria delle 9:30 suona
 alle 9:30 anche dopo un volo in un altro fuso o dopo il cambio dell'ora legale.
-Fub non cambia il `⏰` da solo: lo scrive soltanto chi lo sceglie (vedi sotto).
+L'ora è quella del computer anche se il vault ha un altro fuso nelle
+impostazioni. Fub non cambia il `⏰` di un compito da solo: lo scrive soltanto
+chi lo sceglie (vedi sotto); il compito che nasce da uno ricorrente ha il suo.
 
 ### Nella nota
 
@@ -249,14 +260,14 @@ promemoria passati il dialogo non c'è. Si mostra una volta per vault e per
 finestra (`apps/client/src/panels/reminders.ts`).
 
 È un dialogo e non gli avvisi della barra di stato perché è un elenco con due
-azioni per voce, e gli avvisi sono al più tre e le loro azioni spariscono con
-loro.
+azioni per voce, e gli avvisi sono al più tre e le loro azioni spariscono con loro.
 
-L'indice dei promemoria sta in memoria e si ricostruisce dalle note a ogni
-apertura del vault (`crates/fub-features/src/tasks/reminders.rs`). Li tiene
-anche in ordine d'ora, così la domanda di ogni minuto costa i promemoria di
+L'indice dei promemoria si ricava dalle note e si conserva fra un'apertura e
+l'altra (`crates/fub-features/src/tasks/reminders.rs`): si rileggono solo le
+note cambiate, e un file perso o rotto si rifà. Li tiene anche in ordine d'ora, così la domanda di ogni minuto costa i promemoria di
 quel minuto e non quelli del vault; la notifica
-la mostra l'app (`crates/fub-app/src/promemoria.rs`), con `notify-rust`.
+la mostra l'app (`crates/fub-app/src/promemoria.rs`), con `notify-rust`. Guarda a ogni minuto,
+e subito quando un vault si apre.
 Provato su Linux; macOS e Windows usano la stessa libreria, senza una prova a
 mano.
 
@@ -387,8 +398,8 @@ di riquadri:
   Base scelta viene spostata o cancellata, il riquadro dice quale era e ne fa
   scegliere un'altra;
 - **Il mese**: il mese navigabile (memorizzato nello stato di vista
-  `desk.month`), con le settimane che cominciano dal primo giorno della lingua
-  scelta e i dati di `fub:calendar`. Un giorno apre la sua nota del giorno, e la
+  `desk.month`), con le settimane che cominciano dal giorno scelto nelle
+  impostazioni e i dati di `fub:calendar`. Un giorno apre la sua nota del giorno, e la
   crea se non c'è, come il calendario.
 
 Davanti al nome di ogni nota, in Appuntate, Recenti e Base e nelle righe del

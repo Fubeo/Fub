@@ -44,6 +44,8 @@ import { CALLOUT_TYPES, CODE_LANGUAGES } from "./kinds";
 import { reminderTaskAt, reminderTimeOf, writeReminder, type ReminderTime } from "./task-reminder";
 import { composingKey } from "../../../../kit/ime";
 import { withLineBreaks } from "../../line-breaks";
+import { commandFor, placedApart } from "./slash-place";
+import { tableAt } from "./menu";
 
 export { CALLOUT_TYPES, CODE_LANGUAGES };
 
@@ -172,7 +174,7 @@ const LIST_MARK = /^\s*(?:[-*+]|\d+[.)])\s+(?:\[.\]\s+)?/;
 /// Il genere di una riga, per i Suggeriti.
 function kindOf(text: string): SlashPlace["above"] {
   if (/^#{1,6}\s/.test(text)) return "heading";
-  if (/^\s*[-*+]\s+\[.\]/.test(text)) return "task";
+  if (/^\s*[-*+]\s+\[.\](?=\s|$)/.test(text)) return "task";
   if (LIST_MARK.test(text)) return "list";
   if (/^\s*>/.test(text)) return "quote";
   return "paragraph";
@@ -336,8 +338,10 @@ function slashTooltip(view: EditorView, frame: SlashFrame = tooltipFrame(view)):
       if (!open) return;
       const to = open.transform ? open.from : open.from + 1 + open.query.length;
       view.dispatch({ effects: closeSlash.of({ dismiss: false }) });
-      menu.choose(view, choice, open.from, to, open.transform);
+      // Il fuoco prima della voce: una che apre un suo campo (la formula) lo tiene.
       view.focus();
+      // Diventata di sola lettura col pannello aperto, la nota resta com'è.
+      if (!view.state.readOnly) menu.choose(view, choice, open.from, to, open.transform);
     },
     dismiss() {
       view.dispatch({ effects: closeSlash.of({ dismiss: true }) });
@@ -438,8 +442,6 @@ function slashTooltip(view: EditorView, frame: SlashFrame = tooltipFrame(view)):
   };
 }
 
-/// Apre il pannello su un «/» appena scritto in `pos` (il «+» della
-/// maniglia, che mette un blocco vuoto e ci scrive il «/»).
 /// Il pannello del «/» porta alla palette di tutti i comandi (Ctrl+/): non
 /// nell'editor di una scheda della lavagna (`hosted`).
 export function slashPaletteHere(state: EditorState): boolean {
@@ -451,6 +453,8 @@ export function slashAvailable(state: EditorState): boolean {
   return state.facet(slashMenu)?.enabled() ?? false;
 }
 
+/// Apre il pannello su un «/» appena scritto in `pos` (il «+» della
+/// maniglia, che mette un blocco vuoto e ci scrive il «/»).
 export function openSlashAt(view: EditorView, pos: number): boolean {
   if (!view.state.facet(slashMenu)?.enabled()) return false;
   view.dispatch({ effects: openSlash.of(pos) });
@@ -616,21 +620,30 @@ const BLOCK_ACTIONS = new Set([
 ]);
 
 /// `command` su una riga nuova sotto quella del cursore: la riga perde gli
-/// spazi in coda, e la nuova eredita il rientro dell'elenco o della citazione.
+/// spazi in coda, e la nuova comincia a colonna 0, fuori da elenchi e citazioni.
+/// Da una tabella si va sotto tutta la tabella, con una riga vuota in mezzo:
+/// attaccata sarebbe una riga sua, e fra due righe la spezzerebbe.
 function onNewLineBelow(command: StateCommand): StateCommand {
   return ({ state, dispatch }) => {
     const line = state.doc.lineAt(state.selection.main.head);
     const tail = /\s*$/.exec(line.text)![0].length;
+    const table = tableAt(state, line.from);
+    const last = table ? state.doc.lineAt(table.to) : line;
+    const close = last.number < state.doc.lines && state.doc.line(last.number + 1).text.trim() !== "";
     const split = state.update({
-      changes: { from: line.to - tail, to: line.to, insert: state.lineBreak },
+      changes: [
+        { from: line.to - tail, to: line.to },
+        { from: last.to, insert: state.lineBreak.repeat(table ? (close ? 3 : 2) : 1) },
+      ],
       // Un a capo vale una posizione, qualunque sia il separatore.
-      selection: EditorSelection.cursor(line.to - tail + 1),
+      selection: EditorSelection.cursor(last.to - tail + (table ? 2 : 1)),
     });
     let next: Transaction | null = null;
-    if (!command({ state: split.state, dispatch: (tr) => { next = tr; } }) || !next) return false;
-    const after = next as Transaction;
+    if (!command({ state: split.state, dispatch: (tr) => { next = tr; } })) return false;
+    // «Testo» sulla riga nuova non ha altro da scrivere: la riga basta.
+    const after = (next as Transaction | null) ?? split;
     dispatch(state.update({
-      changes: split.changes.compose(after.changes),
+      changes: after === split ? split.changes : split.changes.compose(after.changes),
       ...(after.selection ? { selection: after.selection } : {}),
       effects: after.effects,
       scrollIntoView: true,
@@ -696,25 +709,39 @@ export function runSlashAction(
     view.dispatch({ changes: { from, to }, selection: EditorSelection.cursor(from), userEvent: "input.complete" });
     return false;
   }
-  const lineStart = view.state.doc.lineAt(from).from;
-  const under = BLOCK_ACTIONS.has(id) && (below || slashPlace(view.state, from, to).line === "after-text");
-  const placed = under ? onNewLineBelow(base) : base;
+  let lineStart = view.state.doc.lineAt(from).from;
+  const line = view.state.doc.lineAt(from);
+  const left = view.state.doc.sliceString(line.from, from) + view.state.doc.sliceString(to, line.to);
+  const fitted = below || slashPlace(view.state, from, to).line === "after-text" ? "below" : commandFor(id, base, left);
+  if (fitted === "done") {
+    view.dispatch({ changes: { from, to }, selection: EditorSelection.cursor(from), userEvent: "input.complete" });
+    return true;
+  }
+  const under = BLOCK_ACTIONS.has(id) && fitted === "below";
+  const table = under ? tableAt(view.state, lineStart) : null;
+  const tableEnd = table && view.state.doc.lineAt(table.to).number;
+  const placed = under ? onNewLineBelow(placedApart(id, base)) : fitted === "below" ? base : fitted;
   const command = id === "markdown.mathblock" && !given ? openingMathBlock(view, placed) : placed;
   const ran = removeThenRun(view, from, to, (target) =>
     markdownActionState(action, target.state).enabled && command(target));
+  // Il blocco è sotto la riga vuota che lo stacca dalla tabella.
+  if (ran && tableEnd !== null) lineStart = view.state.doc.line(tableEnd + 1).from;
   if (ran && told && TOLD_ACTIONS.has(id)) tellSlashDone(told, under);
   if (!ran || given) return ran;
   if (id === "markdown.callout" || id === "markdown.codeblock") {
     // Il tipo e il linguaggio stanno sulla prima riga del blocco, che comincia
-    // dove cominciava la riga del «/», o sulla riga dopo se è nato sotto.
-    const head = under ? view.state.doc.line(view.state.doc.lineAt(lineStart).number + 1) : view.state.doc.lineAt(lineStart);
+    // dove cominciava la riga del «/», o sulla riga dopo se è nato sotto; una
+    // riga vuota può staccarlo da una citazione sopra (`slash-place.ts`).
+    const { doc } = view.state;
+    let head = doc.line(doc.lineAt(lineStart).number + (under ? 1 : 0));
+    while (head.text.trim() === "" && head.number < doc.lines) head = doc.line(head.number + 1);
     const at = id === "markdown.callout"
       ? (() => {
           const open = head.text.indexOf("[!");
           const close = open < 0 ? -1 : head.text.indexOf("]", open);
           return close < 0 ? null : head.from + close;
         })()
-      : /^[\s>]*(?:`{3,}|~{3,})/.test(head.text) ? head.to : null;
+      : /^[\s>]*(?:(?:[-*+]|\d{1,9}[.)])\s+)?(?:`{3,}|~{3,})/.test(head.text) ? head.to : null;
     if (at === null) return true;
     view.dispatch({ selection: EditorSelection.cursor(at) });
   } else if (id !== "markdown.wikilink" && id !== "markdown.embed" && id !== "markdown.diagram" && id !== "markdown.mention" && id !== "markdown.date") {
@@ -998,11 +1025,7 @@ interface NewFileKind {
 /// l'embed non è entrato nella nota.
 async function createFileHere(view: EditorView, from: number, to: number, port: NewBasePort, kind: NewFileKind): Promise<number | null> {
   const { extension } = kind;
-  const id = ++baseIds;
-  if (view.state.field(pendingBases, false) === undefined) {
-    view.dispatch({ effects: StateEffect.appendConfig.of(pendingBases) });
-  }
-  view.dispatch({ effects: trackBase.of({ id, from, to }) });
+  const tracked = trackSlashRange(view, from, to);
   try {
     const cut = port.note.lastIndexOf("/");
     const folder = cut < 0 ? "" : port.note.slice(0, cut);
@@ -1028,7 +1051,7 @@ async function createFileHere(view: EditorView, from: number, to: number, port: 
         continue;
       }
       const page = await linkPage(port, doc, extension);
-      const range = view.state.field(pendingBases, false)?.get(id);
+      const range = tracked.range();
       if (!range || !port.writable()) {
         port.notify(kind.orphan(stemOf(doc, extension)));
         return null;
@@ -1047,7 +1070,7 @@ async function createFileHere(view: EditorView, from: number, to: number, port: 
     }
   } finally {
     // Anche su un editor già chiuso: CodeMirror allora aggiorna solo lo stato.
-    view.dispatch({ effects: trackBase.of({ id, drop: true }) });
+    tracked.drop();
   }
 }
 
@@ -1092,10 +1115,9 @@ export async function createCanvasHere(view: EditorView, from: number, to: numbe
 
 /// Il tipo di un callout che si sta scrivendo: `> [!` e la parola fino al
 /// cursore, con la `]` dopo o ancora da scrivere.
-export function calloutTypeContext(before: string, after: string): ContextMatch | null {
+export function calloutTypeContext(before: string): ContextMatch | null {
   const match = /^([\s>]*>\s*\[!)([A-Za-z-]*)$/.exec(before);
-  if (!match || !/^[A-Za-z-]*\]?/.test(after)) return null;
-  return { from: match[1]!.length, query: match[2]! };
+  return match ? { from: match[1]!.length, query: match[2]! } : null;
 }
 
 /// Dopo un callout appena scritto il tipo è scelto (`note`), ed è il
@@ -1103,7 +1125,7 @@ export function calloutTypeContext(before: string, after: string): ContextMatch 
 export function calloutTypeSource(): CompletionSource {
   return (ctx) => {
     const line = ctx.state.doc.lineAt(ctx.pos);
-    const match = calloutTypeContext(ctx.state.doc.sliceString(line.from, ctx.pos), ctx.state.doc.sliceString(ctx.pos, line.to));
+    const match = calloutTypeContext(ctx.state.doc.sliceString(line.from, ctx.pos));
     if (!match || (match.query === "" && !ctx.explicit)) return null;
     const from = line.from + match.from;
     const word = /^[A-Za-z-]*/.exec(ctx.state.doc.sliceString(ctx.pos, line.to))![0];

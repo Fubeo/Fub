@@ -45,7 +45,7 @@
 
 | Nome | Dove sta |
 |---|---|
-| `Workspace` (il kernel) | `crates/fub-kernel/src/workspace.rs` tiene il tipo, la costruzione e la lingua; i metodi stanno in `workspace/`, un file per tema: `plugin_calls.rs` (plugin, servizi, chiusura), `hosts.rs`, `indexing.rs` e `index_batch.rs` (scansione e lotti), `resources.rs`, `writes.rs`, `sync.rs` e `sync_plans.rs` (il disco che cambia da fuori), `notes.rs`, `rename.rs` e `rename_plans.rs`, `models.rs`, `queries.rs`, `views.rs`, `commands.rs`, `import_export.rs`, `events.rs`, `settings_api.rs`, `housekeeping.rs` |
+| `Workspace` (il kernel) | `crates/fub-kernel/src/workspace.rs` tiene il tipo, la costruzione e la lingua; i metodi stanno in `workspace/`, un file per tema: `plugin_calls.rs` (plugin, servizi, chiusura), `hosts.rs`, `indexing.rs` e `index_batch.rs` (scansione e lotti), `resources.rs`, `writes.rs`, `sync.rs` e `sync_plans.rs` (il disco che cambia da fuori), `notes.rs`, `rename.rs` e `rename_plans.rs`, `models.rs`, `queries.rs`, `views.rs`, `commands.rs`, `import_export.rs`, `events.rs`, `settings_api.rs`, `housekeeping.rs`, `rejoin.rs` (le rinomine fatte ad app chiusa; le righe dell'anagrafe che le seguono in `src/entries/tail.rs`) |
 | `Host` (chi tiene aperti i vault) | `crates/fub-host/src/session.rs` tiene il tipo e la costruzione; in `session/`: `vault_session.rs` (la sessione e le sue prenotazioni), `opening.rs` (aprire, ripristinare, montare), `themes.rs`, `vaults.rs`, `settings_access.rs`, `access.rs`, `documents.rs`, `commands.rs`, `host_commands.rs`, `user_commands.rs`, `resources.rs`, e un file per ogni modulo di prove |
 | i comandi IPC dell'app (`#[tauri::command]`) | `crates/fub-app/src/ipc/`, un file per tema (`vaults.rs`, `documents.rs`, `grid.rs`, `drawing.rs`, `views.rs`, `settings.rs`, `themes.rs`, `plugins.rs`, `mobile_commands.rs`, …); l'elenco registrato è `handler` in `ipc/mod.rs`, `run()` resta in `lib.rs` |
 | `DocumentSession` | `apps/client/src/state/document-session.ts` |
@@ -86,6 +86,7 @@
 | le quattordici impostazioni della lavagna, `canvas.*` (`ink_mouse_remember`, `finger_moves_card`, `finger_writes`, `pen_button`, `wheel`, `drag_empty`, `workspace`, `toolbar`, `grid`, `snap`, `snap_step`, `parts_picker`, `drop_folder`, `drop_folder_path`) | le impostazioni della feature `lavagna`, `crates/fub-features/src/lavagna.rs`; le chiavi, i valori di serie e la lettura in `apps/client/src/rules/canvas-settings.ts`, le legge e le segue `apps/client/src/editors/canvas/preferences.ts` |
 | dove vanno i file trascinati dal computer sulla lavagna (`canvas.drop_folder`) | `apps/client/src/state/canvas-intake.ts` (`dropFolderFor`, `depositCanvasFiles`); la cartella delle note è `files.attachment-folder`, letta in `apps/client/src/state/document-controller-ports.ts` |
 | la regola del documento scritto per nome in un campo «Documento» | `document_named` e `Args::named_document` in `crates/fub-abi/src/command.rs`; per le feature `crates/fub-features/src/formats.rs`, per l'host `crates/fub-host/src/doc_names.rs`; `docs/reference/document-by-name.md` |
+| il nome, i rifiuti e l'esito di un file che nasce da un comando (disegno, annotazioni di un PDF, lavagna, nota dalle schede, Base) | `crates/fub-features/src/new_names.rs`; le frasi restano nel catalogo di ogni comando |
 | il registro dei comandi del vault | `crates/fub-features/src/commands.rs` e i suoi moduli in `commands/` (dogfood del `CommandProvider`) |
 | il catalogo dei comandi dei fogli | `crates/fub-abi/src/grid_bytes.rs`, servito in `crates/fub-format-xlsx` |
 | il lessico dei menu | `apps/client/src/i18n/lexicon.ts` |
@@ -121,7 +122,7 @@
 | `apps/client/src/ui/shell-{ids,keys}.generated.ts` | `UPDATE_MIRROR=1 cargo test -p fub-host --test shell_ids_mirror` (e `shell_keys_mirror`) |
 | `apps/client/src/i18n/catalog-{it,en}-tipi.ts` (i nomi dei tipi di proprietà) | `UPDATE_MIRROR=1 cargo test -p fub-features --test ts_property_kinds` |
 | `apps/client/src/rules/syntax.generated.ts` | `UPDATE_MIRROR=1 cargo test -p fub-abi --test rules_mirror` |
-| `apps/client/src/ui/transfer-notes.generated.json` (le frasi del rapporto d'import) | `UPDATE_MIRROR=1 cargo test -p fub-importers --test ts_transfer_notes` |
+| `apps/client/src/ui/transfer-notes.generated.json` (le frasi dei rapporti d'import e d'export) | `UPDATE_MIRROR=1 cargo test -p fub-importers --test ts_transfer_notes` |
 | `apps/client/src/host/import-commands.generated.json` (le frasi dei comandi d'importazione, per l'host finto) | `UPDATE_MIRROR=1 cargo test -p fub-importers --test ts_import_commands` |
 | le fixture dei mirror (in `src/__fixtures__/`) | lo stesso giro di `UPDATE_MIRROR=1` del test che le cita |
 | `apps/client/src/__fixtures__/export-pages-print.json` (la resa per la stampa della scena `esporta-pdf-pagine` del banco) | `UPDATE_MIRROR=1 cargo test -p fub-format-markdown --test ts_bench_print` |

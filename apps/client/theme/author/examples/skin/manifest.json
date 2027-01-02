@@ -1,0 +1,9 @@
+{
+  "id": "org.fub.example-skin",
+  "name": "Squadra",
+  "version": "1.0.0",
+  "engine": "theme-2",
+  "lights": ["dark", "light"],
+  "asset_namespace": "theme://org.fub.example-skin/",
+  "extends": "fub.serie"
+}

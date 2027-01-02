@@ -8,9 +8,9 @@ use gridcraft_core::date::{serial_from_ymd, time_fraction};
 use gridcraft_core::{CellError, CellRef, DateSystem, MAX_COLS, MAX_ROWS, RangeRef, Value};
 use gridcraft_formula::Expr;
 use gridcraft_model::{
-    AutoFilter, Cell, CfOperator, CfRule, CfValueKind, Comment, CondFormat, EditRange, ErrorStyle, FilterCriterion, Formula, Hyperlink, LineInfo,
-    NoteBox, NoteCorner, Orientation, PasswordHash, Sheet, SheetProtection, Sparkline, SparklineKind, Table, TableColumn, TotalsFn, Validation,
-    ValidationKind, XmlColumnPr,
+    AutoFilter, Cell, CfOperator, CfRule, CfValueKind, Comment, CondFormat, EditRange, ErrorStyle, FilterCriterion, Formula, HiddenButton, Hyperlink,
+    LineInfo, NoteBox, NoteCorner, Orientation, PasswordHash, Sheet, SheetProtection, Sparkline, SparklineKind, Style, Table, TableColumn,
+    TableDescription, TableFormats, TotalsFn, Validation, ValidationKind, XmlColumnPr,
 };
 
 use crate::IoError;
@@ -243,6 +243,10 @@ pub fn read_sheet(cx: &mut Ctx<'_>, part: &str, name: &str) -> Result<Sheet, IoE
             "protectedRanges" => read_protected_ranges(e, &mut sheet),
             _ => {}
         }
+    }
+    // A sheet fitted to its pages with no page setup of its own fits to one page.
+    if fit_to_page && root.child("pageSetup").is_none() {
+        sheet.print.fit_to = Some((1, 1));
     }
     // Comments are related to the sheet without an element in it.
     let mut note_runs = Vec::new();
@@ -613,6 +617,10 @@ fn read_formula_text(cx: &mut Ctx<'_>, st: &mut RowState, f: &El, pos: CellRef, 
                 }
             } else {
                 fm.array = Some(range);
+                // Its saved values are its own, as after a calculation.
+                if !range.is_single() && range.width() as u64 * range.height() as u64 <= 1 << 20 {
+                    st.spills.push((pos, range));
+                }
             }
             Some(fm)
         }
@@ -767,6 +775,7 @@ fn read_cf(cx: &mut Ctx<'_>, e: &El, sheet: &mut Sheet) {
                 CfRule::IconSet {
                     set: is.attr("iconSet").unwrap_or("3TrafficLights1").to_string(),
                     thresholds: cfvos(is),
+                    above: is.kids("cfvo").enumerate().filter(|(_, c)| !c.flag("gte", true)).map(|(i, _)| i).collect(),
                     reverse: is.flag("reverse", false),
                     show_value: is.flag("showValue", true),
                 }
@@ -836,6 +845,7 @@ fn read_validation(v: &El) -> Option<Validation> {
             _ => ErrorStyle::Stop,
         },
         show_error: v.flag("showErrorMessage", false),
+        ime: v.attr("imeMode").filter(|m| *m != "noControl").map(str::to_string),
     })
 }
 
@@ -863,6 +873,20 @@ fn read_hyperlinks(cx: &mut Ctx<'_>, name: &str, e: &El, rels: &[Rel], sheet: &m
         let display = h.attr("display");
         if let Some(d) = display {
             moved.entry(crate::passthrough::link_model(None, &link)).and_modify(|r| *r = r.take().filter(|r| r == d)).or_insert(Some(d.to_string()));
+        } else if !link.external {
+            // A place in this workbook whose text the file leaves out.
+            cx.sources.push(gridcraft_model::PreservedSource {
+                slot: "hyperlink.plain".into(),
+                model: crate::passthrough::link_model(None, &link),
+                data: std::sync::Arc::from(&b"1"[..]),
+            });
+        }
+        if !range.is_single() {
+            cx.sources.push(gridcraft_model::PreservedSource {
+                slot: "hyperlink.range".into(),
+                model: crate::passthrough::link_model(None, &link),
+                data: std::sync::Arc::from(range.a1().as_bytes()),
+            });
         }
         for c in range.iter() {
             if cells >= MAX_HYPERLINK_CELLS {
@@ -899,16 +923,31 @@ fn filter_op(s: Option<&str>) -> &'static str {
     }
 }
 
+/// The parts of a date period, from the widest (`dateGroupItem`).
+pub const DATE_PARTS: [&str; 6] = ["year", "month", "day", "hour", "minute", "second"];
+
+/// A `dateGroupItem`: its parts down to the one it groups by.
+fn read_date_period(e: &El) -> Option<Vec<u32>> {
+    let last = DATE_PARTS.iter().position(|p| Some(*p) == e.attr("dateTimeGrouping"))?;
+    DATE_PARTS.iter().take(last + 1).map(|p| e.attr_u32(p)).collect()
+}
+
 pub fn read_autofilter(cx: &mut Ctx<'_>, e: &El) -> Option<AutoFilter> {
     let range = e.attr("ref").and_then(RangeRef::parse)?;
     let mut criteria = vec![];
+    let mut hidden_buttons = vec![];
     for fc in e.kids("filterColumn") {
         let Some(col) = fc.attr_u32("colId") else { continue };
+        if fc.flag("hiddenButton", false) {
+            hidden_buttons.push((col, HiddenButton::Hidden));
+        } else if !fc.flag("showButton", true) {
+            hidden_buttons.push((col, HiddenButton::NotShown));
+        }
         let crit = if let Some(f) = fc.child("filters") {
-            FilterCriterion::Values {
-                values: f.kids("filter").filter_map(|x| x.attr("val")).map(str::to_string).collect(),
-                blanks: f.flag("blank", false),
-            }
+            let values = f.kids("filter").filter_map(|x| x.attr("val")).map(str::to_string).collect();
+            let blanks = f.flag("blank", false);
+            let periods: Vec<Vec<u32>> = f.kids("dateGroupItem").filter_map(read_date_period).collect();
+            if periods.is_empty() { FilterCriterion::Values { values, blanks } } else { FilterCriterion::Dates { values, blanks, periods } }
         } else if let Some(cf) = fc.child("customFilters") {
             let mut it = cf.kids("customFilter").map(|c| (filter_op(c.attr("operator")).to_string(), c.attr("val").unwrap_or("").to_string()));
             let Some(a) = it.next() else { continue };
@@ -923,10 +962,12 @@ pub fn read_autofilter(cx: &mut Ctx<'_>, e: &El) -> Option<AutoFilter> {
             match d.attr("type") {
                 Some("aboveAverage") => FilterCriterion::AboveAverage(true),
                 Some("belowAverage") => FilterCriterion::AboveAverage(false),
-                _ => {
-                    cx.warn("date filters in AutoFilters are not supported");
-                    continue;
-                }
+                Some(kind) => FilterCriterion::Period {
+                    kind: kind.to_string(),
+                    min: d.attr_f64("val").filter(|v| v.is_finite()),
+                    max: d.attr_f64("maxVal").filter(|v| v.is_finite()),
+                },
+                None => continue,
             }
         } else if let Some(c) = fc.child("colorFilter") {
             let Some(dxf) = c.attr_u32("dxfId").and_then(|i| cx.dxfs.get(i as usize)) else { continue };
@@ -939,7 +980,26 @@ pub fn read_autofilter(cx: &mut Ctx<'_>, e: &El) -> Option<AutoFilter> {
         };
         criteria.push((col, crit));
     }
-    Some(AutoFilter { range, criteria })
+    Some(AutoFilter { range, criteria, hidden_buttons })
+}
+
+/// The formats `e` (a table or one of its columns) names for its parts. A number no format
+/// answers to is left out. Only a table has the border slots.
+fn read_table_formats(dxfs: &[Style], e: &El, table: bool) -> TableFormats {
+    let dxf = |attr: &str| e.attr_u32(attr).and_then(|i| dxfs.get(i as usize)).cloned().map(Box::new);
+    let border = |attr: &str| if table { dxf(attr) } else { None };
+    let style = |attr: &str| e.attr(attr).map(str::to_string);
+    TableFormats {
+        header: dxf("headerRowDxfId"),
+        data: dxf("dataDxfId"),
+        totals: dxf("totalsRowDxfId"),
+        header_border: border("headerRowBorderDxfId"),
+        table_border: border("tableBorderDxfId"),
+        totals_border: border("totalsRowBorderDxfId"),
+        header_style: style("headerRowCellStyle"),
+        data_style: style("dataCellStyle"),
+        totals_style: style("totalsRowCellStyle"),
+    }
 }
 
 pub fn read_table(cx: &mut Ctx<'_>, x: &El) -> Option<Table> {
@@ -983,6 +1043,7 @@ pub fn read_table(cx: &mut Ctx<'_>, x: &El) -> Option<Table> {
                                 denormalized: x.flag("denormalized", false),
                             })
                         }),
+                        formats: read_table_formats(&cx.dxfs, c, false),
                     }
                 })
                 .collect()
@@ -992,6 +1053,10 @@ pub fn read_table(cx: &mut Ctx<'_>, x: &El) -> Option<Table> {
     // Only XML tables are kept as such: a query table's definition hangs off the table part, which
     // is rewritten, so it would lose it.
     let xml_table = x.attr("tableType") == Some("xml");
+    let alt = x.child("extLst").and_then(|l| l.kids("ext").find_map(|e| e.child("table")));
+    let alt = |attr: &str| alt.and_then(|t| t.attr(attr)).map(xml::decode_xstring);
+    let description =
+        TableDescription { comment: x.attr("comment").map(xml::decode_xstring), alt_text: alt("altText"), alt_summary: alt("altTextSummary") };
     Some(Table {
         id: x.attr_u32("id").unwrap_or(0),
         name,
@@ -1008,6 +1073,8 @@ pub fn read_table(cx: &mut Ctx<'_>, x: &El) -> Option<Table> {
         filter: x.child("autoFilter").and_then(|e| read_autofilter(cx, e)).map(|af| af.criteria).unwrap_or_default(),
         table_type: xml_table.then(|| "xml".to_string()),
         connection_id: x.attr_u32("connectionId").filter(|_| xml_table),
+        formats: read_table_formats(&cx.dxfs, x, true),
+        description,
     })
 }
 

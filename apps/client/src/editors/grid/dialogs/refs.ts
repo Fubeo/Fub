@@ -59,6 +59,16 @@ export function parseArea(text: string): Area | null {
   };
 }
 
+/// Le colonne che una finestra elenca per nome: ognuna è una lettura. Di
+/// un'area più larga si scrivono le lettere: un elenco troncato lascerebbe
+/// fuori le altre senza dirlo.
+const LISTED_COLUMNS = 64;
+
+/// Se le colonne dell'area si possono elencare per nome.
+export function listable(area: Area): boolean {
+  return area.lastColumn - area.column < LISTED_COLUMNS;
+}
+
 /// La cella in alto a sinistra di un'area, in A1.
 export function cellName(row: number, column: number): string {
   return `${columnLetters(column)}${row + 1}`;

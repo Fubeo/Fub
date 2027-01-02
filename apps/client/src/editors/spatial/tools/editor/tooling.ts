@@ -30,7 +30,7 @@ export interface ToolingContext {
   offer: (next: ReadonlySet<Feature>) => void;
   setTool: (id: ToolId) => void;
   rememberColors: (...codes: string[]) => void;
-  setColor: (value: string) => void;
+  setColor: (value: string, provvisorio?: boolean) => void;
   setWidth: (value: number) => void;
   pickTool: (id: ToolId) => void;
   cancelGesture: () => void;
@@ -132,23 +132,25 @@ export function installTooling(ctx: EditorContext): void {
   /// `customColor`. Un colore fuori dalla tavolozza chiede i colori
   /// personalizzati. Anche il colore di prima resta fra i recenti, per il
   /// menu radiale.
-  function setColor(value: string): void {
+  /// Con `provvisorio` (un colore che si sta ancora trascinando) i recenti non
+  /// cambiano.
+  function setColor(value: string, provvisorio = false): void {
     const code = customColor(value);
     if (code === null) return;
     if (swatchOf(code) === null) {
       if (!has("colors")) return;
       ctx.custom = code;
     }
-    rememberColors(code, style().color);
+    if (!provvisorio) rememberColors(code, style().color);
     style().color = code;
     syncControls();
   }
   ctx.setColor = setColor;
 
   function setWidth(value: number): void {
-    // La Penna e l'Evidenziatore prendono ogni misura da 0,25 a 200; gli
-    // altri soltanto quelle della barra.
-    const free = (ctx.tool === "pen" || ctx.tool === "highlighter") && value >= MIN_PEN_SIZE && value <= MAX_PEN_SIZE;
+    // Ogni misura da 0,25 a 200, come la dà la scheda dello spessore. La nota
+    // e la copertura non hanno uno spessore: tengono quelle della barra.
+    const free = ctx.tool !== "note" && ctx.tool !== "cover" && value >= MIN_PEN_SIZE && value <= MAX_PEN_SIZE;
     if (!free && !widthsNow().some((option) => option.value === value)) return;
     style().width = value;
     syncControls();
@@ -181,30 +183,30 @@ export function installTooling(ctx: EditorContext): void {
     if (folio !== undefined) {
       const model = ctx.engine.model;
       const to = model === null ? null : folio.destination(model, currentIndex(), ids, (id) => ctx.engine.holder(id) !== null);
-      if (to === null) announce(t("draw.no_page"));
+      if (to === null) ctx.refuse(t("draw.no_page"));
       return to;
     }
     // Con un gruppo isolato, ciò che si disegna entra lì, in cima.
     const group = isolatedUnit();
     if (group !== null) {
       const to = destinationInto(group, ids);
-      if (to === null) announce(t("draw.layer.flat", { name: nameOfNode(group.node) }));
+      if (to === null) ctx.refuse(t("draw.layer.flat", { name: nameOfNode(group.node) }));
       return to;
     }
     const layer = has("layers") ? currentLayer() : null;
     if (layer === null) {
       const to = destination(currentIndex(), ids);
-      if (to === null) announce(t("draw.no_layer"));
+      if (to === null) ctx.refuse(t("draw.no_layer"));
       return to;
     }
     const name = layerTitle(layer);
     const refusal = layerRefusal(layer);
     if (refusal !== null) {
-      announce(t(refusal, { name }));
+      ctx.refuse(t(refusal, { name }));
       return null;
     }
     const to = destinationIn(layer, ids);
-    if (to === null) announce(t("draw.layer.flat", { name }));
+    if (to === null) ctx.refuse(t("draw.layer.flat", { name }));
     return to;
   };
   ctx.target = target;

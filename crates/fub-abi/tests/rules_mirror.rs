@@ -128,6 +128,8 @@ fn resolution_key_cases() -> Vec<Value> {
         "Café",              // NFC
         "Cafe\u{0301}",      // NFD — la stessa parola per un umano
         "  spaces around  ", // il trim
+        "\u{feff}bom",       // non è uno spazio, per Unicode: resta
+        "nel\u{85}",         // lo è: va via
         "UPPERCASE",
         "Projects/Alpha.md",
         "ÅNGSTRÖM",     // il caso su lettere non ASCII
@@ -150,8 +152,8 @@ fn resolution_key_cases() -> Vec<Value> {
 /// I casi ostili: la cartella in comune che si ferma prima del file (un file
 /// che si chiama come la cartella del sorgente), i `../`, il non-ASCII che resta
 /// leggibile, lo spazio, le parentesi, `%`, `?` e `#` che si codificano, la
-/// punteggiatura del set «path» che resta nuda, e i due punti, che restano nudi
-/// anche quando il primo segmento sembra uno schema.
+/// punteggiatura del set «path» che resta nuda, e i due punti, che restano nudi:
+/// se il primo segmento sembra uno schema gli sta davanti `./`.
 fn relative_ref_cases() -> Vec<Value> {
     [
         ("note.md", "altra.md"),
@@ -166,6 +168,10 @@ fn relative_ref_cases() -> Vec<Value> {
         ("x.svg", "100% vero?.md"),
         ("x.svg", "c#.md"),
         ("x.svg", "nota:1.md"),
+        ("x.svg", "nota:1/dentro.md"),
+        ("a/x.svg", "nota:1.md"),
+        ("x.svg", "c:1.md"),
+        ("x.svg", "più:1.md"),
         ("x.svg", "it's!$&+,;=@*~.md"),
         ("x.svg", "tab\tquote\"<>.md"),
         ("x.svg", "colori 🎨.md"),
@@ -270,6 +276,9 @@ fn name_fault_cases() -> Vec<Value> {
         "NUL.txt.md",
         "Projects/COM1.md",
         "LPT9.md",
+        "CON .md",
+        "com¹.md",
+        "conout$.md",
         "note?.md",
         "a:b.md",
         "a\\b.md",
@@ -291,6 +300,10 @@ fn name_fault_cases() -> Vec<Value> {
         ".fub/settings.json",
         ".trash/Note.2026-07-24T15-30-00.md",
         "Projects/.fub/note.md",
+        // Su un disco che non distingue le maiuscole sono le stesse cartelle.
+        ".FUB/settings.json",
+        "Projects/.Trash/note.md",
+        ".tra\u{17f}h/note.md",
         // E i quasi-spazio-macchina: cominciano come lui e non lo sono.
         ".fubbo/note.md",
         "fub/note.md",
@@ -300,6 +313,9 @@ fn name_fault_cases() -> Vec<Value> {
         "Console.md",
         "COM10.md",
         "NULL.md",
+        "CON a.md",
+        // La `ı` turca maiuscola è una `I`: per Windows non è `CONIN$`.
+        "conın$.md",
         // La lunghezza, in byte e non in caratteri né in code unit.
         &"🌍".repeat(64),
         &"a".repeat(255),
@@ -348,11 +364,12 @@ fn name_fault_cases() -> Vec<Value> {
 /// considera identica a un altro.
 fn normalized_name_cases() -> Vec<Value> {
     [
-        "Café.md",          // NFC
-        "Cafe\u{0301}.md",  // NFD, come lo scrive macOS
-        "  note.md  ",      // il trim
-        "folder / note.md", // per segmento, non solo ai due estremi
-        "note. ",           // lo spazio va, il punto resta
+        "Café.md",              // NFC
+        "Cafe\u{0301}.md",      // NFD, come lo scrive macOS
+        "  note.md  ",          // il trim
+        "\u{85}a/\u{feff}b.md", // gli spazi di Unicode, non quelli di JavaScript
+        "folder / note.md",     // per segmento, non solo ai due estremi
+        "note. ",               // lo spazio va, il punto resta
         "ÅNGSTRÖM.md",
         "\u{212B}ngen.md", // il segno angstrom, che in NFC diventa Å
         "Projects/City.md",
@@ -991,6 +1008,9 @@ fn search_syntax_cases() -> Vec<Value> {
             false,
         ),
         ("[aliases:\"Home page\"] [n:+.5] [v:1.2.3]", false),
+        // Gli spazi di Rust: U+0085 ai bordi si toglie, U+FEFF resta.
+        ("[k:\u{85}true\u{85}] [\u{85}n\u{85}:>\u{85}2]", false),
+        ("[\u{feff}k] line:(\u{85}rosa\u{85})", false),
         ("ore 10:30 https://esempio.it/x", false),
         (
             "line:(rosa spina) -block:\"due parole\" section:lago",

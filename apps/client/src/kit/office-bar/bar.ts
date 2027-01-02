@@ -7,6 +7,7 @@ import { openLifetime, type Lifetime } from "../../ui/lifetime";
 import { closeContextMenu, closeContextMenuFrom, showContextMenu, type ContextMenuOptions, type MenuItem } from "../../ui/menu";
 import { notify } from "../../ui/notify";
 import { ensureOfficeIcons } from "./icons";
+import { officeIcon } from "./list";
 import { officePopOff, officePopOffWithin } from "./popover";
 import { officeText } from "./strings";
 
@@ -35,7 +36,6 @@ export interface OfficeControlSpec<S = Record<string, unknown>> {
   readonly off?: (st: S) => string | false | null | undefined;
   readonly val?: (st: S) => string;
   readonly color?: (st: S) => string | null | undefined;
-  readonly fig?: (st: S) => string;
   readonly when?: (st: S) => boolean;
   readonly run?: (btn: HTMLElement, ev?: Event) => void;
   readonly open?: (btn: HTMLElement, ev?: Event) => void;
@@ -78,17 +78,9 @@ export interface OfficeBarController<S = Record<string, unknown>> {
   destroy(): void;
 }
 
-
 /// La freccina dei campi e dei menu, a 12 pixel come `ic('caret-down', 12)`
 /// del simulatore.
-function caretIcon(cls?: string): SVGElement | null {
-  const el = iconEl("caret-down");
-  if (!el) return null;
-  el.setAttribute("width", "12");
-  el.setAttribute("height", "12");
-  if (cls) el.classList.add(cls);
-  return el;
-}
+const caretIcon = (cls?: string): SVGElement | null => officeIcon("caret-down", 12, cls);
 
 export function createOfficeBar<S = Record<string, unknown>>(
   spec: OfficeBarSpec<S>,
@@ -433,6 +425,7 @@ export function createOfficeBar<S = Record<string, unknown>>(
       const why = c.off ? c.off(st) : "";
       if (b.dataset.arrow !== undefined) {
         b.toggleAttribute("data-off", Boolean(why));
+        b.setAttribute("aria-disabled", String(Boolean(why)));
         continue;
       }
       if (c.on) b.setAttribute("aria-pressed", String(Boolean(c.on(st))));
@@ -459,6 +452,7 @@ export function createOfficeBar<S = Record<string, unknown>>(
     if (moved && secEl) fit();
     else markMore();
 
+    let tabsChanged = false;
     for (const s of spec.sections) {
       const tb = tabOf(s.id);
       if (!tb) continue;
@@ -485,8 +479,11 @@ export function createOfficeBar<S = Record<string, unknown>>(
         if (leaving) continue;
         tb.hidden = !show;
         place(false);
+        tabsChanged = true;
       }
     }
+    // Una linguetta apparsa o sparita cambia lo spazio rimasto ai comandi.
+    if (tabsChanged && !leaving && secEl) fit();
   };
 
   const setSection = (id: string, anim = true): void => {

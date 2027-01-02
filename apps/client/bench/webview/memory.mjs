@@ -261,6 +261,29 @@ export function pendenza(ys) {
   return Math.round(median * 100) / 100;
 }
 
+/// Un gradino di R1: una salita di più di `STEP_MIB` fra un giro e il
+/// successivo. In 89 corse del runner (29 e 30 dicembre 2026) la WebView ne fa
+/// al più `STEPS`, di 41–110 MiB, a un giro qualsiasi fra il secondo e il
+/// quattordicesimo: cadendo a metà corsa spostano la mediana delle pendenze di
+/// una decina di MiB per giro (#577), e scartare i primi giri non li toglie.
+const STEP_MIB = 40;
+const STEPS = 2;
+
+/// La pendenza (`pendenza`) della serie senza i suoi gradini più alti, al più
+/// `STEPS`: ciò che cresce a ogni giro. Dal terzo gradino in poi la salita
+/// conta tutta, perché non è più la WebView che si assesta: una perdita che
+/// sale oltre `STEP_MIB` a ogni giro ne perde due soli e resta visibile.
+export function pendenzaSenzaGradini(ys) {
+  const valid = ys.flatMap((y, i) => (typeof y === "number" && Number.isFinite(y) ? [i] : []));
+  const steps = valid
+    .slice(1)
+    .map((at, k) => ({ at, rise: ys[at] - ys[valid[k]] }))
+    .filter(({ rise }) => rise > STEP_MIB)
+    .sort((a, b) => b.rise - a.rise)
+    .slice(0, STEPS);
+  return pendenza(ys.map((y, i) => (typeof y === "number" ? steps.reduce((rest, step) => (i >= step.at ? rest - step.rise : rest), y) : y)));
+}
+
 /// Che cosa la pagina tiene ancora a schede chiuse: gli elementi del documento
 /// e le animazioni vive. La memoria della WebView sale e scende col suo GC e
 /// con le cache di WebKit; questi numeri no. Una scheda chiusa che lascia
@@ -288,9 +311,27 @@ export function r1Rounds(arg) {
   return n;
 }
 
+/// La memoria tenuta da un gruppo di processi, o da tutti: le pagine finite
+/// nello swap sono ancora sue, e senza di loro una macchina sotto carico
+/// farebbe scendere la misura mentre la memoria cresce. Lo swap è quasi tutto
+/// memoria anonima: conta con la PSS e con l'anonima, non con la condivisa.
+export function held(mem, field = "pss") {
+  const mib = mem?.[field] ?? null;
+  return mib === null || field === "shmem" ? mib : Math.round((mib + (mem.swap ?? 0)) * 10) / 10;
+}
+
+/// Il residuo di una lettura su quella ad app vuota, per l'insieme o per un
+/// gruppo di processi; `null` se una delle due manca.
+export function residueOver(empty) {
+  return (mem, group, field) => {
+    const [now, before] = [mem, empty].map((each) => held(group ? each?.groups[group] : each, field));
+    return now === null || before === null ? null : Math.round((now - before) * 10) / 10;
+  };
+}
+
 /// I valori dei giri di R1, scritti in `values`: per l'insieme e per ogni
 /// gruppo di processi il residuo dopo il primo e l'ultimo giro e la sua
-/// pendenza in MiB per giro, e per ogni gruppo la pendenza della sola memoria
+/// pendenza in MiB per giro, con e senza i gradini, e per ogni gruppo la pendenza della sola memoria
 /// anonima e della sola memoria condivisa (`residue(mem, group, field)`);
 /// poi gli elementi della pagina dopo il primo e l'ultimo giro e la loro
 /// pendenza in elementi per giro. Restituisce le serie.
@@ -303,6 +344,7 @@ export function roundValues(rounds, groups, residue, values) {
     values[`${key}.primo.MiB`] = ys[0] ?? null;
     values[`${key}.ultimo.MiB`] = ys.at(-1) ?? null;
     values[`${key}.pendenza.MiB`] = pendenza(ys);
+    values[`${key}.pendenza.senzaGradini.MiB`] = pendenzaSenzaGradini(ys);
     if (!group) continue;
     for (const field of ["anon", "shmem"]) {
       const part = rounds.map((r) => residue(r.closed, group, field));

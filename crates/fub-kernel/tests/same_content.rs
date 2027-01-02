@@ -221,30 +221,30 @@ fn table_path(root: &Utf8Path) -> Utf8PathBuf {
     data_root(root).join("entries.json")
 }
 
-/// L'impronta che la tabella porta per `rel`, guardando l'ultimo record che la
+/// La riga che la tabella porta per `rel`, guardando l'ultimo record che la
 /// riguarda.
-fn recorded_fingerprint(root: &Utf8Path, rel: &str) -> Option<String> {
+fn recorded_row(root: &Utf8Path, rel: &str) -> Value {
     let raw = fs::read(table_path(root)).expect("la tabella esiste");
-    let mut current = None;
+    let mut current = Value::Null;
     for line in raw
         .split(|byte| *byte == b'\n')
         .filter(|line| !line.is_empty())
     {
         let record: Value = serde_json::from_slice(line).expect("una riga valida");
         match record["op"].as_str() {
-            Some("snapshot") => {
-                current = record["entries"][rel]["fingerprint"]
-                    .as_str()
-                    .map(str::to_owned);
-            }
-            Some("upsert") if record["id"] == rel => {
-                current = record["entry"]["fingerprint"].as_str().map(str::to_owned);
-            }
-            Some("remove") if record["id"] == rel => current = None,
+            Some("snapshot") => current = record["entries"][rel].clone(),
+            Some("upsert") if record["id"] == rel => current = record["entry"].clone(),
+            Some("remove") if record["id"] == rel => current = Value::Null,
             _ => {}
         }
     }
     current
+}
+
+fn recorded_fingerprint(root: &Utf8Path, rel: &str) -> Option<String> {
+    recorded_row(root, rel)["fingerprint"]
+        .as_str()
+        .map(str::to_owned)
 }
 
 fn found(rel: &str) -> SameContent {
@@ -699,15 +699,20 @@ fn the_entry_store_does_not_certify_a_file_replaced_after_the_learning() {
         .invoke(b"zzzz");
     assert_eq!(workspace.learn_fingerprints(outcome.learned), 1);
 
+    workspace.store_entries();
+    let read_from = recorded_row(&root, "a.md")["identity"].clone();
+    assert!(!read_from.is_null());
+
     // Il file è sostituito senza evento, con la stessa misura e la stessa data;
     // poi l'anagrafe scrive la tabella col segno che il file ha adesso.
     replace_keeping_the_date(&root, "a.md", b"efgh");
     workspace.store_entries();
-    assert_ne!(
-        recorded_fingerprint(&root, "a.md"),
-        Some(Revision::of_bytes(b"abcd").0),
-        "la riga col segno del file nuovo non porta l'impronta dei byte vecchi"
-    );
+    // La riga può dire ancora il file letto, per riconoscerlo sotto un altro
+    // nome: allora non porta nessun segno di quello nuovo.
+    let row = recorded_row(&root, "a.md");
+    assert_eq!(row["fingerprint"], Revision::of_bytes(b"abcd").0.as_str());
+    assert_eq!(row["identity"], read_from, "l'identità del file letto");
+    assert!(row["change_stamp"].is_null(), "e niente che lo certifichi");
     drop(workspace);
 
     // Riaperto, il vault non crede a un'impronta vecchia: i byte di prima non

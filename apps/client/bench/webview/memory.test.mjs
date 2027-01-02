@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { COLLECT_SCRIPT, buildCollector, collect, pendenza, quiet } from "./memory.mjs";
+import { COLLECT_SCRIPT, buildCollector, collect, pendenza, pendenzaSenzaGradini, quiet, residueOver, roundValues } from "./memory.mjs";
 
 describe("la raccolta forzata della WebView per R1 (#284)", () => {
   it("con il gancio spento non raccoglie niente e lo dice", async () => {
@@ -131,23 +131,57 @@ describe("la quiete dopo una chiusura di R1", () => {
   });
 });
 
-describe("la soglia della pendenza di R1 scopre una perdita", () => {
-  const ci = JSON.parse(readFileSync(new URL("./budgets.json", import.meta.url), "utf8")).ci["R1.giri.pendenza.MiB"];
-  // I residui dei primi quindici giri della corsa più ripida delle dieci di
-  // `main` dal 18 al 20 novembre 2026 con la raccolta forzata (run
-  // 44484569519, lettura a 10 s, MiB interi): un salto di 65 MiB all'ottavo
-  // giro e la crescita di fondo della WebView.
-  const worst = [210, 212, 222, 233, 237, 240, 244, 309, 313, 313, 318, 316, 319, 329, 328];
-  const leak = (mibPerRound) => worst.map((y, i) => y + mibPerRound * (i + 1));
+describe("le soglie delle pendenze di R1 scoprono una perdita", () => {
+  const { ci } = JSON.parse(readFileSync(new URL("./budgets.json", import.meta.url), "utf8"));
+  const whole = ci["R1.giri.pendenza.MiB"];
+  const steady = ci["R1.giri.pendenza.senzaGradini.MiB"];
+  // I residui dei quindici giri delle due corse peggiori fra le 89 del runner
+  // del 29 e 30 dicembre 2026 (MiB interi): la più ripida coi gradini (run
+  // 52711236559, due salite di 74 e 68 MiB a metà corsa) e la più ripida senza
+  // (run 52650624889).
+  const steepest = [393, 429, 432, 456, 433, 470, 544, 549, 617, 632, 605, 635, 636, 638, 627];
+  const growing = [436, 454, 514, 532, 545, 547, 566, 578, 590, 656, 670, 669, 689, 695, 710];
+  const leak = (ys, mibPerRound) => ys.map((y, i) => y + mibPerRound * (i + 1));
 
-  it("la corsa peggiore vista resta sotto la soglia", () => {
-    expect(pendenza(worst)).toBeLessThan(ci);
+  it("le corse peggiori viste restano sotto le soglie", () => {
+    for (const run of [steepest, growing]) {
+      expect(pendenza(run)).toBeLessThan(whole);
+      expect(pendenzaSenzaGradini(run)).toBeLessThan(steady);
+    }
   });
 
-  it("la stessa corsa con 11 MiB lasciati a ogni giro la supera", () => {
-    // La pendenza di Theil e Sen di y + k·giro è quella di y più k: la soglia
-    // scopre ogni perdita sopra soglia meno la pendenza peggiore vista.
-    expect(pendenza(leak(11))).toBeGreaterThan(ci);
-    expect(pendenza(leak(11)) - pendenza(worst)).toBeCloseTo(11, 5);
+  it("i due gradini non contano come crescita", () => {
+    expect(pendenza(steepest)).toBeGreaterThan(19);
+    expect(pendenzaSenzaGradini(steepest)).toBeLessThan(6);
+  });
+
+  it("le stesse corse con 16 MiB lasciati a ogni giro superano la soglia senza gradini", () => {
+    for (const run of [steepest, growing]) expect(pendenzaSenzaGradini(leak(run, 16))).toBeGreaterThan(steady);
+  });
+
+  it("una perdita di più di un gradino a ogni giro non si nasconde fra i gradini", () => {
+    expect(pendenzaSenzaGradini(leak(steepest, 45))).toBeGreaterThan(2 * steady);
+    expect(pendenza(leak(steepest, 45))).toBeGreaterThan(whole);
+  });
+});
+
+describe("lo swap conta nella memoria tenuta", () => {
+  const read = (pss, swap) => ({ pss, swap, anon: pss - 100, shmem: 5, groups: { webview: { pss, swap, anon: pss - 100, shmem: 5 } } });
+
+  it("una memoria che cresce mentre il sistema la sposta nello swap ha pendenza positiva", () => {
+    // Ogni giro ne lascia 2 MiB, e il sistema ne sposta 5 nello swap.
+    const rounds = Array.from({ length: 20 }, (_, i) => ({ closed: read(600 - 3 * i, 5 * i) }));
+    const values = {};
+    roundValues(rounds, ["webview"], residueOver(read(400, 0)), values);
+    expect(values["R1.giri.primo.MiB"]).toBe(200);
+    expect(values["R1.giri.pendenza.MiB"]).toBe(2);
+    expect(values["R1.giri.webview.pendenza.MiB"]).toBe(2);
+    expect(values["R1.giri.webview.anon.pendenza.MiB"]).toBe(2);
+    expect(values["R1.giri.webview.shmem.pendenza.MiB"]).toBe(0);
+  });
+
+  it("una lettura che manca resta mancante", () => {
+    expect(residueOver(read(400, 0))(null, "webview")).toBe(null);
+    expect(residueOver(null)(read(400, 0), null)).toBe(null);
   });
 });

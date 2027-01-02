@@ -1,6 +1,5 @@
 // Le schede dei comandi dei fogli, come le ha GridCraft: che cosa c'è in ogni
-// gruppo, con quale comando del catalogo, quali parametri e quale tasto
-// (`keytip`) dopo Alt e la lettera della scheda.
+// gruppo, con quale comando del catalogo, e quali parametri.
 //
 // È una dichiarazione e non disegna niente: la leggono il menu «Comandi»
 // (`menu-comandi.ts`), la mini-barra e il tasto destro del vassoio
@@ -40,18 +39,12 @@ export {
   type Text,
   type RibbonView,
   type MenuEntry,
-  type ButtonControl,
-  type SplitControl,
   type MenuControl,
-  type SelectControl,
   type CheckControl,
-  type FieldControl,
   type ColorControl,
   type GalleryControl,
   type GridExtraControl,
   type RibbonControl,
-  type RibbonColumn,
-  type RibbonGroup,
   type RibbonTab,
 } from "./tabs/base";
 export { TAB_COLORS } from "./tabs/home";

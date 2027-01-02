@@ -12,10 +12,16 @@
 //
 // Il rientro va in `--file-hang`: dentro una citazione o un riquadro la riga ha
 // già il suo, e la pelle gli somma quello della voce.
+//
+// In una scheda della lavagna (`insideCard`) la voce sta al rientro che ha nella
+// scheda letta, che dipende da quante liste la contengono: qui si dice quel
+// numero (`--file-depth`) e quanto è largo ciò che precede il testo, e la pelle
+// mette le righe al loro posto.
 import { syntaxTree } from "@codemirror/language";
 import { type ChangeSet, type Extension, type Range, StateEffect } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 import { openLifetime } from "../../../../ui/lifetime";
+import { BOX, insideCard, listDepth } from "./card-rows";
 
 /// I blocchi che possono contenere voci: negli altri (paragrafi, titoli,
 /// codice, tabelle) non si scende, e le loro parti in riga non si guardano.
@@ -31,6 +37,7 @@ export function listPrefixes(view: EditorView): Prefix[] {
   const out: Prefix[] = [];
   const doc = view.state.doc;
   const visible = view.visibleRanges;
+  const card = view.state.facet(insideCard);
   if (visible.length === 0) return out;
   let index = 0;
   syntaxTree(view.state).iterate({
@@ -41,28 +48,44 @@ export function listPrefixes(view: EditorView): Prefix[] {
       const mark = node.node.getChild("ListMark");
       if (!mark) return;
       const line = doc.lineAt(node.from);
+      const depth = listDepth(node.node);
       if (doc.lineAt(mark.from).number !== line.number) return;
       // Soltanto le voci la cui riga d'apertura si disegna.
       while (index < visible.length && visible[index]!.to <= line.from) index++;
       if (index === visible.length || visible[index]!.from > line.from) return;
       let end = mark.to;
-      const paragraph = node.node.getChild("Paragraph") ?? node.node.getChild("Task");
+      // Il testo della voce è il primo dei due: dopo un compito può venire un
+      // altro paragrafo.
+      const [plain, boxedText] = [node.node.getChild("Paragraph"), node.node.getChild("Task")];
+      const paragraph = plain && boxedText ? (plain.from < boxedText.from ? plain : boxedText) : plain ?? boxedText;
       const task = paragraph?.getChild("Task")?.getChild("TaskMarker") ?? paragraph?.getChild("TaskMarker");
       if (task && doc.lineAt(task.from).number === line.number) end = task.to;
+      // La scheda letta disegna la casella con qualunque segno (`[/]`), che per la
+      // grammatica è testo: lì anche quella precede il testo.
+      const boxed = card && !task && paragraph !== null && doc.lineAt(paragraph.from).number === line.number
+        && BOX.test(doc.sliceString(paragraph.from, Math.min(paragraph.to, paragraph.from + 8)));
+      if (boxed) end = paragraph.from + doc.sliceString(paragraph.from, line.to).indexOf("]") + 1;
       while (end < line.to && /[ \t]/.test(doc.sliceString(end, end + 1))) end++;
       if (end >= line.to) return;
-      out.push({ line: line.from, end });
+      out.push({ line: line.from, end, depth, task: task != null || boxed });
+      const continued = (number: number, last: number): void => {
+        for (; number <= last; number++) {
+          const next = doc.line(number);
+          let text = next.from;
+          // Il rientro, e in una citazione i suoi `>`: come quelli della riga
+          // d'apertura, stanno nella misura.
+          while (text < next.to && /[ \t>]/.test(doc.sliceString(text, text + 1))) text++;
+          if (text < next.to) out.push({ line: next.from, end: text, of: line.from, depth });
+        }
+      };
       // Le righe che continuano il paragrafo, se il paragrafo comincia sulla
       // riga d'apertura.
-      if (!paragraph || doc.lineAt(paragraph.from).number !== line.number) return;
-      const last = doc.lineAt(paragraph.to).number;
-      for (let number = line.number + 1; number <= last; number++) {
-        const next = doc.line(number);
-        let text = next.from;
-        // Il rientro, e in una citazione i suoi `>`: come quelli della riga
-        // d'apertura, stanno nella misura.
-        while (text < next.to && /[ \t>]/.test(doc.sliceString(text, text + 1))) text++;
-        if (text < next.to) out.push({ line: next.from, end: text, of: line.from });
+      if (paragraph && doc.lineAt(paragraph.from).number === line.number) continued(line.number + 1, doc.lineAt(paragraph.to).number);
+      // Nella scheda anche gli altri paragrafi della voce stanno sotto il testo.
+      if (!card) return;
+      for (const other of node.node.getChildren("Paragraph")) {
+        const first = doc.lineAt(other.from).number;
+        if (first > line.number) continued(first, doc.lineAt(other.to).number);
       }
     },
   });
@@ -71,15 +94,16 @@ export function listPrefixes(view: EditorView): Prefix[] {
 
 /// La riga d'apertura di una voce e la fine del suo prefisso; o una riga che
 /// ne continua il paragrafo (`of` è la riga d'apertura) e la fine del suo
-/// rientro scritto.
-type Prefix = { line: number; end: number; of?: number };
+/// rientro scritto. `depth`: quante liste contengono la voce; `task`: la riga
+/// d'apertura ha la casella.
+type Prefix = { line: number; end: number; of?: number; depth: number; task?: boolean };
 
 /// Le larghezze misurate valgono ancora dopo `changes` (già portate sulle
 /// posizioni nuove): ogni voce visibile ne ha una e nessuna modifica cade fra
 /// l'inizio della sua riga e il suo testo. Il prefisso (rientro, segno,
 /// casella) si disegna uguale finché nessuno lo tocca, e rimisurarlo a ogni
 /// battuta leggeva le coordinate di ogni voce visibile.
-export function widthsHold(widths: ReadonlyMap<number, number>, prefixes: readonly Prefix[], changes: ChangeSet): boolean {
+export function widthsHold(widths: ReadonlyMap<number, number>, prefixes: readonly Pick<Prefix, "line" | "end">[], changes: ChangeSet): boolean {
   const changed: { from: number; to: number }[] = [];
   changes.iterChangedRanges((_fromA, _toA, fromB, toB) => changed.push({ from: fromB, to: toB }));
   return prefixes.every(({ line, end }) => widths.has(line)
@@ -100,10 +124,20 @@ function continuedOf(shift: number): Decoration {
   return Decoration.line({ class: "cm-fub-hanging cm-fub-continued", attributes: { style: `--file-hang: ${px}px` } });
 }
 
+/// Una riga di una voce nella scheda: quanto è largo ciò che sta prima del testo
+/// (segno e rientro, o solo il rientro scritto se la riga continua la voce) e
+/// quante liste la contengono.
+function cardRowOf(width: number, { of, depth, task }: Prefix): Decoration {
+  const px = Math.round(width * 10) / 10;
+  const kind = of !== undefined ? " cm-fub-continued" : task ? " cm-fub-card-task" : "";
+  return Decoration.line({ class: `cm-fub-hanging cm-fub-card-item${kind}`, attributes: { style: `--file-hang: ${px}px; --file-depth: ${depth}` } });
+}
+
 // Il rientro negativo è della riga: i pezzi in blocco dentro di lei (il
 // pallino disegnato, la casella, le pastiglie) non lo ereditano.
 const theme = EditorView.baseTheme({
   ".cm-line.cm-fub-hanging": { paddingLeft: "var(--file-hang)" },
+  ".cm-line.cm-fub-card-item": { textIndent: "calc(-1 * var(--file-hang))" },
   ".cm-fub-hanging *, .cm-fub-hanging *::before": { textIndent: "0" },
 });
 
@@ -115,6 +149,12 @@ function textStart(view: EditorView, line: number): { left: number; top: number 
   const { node } = view.domAtPos(line);
   const row = (node instanceof Element ? node : node.parentElement)?.closest(".cm-line");
   if (!row) return at;
+  // In una scheda la riga può stare al centro o a destra, e il bordo non dice
+  // dove comincia: lo dice la fine del `>`, che da nascosto non occupa posto.
+  if (view.state.facet(insideCard)) {
+    const mark = row.querySelector(".cm-fub-quote-mark");
+    return mark ? { left: mark.getBoundingClientRect().right, top: at.top } : at;
+  }
   const style = getComputedStyle(row);
   const left = row.getBoundingClientRect().left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft) + parseFloat(style.textIndent);
   return Number.isFinite(left) ? { left, top: at.top } : at;
@@ -140,7 +180,7 @@ export function hangingIndent(): Extension {
           if (!this.measuredStill(update, prefixes)) this.measure();
         }
       }
-      measuredStill(update: ViewUpdate, prefixes: readonly Prefix[]): boolean {
+      measuredStill(update: ViewUpdate, prefixes: readonly Pick<Prefix, "line" | "end">[]): boolean {
         // Una modifica che cambia l'altezza può aver spostato le righe, e un
         // aggiornamento senza modifiche viene dalla vista (misura, tratto).
         if (!update.docChanged || update.viewportMoved || update.heightChanged) return false;
@@ -149,9 +189,15 @@ export function hangingIndent(): Extension {
       build(): { decorations: DecorationSet; prefixes: Prefix[] } {
         const out: Range<Decoration>[] = [];
         const prefixes = listPrefixes(this.view);
-        for (const { line, of } of prefixes) {
+        const card = this.view.state.facet(insideCard);
+        for (const prefix of prefixes) {
+          const { line, of } = prefix;
           const width = this.widths.get(line);
-          if (width && width > 0) out.push((of === undefined ? hangOf(width) : continuedOf(width)).range(line));
+          if (card) {
+            // Una riga che continua può non avere rientro scritto: vale zero, e
+            // il suo posto nella voce ce l'ha lo stesso.
+            if (width !== undefined && (width > 0 || of !== undefined)) out.push(cardRowOf(width, prefix).range(line));
+          } else if (width && width > 0) out.push((of === undefined ? hangOf(width) : continuedOf(width)).range(line));
         }
         return { decorations: Decoration.set(out, true), prefixes };
       }
@@ -172,8 +218,12 @@ export function hangingIndent(): Extension {
               const text = view.coordsAtPos(end, of !== undefined && end > line ? -1 : 1);
               // Soltanto se la prima riga visiva porta anche l'inizio del testo;
               // se no la voce resta senza rientro (larghezza zero), ma misurata.
-              if (start && text) next.set(line, Math.abs(text.top - start.top) < 2 ? text.left - start.left : 0);
+              // Su una lavagna ingrandita le misure dello schermo tornano a quelle
+              // dello stile.
+              if (start && text) next.set(line, Math.abs(text.top - start.top) < 2 ? (text.left - start.left) / view.scaleX : 0);
             }
+            // Nella scheda serve il rientro scritto, com'è.
+            if (view.state.facet(insideCard)) return next;
             for (const { line, of } of prefixes) {
               if (of === undefined) continue;
               const width = next.get(of) ?? 0;

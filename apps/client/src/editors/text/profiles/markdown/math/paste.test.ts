@@ -69,6 +69,18 @@ describe("nella nota le formule di un assistente diventano quelle di Fub", () =>
     expect(pastedFormulas("\\(x\\)2")).toBe("$$x$$2");
   });
 
+  it("un dollaro dentro la formula non la chiude prima, e un commento non nasconde la riga dopo", () => {
+    expect(pastedFormulas("sia \\(y \\text{ se $x$}\\) vero")).toBe("sia $$y \\text{ se $x$}$$ vero");
+    expect(pastedFormulas("\\(a % nota\n+ b\\)")).toBe("$a + b$");
+    expect(pastedFormulas("\\(5 \\% di\nb\\)")).toBe("$5 \\% di b$");
+  });
+
+  it("lo spazio `\\ ` prima della chiusura non lascia una barra che protegge il dollaro", () => {
+    expect(pastedFormulas("se \\(x\\ \\) e poi")).toBe("se $x$ e poi");
+    expect(pastedFormulas("se \\(\\ \\) e poi")).toBeNull();
+    expect(unwrapFormula("\\(x\\ \\)")).toEqual({ tex: "x", display: false });
+  });
+
   it("dentro una formula della nota entra il TeX nudo; nel codice niente", () => {
     const doc = "Prima $a+$ dopo\n\n```\ncodice\n```\n";
     const state = stateOf(doc);
@@ -95,5 +107,14 @@ describe("la copia come equazione", () => {
   it("a blocco dice display=\"block\"; senza <math> non c'è niente", () => {
     expect(equationMathml(katex.renderToString("x", { ...readOptions(true), output: "mathml" }))).toContain("display=\"block\"");
     expect(equationMathml("<span>niente</span>")).toBeNull();
+  });
+});
+
+describe("una scelta che esce dalla formula", () => {
+  it("non è dentro la formula: il testo incollato tiene i suoi delimitatori", () => {
+    const doc = "prima $a + b$ dopo";
+    const state = stateOf(doc);
+    expect(notePaste(state, doc.indexOf("b$"), "$c$", doc.indexOf("dopo") + 3)).toBeNull();
+    expect(notePaste(state, doc.indexOf("b$"), "$c$", doc.indexOf("b$") + 1)).toBe("c");
   });
 });

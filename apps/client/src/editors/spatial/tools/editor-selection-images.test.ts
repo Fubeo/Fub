@@ -77,8 +77,6 @@ describe("la selezione avanzata, nel Completo", () => {
     expect(key("q").defaultPrevented).toBe(false);
     expect(banco.editor.tool).toBe("select");
     expect(selectionButton().hidden).toBe(true);
-    banco.editor.select([A]);
-    expect(key("L", { ctrlKey: true, shiftKey: true }).defaultPrevented).toBe(false);
     banco.editor.select([G]);
     expect(key("Enter", { ctrlKey: true }).defaultPrevented).toBe(false);
     doubleTap(20, 70);
@@ -575,6 +573,25 @@ describe("le immagini incollate", () => {
     expect(imageLine()).toBe("");
   });
 
+  it("incollare mentre un altro incolla sta entrando lo dice: il secondo non si perde in silenzio", async () => {
+    mount(SOURCE, { imageCodec: codec(200, 100) });
+    size(1000, 500);
+    paste([file(PNG)]);
+    paste([file(PNG, "due.png")]);
+    expect(spoken()).toBe("Il disegno sta ancora inserendo altro: incolla di nuovo quando ha finito.");
+    await settle();
+    expect(images()).toHaveLength(1);
+    // L'immagine entrata mette il fuoco nella sua descrizione, che tiene i suoi incolla.
+    (document.activeElement as HTMLElement).blur();
+    const svg = new DataTransfer();
+    svg.setData("text/plain", '<svg xmlns="http://www.w3.org/2000/svg"><rect width="5" height="5"/></svg>');
+    paste([file(PNG)]);
+    surface().dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: svg }));
+    expect(spoken()).toBe("Il disegno sta ancora inserendo altro: incolla di nuovo quando ha finito.");
+    await settle();
+    expect(images()).toHaveLength(2);
+  });
+
   it("va dove è il cursore, e due immagini insieme sono un gesto, una sopra l'altra", async () => {
     mount(SOURCE, { workspace: "simple", imageCodec: codec(100, 50) });
     size(1000, 500);
@@ -809,6 +826,81 @@ describe("le immagini incollate", () => {
       expect(bar().hidden).toBe(false);
       banco.editor.load(SceneEngine.open(SOURCE));
       expect(bar().hidden).toBe(true);
+    });
+
+    it("le parole non ancora scritte non si perdono in silenzio: chi le toglie lo dice", async () => {
+      mount(SOURCE, { imageCodec: codec(100, 50) });
+      size(1000, 500);
+      paste([file(PNG)]);
+      await settle();
+      input().value = "Il molo";
+      banco.editor.undo();
+      expect(bar().hidden).toBe(true);
+      await settle();
+      expect(spoken()).toContain("Annullato: Immagine. La descrizione «Il molo» non è stata data");
+      paste([file(PNG)]);
+      await settle();
+      input().value = "Le barche";
+      banco.editor.setReadOnly(true);
+      expect(bar().hidden).toBe(true);
+      await settle();
+      expect(spoken()).toContain("La descrizione «Le barche» non è stata scritta");
+    });
+
+    it("il disegno riletto dal disco tiene la barra e le parole, se l'immagine c'è ancora", async () => {
+      mount(SOURCE, { imageCodec: codec(100, 50) });
+      size(1000, 500);
+      paste([file(PNG)]);
+      await settle();
+      input().value = "Il molo";
+      banco.editor.load(SceneEngine.open(banco.editor.engine.text));
+      expect(bar().hidden).toBe(false);
+      expect(input().value).toBe("Il molo");
+      banco.editor.load(SceneEngine.open(SOURCE));
+      expect(bar().hidden).toBe(true);
+      await settle();
+      expect(spoken()).toContain("La descrizione «Il molo» non è stata data");
+    });
+
+    it("un'altra immagine entra mentre si descrive la prima: le parole restano, e la nuova aspetta il suo turno", async () => {
+      mount(SOURCE, { imageCodec: codec(100, 50) });
+      size(1000, 500);
+      paste([file(PNG)]);
+      await settle();
+      const [first] = ids();
+      input().value = "Il molo";
+      surface().focus();
+      paste([file(PNG, "due.png")]);
+      await settle();
+      const second = ids().find((id) => id !== first)!;
+      expect(label()).toBe("Descrivi l’immagine 1 delle 2 appena aggiunte");
+      expect(input().value).toBe("Il molo");
+      expect(banco.editor.selection).toEqual([first]);
+      key("Enter", {}, input());
+      expect(banco.editor.engine.text).toContain("<title>Il molo</title>");
+      expect(spoken()).toBe("Descrizione scritta: «Il molo».");
+      expect(label()).toBe("Descrivi l’immagine 2 delle 2 appena aggiunte");
+      expect(input().value).toBe("");
+      expect(banco.editor.selection).toEqual([second]);
+    });
+
+    it("un'altra immagine entra col campo ancora vuoto: la prima si chiede ancora, e la nuova aspetta il suo turno", async () => {
+      mount(SOURCE, { imageCodec: codec(100, 50) });
+      size(1000, 500);
+      paste([file(PNG)]);
+      await settle();
+      const [first] = ids();
+      surface().focus();
+      paste([file(PNG, "due.png")]);
+      await settle();
+      const second = ids().find((id) => id !== first)!;
+      expect(label()).toBe("Descrivi l’immagine 1 delle 2 appena aggiunte");
+      expect(banco.editor.selection).toEqual([first]);
+      input().value = "Il molo";
+      key("Enter", {}, input());
+      expect(banco.editor.engine.text).toContain("<title>Il molo</title>");
+      expect(label()).toBe("Descrivi l’immagine 2 delle 2 appena aggiunte");
+      expect(banco.editor.selection).toEqual([second]);
     });
 
     it("nel Semplice non c'è: l'immagine entra e il fuoco resta sul foglio", async () => {

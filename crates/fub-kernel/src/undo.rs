@@ -36,7 +36,8 @@
 
 use std::collections::VecDeque;
 
-use fub_abi::command::{Partial, Undo};
+use fub_abi::command::{Partial, Undo, UndoStep};
+use serde_json::Value;
 
 /// Quante operazioni si ricorda.
 ///
@@ -69,6 +70,22 @@ pub(crate) struct Entry {
     pub(crate) undo: Undo,
     /// L'operazione era già a metà, e di quanto.
     pub(crate) partial: Option<Partial>,
+}
+
+/// Lo stesso valore JSON, coi numeri confrontati per valore.
+fn same_json(left: &Value, right: &Value) -> bool {
+    match (left, right) {
+        (Value::Number(a), Value::Number(b)) => a == b || a.as_f64() == b.as_f64(),
+        (Value::Array(a), Value::Array(b)) => {
+            a.len() == b.len() && a.iter().zip(b).all(|(a, b)| same_json(a, b))
+        }
+        (Value::Object(a), Value::Object(b)) => {
+            a.len() == b.len()
+                && a.iter()
+                    .all(|(key, a)| b.get(key).is_some_and(|b| same_json(a, b)))
+        }
+        _ => left == right,
+    }
 }
 
 #[derive(Default)]
@@ -123,6 +140,27 @@ impl UndoStack {
         self.entries.pop_back()
     }
 
+    /// L'operazione in cima è quella che si disferebbe con `steps`?
+    ///
+    /// I passi tornano dalla shell, che li ha letti e riscritti in JSON: i
+    /// numeri di un comando si confrontano per valore, perché `1.0` lì è `1`.
+    pub(crate) fn last_is(&self, steps: &[UndoStep]) -> bool {
+        self.entries.back().is_some_and(|entry| {
+            let own = &entry.undo.steps;
+            own.len() == steps.len()
+                && own.iter().zip(steps).all(|pair| match pair {
+                    (
+                        UndoStep::Command { command, args },
+                        UndoStep::Command {
+                            command: other,
+                            args: other_args,
+                        },
+                    ) => command == other && same_json(args, other_args),
+                    (own, step) => own == step,
+                })
+        })
+    }
+
     /// Segna che un annullamento sta girando, e dice com'era prima.
     ///
     /// **Non si chiama da fuori del suo guardiano**, ed è l'unica cosa che conta
@@ -159,8 +197,38 @@ mod tests {
         Undo::by_command(
             Text::Literal(name.to_string()),
             "x.y",
-            serde_json::Value::Null,
+            serde_json::json!({ "name": name }),
         )
+    }
+
+    /// Chi annulla dall'avviso di un gesto disfa quel gesto, non l'ultimo.
+    #[test]
+    fn the_last_is_recognized_by_its_steps() {
+        let mut s = UndoStack::default();
+        assert!(!s.last_is(&entry("a").steps));
+        push(&mut s, "a");
+        assert!(s.last_is(&entry("a").steps));
+        push(&mut s, "b");
+        assert!(!s.last_is(&entry("a").steps));
+        assert!(s.last_is(&entry("b").steps));
+        assert!(!s.last_is(&[]));
+    }
+
+    #[test]
+    fn a_number_rewritten_by_the_shell_is_the_same() {
+        let same = |a, b| same_json(&a, &b);
+        assert!(same(
+            serde_json::json!({"x": [1.0, 2]}),
+            serde_json::json!({"x": [1, 2.0]})
+        ));
+        assert!(!same(
+            serde_json::json!({"x": 1}),
+            serde_json::json!({"x": 2})
+        ));
+        assert!(!same(
+            serde_json::json!({"x": 1}),
+            serde_json::json!({"y": 1})
+        ));
     }
 
     /// Mette in pila un'operazione riuscita per intero.

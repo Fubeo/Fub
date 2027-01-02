@@ -39,17 +39,19 @@
 import { resolvedLanguage, t } from "../../i18n/strings";
 import { iconButton, labelButton } from "../../kit";
 import { openLifetime, type Lifetime } from "../../ui/lifetime";
-import type { TableAlign, TableCaps, TableClipboard, TableEdit, TableMenuEntry, TableSize } from "../adapter";
+import type { TableClipboard, TableEdit, TableMenuEntry } from "../adapter";
 import { clipboardData, clipboardRows, cutMoves, cutTarget, pasteTargets, tellCopyOnce, tellCutOnce, type CutMark } from "../clipboard";
 import { structureEdit, TABLE_ALIGNS, TABLE_COMMANDS, tableCommand, type TableCommandContext, type TableTarget } from "../commands";
-import { columnCompletion, type ColumnCompletion } from "../completion";
-import { editingIntent, sheetIntent, type TableFormat } from "../keys";
+import { editingIntent, namedKey, sheetIntent, typingOpens, type TableIntent } from "../keys";
 import { boundedShape, dataEdge, isMultiCell, nextInRange, type Cell, type Move, type Range, type Shape } from "../navigation";
 import { sourceOffsetAt } from "./cell-caret";
+import type { TableFrameHost } from "./host";
 import { cellNear } from "./near";
-import { blank, columnName, inside, one, overlay } from "./pieces";
+import { closingEdit, completionAt, endComposition, fieldKey, followCell, graftCell, insertIntoField, keepTyped, listenCompletion, lostText, mutateField, nameField, NEEDS_CHOSEN, openField, outsideText, propose, stillEmpty, takeUndo, tellReadOnly, typedText, type Editing } from "./open-cell";
+import { blank, columnName, inside, one, overlay, shownText } from "./pieces";
 
 export { columnName };
+export type { TableFrameHost } from "./host";
 import { fillCopy, fillRange, fillToEndRange, rangeBetween, wholeRange, withRange } from "../selection";
 import { fillSeries, todayText } from "../series";
 import { sumAbove } from "../sum";
@@ -57,92 +59,6 @@ import { animate } from "../../moto";
 import { motionAllowed, offsetWithin, playChange, SELECT_EASE, SELECT_MS, selectionMoves, snapshotChange, type ChangeSnapshot } from "./motion";
 import { composingKey } from "../../kit/ime";
 import { tellOnce } from "./told";
-
-/// Ciò che la cornice chiede a chi ospita la tabella.
-export interface TableFrameHost {
-  size(): TableSize;
-  caps(): TableCaps;
-  /// Il testo di una cella, com'è scritto: quello che si modifica e si copia.
-  cellText(row: number, column: number): string;
-  /// Mette in `into` la resa di una cella; senza, il testo nudo.
-  renderCell?(row: number, column: number, into: HTMLElement): void;
-  /// Monta ciò che la resa delle celle chiede; ridà lo smontaggio.
-  hydrate?(container: HTMLElement): () => void;
-  align?(column: number): TableAlign;
-  readOnly(): boolean;
-  /// Fa il cambio. `select` è dove sta la selezione dopo, anche se la
-  /// tabella si ridisegna da capo. `false` se adesso non si può.
-  apply(edit: TableEdit, select: TableTarget): boolean;
-  /// Il testo della cella aperta mentre si scrive, come un cambio `set`:
-  /// l'ospite lo porta nel suo documento a ogni battuta, senza chiudere la
-  /// cella e senza toccare la selezione. Così ciò che si vede nella cella è
-  /// già nel documento (bozza, salvataggio). Senza, la cella si scrive
-  /// soltanto alla conferma.
-  draft?(edit: TableEdit): boolean;
-  undo(): void;
-  redo(): void;
-  /// Esce dalla tabella, prima o dopo; `block` (Esc) la lascia scelta come
-  /// blocco dove l'ospite lo sa fare, altrimenti dopo.
-  leave(where: "before" | "after" | "block"): void;
-  /// Un clic con Ctrl su un link o un tag in una cella: `true` se l'ha seguito.
-  activate?(event: MouseEvent): boolean;
-  /// Un'enfasi sulle celle scelte; `false` se il formato non l'ha.
-  format?(which: TableFormat): boolean;
-  /// La stessa enfasi sul testo scelto nel campo della cella aperta.
-  formatInput?(which: TableFormat, input: HTMLInputElement): void;
-  /// Il menu col tasto destro, come dati: lo disegna l'ospite.
-  openMenu(entries: readonly TableMenuEntry[], at: { readonly x: number; readonly y: number }): void;
-  /// Le voci dell'ospite in fondo al menu (il link di una cella).
-  extraMenu?(): readonly TableMenuEntry[];
-  writeClipboard(data: TableClipboard): Promise<void>;
-  /// Un avviso breve per chi scrive (un gesto che con più intervalli non si
-  /// fa). Senza, il gesto rifiutato tace.
-  notice?(text: string): void;
-  /// La lingua della tabella (quella che la nota dichiara, per esempio), o
-  /// `null`: la serie e la somma la usano dove due letture sono possibili
-  /// («mar» martedì o marzo, «1.000» mille o uno). Senza, vale quella di Fub.
-  language?(): string | null;
-  focused?(): void;
-  changed?(): void;
-  /// `false` se la griglia non è una fermata del Tab: una tabella dentro un
-  /// testo si raggiunge con le frecce, come il testo attorno, e il Tab
-  /// dall'ultima cella che aggiunge una riga non trattiene chi scorre la
-  /// pagina. Senza, la griglia è una fermata.
-  readonly tabStop?: boolean;
-}
-
-interface Editing {
-  readonly row: number;
-  readonly column: number;
-  readonly input: HTMLInputElement;
-  /// `replace`: aperta da un carattere, le frecce laterali confermano.
-  /// `edit`: aperta con Invio, F2 o il doppio clic.
-  readonly mode: "replace" | "edit";
-  readonly original: string;
-  /// Gli ascoltatori del campo, chiusi con la modifica.
-  readonly life: Lifetime;
-  /// Il completamento dalla colonna, letta all'apertura della cella; `null`
-  /// nell'intestazione.
-  readonly completion: ColumnCompletion | null;
-  /// Il valore della colonna proposto adesso, scritto come nella colonna:
-  /// se la cella si conferma con quel testo (le maiuscole non contano), la
-  /// cella prende il valore della colonna. `null` senza proposta.
-  proposal: string | null;
-  /// Vero mentre il campo scrive la proposta: l'evento `input` che ne nasce
-  /// non è una battuta, e non completa di nuovo.
-  proposing: boolean;
-  /// Vero se il testo del campo è già andato all'ospite con `draft`: chi
-  /// annulla la modifica deve rimettere `original` anche lì.
-  drafted: boolean;
-}
-
-/// La classe del campo mentre il resto proposto è selezionato: solo lì la
-/// selezione si colora con l'accento.
-const PROPOSAL = "is-proposal";
-
-/// I tasti che da soli non scrivono e non spostano il cursore: tenerli non
-/// toglie il colore della proposta.
-const MODIFIERS = new Set(["Shift", "Control", "Alt", "Meta", "AltGraph", "CapsLock"]);
 
 /// Dove il fuoco va senza lasciare la tabella: il suo menu, la barra, un dialogo.
 const KEEPS_SELECTION = '[role="menu"], [role="dialog"], [role="toolbar"], [role="listbox"]';
@@ -192,6 +108,12 @@ export class TableFrame {
   /// La tabella com'era quando si è tagliato (`#tableText`).
   #cutTable = "";
   #editing: Editing | null = null;
+  /// Vero mentre l'ospite prende una battuta della cella aperta: il ridisegno
+  /// che ne nasce non è un cambio da fuori.
+  #drafting = false;
+  /// Vero dopo che la cella aperta è sparita: la selezione cade su un'altra riga
+  /// che nessuno ha scelto, e finché non si sceglie una cella non si scrive niente.
+  #unchosen = false;
   #cells: HTMLElement[][] = [];
   /// I testi che le celle mostrano adesso: il moto li confronta coi nuovi.
   #texts: string[][] = [];
@@ -295,15 +217,20 @@ export class TableFrame {
     return this.#editing !== null;
   }
 
+  get chosen(): boolean {
+    return !this.#unchosen;
+  }
+
   /// La tabella è cambiata (una modifica, un annulla, un altro riquadro): si
   /// ridisegna, e la selezione resta dov'era finché c'è. Il cambio si vede:
   /// le celle scivolano dal posto di prima.
-  update(): void {
+  update(own = false): void {
     // Ogni modifica della tabella toglie il segno del taglio, anche quella da
     // fuori (annulla, sorgente, un altro riquadro); un ridisegno senza cambi
     // no. Si guarda soltanto quando c'è un segno.
     if (this.#cut && this.#tableText() !== this.#cutTable) this.#cut = null;
     const snapshot = this.#snapshot();
+    this.#followEditing(own);
     this.#anchor = this.#clamp(this.#anchor);
     this.#focus = this.#clamp(this.#focus);
     if (this.#active) this.#active = this.#clamp(this.#active);
@@ -313,16 +240,20 @@ export class TableFrame {
   }
 
   /// Porta il fuoco nella tabella: sulla prima o sull'ultima riga (entrando
-  /// con le frecce dal testo), o su una cella.
-  focus(at: "first" | "last" | Cell = this.#focus): void {
-    const position = at === "first" ? { row: 0, column: 0 } : at === "last" ? { row: this.#host.size().rows - 1, column: 0 } : at;
-    this.#select(this.#clamp(position), false);
+  /// con le frecce dal testo), o su una cella; senza, riporta solo il fuoco.
+  focus(at?: "first" | "last" | Cell): void {
+    if (at === undefined && this.#editing) return this.#editing.input.focus({ preventScroll: true });
+    if (at !== undefined) {
+      const position = at === "first" ? { row: 0, column: 0 } : at === "last" ? { row: this.#host.size().rows - 1, column: 0 } : at;
+      this.#select(this.#clamp(position), false);
+    }
     this.#grid.focus({ preventScroll: true });
     this.#scrollToFocus();
   }
 
   /// Rimette una selezione salvata, per una tabella ridisegnata da capo.
   restore(selection: { anchor: Cell; focus: Cell }, focused: boolean): void {
+    this.#unchosen = false;
     this.#anchor = this.#clamp(selection.anchor);
     this.#focus = this.#clamp(selection.focus);
     this.#active = null;
@@ -339,10 +270,9 @@ export class TableFrame {
 
   /// Si smonta dentro un aggiornamento di chi la ospita, dove scrivere non
   /// si può: la cella aperta non si conferma qui. La conferma è già avvenuta
-  /// all'uscita del fuoco dal campo.
+  /// all'uscita del fuoco dal campo; ciò che l'ospite non ha, lo si dice.
   destroy(): void {
-    this.#editing?.life.close();
-    this.#editing = null;
+    this.#abandonEditing(false);
     this.#drag?.close();
     this.#hydrated?.();
     this.#life.close();
@@ -358,22 +288,38 @@ export class TableFrame {
   commandState(id: string): { readonly known: boolean; readonly enabled: boolean } {
     const command = tableCommand(id, this.#host.caps());
     if (!command) return { known: false, enabled: false };
-    return { known: true, enabled: !this.#host.readOnly() && command.applicable(this.#context()) };
+    return { known: true, enabled: !this.#unchosen && !this.#host.readOnly() && command.applicable(this.#context()) };
   }
 
-  /// Esegue il comando del catalogo `id`; `false` se non c'è o non vale.
+  /// Esegue il comando del catalogo `id`, o dice che chiede un intervallo solo; `false` se non c'è o non vale.
   runCommand(id: string): boolean {
-    if (this.#host.readOnly()) return false;
+    if (this.#unchosen || this.#host.readOnly()) return false;
     const command = tableCommand(id, this.#host.caps());
     const context = this.#context();
+    if (command && !id.startsWith("markdown.table.sort.") && this.#refuseMany()) return true;
     if (!command || !command.applicable(context)) return false;
     const { edit, select } = command.edit(context);
     return this.apply(edit, select);
   }
 
+  /// Conferma la cella aperta, se c'è: un comando vale sul testo confermato, e
+  /// la cella e il comando sono due passi d'annulla.
+  confirm(): void {
+    this.#finishEditing(true);
+  }
+
+  /// Conferma soltanto ciò che si è scritto, scartando la proposta non
+  /// accettata: per i comandi dalla barra con la cella aperta.
+  confirmTyped(): void {
+    if (this.#editing) keepTyped(this.#editing);
+    this.#finishEditing(true);
+  }
+
   /// Fa un cambio, e sposta la selezione dove il gesto l'ha lasciata. Ogni
   /// cambio toglie il segno del taglio, come nei fogli di calcolo.
   apply(edit: TableEdit, select?: TableTarget): boolean {
+    this.confirm();
+    if (this.#host.readOnly()) return false;
     const target = select ?? { anchor: this.#anchor, focus: this.#focus };
     const keepActive = select === undefined ? this.#active : null;
     if (!this.#host.apply(edit, target)) return false;
@@ -381,7 +327,7 @@ export class TableFrame {
     this.#anchor = this.#clamp(target.anchor);
     this.#focus = this.#clamp(target.focus);
     this.#active = keepActive ? this.#clamp(keepActive) : null;
-    if (select !== undefined) this.#others = [];
+    if (select !== undefined) { this.#others = []; this.#unchosen = false; }
     this.#paintSelection();
     this.#scrollToFocus();
     this.#host.changed?.();
@@ -437,7 +383,6 @@ export class TableFrame {
     const { rows, columns } = this.#host.size();
     const shape = `${rows}x${columns}`;
     if (shape !== this.#shape) {
-      this.#finishEditing(false);
       this.#build();
       this.#shape = shape;
     }
@@ -447,7 +392,8 @@ export class TableFrame {
   }
 
   /// La struttura: la riga delle lettere, e per ogni riga il suo numero e le
-  /// sue celle. Si rifà soltanto quando cambia la forma.
+  /// sue celle. Si rifà soltanto quando cambia la forma; la cella aperta resta
+  /// l'elemento di prima, col suo campo.
   #build(): void {
     const { rows, columns } = this.#host.size();
     const headerRows = this.#host.caps().headerRows;
@@ -504,8 +450,14 @@ export class TableFrame {
       body.append(line);
     }
     table.append(head, body);
+    for (const box of this.#otherBoxes) box.remove();
     this.#otherBoxes = [];
-    this.#grid.replaceChildren(table, this.#selectionBox, this.#cutBox, this.#activeBox, this.#dropMark, this.#fillHandle, ...this.#handles);
+    const open = this.#editing;
+    const kept = open?.input.parentElement;
+    if (open && kept) {
+      graftCell(table, kept, this.#cells[open.row]![open.column]!);
+      this.#cells[open.row]![open.column] = kept;
+    } else this.#grid.replaceChildren(table, this.#selectionBox, this.#cutBox, this.#activeBox, this.#dropMark, this.#fillHandle, ...this.#handles);
     this.#grid.setAttribute("aria-rowcount", String(rows));
     this.#grid.setAttribute("aria-colcount", String(columns));
   }
@@ -625,15 +577,16 @@ export class TableFrame {
     // Ridisegnare la tabella toglie i riquadri dalla griglia: tornano qui.
     for (const box of this.#otherBoxes) if (box.parentNode !== this.#grid) this.#grid.insertBefore(box, this.#selectionBox);
     // Si misura.
+    const chosen = !this.#unchosen;
     const boxes: [HTMLElement, Range | null][] = [
-      [this.#selectionBox, range],
-      [this.#activeBox, { r0: active.row, c0: active.column, r1: active.row, c1: active.column }],
+      [this.#selectionBox, chosen ? range : null],
+      [this.#activeBox, chosen ? { r0: active.row, c0: active.column, r1: active.row, c1: active.column } : null],
       [this.#cutBox, this.#cut?.range ?? null],
-      ...this.#otherBoxes.map((box, index): [HTMLElement, Range | null] => [box, this.#others[index]!]),
+      ...this.#otherBoxes.map((box, index): [HTMLElement, Range | null] => [box, chosen ? this.#others[index]! : null]),
     ];
     const placed = boxes.map(([element, target]) => ({ element, box: target ? this.#box(target) : null, was: this.#measure(element) }));
-    const writable = this.hasFocus() && this.#editing === null && !this.#host.readOnly();
-    const corner = this.#box({ r0: range.r1, c0: range.c1, r1: range.r1, c1: range.c1 });
+    const writable = chosen && this.hasFocus() && this.#editing === null && !this.#host.readOnly();
+    const corner = chosen ? this.#box({ r0: range.r1, c0: range.c1, r1: range.r1, c1: range.c1 }) : null;
     const whole = placed[0]!.box;
     const moves = selectionMoves();
     // Si scrive.
@@ -694,7 +647,14 @@ export class TableFrame {
 
   // ── Selezione ──────────────────────────────────────────────────────────────
 
+  #choose(): void {
+    this.#unchosen = false;
+    this.#paintSelection();
+    this.#host.changed?.();
+  }
+
   #select(position: Cell, extend: boolean): void {
+    this.#unchosen = false;
     this.#focus = this.#clamp(position);
     if (!extend) this.#anchor = this.#focus;
     this.#active = null;
@@ -711,8 +671,7 @@ export class TableFrame {
     this.#focus = { row: range.r1, column: range.c1 };
     this.#active = inside(range, active.row, active.column) ? active : null;
     if (!this.#adding) this.#others = [];
-    this.#paintSelection();
-    this.#host.changed?.();
+    this.#choose();
   }
 
   #move(rows: number, columns: number, extend: boolean): void {
@@ -755,17 +714,17 @@ export class TableFrame {
 
   /// Tab e Maiusc+Tab: avanti e indietro lungo le righe. Dall'ultima cella
   /// Tab aggiunge una riga, come quando si compila una tabella.
-  #tab(step: 1 | -1): void {
-    if (this.#cycle(step > 0 ? "right" : "left")) return;
+  /// Falso dove la tabella finisce e una riga non si può aggiungere: il tasto
+  /// resta al browser, e il fuoco esce.
+  #tab(step: 1 | -1): boolean {
+    if (this.#cycle(step > 0 ? "right" : "left")) return true;
     const { rows, columns } = this.#host.size();
     const index = this.#focus.row * columns + this.#focus.column + step;
-    if (index >= rows * columns) {
-      if (this.#host.readOnly() || !this.#host.caps().insertRows) return;
-      this.apply({ kind: "insert-rows", at: rows, count: 1 }, one(rows, 0));
-      return;
-    }
-    if (index < 0) return;
-    this.#select({ row: Math.floor(index / columns), column: index % columns }, false);
+    if (index < 0) return !this.#host.readOnly();
+    if (index < rows * columns) this.#select({ row: Math.floor(index / columns), column: index % columns }, false);
+    else if (this.#host.readOnly() || !this.#host.caps().insertRows) return false;
+    else this.apply({ kind: "insert-rows", at: rows, count: 1 }, one(rows, 0));
+    return true;
   }
 
   #selectAll(): void {
@@ -795,9 +754,22 @@ export class TableFrame {
       this.#editingKey(event);
       return;
     }
+    const opens = typingOpens(event);
+    const tableIntent = sheetIntent(event);
+    if (opens === "browser" && (!tableIntent || tableIntent.kind === "type")) {
+      if (this.#host.readOnly()) return;
+      if (this.#unchosen) { event.preventDefault(); return; }
+      // Il campo prende il fuoco durante il keydown e il tasto non si ferma:
+      // carattere, accento o composizione ci arrivano dal browser.
+      this.#beginEditing(this.active, "replace", "");
+      this.#editing?.input.focus({ preventScroll: true });
+      event.stopPropagation();
+      return;
+    }
     if (composingKey(event)) return;
-    const intent = sheetIntent(event);
+    const intent: TableIntent | null = tableIntent ?? (opens === "seed" ? { kind: "type", text: event.key } : null);
     if (!intent) return;
+    if (this.#unchosen && NEEDS_CHOSEN.has(intent.kind)) { event.preventDefault(); return; }
     const { rows, columns } = this.#host.size();
     const last = rows - 1;
     switch (intent.kind) {
@@ -824,7 +796,7 @@ export class TableFrame {
         break;
       }
       case "page": this.#move(intent.direction * 10, 0, intent.extend); break;
-      case "tab": this.#tab(intent.step); break;
+      case "tab": if (this.#tab(intent.step)) break; event.stopPropagation(); return;
       case "enter":
         if (this.#cycle(intent.step > 0 ? "down" : "up")) break;
         if (intent.step > 0) this.#beginEditing(this.active, "edit");
@@ -844,7 +816,6 @@ export class TableFrame {
       }
       case "add-ranges": this.#toggleAdding(); break;
       case "shift-lines": {
-        if (this.#host.readOnly() || this.#refuseMany()) break;
         const id = intent.axis === "rows"
           ? (intent.by < 0 ? "markdown.table.row.up" : "markdown.table.row.down")
           : (intent.by < 0 ? "markdown.table.column.left" : "markdown.table.column.right");
@@ -935,7 +906,7 @@ export class TableFrame {
     if (this.#host.readOnly() || this.#refuseMany()) return;
     const { row, column } = this.active;
     const above: string[] = [];
-    for (let r = row - 1; r >= this.#host.caps().headerRows; r--) above.push(this.#host.cellText(r, column));
+    for (let r = row - 1; r >= this.#host.caps().headerRows; r--) above.push(this.#host.countedText?.(r, column) ?? this.#host.cellText(r, column));
     const total = sumAbove(above, this.#language());
     if (total === null) {
       this.#host.notice?.(t("table.sum.none"));
@@ -968,29 +939,24 @@ export class TableFrame {
     if (composingKey(event)) return;
     const intent = editingIntent(event, editing.mode);
     if (!intent) {
-      // Il resto è del campo: annulla, copia e incolla del testo compresi.
-      // Non sale oltre la tabella, così nessuna scorciatoia dell'app scatta
-      // mentre si scrive in una cella.
-      event.stopPropagation();
+      // Il resto è del campo (`fieldKey` chiede annulla e ripeti all'ospite) e non sale oltre la tabella.
+      fieldKey(event, this.#host);
       return;
     }
     switch (intent.kind) {
       case "format":
-        this.#host.formatInput?.(intent.which, editing.input);
+        keepTyped(editing);
+        mutateField(editing, (input) => this.#host.formatInput?.(intent.which, input));
         this.#draft(editing);
         break;
-      case "today": {
-        const input = editing.input;
-        const start = input.selectionStart ?? input.value.length;
-        const end = input.selectionEnd ?? start;
-        input.setRangeText(todayText(new Date(), resolvedLanguage()), start, end, "end");
+      case "today":
+        insertIntoField(editing, todayText(new Date(), resolvedLanguage()));
         this.#draft(editing);
         break;
-      }
       case "commit":
         this.#finishEditing(true);
         // Dentro una selezione di più celle Invio gira, e la selezione resta.
-        if (event.key !== "Enter" || !this.#cycle(intent.rows > 0 ? "down" : "up")) this.#move(intent.rows, intent.columns, false);
+        if (namedKey(event) !== "Enter" || !this.#cycle(intent.rows > 0 ? "down" : "up")) this.#move(intent.rows, intent.columns, false);
         break;
       case "commit-tab":
         this.#finishEditing(true);
@@ -1010,6 +976,7 @@ export class TableFrame {
 
   #beginEditing(position: Cell, mode: "replace" | "edit", initial?: string, caret?: number): void {
     if (this.#host.readOnly()) return;
+    this.#unchosen = false;
     this.#finishEditing(true);
     const { row, column } = this.#clamp(position);
     const cell = this.#cells[row]?.[column];
@@ -1023,19 +990,13 @@ export class TableFrame {
       this.#select({ row, column }, false);
     }
     const original = this.#host.cellText(row, column);
-    const input = document.createElement("input");
-    input.type = "text";
-    input.className = `${C}-input`;
-    input.spellcheck = true;
-    input.value = initial ?? original;
-    input.setAttribute("aria-label", t("table.grid.cell", { cell: `${columnName(column)}${row + 1}` }));
-    cell.replaceChildren(input);
-    delete cell.dataset.shown;
-    const life = openLifetime();
     // La colonna si legge adesso, una volta: a ogni battuta il completamento
     // cerca soltanto fra i valori già letti.
-    const completion = row >= this.#host.caps().headerRows ? this.#columnCompletion(row, column) : null;
-    const editing: Editing = { row, column, input, mode, original, life, completion, proposal: null, proposing: false, drafted: false };
+    const completion = row >= this.#host.caps().headerRows ? completionAt(this.#host, row, column) : null;
+    const editing = openField({ row, column }, mode, original, initial, completion);
+    const { input, life } = editing;
+    cell.replaceChildren(input);
+    delete cell.dataset.shown;
     this.#editing = editing;
     this.#placeOverlays();
     input.focus({ preventScroll: true });
@@ -1047,43 +1008,18 @@ export class TableFrame {
     // compone si aspetta la fine della composizione.
     if (this.#host.draft) {
       life.listen(input, "input", (event) => {
-        if (editing.proposing || (event as InputEvent).isComposing) return;
+        if (editing.proposing || editing.composing || (event as InputEvent).isComposing) return;
         this.#draft(editing);
       });
-      life.listen(input, "compositionend", () => this.#draft(editing));
+      life.listen(input, "compositionend", () => { if (endComposition(editing)) this.#draft(editing); });
       // Aperta da un carattere: quel carattere è già la prima battuta.
-      if (initial !== undefined && initial !== original) this.#draft(editing);
+      if (initial !== undefined && initial !== original) {
+        this.#draft(editing);
+        if (this.#editing !== editing) return;
+      }
     }
-    if (completion) {
-      // Si completa a ogni lettera scritta, non mentre l'IME compone: lì si
-      // completa quando la composizione finisce. Cancellare non completa, così
-      // Canc toglie la proposta. Ogni testo nuovo toglie la proposta di prima.
-      life.listen(input, "input", (event) => {
-        if (editing.proposing) return;
-        this.#dropProposal(editing);
-        const typed = event as InputEvent;
-        if (!typed.isComposing && (typed.inputType === "insertText" || typed.inputType === "insertCompositionText")) this.#complete(editing);
-      });
-      // Il colore della proposta vale finché il resto è selezionato: un tasto
-      // o un clic nel campo lo toglie, anche quando la proposta resta (una
-      // freccia che porta il cursore in fondo).
-      life.listen(input, "keydown", (event) => {
-        if (!MODIFIERS.has((event as KeyboardEvent).key)) input.classList.remove(PROPOSAL);
-      });
-      life.listen(input, "pointerdown", () => input.classList.remove(PROPOSAL));
-      let composed: ReturnType<typeof setTimeout> | null = null;
-      life.listen(input, "compositionend", () => {
-        if (composed !== null) clearTimeout(composed);
-        composed = setTimeout(() => {
-          composed = null;
-          if (this.#editing === editing) this.#complete(editing);
-        }, 0);
-      });
-      life.add(() => {
-        if (composed !== null) clearTimeout(composed);
-      });
-      if (mode === "replace" && initial !== undefined) this.#complete(editing);
-    }
+    listenCompletion(editing, () => this.#editing === editing, () => this.#complete(editing));
+    if (completion && mode === "replace" && initial !== undefined) this.#complete(editing);
     // Il fuoco che esce dalla tabella conferma: un clic nel testo non butta
     // ciò che si era scritto.
     life.listen(input, "blur", () => {
@@ -1095,63 +1031,87 @@ export class TableFrame {
     });
   }
 
-  /// Il completamento per la cella `row`, `column`: i valori delle altre celle
-  /// del corpo nella stessa colonna.
-  #columnCompletion(row: number, column: number): ColumnCompletion {
-    const { rows } = this.#host.size();
-    const values: string[] = [];
-    for (let r = this.#host.caps().headerRows; r < rows; r++) if (r !== row) values.push(this.#host.cellText(r, column));
-    return columnCompletion(values);
-  }
-
-  /// Propone il resto di un valore della colonna, selezionato, se il cursore
-  /// è in fondo a ciò che si è scritto. La prima volta dice come si usa.
-  ///
-  /// Il resto entra come una scrittura del campo (`insertText`), non
-  /// riscrivendo il valore: così l'annulla del campo lo conosce, e Ctrl+Z
-  /// torna a ciò che si era scritto. Dove il browser non lo sa fare, il resto
-  /// entra con `setRangeText`.
+  /// Propone il resto di un valore della colonna; la prima volta dice come si
+  /// usa.
   #complete(editing: Editing): void {
-    const { input, completion } = editing;
-    const typed = input.value;
-    if (!completion || input.selectionStart !== typed.length || input.selectionEnd !== typed.length) return;
-    const proposal = completion.suggest(typed);
-    if (proposal === null) return;
-    const rest = proposal.slice(typed.length);
-    editing.proposing = true;
-    let inserted = false;
-    try {
-      inserted = input.ownerDocument.execCommand("insertText", false, rest);
-    } catch {
-      inserted = false;
-    } finally {
-      editing.proposing = false;
+    if (propose(editing)) tellOnce(this.#host.notice, "table.completion.told");
+  }
+
+  /// La tabella è cambiata con una cella aperta (senza scrivere: siamo
+  /// nell'aggiornamento dell'ospite). La cella segue la sua riga e colonna; se
+  /// si sposta o cambiano righe o colonne la selezione si riduce a lei; se cambia
+  /// il suo testo, `takeUndo` per un annulla proprio, `outsideText` da fuori.
+  #followEditing(own: boolean): void {
+    const editing = this.#editing;
+    if (!editing) return;
+    const { rows, columns } = this.#host.size();
+    const resized = rows !== this.#texts.length || columns !== (this.#texts[0]?.length ?? 0);
+    if (this.#drafting) {
+      if (resized) this.#abandonEditing(true);
+      return;
     }
-    if (!inserted && input.value === typed) input.setRangeText(rest, typed.length, typed.length, "end");
-    if (input.value !== typed + rest) return;
-    input.setSelectionRange(typed.length, input.value.length);
-    editing.proposal = proposal;
-    input.classList.add(PROPOSAL);
-    tellOnce(this.#host.notice, "table.completion.told");
+    const next = Array.from({ length: rows }, (_, r) => Array.from({ length: columns }, (_, c) => this.#host.cellText(r, c)));
+    const at = followCell(this.#texts, next, editing, this.#host.caps().headerRows);
+    if (!at) return this.#abandonEditing(true);
+    if (resized || at.row !== editing.row || at.column !== editing.column) {
+      editing.row = at.row;
+      editing.column = at.column;
+      nameField(editing);
+      this.#anchor = this.#focus = at;
+      this.#active = null; this.#others = [];
+      this.#shape = "";
+    }
+    const text = next[at.row]![at.column]!;
+    if (own) return takeUndo(editing, text);
+    const notice = outsideText(editing, text);
+    if (notice) this.#host.notice?.(t(notice.key, { text: notice.text }));
   }
 
-  /// Toglie la proposta: il testo del campo resta com'è.
-  #dropProposal(editing: Editing): void {
-    editing.proposal = null;
-    editing.input.classList.remove(PROPOSAL);
-  }
-
-  /// Il testo del campo come lo scriverebbe la conferma, senza la proposta.
-  #typed(editing: Editing): string {
-    return editing.input.value.replace(/\r?\n/g, " ");
+  /// Chiude la cella aperta senza scrivere: la sua cella non c'è più, o la
+  /// cornice si smonta. Il testo che l'ospite non ha ancora va in un avviso, e
+  /// il fuoco torna alla griglia dopo l'aggiornamento.
+  #abandonEditing(gone: boolean): void {
+    const editing = this.#editing;
+    if (!editing) return;
+    this.#editing = null;
+    editing.life.close();
+    const cell = this.#cells[editing.row]?.[editing.column];
+    if (cell) delete cell.dataset.shown;
+    const lost = lostText(editing, gone);
+    if (lost !== null) this.#host.notice?.(t("table.cell.gone", { text: lost }));
+    if (gone) {
+      this.#unchosen = true;
+      this.#anchor = this.#focus = { row: editing.row, column: editing.column };
+      this.#active = null;
+      this.#others = [];
+      this.#adding = false;
+    }
+    if (editing.input.ownerDocument.activeElement !== editing.input) return;
+    queueMicrotask(() => {
+      const doc = this.#grid.ownerDocument;
+      if (!this.#life.closed && (doc.activeElement === null || doc.activeElement === doc.body)) this.#grid.focus({ preventScroll: true });
+    });
   }
 
   /// Porta all'ospite il testo che il campo ha adesso, se l'ospite lo vuole
   /// e la cella è ancora quella aperta.
   #draft(editing: Editing): void {
-    if (!this.#host.draft || this.#editing !== editing || this.#host.readOnly()) return;
-    const edit: TableEdit = { kind: "set", blocks: [{ row: editing.row, column: editing.column, rows: [[this.#typed(editing)]] }] };
-    if (this.#host.draft(edit)) editing.drafted = true;
+    if (this.#editing !== editing || stillEmpty(editing)) return;
+    if (this.#host.readOnly()) return this.#finishEditing(false);
+    if (!this.#host.draft) return;
+    const typed = typedText(editing);
+    const edit: TableEdit = { kind: "set", blocks: [{ row: editing.row, column: editing.column, rows: [[typed]] }] };
+    this.#drafting = true;
+    try {
+      if (!this.#host.draft(edit)) return;
+    } finally {
+      this.#drafting = false;
+    }
+    if (this.#editing !== editing) return;
+    editing.drafted = true;
+    editing.settled = typed;
+    // L'ospite può scriverlo a modo suo (senza gli spazi attorno).
+    editing.seen = this.#host.cellText(editing.row, editing.column);
   }
 
   /// Chiude la modifica: `commit` scrive il testo, altrimenti si torna a
@@ -1162,23 +1122,12 @@ export class TableFrame {
     this.#editing = null;
     editing.life.close();
     const hadFocus = editing.input.ownerDocument.activeElement === editing.input;
-    const typed = this.#typed(editing);
-    // La proposta accettata scrive il valore della colonna com'è scritto lì:
-    // «r» e Invio dà «Roma», come in Excel.
-    const { proposal } = editing;
-    const value = proposal !== null && typed.toLocaleLowerCase() === proposal.toLocaleLowerCase() ? proposal : typed;
     const cell = this.#cells[editing.row]?.[editing.column];
     if (cell) delete cell.dataset.shown;
-    if (!commit && editing.drafted) {
-      // Le battute erano già nel documento: annullare rimette il testo di
-      // prima anche lì.
-      this.apply({ kind: "set", blocks: [{ row: editing.row, column: editing.column, rows: [[editing.original]] }] });
-    } else if (commit && (value !== editing.original || editing.drafted)) {
-      const written = this.apply({ kind: "set", blocks: [{ row: editing.row, column: editing.column, rows: [[value]] }] });
-      // Chi scrive una formula la vede restare testo: lo si dice una volta.
-      // Non per «==» (un segno scritto, non una formula) né per un «=» che
-      // non sta in testa.
-      if ((written || editing.drafted) && value.startsWith("=") && !value.startsWith("==")) tellOnce(this.#host.notice, "table.formula.text");
+    if (this.#host.readOnly()) tellReadOnly(editing, this.#host.notice);
+    else {
+      const closing = closingEdit(editing, commit);
+      if (closing && (this.apply(closing.edit) || editing.drafted) && closing.formula) tellOnce(this.#host.notice, "table.formula.text");
     }
     this.#fill();
     this.#paintSelection();
@@ -1210,39 +1159,28 @@ export class TableFrame {
     }
     const hit = this.#positionOf(event.target);
     if (!hit) return;
-    if (event.button !== 0) {
-      // Il tasto destro tiene la selezione se il clic ci cade dentro.
-      if (hit.kind === "cell" && !this.ranges.some((range) => inside(range, hit.row, hit.column))) this.#select(hit, false);
-      return;
-    }
+    if (event.button !== 0) return this.#selectForMenu(hit);
     event.preventDefault();
+    const extend = event.shiftKey && !this.#unchosen;
+    const adding = (event.ctrlKey || event.metaKey) && !event.shiftKey && !this.#unchosen;
     this.#finishEditing(true, false);
     this.#grid.focus({ preventScroll: true });
     // Un'intestazione già scelta si trascina: le sue righe o colonne vanno
     // dove la si lascia, come nei fogli di Google.
     if ((hit.kind === "col" || hit.kind === "row") && !event.shiftKey && !event.ctrlKey && !event.metaKey && this.#movable(hit)) {
-      this.#moveLines(hit);
-      return;
+      return this.#moveLines(hit);
     }
     // Ctrl+clic aggiunge un intervallo agli altri, come nei fogli di calcolo.
-    const adding = (event.ctrlKey || event.metaKey) && !event.shiftKey;
     if (adding) this.#others = withRange(this.#others, this.range);
     const keep = adding || this.#adding;
-    if (hit.kind === "corner") {
-      this.#selectAll();
-      return;
-    }
-    if (hit.kind === "col" || hit.kind === "row") {
-      this.#selectLines(hit, event.shiftKey, keep);
-      return;
-    }
-    if (keep && !event.shiftKey) {
+    if (hit.kind === "corner") return this.#selectAll();
+    if (hit.kind === "col" || hit.kind === "row") return this.#selectLines(hit, extend, keep);
+    if (keep && !extend) {
       this.#focus = this.#anchor = this.#clamp(hit);
       this.#active = null;
-      this.#paintSelection();
-      this.#host.changed?.();
+      this.#choose();
     } else {
-      this.#select(hit, event.shiftKey);
+      this.#select(hit, extend);
     }
     // Trascinare allarga la selezione fino alla cella sotto il puntatore.
     this.#follow((over) => {
@@ -1266,15 +1204,14 @@ export class TableFrame {
     }
     this.#active = null;
     this.#others = others;
-    this.#paintSelection();
-    this.#host.changed?.();
+    this.#choose();
   }
 
   /// Se l'intestazione `hit` si può trascinare: sta dentro una selezione di
   /// colonne (o righe) intere, l'unica, e il formato le sa spostare. Le righe
   /// d'intestazione non si spostano.
   #movable(hit: GridHit): boolean {
-    if (this.#host.readOnly() || this.#others.length > 0 || this.#adding) return false;
+    if (this.#unchosen || this.#host.readOnly() || this.#others.length > 0 || this.#adding) return false;
     const range = this.range;
     const bounds = this.#bounds();
     const caps = this.#host.caps();
@@ -1417,7 +1354,7 @@ export class TableFrame {
     }, () => {
       const target = this.#fillTo;
       this.#fillTo = null;
-      if (target === null) {
+      if (target === null || this.#refuseMany()) {
         this.#paintSelection();
         return;
       }
@@ -1486,6 +1423,15 @@ export class TableFrame {
     this.#beginEditing(hit, "edit", undefined, sourceOffsetAt(cell, this.#host.cellText(hit.row, hit.column), event.clientX, event.clientY));
   }
 
+  /// Il tasto destro tiene la selezione se ci cade dentro; senza cella scelta prende cella, intestazione o angolo.
+  #selectForMenu(hit: GridHit): void {
+    if (hit.kind === "cell" && !this.ranges.some((range) => inside(range, hit.row, hit.column))) return this.#select(hit, false);
+    if (!this.#unchosen) return;
+    if (hit.kind === "row" || hit.kind === "col") this.#selectLines(hit, false, false);
+    else if (hit.kind === "corner") this.#selectAll();
+    else this.#choose();
+  }
+
   #contextmenu(event: MouseEvent): void {
     if (this.#editing && event.target instanceof Node && this.#editing.input.contains(event.target)) return;
     const hit = this.#positionOf(event.target);
@@ -1495,7 +1441,9 @@ export class TableFrame {
       this.#pressed = false;
       return;
     }
-    if (hit.kind === "cell" && !this.ranges.some((range) => inside(range, hit.row, hit.column))) this.#select(hit, false);
+    // Le voci del menu valgono sul testo confermato, come il clic.
+    this.confirm();
+    this.#selectForMenu(hit);
     this.#openMenu(event);
   }
 
@@ -1504,6 +1452,7 @@ export class TableFrame {
   /// Un tocco lungo su una cella apre il menu, come il tasto destro.
   #pointerdown(event: PointerEvent): void {
     this.#pressed = false;
+    if (this.#editing && event.target instanceof Node && this.#editing.input.contains(event.target)) return;
     if (event.pointerType !== "touch") return;
     if (this.#handles.some((handle) => handle === event.target)) return;
     const hit = this.#positionOf(event.target);
@@ -1516,7 +1465,9 @@ export class TableFrame {
       this.#pressAt = null;
       if (this.#life.closed) return;
       this.#pressed = true;
+      this.confirm();
       if (!this.ranges.some((range) => inside(range, hit.row, hit.column))) this.#select(hit, false);
+      else if (this.#unchosen) this.#choose();
       this.#host.openMenu(this.menu(), at);
     }, LONG_PRESS_MS);
   }
@@ -1557,8 +1508,7 @@ export class TableFrame {
       this.#anchor = fixed;
       this.#focus = this.#clamp(hit);
       this.#active = null;
-      this.#paintSelection();
-      this.#host.changed?.();
+      this.#choose();
     });
     const end = () => {
       drag.close();
@@ -1595,7 +1545,7 @@ export class TableFrame {
         label: t(label),
         separator: index === 0,
         disabled: readOnly,
-        run: () => void this.apply({ kind: "align", from: this.range.c0, to: this.range.c1, align }),
+        run: () => void (this.#refuseMany() || this.apply({ kind: "align", from: this.range.c0, to: this.range.c1, align })),
       }));
     }
     // «Scrivi qui la somma» (prototipo `sumHere`): lo stesso gesto di Alt+=.
@@ -1627,7 +1577,7 @@ export class TableFrame {
       const cells = [];
       for (let c = range.c0; c <= range.c1; c++) {
         const text = this.#host.cellText(r, c);
-        cells.push({ input: text, shown: this.#cells[r]?.[c]?.textContent ?? text });
+        cells.push({ input: text, shown: shownText(this.#cells[r]?.[c], text) });
       }
       rows.push(cells);
     }
@@ -1655,19 +1605,19 @@ export class TableFrame {
     if (this.#editing || !event.clipboardData) return;
     event.preventDefault();
     // Come nei fogli di calcolo: più intervalli non si copiano insieme.
-    if (this.#refuseMany()) return;
+    if (this.#unchosen || this.#refuseMany()) return;
     const data = this.#clipboard(this.range);
     event.clipboardData.setData("text/plain", data.text);
     event.clipboardData.setData("text/html", data.html);
     this.#copied(this.range, data.text, cut);
   }
 
-  /// Copia e taglio dal menu: gli appunti rispondono dopo, e intanto la
-  /// selezione può spostarsi o la tabella cambiare. Il taglio segna le celle
-  /// copiate soltanto se il loro testo è ancora quello copiato.
+  /// Copia e taglio dal menu: gli appunti rispondono dopo, e intanto la tabella
+  /// può cambiare. Il taglio segna le celle soltanto se è ancora quella: il testo
+  /// copiato non lo dice, perché una cella vuota è uguale a una che non c'è più.
   async #copyToClipboard(cut: boolean): Promise<void> {
     if (this.#refuseMany()) return;
-    const range = this.range;
+    const [range, table] = [this.range, cut ? this.#tableText() : ""];
     const data = this.#clipboard(range);
     try {
       await this.#host.writeClipboard(data);
@@ -1675,7 +1625,7 @@ export class TableFrame {
       return;
     }
     if (this.#life.closed) return;
-    if (cut && !this.#host.readOnly() && this.#clipboard(range).text !== data.text) return;
+    if (cut && !this.#host.readOnly() && this.#tableText() !== table) return;
     this.#copied(range, data.text, cut);
   }
 
@@ -1694,6 +1644,7 @@ export class TableFrame {
   #paste(event: ClipboardEvent): void {
     if (this.#editing || !event.clipboardData) return;
     event.preventDefault();
+    if (this.#unchosen) return;
     this.pasteData(event.clipboardData.getData("text/plain"), event.clipboardData.getData("text/html"));
   }
 
@@ -1702,7 +1653,7 @@ export class TableFrame {
   /// taglio di questa tabella, sposta le celle tagliate in un passo solo.
   /// `false` se non c'era niente da scrivere.
   pasteData(text: string, html: string): boolean {
-    if (this.#editing || this.#host.readOnly()) return false;
+    if (this.#editing || this.#unchosen || this.#host.readOnly()) return false;
     if (this.#refuseMany()) return false;
     const mark = this.#cut;
     const destination = mark ? cutTarget(mark.range, this.range, this.#host.size()) : null;

@@ -225,6 +225,55 @@ describe("il giro di una sezione", () => {
     expect(rotta.querySelector<HTMLElement>(".draw-properties-error")!.hidden).toBe(true);
   });
 
+  it("ciò che una sezione ha messo prima dell'errore se ne va", () => {
+    const sezioni = creaSezioni();
+    sezioni.registra(sezione("rotta", {
+      disegna: ({ corpo }) => {
+        corpo.append("a metà");
+        throw new Error("boom");
+      },
+    }));
+    const panel = pannello();
+    panel.collega(sezioni, null);
+    fotogramma();
+    expect(panel.element.querySelector('[data-section="rotta"]')!.textContent).not.toContain("a metà");
+  });
+
+  it("una sezione che non si chiude, o non sa se serve, non ferma le altre", () => {
+    const zitto = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const sezioni = creaSezioni();
+    const vite: Lifetime[] = [];
+    let giri = 0;
+    sezioni.registra(sezione("muta", {
+      quando: () => {
+        throw new Error("non so");
+      },
+    }));
+    sezioni.registra(sezione("tenace", {
+      disegna: (ctx: ContestoSezione) => {
+        vite.push(ctx.vita);
+        return () => {
+          throw new Error("non mi chiudo");
+        };
+      },
+    }));
+    sezioni.registra(sezione("sana", { disegna: () => void (giri += 1) }));
+    const panel = pannello();
+    panel.collega(sezioni, null);
+    fotogramma();
+    expect(idMontati(panel.element)).toEqual(expect.arrayContaining(["tenace", "sana"]));
+    const prima = giri;
+    panel.aggiorna();
+    fotogramma();
+    expect(giri).toBeGreaterThan(prima);
+    expect(vite[0]!.closed).toBe(true);
+    vita.close();
+    vita = openLifetime();
+    expect(vite.every((una) => una.closed)).toBe(true);
+    expect(zitto).toHaveBeenCalled();
+    zitto.mockRestore();
+  });
+
   it("ogni giro chiude il disposer e la vita del giro precedente", () => {
     const sezioni = creaSezioni();
     const fine = vi.fn();
@@ -316,5 +365,61 @@ describe("il ciclo di vita", () => {
     sezioni.registra(sezione("tardiva"));
     fotogramma();
     expect(idMontati(panel.element)).toEqual(["documento"]);
+  });
+
+  it("un giro rifà la sezione ma il fuoco resta sul controllo di prima, o sul titolo se non c'è più", () => {
+    const sezioni = creaSezioni();
+    let nomi = ["Uno", "Due"];
+    sezioni.registra(sezione("temi", {
+      disegna: ({ corpo }) => {
+        corpo.replaceChildren(...nomi.map((nome) => Object.assign(document.createElement("button"), { textContent: nome })));
+      },
+    }));
+    const panel = pannello();
+    panel.collega(sezioni, null);
+    fotogramma();
+    const due = (): HTMLButtonElement | undefined => [...panel.element.querySelectorAll("button")].find((uno) => uno.textContent === "Due");
+    const vecchio = due()!;
+    vecchio.focus();
+    panel.aggiorna();
+    fotogramma();
+    expect(due()).not.toBe(vecchio);
+    expect(document.activeElement).toBe(due());
+    nomi = ["Uno"];
+    panel.aggiorna();
+    fotogramma();
+    expect((document.activeElement as HTMLElement).classList.contains("draw-properties-toggle")).toBe(true);
+  });
+
+  it("se il corpo arriva dopo, dal motore, il fuoco torna dal titolo al controllo di prima", () => {
+    const sezioni = creaSezioni();
+    let arriva = (): void => undefined;
+    sezioni.registra(sezione("aspetto", {
+      disegna: ({ corpo, mostra }) => {
+        arriva = () => {
+          corpo.replaceChildren(...["Su", "Giù"].map((nome) => Object.assign(document.createElement("button"), { textContent: nome })));
+          mostra?.(true);
+        };
+      },
+    }));
+    const panel = pannello();
+    panel.collega(sezioni, null);
+    fotogramma();
+    arriva();
+    const giu = (): HTMLButtonElement => [...panel.element.querySelectorAll("button")].find((uno) => uno.textContent === "Giù")!;
+    giu().focus();
+    // Due giri prima della risposta: la selezione e il disegno.
+    for (let i = 0; i < 2; i++) {
+      panel.aggiorna();
+      fotogramma();
+    }
+    expect((document.activeElement as HTMLElement).classList.contains("draw-properties-toggle")).toBe(true);
+    arriva();
+    expect(document.activeElement).toBe(giu());
+    // Chi sul titolo ci va da sé ci resta.
+    const titolo = panel.element.querySelector<HTMLElement>(".draw-properties-toggle")!;
+    titolo.focus();
+    arriva();
+    expect(document.activeElement).toBe(titolo);
   });
 });

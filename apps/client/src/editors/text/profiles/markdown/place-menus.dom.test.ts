@@ -122,6 +122,15 @@ describe("C9 · la persona", () => {
     expect(view.state.doc.toString()).toBe("Chiedi a Anna Rossi domani.\n");
   });
 
+  it("non toglie un altro link arrivato allo stesso posto", () => {
+    const { view, host } = mount(DOC);
+    const menu = point(host, view, AT);
+    const other = "Chiedi a [[Progetti/Tetto nuovo della casa]].\n";
+    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: other } });
+    item(menu, "markdown.person.remove").run!();
+    expect(view.state.doc.toString()).toBe(other);
+  });
+
   it("con l'alias il nome è l'alias; un link che non è una persona ha il menu del link", () => {
     const { view, host } = mount("Con [[Persone/Anna Rossi|Anna R.]] e [[Ricette]].\n");
     expect(point(host, view, 8)?.target.name).toBe("Anna R.");
@@ -328,6 +337,13 @@ describe("C21 e C22 · le schede di un PDF e di un documento", () => {
     expect(activated).toEqual([0]);
     item(menu, "markdown.card.copy_link").run!();
     expect(calls.copied).toEqual(["![[Relazione.docx]]"]);
+  });
+
+  it("una scheda che adesso non si attiva non offre «Modifica qui»", () => {
+    const { host, root } = withCard("![[Relazione.docx]]\n", "document", "Relazione.docx", null);
+    const menu = elementMenu({ ...host, cardActivates: () => false }, root);
+    expect(labels(menu)).not.toContain("Modifica qui");
+    expect(labels(menu)).toContain("Apri in una linguetta");
   });
 });
 

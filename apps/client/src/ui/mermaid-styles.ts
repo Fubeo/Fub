@@ -656,8 +656,3 @@ export const DIAGRAM_FONTS: Record<DiagramFont, { family: string; stack: string;
     size: 13,
   },
 };
-
-/// La striscia di colori che rappresenta lo stile nel menu.
-export function swatchesOf(p: DiagramPalette): string[] {
-  return [p.paper ?? p.ground, p.primary.border, p.series[0]!, p.series[1]!, p.series[2]!, p.accent];
-}

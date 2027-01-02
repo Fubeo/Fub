@@ -21,6 +21,15 @@ import { docInkText } from "./strings";
 import { t } from "../../../i18n/strings";
 import { currentSavedPens, saveSavedPens } from "../../../state/saved-pens";
 
+const heard = vi.hoisted(() => new Set<() => void>());
+vi.mock("../../../i18n/strings", async (real) => ({
+  ...(await real<typeof import("../../../i18n/strings")>()),
+  onLanguage: (listener: () => void) => {
+    heard.add(listener);
+    return () => heard.delete(listener);
+  },
+}));
+
 const meta = { v: 1, format: "docx", readonly: null, missing: [], lang: "it-IT", body_only: false, size: 0 } as unknown as ReadPackage["meta"];
 
 // Le superfici si chiudono alla fine di ogni prova: una scrittura che arriva dopo (l'albero per i lettori di schermo)
@@ -102,6 +111,27 @@ afterEach(() => {
 });
 
 describe("l'inchiostro nel documento", () => {
+  it("l'astuccio aperto cambia parole con la lingua e tiene l'attrezzo", async () => {
+    const b = await bench();
+    b.ctx.state.set({ tab: "draw" });
+    b.ctx.state.set({ tool: "eraser" });
+    const labels = () => [...b.strip()!.querySelectorAll("[aria-label]")].map((node) => node.getAttribute("aria-label"));
+    expect(b.strip()?.getAttribute("aria-label")).toBe(docInkText("toolbar"));
+    expect(labels()).toContain(docInkText("eraser"));
+    const before = docInkText("eraser");
+
+    vi.stubGlobal("navigator", { language: "en-US" });
+    for (const listener of [...heard]) listener();
+    const words = [docInkText("toolbar"), docInkText("eraser")];
+    vi.unstubAllGlobals();
+
+    expect(words[1]).not.toBe(before);
+    expect(b.strip()?.getAttribute("aria-label")).toBe(words[0]);
+    expect(labels()).toContain(words[1]);
+    expect(labels()).not.toContain(before);
+    expect(b.ctx.state.get().tool).toBe("eraser");
+  });
+
   it("l'astuccio c'è con la sezione Disegna, prende la penna e la posa uscendo; non in Lettura né in sola lettura", async () => {
     const b = await bench();
     expect(b.ctx.state.get().tool).toBeNull();

@@ -34,7 +34,7 @@ import { t as ribbonT } from "../comandi/strings";
 import { FUNCTIONS, NUMBER_FORMATS, numberFormatOf, type RibbonView } from "../comandi/tabs/base";
 import { TAB_COLORS } from "../comandi/tabs/home";
 import { commentPop } from "./pop-commento";
-import { closeStalePop, openTrayPop, type TrayPop } from "./pop-comune";
+import { bare, closeStalePop, openTrayPop, type TrayPop } from "./pop-comune";
 import { conditionalPop } from "./pop-condizionale";
 import { functionsPop } from "./pop-funzioni";
 import { symbolsPop } from "./pop-simboli";
@@ -120,9 +120,6 @@ const BORDERS: readonly ({ readonly preset: string; readonly key: TrayKey; reado
 /** Una scorciatoia del simulatore nella lingua della shell: «Maiusc» è il solo nome di tasto che cambia. */
 const keyOf = (key: string): string => key.replace("Maiusc", t("key.shift"));
 
-/** Il perché senza il punto finale: la barra lo dice come «Nome: perché.». */
-const bare = (reason: string): string => reason.replace(/[.。]\s*$/, "");
-
 export function traySpec(ctx: TrayContext): OfficeBarSpec<RibbonView> {
   const { engine } = ctx;
 
@@ -183,8 +180,7 @@ export function traySpec(ctx: TrayContext): OfficeBarSpec<RibbonView> {
   };
 
   /**
-   * Le voci che la cartella serve, come le vuole il menu della shell: le
-   * stesse regole del menu del nastro (`kit/ribbon/ribbon.ts`). Il
+   * Le voci che la cartella serve, come le vuole il menu della shell. Il
    * separatore di una voce che non c'è passa alla prossima che c'è.
    */
   const menuItems = (entries: readonly Entry[]): MenuItem[] => {
@@ -687,7 +683,12 @@ export function traySpec(ctx: TrayContext): OfficeBarSpec<RibbonView> {
       return ctx.view();
     },
     left: [
-      command({ id: "undo", name: t("undo"), key: "Ctrl Z", icon: "undo" }, "edit.undo"),
+      {
+        ...command({ id: "undo", name: t("undo"), key: "Ctrl Z", icon: "undo" }, "edit.undo"),
+        // Annulla toglie anche ciò che si è battuto nella cella aperta
+        // (`_closesFirst`): si può pure quando la cartella non ha passi.
+        off: () => ((engine.writable?.() ?? true) && engine.hasPending?.() ? false : off("edit.undo")()),
+      },
       command({ id: "redo", name: t("redo"), key: "Ctrl Y", icon: "redo" }, "edit.redo"),
     ],
     sections: [

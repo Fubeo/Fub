@@ -411,6 +411,18 @@ describe("le altre strade che chiudono la cella aperta", () => {
     expect(cells()).toEqual([]);
   });
 
+  it("anche Maiusc+Tab passa oltre, scritto come lo dà WebKitGTK", async () => {
+    const mosse: string[] = [];
+    for (const tasto of ["Tab", "Unidentified"]) {
+      const { viewport, press, engine } = await abandoned(blur);
+      viewport.focus();
+      const evento = press(tasto, { code: "Tab", shiftKey: true });
+      expect(engine.editingDraft()).toBe("=1+");
+      mosse.push(`${evento.defaultPrevented} ${viewport.getAttribute("aria-activedescendant")}`);
+    }
+    expect(mosse[1]).toBe(mosse[0]);
+  });
+
   it("dalle celle Ctrl+Z e Backspace sono della formula lasciata, Esc la lascia", async () => {
     const { viewport, press, engine, cells, inCell } = await abandoned(blur);
     viewport.focus();
@@ -959,6 +971,18 @@ describe("la cella lasciata aperta dietro la formula si chiude come se la rispos
     press("Enter");
     await ok();
     expect(cells()).toEqual(["s1!B4==1+1", "s1!B5=5", "s1!A2=7"]);
+  });
+
+  it("un tocco dietro due formule: anche la seconda si prova prima di entrare", async () => {
+    const { engine, formula, write, click, ok, no, cells } = await waiting();
+    formula();
+    write("=(1");
+    click(1, 0, touch);
+    await ok();
+    expect(cells()).toEqual(["s1!B4==1+1"]);
+    await no();
+    expect(cells()).toEqual(["s1!B4==1+1"]);
+    expect(engine.editingDraft()).toBe("=(1");
   });
 
   it("un tocco lungo", async () => {

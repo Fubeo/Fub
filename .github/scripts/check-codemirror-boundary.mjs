@@ -18,7 +18,7 @@ function sourceFiles(directory, found = []) {
     const candidate = path.join(directory, entry.name);
     if (entry.isDirectory()) {
       if (entry.name !== "node_modules") sourceFiles(candidate, found);
-    } else if (entry.name.endsWith(".ts") || entry.name.endsWith(".tsx")) {
+    } else if (/\.(?:mts|tsx?)$/.test(entry.name)) {
       found.push(candidate);
     }
   }

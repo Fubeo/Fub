@@ -2,7 +2,7 @@
 // sul testo lo dicono i vettori (`src/__fixtures__/canvas-patches/`), contro il
 // nucleo nativo e il `.wasm`; qui ciò che il motore mette nella toppa.
 import { afterEach, describe, expect, it } from "vitest";
-import type { CanvasDocument, CanvasNode } from "./model";
+import type { CanvasDocument, CanvasEdge, CanvasNode } from "./model";
 import {
   addStrokePatch,
   eraseStrokePatch,
@@ -33,6 +33,10 @@ describe("i costruttori delle toppe", () => {
     const { id, type, ...rest } = doc.nodes[0]!;
     expect(upsertNodePatch(doc, { ...rest, type, id })).toBeNull();
     expect(upsertEdgePatch(doc, { label: "usa", toEnd: "arrow", toNode: "n2", fromNode: "n1", id: "e1" })).toBeNull();
+    // Un campo facoltativo a `null` è un campo che non c'è: niente da scrivere,
+    // e niente passo vuoto nell'annulla.
+    expect(upsertNodePatch(doc, { ...doc.nodes[0], background: null } as unknown as CanvasNode)).toBeNull();
+    expect(upsertEdgePatch(doc, { ...doc.edges[0], fromSide: null } as unknown as CanvasEdge)).toBeNull();
   });
 
   it("una scheda nuova ha le chiavi nell'ordine di R10 e perde i campi noti a null (R7)", () => {

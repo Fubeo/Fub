@@ -41,6 +41,8 @@ struct FlakyStorage {
     inner: MemStorage,
     /// `(path, scritture ancora concesse)`.
     budget: Mutex<Vec<(Utf8PathBuf, usize)>>,
+    /// I file che non si lasciano spostare, finché ci stanno.
+    stuck: Mutex<Vec<Utf8PathBuf>>,
 }
 
 impl FlakyStorage {
@@ -56,6 +58,16 @@ impl FlakyStorage {
                 }
                 *left -= 1;
             }
+        }
+        Ok(())
+    }
+
+    fn refuse_leaving(&self, path: &Utf8Path) -> std::io::Result<()> {
+        if self.stuck.lock().unwrap().iter().any(|stuck| stuck == path) {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::PermissionDenied,
+                "il file non si sposta",
+            ));
         }
         Ok(())
     }
@@ -86,10 +98,12 @@ impl VaultStorage for FlakyStorage {
         self.inner.append(path, bytes)
     }
     fn rename(&self, from: &Utf8Path, to: &Utf8Path) -> std::io::Result<()> {
+        self.refuse_leaving(from)?;
         self.refuse(to)?;
         self.inner.rename(from, to)
     }
     fn rename_no_replace(&self, from: &Utf8Path, to: &Utf8Path) -> std::io::Result<()> {
+        self.refuse_leaving(from)?;
         self.refuse(to)?;
         self.inner.rename_no_replace(from, to)
     }
@@ -175,7 +189,7 @@ impl CommandProvider for Planner {
                 .rename_document(&text("from"), &text("to"))
                 .map(|()| CommandOutcome::done()),
             "test.undo" => match host.undo_last()? {
-                Some(_) => Ok(CommandOutcome::notify("undone")),
+                Some(done) => Ok(CommandOutcome::notify("undone").partially(done.replay)),
                 None => Ok(CommandOutcome::notify("nothing")),
             },
             other => Err(PluginError::UnknownCommand(other.to_string().into())),
@@ -217,6 +231,7 @@ impl Bench {
         let storage = Arc::new(FlakyStorage {
             inner,
             budget: Mutex::new(Vec::new()),
+            stuck: Mutex::new(Vec::new()),
         });
         let mut registry = FormatRegistry::new();
         registry
@@ -654,6 +669,59 @@ fn batch_undo_after_a_new_file_changed_does_not_trash_it() {
         Some("il blocco\naltro\n")
     );
     assert_eq!(bench.text(A).as_deref(), Some("uno\ndue\n"));
+}
+
+/// La guardia di un file creato è una richiesta vuota: controlla e non disfa.
+/// Se poi il cestino dice di no, niente è cambiato, e la voce resta.
+#[test]
+fn batch_undo_that_undid_nothing_fails_and_can_be_tried_again() {
+    let mut bench = Bench::open();
+    bench
+        .write_plan(WritePlan::new().create(doc("Nuova.md"), "il blocco\n"))
+        .expect("the plan is written");
+    let new = bench.root.join("Nuova.md");
+    bench.storage.stuck.lock().unwrap().push(new);
+
+    for _ in 0..2 {
+        let error = bench
+            .run("test.undo")
+            .expect_err("nothing was undone: it is a failure, not a half");
+        assert!(matches!(error, PluginError::Io(_)), "{error:?}");
+        assert_eq!(bench.text("Nuova.md").as_deref(), Some("il blocco\n"));
+    }
+
+    bench.storage.stuck.lock().unwrap().clear();
+    let outcome = bench.run("test.undo").expect("now the file moves");
+    assert!(outcome.partial.is_none(), "{outcome:?}");
+    assert_eq!(bench.text("Nuova.md"), None);
+    assert!(!bench.undo_is_on_the_stack());
+}
+
+/// Qualcosa è tornato indietro davvero prima del guasto: resta un esito a
+/// metà, e il conto è delle cose disfatte, non delle guardie.
+#[test]
+fn batch_undo_that_undid_something_is_partial_and_counts_no_guard() {
+    let mut bench = Bench::open();
+    bench
+        .write_plan(
+            WritePlan::new()
+                .create(doc("Nuova.md"), "il blocco\n")
+                .edit(doc(A), take_block()),
+        )
+        .expect("the plan is written");
+    let new = bench.root.join("Nuova.md");
+    bench.storage.stuck.lock().unwrap().push(new);
+
+    let outcome = bench.run("test.undo").expect("half undone is not an error");
+
+    let partial = outcome.partial.expect("the undo stopped halfway");
+    assert_eq!(
+        (partial.attempted, partial.done, partial.failed()),
+        (2, 1, 1)
+    );
+    assert_eq!(bench.text(A).as_deref(), Some(A_TEXT));
+    assert_eq!(bench.text("Nuova.md").as_deref(), Some("il blocco\n"));
+    assert!(!bench.undo_is_on_the_stack());
 }
 
 #[test]

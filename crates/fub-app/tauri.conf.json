@@ -19,6 +19,7 @@
     "windows": [
       {
         "label": "main",
+        "create": false,
         "title": "Fub",
         "decorations": false,
         "shadow": true,

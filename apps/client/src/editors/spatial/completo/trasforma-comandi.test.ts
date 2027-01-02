@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 // I comandi di trasformazione che il giro T13 porta a «fatto» (`object.nudge`, Sposta leggermente, e
 // `object.distort`, Distorsione libera): ogni voce dell'indice dice il comando del motore col prefisso
-// `disegno.`, sta nel posto dell'ispettore Design, e quando la si sceglie dalla ricerca manda al motore
-// quell'id e non un altro. Il percorso è quello vero: `ricerca()` del Completo, con lo stato del motore.
+// `disegno.`, sta nel posto dell'ispettore Design. Sposta leggermente, scelta dalla ricerca, manda al motore
+// quell'id e non un altro; Distorsione libera vuole i quattro angoli del suo strumento, e la ricerca non l'offre. Il percorso è quello vero: `ricerca()` del Completo, con lo stato del motore.
 import { describe, expect, it, vi } from "vitest";
 import { openLifetime } from "../../../ui/lifetime";
 import type { MotoreDelDisegno } from "../motore/gesti";
@@ -13,8 +13,8 @@ import indiceGenerato from "./indice.generated.json";
 
 /// I comandi di T13 (sposta e distorci), con l'etichetta italiana che l'indice porta.
 const NUOVI = [
-  { id: "object.nudge", etichetta: "Sposta leggermente" },
-  { id: "object.distort", etichetta: "Distorsione libera" },
+  { id: "object.nudge", etichetta: "Sposta leggermente", inRicerca: true },
+  { id: "object.distort", etichetta: "Distorsione libera", inRicerca: false },
 ] as const;
 
 /// La voce dell'indice di questo comando.
@@ -42,7 +42,7 @@ function motoreFinto() {
 const AZIONI = { strumento: vi.fn(), client: vi.fn(), riprova: vi.fn() };
 
 describe("i comandi di trasformazione del giro T13 (sposta e distorci)", () => {
-  for (const { id, etichetta } of NUOVI) {
+  for (const { id, etichetta, inRicerca } of NUOVI) {
     it(`${id} è nell'indice con il comando disegno.${id}, nel posto dell'ispettore Design e con l'etichetta italiana`, () => {
       const voce = voceDi(id);
       expect(voce.chiamata).toEqual({ comando: `disegno.${id}` });
@@ -52,7 +52,7 @@ describe("i comandi di trasformazione del giro T13 (sposta e distorci)", () => {
       expect(voce.finestra).toBe(false);
     });
 
-    it(`scegliere ${id} dalla ricerca manda al motore disegno.${id}, e nessun altro comando di questo giro`, async () => {
+    it(inRicerca ? `scegliere ${id} dalla ricerca manda al motore disegno.${id}, e nessun altro comando di questo giro` : `la ricerca non offre ${id}, che senza i suoi valori si rifiuta`, async () => {
       const { motore, comando } = motoreFinto();
       const c = apri(
         { motore, life: openLifetime() } as never,
@@ -64,6 +64,12 @@ describe("i comandi di trasformazione del giro T13 (sposta e distorci)", () => {
       );
       const righe = await c.ricerca(() => ["oa1a1a1a1", "ob2b2b2b2"], AZIONI);
       const riga = righe?.find((r) => r.key === id);
+      if (!inRicerca) {
+        expect(righe?.length).toBeGreaterThan(0);
+        expect(riga).toBeUndefined();
+        c.chiudi();
+        return;
+      }
       expect(riga, `la ricerca trova ${id}`).toBeDefined();
       riga!.run();
       await vi.waitFor(() => expect(comando).toHaveBeenCalledWith(expect.objectContaining({ id: `disegno.${id}` })));

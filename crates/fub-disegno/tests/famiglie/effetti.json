@@ -3694,6 +3694,21 @@
           }
         ]
       }
+    },
+    {
+      "$nota": "Rasterizza cuocerebbe in un'immagine il link dentro il gruppo: rifiutato.",
+      "id": "effect.apply",
+      "disegno": "gruppo-con-link.svg",
+      "selezione": [
+        "g4a4a4a4a"
+      ],
+      "argomenti": {
+        "effect": "rasterize",
+        "params": {}
+      },
+      "atteso": {
+        "rifiuto": "loses_link"
+      }
     }
   ]
 }

@@ -28,8 +28,9 @@
 //   (insistere sarebbe la sovrascrittura che il CAS impedisce); le bozze
 //   continuano;
 // - all'apertura, una bozza scritta sulla revisione che il disco ha ancora è
-//   più nuova del file: si apre lei, sporca. Una bozza di un'altra revisione
-//   resta dov'è e la sessione lo dice;
+//   più nuova del file: si apre lei, sporca. Quella di un'altra revisione si
+//   apre sulla sua base, e il primo salvataggio trova il conflitto; se il file
+//   ha già quei byte si toglie, e se è di sola lettura resta dov'è e si dice;
 // - le aperture vanno una per volta, e un motore caduto lo riapre un giro
 //   solo. Si riparte da ciò che la persona stava scrivendo (l'ultima copia, o
 //   la bozza): il disco dice soltanto se è a posto, da salvare o in conflitto.
@@ -59,10 +60,12 @@ import { Queue } from "../ui/race";
 import type {
   ConflictChoice,
   ConflictResolutionResult,
+  DiskReloadResult,
   DocumentSessionEvent,
   ExternalChangeResult,
   ExternalRemovalResult,
   PackageCompanion,
+  ReloadResult,
 } from "./document-session-contract";
 import { HeldText, inTime, LEAVE_WAIT_MS, type Closing, type HeldRefusal } from "./document-session-held";
 import { newOpenKey } from "./open-key";
@@ -126,7 +129,12 @@ interface Source {
   readonly draft: boolean;
   /** C'è una bozza di un'altra revisione, che resta da parte. */
   readonly aside?: true;
+  /** La bozza è sotto un nome di prima, o di una base di prima: si rifà. */
+  readonly elsewhere?: true;
 }
+
+const sameBytes = (a: Uint8Array, b: Uint8Array): boolean =>
+  a.byteLength === b.byteLength && a.every((byte, i) => byte === b[i]);
 
 /** Quante volte di fila un motore appena riaperto può cadere, prima di fermarsi e dirlo. */
 const MAX_FALLS = 3;
@@ -137,7 +145,7 @@ export type PackageNotice =
   | "recovered"
   /** Il motore è caduto e il documento si è riaperto dall'ultima copia. */
   | "crashed"
-  /** Una bozza di una revisione che il disco non ha più resta da parte. */
+  /** Di un documento che non si scrive, una bozza di un'altra revisione resta da parte. */
   | "draft-kept";
 
 export type PackageSessionEvent =
@@ -216,6 +224,18 @@ export interface PackageSessionsDeps<E extends PackageEngine> {
   readonly openKey?: () => string;
 }
 
+interface PackageSessionDeps<E extends PackageEngine> extends PackageSessionsDeps<E> {
+  /** `true` se un altro documento è aperto sotto questo nome. */
+  readonly taken: (id: string) => boolean;
+  /** Il segno con cui il registro ricorda chi ha avuto un nome. */
+  readonly owner: object;
+  /** `true` se dopo questa sessione il nome l'ha avuto un'altra, anche già chiusa: file, bozza e notizie sono sue. */
+  readonly passed: (id: string) => boolean;
+}
+
+/// Un nome vale nel suo vault: lo stesso in un altro è un altro documento.
+const nameIn = (vault: string | null, id: string): string => `${vault ?? ""}\0${id}`;
+
 const vaultArg = (vault: string | null): [string] | [] => (vault ? [vault] : []);
 
 function delay(timers: PackageTimers, ms: number): Promise<void> {
@@ -228,7 +248,7 @@ class PackageSession<E extends PackageEngine> {
   readonly open: string;
   readonly engine: E;
   #ready: Promise<void>;
-  readonly #deps: PackageSessionsDeps<E>;
+  readonly #deps: PackageSessionDeps<E>;
   readonly #timers: PackageTimers;
   readonly #emit: (event: DocumentSessionEvent) => void;
   readonly #listeners = new Set<(event: PackageSessionEvent) => void>();
@@ -245,6 +265,8 @@ class PackageSession<E extends PackageEngine> {
   #edits = 0;
   /** Il conto di modifiche che l'ultima bozza scritta contiene. */
   #drafted = -1;
+  /** I nomi che questo documento aveva da sporco: può restarci una bozza di questo lavoro, tolta solo quando è al sicuro altrove. */
+  readonly #leftDrafts = new Set<string>();
   #serializeMs = 0;
   /** Cresce a ogni apertura del motore: un esito di prima non tocca il documento di adesso. */
   #generation = 0;
@@ -252,6 +274,8 @@ class PackageSession<E extends PackageEngine> {
   #draftTimer: unknown = undefined;
   #writing: Promise<void> | null = null;
   #holders = 0;
+  /** La base di prima di «Tieni la mia», finché la bozza non è rifatta o il file scritto. */
+  #chosenOver: string | null = null;
   #closing: Promise<void> | null = null;
   #closed = false;
   /**
@@ -305,7 +329,7 @@ class PackageSession<E extends PackageEngine> {
     inFlight: { any: () => this.#busy(), landed: () => this.#landed(), mark: () => String(this.#given) },
   }], () => {});
 
-  constructor(id: string, deps: PackageSessionsDeps<E>, emit: (event: DocumentSessionEvent) => void) {
+  constructor(id: string, deps: PackageSessionDeps<E>, emit: (event: DocumentSessionEvent) => void) {
     this.id = id;
     this.vault = deps.vault();
     this.open = (deps.openKey ?? newOpenKey)();
@@ -336,6 +360,7 @@ class PackageSession<E extends PackageEngine> {
   get holders(): number { return this.#holders; }
   get closed(): boolean { return this.#closed; }
   get gone(): boolean { return this.#gone || this.#closed; }
+  get owner(): object { return this.#deps.owner; }
   get deleting(): boolean { return this.#deletion !== "no"; }
   meta(): PackageMeta | null { return this.#meta; }
   notice(): PackageNotice | null { return this.#notice; }
@@ -351,10 +376,24 @@ class PackageSession<E extends PackageEngine> {
   }
 
   renamed(to: string): void {
+    const from = this.id;
     this.id = to;
+    if (this.#state.dirty) {
+      this.#leftDrafts.add(from);
+      // Un documento pulito che torna a un nome di prima ha ancora lì la bozza vecchia da togliere.
+      this.#leftDrafts.delete(to);
+      this.#drafted = -1;
+      this.#draftCopy = null;
+      if (!this.#closed) this.#armDraft();
+    }
     this.#tell({ kind: "renamed" });
     // Un salvataggio fallito sul nome di prima si riprova sul nuovo.
     if (this.#state.dirty && this.#state.result === "fallito" && !this.#closed && !this.#gone) this.#scheduleSave();
+  }
+
+  /** Un altro documento ha preso questo nome: le bozze là non sono più nostre. */
+  forgetName(id: string): void {
+    this.#leftDrafts.delete(id);
   }
 
   #tell(event: PackageSessionEvent): void {
@@ -369,13 +408,14 @@ class PackageSession<E extends PackageEngine> {
   /// Legge il file (e la bozza, se serve) e apre il documento nel motore, dopo
   /// le aperture già chieste. `retry` è un'apertura come la prima, di un
   /// documento che i riquadri mostrano già come illeggibile. `false`: non si è
-  /// sostituito niente, perché intanto si è scritto o il motore è caduto.
-  #load(cause: "open" | "reload" | "crash" | "retry"): Promise<boolean> {
+  /// sostituito niente, perché intanto si è scritto, il motore è caduto, o a
+  /// `keeps` la revisione letta va bene com'è.
+  #load(cause: "open" | "reload" | "crash" | "retry", keeps?: (revision: string) => boolean): Promise<boolean> {
     return this.#openings.enqueue(async () => {
       /** Da qui in poi il motore non ha più il documento di prima. */
       let replacing = cause !== "reload";
       try {
-        return await this.#read(cause, () => (replacing = true));
+        return await this.#read(cause, () => (replacing = true), keeps);
       } catch (error) {
         // Una rilettura che non legge il file lascia a schermo il documento di
         // prima. Un motore caduto mentre apriva lo riapre il giro di `#crashed`,
@@ -399,7 +439,7 @@ class PackageSession<E extends PackageEngine> {
     void this.#writeDraft();
   }
 
-  async #read(cause: "open" | "reload" | "crash" | "retry", replacing: () => void): Promise<boolean> {
+  async #read(cause: "open" | "reload" | "crash" | "retry", replacing: () => void, keeps?: (revision: string) => boolean): Promise<boolean> {
     if (cause === "crash") {
       if (this.#falls > MAX_FALLS) throw new Error(t("document.engine_lost"));
       // Una scrittura già serializzata finisce prima: i suoi byte sono
@@ -410,6 +450,7 @@ class PackageSession<E extends PackageEngine> {
     }
     const edits = this.#edits;
     const read = await this.#deps.port.readPackage(this.id, this.open, ...vaultArg(this.vault));
+    if (keeps?.(read.revision)) return false;
     let notice: PackageNotice | null = cause === "crash" ? "crashed" : null;
     let from: Source = { bytes: read.bytes, base: read.revision, dirty: false, kept: null, draft: false };
     if (cause === "reload") {
@@ -457,16 +498,48 @@ class PackageSession<E extends PackageEngine> {
     if (base !== null && kept?.bytes && (same || this.#state.dirty)) {
       return { bytes: kept.bytes, base, dirty: this.#state.dirty && kept.copy !== this.#fileCopy, kept, draft: false };
     }
-    let draft: Awaited<ReturnType<PackageSessionPort["readDraftPackage"]>> = null;
-    try {
-      draft = await this.#deps.port.readDraftPackage(this.id, ...vaultArg(this.vault));
-    } catch (error) {
-      // Una bozza che non si legge l'host la mette da parte: il file si apre.
-      console.warn(`documenti: la bozza di ${this.id} non si legge`, error);
-    }
+    const readDraft = async (name: string) => {
+      try {
+        return await this.#deps.port.readDraftPackage(name, ...vaultArg(this.vault));
+      } catch (error) {
+        // Una bozza che non si legge l'host la mette da parte: il file si apre.
+        console.warn(`documenti: la bozza di ${name} non si legge`, error);
+        return null;
+      }
+    };
+    const draft = await readDraft(this.id);
     // Di un'altra revisione vale solo quella che si stava scrivendo qui.
     if (draft && (draft.base === read.revision || (draft.base === base && this.#state.dirty))) {
       return { bytes: draft.bytes, base: draft.base, dirty: true, kept: base !== null && draft.base === base && kept?.draft ? kept : null, draft: true };
+    }
+    // «Tieni la mia» ha cambiato la base e la bozza è ancora di quella di prima:
+    // è lo stesso lavoro, e la scelta vale. Va riscritta sulla base di adesso.
+    if (draft && base !== null && this.#state.dirty && draft.base === this.#chosenOver) {
+      return { bytes: draft.bytes, base, dirty: true, kept: null, draft: true, elsewhere: true };
+    }
+    if (draft && base === null && read.meta.readonly == null) {
+      // Il file è cambiato a documento chiuso: il lavoro rimasto si riapre sulla
+      // sua base, e il primo salvataggio trova il conflitto. Se il file ha già
+      // quei byte era salvato, e la bozza si toglie.
+      if (!sameBytes(draft.bytes, read.bytes)) return { bytes: draft.bytes, base: draft.base, dirty: true, kept: null, draft: true };
+      this.#dropDraft();
+      return { bytes: read.bytes, base: read.revision, dirty: false, kept: null, draft: false };
+    }
+    if (base !== null && this.#state.dirty) {
+      for (const name of [...this.#leftDrafts].reverse()) {
+        if (name === this.id || this.#deps.taken(name)) continue;
+        const left = await readDraft(name);
+        if (left && (left.base === base || left.base === this.#chosenOver)) {
+          return {
+            bytes: left.bytes,
+            base,
+            dirty: true,
+            kept: left.base === base && kept?.draft ? kept : null,
+            draft: true,
+            elsewhere: true,
+          };
+        }
+      }
     }
     return {
       bytes: read.bytes,
@@ -482,7 +555,7 @@ class PackageSession<E extends PackageEngine> {
   #opened(from: Source, read: ReadPackage, notice: PackageNotice | null, more: boolean, whole: boolean): void {
     const conflict = from.base !== read.revision;
     const { copy } = this.engine;
-    const drafted = from.draft || (from.kept !== null && from.kept.copy === this.#draftCopy);
+    const drafted = !from.elsewhere && (from.draft || (from.kept !== null && from.kept.copy === this.#draftCopy));
     this.#kept = copy === undefined ? null : { copy, bytes: from.kept?.bytes ?? null, draft: from.draft };
     this.#fileCopy = copy === undefined || from.dirty || conflict ? null : copy;
     this.#draftCopy = copy === undefined || !drafted ? null : copy;
@@ -524,7 +597,7 @@ class PackageSession<E extends PackageEngine> {
     this.#falls += 1;
     const commands = this.#commands > 0;
     const edits = this.#state.dirty && this.#drafted !== this.#edits;
-    this.#fell = { commands, edits, alone: commands || (edits && this.#served !== this.#edits) };
+    this.#fell = { commands, edits, alone: commands || (edits && (this.#served !== this.#edits || !this.#kept?.bytes)) };
     this.#clearTimers();
     void this.#load("crash").catch((error: unknown) => {
       if (!this.#closed) console.warn(`documenti: ${this.id} non si riapre dopo il guasto del motore`, error);
@@ -723,7 +796,7 @@ class PackageSession<E extends PackageEngine> {
 
   async #write(): Promise<void> {
     const base = this.#base;
-    if (!this.#state.dirty || this.#state.result === "conflitto" || base === null || this.#readonly() || this.#lost || this.#gone || this.deleting || this.#error !== null) return;
+    if (this.#closed || !this.#state.dirty || this.#state.result === "conflitto" || base === null || this.#readonly() || this.#lost || this.#gone || this.deleting || this.#error !== null) return;
     const generation = this.#generation;
     const edits = this.#edits;
     this.#state.result = "in_corso";
@@ -747,8 +820,9 @@ class PackageSession<E extends PackageEngine> {
           bytes,
         ),
       );
-      if (generation !== this.#generation) return;
+      if (generation !== this.#generation || this.#passed()) return;
       this.#base = written.revision;
+      this.#chosenOver = null;
       this.#fileCopy = copy ?? null;
       this.#conflict = null;
       this.#state.result = "ok";
@@ -762,17 +836,23 @@ class PackageSession<E extends PackageEngine> {
         // e un'apertura la metterebbe da parte: si rifà su questa.
         this.#drafted = -1;
         this.#draftCopy = null;
-        this.#armDraft();
+        if (!this.#closed) this.#armDraft();
       }
       this.#changed();
       this.#emit({ kind: "saved", id: this.id });
     } catch (error) {
-      if (generation !== this.#generation) return;
+      if (generation !== this.#generation || this.#passed()) return;
       // Rinominato mentre la scrittura era in volo: quel nome non c'è più, e il
       // testo va subito al nuovo, senza aspettare un'altra battuta.
       if (id !== this.id && !this.#closed) return this.#write();
       this.#failed(error);
     }
+  }
+
+  /// Chiusa o col file sparito, e il documento riaperto da un'altra sessione: ciò
+  /// che finisce adesso non è più affare suo, e la bozza sul disco può essere più nuova.
+  #passed(): boolean {
+    return this.gone && this.#deps.passed(this.id);
   }
 
   #failed(error: unknown): void {
@@ -798,18 +878,30 @@ class PackageSession<E extends PackageEngine> {
       const edits = this.#edits;
       try {
         const out = await this.#serialize();
-        if (generation !== this.#generation) return false;
-        await this.#deps.port.saveDraft(this.id, base, out.bytes, ...vaultArg(this.vault));
+        if (generation !== this.#generation || this.#passed()) return false;
+        const id = this.id;
+        await this.#deps.port.saveDraft(id, base, out.bytes, ...vaultArg(this.vault));
+        // Rinominato mentre la bozza era in volo: è andata al nome di prima, e si rifà sul nuovo.
+        if (generation === this.#generation && id !== this.id) return this.#closed ? false : await write();
         // Un salvataggio arrivato intanto ha cambiato la base: questa bozza è
         // già della revisione di prima, e si rifà.
-        if (generation === this.#generation && base !== this.#base) return await write();
-        if (generation === this.#generation) this.#draftCopy = out.copy ?? null;
+        if (generation === this.#generation && base !== this.#base) {
+          // Dopo un secondo «Tieni la mia» è questa la base che la bozza ha.
+          if (this.#chosenOver !== null) this.#chosenOver = base;
+          return await write();
+        }
+        if (generation === this.#generation) {
+          this.#draftCopy = out.copy ?? null;
+          this.#chosenOver = null;
+        }
+        this.#draftNet("draft-restored");
       } catch (error) {
-        if (!this.#lost) console.warn(`documenti: la bozza di ${this.id} non si scrive`, error);
+        if (!this.#lost) this.#draftNet("draft-blind", error);
         return false;
       }
       this.#drafted = edits;
-      return this.#edits === edits;
+      await this.#dropLeftDrafts();
+      return !this.dirty || this.#drafted === this.#edits;
     };
     return this.#draftQueue.enqueue(write);
   }
@@ -821,32 +913,67 @@ class PackageSession<E extends PackageEngine> {
     return { ...kept, bytes: kept.bytes };
   }
 
+  /// L'esito di ogni bozza, per l'avviso della shell: la collezione, che lo tiene
+  /// insieme a quello delle note, lo passa solo quando cambia.
+  #draftNet(kind: "draft-blind" | "draft-restored", error?: unknown): void {
+    if (kind === "draft-blind") console.warn(`documenti: la bozza di ${this.id} non si scrive`, error);
+    if (!this.#closed) this.#emit({ kind, id: this.id });
+  }
+
   /// Senza il motore: in bozza ci va la copia in memoria. `false` se non si scrive.
   async #draftKept(base: string): Promise<boolean> {
     const kept = this.#onlyHere();
     if (!kept) return true;
+    const id = this.id;
     try {
-      await this.#deps.port.saveDraft(this.id, base, kept.bytes, ...vaultArg(this.vault));
+      await this.#deps.port.saveDraft(id, base, kept.bytes, ...vaultArg(this.vault));
     } catch (error) {
-      console.warn(`documenti: la bozza di ${this.id} non si scrive`, error);
+      this.#draftNet("draft-blind", error);
       return false;
     }
+    if (id !== this.id) return this.#closed ? false : this.#draftKept(base);
+    this.#draftNet("draft-restored");
     if (this.#kept?.copy === kept.copy) this.#draftCopy = kept.copy;
-    return true;
+    await this.#dropLeftDrafts();
+    return id === this.id;
+  }
+
+  /// Toglie le bozze rimaste sotto i nomi di prima, ora che il lavoro è al
+  /// sicuro altrove. Chiamata sempre da dentro `#draftQueue`: non mette niente
+  /// in coda, e salta i nomi presi da un altro documento.
+  async #dropLeftDrafts(): Promise<void> {
+    if (this.#leftDrafts.size === 0) return;
+    for (const name of [...this.#leftDrafts]) {
+      if (!this.#leftDrafts.delete(name)) continue;
+      if (this.#deps.passed(name) || (name === this.id && this.#state.dirty)) continue;
+      try {
+        await this.#deps.port.discardDraft(name, this.vault);
+      } catch {
+        // Una bozza vecchia rimasta la riconosce l'apertura dopo (base diversa).
+      }
+    }
   }
 
   /// Salvato tutto, la bozza è vecchia: si toglie nella coda delle bozze, dopo
   /// quella che fosse in volo, e solo se nel frattempo non è tornato sporco.
   #dropDraft(): void {
+    const id = this.id;
     void this.#draftQueue.enqueue(async () => {
-      if (this.#state.dirty) return;
+      if (this.#state.dirty) {
+        if (id !== this.id) this.#leftDrafts.add(id);
+        return;
+      }
       this.#drafted = -1;
       this.#draftCopy = null;
-      try {
-        await this.#deps.port.discardDraft(this.id, this.vault);
-      } catch {
-        // Una bozza vecchia rimasta la riconosce l'apertura dopo (base diversa).
+      // Chiusa questa sessione, quel nome può averlo già un'altra, con la sua bozza.
+      if (!this.#deps.passed(id)) {
+        try {
+          await this.#deps.port.discardDraft(id, this.vault);
+        } catch {
+          // Una bozza vecchia rimasta la riconosce l'apertura dopo (base diversa).
+        }
       }
+      await this.#dropLeftDrafts();
     });
   }
 
@@ -897,12 +1024,23 @@ class PackageSession<E extends PackageEngine> {
 
   async handleExternalChange(source: Origin): Promise<ExternalChangeResult> {
     if (consumeOwnEcho(this.#state, source)) return { kind: "echo" };
-    if (this.#closed || this.#gone) return { kind: "untracked" };
-    const warning: ExternalChangeResult = { kind: "warning", cause: source.actor.kind === "watcher" ? "altra_app" : "riscrittura" };
+    const reload = await this.#reread(false);
+    if (reload.kind === "missing") return { kind: "untracked" };
+    if (reload.kind !== "dirty" && reload.kind !== "stale") return reload;
+    return { kind: "warning", cause: source.actor.kind === "watcher" ? "altra_app" : "riscrittura" };
+  }
+
+  /** Persi degli eventi: si rilegge il file, se il documento è pulito. Uguale a prima, il motore non si tocca. */
+  reloadIfClean(): Promise<ReloadResult> {
+    return this.#reread(true);
+  }
+
+  async #reread(onlyIfChanged: boolean): Promise<ReloadResult> {
+    if (this.#closed || this.#gone) return { kind: "missing" };
     // Un comando ancora in fila agirebbe sul documento riletto, e un motore
     // caduto si sta già riaprendo: si aspetta.
     if (this.#commands > 0 || this.#lost) await inTime(this.#until(() => this.#commands === 0 && !this.#lost)).catch(() => {});
-    if (this.#closed || this.#gone) return { kind: "untracked" };
+    if (this.#closed || this.#gone) return { kind: "missing" };
     // Un file che non si apriva è cambiato: forse adesso si apre.
     if (this.#error !== null) {
       try {
@@ -910,19 +1048,20 @@ class PackageSession<E extends PackageEngine> {
       } catch {
         return { kind: "unavailable" };
       }
-      return this.#conflict !== null ? warning : { kind: "reloaded", text: "", changed: true };
+      return this.#conflict !== null ? { kind: "stale" } : { kind: "reloaded", text: "", changed: true };
     }
-    if (this.#base === null) return { kind: "untracked" };
-    if (this.dirty || this.#writing) return warning;
-    const reload = await this.#reload();
-    return reload.kind === "stale" ? warning : reload;
+    if (this.#base === null) return { kind: "missing" };
+    if (this.dirty || this.#writing) return { kind: "dirty" };
+    return this.#reload(onlyIfChanged);
   }
 
   /// Il file al posto del documento. `stale`: intanto si è scritto, e resta ciò che c'è.
-  async #reload(): Promise<{ kind: "reloaded"; text: ""; changed: true } | { kind: "stale" } | { kind: "unavailable" }> {
+  async #reload(onlyIfChanged = false): Promise<DiskReloadResult> {
     let loaded = false;
+    let same = false;
+    const keeps = (revision: string): boolean => (same = onlyIfChanged && revision === this.#base);
     try {
-      loaded = await this.#load("reload");
+      loaded = await this.#load("reload", keeps);
     } catch {
       if (!this.#lost) return { kind: "unavailable" };
     }
@@ -932,14 +1071,21 @@ class PackageSession<E extends PackageEngine> {
       if (this.#error !== null) return { kind: "unavailable" };
       if (this.dirty || this.#lost) return { kind: "stale" };
     }
-    return { kind: "reloaded", text: "", changed: true };
+    return { kind: "reloaded", text: "", changed: !same };
   }
 
   async resolveConflict(choice: ConflictChoice): Promise<ConflictResolutionResult> {
     if (this.#closed || this.#state.result !== "conflitto") return { kind: "none" };
     if (choice === "mine") {
       // La scelta è scrivere sopra il disco che il conflitto ha visto.
-      if (this.#conflict !== null) this.#base = this.#conflict;
+      // La bozza è della revisione di prima: se non si salva si rifà su questa.
+      if (this.#conflict !== null) {
+        // Dopo due scelte di fila la bozza può essere ancora di prima della prima.
+        this.#chosenOver ??= this.#base;
+        this.#base = this.#conflict;
+        this.#drafted = -1;
+        this.#draftCopy = null;
+      }
       this.#state.result = "ok";
       await this.#save();
       return { kind: "kept" };
@@ -982,8 +1128,9 @@ class PackageSession<E extends PackageEngine> {
     if (dirty && !own) this.#state.result = "fallito";
     this.#tell({ kind: "gone" });
     this.#changed();
-    if (own || drafted || !dirty) return { kind: "removed", dirty };
-    return this.#lastDraft().then((whole) => ({ kind: "removed", dirty, ...(whole ? {} : { lost: true }) }));
+    if (own || !dirty) return { kind: "removed", dirty };
+    if (drafted) return { kind: "removed", dirty, package: true };
+    return this.#lastDraft().then((whole) => ({ kind: "removed", dirty, package: true, ...(whole ? {} : { lost: true }) }));
   }
 
   /// La bozza del file sparito, coi comandi già dati: `true` se ha tutto. Dopo un
@@ -1066,9 +1213,13 @@ class PackageSession<E extends PackageEngine> {
   /// l'esito, che può ancora ridarle il lavoro da salvare.
   #leave(): void {
     if (this.#holders > 0 || this.#closing || this.#closed || this.deleting) return;
+    const edits = this.#edits;
     this.#closing = this.#settle().then(() => {
       this.#closing = null;
       if (this.#holders > 0 || this.#closed || this.deleting) return;
+      // Riaperta, scritta e lasciata mentre si chiudeva: anche quelle parole si salvano.
+      // Col disco che scrive vanno nel file; se non scrive basta la bozza.
+      if (this.#edits !== edits && this.#state.dirty && (this.#state.result === "ok" || this.#drafted !== this.#edits)) return this.#leave();
       this.close();
       this.#onClosed();
     });
@@ -1076,11 +1227,21 @@ class PackageSession<E extends PackageEngine> {
 
   async #settle(): Promise<void> {
     await inTime(this.#ready).catch(() => {});
-    if (this.#state.dirty || this.#writing) {
-      const saved = this.flush().then((dirty) => !dirty, () => false);
-      const ok = await Promise.race([saved, delay(this.#timers, PACKAGE_CLOSE_WAIT_MS).then(() => false)]);
-      if (!ok && this.#state.dirty) await this.#whileAnswering(this.flushDraft());
-    }
+    // `dirty` conta anche i comandi in viaggio: l'ultima lettera può non essere
+    // ancora nel documento, che allora sembra pulito.
+    if (!this.dirty && !this.#writing) return;
+    const saved = this.#flushAll().then((dirty) => !dirty, () => false);
+    const ok = await Promise.race([saved, delay(this.#timers, PACKAGE_CLOSE_WAIT_MS).then(() => false)]);
+    if (!ok && this.#state.dirty) await this.#whileAnswering(this.flushDraft());
+    // Il motore tace ancora su un comando: ciò che portava non è da nessuna parte, e si dice.
+    if (!ok && this.#commands > 0 && this.#holders === 0 && !this.#closed) this.#emit({ kind: "save-failed", id: this.id, error: new Error(t("document.held_no_answer")), outcome: "fallito" });
+  }
+
+  /// `flush`, ripetuto per i comandi dati mentre si salvava.
+  async #flushAll(): Promise<boolean> {
+    let dirty = await this.flush();
+    while (this.#commands > 0 && !this.#closed) dirty = await this.flush();
+    return dirty;
   }
 
   /** Chiude subito: motore, timer, chiave. */
@@ -1095,11 +1256,30 @@ class PackageSession<E extends PackageEngine> {
   }
 }
 
+/** Scrive un documento nuovo sotto una chiave sua, senza aprirne la sessione: un nome già preso si rifiuta. */
+export async function createPackage(
+  port: Pick<PackageSessionPort, "writePackage" | "documentClosed">,
+  id: string,
+  bytes: Uint8Array,
+  vault: string | null | undefined,
+  openKey: () => string = newOpenKey,
+): Promise<void> {
+  const open = openKey();
+  try {
+    await port.writePackage({ id, base: "0", ...(vault ? { vault } : {}), open, create: true }, bytes);
+  } finally {
+    // Nessuna sessione la chiuderà: l'host terrebbe quel documento come aperto.
+    await port.documentClosed(open, vault).catch(() => {});
+  }
+}
+
 /// Il registro delle sessioni del pacchetto, per id del documento. È il
 /// `PackageCompanion` che la collezione delle sessioni interroga.
 export class PackageSessions<E extends PackageEngine> implements PackageCompanion {
   readonly #deps: PackageSessionsDeps<E>;
   readonly #sessions = new Map<string, PackageSession<E>>();
+  /** Chi ha avuto ogni nome per ultimo, anche dopo che si è chiuso: un segno, non la sessione. */
+  readonly #lastOwner = new Map<string, object>();
   /** Chi si sta cancellando, col nome di quando è stato chiesto: una rinomina in mezzo non lo perde. */
   readonly #deleting = new Map<string, PackageSession<E>>();
   #emit: (event: DocumentSessionEvent) => void = () => {};
@@ -1116,9 +1296,27 @@ export class PackageSessions<E extends PackageEngine> implements PackageCompanio
   /** Il prestito di `id` per un riquadro: la sessione nasce col primo. */
   acquire(id: string): PackageLease<E> {
     let session = this.#sessions.get(id);
-    if (!session || session.closed) {
-      session = new PackageSession(id, this.#deps, (event) => this.#emit(event));
+    // Col file sparito la sessione non scrive più, anche mentre si chiude ancora:
+    // un documento rinato sotto quel nome ha la sua.
+    if (!session || session.gone) {
+      for (const other of this.#sessions.values()) other.forgetName(id);
+      const vault = this.#deps.vault();
+      const owner = {};
+      session = new PackageSession(
+        id,
+        {
+          ...this.#deps,
+          owner,
+          taken: (name) => this.#sessions.has(name),
+          passed: (name) => {
+            const last = this.#lastOwner.get(nameIn(vault, name));
+            return last !== undefined && last !== owner;
+          },
+        },
+        (event) => this.#emit(event),
+      );
       this.#sessions.set(id, session);
+      this.#lastOwner.set(nameIn(vault, id), owner);
     }
     session.hold();
     const owner = session;
@@ -1148,9 +1346,7 @@ export class PackageSessions<E extends PackageEngine> implements PackageCompanio
 
   /** Un documento nuovo del vault coi byte di un pacchetto (la copia `.docx` di un formato di prima), sotto una chiave sua. */
   async createCopy(id: string, bytes: Uint8Array): Promise<void> {
-    const vault = this.#deps.vault();
-    const open = (this.#deps.openKey ?? newOpenKey)();
-    await this.#deps.port.writePackage({ id, base: "0", ...(vault ? { vault } : {}), open, create: true }, bytes);
+    await createPackage(this.#deps.port, id, bytes, this.#deps.vault(), this.#deps.openKey);
   }
 
   has(id: string): boolean {
@@ -1211,12 +1407,23 @@ export class PackageSessions<E extends PackageEngine> implements PackageCompanio
     return this.#sessions.get(id)?.resolveConflict(choice) ?? null;
   }
 
+  /// Un file sparito non tiene il suo nome, anche se un riquadro lo mostra ancora.
+  occupies(id: string): boolean {
+    return this.#sessions.get(id)?.gone === false;
+  }
+
+  reloadIfClean(id: string): Promise<ReloadResult> | null {
+    return this.#sessions.get(id)?.reloadIfClean() ?? null;
+  }
+
   rename(from: string, to: string): void {
     const session = this.#sessions.get(from);
     if (!session || from === to) return;
+    for (const other of this.#sessions.values()) if (other !== session) other.forgetName(to);
     this.#sessions.delete(from);
     session.renamed(to);
     this.#sessions.set(to, session);
+    this.#lastOwner.set(nameIn(session.vault, to), session.owner);
   }
 
   removed(id: string): ExternalRemovalResult | Promise<ExternalRemovalResult> | null {

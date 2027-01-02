@@ -179,7 +179,7 @@ describe("la finestra senza vault", () => {
 describe("i vault recenti nella schermata senza vault", () => {
   it("si tolgono dall'elenco senza toccare la cartella, e il fuoco resta nell'elenco", async () => {
     const vault = (root: string, name: string): KnownVault => ({
-      root, name, icon: null, favorite: false, last_opened: 0, keys_seen: {},
+      root, name, icon: null, favorite: false, last_opened: 0, keys_seen: {}, keys_seen_profiles: {},
     });
     box.known = [vault("/Vecchio", "Vecchio"), vault("/Appunti", "Appunti")];
     const host = await start({}, [], null);
@@ -523,10 +523,21 @@ describe("una nota cancellata da fuori con testo non salvato", () => {
     await openVault("/altro");
     await settle();
     const { documentSessions } = await import("./state/document-session");
+    // Un campo in cui si scrive nel vault nuovo non c'entra: non gli si chiede niente.
+    const { declareField } = await import("./state/open-fields");
+    const { panes } = await import("./state/document-controller-state");
+    const input = document.createElement("input");
+    [...panes.values()][0].root.append(input);
+    input.focus();
+    const commit = vi.fn(() => { throw new Error("rifiutato"); });
+    const stop = declareField({ name: () => "Campo", holds: () => true, text: () => "x", at: () => input, commit });
     toastOffers()[0]!.click();
     await waitFor("lo dice", () => toastOffers().some((button) => button.closest(".toast")!.textContent!.includes("nel vault di prima")));
     await settle();
     expect(host.atGate("resourceWrite").slice(-1)[0]!.args[3]).toBe("/vault");
+    expect(commit).not.toHaveBeenCalled();
+    stop();
+    input.remove();
     expect(host.files()["Benvenuto.md"]).toBe(BORN);
     expect(documentSessions.isDirty("Benvenuto.md")).toBe(false);
     expect(banner()).toBeNull();

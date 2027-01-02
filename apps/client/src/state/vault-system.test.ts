@@ -36,6 +36,15 @@ describe("una voce del vault al sistema", () => {
     expect(notify).not.toHaveBeenCalled();
   });
 
+  it("la voce di un avviso si apre nel vault dell'avviso, non in quello aperto dopo", async () => {
+    revealInSystem.mockResolvedValueOnce({ status: "executable" }).mockResolvedValueOnce({ status: "opened" });
+    await handToSystem("Relazione.pdf", true, "/di prima");
+    expect(revealInSystem.mock.calls).toEqual([
+      ["Relazione.pdf", true, "/di prima"],
+      ["Relazione.pdf", false, "/di prima"],
+    ]);
+  });
+
   it("un programma si mostra invece di aprirsi, e lo si dice", async () => {
     revealInSystem.mockResolvedValueOnce({ status: "executable" }).mockResolvedValueOnce({ status: "opened" });
     await handToSystem("avvia.sh", true);

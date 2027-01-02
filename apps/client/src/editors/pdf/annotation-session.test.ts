@@ -28,7 +28,7 @@ function makeFakeHost(initial: Record<string, string> = {}) {
     },
     async readForSurface(id: string) {
       const text = files.get(id);
-      if (text === undefined) throw new Error("not found");
+      if (text === undefined) throw { kind: "not_found", message: id };
       return { text, revision: "1" } as unknown as Awaited<ReturnType<PdfAnnotationHost["readForSurface"]>>;
     },
     attachSurface(id: string, surface: { id: string; sync(update: { kind: "text"; text: string }): void }) {
@@ -58,6 +58,16 @@ function makeFakeHost(initial: Record<string, string> = {}) {
 }
 
 describe("editors/pdf/annotation-session", () => {
+  it("le annotazioni che ci sono ma non si leggono lo dicono; un PDF mai annotato no", async () => {
+    vi.mocked(notify).mockClear();
+    const fake = makeFakeHost();
+    const fail = (error: unknown) => ({ ...fake.host, readForSurface: async () => { throw error; } }) as PdfAnnotationHost;
+    await createAnnotationSession({ pdfId: "Libri/Bando.pdf", host: fail({ kind: "not_found", message: "Bando.pdf.fubann" }) }).open();
+    expect(notify).not.toHaveBeenCalled();
+    await createAnnotationSession({ pdfId: "Libri/Bando.pdf", host: fail({ kind: "io", message: "permesso negato" }) }).open();
+    expect(vi.mocked(notify).mock.calls).toEqual([["Le annotazioni di «Bando.pdf» ci sono ma non si leggono: permesso negato", "guasto"]]);
+  });
+
   it("due fogli sullo stesso file si sincronizzano ma l'annulla resta separato", async () => {
     const fake = makeFakeHost({ "Bando.pdf.fubann": EMPTY_FUBANN });
     const s1 = createAnnotationSession({ pdfId: "Bando.pdf", host: fake.host });
@@ -121,6 +131,8 @@ describe("editors/pdf/annotation-session", () => {
       },
     });
     await sFail.open();
+    // Il file che non c'è ancora non è un guasto: l'avviso è del gesto.
+    expect(notifyMock).not.toHaveBeenCalled();
     expect(await sFail.add(1, { k: "rect", c: "#000000", s: 2, x: 0, y: 0, w: 10, h: 10 })).toBeNull();
     expect(notifyMock).toHaveBeenCalled();
     sFail.dispose();
@@ -129,5 +141,11 @@ describe("editors/pdf/annotation-session", () => {
     const ro = createAnnotationSession({ pdfId: "Bando.pdf", initialSource: EMPTY_FUBANN });
     expect(ro.store.writable()).toBe(false);
     ro.dispose();
+  });
+
+  it.each(["R&D.pdf", "R&amp;D #2.pdf", "100% vero?.pdf", "l'atto \"unico\".pdf"])("un PDF mai annotato di nome %s si può annotare", (name) => {
+    const session = createAnnotationSession({ pdfId: `Atti/${name}`, host: makeFakeHost().host });
+    expect(session.store.writable()).toBe(true);
+    expect(session.store.notices()).toEqual([]);
   });
 });

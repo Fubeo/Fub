@@ -38,21 +38,39 @@ niente (`Empty`). Nascondi altri e Blocca altri (`layer.hideOthers`,
 calcola e li passa al motore come `ids`; senza scelta né righe la voce è spenta
 col suo perché e il comando rifiuta `Empty`.
 
+Unire e appiattire non cambiano il disegno, anche quando un livello ha un aspetto
+suo: opacità, fusione, isolamento, filtro, maschera, ritaglio, `transform` od
+occhio chiuso. Il motore terrebbe solo gli oggetti; Fub
+(`famiglie/livelli_uniti.rs`) tiene il livello unito come gruppo: nel file è lo
+stesso `<g>`, con lo stesso id, senza `fub:layer`, e i suoi sottolivelli
+diventano gruppi con lui. Se l'aspetto è del livello che prende gli altri, anche
+lui diventa un gruppo, dentro un livello nuovo col suo nome. Un livello senza
+aspetto dà i suoi oggetti da soli. Si rifiutano due casi: un livello con un
+aspetto che sta attorno a uno solo dei livelli uniti (`BadArgs` col perché) e un
+livello che si vede unito a uno nascosto (`Hidden`).
+
 Duplica livello (`layer.duplicate`) copia le righe di `ids`: la copia va subito
 sopra l'originale, come livello del file, col nome «… copia» e i suoi oggetti
 (`differenza_livelli.rs`, `livello_nuovo`). Anche un livello bloccato si copia: la copia
 nasce sbloccata, prende gli oggetti e si blocca con un `set` alla fine, perché
-la scena non mette niente in un livello bloccato. Sposta righe (`layer.move`,
+la scena non mette niente in un livello bloccato; per la stessa ragione una riga
+che sta dentro un livello o un gruppo bloccato non si duplica (`Locked`). Sposta righe (`layer.move`,
 `ids`, `target`, `place` sopra, sotto o dentro, `copy`) e Riordina
 (`node.move`) spostano righe nella scena; come in VectorCraft un livello o un
 gruppo bloccato non prende niente e una riga non va dentro se stessa
 (`Unsupported`); in più una riga bloccata non si sposta, la sua copia sì.
 Appiattisci (`layer.flatten`, `id`) porta tutto nel livello della riga data e
 scarta i livelli nascosti; un livello nascosto non prende niente (`Hidden`) e un
-livello bloccato ferma il comando (`Locked`). Seleziona per colore
+livello bloccato ferma il comando (`Locked`). Quando il motore tiene i livelli del
+file dentro un livello suo, perché uno ha un aspetto o qualcosa sta fuori da ogni
+livello, Fub dà gli stessi passi coi livelli del file: toglie i nascosti e unisce
+gli altri. Seleziona per colore
 (`select.color`) vuole `fill`, `stroke` o tutti e due, controllati in italiano
 prima del motore (`BadArgs`). Senza righe questi comandi non partono (`Empty`):
 il motore prenderebbe il suo livello corrente, che non è quello del client.
+Nuovo livello (`layer.new`) riceve quello corrente nel `value` (`layer`) e nasce
+subito sopra; senza, o se non c'è più, sopra tutti. Il client, se il livello
+corrente non ha un id, lo crea da sé.
 Nuovo sottolivello (`layer.newSublayer`, `parent`, `bottom`, `name`) mette un
 livello vuoto in cima al livello `parent` (in fondo con `bottom`), un
 sottolivello del formato (ADR 0251); senza `parent` il comando rifiuta `Empty`,
@@ -75,7 +93,12 @@ vuoto rifiuta `Empty`; uno con in cima un gruppo, un'immagine o un testo
 `Unsupported`; uno bloccato `Locked` (`famiglie/livelli.rs`,
 `livello_che_ritaglia`). Duplica livello di un livello che ritaglia scrive la
 copia con un `clipPath` privato suo, con la copia della forma
-(`ritaglio_del_livello_nuovo`), come in VectorCraft. Nel client la voce sta nel
+(`ritaglio_del_livello_nuovo`), come in VectorCraft. Il `clipPath` tiene soltanto
+la geometria della forma: spostarla o cambiarne i punti riscrive quella, mentre
+opacità, colore, visibilità o blocco non hanno un posto lì. In un gruppo fanno
+riscrivere la maschera intera con la sua [ricetta](disegno.md#la-ricetta), che li
+tiene ([Un gruppo riscritto intero](disegno-strumenti.md#un-gruppo-riscritto-intero)); in un livello, che non ha ricetta, il
+comando rifiuta `Unsupported` (`forma_del_ritaglio`). Nel client la voce sta nel
 menu dei livelli, con «Crea» o «Rilascia» secondo il `clip-path` del livello,
 spenta su un livello vuoto o bloccato; con un gruppo scelto da solo la voce è
 del gruppo, come in VectorCraft, spenta su un gruppo vuoto. Imposta livello corrente e Individua oggetto sono del
@@ -92,13 +115,27 @@ livello senza id si ritrova in un testo nuovo con la regola della selezione
 livello sparito o che non si riconosce non svuota la cella: finché manca si usa
 il più alto né nascosto né bloccato. Un menu o una finestra aperti ricordano il
 loro livello allo stesso modo e, se non c'è più, non cambiano niente e lo dicono
-(`draw.layer.gone`). Il motore conosce i livelli solo per id: se quello corrente
-non ne ha uno, la Penna, l'Evidenziatore e le forme del Semplice disegnano senza
-motore e gli danno un id nello stesso passo; gli strumenti del Completo
-(`motore:…`), Rettangolo compreso, si fermano, e l'avviso ha un pulsante
-(`draw.layer.prepare`) che dà l'id in un passo suo, senza altro cambio
-(`motore/livello-gesto.ts`). L'avviso ha un posto solo e si ritira quando il
-livello, lo strumento o l'editor non sono più quelli. Il Pennello tondo non porta il livello corrente.
+(`draw.layer.gone`).
+
+Il motore conosce i livelli solo per id. Se quello corrente non ne ha uno e non è
+quello in cui il motore disegnerebbe da sé, le forme che Fub sa fare si disegnano
+senza motore e gli danno un id nello stesso passo; agli strumenti e ai comandi
+che vogliono il motore l'editor dà un **id provvisorio**
+(`motore/livello-provvisorio.ts`), che viaggia come quello di ogni altro livello
+e che solo due punti risolvono:
+
+- la sessione, prima della richiesta, manda al motore il testo con quell'id
+  (`preparaLivello`); la copia torna al testo del documento con la richiesta dopo
+  che non lo porta, o col cambio dopo;
+- il passo dell'editor scrive l'id nel file insieme alle operazioni che lo
+  nominano (`scriviOps`). Un rifiuto, o un'anteprima, non scrive niente.
+
+Se fra i due il documento cambia, il livello si ritrova con la regola di sopra:
+se intanto ha preso un id vale quello, se non c'è più non si scrive niente e lo
+si dice. Un tracciato a più clic tiene il livello con cui è cominciato. In un
+livello senza id nascosto, bloccato o schiacciato il gesto non parte, e
+l'annuncio dice perché.
+
 Sposta sul livello corrente (`object.arrange.sendToCurrentLayer`, famiglia
 `nucleo`) riceve l'id nel `value` (`layer`); il ponte lo toglie prima del motore
 (`famiglie/nucleo.rs`), lo risolve sui livelli della copia e lo mette come

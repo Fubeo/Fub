@@ -76,7 +76,7 @@ export function installReplay(ctx: EditorContext): void {
     }
     const plan = replayPlan(strokesIn(ctx.currentIndex().units));
     if (plan.strokes.length === 0) {
-      announce(t("draw.replay.none"));
+      ctx.refuse(t("draw.replay.none"));
       return;
     }
     running = { plan, began: performance.now(), speed };

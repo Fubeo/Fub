@@ -72,6 +72,11 @@
   border-radius: var(--radius-menu);
   box-shadow: var(--shadow-3);
 }
+/* Un modulo e la sua anteprima non sono un elenco da scorrere: i pulsanti
+   stanno in fondo, e la scatola prende il posto che c'è (`--caret-room`). */
+.modale[data-anchor="caret"] .palette-box:not(:has(> .palette-input)) {
+  max-height: min(max(288px, 60vh), var(--caret-room, 288px));
+}
 
 /* --- il campo -------------------------------------------------------------- */
 /* Senza bordo proprio: il campo *è* la testa della scatola, e lo separa dagli
@@ -585,11 +590,13 @@
 .modale .vault-export-note,
 .modale .note-import-doc,
 .modale .note-import-loss,
+.modale .note-import-info,
 .modale .note-import-more {
   overflow-wrap: anywhere;
 }
 .modale .vault-export-notes,
 .modale .note-import-loss,
+.modale .note-import-info,
 .modale .note-import-more {
   color: var(--muted);
 }

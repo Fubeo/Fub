@@ -257,6 +257,10 @@ describe("panels/graph-local (Piano 5 T16)", () => {
 
     host.querySelector<HTMLButtonElement>('[data-lgv="show"]')!.click();
     expect(showGraphMock).toHaveBeenCalledTimes(1);
+    // Il grafo grande scorda di averla già disegnata, e la porta di nuovo in vista.
+    expect(pathMod.currentPath()).toEqual(p);
+    expect(pathMod.currentPath()).not.toBe(p);
+    expect(host.querySelectorAll(".lgv-metro .lgv-st").length).toBe(3);
 
     const lgv = host.querySelector<HTMLElement>(".lgv")!;
     lgv.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));

@@ -185,6 +185,7 @@ function selection(value: unknown): DocSelection {
     ...ends,
     ...(typeof s.cells === "string" ? { cells: s.cells } : {}),
     ...(typeof s.storyName === "string" ? { storyName: s.storyName } : {}),
+    ...(typeof s.place === "string" ? { place: s.place } : {}),
   };
 }
 
@@ -553,6 +554,7 @@ export function createDocWorkerCore(deps: DocWorkerCoreDeps): DocWorkerCore {
           also: also.map(pos),
           revision: rev,
           geometry: hash(out.geometry),
+          ...(out.from === undefined ? {} : { from: selection(out.from) }),
         },
         transfer: [],
       };
@@ -625,7 +627,7 @@ export function createDocWorkerCore(deps: DocWorkerCoreDeps): DocWorkerCore {
         return { result: { type: "hit", pos: out.pos === null ? null : pos(out.pos) }, transfer: [] };
       }
       case "caret": {
-        const body = request.selection || request.page !== undefined ? text({ sel: request.selection, page: request.page }) : new Uint8Array(0);
+        const body = request.selection || request.page !== undefined ? text({ sel: request.selection, page: request.page, pane: request.pane }) : new Uint8Array(0);
         ok(withInput(body, (p, n) => m.fub_caret(request.docId, p, n)));
         const out = json("caret");
         return {

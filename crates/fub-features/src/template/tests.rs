@@ -397,23 +397,20 @@ fn split_frontmatter_keeps_the_body_byte_identical() {
 fn malformed_template_properties_fail_before_any_text_is_extracted() {
     assert!(split_frontmatter("---\naliases: [unterminated\n---\nbody").is_err());
     // Un annidamento che il parser pagherebbe in tempo quadratico non gli
-    // arriva: il motivo è quello della regola condivisa.
+    // arriva: lo ferma la regola condivisa, col suo motivo.
     let deep = format!("---\na: {}\n---\nbody", "[".repeat(100_000));
     let Err(PluginError::BadArgs(text)) = split_frontmatter(&deep) else {
         panic!("il frontmatter troppo annidato è stato accettato");
     };
-    assert!(
-        format!("{text:?}").contains(yaml_rule::OVER_BUDGET),
-        "{text:?}"
-    );
+    assert_eq!(text, Text::key(E_FRONTMATTER_TOO_NESTED));
     assert!(split_frontmatter("---\njust a scalar\n---\nbody").is_err());
     assert_eq!(split_frontmatter("---\n\n---\nbody").unwrap().1, "body");
 }
 
 /// **Il frontmatter di un template è quello che il provider legge**: chiude
 /// soltanto una riga `---` non indentata. Un `---` dentro un blocco YAML è
-/// del valore, e `...` o un `---` senza niente in mezzo sono testo, come
-/// nella nota.
+/// del valore, e `...` è testo, come nella nota. Due `---` attaccati sono un
+/// blocco vuoto, anche se più sotto ce n'è un altro.
 #[test]
 fn a_template_frontmatter_closes_where_the_provider_closes_it() {
     let src = "---\ndesc: |\n  ---\n  ...\ntitle: T\n---\nCorpo\n";
@@ -426,7 +423,6 @@ fn a_template_frontmatter_closes_where_the_provider_closes_it() {
     assert!(props.iter().any(|(key, _)| key == "title"), "{props:?}");
     for text in [
         "---\ntitle: T\n...\nCorpo\n",
-        "---\n---\nCorpo\n",
         "---\ntitle: T\n---x\nCorpo\n",
         "---\ntitle: T\n --- \nCorpo\n",
     ] {
@@ -434,10 +430,13 @@ fn a_template_frontmatter_closes_where_the_provider_closes_it() {
         assert!(props.is_empty(), "{text:?}: {props:?}");
         assert_eq!(body, text);
     }
+    let (props, body) = split_frontmatter("---\n---\nCorpo\n\n---\nfine\n").unwrap();
+    assert!(props.is_empty(), "{props:?}");
+    assert_eq!(body, "Corpo\n\n---\nfine\n");
     // Con terminatori misti comrak cerca prima la chiusura seguita da CRLF.
     let mixed = "---\ntitle: T\n---\nCorpo\n---\r\nAltro\r\n";
     assert_eq!(
-        frontmatter_bounds(mixed).unwrap().1,
+        crate::frontmatter::bounds(mixed).unwrap().1,
         mixed.find("Altro").unwrap()
     );
 }
@@ -456,6 +455,13 @@ fn unique_names_never_overwrite_and_random_comes_from_the_host() {
     let a = random_name(&host).unwrap();
     let b = random_name(&host).unwrap();
     assert_ne!(a, b, "due chiamate non danno mai lo stesso blocco");
+    assert!(a.as_str().starts_with("Nota-"), "{a}");
+    let english = MemoryHost::new().with_locale(fub_abi::locale::Locale {
+        language: "en-US".into(),
+        ..Default::default()
+    });
+    let name = random_name(&english).unwrap();
+    assert!(name.as_str().starts_with("Note-"), "{name}");
     let denied = MemoryHost::new().without_entropy();
     assert!(matches!(
         random_name(&denied),
@@ -836,6 +842,29 @@ fn inserted_properties_leave_the_template_mark_behind() {
     );
 }
 
+/// PagSu e PagGiù da un giorno di un altro mese portano a due mesi da quello
+/// mostrato, con un'azione sola.
+#[test]
+fn the_calendar_turns_as_many_months_as_the_payload_says() {
+    let mut host = MemoryHost::new().with_instance(CALENDAR_VIEW);
+    let mut go = |action: &str, payload: serde_json::Value| {
+        let action = UiAction {
+            payload,
+            ..UiAction::new(action)
+        };
+        let ViewUpdate::Replace { root } = calendar_action(action, &mut host).unwrap() else {
+            panic!("un mese nuovo si ridisegna")
+        };
+        weeks(&root).0
+    };
+    let months = |n: i64| serde_json::json!({ "months": n });
+    assert_eq!(go(CALENDAR_NEXT, months(2)), "January 2024");
+    assert_eq!(go(CALENDAR_PREV, months(2)), "November 2023");
+    assert_eq!(go(CALENDAR_NEXT, months(0)), "December 2023");
+    assert_eq!(go(CALENDAR_PREV, months(i64::MIN)), "November 2023");
+    assert_eq!(go(CALENDAR_NEXT, months(i64::MAX)), "November 2024");
+}
+
 #[test]
 fn calendar_grid_november_2026_monday_and_sunday() {
     let host_mon = MemoryHost::new().with_locale(Locale {
@@ -938,4 +967,223 @@ fn calendar_toggle_changed_task_refuses_without_writing() {
         fub_abi::VaultRead::read_document(&host, &DocId::new("Nota.md")).unwrap(),
         "- [ ] Testo nuovo 📅 2023-11-14\n"
     );
+}
+
+/// Un giorno che non si apre è un errore dell'azione, che la shell dice con la
+/// sua frase: un nodo di guasto al posto dell'albero toglierebbe il mese.
+#[test]
+fn a_day_that_does_not_open_leaves_the_calendar_in_place() {
+    let mut host = MemoryHost::new().with_instance(CALENDAR_VIEW);
+    let refused = calendar_action(
+        UiAction::new(CALENDAR_OPEN).with_payload(serde_json::json!({ DATE: "2023-11-14" })),
+        &mut host,
+    );
+    assert!(
+        matches!(refused, Err(PluginError::UnknownCommand(_))),
+        "{refused:?}"
+    );
+
+    // Lo stesso per l'elenco dei modelli.
+    let refused = fub_abi::traits::ViewProvider::on_action(
+        &mut TemplateView,
+        &ViewInstance::new(TEMPLATE_VIEW, "modelli", serde_json::Value::Null),
+        UiAction::new(USE).with_payload(serde_json::json!({ TEMPLATE: "Modelli/A.md" })),
+        &mut host,
+    );
+    assert!(
+        matches!(refused, Err(PluginError::UnknownCommand(_))),
+        "{refused:?}"
+    );
+}
+
+/// Una nota che un altro riscrive mentre il comando la legge: la revisione,
+/// chiesta prima del testo, fa rifiutare la scrittura calcolata sul vecchio.
+#[test]
+fn an_insertion_does_not_land_in_a_note_rewritten_while_it_was_read() {
+    use fub_abi::VaultRead as _;
+    let doc = DocId::new("nota.md");
+    let host = || {
+        let host = MemoryHost::new()
+            .with_document("nota.md", "prima dopo")
+            .with_document("Templates/t.md", "CORPO")
+            .with_document("sorgente.md", "SORGENTE")
+            .with_model("nota.md", parsed_model("nota.md", "prima dopo"))
+            .with_model("sorgente.md", parsed_model("sorgente.md", "SORGENTE"))
+            .with_backlink("sorgente.md", &[]);
+        host.set_active(Some("nota.md"));
+        host.set_caret(Some(6));
+        host.rewritten_by_others_once_read("nota.md", "tutt'altro testo");
+        host
+    };
+    let datetime = serde_json::json!({});
+    let template = serde_json::json!({ "template": "Templates/t.md" });
+    for (what, args) in [("data", &datetime), ("modello", &template)] {
+        let mut host = host();
+        let result = if what == "data" {
+            insert_datetime(Args::new(args), InvokeMode::Apply, &mut host)
+        } else {
+            insert_template(Args::new(args), InvokeMode::Apply, &mut host)
+        };
+        assert!(
+            matches!(result, Err(PluginError::Conflict(_))),
+            "{what}: {result:?}"
+        );
+        assert_eq!(
+            host.read_document(&doc).unwrap(),
+            "tutt'altro testo",
+            "{what}"
+        );
+    }
+
+    let mut host = host();
+    let args = serde_json::json!({ "from": ["sorgente.md"], "into": "nota.md" });
+    let outcome = merge(Args::new(&args), InvokeMode::Apply, &mut host).unwrap();
+    assert_eq!(outcome.partial.expect("una sola, e non riuscita").done, 0);
+    assert_eq!(host.read_document(&doc).unwrap(), "tutt'altro testo");
+    assert_eq!(
+        host.read_document(&DocId::new("sorgente.md")).unwrap(),
+        "SORGENTE",
+        "la sorgente non va nel cestino"
+    );
+}
+
+/// Il segno di modello si toglie contro la revisione del testo da cui si è
+/// letto: se un altro riscrive la nota nel mezzo, chi scrive la proprietà
+/// riceve una revisione passata e rifiuta.
+#[test]
+fn the_template_mark_is_stripped_against_the_text_it_was_read_from() {
+    use fub_abi::VaultRead as _;
+    let source = "---\ncategoria: modello\n---\n";
+    let mut host = MemoryHost::new()
+        .with_document("nota.md", source)
+        .with_model("nota.md", parsed_model("nota.md", source));
+    let doc = DocId::new("nota.md");
+    let read = host.document_revision(&doc).unwrap();
+    host.rewritten_by_others_once_read("nota.md", "---\ncategoria: riunione\n---\n");
+    marks::strip_marks(&mut host, &doc);
+    let asked = host.commands_asked();
+    assert_eq!(asked.len(), 1, "una proprietà, una richiesta");
+    for (command, args) in &asked {
+        assert_eq!(command, PROP_SET);
+        assert_eq!(args["expected_revision"], serde_json::json!(read.0));
+    }
+}
+
+/// Una nota appena aperta ha il cursore in cima, prima delle sue proprietà:
+/// ciò che si inserisce va dopo, o il blocco `---` diventerebbe testo.
+#[test]
+fn an_insertion_at_the_top_leaves_the_properties_in_place() {
+    use fub_abi::VaultRead as _;
+    let doc = DocId::new("nota.md");
+    let inserted = |source: &str, template: Option<&str>, at: usize| {
+        let mut host = MemoryHost::new()
+            .with_document("nota.md", source)
+            .with_document("Templates/t.md", template.unwrap_or_default())
+            .with_model("nota.md", parsed_model("nota.md", source));
+        host.set_active(Some("nota.md"));
+        host.set_caret(Some(at));
+        let args = serde_json::json!({ "template": "Templates/t.md" });
+        match template {
+            Some(_) => insert_template(Args::new(&args), InvokeMode::Apply, &mut host),
+            None => insert_datetime(Args::new(&args), InvokeMode::Apply, &mut host),
+        }
+        .unwrap();
+        host.read_document(&doc).unwrap()
+    };
+    let note = "---\na: 1\n---\nTesto\n";
+    assert_eq!(
+        inserted(note, Some("CORPO\n"), 0),
+        "---\na: 1\n---\nCORPO\nTesto\n"
+    );
+    // Un testo del modello fra le proprietà non ci sta, in nessun punto.
+    assert_eq!(
+        inserted(note, Some("CORPO\n"), 6),
+        "---\na: 1\n---\nCORPO\nTesto\n"
+    );
+    assert_eq!(inserted(note, None, 0), "---\na: 1\n---\n2023-11-14Testo\n");
+    // Una data come valore di una proprietà si scrive dov'è il cursore.
+    assert_eq!(
+        inserted("---\na: \n---\n", None, 7),
+        "---\na: 2023-11-14\n---\n"
+    );
+    // Il blocco che finisce col file non ha un a capo dopo di sé.
+    assert_eq!(
+        inserted("---\na: 1\n---", Some("CORPO"), 0),
+        "---\na: 1\n---\nCORPO"
+    );
+    // Un `---` che non apre proprietà è testo come un altro.
+    assert_eq!(inserted("---\n", Some("CORPO\n"), 0), "CORPO\n---\n");
+}
+
+/// Il segno d'ordine dei byte in testa al file del modello non è testo: a
+/// metà di una nota sarebbe un carattere invisibile.
+#[test]
+fn the_byte_order_mark_of_a_template_is_not_inserted() {
+    use fub_abi::VaultRead as _;
+    for template in ["\u{feff}CORPO", "\u{feff}---\nb: 2\n---\nCORPO"] {
+        let mut host = MemoryHost::new()
+            .with_document("nota.md", "prima dopo")
+            .with_document("Templates/t.md", template)
+            .with_model("nota.md", parsed_model("nota.md", "prima dopo"));
+        host.set_active(Some("nota.md"));
+        host.set_caret(Some(6));
+        let args = serde_json::json!({ "template": "Templates/t.md" });
+        insert_template(Args::new(&args), InvokeMode::Apply, &mut host).unwrap();
+        assert_eq!(
+            host.read_document(&DocId::new("nota.md")).unwrap(),
+            "prima CORPOdopo",
+            "{template:?}"
+        );
+    }
+}
+
+/// Un'estrazione fermata la cui nota non torna nel cestino: i due motivi si
+/// leggono, e quello che ha già la sua frase la tiene.
+#[test]
+fn an_extraction_left_halfway_says_why_in_words() {
+    use crate::refusal::tests::{plain, speaking};
+    for (language, reason, cleanup) in [
+        ("it", "nel frattempo è cambiato", "l'elemento non c'è più"),
+        (
+            "en",
+            "it changed in the meantime",
+            "the item is no longer there",
+        ),
+    ] {
+        let mut host = speaking(language);
+        let failure = PluginError::Conflict("nota.md".into());
+        let error = extract::compensate_extract(&mut host, &DocId::new("Nuova.md"), failure);
+        assert!(matches!(error, PluginError::Conflict(_)));
+        let text = plain(&host, &catalog(), error.message());
+        assert!(text.contains(reason), "{text}");
+        assert!(text.contains(cleanup), "{text}");
+
+        let failure = PluginError::BadArgs(Text::key(E_BAD_FRONTMATTER_MAP));
+        let own = plain(&host, &catalog(), failure.message());
+        let error = extract::compensate_extract(&mut host, &DocId::new("Nuova.md"), failure);
+        let text = plain(&host, &catalog(), error.message());
+        assert!(text.contains(own.trim_end_matches('.')), "{text}");
+    }
+}
+
+/// Le proprietà di un modello che non si leggono dicono la riga, non la prosa
+/// inglese del parser.
+#[test]
+fn broken_template_properties_say_where() {
+    use crate::refusal::tests::{plain, speaking};
+    for (language, line, deep) in [
+        ("it", "riga 3", "troppo annidate"),
+        ("en", "line 3", "nested too deeply"),
+    ] {
+        let host = speaking(language);
+        let said = |source: &str| {
+            let error = split_frontmatter(source).expect_err("non si legge");
+            plain(&host, &catalog(), error.message())
+        };
+        let text = said("---\ntitolo: uno\naltro: [aperta\n---\ncorpo");
+        assert!(text.contains(line), "{text}");
+        assert!(!text.contains("expected"), "{text}");
+        let text = said(&format!("---\na: {}\n---\ncorpo", "[".repeat(100_000)));
+        assert!(text.contains(deep), "{text}");
+    }
 }

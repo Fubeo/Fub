@@ -25,7 +25,7 @@
 // (`![[Conti.xlsx#Budget!A1:E7]]`: un intervallo, un nome, una tabella, un
 // foglio), alta quanto le sue righe; la cella attiva e la sua formula vanno
 // alla barra di formato (`activeSheet`, il gruppo «Foglio»), e «Scegli di
-// nuovo» riscrive la parte nell'embed (`repartEmbedAt`).
+// nuovo» riscrive la parte nell'embed (`repartEmbedIn`).
 //
 // La misura e il posto (T42) stanno nell'embed, come li scrive Obsidian:
 // `![[Conti.xlsx|640x300]]` (larghezza e altezza in px), `|640` (solo la
@@ -39,7 +39,7 @@
 // Il provider Markdown non cambia: l'embed si legge e si scrive com'è, e il
 // codice dell'ospite arriva con un `import()` alla prima scheda (la shell lo
 // carica con `LiveCardsPort.load`), mai all'apertura dell'app.
-import { EditorSelection, Prec, type Extension } from "@codemirror/state";
+import { EditorSelection, Prec, type Extension, type TransactionSpec } from "@codemirror/state";
 import { EditorView, keymap, ViewPlugin, WidgetType, type ViewUpdate } from "@codemirror/view";
 import type {
   CardContext,
@@ -55,7 +55,6 @@ import type {
 import type { CanvasNode } from "../../../canvas/model";
 import { openHintSource, type HintContext, type HintSource } from "../../../core/hints";
 import { errorText } from "../../../../host/errors";
-import { t } from "../../../../i18n/strings";
 import { openLifetime, type Lifetime } from "../../../../ui/lifetime";
 import { EMBED_ARRIVAL } from "./reading-anchor";
 import { blockSelection, runOfSelection, selectBlocks, setBlockSelection, spanOf } from "./blocks/selection";
@@ -64,14 +63,15 @@ import { modelOf } from "./blocks/transform";
 import { siblingsOf } from "./blocks/move";
 import { removeColumnAt } from "./callout";
 import { pdfPassage, type PdfPassage } from "./media";
-import { icon as iconMarkup, registerIcon } from "../../../../ui/icons";
 import { liveStrings } from "./strings";
 import { cellShownAsValue } from "./cell-value";
+import { element, iconNode, KIND_ICON, liveCardIcons } from "./live-card-icons";
+import { missingCard } from "./live-card-missing";
+import { fillPage, passageQuote, unloadedBox, unsupportedBox, watchDeparture } from "./live-card-still";
 import { composingKey } from "../../../../kit/ime";
 import { armTabExit } from "../../tab-exit";
 import {
   type LiveCardEmbed,
-  extensionOf,
   liveCardEmbed,
   liveCardPart,
   CARD_MIN_HEIGHT,
@@ -88,7 +88,7 @@ import {
   annotationBoardStem,
   annotateEmbedIn,
   removeEmbedAt,
-  repartEmbedAt,
+  repartEmbedIn,
   relinkEmbedIn,
   fileName,
 } from "./live-card-embed";
@@ -117,7 +117,7 @@ export {
   annotationBoardStem,
   annotateEmbedIn,
   removeEmbedAt,
-  repartEmbedAt,
+  repartEmbedIn,
   relinkEmbedAt,
   relinkEmbedIn,
 } from "./live-card-embed";
@@ -153,8 +153,6 @@ export function liveCardPick(
 export interface LiveCardKit {
   readonly registry: CardRegistry;
   readonly snapshots: CardSnapshots;
-  /// Avvisa quando il file `path` cambia, sparisce o torna.
-  watch(path: string, changed: () => void): () => void;
   readonly editors?: CardEditorPort;
   /// La specie del file `path` (`cardKindOf` dell'ospite).
   kindOf(path: string): CardKind;
@@ -178,11 +176,16 @@ export interface LiveCardBoards {
 
 /// Ciò che la shell dà alle schede di una nota. Senza, un embed di file resta la resa di sempre.
 export interface LiveCardsPort {
-  /// L'ospite, con un `import()` la prima volta; `null` se non c'è (un'altra
-  /// finestra): le schede dicono solo il file, con «Apri».
+  /// L'ospite, con un `import()` la prima volta; `null` se non si carica:
+  /// le schede lo dicono, con «Apri» e «Riprova».
   load(): Promise<LiveCardKit | null>;
   /// Il file del vault che il nome scritto nella nota `from` nomina, o `null`.
   resolve(page: string, from: string): Promise<string | null>;
+  /// Avvisa quando nel vault può essere comparso un file: una scheda «File
+  /// mancante» riprova il suo nome.
+  arrivals(arrived: () => void): () => void;
+  /// Avvisa quando dal vault può essersene andato un file.
+  departures(left: () => void): () => void;
   /// «Apri»: il file nella sua linguetta, alla parte che l'embed nomina.
   open(path: string, subpath: string | null): void;
   /// «Ritrova…»: un file del vault scelto dalla persona, i suoi omonimi per
@@ -211,52 +214,9 @@ export interface LiveCardsHost {
   notify?(message: string): void;
 }
 
-/// L'icona della testata per ogni specie: le figure del set.
-export const KIND_ICON: Readonly<Record<CardKind, string>> = {
-  note: "notes",
-  document: "format-word",
-  sheet: "format-sheet",
-  pdf: "book",
-  image: "image",
-  web: "prop-url",
-  craft: "format-drawing",
-  file: "archive",
-  drawing: "format-drawing",
-  canvas: "dashboard",
-};
-
-/// Le figure che il set non ha: «Apri» (come quella della trasclusione) e «A tutta pagina».
-const ICONS: Readonly<Record<string, readonly string[]>> = {
-  "live-card-open": ["M13.5 4.5h6v6", "M19.5 4.5 12 12", "M17.25 14.25v4.5a1.5 1.5 0 0 1-1.5 1.5h-10.5a1.5 1.5 0 0 1-1.5-1.5v-10.5a1.5 1.5 0 0 1 1.5-1.5h4.5"],
-  "live-card-full": ["M14.25 4.5h5.25v5.25", "M19.5 4.5 13.5 10.5", "M9.75 19.5H4.5v-5.25", "M4.5 19.5l6-6"],
-  // «Estrai» (T49): la citazione del prototipo, il filo e le righe.
-  "live-card-extract": ["M5 5v14", "M9 8h10M9 12h10M9 16h6"],
-};
-
-/// Registra le figure che il set non ha ancora, una volta per tutte.
-function liveCardIcons(): void {
-  for (const [name, paths] of Object.entries(ICONS)) if (iconMarkup(name) === "") registerIcon(name, paths);
-}
-
 /// Quanto vale per la tela la misura di una scheda della nota: un pixel della
 /// colonna è un'unità della lavagna.
 const NOTE_ZOOM = 1;
-
-function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-
-/// Un'icona del set come nodo; nessun nodo se il set non ce l'ha.
-function iconNode(name: string): Element | null {
-  const markup = iconMarkup(name);
-  if (markup === "") return null;
-  const template = document.createElement("template");
-  template.innerHTML = markup;
-  return template.content.firstElementChild;
-}
 
 function headButton(className: string, iconName: string | null, label: string): HTMLButtonElement {
   const button = element("button", className);
@@ -673,18 +633,20 @@ export class LiveCard {
   async #start(): Promise<void> {
     const { port } = this.#owner.host;
     this.#body.replaceChildren(element("div", "live-card-message", liveStrings.t("live_card.loading", { name: fileName(this.embed.page) })));
-    let kit: LiveCardKit | null;
-    let path: string | null;
-    try {
-      [kit, path] = await Promise.all([
-        port.load().catch(() => null),
-        port.resolve(this.embed.page, this.#owner.host.hostDoc()).catch(() => null),
-      ]);
-    } catch {
-      kit = null;
-      path = null;
-    }
+    const [kit, found] = await Promise.all([
+      port.load().catch(() => null),
+      port.resolve(this.embed.page, this.#owner.host.hostDoc()).then((path) => ({ path }), (error: unknown) => ({ error })),
+    ]);
     if (this.#life.closed) return;
+    // Un indice che non risponde non prova che il file manchi: la scheda lo
+    // dice, e riprova quando nel vault arriva qualcosa.
+    if ("error" in found) {
+      this.#path = null;
+      this.#showFailure(found.error);
+      (this.#bodyLife = openLifetime()).add(port.arrivals(() => this.#again()));
+      return;
+    }
+    const { path } = found;
     if (path === null) {
       this.#showMissing();
       return;
@@ -699,6 +661,7 @@ export class LiveCard {
       this.#freshBody();
       this.#setState("row");
       delete this.root.dataset.cardMode;
+      this.#watchDeparture(path);
       return;
     }
     // Un passo di un PDF (T49) è un estratto: una citazione con la fonte.
@@ -709,7 +672,7 @@ export class LiveCard {
     }
     const renderer = kit && kind ? kit.registry.rendererFor(kind) : null;
     if (!kit || !renderer) {
-      this.#showUnsupported(path);
+      this.#showUnsupported(path, kit !== null);
       return;
     }
     this.#mountView(kit, renderer, path);
@@ -750,7 +713,10 @@ export class LiveCard {
     };
     // La pagina dove si era (T45): stato della vista, mai del file.
     const remembered = this.#owner.pageOf(path, this.embed.subpath);
-    const editable = this.#owner.host.editable();
+    const { host } = this.#owner;
+    const choosePart = (part: string): void => {
+      if (!life.closed) this.#owner.repart(this, part);
+    };
     const context: CardContext = {
       ...(remembered === null ? {} : { initialPage: remembered }),
       path,
@@ -759,12 +725,15 @@ export class LiveCard {
       fitHeight: (height) => {
         if (!life.closed) this.#setFit(height);
       },
-      ...(editable ? {
-        choosePart: (part: string) => {
-          if (!life.closed) this.#owner.repart(this, part);
-        },
-      } : {}),
-      documentId: this.#owner.host.hostDoc(),
+      // Si leggono quando servono: la nota può bloccarsi, o tornare a
+      // scriversi, con la scheda già a schermo (`editableChanged`).
+      get choosePart() {
+        return host.editable() ? choosePart : undefined;
+      },
+      get editors() {
+        return host.editable() ? kit.editors : undefined;
+      },
+      documentId: host.hostDoc(),
       lifetime: life,
       snapshots: kit.snapshots,
       size: () => ({ width: body.clientWidth || node.width, height: body.clientHeight || node.height }),
@@ -786,7 +755,6 @@ export class LiveCard {
         this.#owner.rememberPage(path, this.embed.subpath, page);
         this.#setPart(liveStrings.t("live_card.page", { page: String(page) }));
       },
-      ...(kit.editors && editable ? { editors: kit.editors } : {}),
       writing: (writing) => {
         if (life.closed) return;
         this.#writing(writing);
@@ -802,7 +770,7 @@ export class LiveCard {
       },
     };
     // Il file cambiato si rimostra dalla specie, che lo ascolta da sé; uno
-    // che torna dopo essere mancato si rimonta da qui.
+    // che torna dopo essere mancato lo rimonta `missingCard`.
     let view: CardView;
     try {
       view = renderer.mount(node, body, "snapshot", context);
@@ -883,88 +851,75 @@ export class LiveCard {
   }
 
   #showMissing(): void {
+    // Il file di prima non c'è più: non si apre e non si annota.
+    this.#path = null;
     const body = this.#freshBody();
     const life = openLifetime();
     this.#bodyLife = life;
     this.#setState("missing");
     delete this.root.dataset.cardMode;
-    const box = element("div", "live-card-missing");
-    const message = element("div", "live-card-message", liveStrings.t("live_card.missing", { name: this.embed.page }));
-    message.title = message.textContent ?? "";
-    const hint = element("div", "live-card-hint", liveStrings.t("live_card.missing_hint"));
-    box.append(message, hint);
-    if (this.#owner.host.editable()) {
-      const actions = element("div", "live-card-actions");
-      const pick = this.#owner.host.port.pick;
-      if (pick) {
-        const relink = element("button", "kit-button", liveStrings.t("live_card.relink"));
-        relink.type = "button";
-        relink.dataset.kind = "primary";
-        relink.dataset.liveCardAction = "relink";
-        life.listen(relink, "click", (event: MouseEvent) => {
-          event.stopPropagation();
-          void pick(fileName(this.embed.page)).then((chosen) => {
-            if (chosen !== null && !life.closed) this.#owner.relink(this, chosen);
-          }, () => {});
-        });
-        actions.append(relink);
-      }
-      const remove = element("button", "kit-button", liveStrings.t("live_card.remove"));
-      remove.type = "button";
-      remove.dataset.liveCardAction = "remove";
-      life.listen(remove, "click", (event: MouseEvent) => {
-        event.stopPropagation();
-        this.#owner.remove(this);
-      });
-      actions.append(remove);
-      box.append(actions);
-    }
-    body.append(box);
+    const { host } = this.#owner;
+    const pick = host.port.pick;
+    body.append(missingCard({
+      page: this.embed.page,
+      life,
+      resolve: () => host.port.resolve(this.embed.page, host.hostDoc()),
+      arrivals: (arrived) => host.port.arrivals(arrived),
+      back: () => this.#again(),
+      actions: host.editable() ? {
+        ...(pick ? { pick: () => pick(fileName(this.embed.page)) } : {}),
+        relink: (path) => void this.#owner.relink(this, path),
+        remove: () => void this.#owner.remove(this),
+      } : null,
+    }));
     if (this.#owner.activeCard() === this) this.#owner.leave(this, { choose: false });
     this.#owner.refreshLive();
   }
 
-  /// Un passo di un PDF (T49), come lo scrive Obsidian: una citazione con la
-  /// fonte sotto («Contratto.pdf · p. 2») e «Vai alla pagina». Il testo del
-  /// passo lo trova il motore dei PDF, che il client non ha: la citazione lo
-  /// dice invece di inventarlo, e la pagina si apre col visore.
+  /// La scheda ricomincia dal nome scritto nella nota.
+  #again(): void {
+    // Il fuoco era su un pulsante che se ne va: resta sulla scheda.
+    if (this.#body.contains(this.#body.ownerDocument.activeElement)) this.root.focus({ preventScroll: true });
+    this.#bodyLife?.close();
+    void this.#start();
+  }
+
+  /// La nota ha smesso di scriversi, o ha ripreso. La specie lo legge dal suo
+  /// contesto; i pulsanti di un file mancante e di una parte persa nascono col
+  /// corpo, che si rifà.
+  editableChanged(): void {
+    this.#refreshResizable();
+    this.refreshExtract();
+    const lost = this.#kind === "sheet" && this.#body.querySelector('[data-card-state="lost"]') !== null;
+    if (this.#state === "missing" || lost) this.#again();
+  }
+
+  /// Senza la vista di una specie, che ascolta il file da sé, lo si ascolta qui.
+  #watchDeparture(path: string): void {
+    const { host } = this.#owner;
+    watchDeparture(path, this.#bodyLife ??= openLifetime(), {
+      resolve: () => host.port.resolve(this.embed.page, host.hostDoc()),
+      departures: (left) => host.port.departures(left),
+    }, () => this.#again());
+  }
+
+  /// Un passo di un PDF (T49): la citazione con la fonte (`passageQuote`).
   #showPassage(path: string, passage: PdfPassage): void {
     const body = this.#freshBody();
     const life = openLifetime();
     this.#bodyLife = life;
     this.#setState("passage");
     delete this.root.dataset.cardMode;
-    const quote = element("blockquote", "live-card-excerpt");
-    const text = element("p", "live-card-excerpt-wait", liveStrings.t("live_card.passage.wait"));
-    const source = element("footer", "live-card-excerpt-source");
-    const figure = iconNode(KIND_ICON.pdf);
-    if (figure) source.append(figure);
-    const name = element("span", "live-card-excerpt-name", liveStrings.t("live_card.passage.source", {
-      name: fileName(path),
-      page: String(passage.page),
-    }));
-    name.title = path;
-    const go = element("button", "live-card-excerpt-go", liveStrings.t("live_card.passage.page"));
-    go.type = "button";
-    life.listen(go, "click", (event: MouseEvent) => {
-      event.stopPropagation();
-      this.#owner.host.port.open(path, `#page=${passage.page}`);
-    });
-    source.append(name, go);
-    quote.append(text, source);
-    body.append(quote);
+    body.append(passageQuote(path, passage, iconNode(KIND_ICON.pdf), life, () => this.#owner.host.port.open(path, `#page=${passage.page}`)));
+    this.#watchDeparture(path);
   }
 
-  #showUnsupported(path: string): void {
+  #showUnsupported(path: string, loaded: boolean): void {
     const body = this.#freshBody();
     this.#setState("unsupported");
     delete this.root.dataset.cardMode;
-    const kind = (extensionOf(path) ?? t("canvas.kind.file")).toUpperCase();
-    const box = element("div", "live-card-unsupported");
-    const message = element("div", "live-card-message", liveStrings.t("live_card.unsupported", { kind, path }));
-    message.title = path;
-    box.append(message, element("div", "live-card-hint", liveStrings.t("live_card.unsupported_hint")));
-    body.append(box);
+    body.append(loaded ? unsupportedBox(path) : unloadedBox(this.#bodyLife = openLifetime(), () => this.#again()));
+    this.#watchDeparture(path);
   }
 
   #showFailure(error: unknown): void {
@@ -1066,21 +1021,15 @@ export class LiveCard {
   }
 
   /// «A tutta pagina»: la scheda alta quanto la vista della nota, e ritorno.
+  #unfill: (() => void) | null = null;
   #toggleFull(): void {
-    const full = this.root.dataset.cardFull !== "true";
+    const full = this.#unfill === null;
     const button = this.#head.querySelector<HTMLButtonElement>(".live-card-full");
-    if (full) {
-      const height = editorOf(this.root)?.scrollDOM.clientHeight ?? 0;
-      if (height > 0) this.root.style.setProperty("--live-card-full", `${height}px`);
-      this.root.dataset.cardFull = "true";
-    } else {
-      delete this.root.dataset.cardFull;
-      this.root.style.removeProperty("--live-card-full");
-    }
+    this.#unfill?.();
+    this.#unfill = full ? fillPage(this.root, editorOf(this.root)?.scrollDOM, () => this.#cardView?.resize?.()) : null;
     if (button) {
       button.setAttribute("aria-pressed", String(full));
-      const label = button.querySelector(".live-card-label");
-      if (label) label.textContent = liveStrings.t(full ? "live_card.full_back" : "live_card.full");
+      button.querySelector(".live-card-label")!.textContent = liveStrings.t(full ? "live_card.full_back" : "live_card.full");
     }
     if (full) this.root.scrollIntoView({ block: "start" });
     this.#cardView?.resize?.();
@@ -1100,6 +1049,7 @@ export class LiveCard {
   destroy(): void {
     if (this.#life.closed) return;
     if (this.#owner.activeCard() === this) this.#owner.leave(this, { choose: false, focus: false });
+    this.#unfill?.();
     this.#bodyLife?.close();
     this.#bodyLife = null;
     this.#cardView = null;
@@ -1437,6 +1387,11 @@ export class LiveCards {
     return true;
   }
 
+  /// La scheda lì si attiva? Una riga, un estratto e un file mancante no.
+  activatesAt(view: EditorView, lineFrom: number): boolean {
+    return this.find(view, lineFrom)?.state === "view";
+  }
+
   /// Invio sul blocco scelto: se è una scheda, la attiva.
   activateAt(view: EditorView, lineFrom: number): boolean {
     const card = this.find(view, lineFrom);
@@ -1493,10 +1448,15 @@ export class LiveCards {
     if (!view || !this.host.editable()) return false;
     const range = card.range();
     if (range === null) return false;
-    const spec = relinkEmbedIn(view.state, range, path);
-    if (!spec) return false;
-    view.dispatch(spec);
-    return true;
+    return this.#rename(view, relinkEmbedIn(view.state, range, path), path);
+  }
+
+  /// Scrive l'embed col nome nuovo, o dice che `name` in un collegamento non
+  /// si scrive: il gesto non resta muto.
+  #rename(view: EditorView, spec: TransactionSpec | null, name: string): boolean {
+    if (spec) view.dispatch(spec);
+    else this.host.notify?.(liveStrings.t("live_card.unwritable", { name }));
+    return spec !== null;
   }
 
   /// «Scegli di nuovo» (T43): l'embed nomina la parte `part` dello stesso
@@ -1504,12 +1464,8 @@ export class LiveCards {
   repart(card: LiveCard, part: string): boolean {
     const view = editorOf(card.root);
     if (!view || !this.host.editable()) return false;
-    const pos = positionOf(view, card.root);
-    if (pos === null) return false;
-    const spec = repartEmbedAt(view.state, view.state.doc.lineAt(pos).from, part);
-    if (!spec) return false;
-    view.dispatch(spec);
-    return true;
+    const range = card.range();
+    return range !== null && this.#rename(view, repartEmbedIn(view.state, range, part), part);
   }
 
   /// «Estrai» (T49): sotto la scheda, un paragrafo con l'estratto del pezzo
@@ -1555,10 +1511,10 @@ export class LiveCards {
     const boards = this.host.boards;
     const path = card.path;
     if (!boards || path === null || !this.canAnnotate(card)) return false;
-    const kit = await this.host.port.load().catch(() => null);
-    if (!kit?.annotationBoard || card.destroyed) return false;
     this.#annotating = true;
     try {
+      const kit = await this.host.port.load().catch(() => null);
+      if (!kit?.annotationBoard || card.destroyed) return false;
       const body = card.root.querySelector<HTMLElement>(".live-card-body");
       const width = Math.round(body?.clientWidth || card.root.clientWidth || 640);
       const height = Math.round(body?.clientHeight || 400);
@@ -1607,6 +1563,15 @@ export class LiveCards {
     const card = this.#active;
     if (!card || card.destroyed || card.kind !== "sheet" || card.state !== "view") return null;
     return { open: () => card.open(), context: card.cellContext };
+  }
+
+  /// La nota ha smesso di scriversi, o ha ripreso (`EditorSurface.setReadOnly`):
+  /// la scheda attiva esce, e chi scriveva nel suo file smette; ogni scheda
+  /// offre ciò che adesso si può fare.
+  editableChanged(): void {
+    const active = this.#active;
+    if (active) this.leave(active, { choose: false, focus: active.root.contains(active.root.ownerDocument.activeElement) });
+    for (const card of this.#cards.values()) card.editableChanged();
   }
 
   /// La luce o il tema sono cambiati (`EditorSurface.setTheme`): ogni scheda

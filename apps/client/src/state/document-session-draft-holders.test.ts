@@ -88,4 +88,41 @@ describe("la bozza prima del file con più superfici che tengono testo", () => {
     expect(api.saveDraft).toHaveBeenLastCalledWith(DOC, "B v2 A", "rev-2", null, textRevision("v2"));
     expect(sessions.inspect(DOC)).toMatchObject({ text: "B v2 A", dirty: true });
   });
+
+  it("chi chiude mette in bozza anche il testo di un documento pulito che la superficie non riesce a dare", async () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    const api = fakeApi();
+    const sessions = new DocumentSessionCollection(api);
+    await sessions.read(DOC);
+    let tell: (pending: boolean) => void = () => {};
+    sessions.attachSurface(DOC, {
+      id: "foglio",
+      sync: () => {},
+      pendingText: () => "testo tenuto",
+      commitPending: () => Promise.reject(new Error("rifiutato")),
+      watchPending: (listener) => { tell = listener; return () => {}; },
+    });
+    tell(true);
+
+    expect(await sessions.flushBeforeClose()).toEqual([]);
+    expect(api.saveDraft).toHaveBeenCalledWith(DOC, "testo tenuto", "rev-1");
+    quiet.mockRestore();
+  });
+
+  it("se nemmeno la bozza si scrive, chi chiude lo sa", async () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    const api = fakeApi();
+    api.saveDraft = vi.fn(async () => { throw new Error("disco pieno"); });
+    const sessions = new DocumentSessionCollection(api);
+    await sessions.read(DOC);
+    sessions.attachSurface(DOC, {
+      id: "foglio",
+      sync: () => {},
+      pendingText: () => "testo tenuto",
+      commitPending: () => Promise.reject(new Error("rifiutato")),
+      watchPending: (listener) => { listener(true); return () => {}; },
+    });
+    expect(await sessions.flushBeforeClose()).toEqual([DOC]);
+    quiet.mockRestore();
+  });
 });

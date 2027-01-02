@@ -332,6 +332,8 @@ export const documentMethods = {
     }
     if (compiled.patches.length === 0) return null;
     if (!this._commit(compiled.patches, "input")) {
+      // Un nucleo perso si riapre da sé, e lo dice la barra: qui è un rifiuto.
+      if (refused !== null && this._core && !this._destroyed) this._showNotice(t(refused));
       if (!this._destroyed) this._drawToolbar();
       return null;
     }
@@ -341,9 +343,11 @@ export const documentMethods = {
    * Chiede al nucleo se il testo di adesso si riscrive: un'anteprima senza
    * toppe passa dallo stesso ritocco di ogni commit, e un testo che il
    * ritocco rifiuta (una chiave doppia, anche annidata in un campo
-   * sconosciuto) risponde `rejected`. Allora la tela resta da guardare: il
-   * campo aperto si chiude come per la sola lettura del pannello, e l'avviso
-   * della barra dice perché. Un nucleo assente o morto non risponde: la
+   * sconosciuto) risponde `rejected`. Allora la tela resta da guardare e
+   * l'avviso della barra dice perché: senza testo in sospeso il campo aperto
+   * si chiude come per la sola lettura del pannello; con del testo in sospeso
+   * resta aperto col suo testo (così si può copiare, e quando la lavagna
+   * torna scrivibile si registra). Un nucleo assente o morto non risponde: la
    * risposta di prima resta finché `_revive` non riapre il testo.
    */
   _checkWritable(this: CanvasEngine): void {
@@ -364,7 +368,7 @@ export const documentMethods = {
     if (unwritable === this._unwritable) return;
     if (unwritable) {
       this._unwritable = true;
-      this._closeField(true);
+      if (this._pending === null) this._closeField(true);
       this._cancelGestures();
     } else {
       this._unwritable = false;

@@ -1,16 +1,21 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { calls, outcome, delivered, saved } = vi.hoisted(() => ({
+const { calls, vaults, flushing, outcome, delivered, saved, asked, notices } = vi.hoisted(() => ({
+  asked: { during: () => {} },
+  notices: [] as string[],
   calls: [] as Array<{ id: string; args: Record<string, unknown>; mode: string }>,
+  vaults: [] as unknown[],
+  flushing: { during: () => {} },
   outcome: { value: null as unknown },
   delivered: [] as string[],
   saved: [] as Array<{ title: string; target: unknown }>,
 }));
 vi.mock("../host/ipc", () => ({
   api: {
-    invokeCommand: async (id: string, args: Record<string, unknown>, mode: string) => {
+    invokeCommand: async (id: string, args: Record<string, unknown>, mode: string, vault?: string) => {
       calls.push({ id, args, mode });
+      vaults.push(vault);
       return outcome.value;
     },
   },
@@ -20,14 +25,17 @@ vi.mock("../ui/palette", () => ({
   deliverOutcome: async (_outcome: unknown, _host: unknown, id: string) => void delivered.push(id),
 }));
 vi.mock("../state/palette-host", () => ({
-  paletteHost: { onEffect: () => {}, notify: () => {}, flushPendingSave: async () => [] as string[] },
+  paletteHost: { onEffect: () => {}, notify: () => {}, flushPendingSave: async () => (flushing.during(), [] as string[]) },
 }));
-vi.mock("../state/bookmarks", () => ({
-  addBookmark: (title: string, target: unknown) => (saved.push({ title, target }), { id: "b1" }),
+vi.mock("../state/bookmarks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../state/bookmarks")>()),
+  addBookmark: async (title: string, target: unknown) => (saved.push({ title, target }), { id: "b1" }),
 }));
-vi.mock("../ui/dialogs", () => ({ promptText: async () => "Le mie note" }));
-vi.mock("../ui/notify", () => ({ notify: () => {} }));
+vi.mock("../ui/dialogs", () => ({ promptText: async () => (asked.during(), "Le mie note") }));
+vi.mock("../ui/notify", () => ({ notify: (text: string) => void notices.push(text) }));
 
+import { t } from "../i18n/strings";
+import { enterVaultVisit, leaveVaultVisit, state } from "../state/store";
 import { openLifetime, type Lifetime } from "../ui/lifetime";
 import { mountSearchTools, type Replacement, type SearchTools } from "./search-tools";
 
@@ -158,12 +166,48 @@ describe("sostituisci", () => {
     expect(reruns).toBe(1);
   });
 
+  it("«Applica» nomina il vault dell'anteprima, e non scrive in quello aperto intanto", async () => {
+    enterVaultVisit("/A");
+    try {
+      open();
+      button("Anteprima…").click();
+      await settle();
+      button("Applica").click();
+      await settle();
+      expect(calls[calls.length - 1]!.mode).toBe("apply");
+      expect(vaults[vaults.length - 1]).toBe("/A");
+
+      button("Anteprima…").click();
+      await settle();
+      calls.length = 0;
+      flushing.during = () => { leaveVaultVisit(); enterVaultVisit("/B"); };
+      button("Applica").click();
+      await settle();
+      expect(calls).toEqual([]);
+    } finally {
+      flushing.during = () => {};
+      state.vaultRoot = "";
+    }
+  });
+
   it("whole_word parte solo se la parola intera è accesa", async () => {
     target = { find: "foo", docs: ["a.md"], wholeWord: true };
     open();
     button("Anteprima…").click();
     await settle();
     expect(calls[0]!.args).toMatchObject({ whole_word: true });
+  });
+
+  it("dice quante note trovate restano com'erano, e perché", async () => {
+    target = { find: "foo", docs: ["a.md", "Foo.md", "FOO.md"], wholeWord: false };
+    open();
+    button("Anteprima…").click();
+    await settle();
+    expect(document.querySelector(".search-replace-plan")?.textContent).toContain("Altre 2 note trovate restano come sono");
+    target = { find: "foo", docs: ["a.md"], wholeWord: false };
+    button("Anteprima…").click();
+    await settle();
+    expect(document.querySelector(".search-replace-plan")?.textContent).not.toContain("com");
   });
 
   it("una query che non è testo semplice lo dice e non chiede niente", async () => {
@@ -198,5 +242,27 @@ describe("salva ricerca", () => {
     button("Salva ricerca").click();
     await settle();
     expect(saved).toEqual([{ title: "Le mie note", target: { k: "search", query: "foo" } }]);
+  });
+
+  it("con l'espressione regolare accesa la salva fra barre, come la barra la rilegge", async () => {
+    button(".*").click();
+    button("Salva ricerca").click();
+    await settle();
+    expect(saved).toEqual([{ title: "Le mie note", target: { k: "search", query: "/foo/" } }]);
+  });
+
+  it("se nel frattempo il vault è cambiato non la salva nell'altro, e lo dice", async () => {
+    state.vaultRoot = "/A";
+    asked.during = () => { state.vaultRoot = "/B"; };
+    notices.length = 0;
+    try {
+      button("Salva ricerca").click();
+      await settle();
+      expect(saved).toEqual([]);
+      expect(notices).toEqual([t("bookmarks.vault_changed")]);
+    } finally {
+      asked.during = () => {};
+      state.vaultRoot = "";
+    }
   });
 });

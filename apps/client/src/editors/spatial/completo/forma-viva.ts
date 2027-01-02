@@ -15,8 +15,9 @@
 
 import { openDialog } from "../../../kit/dialog";
 import { numberField, type NumberField } from "../../../kit/number-field";
-import { openLifetime, type Lifetime } from "../../../ui/lifetime";
+import type { Lifetime } from "../../../ui/lifetime";
 import { t, type DrawKey } from "../strings";
+import { numeriLeggibili } from "./opzioni";
 
 /// Il tipo di un angolo, come `CornerKind` del motore.
 export type TipoAngolo = "round" | "invertedRound" | "chamfer";
@@ -103,6 +104,12 @@ const PROBLEMI: Readonly<Record<string, DrawKey>> = {
   relative: "draw.properties.problem.relative",
 };
 
+/// Quanti lati può avere un poligono: oltre, il motore si ferma qui senza dirlo.
+const LATI_MASSIMI = 1000;
+/// La lunghezza più grande, nella scena, che i campi del poligono mandano: sotto il limite del motore
+/// (`MAX_COORD`) anche quando la radice del disegno ha una scala.
+const LUNGHEZZA_MASSIMA = 100_000;
+
 /// Gli angoli del rettangolo nell'ordine dei suoi campi, coi loro nomi.
 const ANGOLI_RETTANGOLO: readonly [number, DrawKey][] = [
   [0, "draw.forma.alto.sinistra"],
@@ -118,6 +125,7 @@ function campo(
   misura: { readonly unita: string; readonly decimali: number },
   conferma: (v: number) => void,
   minimo?: number,
+  massimo?: number,
 ): NumberField {
   return numberField({
     label: t(chiave),
@@ -125,6 +133,7 @@ function campo(
     unit: misura.unita,
     places: misura.decimali,
     ...(minimo === undefined ? {} : { min: minimo }),
+    ...(massimo === undefined ? {} : { max: massimo }),
     mixedText: "",
     problem: (problema) => (problema === "mixed" ? t("draw.properties.problem.mixed") : t(PROBLEMI[problema] ?? "draw.properties.problem.syntax", { units: misura.unita })),
     onCommit: (v) => {
@@ -228,7 +237,7 @@ export function righeForma(vita: Lifetime, forma: FormaViva, l: Lunghezza, azion
     const griglia = document.createElement("div");
     griglia.className = "draw-transform-grid draw-shape-polygon";
     griglia.append(
-      campo(vita, "draw.forma.lati", forma.lati ?? 3, { unita: "", decimali: 0 }, (v) => azioni.esegui({ sides: Math.max(3, Math.round(v)) }), 3).element,
+      campo(vita, "draw.forma.lati", forma.lati ?? 3, { unita: "", decimali: 0 }, (v) => azioni.esegui({ sides: Math.max(3, Math.round(v)) }), 3, LATI_MASSIMI).element,
       campo(vita, "draw.forma.angolo", forma.angolo ?? null, { unita: "°", decimali: 1 }, (v) => azioni.esegui({ polygonAngle: v })).element,
     );
     if (angoli !== null) {
@@ -240,9 +249,12 @@ export function righeForma(vita: Lifetime, forma: FormaViva, l: Lunghezza, azion
     }
     const lunghezza = (v: number | null | undefined): number | null => (v === null || v === undefined ? null : l.dallaScena(v) - l.dallaScena(0));
     const allaScena = (v: number): number => l.allaScena(v) - l.allaScena(0);
+    // Zero non è un raggio né un lato: il motore lo rifiuta. Il più piccolo è quello che il campo mostra.
+    const minima = 10 ** -l.decimali;
+    const massima = lunghezza(LUNGHEZZA_MASSIMA) ?? undefined;
     griglia.append(
-      campo(vita, "draw.forma.raggio", lunghezza(forma.raggio), misura, (v) => azioni.esegui({ polygonRadius: allaScena(v) }), 0).element,
-      campo(vita, "draw.forma.lato", lunghezza(forma.lato), misura, (v) => azioni.esegui({ sideLength: allaScena(v) }), 0).element,
+      campo(vita, "draw.forma.raggio", lunghezza(forma.raggio), misura, (v) => azioni.esegui({ polygonRadius: allaScena(v) }), minima, massima).element,
+      campo(vita, "draw.forma.lato", lunghezza(forma.lato), misura, (v) => azioni.esegui({ sideLength: allaScena(v) }), minima, massima).element,
     );
     const uguali = document.createElement("button");
     uguali.type = "button";
@@ -295,9 +307,9 @@ export interface SceltaAngoli {
 }
 
 /// La finestra «Angoli…»: tipo e raggio, partendo da quelli comuni agli angoli (arrotondato e 0 se
-/// diversi). `null` se si annulla.
-export function chiediAngoli(angoli: AngoliForma, l: Lunghezza): Promise<SceltaAngoli | null> {
-  const vita = openLifetime();
+/// diversi). `null` se si annulla, o se il disegno (`life`) si chiude prima.
+export function chiediAngoli(angoli: AngoliForma, l: Lunghezza, life: Lifetime): Promise<SceltaAngoli | null> {
+  const vita = life.child();
   const corpo = document.createElement("div");
   corpo.className = "draw-shape-corners-dialog-body";
   let scelto: TipoAngolo = angoli.tipo ?? "round";
@@ -329,6 +341,7 @@ export function chiediAngoli(angoli: AngoliForma, l: Lunghezza): Promise<SceltaA
     ],
     dismissValue: "annulla",
     lifetime: vita,
+    confirm: (scelta) => scelta !== "ok" || numeriLeggibili(corpo, [raggio]),
     submit: "apply",
     className: "draw-shape-corners-dialog",
   });

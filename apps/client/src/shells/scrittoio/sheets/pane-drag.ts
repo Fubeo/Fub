@@ -9,7 +9,7 @@
 import { t } from "../../../i18n/strings";
 import { synchronize } from "../../../state/document-controller";
 import { layout } from "../../../state/layout";
-import { movePane, swapPanes, type PaneEdge } from "../../../state/layout-moves";
+import { movePane, movePaneOuter, swapPanes, type PaneEdge } from "../../../state/layout-moves";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 import { closeContextMenu } from "../../../ui/menu";
 import { byId } from "../frame/dom";
@@ -236,7 +236,10 @@ export function mountPaneDrag(lifetime: Lifetime): void {
     const changed =
       chosen.kind === "swap"
         ? swapPanes(fromId, chosen.targetId)
-        : chosen.edge !== "center" && movePane(fromId, chosen.targetId, chosen.edge);
+        : chosen.edge !== "center" &&
+          (chosen.outer
+            ? movePaneOuter(fromId, chosen.edge)
+            : movePane(fromId, chosen.targetId, chosen.edge));
     if (changed) synchronize();
   };
 
@@ -259,6 +262,9 @@ export function mountPaneDrag(lifetime: Lifetime): void {
     const paneEl = head.closest<HTMLElement>(".pane[data-pane]");
     const id = paneEl ? paneIdOf(paneEl) : null;
     if (!paneEl || !id) return;
+
+    // Chiude un eventuale trascinamento rimasto aperto prima di avviarne un altro.
+    cancelDrag?.();
 
     const x0 = event.clientX;
     const y0 = event.clientY;
@@ -293,6 +299,7 @@ export function mountPaneDrag(lifetime: Lifetime): void {
     dragLife.listen(window, "pointermove", onMove, { capture: true });
     dragLife.listen(window, "pointerup", onUp, { capture: true });
     dragLife.listen(window, "pointercancel", onCancel, { capture: true });
+    dragLife.listen(window, "blur", () => onCancel());
   });
 
   lifetime.add(() => {

@@ -115,14 +115,26 @@ export function checkProblemText(problem: CanvasCheckProblem | undefined): strin
   });
 }
 
+/** Un tratto della lavagna: lo stesso id può stare in due livelli. */
+export function strokeKey(layer: unknown, id: string): string {
+  return JSON.stringify([layer, id]);
+}
+
 /**
  * Il riassunto in una frase: quante schede nascono, si spostano, cambiano
  * misura o campi, quante si tolgono, lo stesso per archi e tratti, e se
  * cambia l'ordine. Le schede di `updated` (quelle che «Aggiorna le schede»
  * riscrive) si contano a parte, come aggiornate. `""` se la lista non cambia
  * niente.
+ *
+ * I tratti di `restacked` (`strokeKey`) si riscrivono uguali, per restare
+ * sopra a uno cambiato: non si contano.
  */
-export function summaryText(summary: CanvasSummary, updated: ReadonlySet<string> = new Set()): string {
+export function summaryText(
+  summary: CanvasSummary,
+  updated: ReadonlySet<string> = new Set(),
+  restacked: ReadonlySet<string> = new Set(),
+): string {
   const parts: string[] = [];
   const say = (count: number, key: string): void => {
     if (count > 0) parts.push(plural(count, `canvas.paste_code.${key}.one` as Key, `canvas.paste_code.${key}` as Key));
@@ -138,7 +150,7 @@ export function summaryText(summary: CanvasSummary, updated: ReadonlySet<string>
   say(summary.edges_changed.length, "edges_changed");
   say(summary.edges_removed.length, "edges_removed");
   say(summary.strokes_added?.length ?? 0, "strokes_added");
-  say(summary.strokes_changed?.length ?? 0, "strokes_changed");
+  say((summary.strokes_changed ?? []).filter((stroke) => !restacked.has(strokeKey(stroke.layer, stroke.id))).length, "strokes_changed");
   say(summary.strokes_removed?.length ?? 0, "strokes_removed");
   if (summary.order_changed) parts.push(t("canvas.paste_code.order"));
   return parts.join(", ");

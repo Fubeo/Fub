@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EditorSurface } from "../core/registry";
 import { createFakeHost, type FakeHost } from "../../host/fake";
 import { notify } from "../../ui/notify";
-import { mountVectorSurfaceLazily } from "./lazy";
+import { mountDrawingSurface, mountPdfSurfaceLazily, mountVectorSurfaceLazily } from "./lazy";
 import { doc } from "./scene/test-support";
 import { LAYER } from "./tools/test-support";
 
@@ -262,5 +262,50 @@ describe("la finestra «Esporta»", () => {
     [...modal.querySelectorAll("button")].find((button) => button.textContent === "Annulla")!.click();
     expect(await opening).toBeNull();
     for (const each of document.querySelectorAll(".modale")) each.remove();
+  });
+});
+
+describe("il file che cambia nome", () => {
+  it("prima che il codice arrivi: la superficie nasce col nome nuovo", async () => {
+    const lazy = mount();
+    lazy.buffer!.setDoc(SOURCE);
+    lazy.followRename!("altrove/villa.svg");
+    const nomi: string[] = [];
+    const vero = await import("./surface");
+    loader.resolve({ ...vero, mountVectorSurface: (context, options) => {
+      nomi.push(context.documentId);
+      return vero.mountVectorSurface(context, options);
+    } });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(nomi).toEqual(["altrove/villa.svg"]);
+  });
+
+  it("dopo: resta montata, e le immagini si cercano dal nome nuovo", async () => {
+    const url = vi.fn(async (_path: string, _from: string) => null);
+    surface = mountDrawingSurface(
+      "vector",
+      { paneId: "p1", documentId: "disegni/casa.svg", parent },
+      { onChange: () => {}, onSelectionChange: () => {}, drawingImages: { url, read: vi.fn() } } as never,
+    );
+    const con = (name: string): string => SOURCE.replace("</g>", `<image id="o5a5a5a5a" x="0" y="0" width="9" height="9" href="${name}"/></g>`);
+    surface.buffer!.setDoc(con("uno.png"));
+    await vi.waitFor(() => expect(url).toHaveBeenCalled(), 20_000);
+    expect(url.mock.lastCall!.slice(0, 2)).toEqual(["uno.png", "disegni/casa.svg"]);
+    const root = parent.querySelector(".vector-surface");
+    surface.followRename!("altrove/villa.svg");
+    url.mockClear();
+    surface.buffer!.syncDoc(con("due.png"));
+    await vi.waitFor(() => expect(url).toHaveBeenCalled(), 5_000);
+    expect(url.mock.lastCall!.slice(0, 2)).toEqual(["due.png", "altrove/villa.svg"]);
+    expect(parent.querySelector(".vector-surface")).toBe(root);
+  }, 30_000);
+
+  it("le annotazioni di un PDF non lo seguono: la shell le rimonta", () => {
+    surface = mountPdfSurfaceLazily(
+      { paneId: "p1", documentId: "carte/atto.pdf", parent },
+      { onChange: () => {}, onSelectionChange: () => {} } as never,
+      () => new Promise(() => {}),
+    );
+    expect(surface.followRename).toBeUndefined();
   });
 });

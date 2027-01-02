@@ -81,7 +81,7 @@
 //! indice perso renderebbe le versioni irraggiungibili, visto che il nome della
 //! cartella è un'impronta e le impronte non si invertono.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::sync::{Arc, Mutex};
 
 use fub_abi::command::{
@@ -90,16 +90,17 @@ use fub_abi::command::{
 };
 use fub_abi::edit::Fnv1a;
 use fub_abi::event::{Event, EventKind, EventMask, Notice, Severity};
+use fub_abi::locale::civil_from_days;
 use fub_abi::model::DocId;
-use fub_abi::rules::media;
+use fub_abi::rules::{media, trash};
 use fub_abi::schema::SchemaVersion;
 use fub_abi::session::ContextMask;
 use fub_abi::settings::{SettingKind, SettingSpec};
 use fub_abi::text::{Arg, StringCatalog, Text};
 use fub_abi::traits::{
     CommandProvider, EntryKind, EventHandler, FolderScope, HostApi, HostQuery, IndexQuery,
-    IndexResult, ReadApi, VaultEntry, VaultRead, ViewInstance, ViewInterests, ViewProvider,
-    ViewSpec, ViewSurface,
+    IndexResult, ReadApi, TrashEntry, VaultEntry, VaultRead, ViewInstance, ViewInterests,
+    ViewProvider, ViewSpec, ViewSurface,
 };
 use fub_abi::ui::{ActionRef, Intent, UiAction, UiKind, UiNode, ViewUpdate};
 use fub_abi::PluginError;
@@ -196,6 +197,8 @@ const DIFF_TRUNCATED_ONE: &str = "diff.truncated.one";
 const DIFF_BINARY: &str = "diff.binary";
 const DIFF_CURRENT_TOO_LARGE: &str = "diff.current_too_large";
 const RESTORE_TOO_LARGE: &str = "restore.too_large";
+const RESTORE_CHANGED: &str = "restore.changed";
+const RESTORE_UNSAVED: &str = "restore.unsaved";
 /// Il titolo di una riga e dell'anteprima: **l'istante**, declinato. È una
 /// chiave e non un `Arg::timestamp` nudo perché un `Text::Message` senza
 /// template nel catalogo ricade sulla chiave nuda — e prima di questa chiave
@@ -276,8 +279,8 @@ pub use handler::VersioningHandler;
 use persist::fresh_dir;
 use persist::{
     blob, cap_in_mib, entries, history_changed, load_index, load_legacy_unregistered_index,
-    meta_names, over_the_cap, prune, read_index, rebuild_from_store, relocate, snapshot_name,
-    sweep, unread_over_the_cap, write_index, Batch,
+    meta_names, over_the_cap, prune, read_index, rebuild_from_store, relocate, size_of,
+    snapshot_name, strays_in, sweep, unclaimed, unread_over_the_cap, write_index, Batch,
 };
 #[cfg(test)]
 use store::BAND_DAILY;

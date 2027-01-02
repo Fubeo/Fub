@@ -53,6 +53,16 @@ const MAX_PARSE_DEPTH: usize = 4 * MAX_FORMULA_DEPTH;
 /// Tetti sugli intermedi PRIMA di concat/allocazione (non solo JSON finale).
 pub const MAX_TEXT_BYTES: usize = 256 * 1024;
 pub const MAX_TEXT_LIST_ITEMS: usize = 10_000;
+/// Il peso di un valore che una formula **costruisce**, tutto compreso
+/// ([`BaseValue::weight`]): il tetto degli elementi conta un livello solo, e
+/// una lista di liste cresce lo stesso. È quanto pesa al più la risposta di
+/// una Base: un valore più grande non arriverebbe comunque a chi legge.
+pub const MAX_VALUE_BYTES: usize = 8 * 1024 * 1024;
+/// Quanti livelli di liste e oggetti ha un valore costruito: copiarlo e
+/// liberarlo scende di un frame per livello.
+pub const MAX_VALUE_DEPTH: usize = 64;
+/// Quanto può costruire in tutto una valutazione, per passo di budget.
+const BUILT_BYTES_PER_STEP: u64 = 64 * 1024;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -133,6 +143,61 @@ pub enum BaseValue {
 }
 
 impl BaseValue {
+    /// I byte che il valore tiene in memoria, coi suoi elementi; `None` oltre
+    /// [`MAX_VALUE_BYTES`] o [`MAX_VALUE_DEPTH`]. Si ferma al tetto: misurare
+    /// non costa più di quanto è ammesso.
+    pub fn weight(&self) -> Option<usize> {
+        let mut left = MAX_VALUE_BYTES;
+        self.take_from(&mut left)?;
+        Some(MAX_VALUE_BYTES - left)
+    }
+
+    /// Toglie il peso del valore da un tetto diviso fra più valori; `None` se
+    /// non ci sta.
+    pub fn take_from(&self, left: &mut usize) -> Option<()> {
+        self.weigh(left, 0)
+    }
+
+    /// Toglie da `left` il peso del valore, che sta a `depth` livelli.
+    fn weigh(&self, left: &mut usize, depth: usize) -> Option<()> {
+        if depth > MAX_VALUE_DEPTH {
+            return None;
+        }
+        let label = |label: &Option<String>| label.as_ref().map_or(0, String::len);
+        let text = match self {
+            Self::Text(text) => text.len(),
+            Self::File {
+                path: name,
+                label: l,
+            }
+            | Self::Link {
+                target: name,
+                label: l,
+            } => name.len() + label(l),
+            Self::List(items) => {
+                for item in items {
+                    item.weigh(left, depth + 1)?;
+                }
+                0
+            }
+            Self::Object(fields) => {
+                for (key, value) in fields {
+                    *left = left.checked_sub(size_of::<String>() + key.len())?;
+                    value.weigh(left, depth + 1)?;
+                }
+                0
+            }
+            Self::Empty
+            | Self::Number(_)
+            | Self::Bool(_)
+            | Self::Date(_)
+            | Self::Duration(_)
+            | Self::Error(_) => 0,
+        };
+        *left = left.checked_sub(size_of::<Self>() + text)?;
+        Some(())
+    }
+
     pub fn display(&self) -> String {
         self.display_capped(MAX_TEXT_BYTES)
     }
@@ -143,7 +208,13 @@ impl BaseValue {
         match self {
             Self::Empty => String::new(),
             Self::Number(n) => {
-                if n.fract() == 0.0 && n.is_finite() {
+                // Solo gli interi dentro i64 passano dal cast: oltre si usa il
+                // testo di f64 per evitare la saturazione a i64::MAX/MIN.
+                if n.fract() == 0.0
+                    && n.is_finite()
+                    && *n >= i64::MIN as f64
+                    && *n < (1u64 << 63) as f64
+                {
                     format!("{}", *n as i64)
                 } else {
                     format!("{n}")
@@ -162,7 +233,7 @@ impl BaseValue {
                     }
                     out.push_str(&item.display_capped(cap.saturating_sub(out.len())));
                     if out.len() > cap {
-                        out.truncate(cap);
+                        out.truncate(out.floor_char_boundary(cap));
                         break;
                     }
                 }
@@ -202,11 +273,26 @@ impl BaseValue {
 #[derive(Clone, Debug)]
 pub struct EvalBudget {
     pub steps_left: u64,
+    /// Byte che le formule possono ancora costruire, buttati via compresi.
+    built_left: u64,
 }
 
 impl EvalBudget {
     pub fn new(steps: u64) -> Self {
-        Self { steps_left: steps }
+        Self {
+            steps_left: steps,
+            built_left: steps.saturating_mul(BUILT_BYTES_PER_STEP),
+        }
+    }
+
+    /// Addebita un valore appena costruito.
+    fn built(&mut self, value: &BaseValue) -> Result<(), EvalError> {
+        let weight = value.weight().ok_or(EvalError::Budget)?;
+        self.built_left = self
+            .built_left
+            .checked_sub(weight as u64)
+            .ok_or(EvalError::Budget)?;
+        Ok(())
     }
 
     fn step(&mut self) -> Result<(), EvalError> {
@@ -330,6 +416,7 @@ impl Formula {
         }
         let mut parser = Parser::new(source);
         let ast = parser.parse_expr().map_err(EvalError::Parse)?;
+        parser.expect_eof().map_err(EvalError::Parse)?;
         let mut dependencies = Vec::new();
         collect_formula_deps(&ast, &mut dependencies);
         dependencies.sort();
@@ -779,7 +866,9 @@ fn call_known(name: &str, args: Vec<BaseValue>, ctx: &RowContext) -> Result<Base
                 }
                 let items = text
                     .split(',')
-                    .map(|tag| BaseValue::Text(tag.trim().to_string()))
+                    .map(str::trim)
+                    .filter(|tag| !tag.is_empty())
+                    .map(|tag| BaseValue::Text(tag.to_string()))
                     .collect::<Vec<_>>();
                 Ok(BaseValue::List(items))
             }
@@ -906,12 +995,23 @@ fn call_known(name: &str, args: Vec<BaseValue>, ctx: &RowContext) -> Result<Base
         }
         "sort" => {
             let mut items = list_arg(&args[0], name)?;
-            items.sort_by_key(sort_key);
+            items.sort_by_cached_key(sort_key);
             Ok(BaseValue::List(items))
         }
         "flat" => {
             let items = list_arg(&args[0], name)?;
-            let mut out = Vec::new();
+            let mut total: usize = 0;
+            for item in &items {
+                let add = match item {
+                    BaseValue::List(inner) => inner.len(),
+                    _ => 1,
+                };
+                total = total.saturating_add(add);
+                if total > MAX_TEXT_LIST_ITEMS {
+                    return Err(EvalError::Value("lista oltre il limite".to_string()));
+                }
+            }
+            let mut out = Vec::with_capacity(total);
             for item in items {
                 match item {
                     BaseValue::List(inner) => out.extend(inner),
@@ -952,520 +1052,4 @@ fn title_case(text: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn ctx() -> RowContext {
-        RowContext {
-            props: BTreeMap::from([
-                ("status".into(), BaseValue::Text("done".into())),
-                ("rating".into(), BaseValue::Number(4.5)),
-                (
-                    "tags".into(),
-                    BaseValue::List(vec![BaseValue::Text("a".into())]),
-                ),
-            ]),
-            file: BTreeMap::from([("name".into(), BaseValue::Text("note.md".into()))]),
-            container: BTreeMap::from([("folder".into(), BaseValue::Text("Projects".into()))]),
-            formulas: BTreeMap::new(),
-            now_ms: 0,
-            linked: Arc::default(),
-            linked_from: BTreeMap::new(),
-        }
-    }
-
-    fn value_of(source: &str) -> BaseValue {
-        let formula = Formula::parse(source).unwrap();
-        formula.evaluate(&ctx(), &mut EvalBudget::new(MAX_FORMULA_STEPS))
-    }
-
-    #[test]
-    fn tipi_operatori_e_funzioni() {
-        assert_eq!(value_of("1 + 2 * 3"), BaseValue::Number(7.0));
-        assert_eq!(
-            value_of("if(rating >= 4, \"top\", \"altro\")"),
-            BaseValue::Text("top".into())
-        );
-        assert_eq!(value_of("tags.contains(\"a\")"), BaseValue::Bool(true));
-        assert_eq!(value_of("status.upper()"), BaseValue::Text("DONE".into()));
-        assert_eq!(
-            value_of("1 / 0"),
-            BaseValue::Error(FormulaErrorCode::DivZero)
-        );
-    }
-    #[test]
-    fn funzioni_di_testo_numeri_date_e_file_alla_maniera_di_obsidian() {
-        let day = "date('2026-10-19')";
-        let cases = [
-            (
-                "title('hello wORLD of fub')",
-                BaseValue::Text("Hello World Of Fub".into()),
-            ),
-            ("status.title()", BaseValue::Text("Done".into())),
-            ("repeat('ab', 3)", BaseValue::Text("ababab".into())),
-            ("matches('Fub 2026', 'b [0-9]+')", BaseValue::Bool(true)),
-            ("matches('Fub', '^x')", BaseValue::Bool(false)),
-            (
-                "escapeHTML('<a href=\"x\">&</a>')",
-                BaseValue::Text("&lt;a href=&quot;x&quot;&gt;&amp;&lt;/a&gt;".into()),
-            ),
-            ("toFixed(3.14159, 2)", BaseValue::Text("3.14".into())),
-            ("toFixed(2, 0)", BaseValue::Text("2".into())),
-            (
-                &format!("format({day}, 'YYYY-MM-DD')"),
-                BaseValue::Text("2026-10-19".into()),
-            ),
-            (
-                &format!("format({day}, 'dddd D MMMM YY [at] HH:mm')"),
-                BaseValue::Text("Monday 19 October 26 at 00:00".into()),
-            ),
-            (&format!("time({day})"), BaseValue::Text("00:00:00".into())),
-            ("hasTag(prop.tags, 'a')", BaseValue::Bool(true)),
-            ("hasTag(prop.tags, 'b', 'a')", BaseValue::Bool(true)),
-            ("hasTag(prop.tags, 'b')", BaseValue::Bool(false)),
-            ("hasTag(['a/b'], 'a')", BaseValue::Bool(true)),
-            ("hasTag(['ab'], 'a')", BaseValue::Bool(false)),
-            ("hasProperty('rating')", BaseValue::Bool(true)),
-            ("hasProperty('assente')", BaseValue::Bool(false)),
-            (
-                "hasLink([link('B.md'), link('C')], 'C.md')",
-                BaseValue::Bool(true),
-            ),
-            ("linksTo([link('B')], 'Z')", BaseValue::Bool(false)),
-            (
-                "inFolder(file('Projects/x/t.md'), 'Projects')",
-                BaseValue::Bool(true),
-            ),
-            (
-                "inFolder(file('Projectsx/t.md'), 'Projects')",
-                BaseValue::Bool(false),
-            ),
-            (
-                "asLink(file('a/b.md'), 'Ciao').target",
-                BaseValue::Text("a/b.md".into()),
-            ),
-            (
-                "asFile(link('a/b.md')).path",
-                BaseValue::Text("a/b.md".into()),
-            ),
-            (
-                "repeat('x', 1e9)",
-                BaseValue::Error(FormulaErrorCode::Value),
-            ),
-            ("toFixed(1, 99)", BaseValue::Error(FormulaErrorCode::Value)),
-            (
-                "matches('a', '(')",
-                BaseValue::Error(FormulaErrorCode::Value),
-            ),
-            (
-                "format('non una data', 'YYYY')",
-                BaseValue::Error(FormulaErrorCode::Value),
-            ),
-        ];
-        for (source, expected) in cases {
-            assert_eq!(value_of(source), expected, "{source}");
-        }
-    }
-
-    /// `if` valuta la condizione e poi solo il ramo scelto: le guardie
-    /// difensive non cadono sull'errore del ramo scartato.
-    #[test]
-    fn if_valuta_solo_il_ramo_scelto() {
-        let mut row = ctx();
-        row.props.insert("totale".into(), BaseValue::Number(0.0));
-        row.props
-            .insert("completati".into(), BaseValue::Number(3.0));
-        row.props
-            .insert("x".into(), BaseValue::Text("testo".into()));
-        let of = |source: &str| {
-            Formula::parse(source)
-                .unwrap()
-                .evaluate(&row, &mut EvalBudget::new(MAX_FORMULA_STEPS))
-        };
-        let div = BaseValue::Error(FormulaErrorCode::DivZero);
-        let value = BaseValue::Error(FormulaErrorCode::Value);
-        let cases = [
-            // I quattro esempi dell'audit.
-            (
-                "if(totale > 0, completati / totale, 0)",
-                BaseValue::Number(0.0),
-            ),
-            (
-                "if(isEmpty(prezzo), 0, prezzo * 1.22)",
-                BaseValue::Number(0.0),
-            ),
-            (
-                "if(isEmpty(scadenza), \"—\", format(scadenza, \"YYYY-MM-DD\"))",
-                BaseValue::Text("—".into()),
-            ),
-            (
-                "if(isType(x, \"number\"), round(x, 2), 0)",
-                BaseValue::Number(0.0),
-            ),
-            // Il ramo scelto si valuta davvero, errori compresi.
-            ("if(completati > 0, completati / totale, 0)", div.clone()),
-            ("if(false, 1 / 0, \"ok\")", BaseValue::Text("ok".into())),
-            ("if(true, \"ok\", 1 / 0)", BaseValue::Text("ok".into())),
-            // L'errore della condizione si propaga.
-            ("if(1 / 0 > 1, 1, 2)", div),
-            ("if(round('a', 2), 1, 2)", value.clone()),
-            // L'arità resta controllata come prima.
-            ("if(true, 1)", value.clone()),
-            ("if(true, 1, 2, 3)", value),
-        ];
-        for (source, expected) in cases {
-            assert_eq!(of(source), expected, "{source}");
-        }
-    }
-
-    #[test]
-    fn filter_map_e_reduce_valutano_l_espressione_per_ogni_elemento() {
-        let n = |x: f64| BaseValue::Number(x);
-        assert_eq!(
-            value_of("[1, 2, 3, 4].filter(value > 2)"),
-            BaseValue::List(vec![n(3.0), n(4.0)])
-        );
-        assert_eq!(
-            value_of("[1, 2, 3].map(value * 10 + index)"),
-            BaseValue::List(vec![n(10.0), n(21.0), n(32.0)])
-        );
-        assert_eq!(value_of("[1, 2, 3].reduce(acc + value, 0)"), n(6.0));
-        assert_eq!(value_of("reduce([], acc + value, 5)"), n(5.0));
-        // `value` copre la proprietà solo dentro l'espressione.
-        assert_eq!(
-            value_of("[1].map(status)"),
-            BaseValue::List(vec![BaseValue::Text("done".into())])
-        );
-        assert_eq!(
-            value_of("'abc'.filter(value)"),
-            BaseValue::Error(FormulaErrorCode::Value)
-        );
-        assert_eq!(
-            value_of("[1, 2].map(value / 0)"),
-            BaseValue::Error(FormulaErrorCode::DivZero)
-        );
-        assert_eq!(
-            value_of("[1].reduce(acc + value)"),
-            BaseValue::Error(FormulaErrorCode::Value)
-        );
-        // Una lista lunga si ferma al budget, non gira all'infinito.
-        let formula = Formula::parse("[1, 2, 3].map(value)").unwrap();
-        assert_eq!(
-            formula.evaluate(&ctx(), &mut EvalBudget::new(4)),
-            BaseValue::Error(FormulaErrorCode::Budget)
-        );
-    }
-
-    #[test]
-    fn relative_dice_quanto_manca_o_e_passato() {
-        let at = |delta_ms: i64| relative_time(delta_ms, 0);
-        assert_eq!(at(10_000), "just now");
-        assert_eq!(at(-3 * 60_000), "3 minutes ago");
-        assert_eq!(at(60 * 60_000), "in 1 hour");
-        assert_eq!(at(-3 * 86_400_000), "3 days ago");
-        assert_eq!(at(400 * 86_400_000), "in 1 year");
-    }
-
-    #[test]
-    fn la_data_civile_regge_epoca_bisestili_e_prima_del_1970() {
-        assert_eq!(civil_from_days(0), (1970, 1, 1));
-        assert_eq!(civil_from_days(11_016), (2000, 2, 29));
-        assert_eq!(civil_from_days(-1), (1969, 12, 31));
-        assert_eq!(
-            format_date(-1, "YYYY-MM-DD HH:mm:ss"),
-            "1969-12-31 23:59:59"
-        );
-    }
-
-    #[test]
-    fn frozen_list_object_link_tag_folder_matrix_and_typed_unknowns() {
-        assert_eq!(
-            value_of("slice('abcd', 1, 3)"),
-            BaseValue::Text("bc".into())
-        );
-        assert_eq!(
-            value_of("slice([1, 2, 3], 1)"),
-            BaseValue::List(vec![BaseValue::Number(2.0), BaseValue::Number(3.0)])
-        );
-        let cases = [
-            ("[3, 1, 3].unique().length", BaseValue::Number(2.0)),
-            (
-                "object('owner', 'Ada', 'score', 2).owner",
-                BaseValue::Text("Ada".into()),
-            ),
-            (
-                "object('status', true).has('status')",
-                BaseValue::Bool(true),
-            ),
-            ("object('status', true).get('missing')", BaseValue::Empty),
-            (
-                "object('status', true).keys().first()",
-                BaseValue::Text("status".into()),
-            ),
-            (
-                "object('rating', 2).values().first()",
-                BaseValue::Number(2.0),
-            ),
-            ("tags(prop.tags).contains('a')", BaseValue::Bool(true)),
-            (
-                "folder(file('Projects/task.md'))",
-                BaseValue::Text("Projects".into()),
-            ),
-            (
-                "folder(link('Projects/task.md'))",
-                BaseValue::Text("Projects".into()),
-            ),
-            (
-                "link('target.md', 'Label').target",
-                BaseValue::Text("target.md".into()),
-            ),
-            ("container.folder", BaseValue::Text("Projects".into())),
-            ("object('a')", BaseValue::Error(FormulaErrorCode::Value)),
-            (
-                "imaginary(prop.tags)",
-                BaseValue::Error(FormulaErrorCode::Name),
-            ),
-        ];
-        for (source, expected) in cases {
-            assert_eq!(value_of(source), expected, "{source}");
-        }
-    }
-
-    /// I100: dentro gli 8 KiB ammessi, ogni forma che scende di un livello
-    /// è un errore di parsing e non uno stack esaurito prima del valutatore.
-    /// Gira su un thread di 1,5 MiB, tre quarti di quello di un test o di un
-    /// worker di tokio: in debug la discesa più profonda deve starci con
-    /// margine, su ogni piattaforma (con la 1.95 su macOS, prima di
-    /// `parse_binary`, non ci stava nemmeno in 2 MiB).
-    #[test]
-    fn un_annidamento_ostile_e_un_errore_non_uno_stack_esaurito() {
-        std::thread::Builder::new()
-            .stack_size(3 * 512 * 1024)
-            .spawn(annidamenti_ostili)
-            .expect("il thread parte")
-            .join()
-            .expect("nessuno stack esaurito");
-    }
-
-    fn annidamenti_ostili() {
-        let deep = MAX_FORMULA_BYTES / 2 - 1;
-        let hostile = [
-            format!("{}1{}", "(".repeat(deep), ")".repeat(deep)),
-            format!("{}1{}", "[".repeat(deep), "]".repeat(deep)),
-            format!("{}1", "-".repeat(deep * 2 - 1)),
-            format!("{}1", "!".repeat(deep * 2 - 1)),
-            vec!["1"; deep].join("+"),
-            vec!["1"; deep / 2].join("||"),
-            format!("status{}", ".x".repeat(deep - 4)),
-            format!("{}1{}", "abs(".repeat(deep / 3), ")".repeat(deep / 3)),
-        ];
-        for source in hostile {
-            assert!(source.len() <= MAX_FORMULA_BYTES, "{}", source.len());
-            assert!(
-                matches!(Formula::parse(&source), Err(EvalError::Parse(_))),
-                "{}",
-                &source[..16]
-            );
-        }
-    }
-
-    /// Il tetto del parser non restringe quello semantico: una formula al
-    /// limite del valutatore si legge e si valuta, e un livello oltre resta
-    /// il rifiuto del valutatore di sempre.
-    #[test]
-    fn il_tetto_del_parser_non_restringe_il_valutatore() {
-        let at_limit = format!("{}1", "-".repeat(MAX_FORMULA_DEPTH));
-        assert_eq!(value_of(&at_limit), BaseValue::Number(1.0));
-        let parens = format!(
-            "{}1{}",
-            "(".repeat(MAX_PARSE_DEPTH - 1),
-            ")".repeat(MAX_PARSE_DEPTH - 1)
-        );
-        assert_eq!(value_of(&parens), BaseValue::Number(1.0));
-        let beyond = format!("{}1", "-".repeat(MAX_FORMULA_DEPTH + 1));
-        assert_eq!(value_of(&beyond), BaseValue::Error(FormulaErrorCode::Parse));
-    }
-
-    #[test]
-    fn funzione_sconosciuta_e_un_errore_non_un_valore() {
-        assert_eq!(
-            value_of("pippo(status)"),
-            BaseValue::Error(FormulaErrorCode::Name)
-        );
-        assert!(Formula::parse("status == ").is_err());
-    }
-
-    #[test]
-    fn budget_e_valori_mancanti() {
-        let formula = Formula::parse("prop.manca + 1").unwrap();
-        assert_eq!(
-            formula.evaluate(&ctx(), &mut EvalBudget::new(MAX_FORMULA_STEPS)),
-            BaseValue::Error(FormulaErrorCode::Value)
-        );
-        let mut budget = EvalBudget::new(1);
-        let formula = Formula::parse("1 + 1 + 1 + 1").unwrap();
-        assert_eq!(
-            formula.evaluate(&ctx(), &mut budget),
-            BaseValue::Error(FormulaErrorCode::Budget)
-        );
-    }
-
-    fn link(target: &str) -> BaseValue {
-        BaseValue::Link {
-            target: target.into(),
-            label: None,
-        }
-    }
-
-    /// Una riga che lega quattro note, con un link rotto, uno a sé stessa e
-    /// due scritture della stessa nota.
-    fn rollup_ctx() -> RowContext {
-        let note = |doc: &str, props: Vec<(&str, BaseValue)>| LinkedNote {
-            doc: doc.into(),
-            props: props
-                .into_iter()
-                .map(|(key, value)| (key.to_string(), value))
-                .collect(),
-        };
-        let dune = note(
-            "Libri/Dune.md",
-            vec![
-                ("pagine", BaseValue::Number(600.0)),
-                ("uscita", BaseValue::Date(1_000)),
-            ],
-        );
-        let mut ctx = ctx();
-        ctx.props.insert(
-            "libri".into(),
-            BaseValue::List(vec![
-                link("Dune"),
-                link("Libri/Dune#Trama"),
-                link("Fondazione"),
-                link("Rotto"),
-                link("Io"),
-                BaseValue::Text("Solo testo".into()),
-            ]),
-        );
-        ctx.props.insert("uno".into(), link("Fondazione"));
-        ctx.linked = Arc::new(LinkedNotes::from([
-            ("Dune".to_string(), dune.clone()),
-            ("Libri/Dune".to_string(), dune),
-            (
-                "Fondazione".to_string(),
-                note(
-                    "Libri/Fondazione.md",
-                    vec![
-                        ("pagine", BaseValue::Number(250.0)),
-                        ("uscita", BaseValue::Date(3_000)),
-                        ("titolo", BaseValue::Text("Fondazione".into())),
-                    ],
-                ),
-            ),
-            (
-                "Io".to_string(),
-                note(
-                    "Io.md",
-                    vec![
-                        ("pagine", BaseValue::Empty),
-                        ("libri", BaseValue::List(vec![link("Dune")])),
-                    ],
-                ),
-            ),
-        ]));
-        ctx
-    }
-
-    fn rollup_of(source: &str) -> BaseValue {
-        Formula::parse(source)
-            .unwrap()
-            .evaluate(&rollup_ctx(), &mut EvalBudget::new(MAX_FORMULA_STEPS))
-    }
-
-    /// I cinque riepiloghi su una Relazione: il link rotto e la voce di testo
-    /// non contano, la stessa nota scritta due volte conta una, la nota che
-    /// lega sé stessa conta come le altre.
-    #[test]
-    fn il_riepilogo_di_una_relazione_legge_le_note_legate() {
-        assert_eq!(
-            rollup_of(r#"rollup(prop.libri, "count")"#),
-            BaseValue::Number(3.0)
-        );
-        assert_eq!(
-            rollup_of(r#"rollup(libri, "sum", "pagine")"#),
-            BaseValue::Number(850.0)
-        );
-        assert_eq!(
-            rollup_of(r#"rollup(libri, "average", "pagine")"#),
-            BaseValue::Number(425.0)
-        );
-        assert_eq!(
-            rollup_of(r#"rollup(libri, "min", "pagine")"#),
-            BaseValue::Number(250.0)
-        );
-        assert_eq!(
-            rollup_of(r#"rollup(libri, "max", "uscita")"#),
-            BaseValue::Date(3_000)
-        );
-        // Un link solo è una relazione di uno.
-        assert_eq!(
-            rollup_of(r#"rollup(uno, "sum", "pagine")"#),
-            BaseValue::Number(250.0)
-        );
-        // Nessuna nota legata, o nessun valore pieno: zero e vuoto.
-        assert_eq!(
-            rollup_of(r#"rollup(manca, "count")"#),
-            BaseValue::Number(0.0)
-        );
-        assert_eq!(
-            rollup_of(r#"rollup(manca, "sum", "pagine")"#),
-            BaseValue::Empty
-        );
-        assert_eq!(
-            rollup_of(r#"rollup(libri, "max", "assente")"#),
-            BaseValue::Empty
-        );
-        // Un testo da sommare è un errore, non un numero inventato.
-        assert_eq!(
-            rollup_of(r#"rollup(libri, "sum", "titolo")"#),
-            BaseValue::Error(FormulaErrorCode::Value)
-        );
-        // Un giro di relazioni: la proprietà legata è letta com'è, un livello
-        // solo; contarla non scende nelle note di quella nota.
-        assert_eq!(
-            rollup_of(r#"rollup(libri, "sum", "libri")"#),
-            BaseValue::Error(FormulaErrorCode::Value)
-        );
-        assert_eq!(
-            rollup_of(r#"rollup(libri, "count") + 1"#),
-            BaseValue::Number(4.0)
-        );
-    }
-
-    /// Il piano sa prima di leggere una riga quali Relazioni risolvere e
-    /// quali proprietà chiedere; una chiamata che non lo dice non si legge.
-    #[test]
-    fn il_riepilogo_si_controlla_quando_la_formula_si_legge() {
-        let formula =
-            Formula::parse(r#"rollup(prop.libri, "sum", "pagine") + rollup(autori, "count")"#)
-                .unwrap();
-        assert_eq!(formula.relation_deps, ["autori", "libri"]);
-        assert_eq!(formula.linked_deps, ["pagine"]);
-        assert_eq!(formula.prop_deps, ["autori", "libri"]);
-        let plain = Formula::parse("prop.rating * 2").unwrap();
-        assert!(plain.relation_deps.is_empty() && plain.linked_deps.is_empty());
-        for broken in [
-            r#"rollup(file.name, "count")"#,
-            r#"rollup(formula.x, "count")"#,
-            r#"rollup(libri, "median", "pagine")"#,
-            r#"rollup(libri, prop.quale, "pagine")"#,
-            r#"rollup(libri, "sum")"#,
-            r#"rollup(libri, "sum", prop.pagine)"#,
-            r#"rollup(libri, "sum", "")"#,
-            r#"rollup(libri)"#,
-            r#"rollup(libri, "sum", "pagine", "altro")"#,
-            r#"if(true, rollup(libri, "media", "pagine"), 0)"#,
-        ] {
-            assert!(Formula::parse(broken).is_err(), "{broken}");
-        }
-    }
-}
+mod tests;

@@ -26,6 +26,7 @@ interface PrintSettings {
   readonly paper?: unknown;
   readonly margins?: unknown;
   readonly print_area?: unknown;
+  readonly more_print_areas?: unknown;
   readonly title_rows?: unknown;
   readonly title_cols?: unknown;
   readonly scale?: unknown;
@@ -117,7 +118,10 @@ export function setupValues(settings: PrintSettings | null): Values {
     footerLeft,
     footerCenter,
     footerRight,
-    printArea: areaText(settings?.print_area),
+    printArea: [settings?.print_area, ...(Array.isArray(settings?.more_print_areas) ? settings.more_print_areas : [])]
+      .map(areaText)
+      .filter(Boolean)
+      .join(","),
     titleRows: rows ? `${rows[0] + 1}:${rows[1] + 1}` : "",
     titleCols: columns ? `${columnLetters(columns[0])}:${columnLetters(columns[1])}` : "",
     gridlines: settings?.gridlines === true,
@@ -143,6 +147,8 @@ const ROWS = /^\$?(\d{1,7})(?::\$?(\d{1,7}))?$/;
 /// vanno ancora.
 export function setupParams(values: Values): Record<string, unknown> | string {
   const field = (key: string): string => String(values[key] ?? "").trim();
+  // Spazi e a capo di una sezione sono testo che si stampa: restano com'erano.
+  const section = (key: string): string => String(values[key] ?? "");
   const titleRows = field("titleRows");
   if (titleRows && !ROWS.test(titleRows)) return t("grid.dialog.page.error.rows");
   const titleCols = field("titleCols");
@@ -162,9 +168,11 @@ export function setupParams(values: Values): Record<string, unknown> | string {
     margins,
     centerH: values.centerH === true,
     centerV: values.centerV === true,
-    header: joinHeaderFooter([field("headerLeft"), field("headerCenter"), field("headerRight")]),
-    footer: joinHeaderFooter([field("footerLeft"), field("footerCenter"), field("footerRight")]),
-    printArea: field("printArea"),
+    header: joinHeaderFooter([section("headerLeft"), section("headerCenter"), section("headerRight")]),
+    footer: joinHeaderFooter([section("footerLeft"), section("footerCenter"), section("footerRight")]),
+    // Più aree si separano con una virgola; il punto e virgola è lo stesso segno
+    // nelle formule scritte in italiano.
+    printArea: field("printArea").replace(/;/g, ","),
     titleRows: titleRows && !titleRows.includes(":") ? `${titleRows}:${titleRows}` : titleRows,
     titleCols: titleCols && !titleCols.includes(":") ? `${titleCols}:${titleCols}` : titleCols,
     gridlines: values.gridlines === true,
@@ -194,7 +202,9 @@ const pageSetup: DialogBuilder = async (context) => {
     kind: "section",
     label: t(`grid.dialog.page.${prefix}`),
     fields: (["Left", "Center", "Right"] as const).map((side) => ({
-      kind: "text" as const,
+      // Una sezione può avere più righe, e un campo di una riga le unirebbe.
+      kind: "area" as const,
+      rows: 2,
       key: `${prefix}${side}`,
       label: t(`grid.dialog.page.section.${side.toLowerCase() as "left" | "center" | "right"}`),
     })),
@@ -231,8 +241,10 @@ const pageSetup: DialogBuilder = async (context) => {
             ],
           },
           { kind: "number", key: "scale", label: t("grid.dialog.page.scale"), min: 10, max: 400, disabled: v.fit !== "scale" },
-          { kind: "number", key: "fitWidth", label: t("grid.dialog.page.fit_width"), min: 0, max: 32767, disabled: v.fit !== "fit" },
-          { kind: "number", key: "fitHeight", label: t("grid.dialog.page.fit_height"), min: 0, max: 32767, disabled: v.fit !== "fit" },
+          // Il motore conta le pagine intere, e legge una frazione come zero,
+          // cioè «automatico».
+          { kind: "number", key: "fitWidth", label: t("grid.dialog.page.fit_width"), min: 0, max: 32767, whole: true, disabled: v.fit !== "fit" },
+          { kind: "number", key: "fitHeight", label: t("grid.dialog.page.fit_height"), min: 0, max: 32767, whole: true, disabled: v.fit !== "fit" },
           { kind: "note", text: t("grid.dialog.page.fit_note") },
           {
             kind: "select",
@@ -294,12 +306,7 @@ const pageSetup: DialogBuilder = async (context) => {
             label: t("grid.dialog.page.preview"),
             // Prima si scrive, poi si guarda: l'anteprima mostra ciò che l'OK
             // avrebbe dato.
-            run: async () => {
-              const params = setupParams(values);
-              if (typeof params === "string") {
-                context.fail(params);
-                return false;
-              }
+            given: async (params) => {
               if (!(await context.give("pageLayout.pageSetup", params))) return false;
               context.open("printPreview");
               return false;

@@ -52,10 +52,12 @@ function renderEmpty(host: HTMLElement, title: string, help: string): void {
 }
 
 export function activeOutlineIndex(rows: readonly PdfOutlineRow[], currentPage1Based: number): number {
+  // Un indice può non seguire l'ordine delle pagine: vale la voce più vicina
+  // sopra la pagina corrente, non l'ultima prima di un salto in avanti.
   let active = -1;
   for (let i = 0; i < rows.length; i++) {
-    if (rows[i]!.page <= currentPage1Based) active = i;
-    else break;
+    const page = rows[i]!.page;
+    if (page <= currentPage1Based && (active < 0 || page >= rows[active]!.page)) active = i;
   }
   return active;
 }
@@ -113,6 +115,7 @@ export function createPdfPanels(source: PdfPanelsSource, life: Lifetime): Surfac
       const boxLife = openLifetime();
       let rows: PdfOutlineRow[] = [];
       let loadedKey = "";
+      let reading = false;
       let reqGen = 0;
 
       const syncActive = (): void => {
@@ -141,9 +144,11 @@ export function createPdfPanels(source: PdfPanelsSource, life: Lifetime): Surfac
         const key = `${st.doc.key}|${st.doc.pageCount}`;
         if (key !== loadedKey) {
           loadedKey = key;
+          reading = true;
           const gen = ++reqGen;
           void st.doc.outline().then((items) => {
             if (boxLife.closed || gen !== reqGen) return;
+            reading = false;
             const total = st.doc.pageCount;
             rows = outlineRows(items)
               .filter((r) => r.page >= 1 && r.page <= total)
@@ -157,6 +162,11 @@ export function createPdfPanels(source: PdfPanelsSource, life: Lifetime): Surfac
       const paintRows = (st: PdfViewState): void => {
         if (rows.length === 0) {
           setBoxCount(host, null);
+          // Finché l'indice si legge non si può dire che non c'è.
+          if (reading) {
+            renderEmpty(host, t("pdf.box.loading"), t("pdf.box.loading.outline_help"));
+            return;
+          }
           renderEmpty(host, t("pdf.box.outline.empty"), t("pdf.box.loading.outline_help"));
           return;
         }

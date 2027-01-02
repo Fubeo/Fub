@@ -38,6 +38,19 @@ una nota a piè di pagina. Una voce di elenco è un blocco a sé, con le sue
 sottovoci come figli. Un `^id` scritto su una riga sua, sotto un blocco, fa
 parte di quel blocco e si sposta con lui.
 
+Dentro una voce può esserci anche testo che non è un blocco a sé, come un
+paragrafo fra due sottovoci. Un gesto sui blocchi (eliminare, tagliare,
+spostare, duplicare, copiare) prende **soltanto il testo dei blocchi scelti** e
+le righe vuote fra loro: quel testo resta al suo posto. Con in mezzo del testo
+così, «Sposta in…» per più blocchi non si offre (`blocks/pieces.ts`).
+Vale per ogni tasto che cancella e per il menu del tasto destro.
+
+I blocchi che il gesto non tocca restano della loro specie: dove due vicini
+nuovi si leggerebbero come uno solo (un `2.` sotto un paragrafo, del testo
+sotto un punto) si aggiunge una riga vuota, soltanto lì (`blocks/seams.ts`).
+Un codice, un commento HTML o un `<pre>` lasciati aperti in fondo alla nota si
+chiudono quando un blocco, o la loro copia, va dopo di loro.
+
 Che cosa scrivono nel file colori, ripiegabili, colonne, indice, persone e
 date lo dice [Colori, colonne, persone e date](editor-note-extras.md); la
 testata della pagina sta nella [sua pagina](editor-header.md), i segnalibri web
@@ -67,14 +80,20 @@ Trasforma, Colore, Duplica, Sposta ed Elimina lavorano sui blocchi scelti, il
 link e il blocco sincronizzato sul blocco della maniglia. Ha:
 
 - **Trasforma in…**: paragrafo, titoli, elenchi, elenco di attività, citazione,
-  riquadro, blocco di codice, ripiegabile. Il testo resta, cambiano soltanto i segni; un titolo che
-  prende più righe le unisce con uno spazio, e le sottovoci restano blocchi
-  sotto. Una tabella non si trasforma;
+  riquadro, blocco di codice, ripiegabile. Il testo resta, cambiano soltanto i segni, e il
+  cursore resta sulla stessa lettera; un titolo unisce con uno spazio le righe
+  del primo paragrafo, e ciò che viene dopo, sottovoci comprese, resta a blocchi
+  sotto. Un testo con un `<` non può stare nel titolo di un ripiegabile: va nel
+  suo contenuto. Una tabella non si trasforma, e un blocco che è già di quel genere
+  resta com'è, con la sua spunta o il suo linguaggio;
 - **Colore ▸**, il testo e il fondo coi nove [colori](editor-note-extras.md#i-colori);
 - **Commenta** (Ctrl Alt M), sui blocchi di testo: apre il campo del commento
   sul blocco intero, come la scorciatoia;
 - **Mostra come ▸** su una scheda viva: scheda, link, riga (e valore per una
   cella sola), come nella barra della scheda;
+- **Porta su una lavagna** ([schede vive](live-cards.md)), **Aperto di norma** su un
+  ripiegabile ([altri blocchi](editor-note-extras.md)) e **Blocco sincronizzato…**
+  ([incorporare](editor-transclusion.md));
 - **Duplica**, **Sposta in…** ([in un'altra nota](editor-move-to.md)) e, per
   ultimo, **Elimina**; **Sposta su**, **Sposta giù** e **Affianca in colonne** si trovano scrivendo;
 - **Copia il link al blocco**: scrive negli appunti `[[Nota#Titolo]]` per un
@@ -107,8 +126,9 @@ maniglia da cui è partito (una deriva di lato non basta), compare una
 barra verticale sul bordo del vicino: lasciato lì, il blocco gli va
 **accanto**, in colonne (a sinistra non vale per le voci d'elenco, dove quel
 gesto porta fuori). Al rilascio il blocco cade nel posto con un solo
-passo d'annullamento; Esc, una finestra che perde il fuoco o il testo cambiato
-da fuori (che vince) lo riportano dov'era. Le maniglie
+passo d'annullamento; Esc, una finestra che perde il fuoco, il testo cambiato
+da fuori (che vince) o la nota diventata nel frattempo in sola lettura lo
+riportano dov'era. Le maniglie
 stanno fuori dal testo ma sono pulsanti veri: il «+» e la maniglia del blocco
 del cursore si raggiungono con Tab, e con Vim acceso restano cliccabili.
 
@@ -167,7 +187,7 @@ un margine che esce sposta le righe dopo e il velo. Righe scritte con un solo a
 capo (Maiusc+Invio) sono un paragrafo solo, come in Markdown, e Esc le sceglie
 insieme.
 Shift+↑/↓ allarga ai fratelli, ↑/↓
-passano al blocco vicino, Canc e Backspace eliminano i blocchi con le loro righe
+passano al blocco vicino, mai al frontmatter, Canc e Backspace eliminano i blocchi con le loro righe
 vuote e l'avviso «Eliminato: Testo.» (o «Eliminati N blocchi.») offre
 «Annulla», che rimette il testo anche dopo altre modifiche (`undo-offer.ts`);
 tagliare non ha l'avviso, il testo è negli appunti. Mod+D duplica, Invio ed Esc tornano al testo;
@@ -196,6 +216,8 @@ la selezione dopo che il pulsante ha agito; un clic in un menu la tiene.
   `---`.
 - Alt+↑/↓ sulle righe del testo (fuori dalle proprietà) non portano una riga
   del corpo dentro il frontmatter, né le sue righe `---` fuori.
+- «Divisore» scrive `---`; scrive `***`, che è la stessa linea, dove un `---`
+  farebbe coppia con un altro e cambierebbe il testo in mezzo in proprietà.
 - Invio dentro un paragrafo ne apre uno nuovo, come in Notion: mette una riga
   vuota e porta lì il testo dopo il cursore, così ogni paragrafo è un blocco
   suo, ed Esc e Backspace toccano soltanto quello. Maiusc+Invio va a capo
@@ -203,7 +225,13 @@ la selezione dopo che il pulsante ha agito; un clic in un menu la tiene.
   capo forzato (`\` o due spazi in fondo) Invio resta un a capo solo; titoli,
   elenchi, citazioni e codice hanno il loro Invio.
 - Backspace all'inizio di un paragrafo lo unisce al testo del blocco sopra, anche
-  quando comincia con un formato dai segni nascosti; sulla
+  quando comincia con un formato dai segni nascosti: in un elenco, una
+  citazione o un titolo chiuso da `#` va in fondo al testo, prima dei segni, e
+  prima del `^id` del blocco sopra (se ne ha uno anche quello sotto, è un
+  Backspace qualunque).
+  Sotto un blocco di codice, una tabella, una linea, un titolo sottolineato con
+  `===` o le proprietà non c'è testo a cui unirsi: il cursore va in fondo al
+  blocco (sotto le proprietà resta dov'è) e la nota non cambia; sulla
   riga vuota che Invio ha appena aperto torna in fondo al paragrafo in un colpo.
 - Dentro un blocco di codice, anche nel sorgente di un diagramma, Tab mette al
   cursore il rientro scelto nelle impostazioni (di serie due spazi; quattro, o

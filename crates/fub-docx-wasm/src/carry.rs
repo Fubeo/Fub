@@ -28,11 +28,31 @@ pub(crate) fn carry(old: &Blocks, new: &Blocks, path: &[u32], off: usize) -> (Ve
     }
     let was = &old[head..old.len() - tail];
     let now = &new[head..new.len() - tail];
+    if let Some(to) = now.iter().position(|b| Arc::ptr_eq(b, &was[at - head])) {
+        // Lo stesso blocco, spostato o rimasto fra altri cambiati.
+        let mut path = path.to_vec();
+        path[0] = (head + to) as u32;
+        return (path, off);
+    }
     if let ([row, cell, inner @ ..], true) = (rest, was.len() == now.len()) {
         // La stessa tabella, con le stesse celle: è cambiato ciò che c'è dentro.
         if let Some((a, b)) = cells(&was[at - head], &now[at - head], *row, *cell) {
             let (inner, off) = carry(a, b, inner, off);
             return ([&[*first, *row, *cell], inner.as_slice()].concat(), off);
+        }
+    }
+    if was.len() == now.len() {
+        // Cambiati più paragrafi, uno per uno: ognuno resta il suo.
+        let (a, b) = (&was[at - head], &now[at - head]);
+        if let (true, Some(a), Some(b)) = (rest.is_empty(), a.as_para(), b.as_para()) {
+            return (path.to_vec(), through(&a.text, &b.text, off));
+        }
+        // Righe o colonne in più o in meno: la cella, dove sta ora.
+        if let ([row, cell, inner @ ..], Some(a), Some(b)) = (rest, a.as_table(), b.as_table()) {
+            if let Some((row, cell, a, b)) = moved_cell(a, b, *row as usize, *cell as usize) {
+                let (inner, off) = carry(a, b, inner, off);
+                return ([&[*first, row, cell], inner.as_slice()].concat(), off);
+            }
         }
     }
     let inside = if rest.is_empty() { off } else { 0 };
@@ -65,6 +85,46 @@ fn cells<'a>(a: &'a Block, b: &'a Block, row: u32, cell: u32) -> Option<(&'a Blo
         Some(&row.cells.get(cell as usize)?.blocks)
     };
     Some((get(a)?, get(b)?))
+}
+
+/// Dove sta ora la cella (`row`, `cell`), con le sue due versioni: fra le righe
+/// uguali in cima o in fondo, o nella stessa riga fra le celle uguali ai lati.
+fn moved_cell<'a>(
+    a: &'a Table,
+    b: &'a Table,
+    row: usize,
+    cell: usize,
+) -> Option<(u32, u32, &'a Blocks, &'a Blocks)> {
+    let to_row = if a.rows.len() == b.rows.len() {
+        row
+    } else {
+        moved(&a.rows, &b.rows, row)?
+    };
+    let (was, now) = (&a.rows.get(row)?.cells, &b.rows.get(to_row)?.cells);
+    let to_cell = if was.len() == now.len() {
+        cell
+    } else {
+        moved(was, now, cell)?
+    };
+    Some((
+        u32::try_from(to_row).ok()?,
+        u32::try_from(to_cell).ok()?,
+        &was.get(cell)?.blocks,
+        &now.get(to_cell)?.blocks,
+    ))
+}
+
+/// Il posto in `new` dell'elemento `at` di `old`, se è fra quelli uguali in cima
+/// o in fondo.
+fn moved<T: PartialEq>(old: &[T], new: &[T], at: usize) -> Option<usize> {
+    let same = |(a, b): &(&T, &T)| a == b;
+    if at < old.iter().zip(new).take_while(same).count() {
+        return Some(at);
+    }
+    let tail = old.iter().rev().zip(new.iter().rev());
+    let tail = tail.take_while(same).count();
+    (at >= old.len().checked_sub(tail)? && old.len() - at <= new.len())
+        .then(|| at + new.len() - old.len())
 }
 
 /// Il testo di un blocco; una tabella vale un carattere.
@@ -166,6 +226,21 @@ mod tests {
     }
 
     #[test]
+    fn a_place_stays_in_its_paragraph_when_many_change() {
+        let old = story(&["a uno", "a due", "a tre", "fine"]);
+        let new = story(&["bb uno", "bb due", "bb tre", "fine"]);
+        assert_eq!(carry(&old, &new, &[1], 5), (vec![1], 6));
+        // Un paragrafo spostato si porta il suo posto.
+        let new = vec![
+            old[1].clone(),
+            old[2].clone(),
+            old[0].clone(),
+            old[3].clone(),
+        ];
+        assert_eq!(carry(&old, &new, &[0], 3), (vec![2], 3));
+    }
+
+    #[test]
     fn a_place_in_a_cell_follows_the_cell() {
         let mut old = story(&["uno"]);
         old.push(table(&["prima", "seconda"]));
@@ -175,6 +250,23 @@ mod tests {
         new = story(&["uno"]);
         new.push(table(&["cambiata", "la seconda"]));
         assert_eq!(carry(&old, &new, &[1, 0, 1, 0], 4), (vec![1, 0, 1, 0], 7));
+        // Una riga in più sopra, una colonna in più a sinistra.
+        let grid = |rows: &[&[&str]]| {
+            let rows = rows
+                .iter()
+                .map(|r| table(r).as_table().unwrap().rows[0].clone());
+            Arc::new(Block::Table(Table {
+                rows: rows.collect(),
+                ..Table::default()
+            }))
+        };
+        let old = vec![grid(&[&["a", "b"], &["c", "d"]])];
+        let row = vec![grid(&[&["", ""], &["a", "b"], &["c", "d"]])];
+        assert_eq!(carry(&old, &row, &[0, 1, 1, 0], 1), (vec![0, 2, 1, 0], 1));
+        let col = vec![grid(&[&["", "a", "b"], &["", "c", "d"]])];
+        assert_eq!(carry(&old, &col, &[0, 1, 1, 0], 1), (vec![0, 1, 2, 0], 1));
+        let mut old = story(&["uno"]);
+        old.push(table(&["prima", "seconda"]));
         // Tolta la tabella, il paragrafo che resta.
         assert_eq!(
             carry(&old, &story(&["uno"]), &[1, 0, 1, 0], 4),

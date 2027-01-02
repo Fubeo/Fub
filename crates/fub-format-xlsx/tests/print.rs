@@ -6,12 +6,14 @@ use crate::common;
 
 use base64::Engine as _;
 use common::{sheet, Package};
+use fub_abi::locale::Locale;
+use fub_abi::text::{StringCatalog, Strings, Text};
 use fub_abi::transfer::NoteLevel;
 use fub_abi::{
     GridBytesProvider, GridBytesSession, GridCommand, GridCommandOutcome, GridCommandRequest,
     GridJournal, PluginError, Revision,
 };
-use fub_format_xlsx::export::{print, Sheets};
+use fub_format_xlsx::export::{print, Sheets, PHRASES};
 use fub_format_xlsx::grid::{XlsxGridProvider, XLSX_GRID_SURFACE};
 use serde_json::Value as Json;
 
@@ -36,11 +38,26 @@ fn cartella() -> Vec<u8> {
     .bytes()
 }
 
+/// Le righe di un livello, in italiano: ogni riga porta la chiave, e la frase
+/// sta nelle due lingue. Il ripiego in `message` è quello inglese.
 fn messages(level: NoteLevel, notes: &[fub_abi::transfer::TransferNote]) -> Vec<String> {
+    let said = |note: &fub_abi::transfer::TransferNote, english: bool| {
+        let text = note.text.clone().expect("ogni riga ha la sua chiave");
+        let (key, it, en) = PHRASES
+            .iter()
+            .find(|(key, _, _)| *key == text.key)
+            .expect("la chiave è fra le frasi");
+        let locale = Locale::default();
+        let catalog = [StringCatalog::new("it").with(*key, if english { *en } else { *it })];
+        Strings::new(&catalog, "it", &locale).render(&Text::Message(text))
+    };
     notes
         .iter()
         .filter(|note| note.level == level)
-        .map(|note| note.message.clone())
+        .map(|note| {
+            assert_eq!(note.message, said(note, true));
+            said(note, false)
+        })
         .collect()
 }
 

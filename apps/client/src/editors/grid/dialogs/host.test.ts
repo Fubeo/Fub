@@ -154,6 +154,23 @@ describe("le finestre dei fogli", () => {
     expect(fieldsHold()).toBe(false);
   });
 
+  it("nella ricerca di una funzione le frecce di una composizione restano al campo", async () => {
+    const state = fake();
+    state.answers["formulas.functions"] = { value: [{ name: "SUM", category: "MathTrig", signature: "SUM(number1, …)", description: "Adds numbers" }] };
+    state.answers["formulas.recentlyUsed"] = { value: [] };
+    const dialogs = mount(state);
+    dialogs.open({ id: "insertFunction", params: "{}" });
+    await settle();
+    await vi.waitFor(() => expect(dialogs.current()?.querySelector('[data-key="search"]')).toBeTruthy());
+    const search = control<HTMLInputElement>(dialogs, "search");
+    search.focus();
+    const freccia = (init: KeyboardEventInit) => search.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true, ...init }));
+    freccia({ isComposing: true });
+    expect(document.activeElement).toBe(search);
+    freccia({});
+    expect(document.activeElement).not.toBe(search);
+  });
+
   it("rinomina il foglio e si chiude quando il provider prende il comando", async () => {
     const state = fake();
     const dialogs = mount(state);
@@ -240,7 +257,7 @@ describe("le finestre dei fogli", () => {
         protection: { locked: true, hidden: false },
       },
     };
-    state.answers["formulas.evaluate"] = "3,50";
+    state.answers["formulas.evaluate"] = { value: "3,50" };
     const dialogs = mount(state);
     dialogs.open({ id: "formatCells", params: '{"tab":"font"}' });
     await settle();
@@ -261,12 +278,35 @@ describe("le finestre dei fogli", () => {
   it("Formato celle mostra l'esempio calcolato dal provider", async () => {
     const state = fake();
     state.answers["cell.get"] = { value: 3.5, style: { num_fmt: "0.00" } };
-    state.answers["formulas.evaluate"] = "3,50";
+    state.answers["formulas.evaluate"] = { value: "3,50" };
     const dialogs = mount(state);
     dialogs.open({ id: "formatCells", params: "{}" });
     await settle();
     expect(dialogs.current()?.querySelector(".grid-dialog-sample-text")?.textContent).toBe("3,50");
     expect(state.queries.find(([id]) => id === "formulas.evaluate")?.[1]).toEqual({ formula: '=TEXT(B2,"0.00")' });
+  });
+
+  it("rientro e orientamento vogliono numeri interi, e la finestra lo dice", async () => {
+    const state = fake();
+    const dialogs = mount(state);
+    dialogs.open({ id: "formatCells", params: '{"tab":"alignment"}' });
+    await settle();
+    const write = (key: string, text: string): void => {
+      const input = control<HTMLInputElement>(dialogs, key);
+      input.value = text;
+      input.dispatchEvent(new Event("input"));
+    };
+    for (const [key, label] of [["indent", "grid.dialog.format.indent"], ["rotation", "grid.dialog.format.rotation"]] as const) {
+      write(key, "1,5");
+      press(dialogs, "ok");
+      await settle();
+      expect(dialogs.current()?.querySelector('[role="alert"]')?.textContent).toBe(t("grid.dialog.error.whole", { label: t(label).replace(/:$/, "") }));
+      expect(state.runs).toEqual([]);
+      write(key, "2");
+    }
+    press(dialogs, "ok");
+    await settle();
+    expect(state.runs).toEqual([["home.formatCells", { style: { align: { indent: 2, rotation: 2 } } }]]);
   });
 
   it("torna a Gestione nomi quando Definisci nome si chiude", async () => {
@@ -399,6 +439,139 @@ describe("le finestre dei fogli", () => {
       ["review.protectWorkbook", { on: false }],
       ["review.protectWorkbook", { on: false, password: "segreta" }],
     ]);
+    expect(dialogs.current()).toBeNull();
+  });
+
+  it("Rimuovi duplicati, Subtotali e Ordina non lasciano fuori colonne di una selezione larga", async () => {
+    const state = fake();
+    // Settanta colonne, da B a BS.
+    state.engine.selectionRefs = () => ({ sheet: "Foglio1", range: "B1:BS3", active: "B1" });
+    // Il fuoco della selezione è l'angolo opposto alla cella attiva.
+    state.engine.selection = () => ({ anchor: { row: 0, column: 1 }, focus: { row: 2, column: 70 } }) as never;
+    state.answers["cell.get"] = { text: "Nome" };
+    const dialogs = mount(state);
+    dialogs.open({ id: "removeDuplicates", params: "{}" });
+    await settle();
+    press(dialogs, "ok");
+    await settle();
+    // Senza `columns` il motore confronta tutta la selezione.
+    expect(state.runs).toEqual([["data.removeDuplicates", { header: true }]]);
+    for (const [id, key] of [["subtotal", "groupBy"], ["sort", "column0"]] as const) {
+      dialogs.open({ id, params: "{}" });
+      await settle();
+      const column = control<HTMLInputElement>(dialogs, key);
+      expect(column.tagName).toBe("INPUT");
+      if (id === "sort") expect(column.value).toBe("B");
+      column.value = "br";
+      column.dispatchEvent(new Event("input"));
+      press(dialogs, "ok");
+      await settle();
+    }
+    expect(state.runs.slice(1)).toMatchObject([
+      ["data.subtotal", { groupBy: "BR" }],
+      ["data.sort", { keys: [{ column: "BR", order: "asc" }] }],
+    ]);
+  });
+
+  it.each([["subtotal", "groupBy"], ["sort", "column0"]])("%s: senza intestazioni le colonne non prendono il nome dalla prima riga", async (id, key) => {
+    const state = fake();
+    state.answers["cell.get"] = { text: "Vendite" };
+    const dialogs = mount(state);
+    dialogs.open({ id, params: "{}" });
+    await settle();
+    const labels = (): (string | null)[] => [...control<HTMLSelectElement>(dialogs, key).options].map((option) => option.textContent);
+    const named = ["B", "C", "D"].map((column) => t("grid.dialog.column.named", { column, name: "Vendite" }));
+    expect(labels()).toEqual(named);
+    const column = control<HTMLSelectElement>(dialogs, key);
+    column.value = "C";
+    column.dispatchEvent(new Event("change"));
+    const header = (on: boolean): void => {
+      const box = control<HTMLInputElement>(dialogs, "header");
+      box.checked = on;
+      box.dispatchEvent(new Event("change"));
+    };
+    header(false);
+    expect(labels()).toEqual(["B", "C", "D"].map((letters) => t("grid.dialog.column", { column: letters })));
+    // La colonna scelta resta quella.
+    expect(control<HTMLSelectElement>(dialogs, key).value).toBe("C");
+    header(true);
+    expect(labels()).toEqual(named);
+  });
+
+  it("Testo in colonne: un separatore solo, e «(nessuno)» non è il testo vuoto", async () => {
+    const state = fake();
+    const dialogs = mount(state);
+    dialogs.open({ id: "textToColumns", params: "{}" });
+    await settle();
+    const none = control<HTMLSelectElement>(dialogs, "textQualifier");
+    none.selectedIndex = 2;
+    none.dispatchEvent(new Event("change"));
+    const other = (text: string): void => {
+      const input = control<HTMLInputElement>(dialogs, "other");
+      input.value = text;
+      input.dispatchEvent(new Event("input"));
+      press(dialogs, "ok");
+    };
+    other("ab");
+    await settle();
+    expect(state.runs).toEqual([]);
+    expect(dialogs.current()!.textContent).toContain(t("grid.dialog.text_columns.other_one"));
+    other("|");
+    await settle();
+    expect(state.runs).toMatchObject([["data.textToColumns", { other: "|", textQualifier: "\u0000" }]]);
+  });
+
+  it("Collegamento non riscrive la cella se il testo non è cambiato", async () => {
+    const state = fake();
+    state.answers["cell.get"] = { cell: "B2", text: "1,50 €", hyperlink: null };
+    const dialogs = mount(state);
+    const link = async (text?: string): Promise<void> => {
+      dialogs.open({ id: "insertLink", params: "{}" });
+      await settle();
+      const fields: [string, string][] = [["target", "https://fub.example"], ...(text === undefined ? [] : [["text", text] as [string, string]])];
+      for (const [key, value] of fields) {
+        const input = control<HTMLInputElement>(dialogs, key);
+        input.value = value;
+        input.dispatchEvent(new Event("input"));
+      }
+      press(dialogs, "ok");
+      await settle();
+    };
+    await link();
+    await link("Listino");
+    // Svuotato, la cella mostra l'indirizzo, come in Excel.
+    await link("");
+    expect(state.runs).toEqual([
+      ["insert.link", { target: "https://fub.example" }],
+      ["insert.link", { target: "https://fub.example", text: "Listino" }],
+      ["insert.link", { target: "https://fub.example", text: "https://fub.example" }],
+    ]);
+  });
+
+  it("Modifica commento, rifiutato a metà, non rimanda la risposta già presa", async () => {
+    const state = fake();
+    state.answers["cell.get"] = { cell: "C4", comment: { author: "Ada", text: "Da rivedere", threaded: true, resolved: false, replies: [] } };
+    const { run } = state.engine;
+    state.engine.run = async (id, params) => {
+      if (id === "review.resolveComment" && !state.runs.some(([given]) => given === id)) state.refuse = "Foglio protetto.";
+      return run(id, params);
+    };
+    const dialogs = mount(state);
+    dialogs.open({ id: "comment", params: "{}" });
+    await settle();
+    const reply = control<HTMLTextAreaElement>(dialogs, "reply");
+    reply.value = "Grazie";
+    reply.dispatchEvent(new Event("input"));
+    const resolved = control<HTMLInputElement>(dialogs, "resolved");
+    resolved.checked = true;
+    resolved.dispatchEvent(new Event("change"));
+    press(dialogs, "ok");
+    await settle();
+    expect(dialogs.current()?.textContent).toContain("Foglio protetto.");
+    expect(control<HTMLTextAreaElement>(dialogs, "reply").value).toBe("");
+    press(dialogs, "ok");
+    await settle();
+    expect(state.runs.map(([id]) => id)).toEqual(["review.replyComment", "review.resolveComment", "review.resolveComment"]);
     expect(dialogs.current()).toBeNull();
   });
 

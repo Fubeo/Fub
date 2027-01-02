@@ -4,7 +4,7 @@ import { pickFromList, promptText } from "../ui/dialogs";
 import { vaultFolders, folderContent, WITHOUT_PAGE } from "../host/query";
 import { chosenIcon, pageIcon } from "../state/page-icons";
 import { type VaultFolder } from "../host/contract";
-import { saveExpanded, state } from "../state/store";
+import { expandAfterGesture, state, treeGestureHolds, treeOfOpenVault, vaultVisit } from "../state/store";
 import { createFolder, handToSystem, openVaultRoot } from "../state/vault";
 import {
   childName,
@@ -206,6 +206,7 @@ const FILE_ICONS: Record<ResourceKind, string> = {
 /// il registro delle superfici, che sa quale vista mostra quei byte. Per il
 /// resto la shell lo dice, invece di tentarne la lettura come testo.
 export function fileRow(id: string): HTMLElement {
+  if (fileListEl) ensureExplorerVeil(fileListEl);
   const row = document.createElement("div");
   row.className = "tree-row file leaf";
   row.dataset.path = id;
@@ -240,6 +241,7 @@ export function fileRow(id: string): HTMLElement {
 function selectionMenu(at: MouseEvent, id: string): boolean {
   const menu = selection?.menuFor(id);
   if (!menu) return false;
+  if (!treeOfOpenVault()) return true;
   const count = selection?.paths().length ?? 0;
   showContextMenu(at, menu.items, {
     header: { icon: "collection", kind: t("explorer.menu.many", { count: String(count) }) },
@@ -252,12 +254,21 @@ function selectionMenu(at: MouseEvent, id: string): boolean {
 /// superficie `context_menu`, in coda le loro. Senza view non c'è niente da
 /// aspettare e il menu compare subito, com'era. Ciò che cancella resta in
 /// fondo anche dopo le voci dei plugin.
+///
+/// Una riga del vault di prima, che resta a schermo finché l'albero nuovo non
+/// è disegnato, non ha menu: qui nominerebbe il file con lo stesso nome.
 function showMenuFor(at: MouseEvent, items: MenuItem[], target: ContextTarget, options: ContextMenuOptions = {}): void {
+  if (!treeOfOpenVault()) return;
   if (!hasContextMenuViews()) {
     showContextMenu(at, items, options);
     return;
   }
+  const visit = vaultVisit();
+  if (visit === null) return;
   void contextMenuItems(target).then((extra) => {
+    // Nel frattempo la finestra ha lasciato o cambiato vault: il menu riguarda
+    // una voce del vault di prima e non va aperto sull'altro.
+    if (!treeGestureHolds(visit)) return;
     const danger = items.findIndex((item) => item.danger);
     const head = danger < 0 ? items : items.slice(0, danger);
     const tail = danger < 0 ? [] : items.slice(danger);
@@ -441,12 +452,20 @@ async function pickMoveFolder(id: string): Promise<void> {
 /// le cartelle escluse sono quelle che non portano da nessuna parte per **tutte**
 /// le note (la casa comune, le note stesse), e lo spostamento va in fila — un
 /// rifiuto di una non ferma le altre, e `moveNotesInto` le dice tutte.
-/// `false` se non si è spostato niente perché chi sceglie ha annullato.
+/// `false` se non si è spostato niente: chi sceglie ha annullato, o le cartelle
+/// non si leggono, e allora lo si dice.
 export async function pickMoveFolders(ids: readonly string[]): Promise<boolean> {
   if (ids.length === 0) return false;
+  const visit = vaultVisit();
   // Un selettore con filtro e non un menu contestuale: le cartelle di un vault
   // vero sono centinaia, e un menu senza posizione né scorrimento non le regge.
-  const folders = await vaultFolders(FOLDER_PICK);
+  let folders: Awaited<ReturnType<typeof vaultFolders>>;
+  try {
+    folders = await vaultFolders(FOLDER_PICK);
+  } catch (e) {
+    notify(t("explorer.filter.failed", { reason: errorText(e) }), "guasto");
+    return false;
+  }
   const homes = new Set(ids.map(parentOf));
   const here = homes.size === 1 ? [...homes][0]! : null;
   const other = Math.max(0, folders.total - folders.items.length);
@@ -469,10 +488,10 @@ export async function pickMoveFolders(ids: readonly string[]): Promise<boolean> 
   if (choice === null) return false;
   const notes: string[] = [];
   for (const id of ids) {
-    if (folderRowOf(id)) await moveFolderInto(id, choice);
+    if (folderRowOf(id)) await moveFolderInto(id, choice, visit);
     else notes.push(id);
   }
-  await moveNotesInto(notes, choice);
+  await moveNotesInto(notes, choice, visit);
   return true;
 }
 
@@ -483,13 +502,14 @@ export async function pickMoveFolders(ids: readonly string[]): Promise<boolean> 
 /// dialogo annullato, e la scelta torna.
 export async function groupIntoNewFolder(ids: readonly string[]): Promise<boolean> {
   if (ids.length === 0) return false;
+  const visit = vaultVisit();
   const homes = new Set(ids.map(parentOf));
   const parent = homes.size === 1 ? [...homes][0]! : (state.activeSpace ?? "");
   const name = (await promptText({
     title: t("explorer.selection.group"),
     label: parent ? t("explorer.selection.group_where", { folder: parent }) : t("explorer.selection.group_where_root"),
   }))?.trim();
-  if (!name) return false;
+  if (!name || !treeGestureHolds(visit)) return false;
   const wanted = parent ? `${parent}/${name}` : name;
   let made: string;
   try {
@@ -500,9 +520,8 @@ export async function groupIntoNewFolder(ids: readonly string[]): Promise<boolea
     notify(t("explorer.new_folder_failed", { folder: wanted, reason: errorText(e) }), "guasto");
     return false;
   }
-  for (const folder of [parent, made]) if (folder) state.expanded.add(folder);
-  saveExpanded();
-  await moveNotesInto(ids, made);
+  expandAfterGesture(visit, parent, made);
+  await moveNotesInto(ids, made, visit);
   await refreshFromKernel(true);
   return true;
 }

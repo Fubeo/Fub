@@ -151,6 +151,26 @@ describe("la casella del nome", () => {
     engine.destroy();
   });
 
+  it("ciò che si scrive mentre «Vai a» viaggia resta, col fuoco", async () => {
+    const { grid } = goToHost();
+    const { engine, host } = await workbookMounted(grid);
+    const box = host.querySelector<HTMLInputElement>(".grid-cell-name")!;
+    for (const reference of ["C5", "ZZZ"]) {
+      box.focus();
+      box.value = reference;
+      key(box, "Enter");
+      box.value = "D";
+      box.dispatchEvent(new InputEvent("input", { bubbles: true }));
+      box.setSelectionRange(1, 1);
+      await settle();
+      expect(document.activeElement).toBe(box);
+      expect([box.value, box.selectionStart]).toEqual(["D", 1]);
+      expect(host.querySelector<HTMLElement>(".grid-cell-name-error")!.hidden).toBe(true);
+      box.blur();
+    }
+    engine.destroy();
+  });
+
   it("dice perché il riferimento non porta a una cella: il foglio, il nome, fuori dal foglio", async () => {
     const { engine, host } = await workbookMounted(goToHost().grid);
     const box = host.querySelector<HTMLInputElement>(".grid-cell-name")!;

@@ -8,6 +8,7 @@
 // tastierino 1–9, frecce, Tab sugli archi, `[` `]` per lo spessore, `X` per
 // riempimento/contorno e tasto destro / Maiusc+F10 per fissare una casella.
 
+import { isTab } from "../../../kit/sign-key";
 import { trapFocus } from "../../../ui/a11y";
 import { iconEl } from "../../../ui/icons";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
@@ -75,6 +76,9 @@ export interface RadialItem {
   readonly disabled?: boolean;
   /// La voce tiene aperto il menu (es. Annulla, Ripeti) quando cliccata.
   readonly stay?: boolean;
+  /// Dopo `run` di una voce che resta: che cosa è successo, per la pillola
+  /// (`[titolo, dettaglio]`), finché non si indica altro. `null` se niente è cambiato.
+  readonly done?: () => readonly [string, string] | null;
   /// Voce attualmente attiva (es. strumento o colore in uso).
   readonly active?: boolean;
   /// Id della casella fissabile (`t0..t2`, `c0..c2`).
@@ -111,11 +115,45 @@ export interface RadialPointer {
   readonly pointerId: number | null;
 }
 
+/// Ciò che vale adesso, nel mezzo: un'icona e un colore (`none` per nessuno), e
+/// l'ingrandimento del foglio per l'anteprima di uno spessore.
+export interface RadialCenter {
+  readonly icon?: string;
+  readonly color?: string;
+  readonly zoom?: number;
+}
+
+/// Ciò che il menu mostra, riletto sul posto quando una scelta lo lascia aperto.
+export interface RadialView {
+  readonly items: readonly (RadialItem | null)[];
+  readonly center?: RadialCenter;
+  readonly leftArc?: readonly RadialOuterItem[];
+  readonly rightArc?: readonly RadialOuterItem[];
+  readonly note?: string;
+  readonly idle?: readonly [string, string];
+}
+
+/// Le parole che la pillola dice da sé.
+export interface RadialTexts {
+  /// Sul centro: `[titolo, dettaglio]`.
+  readonly close: readonly [string, string];
+  readonly pinned: string;
+  readonly pinTip: string;
+  readonly unpinTip: string;
+}
+
 export interface RadialOptions {
   /// Il nome del menu.
   readonly label: string;
-  /// Ciò che vale adesso, nel mezzo: un'icona e un colore.
-  readonly center?: { readonly icon?: string; readonly color?: string };
+  /// Ciò che vale adesso, nel mezzo.
+  readonly center?: RadialCenter;
+  /// Rilegge le voci dopo una scelta che lascia aperto il menu: il menu si
+  /// aggiorna dov'è, col fuoco e la voce indicata al loro posto.
+  readonly refresh?: () => RadialView;
+  readonly texts?: RadialTexts;
+  /// Ciò che si ha in mano (`[strumento, colore e spessore]`), finché non si
+  /// indica una voce; `note` ha la precedenza.
+  readonly idle?: readonly [string, string];
   /// Il puntatore che l'ha aperto, se è ancora giù.
   readonly held?: RadialPointer | null;
   /// Aperto dalla tastiera: il nome sopra il menu segue il fuoco da subito.
@@ -207,6 +245,32 @@ function makeRainbowSvg(r: number): SVGSVGElement {
   return svg;
 }
 
+/// Dopo quanto, fermi su una casella, la pillola dice come si fissa.
+const DWELL_MS = 1100;
+
+type Arc = readonly { readonly s0: number; readonly s1: number; readonly a: number }[];
+
+/// Gli angoli delle voci a sinistra: «Altri colori» e il riempimento staccati dagli altri.
+function leftAngles(list: readonly RadialOuterItem[]): Arc {
+  const gaps = (list.some((o) => o.kind === "more") ? 1 : 0) + (list.some((o) => o.kind === "fs") ? 1 : 0);
+  let cursor = 270 - (list.length * SVR_G.stepL + gaps * SVR_G.sp) / 2;
+  return list.map((o) => {
+    if (o.kind === "fs") cursor += SVR_G.sp;
+    const s0 = cursor;
+    const s1 = cursor + SVR_G.stepL;
+    cursor = s1 + (o.kind === "more" ? SVR_G.sp : 0);
+    return { s0, s1, a: s0 + SVR_G.stepL / 2 };
+  });
+}
+
+/// Gli angoli delle voci a destra, una dopo l'altra attorno all'orizzontale.
+function rightAngles(list: readonly RadialOuterItem[]): Arc {
+  return list.map((_, i) => {
+    const s0 = 90 - (list.length * SVR_G.stepR) / 2 + SVR_G.stepR * i;
+    return { s0, s1: s0 + SVR_G.stepR, a: s0 + SVR_G.stepR / 2 };
+  });
+}
+
 /// Apre il menu in `x`, `y` sullo schermo, con le otto voci dall'alto in
 /// senso orario; `null` lascia vuoto un posto.
 export function openRadial(x: number, y: number, items: readonly (RadialItem | null)[], options: RadialOptions): Radial {
@@ -214,6 +278,7 @@ export function openRadial(x: number, y: number, items: readonly (RadialItem | n
   clearActiveGhost();
   closeContextMenu();
   const lifetime = openLifetime();
+  let view: RadialView = { ...options, items };
   const [cx, cy] = radialCenter(x, y, window.innerWidth, window.innerHeight);
 
   const layer = document.createElement("div");
@@ -251,54 +316,21 @@ export function openRadial(x: number, y: number, items: readonly (RadialItem | n
   well.setAttribute("r", String(SVR_G.r0 + 0.5));
   shadowGroup.append(well);
 
-  const leftItems = options.leftArc ?? [];
-  const rightItems = options.rightArc ?? [];
-
-  const leftAngles: { s0: number; s1: number; a: number }[] = [];
-  if (leftItems.length > 0) {
-    const hasMore = leftItems.some((o) => o.kind === "more");
-    const hasFs = leftItems.some((o) => o.kind === "fs");
-    const gaps = (hasMore ? 1 : 0) + (hasFs ? 1 : 0);
-    const span = leftItems.length * SVR_G.stepL + gaps * SVR_G.sp;
-    let cursor = 270 - span / 2;
-    for (const o of leftItems) {
-      if (o.kind === "fs") cursor += SVR_G.sp;
-      const s0 = cursor;
-      const s1 = cursor + SVR_G.stepL;
-      leftAngles.push({ s0, s1, a: s0 + SVR_G.stepL / 2 });
-      cursor = s1;
-      if (o.kind === "more") cursor += SVR_G.sp;
-    }
-    const band = document.createElementNS(SVG_NS, "path");
-    band.setAttribute("class", "draw-radial-band");
-    band.setAttribute(
-      "d",
-      svrTile(SVR_G.r2, SVR_G.r3, leftAngles[0]!.s0 - 1.6, leftAngles[leftAngles.length - 1]!.s1 + 1.6, 0, 12.5, 12.5),
-    );
-    shadowGroup.append(band);
-  }
-
-  const rightAngles: { s0: number; s1: number; a: number }[] = [];
-  if (rightItems.length > 0) {
-    const n = rightItems.length;
-    for (let i = 0; i < n; i++) {
-      const s0 = 90 - (n * SVR_G.stepR) / 2 + SVR_G.stepR * i;
-      const s1 = s0 + SVR_G.stepR;
-      rightAngles.push({ s0, s1, a: s0 + SVR_G.stepR / 2 });
-    }
-    const band = document.createElementNS(SVG_NS, "path");
-    band.setAttribute("class", "draw-radial-band");
-    band.setAttribute(
-      "d",
-      svrTile(SVR_G.r2, SVR_G.r3, rightAngles[0]!.s0 - 1.6, rightAngles[rightAngles.length - 1]!.s1 + 1.6, 0, 12.5, 12.5),
-    );
-    shadowGroup.append(band);
-  }
-
   const hubBg = document.createElementNS(SVG_NS, "circle");
   hubBg.setAttribute("class", "draw-radial-hub-bg");
   hubBg.setAttribute("r", String(SVR_G.hub));
   shadowGroup.append(hubBg);
+
+  // Le fasce dietro gli archi esterni, sotto il centro.
+  let bands: SVGPathElement[] = [];
+  const mountBand = (angles: Arc): void => {
+    if (angles.length === 0) return;
+    const band = document.createElementNS(SVG_NS, "path");
+    band.setAttribute("class", "draw-radial-band");
+    band.setAttribute("d", svrTile(SVR_G.r2, SVR_G.r3, angles[0]!.s0 - 1.6, angles[angles.length - 1]!.s1 + 1.6, 0, 12.5, 12.5));
+    shadowGroup.insertBefore(band, hubBg);
+    bands.push(band);
+  };
 
   svg.append(shadowGroup);
 
@@ -328,24 +360,33 @@ export function openRadial(x: number, y: number, items: readonly (RadialItem | n
   const center = document.createElement("div");
   center.className = "draw-radial-center";
   center.setAttribute("aria-hidden", "true");
-  if (options.center?.color !== undefined) center.style.setProperty("--radial-color", options.center.color);
-  const paintCenter = (iconName: string | undefined, color: string | undefined) => {
+  /// Il centro: il segno e il colore dati, o quelli di adesso; con `dot` il
+  /// punto di uno spessore, largo come viene sul foglio.
+  const paintCenter = (iconName = view.center?.icon, color = view.center?.color, dot?: number): void => {
     center.replaceChildren();
-    const col = color ?? options.center?.color;
-    if (col !== undefined) center.style.setProperty("--radial-color", col);
+    center.toggleAttribute("data-none", color === "none");
+    if (color !== undefined && color !== "none") center.style.setProperty("--radial-color", color);
+    else center.style.removeProperty("--radial-color");
+    if (dot !== undefined) {
+      const mark = document.createElement("span");
+      mark.className = "draw-radial-center-dot";
+      mark.style.setProperty("--d", `${svrF(Math.max(2, Math.min(18, 2 + dot * 2.6 * (view.center?.zoom ?? 1))))}px`);
+      center.append(mark);
+      return;
+    }
     const glyph = iconName === undefined ? null : iconEl(iconName);
     if (glyph !== null) center.append(glyph);
   };
-  paintCenter(options.center?.icon, options.center?.color);
+  paintCenter();
   body.append(center);
   at.append(caption);
 
   // --- Le otto voci dell'anello interno --------------------------------------
 
-  const disabledInner: boolean[] = [];
-  const buttons: (HTMLButtonElement | null)[] = [];
-  DIRECTIONS.forEach((direction, index) => {
-    const item = items[index] ?? null;
+  let disabledInner: boolean[] = [];
+  let buttons: (HTMLButtonElement | null)[] = [];
+  const mountInner = (): void => DIRECTIONS.forEach((direction, index) => {
+    const item = view.items[index] ?? null;
     if (item === null) {
       buttons.push(null);
       disabledInner.push(true);
@@ -392,7 +433,7 @@ export function openRadial(x: number, y: number, items: readonly (RadialItem | n
       if (item.slot && options.onPin) {
         event.preventDefault();
         event.stopPropagation();
-        options.onPin(item.slot);
+        pin(item.slot);
       }
     });
     control.addEventListener("pointerenter", (event) => {
@@ -412,8 +453,8 @@ export function openRadial(x: number, y: number, items: readonly (RadialItem | n
 
   // --- Gli archi esterni (sinistra: colori, destra: spessori) ----------------
 
-  const outerPlaced: PlacedOuter[] = [];
-  const mountOuter = (list: readonly RadialOuterItem[], angles: readonly { s0: number; s1: number; a: number }[], side: "left" | "right") => {
+  let outerPlaced: PlacedOuter[] = [];
+  const mountOuter = (list: readonly RadialOuterItem[], angles: Arc, side: "left" | "right") => {
     list.forEach((o, i) => {
       const ang = angles[i]!;
       const btn = document.createElement("button");
@@ -441,6 +482,9 @@ export function openRadial(x: number, y: number, items: readonly (RadialItem | n
       } else if (o.kind === "fs") {
         const pair = document.createElement("span");
         pair.className = "draw-radial-fs";
+        if (o.target !== undefined) pair.dataset.target = o.target;
+        pair.toggleAttribute("data-no-fill", o.fillColor === "none");
+        pair.toggleAttribute("data-no-stroke", o.strokeColor === "none");
         pair.style.setProperty("--c1", o.fillColor ?? "transparent");
         pair.style.setProperty("--c2", o.strokeColor ?? "currentColor");
         btn.append(pair);
@@ -468,8 +512,16 @@ export function openRadial(x: number, y: number, items: readonly (RadialItem | n
       outerPlaced.push({ item: o, side, a: ang.a, s0: ang.s0, s1: ang.s1, button: btn });
     });
   };
-  mountOuter(leftItems, leftAngles, "left");
-  mountOuter(rightItems, rightAngles, "right");
+  const mountVoices = (): void => {
+    mountInner();
+    const left = view.leftArc ?? [];
+    const right = view.rightArc ?? [];
+    mountBand(leftAngles(left));
+    mountBand(rightAngles(right));
+    mountOuter(left, leftAngles(left), "left");
+    mountOuter(right, rightAngles(right), "right");
+  };
+  mountVoices();
 
   const usable = (index: number): boolean => buttons[index] !== null && !disabledInner[index];
 
@@ -477,6 +529,15 @@ export function openRadial(x: number, y: number, items: readonly (RadialItem | n
 
   let hotInner: number | null = null;
   let hotOuter: number | null = null;
+  /// Il puntatore è sul centro, che chiude.
+  let hotCenter = false;
+  /// Che cosa ha fatto la voce `at`, finché non si indica altro.
+  let said: { readonly at: number; readonly text: readonly [string, string] } | null = null;
+  /// La casella indicata da un po', e quella che si sta aspettando.
+  let dwelt = false;
+  let dwellOn: string | null = null;
+  let dwellTimer: ReturnType<typeof setTimeout> | undefined;
+  lifetime.add(() => clearTimeout(dwellTimer));
   let focusedInner: number | null = null;
   let focusedOuter: number | null = null;
   let keyed = options.keyboard === true;
@@ -484,7 +545,7 @@ export function openRadial(x: number, y: number, items: readonly (RadialItem | n
   let lifted = -Infinity;
   const born = performance.now();
 
-  const renderCaption = (label: string, extra?: string, warn?: string) => {
+  const renderCaption = (label: string, extras: readonly (string | undefined)[] = [], warn?: string) => {
     caption.replaceChildren();
     if (!label) return;
     caption.append(document.createTextNode(label));
@@ -493,9 +554,27 @@ export function openRadial(x: number, y: number, items: readonly (RadialItem | n
       span.className = "draw-radial-warn";
       span.textContent = warn;
       caption.append(document.createTextNode(" "), span);
-    } else if (extra) {
-      caption.append(document.createTextNode(` · ${extra}`));
+      return;
     }
+    for (const extra of extras) if (extra) caption.append(document.createTextNode(` · ${extra}`));
+  };
+
+  /// Fermi su una casella, dopo un po' la pillola dice come si fissa.
+  const watchDwell = (slot: string | null): void => {
+    if (slot === dwellOn) return;
+    dwellOn = slot;
+    dwelt = false;
+    clearTimeout(dwellTimer);
+    if (slot === null || options.texts === undefined || options.onPin === undefined) return;
+    dwellTimer = setTimeout(() => {
+      dwelt = true;
+      show();
+    }, DWELL_MS);
+  };
+
+  const turnNotch = (angle: number | null): void => {
+    notch.classList.toggle("draw-radial-notch-on", angle !== null);
+    if (angle !== null) notch.setAttribute("transform", `rotate(${svrF(angle)})`);
   };
 
   const show = (): void => {
@@ -507,72 +586,104 @@ export function openRadial(x: number, y: number, items: readonly (RadialItem | n
     outerPlaced.forEach((entry, idx) => {
       entry.button.toggleAttribute("data-hot", idx === hotOuter);
     });
+    center.toggleAttribute("data-hot", hotCenter);
 
-    if (hotOuter !== null) {
-      const entry = outerPlaced[hotOuter]!;
-      renderCaption(entry.item.label, entry.item.detail);
-      notch.classList.add("draw-radial-notch-on");
-      notch.setAttribute("transform", `rotate(${svrF(entry.a)})`);
-      center.removeAttribute("data-pointing");
-      if (entry.item.kind === "color" && entry.item.color) {
-        paintCenter(options.center?.icon, entry.item.color);
-      } else {
-        paintCenter(options.center?.icon, options.center?.color);
-      }
-      return;
-    }
+    const pointed = hotCenter || hotInner !== null || hotOuter !== null;
+    const outerAt = pointed ? hotOuter : keyed ? focusedOuter : null;
+    const innerAt = pointed ? hotInner : keyed ? focusedInner : null;
+    const item = innerAt === null ? null : (view.items[innerAt] ?? null);
+    watchDwell(item?.slot ?? null);
 
-    const namedInner = hotInner ?? (keyed ? focusedInner : null);
-    const namedOuter = hotInner === null && keyed ? focusedOuter : null;
-
-    if (namedOuter !== null) {
-      const entry = outerPlaced[namedOuter]!;
-      renderCaption(entry.item.label, entry.item.detail);
-      notch.classList.add("draw-radial-notch-on");
-      notch.setAttribute("transform", `rotate(${svrF(entry.a)})`);
-      center.removeAttribute("data-pointing");
-      return;
-    }
-
-    const item = namedInner === null ? null : items[namedInner];
-    if (item === null || item === undefined) {
-      if (options.note) renderCaption(options.note);
-      else caption.textContent = "";
-    } else if (disabledInner[namedInner!] && item.why) {
-      renderCaption(item.label, undefined, item.why);
+    if (hotCenter && options.texts !== undefined) {
+      renderCaption(options.texts.close[0], [options.texts.close[1]]);
+    } else if (outerAt !== null) {
+      const entry = outerPlaced[outerAt]!.item;
+      renderCaption(entry.label, [entry.detail]);
+    } else if (item === null) {
+      if (view.note) renderCaption(view.note);
+      else renderCaption(view.idle?.[0] ?? "", [view.idle?.[1]]);
+    } else if (said !== null && said.at === innerAt) {
+      renderCaption(said.text[0], [said.text[1]]);
+    } else if (disabledInner[innerAt!] && item.why) {
+      renderCaption(item.label, [], item.why);
     } else {
       // Il dettaglio prima della scorciatoia: «Tratto» dopo Annulla, «in uso» sullo
       // strumento di adesso, come la didascalia del prototipo (`svg-v28.js:579`).
-      renderCaption(item.label, item.detail ?? item.hint);
+      const { texts } = options;
+      const slot = texts === undefined || !item.slot ? undefined : dwelt ? (item.pinned ? texts.unpinTip : texts.pinTip) : item.pinned ? texts.pinned : undefined;
+      renderCaption(item.label, [item.detail ?? item.hint, slot]);
     }
 
-    if (hotInner === null) {
+    if (outerAt !== null) {
+      const entry = outerPlaced[outerAt]!;
       center.removeAttribute("data-pointing");
-      notch.classList.remove("draw-radial-notch-on");
-      paintCenter(options.center?.icon, options.center?.color);
+      turnNotch(entry.a);
+      if (entry.item.kind === "color") paintCenter(undefined, entry.item.color);
+      else if (entry.item.kind === "width") paintCenter(undefined, undefined, entry.item.widthPx);
+      else paintCenter();
+    } else if (hotInner === null) {
+      center.removeAttribute("data-pointing");
+      turnNotch(null);
+      paintCenter();
     } else {
       center.dataset.pointing = DIRECTIONS[hotInner]!;
-      notch.classList.add("draw-radial-notch-on");
-      notch.setAttribute("transform", `rotate(${hotInner * 45})`);
-      const hovered = items[hotInner];
-      if (hovered && !disabledInner[hotInner]) {
-        paintCenter(hovered.icon ?? options.center?.icon, hovered.swatch?.color ?? options.center?.color);
-      } else {
-        paintCenter(options.center?.icon, options.center?.color);
-      }
+      turnNotch(hotInner * 45);
+      const hovered = disabledInner[hotInner] ? null : view.items[hotInner];
+      paintCenter(hovered?.icon, hovered?.swatch?.color);
     }
   };
 
-  const pointInner = (index: number | null): void => {
-    hotInner = index;
-    hotOuter = null;
+  const point = (inner: number | null, outer: number | null, middle = false): void => {
+    if (said !== null && said.at !== inner) said = null;
+    hotInner = inner;
+    hotOuter = outer;
+    hotCenter = middle;
+    show();
+  };
+  const pointInner = (index: number | null): void => point(index, null);
+  const pointOuter = (index: number | null): void => point(null, index);
+
+  /// Rilegge le voci e le rimette dove sono: i pulsanti nuovi entrano prima che
+  /// i vecchi escano, così il fuoco non lascia mai il menu.
+  const refresh = (): void => {
+    if (done || options.refresh === undefined) return;
+    const outerKey = (index: number | null): string | null => (index === null ? null : outerPlaced[index]!.item.key);
+    const placeOf = (key: string | null): number | null => {
+      const index = outerPlaced.findIndex((entry) => entry.item.key === key);
+      return index < 0 ? null : index;
+    };
+    const hotKey = outerKey(hotOuter);
+    const focusKey = outerKey(focusedOuter);
+    const focused = focusedInner;
+    const inside = body.contains(document.activeElement);
+    const old = [...buttons, ...outerPlaced.map((entry) => entry.button), ...bands];
+    view = options.refresh();
+    buttons = [];
+    disabledInner = [];
+    outerPlaced = [];
+    bands = [];
+    mountVoices();
+    hotOuter = placeOf(hotKey);
+    focusedOuter = placeOf(focusKey);
+    focusedInner = focusedOuter !== null ? null : focused !== null && buttons[focused] ? focused : nextInner(7, 1);
+    const target = focusedOuter !== null ? outerPlaced[focusedOuter]!.button : focusedInner === null ? null : buttons[focusedInner]!;
+    if (target !== null) target.tabIndex = 0;
+    if (inside) (target ?? at).focus();
+    for (const each of old) each?.remove();
     show();
   };
 
-  const pointOuter = (index: number | null): void => {
-    hotOuter = index;
+  const pin = (slot: string): void => {
+    options.onPin?.(slot);
+    refresh();
+  };
+
+  /// Il fuoco si sposta coi tasti: ciò che il puntatore indicava non conta più.
+  const leavePointer = (inner: number | null): void => {
+    if (said !== null && said.at !== inner) said = null;
     hotInner = null;
-    show();
+    hotOuter = null;
+    hotCenter = false;
   };
 
   const focusAtInner = (index: number): void => {
@@ -582,6 +693,7 @@ export function openRadial(x: number, y: number, items: readonly (RadialItem | n
     outerPlaced.forEach((entry) => {
       entry.button.tabIndex = -1;
     });
+    leavePointer(index);
     focusedInner = index;
     focusedOuter = null;
     buttons[index]?.focus();
@@ -595,6 +707,7 @@ export function openRadial(x: number, y: number, items: readonly (RadialItem | n
     outerPlaced.forEach((entry, i) => {
       entry.button.tabIndex = i === index ? 0 : -1;
     });
+    leavePointer(null);
     focusedOuter = index;
     focusedInner = null;
     outerPlaced[index]?.button.focus();
@@ -628,9 +741,16 @@ export function openRadial(x: number, y: number, items: readonly (RadialItem | n
 
   function activateInner(index: number, fromHeldRelease: boolean): void {
     if (done || !usable(index)) return;
-    const item = items[index]!;
+    const item = view.items[index]!;
     if (item.stay && !fromHeldRelease) {
       item.run();
+      if (done) return;
+      const text = item.done?.() ?? null;
+      refresh();
+      said = text === null ? null : { at: index, text };
+      // Col dito o con una cifra la voce non era indicata: ora lo è.
+      if (hotInner !== index && !(keyed && focusedInner === index && hotInner === null)) point(index, null);
+      else show();
       const btn = buttons[index];
       if (btn) animateRadialPulse(btn);
       return;
@@ -664,7 +784,12 @@ export function openRadial(x: number, y: number, items: readonly (RadialItem | n
     if (done || !placed) return;
     if (placed.item.stay) {
       placed.item.run();
-      animateRadialPulse(placed.button, true);
+      if (done) return;
+      refresh();
+      const again = outerPlaced.findIndex((entry) => entry.item.key === placed.item.key);
+      if (again < 0) return;
+      if (hotOuter !== again && !(keyed && focusedOuter === again && hotOuter === null)) pointOuter(again);
+      animateRadialPulse(outerPlaced[again]!.button, true);
       return;
     }
     closedWithChoice = true;
@@ -733,6 +858,14 @@ export function openRadial(x: number, y: number, items: readonly (RadialItem | n
   lifetime.listen(document, "pointerup", release, { capture: true });
   lifetime.listen(document, "pointercancel", release, { capture: true });
 
+  // Sul centro, che chiude, la pillola lo dice. Col puntatore tenuto no:
+  // lasciato lì il menu resta aperto.
+  lifetime.listen(layer, "pointermove", (event) => {
+    if (held !== null || event.pointerType === "touch") return;
+    const over = Math.hypot(event.clientX - cx, event.clientY - cy) < SVR_G.hub + 3;
+    if (over !== hotCenter && (over || (hotInner === null && hotOuter === null))) point(null, null, over);
+  });
+
   lifetime.listen(layer, "pointerdown", (event) => {
     if (ours(event)) return;
     const target = event.target as Element;
@@ -780,7 +913,7 @@ export function openRadial(x: number, y: number, items: readonly (RadialItem | n
       return;
     }
 
-    if (event.key === "Tab") {
+    if (isTab(event)) {
       const all: ({ kind: "inner"; idx: number } | { kind: "outer"; idx: number })[] = [];
       buttons.forEach((b, i) => {
         if (b !== null) all.push({ kind: "inner", idx: i });
@@ -801,20 +934,22 @@ export function openRadial(x: number, y: number, items: readonly (RadialItem | n
     if ((event.key === "[" || event.key === "]") && options.onStepWidth) {
       event.preventDefault();
       options.onStepWidth(event.key === "]" ? 1 : -1);
+      refresh();
       return;
     }
 
     if ((event.key === "x" || event.key === "X") && options.onSwapTarget) {
       event.preventDefault();
       options.onSwapTarget(event.shiftKey);
+      refresh();
       return;
     }
 
     if ((event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) && focusedInner !== null) {
-      const slot = items[focusedInner]?.slot;
+      const slot = view.items[focusedInner]?.slot;
       if (slot && options.onPin) {
         event.preventDefault();
-        options.onPin(slot);
+        pin(slot);
       }
       return;
     }

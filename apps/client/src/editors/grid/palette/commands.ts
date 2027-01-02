@@ -22,9 +22,9 @@ import catalogo from "../catalogo.generated.json";
 import { openLifetime } from "../../../ui/lifetime";
 import type { GridBook, GridCommandState } from "../../../host/contract";
 import type { GridCommandEffect, GridRun } from "../engine";
-import { motivo } from "../motivi";
+import { motivo, perche } from "../motivi";
 import { openResult, type ResultWindow } from "../risultato";
-import { needsForm, openCommandForm, type CatalogCommand, type FormEngine, type OpenForm } from "./form";
+import { needsForm, openCommandForm, promisesForm, type CatalogCommand, type FormEngine, type OpenForm } from "./form";
 import { t, type FogliKey } from "./strings";
 
 /// I comandi del catalogo, nell'ordine in cui li scrive.
@@ -181,7 +181,7 @@ export function mountGridPalette(engine: PaletteEngine): GridPalette {
     return {
       run: async (id, params = "{}") => {
         const run = await engine.run(id, params);
-        if (!run.ok) return { ok: false, error: motivo(run.error) };
+        if (!run.ok) return { ok: false, error: perche(run) };
         kept?.(params, run);
         return run;
       },
@@ -235,7 +235,7 @@ export function mountGridPalette(engine: PaletteEngine): GridPalette {
       if (engine.openDialog(id, JSON.stringify(extra))) return true;
     }
     const reads = command.effetto === "legge" && own === undefined;
-    if (empty && needsForm(command) && (ask || reads)) {
+    if (empty && ((needsForm(command) && (ask || reads)) || (ask && promisesForm(command)))) {
       openForm(command);
       return true;
     }

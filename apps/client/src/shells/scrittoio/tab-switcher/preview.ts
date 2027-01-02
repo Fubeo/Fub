@@ -6,6 +6,7 @@
 // senza modificare il commutatore. Ogni resa riceve un `AbortSignal`: se la
 // riga cambia o la tavola si chiude, la lettura in corso si annulla subito e
 // nessun dato vecchio entra in `.sw-prev`.
+import { detectFrontmatter } from "../../../editors/text/profiles/markdown/frontmatter-range";
 import { t } from "../../../i18n/strings";
 import type { Tab } from "../../../state/layout";
 import { iconEl } from "../../../ui/icons";
@@ -94,15 +95,16 @@ function renderMarkdownPreview(ctx: SwitcherPreviewContext): void {
   h4.textContent = ctx.label;
   page.append(emo, h4);
 
-  const raw = (ctx.text ?? "").replace(/^---[\s\S]*?---\s*/, "");
+  const text = ctx.text ?? "";
+  const raw = text.slice(detectFrontmatter(text)?.to ?? 0).trimStart();
   const paragraphs = raw
     .split(/\n{2,}/)
     .map((block) => block.replace(/^#+\s+/, "").trim())
     .filter(Boolean)
     .slice(0, 2);
-  for (const text of paragraphs) {
+  for (const paragraph of paragraphs) {
     const p = document.createElement("p");
-    p.textContent = text;
+    p.textContent = paragraph;
     page.append(p);
   }
   ctx.host.append(page);

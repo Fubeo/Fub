@@ -27,6 +27,7 @@
 import type { DrawingToolState } from "../../../host/contract";
 import { formCheck, formChoice, formNumber } from "../../../kit/form";
 import { colorWell } from "../../../kit/color/well";
+import type { NumberField } from "../../../kit/number-field";
 import type { QuantityProblem } from "../../../kit/quantity";
 import { languageCurrent, onLanguage } from "../../../i18n/strings";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
@@ -135,6 +136,18 @@ const PROBLEMI: Record<QuantityProblem, DrawKey> = {
 /// una fila (`problem` di `numberField`): vuota per «misto».
 export function problemaDelNumero(problema: QuantityProblem | "mixed"): string {
   return problema === "mixed" ? "" : t(PROBLEMI[problema], { units: "" });
+}
+
+/// Il `confirm` di un dialogo con dei numeri: se in `corpo` ce n'è uno che non si
+/// legge, il fuoco va lì e il dialogo resta aperto con l'errore accanto, invece di
+/// chiudersi con una misura che nessuno ha scritto. Prima prende ciò che si sta
+/// ancora scrivendo in `campi`: dove il clic su un pulsante non toglie il fuoco
+/// al campo (WebKit su Mac), il numero non è ancora stato letto.
+export function numeriLeggibili(corpo: HTMLElement, campi: readonly Pick<NumberField, "confirm">[]): boolean {
+  for (const campo of campi) campo.confirm();
+  const storto = corpo.querySelector<HTMLInputElement>('input[aria-invalid="true"]');
+  storto?.focus();
+  return storto === null;
 }
 
 /// L'etichetta di una chiave nella lingua di adesso.

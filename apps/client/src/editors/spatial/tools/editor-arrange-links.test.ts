@@ -394,10 +394,10 @@ describe("disporre, nel Completo", () => {
     banco.editor.select(["og1g1g1g1"]);
     key("g", { ctrlKey: true, shiftKey: true });
     expect(banco.editor.engine.text).toBe(source);
-    expect(spoken()).toBe("Non separato: un ritaglio, una maschera, degli effetti o un filtro valgono per tutto il gruppo.");
+    expect(spoken()).toBe("Non separato: un ritaglio, una maschera, una fusione, degli effetti o un filtro valgono per tutto il gruppo.");
     banco.editor.select(["og1g1g1g1", "og2g2g2g2"]);
     key("g", { ctrlKey: true, shiftKey: true });
-    expect(spoken()).toBe("1 gruppo separato. I gruppi con un ritaglio, una maschera, degli effetti o un filtro restano interi.");
+    expect(spoken()).toBe("1 gruppo separato. I gruppi con un ritaglio, una maschera, una fusione, degli effetti o un filtro restano interi.");
     expect(banco.editor.engine.text).toContain('<g id="og1g1g1g1" clip-path="url(#rcccccccc)">');
     expect(banco.editor.engine.text).not.toContain("og2g2g2g2");
   });

@@ -39,6 +39,11 @@ function cutsOf(tr: Transaction): Cut[] {
   return out;
 }
 
+/// Il `>` in testa alla riga è della citazione; uno più in là chiude un tag.
+function quoteSign(state: EditorState, at: number): boolean {
+  return /^[ \t>]*>$/.test(state.doc.sliceString(state.doc.lineAt(at).from, at + 1));
+}
+
 /// I segni che un taglio lascerebbe contro un a capo, dove non fanno più
 /// niente: `b|c **uno⏎due**` fino a fine riga dà `b⏎**due**`, non `b**⏎due**`.
 /// Ognuno col posto dove va, accanto al testo che resta. I tag reggono da sé.
@@ -62,7 +67,7 @@ function movedSigns(
     let at = marks.openTo;
     let broken = false;
     for (; at < marks.closeFrom && !written(at); at++) {
-      if (gone(at) || opening.has(at) || /[ \t]/.test(letter(at)) || (broken && letter(at) === ">")) continue;
+      if (gone(at) || opening.has(at) || /[ \t]/.test(letter(at)) || quoteSign(state, at)) continue;
       if (letter(at) !== "\n") break;
       broken = true;
     }
@@ -73,7 +78,7 @@ function movedSigns(
     let broken = false;
     for (; at > marks.openTo && !written(at); at--) {
       const before = at - 1;
-      if (gone(before) || closing.has(before) || /[ \t>]/.test(letter(before))) continue;
+      if (gone(before) || closing.has(before) || /[ \t]/.test(letter(before)) || quoteSign(state, before)) continue;
       if (letter(before) !== "\n") break;
       broken = true;
     }
@@ -139,12 +144,24 @@ function keptMarks(state: EditorState, cuts: readonly Cut[], units: readonly Uni
     for (let at = a; at < b; at++) if (!gone(at)) return false;
     return true;
   };
+  // Più tagli possono togliere il testo di ogni riga e lasciare gli a capo, coi
+  // `>` della citazione: neanche quelli sono testo.
+  const onlyBreaks = (a: number, b: number) => {
+    let breaks = false;
+    for (let at = a; at < b; at++) {
+      if (gone(at) || quoteSign(state, at)) continue;
+      const letter = state.doc.sliceString(at, at + 1);
+      if (letter === "\n") breaks = true;
+      else if (letter !== " " && letter !== "\t") return false;
+    }
+    return breaks;
+  };
   for (let changed = true; changed;) {
     changed = false;
     for (const marks of elements) {
       if (emptied.has(marks) || every(marks.from, marks.to)) continue;
       const wrote = cuts.some((cut) => cut.insert && marks.openTo <= cut.from && cut.from <= marks.closeFrom);
-      if (wrote || !all(marks.openTo, marks.closeFrom)) continue;
+      if (wrote || !(all(marks.openTo, marks.closeFrom) || onlyBreaks(marks.openTo, marks.closeFrom))) continue;
       emptied.add(marks);
       changed = true;
       for (let at = marks.from; at < marks.openTo; at++) dropped.add(at);
@@ -158,8 +175,14 @@ function keptMarks(state: EditorState, cuts: readonly Cut[], units: readonly Uni
   }
   for (const unit of textless) for (let at = unit.from; at < unit.to; at++) if (deleted.has(at)) kept.add(at);
   // Due elementi uguali che il taglio mette accanto diventano uno: `**al****ta**`
-  // non è più grassetto per nessuno. Da dentro a fuori, finché ce n'è.
-  const standing = elements.filter((marks) => !emptied.has(marks) && !every(marks.from, marks.to));
+  // non è più grassetto per nessuno. Da dentro a fuori, finché ce n'è. Restano
+  // due un carattere protetto (`\*`), che non ha un segno di chiusura da
+  // togliere, e ciò che col testo dice dove porta: `[[Uno]][[Due]]`,
+  // `![[Uno]]![[Due]]` e `[^1][^2]` uniti porterebbero dove non c'è niente. Lo
+  // dicono i segni: una parentesi quadra che apre, e una chiusura senza `](…)`.
+  const joins = (marks: ElementMarks) => marks.closeFrom < marks.to
+    && (!state.doc.sliceString(marks.from, marks.openTo).includes("[") || state.doc.sliceString(marks.closeFrom, marks.to).startsWith("]("));
+  const standing = elements.filter((marks) => !emptied.has(marks) && !every(marks.from, marks.to) && joins(marks));
   const same = (a: ElementMarks, b: ElementMarks) => state.doc.sliceString(a.from, a.openTo) === state.doc.sliceString(b.from, b.openTo)
     && state.doc.sliceString(a.closeFrom, a.to) === state.doc.sliceString(b.closeFrom, b.to);
   const away = (a: number, b: number) => {

@@ -50,6 +50,7 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use fub_abi::event::{Actor, Event, Origin};
+use fub_abi::text::{Arg, Text};
 use fub_abi::traits::{JobId, JobProgress, JobSpec, TimerSchedule};
 use fub_abi::{Notice, PluginError};
 use fub_kernel::{EventBus, IndexBatchStep, Indexing, JobBell, PendingJob, Workspace};
@@ -58,7 +59,7 @@ use jiff::Timestamp;
 use crate::wall::{verdict, Position, Zone};
 
 use crate::custody::Custody;
-use crate::jobs::{with_event_drain, JobHost};
+use crate::jobs::{with_event_drain, JobHost, RenameRecovery};
 use crate::records::UnreadDoc;
 use crate::registry::BundleRegistry;
 
@@ -67,9 +68,11 @@ mod pool;
 mod shared;
 
 use alarms::Alarms;
+#[cfg(test)]
+use alarms::WALL_RECHECK;
 pub use pool::JobRunner;
 pub use shared::InProgress;
-use shared::Shared;
+use shared::{not_mounted, Shared};
 
 /// Quanti thread, se non lo dice nessuno.
 ///
@@ -167,6 +170,14 @@ impl Flags {
         }
     }
 
+    /// Se `id` è un job preso in carico e non finito, o emesso e non ancora
+    /// drenato: lo stesso confine di [`Flags::cancel`].
+    #[cfg(feature = "craft")]
+    fn is_open(&self, id: JobId, issued: u64) -> bool {
+        let upcoming = self.seen.is_none_or(|seen| id.0 > seen);
+        self.live.contains_key(&id) || (upcoming && id.0 < issued)
+    }
+
     fn cancel_all(&self) {
         for flag in self.live.values() {
             flag.store(true, Ordering::Relaxed);
@@ -191,8 +202,8 @@ const POISONED: &str = "il conto dei job in volo è avvelenato";
 /// Una funzione e non due frasi uguali in due punti: la stessa riga la scrive
 /// chi rifiuta un job intero e chi ne calcola l'esito senza eseguirlo, e sono lo
 /// stesso fatto visto da due altezze.
-fn refusal(job: &PendingJob, why: &str) -> PluginError {
-    PluginError::Cancelled(format!("il job `{}` {why}", job.spec.job).into())
+fn refusal(why: &str) -> PluginError {
+    PluginError::Cancelled(Text::key(why))
 }
 
 /// **Chi è dentro il codice di un bundle adesso, e chi non ci deve più

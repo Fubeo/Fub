@@ -6,7 +6,8 @@ import type { CustomRenderContext } from "../../ui/custom";
 import { onEvent } from "../../state/kernel";
 import { vaultArg } from "../../state/vault";
 import { BASE_RENDERER_NS, parseBaseEmbed, type BaseDocumentWrites } from "./data";
-import { appMapTiles, mountBaseSurface, vaultPropertyTypes } from "./surface";
+import { appMapTiles } from "./map-view";
+import { mountBaseSurface, vaultPropertyTypes } from "./surface";
 
 /// Una Base incorporata in una nota: un `![[Nome.base]]` (payload con `base`)
 /// ha la superficie, le porte e i gesti di un `.base` aperto e scrive nel file;
@@ -28,9 +29,9 @@ export function mountBaseEmbed(host: HTMLElement, payload: unknown, context: Cus
     parent: host,
   }, {
     queryIndex: (query) => api.queryIndex(query, ...vaultArg(vault)),
-    invokeCommand: (command, args, mode) => api.invokeCommand(command, args, mode, ...vaultArg(vault)),
-    viewState: api.viewState,
-    setViewState: api.setViewState,
+    invokeCommand: (command, args, mode, undoes) => api.invokeCommand(command, args, mode, vault, undoes),
+    viewState: (key) => api.viewState(key, ...vaultArg(vault)),
+    setViewState: (key, value) => api.setViewState(key, value, ...vaultArg(vault)),
     onOpenDocument,
     revision: () => revision,
     documentWrites,

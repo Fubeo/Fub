@@ -40,7 +40,7 @@ beforeEach(() => {
   const view = discussionView(
     { quote: "passo", messages: [] } as unknown as Parameters<typeof discussionView>[0],
     "Anna",
-    { readOnly: false, reply() {}, resolve() {}, remove() {} },
+    { readOnly: false, reply: () => true, resolve() {}, remove() {} },
     life,
   );
   document.body.append(view.element);

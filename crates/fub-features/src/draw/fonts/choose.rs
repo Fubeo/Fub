@@ -98,8 +98,8 @@ fn pick(files: &[&[Face]], family: &str, request: &Request, reserved: bool) -> O
     let mut coordinates = Vec::new();
     for axis in &best.item.axes {
         let value = match axis.tag.as_str() {
-            "wght" => Some(request.weight.clamp(axis.min, axis.max)),
-            "wdth" => Some(request.stretch.clamp(axis.min, axis.max)),
+            "wght" => Some(axis.hold(request.weight)),
+            "wdth" => Some(axis.hold(request.stretch)),
             tag => best
                 .slot
                 .fixed

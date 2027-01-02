@@ -3,7 +3,7 @@
   "sha256": "7bc09789e87b66373a8c6b3e54a2cc447505efa283c97a8115fb29ada0383c68",
   "open": {
     "readonly": "import",
-    "projection": "806231d3a87d435c2257c1cb77b29399a4b783739db3e3fa5ea61292b70d1910",
+    "projection": "5efd952fff5f6ed64d96cb6f6efd759cbb841d671c2380bc95e8510ee5db2f35",
     "blocks": 8,
     "comments": 1
   },
@@ -20,25 +20,34 @@
   },
   "export": {
     "html": [
-      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
-      "la copia HTML non porta: 2 titoli, 1 nota a piè di pagina, 1 commento"
+      "Fub reads only part of this format: what it does not read (notes, comments, text boxes, shapes, most styles) does not reach the copy",
+      "headings that are no longer headings in the HTML copy: 2 of 2",
+      "comments missing from the HTML copy: 1 of 1"
     ],
     "txt": [
-      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
-      "la copia Testo semplice non porta: 2 titoli, 2 voci d'elenco, 1 tabella, 1 link, 9 caratteri in grassetto, 7 caratteri in corsivo, 1 nota a piè di pagina, 1 commento"
+      "Fub reads only part of this format: what it does not read (notes, comments, text boxes, shapes, most styles) does not reach the copy",
+      "headings that are no longer headings in the TXT copy: 2 of 2",
+      "list items that are no longer in a list in the TXT copy: 2 of 2",
+      "tables that are no longer tables in the TXT copy: 1 of 1",
+      "links that are no longer links in the TXT copy: 1 of 1",
+      "characters that lose bold in the TXT copy: 9 of 9",
+      "characters that lose italics in the TXT copy: 7 of 7",
+      "comments missing from the TXT copy: 1 of 1"
     ],
     "latex": [
-      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
-      "la copia LaTeX non porta: 1 parola su 33, 2 titoli, 1 nota a piè di pagina, 1 commento"
+      "Fub reads only part of this format: what it does not read (notes, comments, text boxes, shapes, most styles) does not reach the copy",
+      "words missing from the LaTeX copy: 1 of 40",
+      "headings that are no longer headings in the LaTeX copy: 2 of 2",
+      "comments missing from the LaTeX copy: 1 of 1"
     ],
     "rtf": {
       "error": "invalid arguments: nothing to export as RTF: no selected document is a word-processing document in another format"
     },
     "odt": [
-      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia"
+      "Fub reads only part of this format: what it does not read (notes, comments, text boxes, shapes, most styles) does not reach the copy"
     ],
     "wordxml": [
-      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia"
+      "Fub reads only part of this format: what it does not read (notes, comments, text boxes, shapes, most styles) does not reach the copy"
     ]
   },
   "edits": {

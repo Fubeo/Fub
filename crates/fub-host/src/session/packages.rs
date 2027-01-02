@@ -50,7 +50,9 @@ impl Host {
             let rich = match crate::rich::codec(format.as_ref()) {
                 Some(codec) => Some((
                     codec,
-                    workspace.read_source_bytes(id).map_err(PluginError::from)?,
+                    workspace
+                        .read_source_bytes_to_open(id)
+                        .map_err(PluginError::from)?,
                 )),
                 None => None,
             };
@@ -105,7 +107,9 @@ impl Host {
         let (codec, bytes) = self.read_workspace(vault, |workspace| {
             let codec = crate::rich::codec(workspace.format_of(id).as_ref())
                 .ok_or_else(|| not_a_package(id))?;
-            let bytes = workspace.read_source_bytes(id).map_err(PluginError::from)?;
+            let bytes = workspace
+                .read_source_bytes_to_open(id)
+                .map_err(PluginError::from)?;
             Ok((codec, bytes))
         })?;
         let current = Revision::of_bytes(&bytes);

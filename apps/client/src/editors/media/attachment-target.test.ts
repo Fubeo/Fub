@@ -3,7 +3,7 @@
 // riusare il file che il vault ha già con gli stessi byte (D-3, T32). Il vault
 // finto risponde a `reuse` come l'host: cerca i byte in tutto il vault.
 import { describe, expect, it } from "vitest";
-import { depositAttachment, depositOrReuse, type AttachmentDeposit } from "./attachment-target";
+import { depositAttachment, depositFiles, depositOrReuse, type AttachmentDeposit } from "./attachment-target";
 
 const MIB = 1024 * 1024;
 
@@ -211,5 +211,176 @@ describe("depositOrReuse (la lavagna)", () => {
     await expect(depositAttachment(vault.deposit, "foto.png", bytes(1))).rejects.toThrow();
     await expect(depositOrReuse(vault.deposit, "foto.png", bytes(1))).rejects.toThrow();
     expect(vault.attempts).toEqual([]);
+  });
+});
+
+const file = (name: string, ...values: number[]) => new File([bytes(...values)], name);
+
+describe("depositFiles (più file trascinati o incollati)", () => {
+  it("un file rifiutato da deposit.write non ferma gli altri", async () => {
+    const vault = fakeVault({}, "attachments", "note/pagina.md");
+    const failure = { kind: "invalid_path", message: "nome rifiutato" };
+    const deposit: AttachmentDeposit = {
+      folder: vault.deposit.folder,
+      fromDocument: vault.deposit.fromDocument,
+      async write(id, data, options) {
+        if (id.endsWith("/due.png")) throw failure;
+        return vault.deposit.write(id, data, options);
+      },
+    };
+    const inserted: string[][] = [];
+    const outcome = await depositFiles(
+      [file("uno.png", 1), file("due.png", 2), file("tre.png", 3)],
+      deposit,
+      (links) => {
+        inserted.push([...links]);
+        return true;
+      },
+    );
+    expect(inserted).toEqual([["../attachments/uno.png"], ["../attachments/tre.png"]]);
+    expect(outcome).toEqual({
+      refused: [{ name: "due.png", error: failure }],
+      unlinked: [],
+      skipped: [],
+    });
+  });
+
+  it("un file oltre 64 MiB fra due buoni viene rifiutato senza leggerlo e gli altri entrano", async () => {
+    const vault = fakeVault({}, "attachments", "note/pagina.md");
+    let readHuge = false;
+    const huge = {
+      name: "enorme.bin",
+      size: 64 * MIB + 1,
+      arrayBuffer: () => {
+        readHuge = true;
+        return Promise.resolve(new ArrayBuffer(0));
+      },
+    } as unknown as File;
+    const inserted: string[][] = [];
+    const outcome = await depositFiles(
+      [file("uno.png", 1), huge, file("tre.png", 3)],
+      vault.deposit,
+      (links) => {
+        inserted.push([...links]);
+        return true;
+      },
+    );
+    expect(readHuge).toBe(false);
+    expect(inserted).toEqual([["../attachments/uno.png"], ["../attachments/tre.png"]]);
+    expect(vault.attempts).toEqual(["attachments/uno.png", "attachments/tre.png"]);
+    expect(outcome.refused).toHaveLength(1);
+    expect(outcome.refused[0]!.name).toBe("enorme.bin");
+    expect(outcome.refused[0]!.error).toBeInstanceOf(Error);
+    expect((outcome.refused[0]!.error as Error).message).toMatch(/enorme\.bin/);
+    expect(outcome.unlinked).toEqual([]);
+    expect(outcome.skipped).toEqual([]);
+  });
+
+  it("se onInsert risponde falso al secondo di quattro file, si ferma senza scrivere gli altri", async () => {
+    const vault = fakeVault({}, "attachments", "note/pagina.md");
+    const inserted: string[][] = [];
+    let calls = 0;
+    const outcome = await depositFiles(
+      [file("uno.png", 1), file("due.png", 2), file("tre.png", 3), file("quattro.png", 4)],
+      vault.deposit,
+      (links) => {
+        calls += 1;
+        if (calls === 2) return false;
+        inserted.push([...links]);
+        return true;
+      },
+    );
+    expect(vault.attempts).toEqual(["attachments/uno.png", "attachments/due.png"]);
+    expect(inserted).toEqual([["../attachments/uno.png"]]);
+    expect(outcome).toEqual({
+      refused: [],
+      unlinked: ["attachments/due.png"],
+      skipped: ["tre.png", "quattro.png"],
+    });
+  });
+
+  it("se onInsert lancia al primo file, si ferma con la stessa regola e senza rifiutare", async () => {
+    const vault = fakeVault({}, "attachments", "note/pagina.md");
+    const outcome = await depositFiles(
+      [file("uno.png", 1), file("due.png", 2), file("tre.png", 3)],
+      vault.deposit,
+      () => {
+        throw new Error("editor non disponibile");
+      },
+    );
+    expect(vault.attempts).toEqual(["attachments/uno.png"]);
+    expect(outcome).toEqual({
+      refused: [],
+      unlinked: ["attachments/uno.png"],
+      skipped: ["due.png", "tre.png"],
+    });
+  });
+
+  it("se un file non si legge da arrayBuffer finisce fra i rifiutati e gli altri entrano", async () => {
+    const vault = fakeVault({}, "attachments", "note/pagina.md");
+    const readError = new Error("lettura non riuscita");
+    const unreadable = {
+      name: "rotto.bin",
+      size: 4,
+      arrayBuffer: () => Promise.reject(readError),
+    } as unknown as File;
+    const inserted: string[][] = [];
+    const outcome = await depositFiles(
+      [file("uno.png", 1), unreadable, file("tre.png", 3)],
+      vault.deposit,
+      (links) => {
+        inserted.push([...links]);
+        return true;
+      },
+    );
+    expect(inserted).toEqual([["../attachments/uno.png"], ["../attachments/tre.png"]]);
+    expect(outcome).toEqual({
+      refused: [{ name: "rotto.bin", error: readError }],
+      unlinked: [],
+      skipped: [],
+    });
+  });
+
+  it("se tutti i file entrano, i tre elenchi dell'esito sono vuoti", async () => {
+    const vault = fakeVault({}, "attachments", "note/pagina.md");
+    const inserted: string[][] = [];
+    const outcome = await depositFiles(
+      [file("uno.png", 1), file("due.png", 2)],
+      vault.deposit,
+      (links) => {
+        inserted.push([...links]);
+        return true;
+      },
+    );
+    expect(inserted).toEqual([["../attachments/uno.png"], ["../attachments/due.png"]]);
+    expect(outcome).toEqual({ refused: [], unlinked: [], skipped: [] });
+  });
+
+  it("la cartella ha gli spazi ai bordi di Rust: U+0085 sì, U+FEFF no", async () => {
+    const root = fakeVault({}, "\u0085./", "Nota.md");
+    await depositAttachment(root.deposit, "foto.png", new Uint8Array([1]));
+    expect(root.attempts).toEqual(["foto.png"]);
+    const named = fakeVault({}, "\ufeffallegati", "Nota.md");
+    await depositAttachment(named.deposit, "foto.png", new Uint8Array([1]));
+    expect(named.attempts).toEqual(["\ufeffallegati/foto.png"]);
+  });
+
+  it("se il documento smette di prendere rimandi mentre un file si scrive, i file dopo non entrano nel vault", async () => {
+    const vault = fakeVault({}, "attachments", "note/pagina.md");
+    let open = true;
+    const inserted: string[][] = [];
+    const outcome = await depositFiles(
+      [file("uno.png", 1), file("due.png", 2), file("tre.png", 3)],
+      vault.deposit,
+      (links) => {
+        inserted.push([...links]);
+        open = false;
+        return true;
+      },
+      () => open,
+    );
+    expect(inserted).toEqual([["../attachments/uno.png"]]);
+    expect(vault.attempts).toEqual(["attachments/uno.png"]);
+    expect(outcome).toEqual({ refused: [], unlinked: [], skipped: ["due.png", "tre.png"] });
   });
 });

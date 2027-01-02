@@ -54,6 +54,28 @@ describe("Tab nelle colonne", () => {
     });
   }
 
+  it("in una citazione, anche nell'ultima colonna, Tab non sposta la riga", () => {
+    for (const doc of ["> Tre", "> > Tre", "> Due\n> Tre", NOTE.slice(0, endOf("Tre"))]) {
+      const { view, press } = mount(doc, doc.length);
+      expect(press("Tab")).toBe(true);
+      expect(press("Tab")).toBe(true);
+      expect(view.state.doc.toString()).toBe(doc);
+    }
+    const list = mount("> - Tre", 7);
+    list.press("Tab");
+    expect(list.view.state.doc.toString()).toBe(">   - Tre");
+  });
+
+  it("una selezione con una citazione e una riga vuota o di testo non si sposta", () => {
+    for (const doc of ["> Uno\n\n> Due", "> Uno\n\n", NOTE]) {
+      const { view, press } = mount(doc, 0);
+      view.dispatch({ selection: { anchor: 0, head: doc.length } });
+      expect(press("Tab")).toBe(true);
+      expect(press("Tab")).toBe(true);
+      expect(view.state.doc.toString().split("\n").filter((line) => /^\s+>/.test(line))).toEqual([]);
+    }
+  });
+
   it("nell'ultima colonna Tab fa quello che fa fuori dalle colonne", () => {
     const outside = mount("> Tre", 5);
     outside.press("Tab");

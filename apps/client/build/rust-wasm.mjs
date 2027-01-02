@@ -179,7 +179,7 @@ function hashOf(bytes) {
  * bersaglio, del crate e dell'ambiente della compilazione, poi di ogni
  * sorgente (`sourceFiles`) in ordine di percorso, percorso e byte. Due
  * checkout dello stesso commit danno la stessa; un `.rs`, un `Cargo.toml`,
- * il `Cargo.lock` o un'opzione del profilo cambiati no.
+ * un carattere o una tabella incorporati, il `Cargo.lock` o un'opzione del profilo cambiati no.
  *
  * @param {RustWasmSpec} spec
  * @param {string} [root] la radice del repository
@@ -238,21 +238,31 @@ async function readPrecompiled(spec, dir, root) {
   return { bytes, file, hash };
 }
 
+/** I dati che un crate può mettere nel modulo (`include_bytes!`, `include_str!`, un `build.rs`): i caratteri, le tabelle. */
+const DATA_DIRS = new Set(["src", "assets", "data"]);
+
+/** Le cartelle che non entrano nel modulo: i loro dati servono alle prove. */
+const TEST_DIRS = new Set(["tests", "fuzz", "benches"]);
+
 /** Vero se `file` (assoluto) è un sorgente da cui viene il modulo. */
 function isSource(spec, root, file) {
   const rel = path.relative(root, file).split(path.sep).join("/");
   if (rel === "Cargo.lock" || rel === "Cargo.toml") return true;
-  if (!rel.endsWith(".rs") && !rel.endsWith("/Cargo.toml")) return false;
-  return spec.sources.some((dir) => rel.startsWith(`${dir}/`));
+  const dir = spec.sources.find((source) => rel.startsWith(`${source}/`));
+  if (dir === undefined) return false;
+  if (rel.endsWith(".rs") || rel.endsWith("/Cargo.toml")) return true;
+  if (rel.endsWith(".md")) return false;
+  const parents = rel.slice(dir.length + 1).split("/").slice(0, -1);
+  return parents.some((name) => DATA_DIRS.has(name)) && !parents.some((name) => TEST_DIRS.has(name));
 }
 
 /** I sorgenti da cui viene il modulo, come percorsi assoluti. */
 async function sourceFiles(spec, root) {
   const files = [path.join(root, "Cargo.toml"), path.join(root, "Cargo.lock")];
   for (const dir of spec.sources) {
-    for (const entry of await readdir(path.join(root, dir), { recursive: true })) {
-      const file = path.join(root, dir, entry);
-      if (isSource(spec, root, file)) files.push(file);
+    for (const entry of await readdir(path.join(root, dir), { recursive: true, withFileTypes: true })) {
+      const file = path.join(entry.parentPath, entry.name);
+      if (!entry.isDirectory() && isSource(spec, root, file)) files.push(file);
     }
   }
   return files;
@@ -320,7 +330,7 @@ export function rustWasmPlugin(spec, options = {}) {
   /** I sorgenti osservati dal server di sviluppo: un cambio ricompila e ricarica. */
   const watch = (server) => {
     if (!server.watcher) return;
-    server.watcher.add([...spec.sources.map((dir) => path.join(root, dir)), path.join(root, "Cargo.lock")]);
+    server.watcher.add([...spec.sources.map((dir) => path.join(root, dir)), path.join(root, "Cargo.toml"), path.join(root, "Cargo.lock")]);
     const changed = (file) => {
       if (!isSource(spec, root, file)) return;
       generation++;
@@ -353,6 +363,9 @@ export function rustWasmPlugin(spec, options = {}) {
       logger = config.logger;
     },
     async buildStart() {
+      // Con `vite build --watch` ogni giro è un bundle nuovo, che non ha i
+      // file emessi da quello prima.
+      assetRef = null;
       if (command !== "build" || !spec.eager) return;
       logger.info(`${label}: compilo ${spec.what}…`);
       await emit(this);

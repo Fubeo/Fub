@@ -411,8 +411,12 @@ impl ArtifactSink for DirectorySink {
         let mut attempts = 0;
         let (of_side_name, file) = loop {
             let of_side_name = PathBuf::from(crate::storage::temp_name(file_name));
-            match create_temporary(&parent, &of_side_name, existing_permissions.as_ref()) {
-                Ok(file) => break (of_side_name, file),
+            match crate::storage::create_temporary(
+                &parent,
+                &of_side_name,
+                existing_permissions.as_ref(),
+            ) {
+                Ok(file) => break (of_side_name, file.into_std()),
                 Err(and) if and.kind() == std::io::ErrorKind::AlreadyExists && attempts < 64 => {
                     attempts += 1;
                 }
@@ -508,28 +512,6 @@ impl ArtifactSink for DirectorySink {
             content: ArtifactContent::Delivered(a.written),
         })
     }
-}
-
-/// Crea il temporaneo `name` di un artefatto dentro la cartella aperta
-/// `parent`, in modo esclusivo, con i permessi che la destinazione ha già (dove
-/// il sistema li ha: su Windows non c'è una modalità da portare).
-fn create_temporary(
-    parent: &cap_std::fs::Dir,
-    name: &Path,
-    existing: Option<&cap_std::fs::Permissions>,
-) -> std::io::Result<File> {
-    let mut options = cap_std::fs::OpenOptions::new();
-    options.write(true).create_new(true);
-    #[cfg(unix)]
-    if let Some(existing) = existing {
-        use cap_std::fs::{OpenOptionsExt, PermissionsExt};
-        options.mode(existing.mode() & 0o7777);
-    }
-    #[cfg(not(unix))]
-    let _ = existing;
-    parent
-        .open_with(name, &options)
-        .map(cap_std::fs::File::into_std)
 }
 
 /// Un sink che se ne va con degli artefatti ancora aperti non lascia i loro

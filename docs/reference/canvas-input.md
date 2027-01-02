@@ -62,8 +62,8 @@ volta. Lo decide la tela (`engine.ts`); il renderer risponde con `enter`,
 - **Dentro.** I clic arrivano al contenuto (i link si seguono con un clic),
   la rotella sopra il corpo lo scorre (Ctrl+rotella e il pizzico ingrandiscono
   sempre la lavagna, A-11), i tasti sono del contenuto e la tela non li usa,
-  salvo Esc. La scheda attiva resta viva anche se la regola delle schede vive
-  la spegnerebbe (lo zoom sotto 0,35, il limite).
+  salvo Esc: quelli che non prende, se non si scrive, vanno a `key()` (pagine,
+  copia delle celle). La scheda attiva resta viva anche se la regola delle schede vive la spegnerebbe (lo zoom sotto 0,35, il limite).
 - **Seguire un link.** Un link a un file del vault (wikilink `[[…]]` o percorso
   Markdown) si segue con Ctrl+clic, o con un clic nella scheda attiva: lo
   prende la tela (N6 T57). Se il file ha una scheda su questa lavagna, la vista
@@ -72,13 +72,13 @@ volta. Lo decide la tela (`engine.ts`); il renderer risponde con `enter`,
   ridotto). Con più schede dello stesso file vince quella con la sezione del
   link, poi la più vicina alla vista. Senza scheda qui il file si apre accanto,
   come una nota; un link rotto va dove va quello delle note. Un indirizzo web
-  resta alla montatura.
+  resta alla montatura. Lo stesso in una scheda di testo.
 - **Uscire.** Esc (se il contenuto non lo usa da sé, per esempio per
   annullare un rettangolo di celle che si sta scegliendo: allora chiama
   `preventDefault`), un clic fuori dalla scheda, la scheda che esce dalla
   vista a fine gesto, la scheda tolta (un annulla, una modifica da fuori) o
   un documento nuovo chiamano `leave()`. Con Esc il fuoco torna sulla
-  scheda. Uscita, la scheda torna alla regola: può diventare ferma.
+  scheda; se è lei a uscire dalla vista, alla lavagna. Uscita, la scheda torna alla regola: può diventare ferma.
 - **Scelta e non attiva.** PgSu, PgGiù, Home e Fine vanno a `key()`; se
   dice `true` la tela non li usa (il PDF volta pagina). Gli altri tasti
   restano della tela.
@@ -147,14 +147,14 @@ tela chiede alla vista `edit()` prima di `enter()`; la nota
 ## Scrivere in una scheda di testo
 
 - **Cresce**, nel Live e nel campo semplice: si allarga col testo fino a 480 px, poi va a capo e cresce in altezza (griglia di 8 px); non si restringe da sola. Se il testo andava già a capo all'apertura, o ridimensionata a mano da quando la lavagna è aperta, solo in altezza.
-- **Ferma aprendola.** Il testo che si scrive ha voce, margini e righe di quello che si legge: il doppio clic mette il cursore sulla lettera cliccata, anche nel nome di un gruppo, e niente si sposta. Fanno eccezione i segni del Markdown della riga del cursore e il rientro di elenchi e citazioni.
-- **Esc** (se non chiude dei suggerimenti) registra e chiude, e la scheda resta
-  scelta; un secondo Esc toglie la scelta.
+- **Ferma aprendola.** Il testo che si scrive ha voce, margini e righe di quello che si legge: il doppio clic mette il cursore sulla lettera cliccata, anche nel nome di un gruppo, e niente si sposta. Vale anche per elenchi, compiti, citazioni e blocchi di codice, nelle schede di testo e in quelle di nota: l'editor aperto in una scheda (`hosted`) prende rientri e distanze da quella letta (`card-rows.ts`, `hanging.ts`, e le regole in `skin/canvas-cards.css`). Fanno eccezione i segni del Markdown che la riga del cursore mostra e le righe vuote oltre la prima, che la scheda letta non disegna. Nel codice i recinti di un blocco non occupano posto finché il cursore non è sulla loro riga. La testata (lingua, «A capo», «Copia») sta sopra la prima riga del codice, e compare col puntatore su quella riga, col fuoco dentro di lei o col cursore sul recinto. Le righe lunghe non vanno a capo, come nella scheda letta; «A capo» lo cambia per quel blocco. Un diagramma e il codice dentro un riquadro tengono il disegno che hanno in una nota.
+- **Esc** (se non chiude dei suggerimenti) registra e chiude, e la scheda resta scelta; un secondo Esc toglie la scelta.
 - **Ctrl+Invio** registra, chiude e apre in scrittura una scheda di testo larga uguale 24 px sotto (**Ctrl+Maiusc+Invio**: a destra, con un filo); su un'altra scheda, gruppi esclusi, scende sotto di lei al più 20 volte, poi resta sopra.
 - **Una scheda nuova lasciata vuota** (dal Testo, da Ctrl+Invio, da «Aggiungi testo») se ne va uscendo, anche con Esc, coi suoi passi d'annulla; una che c'era già resta.
-- **«Aggiungi testo»** (`canvas.add.text`: la riga delle opzioni, il menu, Ctrl+/) apre la scheda già in scrittura, col fuoco nel testo: dal menu nel punto del clic, se no nel primo posto libero vicino al centro della vista (`free-spot.ts`: anelli di 40 unità, 16 di margine, i gruppi non contano). Lo stesso posto libero lo prendono «Aggiungi file» (`canvas.add.file`) e «Aggiungi collegamento» senza un punto dato (`_addOps`), così più schede aggiunte di fila non si coprono (IMP-722).
+- **Se la lavagna cambia da fuori**, il campo aperto prende il testo nuovo se non c'è niente di scritto ancora in attesa di essere registrato (fuori da una composizione IME); se c'è testo in attesa, resta quello scritto e si registra sulla lavagna nuova, e se da fuori era cambiato anche quel campo con un testo diverso un avviso (`canvas.card_overrode`) dice che Annulla rimette l'altro; se il testo nuovo rende la lavagna impossibile da riscrivere, un campo con testo in attesa resta aperto e si registra appena la lavagna torna scrivibile, uno senza si chiude.
+- **«Aggiungi testo»** (`canvas.add.text`: la barra dei comandi, il menu, Ctrl+/) apre la scheda già in scrittura, col fuoco nel testo: dal menu nel punto del clic, se no nel primo posto libero vicino al centro della vista (`free-spot.ts`: anelli di 40 unità, 16 di margine, i gruppi non contano). Lo stesso posto libero lo prendono «Aggiungi file» (`canvas.add.file`) e «Aggiungi collegamento» senza un punto dato (`_addOps`), così più schede aggiunte di fila non si coprono (IMP-722).
 - **Il doppio clic nel vuoto** (e il doppio tocco del dito) fa nascere una scheda di testo di 320×160 col centro nel punto, come in Obsidian, già in scrittura; vicino al bordo rientra tutta nella vista, a 16 px dal bordo; se coprirebbe un'altra scheda va al posto libero più vicino, con la regola di «Aggiungi testo». Con l'angolo nel punto la scheda si allargava tutta in basso a destra e copriva il punto del doppio clic seguente, che allora scriveva in lei (UX-616). Lo strumento Testo e «Aggiungi testo» del menu mettono invece l'angolo in alto a sinistra nel punto.
-- **«Aggiungi gruppo»** (`canvas.add.group`: la riga delle opzioni, Ctrl+/) con delle schede scelte fa ciò che fa Raggruppa: un gruppo attorno a loro, 24 unità di margine per lato, scelto lui, in un passo d'annulla (UX-6302). Senza scelta nasce un gruppo vuoto di 480×320 al posto libero più vicino al centro della vista, così non taglia le schede accanto; dal menu, nel punto del clic.
+- **«Aggiungi gruppo»** (`canvas.add.group`: la barra dei comandi, Ctrl+/) con delle schede scelte fa ciò che fa Raggruppa: un gruppo attorno a loro, 24 unità di margine per lato, scelto lui, in un passo d'annulla (UX-6302). Senza scelta nasce un gruppo vuoto di 480×320 al posto libero più vicino al centro della vista, così non taglia le schede accanto; dal menu, nel punto del clic.
 - **Solo il testo, e il «/».** Il Live di una scheda si monta `pageless`: niente titolo della pagina, proprietà, icona, copertina né sottopagina (IMP-044). Nel Live di una scheda (di testo o di nota) il «/» apre il menu dei blocchi dell'editor: la superficie si monta `hosted`, il menu offre solo le azioni dell'editor (niente comandi del vault, niente palette con Ctrl+/: agirebbero sulla lavagna, il documento del riquadro) e il pannello galleggia sopra la finestra, posato dal cursore, fuori dalla scheda che lo zoom trasforma e che taglia ai bordi. Esc chiude prima il menu, poi esce dalla scheda.
 - **I tasti della shell.** Un tasto con Ctrl (Cmd) che l'editor non usa sale alla shell, e la tela non ne fa un suo comando: Ctrl+W chiude la linguetta. Restano al campo Invio, Esc e Ctrl+A, C, V, X, Y, Z.
 
@@ -248,7 +248,7 @@ Un comando che scrive ha `op`, le sue [operazioni d'intento](canvas-code.md#le-o
 | `canvas.zoom_in`, `canvas.zoom_out`, `canvas.zoom_reset` | `+`, `Ctrl+=`; `-`, `Ctrl+-`; `0` |
 | `canvas.grid_toggle` (la griglia di questa lavagna), `canvas.bare` (l'interfaccia, [lo spazio di lavoro](canvas-view.md#lo-spazio-di-lavoro)): le mostrano e le nascondono | `Ctrl+'`; `Ctrl+.` |
 | `canvas.add.*`, `canvas.open_url`, `canvas.edge.reverse`, `canvas.color.*`, `canvas.align.*`, `canvas.distribute_*`, `canvas.layout.*`, `canvas.copy_code`, `canvas.paste_code` ([la lavagna come codice](canvas-check.md#nella-lavagna)) | nessuno |
-| `canvas.open_beside`, `canvas.open_viewer`, `canvas.crop`, `canvas.web_preview`, `canvas.spread_pages` (solo su un PDF), `canvas.connect`, `canvas.trash_file`, `canvas.extract_note`, `canvas.copy_note_text`, `canvas.replace_file` ([convertire](canvas-convert.md)) (il menu della scheda); `canvas.open_beside_here` ([la vista](canvas-view.md#apri-a-lato-per-questo)); `canvas.finger_writes` («Il dito scrive» della colonna, anche in sola lettura) | nessuno (`canvas.connect` anche con `C`, vedi sotto) |
+| `canvas.open_beside`, `canvas.open_viewer`, `canvas.crop`, `canvas.web_preview`, `canvas.spread_pages` (solo su un PDF), `canvas.connect`, `canvas.trash_file`, `canvas.extract_note`, `canvas.copy_note_text`, `canvas.replace_file` ([convertire](canvas-convert.md)) (il menu della scheda); `canvas.open_beside_here` ([la vista](canvas-view.md#apri-a-lato-per-questo)); `canvas.finger_writes` e `canvas.ruler` («Il dito scrive» e «Righello» della colonna), `canvas.find` («Cerca nella lavagna»), anche in sola lettura | nessuno (`canvas.connect` anche con `C`, vedi sotto) |
 | `canvas.pen_menu`, `canvas.color_menu`, `canvas.align_menu`, `canvas.tips.none`, `.start`, `.end`, `canvas.text_size.s`, `.m`, `.l`, `.xl`, `canvas.text_align.start`, `.center`, `.end` (la riga delle opzioni) | nessuno |
 
 I tasti sono quelli della tabella «Tasti» della lavagna dove fanno la stessa
@@ -301,15 +301,15 @@ cambiano la lavagna sono spente col perché, non nascoste.
   mancante) toglie le schede, mai i file, e lo dice nel posto degli avvisi:
   «Tolta dalla lavagna. Il file resta.», «{n} schede tolte dalla lavagna. I
   file restano.», o «Scheda tolta.» senza schede di file. «Annulla» accanto fa
-  ciò che fa `Ctrl+Z`; la modifica dopo spegne l'avviso, così «Annulla» annulla
-  sempre il togliere e niente altro.
-- **Sposta anche il file nel cestino** manda ogni file scelto nel cestino col
-  gesto dell'albero (`note.trash`, la domanda del cestino di sistema, l'avviso
-  della shell con «Annulla»), una volta per file; poi toglie ogni scheda di
-  quel file, anche non scelta, e lo dice («2 schede tolte dalla lavagna.
-  «Idee.md» è nel cestino.»). Un file che l'host rifiuta lascia le sue schede e
-  l'errore dell'host nel posto degli avvisi. Non è mai la conseguenza di un
-  tasto: il comando non ne ha.
+  ciò che fa `Ctrl+Z`; la modifica dopo spegne l'avviso, così annulla sempre e
+  solo il togliere.
+- **Sposta anche il file nel cestino** (senza tasto; spento oltre il limite
+  interattivo) manda ogni file scelto nel cestino col gesto dell'albero
+  (`note.trash`, la domanda del cestino di sistema, l'avviso della shell con
+  «Annulla»), una volta per file; poi toglie ogni sua scheda, anche non scelta,
+  e lo dice («2 schede tolte dalla lavagna. «Idee.md» è nel cestino.»). Un file
+  che l'host rifiuta lascia le sue schede e l'errore dell'host nel posto degli
+  avvisi; se intanto si supera il limite, la scheda resta e un avviso lo dice.
 
 ## I fili
 
@@ -447,8 +447,8 @@ sopra «Il dito scrive».
 
 `canvas.toolbar` sceglie quali strumenti stanno nella colonna e in che ordine
 (`canvasRailLayout`): vuota è quella di serie; un nome che la lavagna non
-conosce si salta, la Selezione sta sempre in cima, uno strumento tolto resta
-nei tasti e in `Ctrl+/`. In sola lettura gli strumenti che scrivono si vedono
+conosce si salta, la Selezione c'è sempre (in cima, se la scelta non la nomina), uno
+strumento tolto resta nei tasti e in `Ctrl+/`. In sola lettura gli strumenti che scrivono si vedono
 spenti col perché nel nome; Selezione e Mano restano. Con la finestra fino a
 700 px, o un riquadro fino a 480, la colonna va sotto la lavagna, in riga.
 
@@ -467,7 +467,7 @@ schede scelte:
   nome, «Colori diversi» se non sono uguali, che apre i colori
   `canvas.color.*`), [la misura e l'allineamento del testo](canvas-format.md#nella-riga-delle-opzioni) e Disponi: davanti, dietro, «Allinea e distribuisci» (`canvas.align_menu`, spento con meno di due schede).
 - **Testo:** [la misura e l'allineamento del testo](canvas-format.md#nella-riga-delle-opzioni).
-- **Fili scelti senza schede**, con ogni strumento che non scrive a mano: «Collegamento scelto.» (o quanti) e, con un filo solo, il campo «Etichetta collegamento» (scrive al cambio, e anche scegliendo un altro filo o nessuno prima del cambio: il testo va al filo di prima; in sola lettura si legge) e «Inverti la direzione» (`canvas.edge.reverse`); l'etichetta è l'ultima ad andare in «…».
+- **Fili scelti senza schede**, con ogni strumento che non scrive a mano: «Collegamento scelto.» (o quanti) e, con un filo solo, il campo «Etichetta collegamento» (scrive al cambio, e anche scegliendo un altro filo o nessuno prima del cambio: il testo va al filo di prima; un'etichetta su più righe si legge su una, come sul filo, e i suoi a capo restano finché non la si riscrive; in sola lettura si legge) e «Inverti la direzione» (`canvas.edge.reverse`); l'etichetta è l'ultima ad andare in «…».
 - **Selezione o Lazo senza schede né fili, Collega:** una riga sul gesto; Collega ha le
   punte del filo (`canvas.tips.*`: nessuna, all'inizio, alla fine, quella di
   serie, `toEnd: "arrow"`), che valgono finché la lavagna resta aperta.

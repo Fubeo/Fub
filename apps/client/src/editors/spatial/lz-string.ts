@@ -82,7 +82,11 @@ function compress(str: string, bits: number, out: (v: number) => string): string
   return res.join("");
 }
 
-function decompress(length: number, reset: number, next: (i: number) => number): string | null {
+/** Quanti caratteri si aprono al massimo: ogni codice può valere più di quello prima, e un file
+ *  piccolo può descriverne miliardi. Un disegno vero ne ha qualche milione. */
+const MAX_OUTPUT = 64 * 1024 * 1024;
+
+function decompress(length: number, reset: number, next: (i: number) => number, limit: number): string | null {
   const dict: string[] = [];
   const res: string[] = [];
   let enlargeIn = 4;
@@ -122,6 +126,7 @@ function decompress(length: number, reset: number, next: (i: number) => number):
   }
   dict[3] = c;
   let w = c;
+  let written = 1;
   res.push(c);
   for (;;) {
     if (index > length) return "";
@@ -139,6 +144,8 @@ function decompress(length: number, reset: number, next: (i: number) => number):
     if (dict[k]) e = dict[k];
     else if (k === size) e = w + w.charAt(0);
     else return null;
+    written += e.length;
+    if (written > limit) return null;
     res.push(e);
     dict[size++] = w + e.charAt(0);
     enlargeIn--;
@@ -156,10 +163,10 @@ export function lzCompressToBase64(s: string): string {
   return r + ["", "===", "==", "="][r.length % 4];
 }
 
-/** Come `LZString.decompressFromBase64`: `null` o `""` se il testo non si legge. */
-export function lzDecompressFromBase64(s: string): string | null {
+/** Come `LZString.decompressFromBase64`: `null` o `""` se il testo non si legge, o se aperto supera `limit` caratteri. */
+export function lzDecompressFromBase64(s: string, limit = MAX_OUTPUT): string | null {
   if (s === "") return null;
-  return decompress(s.length, 32, (i) => INDEX.get(s.charAt(i)) ?? 0);
+  return decompress(s.length, 32, (i) => INDEX.get(s.charAt(i)) ?? 0, limit);
 }
 
 /** Il codec del blocco `compressed-json`: una scena vuota o illeggibile è `null`. */

@@ -22,6 +22,7 @@ import {
   LOST_TYPING_MS,
 } from "./engine-parts";
 import type { CanvasEngine } from "./engine";
+import { isTab } from "../../kit/sign-key";
 
 export const keysMethods = {
   // --- tastiera e lettore di schermo (T61) ------------------------------------
@@ -99,9 +100,8 @@ export const keysMethods = {
   _focusCard(this: CanvasEngine, node: CanvasNode): void {
     const entry = this._cards.get(node.id);
     if (!entry) return;
-    if (this._selection.length !== 1 || this._selection[0] !== node.id || this._edgeSelection.length > 0) {
-      this._selection = [node.id];
-      this._edgeSelection = [];
+    if (!this._onlyChosen(node.id)) {
+      this._choose([node.id]);
       this._options.onSelectionChange();
       this._displaySelection();
     }
@@ -128,7 +128,7 @@ export const keysMethods = {
    * il Tab: va ai pulsanti della lavagna vuota (T62). `true` se il tasto è suo.
    */
   _tabKey(this: CanvasEngine, event: KeyboardEvent): boolean {
-    if (event.key !== "Tab" || event.ctrlKey || event.metaKey || event.altKey) return false;
+    if (!isTab(event) || event.ctrlKey || event.metaKey || event.altKey) return false;
     if (!this._onCardOrBoard(event.target)) return false;
     const reading = this._boardReading();
     if (!reading || reading.order.length === 0) return false;
@@ -281,7 +281,14 @@ export const keysMethods = {
         this._openCommandSearch();
         return;
       }
-      if (this._insideActive(event.target, true) || !this._onCardOrBoard(event.target)) return;
+      if (this._insideActive(event.target, true)) {
+        // Le pagine di un PDF, la copia delle celle: la vista li prende da qui,
+        // se non si scrive dentro la scheda e nessuno li ha già presi.
+        if (this._writingId !== this._activeId && !event.defaultPrevented && !isTextTarget(event.target)
+          && this._viewKey(this._activeId, event)) event.preventDefault();
+        return;
+      }
+      if (!this._onCardOrBoard(event.target)) return;
     }
     // Il tasto Menu o Maiusc+F10 su una scheda o sulla lavagna: il menu del
     // tasto destro, sulla scelta e accanto a lei (IMP-6301). In un campo resta
@@ -306,14 +313,7 @@ export const keysMethods = {
     const focus = this._selectionFocus();
     // La scheda scelta e non attiva riceve le pagine (il PDF), se li vuole.
     if (focus && this._selection.length === 1 && CARD_KEYS.has(event.key) && this._onCardOrBoard(event.target)) {
-      const view = this._cards.get(focus.id)?.view;
-      let used = false;
-      try {
-        used = view?.key?.(event) === true;
-      } catch (error) {
-        console.warn(`canvas: la scheda ${focus.id} non prende il tasto`, error);
-      }
-      if (used) {
+      if (this._viewKey(focus.id, event)) {
         event.preventDefault();
         return;
       }
@@ -322,6 +322,16 @@ export const keysMethods = {
     // si scrive in un campo.
     const bare = commandForKey(commands, event, where);
     if (bare) this._runKey(event, bare);
+  },
+
+  /** Offre il tasto alla vista della scheda `id`; vero se l'ha usato. */
+  _viewKey(this: CanvasEngine, id: string, event: KeyboardEvent): boolean {
+    try {
+      return this._cards.get(id)?.view?.key?.(event) === true;
+    } catch (error) {
+      console.warn(`canvas: la scheda ${id} non prende il tasto`, error);
+      return false;
+    }
   },
 
   /** Il tasto è del comando `command`: lo prende, e il comando parte se si può. */

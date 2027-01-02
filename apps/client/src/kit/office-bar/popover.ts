@@ -12,6 +12,7 @@
 // il suo stato.
 import { animate, exitGhost, halt, motionLevel } from "../../moto";
 import { focusableElements } from "../../ui/a11y";
+import { keepFieldHistory } from "../../ui/field-history";
 import { openLifetime, type Lifetime } from "../../ui/lifetime";
 import { dismissTooltip } from "../../ui/tooltip";
 import { composingKey } from "../ime";
@@ -19,6 +20,7 @@ import { keepsFocus, staysOpen } from "../held-outside";
 import { bornFrom, onWindowControls } from "../layers";
 import { adopt } from "../owned";
 import { heldIn, keepTyped, watchTyped } from "../typed";
+import { isTab } from "../sign-key";
 
 export interface OfficePopOptions {
   /// Classi in più sul riquadro, oltre a `of-pop`.
@@ -187,7 +189,7 @@ export function officePop(anchor: HTMLElement, fill: (el: HTMLElement, own: Life
   // Maiusc+Tab prima del primo) porterebbe all'altro capo della pagina. Lo
   // chiude e torna al suo comando, come Tab in un elenco del simulatore.
   own.listen(el, "keydown", (e) => {
-    if (e.key !== "Tab" || e.defaultPrevented) return;
+    if (!isTab(e) || e.defaultPrevented) return;
     const inside = focusableElements(el);
     const edge = e.shiftKey ? inside[0] : inside[inside.length - 1];
     // Il fuoco sul riquadro stesso (un clic sul suo fondo) vale un capo.
@@ -217,7 +219,9 @@ export function officePop(anchor: HTMLElement, fill: (el: HTMLElement, own: Life
   if (now !== me) return null;
   anchored?.setAttribute("aria-expanded", "true");
   own.listen(el, "keydown", (e) => {
-    if (e.key !== "Escape" && !o.keys) e.stopPropagation();
+    if (e.key === "Escape" || o.keys) return;
+    keepFieldHistory(e);
+    e.stopPropagation();
   });
   // Esc chiude anche col fuoco sul comando che l'ha aperto, o rimasto fuori
   // (`focus: false`): il tasto si ascolta sulla pagina, non solo sul

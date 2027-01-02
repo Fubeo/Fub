@@ -58,13 +58,8 @@ vi.mock("../host/ipc", () => ({
 }));
 // `state/document-session` possiede il flush senza trascinare qui CodeMirror
 // e il pannello del documento.
-const writeWithdrawn = vi.fn();
-const expectDocumentWrite = vi.fn((_doc: string) => writeWithdrawn);
 vi.mock("../state/document-session", () => ({
   flushPendingSave: async () => {},
-  get expectDocumentWrite() {
-    return expectDocumentWrite;
-  },
 }));
 // La nota a fuoco: la decide il test che la scrive, gli altri leggono il layout.
 let focusedDoc: string | null | undefined;
@@ -1080,65 +1075,6 @@ describe("lifecycle delle view dichiarate", () => {
   });
 });
 
-describe("la scrittura di un'azione di view (IMP-109)", () => {
-  /// Una proprietà cambiata dall'ispettore riscrive la nota aperta: è un gesto
-  /// di chi la guarda, e la sessione non deve dirlo con «è cambiato su disco ed
-  /// è stato ricaricato». L'annuncio parte **prima** della chiamata (l'evento
-  /// arriva mentre il comando scrive) e si ritira poco dopo la risposta.
-  it("annuncia la scrittura della nota a fuoco prima dell'azione, e dopo la risposta ne accorcia la scadenza", async () => {
-    try {
-      expectDocumentWrite.mockClear();
-      writeWithdrawn.mockClear();
-      focusedDoc = "index.md";
-      listViews.mockResolvedValueOnce([spec("graph", "main")]);
-      const views = await loadViews();
-      await views.mountDeclaredViews();
-      renderView.mockImplementationOnce(async () => ({
-        node: "list_item", title: "voce", subtitle: null, action: { action: "set", payload: null }, selected: false,
-      }));
-      const pane = document.createElement("div");
-      document.body.appendChild(pane);
-      await views.mountViewInPane("graph", "main", pane);
-
-      let answer!: (update: ViewUpdate) => void;
-      let calledAfterAnnouncement = false;
-      viewAction.mockImplementationOnce(() => {
-        calledAfterAnnouncement = expectDocumentWrite.mock.calls.length === 1;
-        return new Promise<ViewUpdate>((resolve) => (answer = resolve));
-      });
-      pane.querySelector<HTMLElement>(".ui-list-item")!.click();
-      await vi.waitFor(() => expect(viewAction).toHaveBeenCalledTimes(1));
-      expect(expectDocumentWrite).toHaveBeenCalledWith("index.md");
-      expect(calledAfterAnnouncement, "annunciata prima della chiamata").toBe(true);
-      expect(writeWithdrawn, "mentre il comando scrive l'annuncio resta").not.toHaveBeenCalled();
-      answer({ kind: "none" });
-      // Non ritirato del tutto: l'evento può arrivare dopo la risposta.
-      await vi.waitFor(() => expect(writeWithdrawn).toHaveBeenCalledWith(1500));
-      expect(writeWithdrawn).toHaveBeenCalledTimes(1);
-    } finally {
-      focusedDoc = undefined;
-    }
-  });
-
-  it("senza una nota a fuoco non annuncia niente", async () => {
-    expectDocumentWrite.mockClear();
-    focusedDoc = null;
-    listViews.mockResolvedValueOnce([spec("graph", "main")]);
-    const views = await loadViews();
-    await views.mountDeclaredViews();
-    renderView.mockImplementationOnce(async () => ({
-      node: "list_item", title: "voce", subtitle: null, action: { action: "set", payload: null }, selected: false,
-    }));
-    const pane = document.createElement("div");
-    document.body.appendChild(pane);
-    await views.mountViewInPane("graph", "main", pane);
-    pane.querySelector<HTMLElement>(".ui-list-item")!.click();
-    await vi.waitFor(() => expect(viewAction).toHaveBeenCalledTimes(1));
-    expect(expectDocumentWrite).not.toHaveBeenCalled();
-    focusedDoc = undefined;
-  });
-});
-
 describe("il vault di una view (FUB-001)", () => {
   /// Senza il nome l'host risponde col vault **corrente**, e «corrente» cambia
   /// aprendone un altro mentre una view è ancora sullo schermo: un'azione che
@@ -1235,6 +1171,28 @@ describe("la Cronologia con un testo conservato", () => {
       },
     ],
   };
+
+  it("quando cambia il giorno le view montate si ridisegnano", async () => {
+    try {
+      listViews.mockResolvedValueOnce([spec("calendar", "right_sidebar")]);
+      const views = await loadViews();
+      const { emit } = await import("../state/store");
+      await views.mountDeclaredViews();
+      const lifetime = openLifetime();
+      views.mountViewInvalidation(lifetime);
+      renderView.mockClear();
+      emit("today");
+      await vi.waitFor(() => expect(renderView.mock.calls.map(([view]) => view)).toEqual(["calendar"]));
+      lifetime.close();
+      renderView.mockClear();
+      emit("today");
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(renderView).not.toHaveBeenCalled();
+    } finally {
+      listViews.mockReset();
+      listViews.mockResolvedValue([]);
+    }
+  });
 
   /// IMP-136: conservare un testo non scrive la nota, quindi nessun
   /// `document_changed` invecchia il pannello. Lo invita il kernel, con un

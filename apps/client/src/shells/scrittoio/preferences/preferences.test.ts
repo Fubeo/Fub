@@ -130,7 +130,7 @@ async function openPanel(list: SettingEntry[] = entries(), pageId?: string): Pro
       <span id="settings-count" role="status"></span>
       <div id="settings-scroll"><div id="settings-body"></div></div>
     </section>`;
-  teardownView = mountSettings({ openVault: async () => {}, reloadProvider: async () => {} }) ?? (() => {});
+  teardownView = mountSettings({ openVault: async () => "opened", reloadProvider: async () => {} }) ?? (() => {});
   lifetime = openLifetime();
   mountPreferences(lifetime);
   document.querySelector<HTMLButtonElement>("#open-settings")!.click();

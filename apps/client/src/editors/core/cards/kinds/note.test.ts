@@ -676,6 +676,25 @@ describe("scrivere nella scheda di nota (T41)", () => {
     expect(card.writings).toHaveLength(1);
   });
 
+  it("un cambio del file mentre l'editor si apre non si perde se la scheda torna a leggere", async () => {
+    for (const how of ["senza editor", "sola lettura", "uscita"] as const) {
+      const port = new FakePort();
+      const editors = new FakeEditors();
+      const card = await shown(port, editors);
+      card.view.edit?.();
+      port.change("Corsi/nota.md");
+      const before = port.calls.length;
+      if (how === "senza editor") editors.last().resolve(null);
+      else if (how === "sola lettura") editors.give().set("readonly");
+      else card.view.leave?.();
+      await settle();
+      expect(port.calls.length, how).toBe(before + 1);
+      port.last().resolve("<p>testo di adesso</p>");
+      await settle();
+      expect(root(card.host).textContent, how).toBe("testo di adesso");
+    }
+  });
+
   it("senza editor per il file la scheda resta a leggere", async () => {
     const port = new FakePort();
     const editors = new FakeEditors();

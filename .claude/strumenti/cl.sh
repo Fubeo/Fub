@@ -197,7 +197,7 @@ CLONE
     # script scrive da sé (FUB_CLUSTER_ENV): là CARGO_TARGET_DIR è quello
     # della pesante.
     printf 'export FUB_TARGET=%s; FUB_DISCO_MIN_GB=%s\n' "$target" "${FUB_CLUSTER_DISCO_MIN_GB:-80}"
-    [ $corsia = lunga ] && echo 'export CARGO_TARGET_DIR=$FUB_TARGET'
+    echo 'export CARGO_TARGET_DIR=$FUB_TARGET'
     command cat <<'TARGET'
 # Il disco: la cartella delle compilazioni cresce con ogni ramo provato
 # (384 GB su 883 il 2026-12-16, disco pieno e tre lavori caduti). Sotto la
@@ -270,5 +270,5 @@ fi
 [ -n "$(ls -A "$esiti" 2>/dev/null)" ] && echo "esiti: $esiti ($(find "$esiti" -type f | wc -l) file)"
 echo "rc=$rc $(( t1 - t0 ))s (in fila ${attesa}s, lavoro ${lavoro}s, corsia $corsia${mb:+, memoria al più ${mb} MB}) log=$log"
 "$FUB_DIR/telemetria.sh" registra cluster nome="$nome" corsia="$corsia" rc="$rc" attesa="$attesa" lavoro="$lavoro" max="$max" \
-  modo="$FUB_MODO" ${ramo:+ramo="$ramo"} ${carico:+carico="$carico"} ${altri:+altri="$altri"} ${mb:+memoria="$mb"} ${oom:+oom="$oom"} > /dev/null 2>&1
+  modo="$FUB_MODO" sessione="${CLAUDE_CODE_SESSION_ID:-nessuna}" ${ramo:+ramo="$ramo"} ${carico:+carico="$carico"} ${altri:+altri="$altri"} ${mb:+memoria="$mb"} ${oom:+oom="$oom"} > /dev/null 2>&1
 exit $rc
