@@ -369,6 +369,8 @@ export const EN_LAVAGNA: Record<keyof typeof IT_LAVAGNA, string> = {
  "canvas.add_group": "Add group",
  "canvas.duplicate": "Duplicate selection",
  "canvas.clipboard.future": "These cards come from a newer version of Fub: update Fub to paste them.",
+ "canvas.clipboard.cut_kept": "Copied, but not removed: the board changed in the meantime. Cut again.",
+ "canvas.parts.unread": "The sections of this note could not be read. Try again.",
  "canvas.clipboard.refused": "These cards can't be pasted into this board.",
  "canvas.delete": "Delete selection",
  "canvas.bring_front": "Bring to front",

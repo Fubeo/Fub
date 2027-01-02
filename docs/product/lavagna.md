@@ -342,7 +342,7 @@ l'estratto lo segue ([gli estratti](../reference/canvas-parts.md)).
 - **Le sezioni di una nota:** portando dall'albero una nota sola con almeno
   due titoli si apre «Parti di {nota}», per tenerne solo alcune (Alt la porta
   intera; l'impostazione «Scegli le parti di una nota» lo spegne). «Parti…»
-  lo riapre. La testata mostra le sezioni («§ Varianza · § Media») e ↗ apre
+  lo riapre, e dice se le sezioni non si leggono. La testata mostra le sezioni («§ Varianza · § Media») e ↗ apre
   la nota accanto. Una sezione sparita lascia le altre e un avviso con
   «Scegli di nuovo…».
 - **Il ritaglio di un'immagine:** «Ritaglia e ruota» prende una zona e la gira

@@ -33,8 +33,8 @@ export const cardToolsMethods = {
    * Apre il selettore delle sezioni sulla scheda `id`: dopo il rilascio
    * (`drop`, e solo se la scheda mostra ancora la nota intera) o da «Parti…»
    * (`command`, con le sezioni di adesso già spuntate). Il sommario arriva
-   * dall'indice; una nota con meno di due titoli non apre niente, e da
-   * «Parti…» la barra dice perché. Una risposta arrivata dopo un'altra
+   * dall'indice; una nota con meno di due titoli, o un sommario che non si
+   * legge, non apre niente, e da «Parti…» la barra dice perché. Una risposta arrivata dopo un'altra
    * richiesta, o dopo che la scheda è cambiata o sparita, non apre niente.
    */
   async _openParts(this: CanvasEngine, id: string, from: "drop" | "command"): Promise<void> {
@@ -44,16 +44,16 @@ export const cardToolsMethods = {
     const path = node.file;
     const round = ++this._partsRound;
     this._closePartsPicker();
-    let headings: readonly PartsHeading[];
-    try {
-      headings = await port.outline(path);
-    } catch {
-      headings = [];
-    }
+    // `null`: il sommario non è arrivato, e di sezioni non si sa niente.
+    const headings: readonly PartsHeading[] | null = await port.outline(path).catch(() => null);
     if (round !== this._partsRound || this._destroyed || this._readOnly || !this._doc || this._isSceneOversized()) return;
     const now = this._doc.nodes.find((one) => one.id === id);
     if (!now || !this._partsNote(now) || now.file !== path) return;
     if (from === "drop" && (now.subpath !== undefined || Object.prototype.hasOwnProperty.call(now, PARTS_KEY))) return;
+    if (headings === null) {
+      if (from === "command") this._showNotice(t("canvas.parts.unread"));
+      return;
+    }
     const sections = partsSections(headings);
     this._partsCounts.set(path, sections.length);
     if (sections.length < PARTS_PICKER_MIN_SECTIONS) {
