@@ -242,6 +242,10 @@ export function withSourceMode(
       toDrawing(source.buffer!.getDoc());
     }
     cancel();
+    // La selezione di testo non resta nella sorgente nascosta: i browser
+    // mandano lì la copia, il taglia e l'incolla, anche col fuoco sul disegno.
+    const selection = document.getSelection();
+    if (selection !== null && sourceHost.contains(selection.anchorNode)) selection.removeAllRanges();
     sourceHost.hidden = true;
     vectorHost.hidden = false;
     hints.changed();

@@ -168,6 +168,21 @@ describe("la terza modalità", () => {
     expect(loader.calls).toBe(1);
   });
 
+  it("uscendo non lascia la selezione di testo nella sorgente nascosta, dove andrebbe l'incolla", async () => {
+    const surface = mount();
+    surface.buffer!.setDoc("<svg>uno</svg>");
+    surface.setMode("svg-source");
+    await arrive();
+    document.getSelection()!.selectAllChildren(parent.querySelector(".vector-source")!);
+    surface.setMode("draw");
+    expect(document.getSelection()!.rangeCount).toBe(0);
+    // Una selezione altrove nella pagina resta.
+    surface.setMode("svg-source");
+    document.getSelection()!.selectAllChildren(document.body);
+    surface.setMode("draw");
+    expect(document.getSelection()!.rangeCount).toBe(1);
+  });
+
   it("un testo buono arriva al disegno dopo la pausa, uno rotto no", async () => {
     vi.useFakeTimers();
     try {

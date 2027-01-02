@@ -44,6 +44,7 @@ import {
   completionKeymap,
   moveCompletionSelection,
 } from "@codemirror/autocomplete";
+import { clipboardNeedsFocus } from "./clipboard-focus";
 import { selectionColumnFit } from "./selection-fit";
 import {
   defaultKeymap,
@@ -1145,6 +1146,7 @@ export class TextEngine {
       // I fogli di CodeMirror vanno in un `<style>`: senza il nonce della
       // pagina la CSP li rifiuterebbe (`ui/stylesheets.ts`).
       EditorView.cspNonce.of(pageNonce() ?? ""),
+      clipboardNeedsFocus(),
       EditorView.domEventHandlers({
         compositionend: () => {
           if (!this.pendingInput) return;
