@@ -83,8 +83,10 @@ export interface TransclusionHost {
   hostDoc(): string;
   /// Se la nota che ospita si scrive adesso (Scrittura, non in sola lettura).
   editable(): boolean;
-  /// «Apri»: la nota d'origine al titolo o al blocco.
-  open(page: string, heading: string | null, block: string | null): void;
+  /// «Apri»: la nota d'origine `doc`, come si chiama adesso, al titolo o al
+  /// blocco. `page` è il nome scritto nella nota che ospita, che una rinomina
+  /// può aver lasciato indietro.
+  open(page: string, heading: string | null, block: string | null, doc: string): void;
   /// Le estensioni dell'editor del tratto, per il documento d'origine: la
   /// Scrittura delle note, senza trasclusione viva.
   extensions(doc: string): Extension;
@@ -114,6 +116,14 @@ export function transclusionSource(doc: string, anchor: SectionAnchor | null): s
   const path = transclusionDocName(doc).split("/").join(" / ");
   if (!anchor) return path;
   return `${path} › ${anchor.kind === "heading" ? anchor.heading : `^${anchor.id}`}`;
+}
+
+/// Il percorso dalla radice del vault che porta al tratto: un percorso non crea
+/// mai una nota, un wikilink che non trova la sua sì.
+export function transclusionPath(doc: string, heading: string | null, block: string | null): string {
+  const path = `/${doc.replace(/%/gu, "%25").replace(/#/gu, "%23")}`;
+  const point = block ? `^${block}` : heading;
+  return point ? `${path}#${point.replace(/%/gu, "%25")}` : path;
 }
 
 /// L'àncora di una nota riportata: il blocco vince sul titolo, come nella resa.
@@ -214,6 +224,8 @@ export class LiveTransclusion {
   #unhold: (() => void) | null = null;
   #editorBox: HTMLElement | null = null;
   #hidden: HTMLElement[] = [];
+  /// Il documento d'origine, col nome di adesso: `embed.doc` è quello della resa.
+  #origin: string;
   /// Mentre si scrive, la finestra tiene fermo il documento, e l'avviso lo dice.
   #held = false;
 
@@ -222,6 +234,7 @@ export class LiveTransclusion {
     this.#owner = owner;
     this.slot = slot;
     this.embed = embed;
+    this.#origin = embed.doc;
     this.anchor = transclusionAnchor(embed);
     this.synced = isSyncedBlock(embed);
     this.#host = host;
@@ -286,7 +299,7 @@ export class LiveTransclusion {
     life.listen(open, "click", (event) => {
       event.preventDefault();
       event.stopPropagation();
-      host.open(embed.page, embed.heading, embed.block);
+      host.open(embed.page, embed.heading, embed.block, self ? host.hostDoc() : this.#writing?.session.id ?? this.#origin);
     });
     if (this.synced && this.#canEdit) {
       // La pressione sul testo non tocca la nota che ospita: senza, il
@@ -364,12 +377,12 @@ export class LiveTransclusion {
     if (this.#phase !== "idle" || !this.#canEdit || !deps || !anchor || this.#life.closed || !this.#host.editable()) return false;
     this.#phase = "opening";
     // Il blocco sincronizzato si apre senza dirlo: è un blocco della nota.
-    if (!this.synced) this.#say(liveStrings.t("transclusion.opening", { doc: transclusionDocName(this.embed.doc) }));
+    if (!this.synced) this.#say(liveStrings.t("transclusion.opening", { doc: transclusionDocName(this.#origin) }));
     // Non `disabled`: un bottone spento perde il fuoco, e se non si apre chi usa
     // la tastiera si ritroverebbe fuori dalla nota. Un altro clic non fa niente.
     this.#edit?.setAttribute("aria-disabled", "true");
     this.#unhold = this.#hold();
-    const path = this.embed.doc;
+    const path = this.#origin;
     const retained = { path, release: deps.sessions.retain(path) };
     let session: DocumentSession | undefined;
     let surfaces: typeof import("../../../core/range-surface");
@@ -382,7 +395,13 @@ export class LiveTransclusion {
     if (this.#life.closed) return this.#fail(retained, null);
     if (!session) return this.#fail(retained, liveStrings.t("transclusion.closed", { doc: transclusionDocName(path) }));
     if (deps.held(session.id)) return this.#fail(retained, this.#readOnlyText(deps, session.id));
-    const range = surfaces.RangeSurface.open(session, { id: `transclusion:${++nextSurface}`, anchor });
+    const range = surfaces.RangeSurface.open(session, {
+      id: `transclusion:${++nextSurface}`,
+      anchor,
+      renamed: () => {
+        if (this.#writing) this.#follow(deps, this.#writing);
+      },
+    });
     if (!range) {
       return this.#fail(retained, liveStrings.t("transclusion.missing", {
         doc: transclusionDocName(session.id),
@@ -425,7 +444,7 @@ export class LiveTransclusion {
     this.focusEdit();
     // L'origine salvata rifà la resa: il fuoco passa al «Modifica qui» nuovo
     // (al blocco sincronizzato nuovo).
-    this.#owner.refocusLater(this.embed);
+    this.#owner.refocusLater({ ...this.embed, doc: this.#origin });
   }
 
   /// Il fuoco su «Modifica qui», o sul blocco sincronizzato, se c'è.
@@ -539,20 +558,27 @@ export class LiveTransclusion {
   }
 
   /// La prenotazione segue la sessione: dopo una rinomina si prende sul nome
-  /// nuovo, poi si lascia quella sul nome vecchio. La fascia dice il nome nuovo.
+  /// nuovo, poi si lascia quella sul nome vecchio. Testata, fascia e bottoni
+  /// dicono il nome nuovo.
   #follow(deps: TransclusionDeps, writing: Writing): void {
     const path = writing.session.id;
     if (writing.retained.path === path) return;
     const previous = writing.retained;
     writing.retained = { path, release: deps.sessions.retain(path) };
     previous.release();
-    if (!this.synced) this.#band.replaceChildren(...[iconNode("pen")].filter((node): node is Element => node !== null), bandText(path));
-    else {
+    this.#origin = path;
+    const source = transclusionSource(path, this.synced ? null : this.anchor);
+    const label = this.slot.querySelector(":scope > .transclusion-head > .transclusion-source");
+    if (this.synced) {
       // Il blocco sincronizzato dice la provenienza nuova, in targhetta e a voce.
-      const source = transclusionSource(path, null);
       this.slot.setAttribute("aria-label", liveStrings.t("transclusion.synced.label", { source }));
-      const label = this.slot.querySelector(":scope > .transclusion-head > .transclusion-source");
       if (label) label.textContent = liveStrings.t("transclusion.synced", { source });
+      this.slot.querySelector(":scope > .transclusion-head > .transclusion-open")
+        ?.setAttribute("aria-label", liveStrings.t("transclusion.synced.open", { doc: transclusionDocName(path) }));
+    } else {
+      this.slot.setAttribute("aria-label", liveStrings.t("transclusion.label", { source }));
+      if (label) label.textContent = source;
+      this.#band.replaceChildren(...[iconNode("pen")].filter((node): node is Element => node !== null), bandText(path));
     }
   }
 
@@ -646,8 +672,10 @@ export class LiveTransclusion {
 
 /// Le trasclusioni vive di una superficie: chi le monta, chi le trova dal
 /// testo, e chi scrive adesso.
+///
+/// Il nome scritto nella nota che ospita non conta: una rinomina lo riscrive.
 function sameEmbed(a: TranscludedEmbed, b: TranscludedEmbed): boolean {
-  return a.doc === b.doc && a.page === b.page && a.heading === b.heading && a.block === b.block;
+  return a.doc === b.doc && a.heading === b.heading && a.block === b.block;
 }
 
 export class Transclusions {

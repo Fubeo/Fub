@@ -168,19 +168,22 @@ export function openInDocumentSearch(): void {
     return;
   }
 
-  const search = async () => {
-    if (!isCurrent(owner)) return;
+  // L'ultima ricerca partita: vero se in lista ci sono le **sue** righe, falso
+  // se una più nuova l'ha superata.
+  let answered: Promise<boolean> = Promise.resolve(true);
+
+  const search = async (): Promise<boolean> => {
+    if (!isCurrent(owner)) return false;
     const text = input.value.trim();
-    if (!isCurrent(owner)) return;
     if (!text) {
       owner.race.cancel();
-      if (!isCurrent(owner)) return;
       summary.textContent = "";
+      setTooltip(summary, "");
       list.replaceChildren();
-      return;
+      return true;
     }
-    await owner.race.last(async (expected) => {
-      if (!isCurrent(owner)) return;
+    const drawn = await owner.race.last(async (expected) => {
+      if (!isCurrent(owner)) return false;
       const result = await expected(
         matchingDocuments(textInDocument([doc], text, true), {
           offset: 0,
@@ -189,15 +192,24 @@ export function openInDocumentSearch(): void {
           .then((p) => ({ hits: p.items }))
           .catch((e: unknown) => ({ error: errorText(e) })),
       );
-      if (!isCurrent(owner)) return;
+      if (!isCurrent(owner)) return false;
+      setTooltip(summary, "error" in result ? result.error : "");
       if ("error" in result) {
         summary.textContent = t("search.unavailable");
         list.replaceChildren();
-        setTooltip(summary, result.error);
-        return;
+        return true;
       }
       render(result.hits);
+      return true;
     });
+    return drawn ?? false;
+  };
+
+  /// Fa partire adesso la ricerca del testo che c'è, senza aspettare oltre.
+  const searchNow = (): void => {
+    if (owner.timer !== undefined) window.clearTimeout(owner.timer);
+    owner.timer = undefined;
+    answered = search();
   };
 
   const render = (hits: DocumentMatch[]) => {
@@ -245,11 +257,7 @@ export function openInDocumentSearch(): void {
   input.addEventListener("input", () => {
     if (!isCurrent(owner)) return;
     if (owner.timer !== undefined) window.clearTimeout(owner.timer);
-    owner.timer = window.setTimeout(() => {
-      owner.timer = undefined;
-      if (!isCurrent(owner)) return;
-      void search();
-    }, 180);
+    owner.timer = window.setTimeout(searchNow, 180);
   });
   // U16: Frecce/Enter/Esc. Le frecce passano il fuoco fra i bottoni della
   // lista, e continuano a funzionare **dalla lista** (dopo la prima freccia il
@@ -282,7 +290,13 @@ export function openInDocumentSearch(): void {
       items[next]?.focus();
     } else if (e.key === "Enter") {
       e.preventDefault();
-      list.querySelector<HTMLButtonElement>(".search-result:not([disabled])")?.click();
+      // Si va al primo risultato del testo che c'è, mai a quello del testo di
+      // prima: una battuta ancora in attesa si cerca adesso, una ricerca in
+      // volo si aspetta (lo stesso patto del pannello della ricerca).
+      if (owner.timer !== undefined) searchNow();
+      void answered.then((own) => {
+        if (own) list.querySelector<HTMLButtonElement>(".search-result:not([disabled])")?.click();
+      });
     } else if (e.key === "Escape") {
       closeInDocumentSearch();
     }

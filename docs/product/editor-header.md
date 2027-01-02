@@ -172,7 +172,9 @@ cssclasses: [wide, sans]
   la «×» e un campo: Invio aggiunge (più voci separate da virgola), Backspace
   nel campo vuoto toglie l'ultima. Le persone aprono una ricerca fra le note
   (la cartella delle persone, se c'è): chi è scelto sta in cima, un clic o
-  Invio mette o toglie, un nome che non si trova si aggiunge come link. Una
+  Invio mette o toglie, un nome che non si trova si aggiunge come link. Un
+  Invio dato mentre la ricerca è in volo ne aspetta la risposta, e non aggiunge
+  da sé un nome che non si è trovato; così anche nelle Relazioni. Una
   persona trovata si scrive col suo percorso (`[[Persone/Anna Bianchi]]`) e
   si legge col nome. Con
   la cartella delle persone accesa la voce dice «Nuova persona «nome»» (sotto,
@@ -212,7 +214,7 @@ cssclasses: [wide, sans]
   che non sia Testo (vale per tutto il vault, come dice il piede del menu) e
   apre l'editor del valore; una casella prende soltanto il fuoco. Un nome che
   la nota ha già apre la sua voce; uno che il registro conosce tiene il suo
-  tipo. Senza registro (`property.type.set`) i tipi offerti sono Testo,
+  tipo, e scritto per intero è la prima voce. Senza registro (`property.type.set`) i tipi offerti sono Testo,
   Casella ed Elenco. Il cursore non entra nel frontmatter. Il comando
   `markdown.property.add` (Mod+;, e la voce del menu contestuale) apre
   invece una riga vuota nello YAML, come in Sorgente; «Aggiungi una descrizione», fra gli

@@ -1042,8 +1042,8 @@ describe("le azioni dell'editor della superficie", () => {
       expect(menu?.target.name).toBe("Un paragrafo");
       expect(at(ed, view, `Un paragrafo${nl}fine`, `Un paragrafo${nl}fi`.length)?.target.name).toBe("Un paragrafo");
       entryOf(menu, t("editor_menu.insert_block"))!.run!();
-      expect(ed.buffer.getDoc()).toBe(`Un paragrafo${nl}/${nl}fine`);
-      expect(view().state.selection.main.head).toBe("Un paragrafo\n/".length);
+      expect(ed.buffer.getDoc()).toBe(`Un paragrafo${nl}fine${nl}${nl}/`);
+      expect(view().state.selection.main.head).toBe("Un paragrafo\nfine\n\n/".length);
       ed.destroy();
     }
   });

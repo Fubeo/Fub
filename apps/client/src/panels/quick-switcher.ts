@@ -227,6 +227,12 @@ export function openQuickSwitcher(): void {
   // esemplare della palette, non del modulo (decisione 0134).
   const race = new Race();
   let timer: number | undefined;
+  /// Le righe che si vedono sono di un testo di prima: quello nuovo aspetta
+  /// ancora il freno, o la sua risposta.
+  let stale = false;
+  /// L'ultima ricerca partita: vero se in lista ci sono le **sue** righe, falso
+  /// se una più nuova l'ha superata.
+  let answered: Promise<boolean> = Promise.resolve(true);
   invalidate = () => {
     alive = false;
     race.cancel();
@@ -345,7 +351,7 @@ export function openQuickSwitcher(): void {
     if (entry.k === "query") {
       input.value = entry.q;
       input.focus();
-      void search();
+      searchNow();
       return;
     }
     void create(entry.name);
@@ -395,8 +401,8 @@ export function openQuickSwitcher(): void {
     }
   };
 
-  const search = async () => {
-    if (!alive) return;
+  const search = async (): Promise<boolean> => {
+    if (!alive) return false;
     const text = input.value.trim();
     const result = await race.last(async (expected) => {
       // A mani vuote le note aperte di recente e le ricerche fatte di recente:
@@ -419,7 +425,8 @@ export function openQuickSwitcher(): void {
           .catch((e: unknown) => ({ error: errorText(e) })),
       );
     });
-    if (!alive || !result) return;
+    if (!alive || !result) return false;
+    stale = false;
     if ("error" in result) {
       visibleItems = [];
       render();
@@ -430,7 +437,7 @@ export function openQuickSwitcher(): void {
         empty.textContent = t("search.unavailable");
         setTooltip(empty as HTMLElement, result.error);
       }
-      return;
+      return true;
     }
     const found = result.found;
     visibleItems = found;
@@ -445,15 +452,36 @@ export function openQuickSwitcher(): void {
     }
     selected = 0;
     render();
+    return true;
+  };
+
+  /// Cerca adesso il testo che c'è, senza aspettare oltre.
+  const searchNow = (): void => {
+    window.clearTimeout(timer);
+    timer = undefined;
+    stale = true;
+    answered = search();
+  };
+
+  /// Sceglie la riga attiva come dice l'Invio premuto.
+  const choose = (entry: Entry | undefined, mode: SwitcherOpenMode, peek: boolean): void => {
+    if (!entry) return;
+    if (peek && entry.k === "doc") {
+      hidePreview();
+      void showStickyPreview(entry.doc, box);
+      return;
+    }
+    active(entry, mode);
   };
 
   input.addEventListener("input", () => {
     window.clearTimeout(timer);
+    stale = true;
     // Lo stesso freno delle altre superfici che cercano mentre si digita: il
     // giro per battuta è piccolo (banco `una_ricerca.rs`, fase 5), ma «piccolo»
     // moltiplicato per ogni tasto di una parola lunga resta una raffica di cui
     // interessa solo l'ultimo.
-    timer = window.setTimeout(() => void search(), 180);
+    timer = window.setTimeout(searchNow, 180);
   });
   input.addEventListener("keydown", (e) => {
     // Frecce, Invio ed Esc della composizione sono del metodo d'immissione.
@@ -476,13 +504,20 @@ export function openQuickSwitcher(): void {
         if (name) void create(name);
         return;
       }
-      const entry = visibleItems[selected];
-      if (entry && entry.k === "doc" && e.altKey) {
-        hidePreview();
-        void showStickyPreview(entry.doc, box);
+      const mode = openMode(e);
+      const peek = e.altKey;
+      if (!stale) {
+        choose(visibleItems[selected], mode, peek);
         return;
       }
-      if (entry) active(entry, openMode(e));
+      // Le righe che si vedono sono del testo di prima: aprirne una aprirebbe
+      // la nota sbagliata. Si aspetta la risposta di quello scritto, e si apre
+      // solo una nota: «crea» non si preme senza averla vista.
+      if (timer !== undefined) searchNow();
+      void answered.then((own) => {
+        const entry = visibleItems[selected];
+        if (own && alive && !stale && entry?.k === "doc") choose(entry, mode, peek);
+      });
     } else if (e.key === "Escape") {
       // U16: Escape chiude la superficie appropriata, il focus resta dov'era
       // prima dell'apertura (lo rimette `trapFocus` sciogliendosi). Con una
@@ -495,7 +530,7 @@ export function openQuickSwitcher(): void {
   // Le recenti si mostrano subito: il modale si apre già con qualcosa sotto le
   // dita, che è metà del motivo per cui questa superficie si usa tanto.
   render();
-  void search();
+  searchNow();
   input.focus();
 }
 

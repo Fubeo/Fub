@@ -349,12 +349,13 @@ export class CellValues {
     this.#queue.clear();
     const reader = await this.#loadReader();
     // Il nome di ogni file si risolve una volta per documento.
-    const resolving = new Map<string, Promise<string | null>>();
+    const resolving = new Map<string, Promise<string | null | undefined>>();
     const resolved = await Promise.all(batch.map(({ entry }) => {
       const key = `${entry.from}\u0000${entry.ref.page}`;
       let path = resolving.get(key);
       if (!path) {
-        path = this.#port.resolve(entry.ref.page, entry.from).catch(() => null);
+        // `undefined`: l'indice non risponde, e il file può esserci.
+        path = this.#port.resolve(entry.ref.page, entry.from).catch(() => undefined);
         resolving.set(key, path);
       }
       return path;
@@ -362,8 +363,14 @@ export class CellValues {
     if (this.#destroyed) return;
     const byPath = new Map<string, { entry: Entry; version: number }[]>();
     batch.forEach((item, index) => {
-      const path = resolved[index] ?? null;
+      const path = resolved[index];
       if (!this.#current(item.entry, item.version)) return;
+      if (path === undefined) {
+        // Si riprova all'arrivo di un file, come per uno mancante.
+        this.#missing.add(item.entry);
+        this.#apply(item.entry, item.version, { state: "unavailable" });
+        return;
+      }
       this.#link(item.entry, path);
       if (path === null) this.#missing.add(item.entry);
       else this.#missing.delete(item.entry);

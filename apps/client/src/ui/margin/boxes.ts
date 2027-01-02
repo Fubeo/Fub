@@ -18,6 +18,7 @@ import {
   currentTab,
   movedBox,
   picked,
+  shownBoxes,
   withBox,
   withHeight,
   withoutBox,
@@ -187,6 +188,9 @@ export function mountMarginBoxes(options: MarginBoxesOptions): MarginBoxesHandle
   };
 
   const currentActiveTab = () => currentTab(getLayout(), getFileGroup());
+  /// Le view che ci sono: un riquadro senza la sua non si vede, e chi riordina
+  /// conta i posti che si vedono.
+  const available = new Set(views.map((v) => v.id));
 
   /// Un'altezza che cambia non salta: il riquadro cresce o si stringe, e gli
   /// altri gli vanno dietro (`setH` del prototipo). `pick` riceve l'altezza a
@@ -291,9 +295,10 @@ export function mountMarginBoxes(options: MarginBoxesOptions): MarginBoxesHandle
   const stepBox = (viewId: string, dir: -1 | 1): void => {
     const tab = currentActiveTab();
     if (!tab) return;
-    const idx = tab.boxes.findIndex((b) => b.view === viewId);
+    const rows = shownBoxes(tab, available);
+    const idx = rows.findIndex((b) => b.view === viewId);
     const nextIdx = idx + dir;
-    if (idx < 0 || nextIdx < 0 || nextIdx >= tab.boxes.length) return;
+    if (idx < 0 || nextIdx < 0 || nextIdx >= rows.length) return;
 
     const currentEl = stack.querySelector<HTMLElement>(`:scope > .box[data-box="${viewId}"]`);
     const active = document.activeElement;
@@ -304,8 +309,9 @@ export function mountMarginBoxes(options: MarginBoxesOptions): MarginBoxesHandle
 
     liftStep(visibleBoxes(stack), () => {
       change((now) => {
-        const at = now.tabs.find((x) => x.id === tab.id)?.boxes.findIndex((b) => b.view === viewId) ?? -1;
-        return at < 0 || at + dir < 0 ? now : movedBox(now, tab.id, viewId, at + dir);
+        const there = now.tabs.find((x) => x.id === tab.id);
+        const at = there ? shownBoxes(there, available).findIndex((b) => b.view === viewId) : -1;
+        return at < 0 || at + dir < 0 ? now : movedBox(now, tab.id, viewId, at + dir, available);
       });
     });
 
@@ -415,8 +421,9 @@ export function mountMarginBoxes(options: MarginBoxesOptions): MarginBoxesHandle
     const viewId = el.dataset.box;
     const tab = currentActiveTab();
     if (!viewId || !tab) return;
-    const idx = tab.boxes.findIndex((b) => b.view === viewId);
-    const box = tab.boxes[idx];
+    const rows = shownBoxes(tab, available);
+    const idx = rows.findIndex((b) => b.view === viewId);
+    const box = rows[idx];
     if (!box) return;
 
     const layout = getLayout();
@@ -457,7 +464,7 @@ export function mountMarginBoxes(options: MarginBoxesOptions): MarginBoxesHandle
         label: t("margine.menu.down"),
         icon: "margine-caret-down",
         hint: "Ctrl ⇧ ↓",
-        disabled: idx === tab.boxes.length - 1,
+        disabled: idx === rows.length - 1,
         run: () => stepBox(viewId, 1),
       },
       ...siblings.map((sib, i): MenuItem => ({
@@ -530,7 +537,7 @@ export function mountMarginBoxes(options: MarginBoxesOptions): MarginBoxesHandle
     runs.settle();
 
     const others = visibleBoxes(stack).filter((x) => x !== el);
-    const hasOtherFill = tab.boxes.some((b) => b.view !== viewId && b.h === "fill");
+    const hasOtherFill = shownBoxes(tab, available).some((b) => b.view !== viewId && b.h === "fill");
     const restHeight = others.reduce((acc, x) => acc + x.offsetHeight + 8, 8);
     const fillH = stackBox.clientHeight - restHeight;
 
@@ -620,7 +627,7 @@ export function mountMarginBoxes(options: MarginBoxesOptions): MarginBoxesHandle
       freeze,
       thaw,
       drop: (to) => {
-        change((now) => movedBox(now, tab.id, viewId, to));
+        change((now) => movedBox(now, tab.id, viewId, to, available));
       },
       dropOn: (tabEl) => {
         const dstId = tabEl.dataset.mtab;

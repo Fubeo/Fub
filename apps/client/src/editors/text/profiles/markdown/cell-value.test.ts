@@ -151,6 +151,21 @@ describe("i valori seguono il file", () => {
     expect(b7.current()).toEqual(value("4.000 €"));
   });
 
+  it("un indice che non risponde non è un file mancante, e si riprova quando un file arriva", async () => {
+    const { values, port, arrivals } = store({ "Conti.xlsx": { "Budget!C7": value("2.520 €") } });
+    const resolve = port.resolve;
+    port.resolve = async () => { throw new Error("l'indice non risponde"); };
+    const seen = values.watch(cellValueRef("Conti.xlsx", "Budget!C7")!, () => {});
+    await settle();
+    expect(seen.current()).toEqual({ state: "unavailable" });
+
+    port.resolve = resolve;
+    for (const arrived of [...arrivals]) arrived();
+    await settle();
+    expect(seen.current()).toEqual(value("2.520 €"));
+    expect(arrivals.size).toBe(0);
+  });
+
   it("cento valori in una nota: una lettura e un ascolto", async () => {
     const file: Record<string, CellReading> = {};
     for (let row = 1; row <= 100; row += 1) file[`Budget!C${row}`] = value(`${row} €`);

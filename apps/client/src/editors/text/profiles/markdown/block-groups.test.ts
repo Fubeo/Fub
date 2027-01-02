@@ -1,7 +1,7 @@
 // I gruppi del blocco nella barra di formato (T11): quale blocco c'è sotto il
 // cursore, e che cosa fanno i gesti di ciascuno sul testo.
 import { describe, expect, it } from "vitest";
-import { markdown } from "@codemirror/lang-markdown";
+import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { EditorSelection, EditorState, type TransactionSpec } from "@codemirror/state";
 import type { SurfaceBlockGroup } from "../../../core/registry";
 import type { SurfaceMenuEntry, SurfaceMenuItem } from "../../../core/editor-menu";
@@ -9,7 +9,7 @@ import { blockAt, markdownBlockGroup, selectionBlock, toggleCalloutFoldable, typ
 import { parsed } from "./test-support";
 
 const stateOf = (doc: string, anchor = 0, head = anchor): EditorState => {
-  return parsed(EditorState.create({ doc, selection: EditorSelection.single(anchor, head), extensions: [markdown()] }));
+  return parsed(EditorState.create({ doc, selection: EditorSelection.single(anchor, head), extensions: [markdown({ base: markdownLanguage })] }));
 };
 
 /// Una superficie finta: tiene lo stato, applica le modifiche, ricorda copie e

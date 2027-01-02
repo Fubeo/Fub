@@ -269,6 +269,7 @@ function showIncomplete(error: SearchSyntaxError): void {
   race.cancel();
   stopWaiting();
   searchSummaryEl.textContent = t("search.syntax_incomplete", { reason: error.message });
+  setTooltip(searchSummaryEl, "");
 }
 
 /// Il giro di `runSearch`: vero se in lista ci sono le righe di questa ricerca.
@@ -281,6 +282,7 @@ async function drawSearch(): Promise<boolean> {
     shownHits = [];
     searchResultsEl.innerHTML = "";
     searchSummaryEl.textContent = "";
+    setTooltip(searchSummaryEl, "");
     return true;
   }
   // Una sintassi a metà (`tag:` senza valore, una virgoletta aperta) è lo
@@ -407,6 +409,9 @@ function showSearchResults(
   //
   // L'errore non è mai zero risultati (U15): ha testo suo e azione Riprova.
   // Il totale oltre la finestra non si tace (U12): si dice quante restano.
+  // Il motivo sta anche nel suggerimento, e se ne va con l'errore: una ricerca
+  // riuscita dopo non porta quello di prima.
+  setTooltip(searchSummaryEl, error ?? "");
   if (error) {
     searchSummaryEl.textContent = t("search.unavailable");
     searchResultsEl.innerHTML = "";
@@ -418,7 +423,6 @@ function showSearchResults(
     const li = document.createElement("li");
     li.appendChild(retry);
     searchResultsEl.appendChild(li);
-    setTooltip(searchSummaryEl, error);
     refocus();
     return;
   }

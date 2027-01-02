@@ -293,6 +293,74 @@ describe("ui/margin/boxes (T11)", () => {
     m.life.close();
   });
 
+  /** «Struttura» e «Cronologia» con in mezzo un riquadro la cui view manca (un componente spento). */
+  function mountWithMissing() {
+    const m = mountNote();
+    m.change((from) => ({
+      ...from,
+      tabs: from.tabs.map((tab) =>
+        tab.id === "n1" ? { ...tab, boxes: [tab.boxes[0]!, { view: "spento", h: "fill" as const }, { ...tab.boxes[1]!, h: 200 }] } : tab,
+      ),
+    }));
+    const more = (id: string) => {
+      const box = makeBoxEl(id);
+      const button = document.createElement("button");
+      button.className = "box-more";
+      box.append(button);
+      stack.append(box);
+      return button;
+    };
+    return { ...m, outline: more("outline"), history: more("history") };
+  }
+
+  it("riordinare salta i riquadri che non si vedono, e un passo basta", () => {
+    const m = mountWithMissing();
+    m.boxes.stepBox("outline", 1);
+    expect(m.ids("n1")?.filter((id) => id !== "spento")).toEqual(["history", "outline"]);
+    expect(m.ids("n1"), "il riquadro che manca resta nella disposizione").toContain("spento");
+    m.boxes.stepBox("outline", -1);
+    expect(m.ids("n1")?.filter((id) => id !== "spento")).toEqual(["outline", "history"]);
+    m.life.close();
+  });
+
+  it("il menu spegne «su» e «giù» ai capi di ciò che si vede", async () => {
+    const { closeContextMenu } = await import("../menu");
+    const m = mountWithMissing();
+    m.change((from) => ({
+      ...from,
+      tabs: from.tabs.map((tab) => (tab.id === "n1" ? { ...tab, boxes: [tab.boxes[1]!, tab.boxes[0]!, tab.boxes[2]!] } : tab)),
+    }));
+    const disabled = (button: HTMLElement) => {
+      button.click();
+      const rows = [...document.querySelectorAll<HTMLElement>(".context-menu [role^=menuitem]")];
+      const out = ["Sposta su", "Sposta giù"].map((label) => {
+        const row = rows.find((el) => el.textContent?.includes(label))!;
+        return row.getAttribute("aria-disabled") === "true" || (row as HTMLButtonElement).disabled === true;
+      });
+      closeContextMenu();
+      return out;
+    };
+    expect(disabled(m.outline)).toEqual([true, false]);
+    expect(disabled(m.history)).toEqual([false, true]);
+    m.life.close();
+  });
+
+  it("«a filo del fondo» si aggancia anche se a filo c'è solo un riquadro che non si vede", () => {
+    const m = mountWithMissing();
+    Object.defineProperty(stackBox, "clientHeight", { configurable: true, value: 700 });
+    const [outline] = [...stack.querySelectorAll<HTMLElement>(".box")];
+    outline!.getBoundingClientRect = () => new DOMRect(0, 0, 300, 160);
+    outline!
+      .querySelector(".box-size")!
+      .dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, clientY: 160 }));
+    // 700 meno «Cronologia» (160 + 8) e gli 8 di spazio.
+    window.dispatchEvent(new PointerEvent("pointermove", { clientY: 524 }));
+    expect(guide.querySelector("span")!.textContent).toBe("a filo del fondo");
+    window.dispatchEvent(new PointerEvent("pointerup"));
+    expect(m.layout().tabs.find((tab) => tab.id === "n1")?.boxes.find((box) => box.view === "outline")?.h).toBe("fill");
+    m.life.close();
+  });
+
   /** Comincia a trascinare il bordo di «Struttura»: `at` dice la guida a quell'altezza. */
   function dragEdge() {
     const m = mountNote();

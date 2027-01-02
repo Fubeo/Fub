@@ -13,13 +13,14 @@ import { EditorView, keymap, type KeyBinding } from "@codemirror/view";
 import { isolateHistory } from "@codemirror/commands";
 import { startCompletion } from "@codemirror/autocomplete";
 import { indentUnit, syntaxTree } from "@codemirror/language";
-import type { SyntaxNodeRef } from "@lezer/common";
+import type { SyntaxNode, SyntaxNodeRef } from "@lezer/common";
 import { taskChecked } from "../../../../rules/mirrored";
 import { dispatchTaskToggles, type TaskSymbolEdit } from "./task-toggle";
 import { nextMarker, listItem, type ListEntry } from "../../../../rules/syntax";
 import { isStrictlyInsideCode } from "./parser";
 import { duplicating, textKeymap } from "../../commands";
 import { besideAddress, copyWithoutIds, isAddressLine } from "./block-id";
+import { belowTitle } from "./blocks/header-guard";
 import { perBlock } from "./per-block";
 import { keyboardPlatform, matchesPlacedDigit } from "../../../../ui/commands";
 import { fileText, withLineBreaks } from "../../line-breaks";
@@ -612,7 +613,7 @@ export const toggleCheckbox: StateCommand = (target) => {
 /// lì, col cursore dopo il segno (IMP-6104).
 function setListKind(kind: "bullet" | "ordered"): StateCommand {
   return ({ state, dispatch }) => {
-    if (state.readOnly) return false;
+    if (state.readOnly || touchesHeader(state)) return false;
     const selected = selectedLines(state);
     const lines = selected.length > 1 ? selected.filter((l) => l.text.trim() !== "" && !isAddressLine(l.text)) : selected;
     if (lines.length === 0) return false;
@@ -704,16 +705,26 @@ function tableLine(cells: string[], source: string): string {
   return `${prefix}${cells.join("|")}${suffix}`;
 }
 
+/// Il nodo in `pos` per un comando di tabella. In fondo all'ultima riga la
+/// tabella sta a sinistra del cursore.
+function tableNode(state: EditorState, pos: number): SyntaxNode {
+  const resolve = (side: 1 | -1): SyntaxNode => {
+    let node = syntaxTree(state).resolve(Math.min(pos, state.doc.length), side);
+    while (node.name !== "Table" && node.parent) node = node.parent;
+    return node;
+  };
+  const after = resolve(1);
+  return after.name === "Table" ? after : resolve(-1);
+}
+
 function tableCommand(action: TableAction): StateCommand {
   return ({ state, dispatch }) => {
     if (state.readOnly) return false;
-    const tree = syntaxTree(state);
     let table: SyntaxNodeRef | null = null;
     const rows = new Set<number>();
     const columns = new Set<number>();
     for (const range of state.selection.ranges) {
-      let node = tree.resolve(Math.min(range.from, state.doc.length), 1);
-      while (node.name !== "Table" && node.parent) node = node.parent;
+      const node = tableNode(state, range.from);
       if (node.name !== "Table" || (table && (table.from !== node.from || table.to !== node.to))) return false;
       if (range.from < node.from || range.to > node.to) return false;
       table = node;
@@ -1022,6 +1033,17 @@ export function prose(command: StateCommand): StateCommand {
 function headerDelimiters(doc: Text): Set<number> {
   const range = frontmatterRange(doc);
   return new Set(range ? [1, doc.lineAt(range.to - 1).number] : []);
+}
+
+/// La selezione tocca le righe della testata. Lì un titolo, un elenco o un
+/// recinto riscriverebbe lo YAML, e con lui le proprietà della nota. Un cursore
+/// in cima alla nota, o dove la testata copre lo YAML, non la tocca: l'azione
+/// scende da sé nel testo che si vede (`belowTitle`).
+export function touchesHeader(state: EditorState): boolean {
+  const range = frontmatterRange(state.doc);
+  const { main, ranges } = state.selection;
+  if (ranges.length === 1 && main.empty && (main.head === 0 || belowTitle(state))) return false;
+  return range !== null && state.selection.ranges.some((each) => each.from <= state.doc.lineAt(range.to - 1).to);
 }
 
 /// Alt-↑/↓ porterebbe una riga dentro la testata o fuori da essa, oppure

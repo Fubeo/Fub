@@ -5,7 +5,7 @@
 use super::*;
 use fub_abi::settings::SettingValue;
 use fub_abi::text::{Localize, Message};
-use fub_abi::traits::ViewStateWrite;
+use fub_abi::traits::{ViewStateRead, ViewStateWrite};
 use fub_abi::ui::DISCLOSURE_NS;
 
 /// Ogni messaggio dell'albero: chiave e argomenti, nell'ordine.
@@ -284,5 +284,116 @@ fn every_empty_history_reason_is_translated() {
             DIFF_TRUNCATED_ONE,
         ]
         .map(String::from),
+    );
+}
+
+/// Il payload `fub:history-tree` disegnato adesso.
+fn payload(host: &MemoryHost) -> serde_json::Value {
+    match tree(host).expect("il pannello si disegna").kind {
+        UiKind::Custom { payload, .. } => payload,
+        other => panic!("atteso l'albero: {other:?}"),
+    }
+}
+
+fn on(action: &str, ts: u64, host: &mut MemoryHost) -> Result<ViewUpdate, PluginError> {
+    HistoryView::default().on_action(
+        &ViewInstance::only(HISTORY_VIEW),
+        UiAction {
+            payload: serde_json::json!({ DOC: "a.md", TS: ts }),
+            ..UiAction::new(action)
+        },
+        host,
+    )
+}
+
+/// Il file dei byte della versione `ts` di `a.md`.
+fn blob_of(ts: u64, host: &MemoryHost) -> String {
+    let docs = read_index(host).unwrap();
+    blob(&docs["a.md"].dir, &snapshot_name(ts, "a.md"))
+}
+
+/// Una versione col contenuto sparito o alterato si rifiuta con l'errore, e
+/// la Cronologia resta: ricordarla come anteprima aperta la chiudeva per
+/// intero, a ogni ridisegno e dopo ogni riavvio.
+#[test]
+fn a_broken_version_is_refused_and_the_panel_stays() {
+    for altered in [false, true] {
+        for action in [A_PREVIEW, A_COMPARE, A_SHOW_TEXT] {
+            let (mut host, oldest) = two_versions();
+            let path = blob_of(oldest, &host);
+            if altered {
+                host.data_write(&path, b"altro").unwrap();
+            } else {
+                host.data_remove(&path).unwrap();
+            }
+
+            assert!(on(action, oldest, &mut host).is_err(), "{action}");
+            let drawn = payload(&host);
+            assert_eq!(drawn["versions"].as_array().unwrap().len(), 2, "{action}");
+            assert!(drawn.get("preview").is_none(), "{action}");
+        }
+    }
+}
+
+/// Lo stesso quando si rompe dopo, con l'anteprima già aperta e ricordata.
+#[test]
+fn a_version_that_breaks_while_open_leaves_the_list() {
+    let (mut host, oldest) = two_versions();
+    on(A_PREVIEW, oldest, &mut host).unwrap();
+    assert_eq!(payload(&host)["preview"]["ts"], oldest);
+    host.data_remove(&blob_of(oldest, &host)).unwrap();
+
+    let drawn = payload(&host);
+    assert_eq!(drawn["versions"].as_array().unwrap().len(), 2);
+    assert!(drawn.get("preview").is_none());
+    // La vista di riserva dice perché non si legge, e si può richiudere.
+    let root = tree(&host).unwrap();
+    assert!(buttons(&root)
+        .iter()
+        .any(|(_, action)| action == A_CLOSE_PREVIEW));
+    assert!(keys(root).contains(&CONTENT_GONE.to_string()));
+}
+
+/// Una nota cresciuta oltre il tetto: la dimensione si chiede all'anagrafe e
+/// la nota non si legge, e dal confronto che non si può fare si torna al testo
+/// della versione.
+#[test]
+fn a_note_too_large_to_compare_is_not_read_and_the_text_stays_reachable() {
+    let (mut host, oldest) = two_versions();
+    let big = vec![b'a'; MAX_VERSION_BYTES as usize + 1];
+    let base = host.document_revision(&id("a.md")).unwrap();
+    host.write_document_bytes(&id("a.md"), &big, Some(base))
+        .unwrap();
+    let before = host.reads_on("a.md");
+    on(A_COMPARE, oldest, &mut host).unwrap();
+    let drawn = payload(&host);
+    assert_eq!(host.reads_on("a.md"), before, "la nota è stata letta");
+
+    let preview = &drawn["preview"];
+    assert_eq!(preview["kind"], "too_large");
+    assert_eq!(preview["compare"], true);
+    assert_eq!(preview["toggle"]["action"], A_SHOW_TEXT);
+    assert!(preview.get("added").is_none());
+
+    on(A_SHOW_TEXT, oldest, &mut host).unwrap();
+    assert_eq!(payload(&host)["preview"]["text"], "prima");
+}
+
+/// Un ripristino rifiutato non cambia la nota, quindi non toglie nemmeno ciò
+/// che il pannello mostrava: l'anteprima aperta e l'«Annulla» del ripristino
+/// di prima, che vale finché la nota resta quella.
+#[test]
+fn a_refused_restore_keeps_the_preview_and_the_previous_undo() {
+    let (mut host, oldest) = two_versions();
+    on(A_PREVIEW, oldest, &mut host).unwrap();
+    let offer = serde_json::json!("offerta di prima");
+    host.set_view_state("restore_undo", Some(offer.clone()))
+        .unwrap();
+    // Il doppio non ha comandi: `version.restore` risponde con un errore.
+    assert!(on(A_RESTORE_NOW, oldest, &mut host).is_err());
+    assert_eq!(host.view_state("restore_undo").unwrap(), Some(offer));
+    assert_eq!(
+        host.view_state("preview").unwrap(),
+        Some(serde_json::Value::from(oldest))
     );
 }

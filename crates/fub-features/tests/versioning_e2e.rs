@@ -10,6 +10,8 @@
 //! proprietà che rende il ripristino sicuro: essendo una scrittura normale
 //! (D8), genera a sua volta una versione, quindi si può annullare.
 
+use std::sync::Arc;
+
 use camino::Utf8PathBuf;
 use fub_abi::edit::WriteBase;
 use fub_abi::event::Notice;
@@ -17,7 +19,7 @@ use fub_abi::model::DocId;
 use fub_features::{VersionStore, VersioningHandler, VERSIONING_ID};
 use fub_format_markdown::MarkdownProvider;
 use fub_kernel::{data_root, FormatRegistry, Workspace};
-use fub_testkit::restore_document;
+use fub_testkit::{restore_document, ManualClock};
 
 struct Vault {
     _dir: tempfile::TempDir,
@@ -40,11 +42,18 @@ impl Vault {
     /// livello kernel, la si chiama a mano dopo `reindex` per avere lo stesso
     /// stato.
     fn open(&self) -> (Workspace, VersionStore) {
+        self.open_at(Arc::new(fub_kernel::time::SystemClock))
+    }
+
+    /// Come [`Vault::open`], con l'ora che decide la prova.
+    fn open_at(&self, clock: Arc<dyn fub_kernel::time::Clock>) -> (Workspace, VersionStore) {
         let mut registry = FormatRegistry::new();
         registry
             .register(MarkdownProvider::boxed())
             .expect("nessun conflitto di estensioni");
-        let mut ws = Workspace::new(&self.root, registry).expect("l'apertura del vault riesce");
+        let mut ws = Workspace::new(&self.root, registry)
+            .expect("l'apertura del vault riesce")
+            .with_clock(clock);
         // I plugin di prova si dichiarano prima di registrare (§7.3): il
         // kernel non presta capacità a una stringa.
         for plugin in [VERSIONING_ID, "test.loudmouth"] {
@@ -322,6 +331,99 @@ fn a_note_that_takes_a_freed_path_does_not_inherit_the_history_of_the_trashed_on
         store.list(&trashed).len(),
         2,
         "la storia della nota cestinata non si trova più"
+    );
+}
+
+/// I testi di ogni versione di `id`, dalla più recente.
+fn texts(ws: &mut Workspace, store: &VersionStore, id: &DocId) -> Vec<String> {
+    store
+        .list(id)
+        .iter()
+        .map(|v| version(ws, store, id, v.ts))
+        .collect()
+}
+
+/// Svuotato il cestino, il nome che la voce aveva torna libero e lo prende la
+/// prossima nota cestinata con lo stesso nome. La storia della nota svuotata è
+/// ancora nello store sotto quell'id: non deve finire nella nota nuova, né
+/// lasciare la storia di questa al path, dove la erediterebbe la terza.
+#[test]
+fn a_reused_trash_name_does_not_mix_two_notes() {
+    let v = Vault::new();
+    let clock = Arc::new(ManualClock::at(1_770_000_000_000));
+    let (mut ws, store) = v.open_at(clock.clone());
+    let notes = DocId::new("Nota.md");
+
+    ws.write_document(&notes, "prima nota\n", WriteBase::Dictated)
+        .unwrap();
+    let first = ws.delete_document(&notes).unwrap();
+    ws.empty_trash().unwrap();
+
+    clock.advance(60_000);
+    ws.write_document(&notes, "seconda nota\n", WriteBase::Dictated)
+        .unwrap();
+    clock.advance(1_000);
+    let second = ws.delete_document(&notes).unwrap();
+    assert_eq!(first, second, "il cestino ha ridato lo stesso nome");
+
+    assert_eq!(
+        texts(&mut ws, &store, &second),
+        vec!["seconda nota\n".to_string()],
+        "la voce di adesso ha la storia di un'altra nota"
+    );
+    assert!(
+        store.list(&notes).is_empty(),
+        "la storia è rimasta al path, e la prossima nota la eredita"
+    );
+
+    // La storia della nota svuotata non si butta: cambia solo nome.
+    let moved: Vec<DocId> = store
+        .documents()
+        .into_iter()
+        .filter(|id| *id != second)
+        .collect();
+    let [moved] = moved.as_slice() else {
+        panic!("una storia sola accanto a quella di adesso: {moved:?}")
+    };
+    assert!(store.is_deleted(moved));
+    assert_eq!(
+        texts(&mut ws, &store, moved),
+        vec!["prima nota\n".to_string()]
+    );
+
+    let restored = restore_document(&mut ws, &second, None).unwrap();
+    assert_eq!(restored, notes);
+    assert_eq!(
+        texts(&mut ws, &store, &notes),
+        vec!["seconda nota\n".to_string()],
+        "il ripristino ha portato la storia della nota svuotata"
+    );
+}
+
+/// Lo stesso quando la nota nuova non ha ancora una storia: non c'è niente da
+/// spostare nel cestino, ma il ripristino cercherebbe lì, e troverebbe quella
+/// della nota svuotata.
+#[test]
+fn a_restored_note_without_versions_does_not_receive_those_of_an_emptied_one() {
+    let v = Vault::new();
+    let clock = Arc::new(ManualClock::at(1_770_000_000_000));
+    let (mut ws, store) = v.open_at(clock.clone());
+    let notes = DocId::new("Nota.md");
+    ws.write_document(&notes, "prima nota\n", WriteBase::Dictated)
+        .unwrap();
+    ws.delete_document(&notes).unwrap();
+    ws.empty_trash().unwrap();
+
+    clock.advance(60_000);
+    v.put("Nota.md", "arrivata da fuori\n");
+    ws.reindex().unwrap();
+    let second = ws.delete_document(&notes).unwrap();
+    restore_document(&mut ws, &second, None).unwrap();
+
+    let history = texts(&mut ws, &store, &notes);
+    assert!(
+        !history.contains(&"prima nota\n".to_string()),
+        "la nota ripristinata ha la storia di un'altra: {history:?}"
     );
 }
 

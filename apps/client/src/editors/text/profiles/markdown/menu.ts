@@ -136,9 +136,22 @@ export function tagAt(state: EditorState, pos: number): { readonly name: string;
   return null;
 }
 
-/// La riga di `pos` è una riga di tabella (nel sorgente).
-export function tableRowAt(state: EditorState, pos: number): boolean {
-  return /^\s*\|/.test(state.doc.lineAt(pos).text);
+/// La tabella che contiene la riga di `pos`, come la leggono i suoi comandi:
+/// anche senza `|` ai bordi o in una citazione. Un testo fra due `|` senza la
+/// riga dei trattini non è una tabella.
+export function tableAt(state: EditorState, pos: number): { readonly from: number; readonly to: number } | null {
+  const line = state.doc.lineAt(pos);
+  const start = line.from + /^[\s>]*/.exec(line.text)![0].length;
+  for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(start, 1); node; node = node.parent) {
+    if (node.name === "Table") return { from: node.from, to: node.to };
+  }
+  return null;
+}
+
+/// La selezione sta tutta in `place`: le voci di quel posto valgono anche per
+/// lei. Una selezione che ne esce è una selezione come le altre.
+export function selectionWithin(state: EditorState, place: { readonly from: number; readonly to: number }): boolean {
+  return state.selection.ranges.every((range) => range.from >= place.from && range.to <= place.to);
 }
 
 /// Il blocco di codice recintato che contiene `pos`: il suo linguaggio e il

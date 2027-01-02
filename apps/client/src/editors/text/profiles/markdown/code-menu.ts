@@ -3,7 +3,7 @@
 import type { EditorState, TransactionSpec } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { t } from "../../../../i18n/strings";
-import { MENU_RULE, type SurfaceMenu, type SurfaceMenuItem } from "../../../core/editor-menu";
+import { MENU_RULE, type SurfaceMenu, type SurfaceMenuClipboard, type SurfaceMenuItem } from "../../../core/editor-menu";
 import { MENU_CODE_LANGUAGES as CODE_LANGUAGES } from "./block-groups";
 import { type CodeFence, codeFenceAt, setLanguage, unwrapFence } from "./code-fence";
 import type { codeBlockAt } from "./menu";
@@ -15,6 +15,8 @@ export interface CodeMenuHost {
   copy(text: string): void;
   /// «Incolla», con le parole che ha negli altri menu della nota.
   paste(): SurfaceMenuItem;
+  /// La barra degli appunti, quando c'è del codice scelto: «Incolla» è lì.
+  readonly clipboard?: SurfaceMenuClipboard;
   placeCursor(at: number): void;
   command(run: (view: EditorView) => boolean): void;
 }
@@ -36,6 +38,7 @@ export function codeMenu(code: NonNullable<ReturnType<typeof codeBlockAt>>, host
   const known = CODE_LANGUAGES.some(([value]) => value === current);
   return {
     target: { kind: "code", name: code.language || undefined },
+    ...(host.clipboard ? { clipboard: host.clipboard } : {}),
     context: [
       { id: "markdown.code.copy", label: t("editor_menu.code.copy"), icon: "copy", run: () => host.copy(code.code) },
       ...(host.writable ? [
@@ -51,7 +54,7 @@ export function codeMenu(code: NonNullable<ReturnType<typeof codeBlockAt>>, host
           ],
         },
         MENU_RULE,
-        host.paste(),
+        ...(host.clipboard ? [] : [host.paste()]),
         MENU_RULE,
         { id: "markdown.code.unwrap", label: t("editor_menu.code.unwrap"), icon: "trash", run: () => edit(unwrapFence) },
       ] : []),

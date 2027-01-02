@@ -5,6 +5,7 @@ import { useGrafoIcons } from "../grafo/icons";
 import type { GraphPayload } from "../grafo/payload";
 import { onLanguage, plural, t } from "../i18n/strings";
 import { createSegm } from "../kit/segm";
+import { composingKey } from "../kit/ime";
 import { rovingToolbar } from "../kit/toolbar-keys";
 import { pageName } from "../rules/mirrored";
 import { promptText } from "../ui/dialogs";
@@ -468,6 +469,9 @@ export function createGraphBar(host: GraphBarHost, lifetime: Lifetime): GraphBar
 
   ownLife.listen(filterInput, "keydown", (ev) => {
     ev.stopPropagation();
+    // Invio ed Esc di una composizione (giapponese, cinese) sono suoi: non
+    // cercano una parola a metà e non svuotano il campo.
+    if (composingKey(ev)) return;
     if (keepFieldHistory(ev)) return;
     if (ev.key === "Enter") {
       ev.preventDefault();
