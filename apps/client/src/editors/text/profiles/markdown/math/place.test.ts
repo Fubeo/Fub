@@ -31,6 +31,15 @@ describe("il posto della formula", () => {
     expect(apply("Alla fine $y$\n", "$y", true)).toBe("Alla fine\n\n$$\ny\n$$\n");
   });
 
+  it("la frase dopo resta una frase, anche se comincia con un segno di riga", () => {
+    for (const [after, written] of [
+      ["- cioè due", "\\- cioè due"], ["> 0 sempre", "\\> 0 sempre"], ["+ b", "\\+ b"], ["# uno", "\\# uno"], ["2. poi", "2\\. poi"],
+      ["-1 al più", "-1 al più"], ["*mai* nullo", "*mai* nullo"], ["2.5 volte", "2.5 volte"], ["#tag", "#tag"],
+    ] as const) {
+      expect(apply(`Se $x$ ${after}\n`, "$x", true), after).toBe(`Se\n\n$$\nx\n$$\n\n${written}\n`);
+    }
+  });
+
   it("le altre formule della frase restano com'erano", () => {
     expect(apply("Con $a$ e $b$ insieme\n", "$b", true)).toBe("Con $a$ e\n\n$$\nb\n$$\n\ninsieme\n");
   });
@@ -53,6 +62,16 @@ describe("il posto della formula", () => {
       expect(formula?.plain).toBe(false);
       expect(toBlock(state, formula!)).toBeNull();
     }
+  });
+
+  it("dentro un grassetto, un corsivo o un link il posto non cambia: si romperebbero", () => {
+    for (const doc of ["**Sia $x$ vero**\n", "Con *il $x$ detto* prima\n", "[vedi $x$ qui](altro.md)\n", "~~no $x$ no~~\n"]) {
+      const state = stateOf(doc);
+      const formula = formulaAt(state, doc.indexOf("x$"))!;
+      expect(formula.plain, doc).toBe(false);
+      expect(toBlock(state, formula), doc).toBeNull();
+    }
+    expect(formulaAt(stateOf("**Sia** $x$ *vero*\n"), 9)?.plain).toBe(true);
   });
 
   it("un blocco con un commento del TeX non va su una riga sola", () => {

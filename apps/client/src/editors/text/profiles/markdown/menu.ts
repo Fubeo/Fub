@@ -174,8 +174,18 @@ export interface FormulaAt {
   /// Il contenitore della formula.
   readonly container: { readonly from: number; readonly to: number };
   /// Il contenitore è un paragrafo della nota, fuori da citazioni, elenchi e
-  /// tabelle: la formula può passare da riga a blocco e indietro.
+  /// tabelle, e nessun grassetto, corsivo o link le sta intorno (dividerli in
+  /// due li romperebbe): la formula può passare da riga a blocco e indietro.
   readonly plain: boolean;
+}
+
+/// Dentro `paragraph` un segno (grassetto, corsivo, link) comincia prima di
+/// `from` e finisce dopo `to`.
+function wrapped(paragraph: SyntaxNode, from: number, to: number): boolean {
+  for (let child = paragraph.firstChild; child && child.from < from; child = child.nextSibling) {
+    if (child.to > to) return true;
+  }
+  return false;
 }
 
 /// La formula che contiene `pos` (dollari compresi), o `null`.
@@ -195,7 +205,7 @@ export function formulaAt(state: EditorState, pos: number): FormulaAt | null {
         dollars: found.display ? 2 : 1,
         block,
         container: { from: node.from, to: node.to },
-        plain: node.name === "Paragraph" && node.parent?.name === "Document",
+        plain: node.name === "Paragraph" && node.parent?.name === "Document" && !wrapped(node, found.from, found.to),
       };
     }
   }

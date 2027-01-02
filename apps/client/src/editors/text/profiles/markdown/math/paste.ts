@@ -123,6 +123,14 @@ export function pastedFormulas(text: string): string | null {
   return changed ? out.join("\n") : null;
 }
 
+/// Il TeX su una riga sola. Un commento `%` finisce con la sua riga: unito alla
+/// seguente la nasconderebbe, e se ne va.
+function onOneLine(tex: string): string {
+  return tex
+    .replace(/(\\[^])|%.*\n/g, (_all, kept: string | undefined) => kept ?? "\n")
+    .replace(/\s*\n\s*/g, " ");
+}
+
 /// `\( \)` e `\[ \]` in un pezzo di testo senza recinti, saltando il codice in
 /// riga.
 function convertProse(text: string): string {
@@ -162,11 +170,13 @@ function convertProse(text: string): string {
     if (open === "[") {
       out += `$$${inner}$$`;
     } else {
-      const tex = inner.trim().replace(/\s*\n\s*/g, " ");
-      // Un dollaro di chiusura seguito da una cifra non chiude (`$x$2`): lì
-      // la formula si scrive coi due dollari.
+      const tex = onOneLine(inner.trim());
+      // Un dollaro di chiusura seguito da una cifra non chiude (`$x$2`), e uno
+      // dentro (`\text{se $x$}`) chiuderebbe prima: lì la formula si scrive
+      // coi due dollari.
       const after = text[close + 2];
-      out += after !== undefined && after >= "0" && after <= "9" ? `$$${tex}$$` : `$${tex}$`;
+      const two = (after !== undefined && after >= "0" && after <= "9") || hasDollar(tex);
+      out += two ? `$$${tex}$$` : `$${tex}$`;
     }
     at = close + 2;
   }

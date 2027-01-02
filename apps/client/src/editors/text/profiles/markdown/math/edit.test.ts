@@ -259,6 +259,35 @@ describe("la scrittura veloce", () => {
     }
   });
 
+  it("la frazione prende il pezzo intero, mai il suo solo esponente", () => {
+    const over = (tex: string) => {
+      const out = quickWrite({ tex: `${tex}/`, caret: tex.length + 1 }, "/", FULL);
+      return out ? show(out.state) : null;
+    };
+    const table: readonly (readonly [string, string | null])[] = [
+      ["(a+b)^2", "\\frac{(a+b)^2}{|}"],
+      ["(a+b)^{2}", "\\frac{(a+b)^{2}}{|}"],
+      ["\\alpha^2", "\\frac{\\alpha^2}{|}"],
+      ["\\alpha_{i}", "\\frac{\\alpha_{i}}{|}"],
+      ["\\mathbf{x}_1", "\\frac{\\mathbf{x}_1}{|}"],
+      ["f(x)", "\\frac{f(x)}{|}"],
+      ["1+f(x)", "1+\\frac{f(x)}{|}"],
+      ["\\sin(x)", "\\frac{\\sin(x)}{|}"],
+      ["\\sin^2(x)", "\\frac{\\sin^2(x)}{|}"],
+      ["a\\cdot (b+c)", "a\\cdot \\frac{b+c}{|}"],
+      ["a\\cdot b", "a\\cdot \\frac{b}{|}"],
+      ["x^2y", "x^2\\frac{y}{|}"],
+      ["1\\\\a", "1\\\\\\frac{a}{|}"],
+      ["1\\\\\\alpha", "1\\\\\\frac{\\alpha}{|}"],
+      ["\\left(a+b\\right)", null],
+      ["\\left", null],
+      ["\\begin{matrix}a\\end{matrix}", null],
+      ["x^(a)", null],
+      ["x^\\alpha", null],
+    ];
+    for (const [tex, expected] of table) expect(over(tex), tex).toBe(expected);
+  });
+
   it("Backspace annulla soltanto subito dopo, col cursore dov'era", () => {
     const { state, undo } = write("->");
     expect(undoQuick({ tex: state.tex, caret: state.caret - 1 }, undo!)).toBeNull();
