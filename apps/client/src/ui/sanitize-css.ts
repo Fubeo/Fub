@@ -389,7 +389,7 @@ export class ThemeCssError extends Error {
   constructor(violations: readonly ThemeCssViolation[]) {
     super(
       [
-        "Foglio del tema rifiutato:",
+        t("theme.gate.css.rejected"),
         ...violations.map(
           ({ code, detail, line, column }) => `- ${code} (${line}:${column}): ${detail}`,
         ),
@@ -404,9 +404,7 @@ export class ThemeCssError extends Error {
 /// preso: nelle parole dell'interfaccia, una colpa per punto del foglio.
 ///
 /// Il messaggio di [`ThemeCssError`] resta quello per chi scrive un tema
-/// (codice e dettaglio tecnico); questo è per la riga delle impostazioni, che
-/// mescolava l'italiano del controllo comune e l'inglese di quello dei
-/// frammenti, a qualunque lingua (IMP-023).
+/// (codice e dettaglio tecnico); questo è per la riga delle impostazioni.
 export function describeCssViolations(violations: readonly ThemeCssViolation[]): string {
   const said = new Set<string>();
   const out: string[] = [];
@@ -517,7 +515,7 @@ function syntaxViolation(source: string, error: unknown): IndexedViolation {
   const line = Math.max(1, value.line ?? 1);
   const column = Math.max(1, value.column ?? 1);
   const index = indexAt(source, line, column);
-  return violation(source, index, "syntax-error", value.reason ?? value.message ?? "CSS non valido");
+  return violation(source, index, "syntax-error", value.reason ?? value.message ?? t("theme.gate.css.invalid"));
 }
 
 function selectorViolations(
@@ -539,16 +537,18 @@ function selectorViolations(
     for (const hook of tokens.hooks) {
       if (!allowed.has(hook.text)) {
         const near = allowedHooks.find((name) => editDistanceAtMost1(name, hook.text));
-        const why = `hook .${hook.text} non dichiarato${near === undefined ? "" : `, forse .${near}`}`;
+        const why = near === undefined
+          ? t("theme.gate.css.hook", { hook: hook.text })
+          : t("theme.gate.css.hook_near", { hook: hook.text, near });
         out.push(violation(source, start + hook.index, "selector-hook", why, `.${hook.text}`));
       }
     }
     if (hooksOnly) return;
     for (const id of tokens.ids) {
-      out.push(violation(source, start + id.index, "selector-id", `selettore #${id.text} fuori dal vocabolario`, `#${id.text}`));
+      out.push(violation(source, start + id.index, "selector-id", t("theme.gate.css.selector", { selector: `#${id.text}` }), `#${id.text}`));
     }
     for (const token of tokens.types) {
-      out.push(violation(source, start + token.index, "selector-token", `selettore ${token.text} fuori dal vocabolario`, token.text));
+      out.push(violation(source, start + token.index, "selector-token", t("theme.gate.css.selector", { selector: token.text }), token.text));
     }
   });
   return out;
@@ -660,13 +660,13 @@ function contentLookViolations(source: string, root: Root, gate: ContentGate): I
         const gated = named ? { hook: named.text, index: named.index } : gatedAttribute(tokens.attributes, hooks);
         if (!above && gated) {
           out.push(violation(source, at + gated.index, "content-look",
-            `.${gated.hook} è contenuto con l'aspetto del file: vale soltanto sotto .look-tema (.look-tema .${gated.hook})`));
+            t("theme.gate.css.look_hook", { hook: gated.hook })));
           own = false;
           break;
         }
         if (!above && scope && nameless(compound.text, tokens)) {
           out.push(violation(source, at, "content-look",
-            `${compound.text.trim()} dentro .${scope} è contenuto con l'aspetto del file: vale soltanto sotto .look-tema`));
+            t("theme.gate.css.look_inside", { selector: compound.text.trim(), scope })));
           own = false;
           break;
         }
@@ -814,15 +814,15 @@ function topLevelCommaRanges(input: string, start: number, end: number): Array<[
 function analyzeImageSet(input: string, open: number): ImageSetAnalysis {
   const candidates: IndexedUrl[] = [];
   const close = functionClose(input, open);
-  if (close === null) return { candidates, invalid: "parentesi non bilanciate" };
+  if (close === null) return { candidates, invalid: t("theme.gate.css.parens") };
   const ranges = topLevelCommaRanges(input, open + 1, close);
   for (const [start, end] of ranges) {
     let cursor = skipTrivia(input, start, end);
-    if (cursor >= end) return { candidates, invalid: "candidate vuoto" };
+    if (cursor >= end) return { candidates, invalid: t("theme.gate.css.candidate_empty") };
 
     if (input[cursor] === '"' || input[cursor] === "'") {
       const quoted = quotedRange(input, cursor, end);
-      if (!quoted) return { candidates, invalid: "candidate stringa non valido" };
+      if (!quoted) return { candidates, invalid: t("theme.gate.css.candidate_string") };
       candidates.push({
         value: quoted.value,
         index: cursor,
@@ -833,11 +833,11 @@ function analyzeImageSet(input: string, open: number): ImageSetAnalysis {
     } else {
       const image = identifier(input, cursor);
       if (!image || decodeCssEscapes(image.value).toLowerCase() !== "url") {
-        return { candidates, invalid: "candidate non classificabile" };
+        return { candidates, invalid: t("theme.gate.css.candidate_unknown") };
       }
       const scanned = urlToken(input, cursor, image.next, end);
       if (!scanned || scanned.next > end || input[scanned.next - 1] !== ")") {
-        return { candidates, invalid: "url() non valido" };
+        return { candidates, invalid: t("theme.gate.css.url_invalid") };
       }
       candidates.push(scanned);
       cursor = scanned.next;
@@ -849,26 +849,26 @@ function analyzeImageSet(input: string, open: number): ImageSetAnalysis {
       const descriptor = identifier(input, cursor);
       const descriptorName = descriptor && decodeCssEscapes(descriptor.value).toLowerCase();
       if (descriptorName === "type") {
-        if (type) return { candidates, invalid: "descriptor type() duplicato" };
+        if (type) return { candidates, invalid: t("theme.gate.css.type_twice") };
         const typeOpen = skipTrivia(input, descriptor!.next, end);
-        if (input[typeOpen] !== "(") return { candidates, invalid: "type() non valido" };
+        if (input[typeOpen] !== "(") return { candidates, invalid: t("theme.gate.css.type_invalid") };
         const typeClose = functionClose(input, typeOpen);
-        if (typeClose === null || typeClose >= end) return { candidates, invalid: "type() non valido" };
+        if (typeClose === null || typeClose >= end) return { candidates, invalid: t("theme.gate.css.type_invalid") };
         const typeArg = skipTrivia(input, typeOpen + 1, typeClose);
         const mime = quotedRange(input, typeArg, typeClose);
         if (!mime || skipTrivia(input, mime.next, typeClose) !== typeClose) {
-          return { candidates, invalid: "type() non valido" };
+          return { candidates, invalid: t("theme.gate.css.type_invalid") };
         }
         type = true;
         cursor = typeClose + 1;
         continue;
       }
       const resolutionText = input.slice(cursor, end).match(/^(?:\d+(?:\.\d+)?|\.\d+)(?:x|dppx|dpi|dpcm)\b/i);
-      if (!resolutionText || resolution) return { candidates, invalid: "descriptor non classificabile" };
+      if (!resolutionText || resolution) return { candidates, invalid: t("theme.gate.css.descriptor_unknown") };
       resolution = true;
       cursor += resolutionText[0].length;
     }
-    if (!resolution && !type) return { candidates, invalid: "candidate senza descriptor" };
+    if (!resolution && !type) return { candidates, invalid: t("theme.gate.css.descriptor_missing") };
   }
   return { candidates, invalid: null };
 }
@@ -905,15 +905,15 @@ function valueViolation(value: string, vocabulary: Vocabulary = CORE_VOCABULARY)
     }
     if (isImageSetName(name)) {
       const analysis = analyzeImageSet(value, open);
-      if (analysis.invalid) return `${name} non sicura: ${analysis.invalid}`;
+      if (analysis.invalid) return t("theme.gate.css.unsafe", { name, why: analysis.invalid });
     } else if (
       !Object.prototype.hasOwnProperty.call(ALLOWED_FUNCTIONS, name) && !vocabulary.functions.has(name)
     ) {
-      return `funzione ${name} non ammessa`;
+      return t("theme.gate.css.function", { name });
     } else if (name === "var") {
       const argument = identifier(value, skipTrivia(value, open + 1, value.length));
       if (!argument || !customPropertyName(decodeCssEscapes(argument.value))) {
-        return "custom property non canonica in var()";
+        return t("theme.gate.css.var_name");
       }
     }
     const url = name === "url" ? urlToken(value, i, token.next) : null;
@@ -927,12 +927,12 @@ function valueViolation(value: string, vocabulary: Vocabulary = CORE_VOCABULARY)
 /// funzione è solo un nome **attaccato** alla parentesi, e il resto è una
 /// condizione fatta di nomi, numeri e confronti.
 function queryViolation(params: string, vocabulary: Vocabulary): string | null {
-  if (!/^[\sA-Za-z0-9_\-():.,<>=%\/]*$/.test(params)) return "condizione non classificabile";
+  if (!/^[\sA-Za-z0-9_\-():.,<>=%\/]*$/.test(params)) return t("theme.gate.css.condition");
   for (const match of params.matchAll(/([A-Za-z_-][A-Za-z0-9_-]*)\(/g)) {
     const name = match[1]!.toLowerCase();
-    if (name === "var" || name === "url" || name === "style") return `funzione ${name} non ammessa in una condizione`;
+    if (name === "var" || name === "url" || name === "style") return t("theme.gate.css.function_condition", { name });
     if (!Object.prototype.hasOwnProperty.call(ALLOWED_FUNCTIONS, name) && !vocabulary.functions.has(name)) {
-      return `funzione ${name} non ammessa`;
+      return t("theme.gate.css.function", { name });
     }
   }
   return null;
@@ -940,7 +940,7 @@ function queryViolation(params: string, vocabulary: Vocabulary): string | null {
 
 function drawnOnlyViolation(property: string, value: string): string | null {
   if (!Object.prototype.hasOwnProperty.call(DRAWN_ONLY_PROPERTIES, property)) return null;
-  return scanUrls(value).length > 0 ? "si disegna, non si carica: url() e image-set() vietati" : null;
+  return scanUrls(value).length > 0 ? t("theme.gate.css.drawn_only") : null;
 }
 
 function declarationViolations(
@@ -955,12 +955,12 @@ function declarationViolations(
     const property = decodedProperty.toLowerCase();
     const index = nodeIndex(source, decl);
     if (decl.prop !== decodedProperty && !decl.prop.toLowerCase().startsWith("--")) {
-      out.push(violation(source, index, "disallowed-property", `proprietà ${decl.prop} usa escape CSS`, decl.prop));
+      out.push(violation(source, index, "disallowed-property", t("theme.gate.css.property_escape", { property: decl.prop }), decl.prop));
       return;
     }
     if (decodedProperty.startsWith("--")) {
       if (!customPropertyName(decodedProperty) || decl.prop !== decodedProperty) {
-        out.push(violation(source, index, "disallowed-property", `custom property ${decl.prop} non canonica`, decl.prop));
+        out.push(violation(source, index, "disallowed-property", t("theme.gate.css.property_custom", { property: decl.prop }), decl.prop));
       } else {
         const invalid = valueViolation(writtenValue(decl), vocabulary);
         if (invalid) out.push(violation(source, index, "disallowed-value", `${property}: ${invalid}`, property));
@@ -968,14 +968,14 @@ function declarationViolations(
       return;
     }
     if (Object.prototype.hasOwnProperty.call(NEVER_PROPERTIES, property)) {
-      out.push(violation(source, index, "disallowed-property", `proprietà ${property} non ammessa`, property));
+      out.push(violation(source, index, "disallowed-property", t("theme.gate.css.property", { property }), property));
       return;
     }
     if (!property || (!skin && isStructuralProperty(property))) {
       if (isStructuralProperty(property)) {
-        out.push(violation(source, index, "structural-property", `proprietà ${property} vietata`, property));
+        out.push(violation(source, index, "structural-property", t("theme.gate.css.property_forbidden", { property }), property));
       } else {
-        out.push(violation(source, index, "disallowed-property", `proprietà ${property} non ammessa`, property));
+        out.push(violation(source, index, "disallowed-property", t("theme.gate.css.property", { property }), property));
       }
       return;
     }
@@ -985,7 +985,7 @@ function declarationViolations(
       return;
     }
     if (!ALLOWED_PROPERTIES.has(property) && !vocabulary.properties.has(property)) {
-      out.push(violation(source, index, "disallowed-property", `proprietà ${property} non ammessa`, property));
+      out.push(violation(source, index, "disallowed-property", t("theme.gate.css.property", { property }), property));
       return;
     }
     const invalid = valueViolation(writtenValue(decl), vocabulary) ?? drawnOnlyViolation(property, writtenValue(decl));
@@ -1006,14 +1006,14 @@ function atRuleViolations(
     const name = decodeCssEscapes(rule.name).toLowerCase();
     const index = nodeIndex(source, rule);
     if (name === "import") {
-      out.push(violation(source, index, "at-import", "@import vietato", "@import"));
+      out.push(violation(source, index, "at-import", t("theme.gate.css.forbidden", { rule: "@import" }), "@import"));
     } else if (name === "namespace") {
-      out.push(violation(source, index, "at-namespace", "@namespace vietato", "@namespace"));
+      out.push(violation(source, index, "at-namespace", t("theme.gate.css.forbidden", { rule: "@namespace" }), "@namespace"));
     } else if (
       !Object.prototype.hasOwnProperty.call(allowed, name) &&
       !(kind === "skin" && vocabulary.atRules.has(name))
     ) {
-      out.push(violation(source, index, "at-rule", `@${name} non ammesso`, `@${name}`));
+      out.push(violation(source, index, "at-rule", t("theme.gate.css.at_rule", { name }), `@${name}`));
     } else {
       // Un profilo con vocabolario suo scrive condizioni composte; `theme-1`
       // conserva la lettura di sempre, anche dove era più stretta del dovuto.
@@ -1103,10 +1103,10 @@ function urlViolations(source: string, root: Root, assetNamespace: string): Inde
   for (const { index, value } of allUrls(source, root)) {
     if (value.startsWith("#")) continue;
     if (/^(?:https?:|data:|blob:|file:|javascript:|\/\/)/i.test(value)) {
-      out.push(violation(source, index, "remote-url", `URL remoto ${value} vietato`, value));
+      out.push(violation(source, index, "remote-url", t("theme.gate.css.remote_url", { url: value }), value));
     } else if (!assetNamespace || !value.startsWith(assetNamespace)) {
       out.push(
-        violation(source, index, "asset-namespace", `asset ${value || "<vuoto>"} fuori da ${assetNamespace || "<namespace vuoto>"}`),
+        violation(source, index, "asset-namespace", t("theme.gate.css.asset", { asset: value || t("theme.gate.empty"), namespace: assetNamespace || t("theme.gate.empty_namespace") })),
       );
     }
   }
@@ -1273,11 +1273,11 @@ export function themeCssViolations(css: string, policy: ThemeCssPolicy): ThemeCs
     root.walkAtRules((rule) => {
       const index = nodeIndex(css, rule);
       if (named("at-rule", index, index) || named("at-import", index, index) || named("at-namespace", index, index)) return;
-      violations.push(violation(css, index, "at-rule", "user CSS cannot declare at-rules", `@${rule.name}`));
+      violations.push(violation(css, index, "at-rule", t("theme.gate.css.user_at_rule"), `@${rule.name}`));
     });
     for (const url of allUrls(css, root)) {
       if (named("remote-url", url.index, url.index) || named("asset-namespace", url.index, url.index)) continue;
-      violations.push(violation(css, url.index, "remote-url", "user CSS cannot reference URLs", url.value));
+      violations.push(violation(css, url.index, "remote-url", t("theme.gate.css.user_url"), url.value));
     }
     const allowed = new Set(policy.allowedHooks);
     root.walkRules((rule) => {
@@ -1287,7 +1287,7 @@ export function themeCssViolations(css: string, policy: ThemeCssPolicy): ThemeCs
         const classes = selector.trim().match(/^\.([a-z][a-z0-9-]*)(?:\s*\.([a-z][a-z0-9-]*))?$/);
         if (!classes || !classes.slice(1).filter(Boolean).every((name) => allowed.has(name!))) {
           violations.push(violation(css, start, "selector-token",
-            `user CSS selector ${selector.trim()} is outside the class hook allowlist`, selector.trim()));
+            t("theme.gate.css.user_selector", { selector: selector.trim() }), selector.trim()));
         }
       }
     });
@@ -1295,7 +1295,7 @@ export function themeCssViolations(css: string, policy: ThemeCssPolicy): ThemeCs
   if (!skin) {
     const declared = declaredRoles(root);
     for (const role of uniqueInOrder(policy.requiredRoles ?? []).filter((role) => !declared.has(role))) {
-      violations.push(violation(css, css.length, "missing-role", `ruolo --${role} mancante`));
+      violations.push(violation(css, css.length, "missing-role", t("theme.gate.css.role", { role })));
     }
   }
   return violations

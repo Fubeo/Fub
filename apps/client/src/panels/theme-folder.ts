@@ -81,14 +81,21 @@ export interface Diagnosis {
 /// I file che un canale del loader descrive. `foglio` e `contrasto` parlano
 /// del foglio della luce controllata; un canale senza file resta senza.
 function channelFile(channel: string, light: Theme | null): string | null {
+  // Il canale è una parola del catalogo (`catalog-*-cancello-tema.ts`), in
+  // italiano o in inglese: un motivo resta nella lingua in cui è nato anche se
+  // poi quella della shell cambia.
   switch (channel) {
     case "manifest":
     case "caratteri":
+    case "fonts":
       return "manifest.json";
     case "pelle":
+    case "skin":
       return "skin.css";
     case "foglio":
+    case "sheet":
     case "contrasto":
+    case "contrast":
       return light ? `sheet-${light}.css` : null;
     default:
       return null;
