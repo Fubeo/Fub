@@ -37,6 +37,7 @@ import { FieldSpan } from "./math/field-span";
 import type { LeaveReason, MathEditor, MathEditorOptions, MathPreferences, MathStart } from "./math/editor";
 import { unwrapFormula } from "./math/paste";
 import { toBlock, toInline } from "./math/place";
+import { writtenTex } from "./math/written-tex";
 import { textApartFromMath } from "./math-apart";
 import {
   blockFormulaOpen, blockTexRange, EDIT_FORMULA_CHORD, mathOpenable, mathTouchable, openableFormula, openFormula,
@@ -248,7 +249,7 @@ function editSource(view: EditorView, formula: LiveFormula, anchor: Element, own
     onInput: (tex) => {
       if (view.state.readOnly) return;
       // Uno spazio prima del dollaro di chiusura farebbe del TeX testo (`$x $`).
-      const spec = place.write(tex.replace(/\s+$/, ""));
+      const spec = place.write(writtenTex(tex));
       if (spec) view.dispatch(spec);
       shown.show(tex);
     },
@@ -341,7 +342,7 @@ function editInline(parts: MathEditing, view: EditorView, plugin: MathPlugin, fo
   const write = (tex: string) => {
     if (view.state.readOnly) return;
     // Uno spazio prima del dollaro di chiusura farebbe del TeX testo (`$x $`).
-    const spec = place.write(tex.replace(/\s+$/, ""));
+    const spec = place.write(writtenTex(tex));
     if (!spec) return;
     view.dispatch(spec);
     popover.reposition();
@@ -644,7 +645,7 @@ class MathPlugin {
   /// Un blocco aperto se n'è andato dalla vista: se glielo ha tolto qualcun
   /// altro, il TeX che ci si scriveva si può copiare.
   blockGone(typed: string): void {
-    const tex = typed.trim();
+    const tex = writtenTex(typed);
     if (!tex || this.life.closed || !this.lastEdit || byHistory(this.lastEdit)) return;
     const note = this.view.state.doc.toString();
     for (let at = note.indexOf(tex); at >= 0; at = note.indexOf(tex, at + 1)) {
@@ -829,7 +830,7 @@ class MathPlugin {
     if (view.state.readOnly || !root.isConnected) return;
     const range = blockTexRange(view.state, view.posAtDOM(root));
     if (!range) return;
-    const text = tex.trim();
+    const text = writtenTex(tex);
     const now = view.state.doc.sliceString(range.from, range.to);
     if (now === text) return;
     // Il TeX che c'è non è quello del campo: lo ha cambiato qualcun altro.

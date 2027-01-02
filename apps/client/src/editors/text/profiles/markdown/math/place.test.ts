@@ -78,6 +78,11 @@ describe("il posto della formula", () => {
     expect(apply("$$\na % nota\n\\cdot b\n$$\n", "a %", false)).toBeNull();
   });
 
+  it("lo spazio `\\ ` in fondo a un blocco non lascia una barra che protegge il dollaro", () => {
+    expect(apply("$$\nx\\ \n$$\n\ne poi\n", "x", false)).toBe("$x$\n\ne poi\n");
+    expect(apply("$$\nx\\\\\n$$\n\ne poi\n", "x", false)).toBe("$x\\\\$\n\ne poi\n");
+  });
+
   it("un `$$` in mezzo a una frase è in riga: si fa blocco, non torna in riga", () => {
     const doc = "Vedi $$x$$ qui\n";
     const formula = formulaAt(stateOf(doc), doc.indexOf("x"))!;

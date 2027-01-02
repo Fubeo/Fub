@@ -278,7 +278,9 @@ vede la sorgente col cursore dentro.
 ## Gli errori
 
 Nella formula che si tocca il TeX resta sempre leggibile: gli errori nascono
-nel campo del LaTeX, e in una formula già rotta nel file. Mentre si scrive non
+nel campo del LaTeX, e in una formula già rotta nel file. Una `\` da sola in
+fondo, di un comando appena cominciato, resta nel campo e non entra nella
+nota: proteggerebbe il dollaro di chiusura. Mentre si scrive non
 lampeggia niente: l'ultima resa buona resta com'è. Dopo 450 ms dall'ultimo
 tasto la resa si attenua e sotto il campo compare una frase in chiaro, nella
 lingua dell'interfaccia; una formula rotta nel file la mostra subito, perché

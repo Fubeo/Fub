@@ -10,6 +10,7 @@
 // nuove porterebbero i loro segni.
 import type { EditorState } from "@codemirror/state";
 import type { FormulaAt } from "../menu";
+import { writtenTex } from "./written-tex";
 
 /// Una modifica che cambia posto alla formula, e dove sta poi la formula.
 export interface PlaceChange {
@@ -64,7 +65,7 @@ export function toBlock(state: EditorState, formula: FormulaAt): PlaceChange | n
 export function toInline(formula: FormulaAt): PlaceChange | null {
   if (!formula.block || !formula.plain) return null;
   if (hasComment(formula.tex)) return null;
-  const tex = formula.tex.replace(/\s*\n\s*/g, " ").trim();
+  const tex = writtenTex(formula.tex.replace(/\s*\n\s*/g, " "));
   if (!tex || hasDollar(tex)) return null;
   return { changes: { from: formula.from, to: formula.to, insert: `$${tex}$` }, at: formula.from, tex };
 }
