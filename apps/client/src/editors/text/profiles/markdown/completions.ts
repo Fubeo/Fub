@@ -19,6 +19,7 @@
 // vuoto si offrono i modelli di diagramma (`diagram-templates.ts`, caricato
 // solo lì). Anche lui si riconosce su un `EditorState` (`diagramFenceContext`),
 // senza vista.
+import { shortText } from "../../../../rules/short-text";
 import {
   acceptCompletion,
   autocompletion,
@@ -228,7 +229,7 @@ export function blockIds(markdown: string): BlockOption[] {
       seen.add(match[1]!);
       const own = line.slice(0, match.index).trim();
       const text = (own === "" ? previous : own).replace(/^(?:[>\s]*(?:[-*+]|\d+[.)])?\s*(?:\[.\]\s*)?)/u, "");
-      found.push({ id: match[1]!, text: text.length > BLOCK_TEXT ? `${text.slice(0, BLOCK_TEXT - 1)}…` : text });
+      found.push({ id: match[1]!, text: shortText(text, BLOCK_TEXT) });
     }
     if (line.trim() !== "") previous = line.trim();
   }

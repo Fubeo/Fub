@@ -25,6 +25,7 @@
 //
 // [decisione 0032]: ../../../docs/decisions/0183-composizione-host-kernel.md
 // [decisione 0035]: ../../../docs/decisions/0184-eventi-accodati-e-job.md
+import { shortText } from "../rules/short-text";
 import { api } from "../host/ipc";
 import { activeJobs } from "../host/query";
 import { on, openVaultRoot, vaultArg } from "../state/store";
@@ -363,7 +364,7 @@ const NOTE_ARGS = 32;
 const ARG_KINDS: ReadonlySet<unknown> = new Set(["text", "int", "float", "timestamp"]);
 
 function clipNote(text: string): string {
-  return text.length > NOTE_CHARS ? `${text.slice(0, NOTE_CHARS - 1)}…` : text;
+  return shortText(text, NOTE_CHARS);
 }
 
 /** The phrase of a note, a key with its arguments, when it reads as one: it is

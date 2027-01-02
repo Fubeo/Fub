@@ -18,6 +18,7 @@ import type { EditorView } from "@codemirror/view";
 import { errorText } from "../../../../../host/errors";
 import { writableInWikilink } from "../../../../media/vault-link";
 import { pageName } from "../../../../../rules/mirrored";
+import { shortText } from "../../../../../rules/short-text";
 import { linkClose, markdownLinkChange } from "../completions";
 import { trackSlashRange } from "../slash";
 import { liveStrings } from "../strings";
@@ -93,7 +94,7 @@ function ownText(state: EditorState, blocks: readonly Block[], index: number): s
 /// Il testo su una riga: senza i segni degli elenchi, gli spazi stretti.
 function oneLine(own: string): string {
   const text = own.split("\n").map((line) => line.replace(MARKER, "").trim()).filter((line) => line !== "").join(" ");
-  return text.length > LABEL_MAX ? `${text.slice(0, LABEL_MAX - 1)}…` : text;
+  return shortText(text, LABEL_MAX);
 }
 
 /// I blocchi delle note `notes` che hanno tutte le parole di `words`, nota

@@ -1,5 +1,4 @@
-// La superficie Markdown: una scrittura e una lettura sullo stesso buffer,
-// senza salvataggi per cambiare modo.
+// La superficie Markdown: scrittura e lettura sullo stesso buffer, senza salvataggi per cambiare modo.
 //
 // Il `TextEngine` resta l'unico proprietario di testo, selezione e cronologia:
 // qui si decide soltanto cosa si vede — sorgente, resa inline o documento
@@ -13,6 +12,7 @@ import { currentTheme as getCurrentTheme, type Theme } from "../../../../theme/t
 import type { SyntaxForm } from "../../../../host/contract";
 import { byteToNormalizedCharIndices, normalizeLineBreaks } from "../../../../rules/offsets";
 import { isFolderPage, pageName } from "../../../../rules/mirrored";
+import { shortText } from "../../../../rules/short-text";
 import { renamedPageName, renamedPagePath } from "../../../../state/page-rename";
 import { onLanguage, resolvedLanguage, t } from "../../../../i18n/strings";
 import type { NoteFacts, NoteFactsSource } from "../../../../state/note-facts";
@@ -1996,10 +1996,10 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     };
     const toPlace = formula.block ? toInline(formula) : engine.readState((state) => toBlock(state, formula));
     return {
-      target: { kind: "block", label: s("blocks.kind.math"), name: formula.tex.length > 60 ? `${formula.tex.slice(0, 59)}…` : formula.tex },
+      target: { kind: "block", label: s("blocks.kind.math"), name: shortText(formula.tex, 60) },
       context: [
         ...(writable ? [{ id: "markdown.math.edit", label: s("live.math.menu.edit"), icon: "pen", chord: EDIT_FORMULA_CHORD, run: () => void engine.runViewCommand((view) => editFormulaAt(view, pos)) }] : []),
-        { id: "markdown.math.copy_latex", label: s("live.math.menu.copy_latex"), icon: "copy", run: () => copyText(engine.readState((state) => withLineBreaks(state, formula.tex)), s("live.math.menu.copied_latex", { tex: formula.tex.length > 60 ? `${formula.tex.slice(0, 59)}…` : formula.tex })) },
+        { id: "markdown.math.copy_latex", label: s("live.math.menu.copy_latex"), icon: "copy", run: () => copyText(engine.readState((state) => withLineBreaks(state, formula.tex)), s("live.math.menu.copied_latex", { tex: shortText(formula.tex, 60) })) },
         ...(writable && toPlace !== null ? [{
           id: formula.block ? "markdown.math.to_inline" : "markdown.math.to_block",
           label: s(formula.block ? "live.math.menu.to_inline" : "live.math.menu.to_block"),

@@ -19,6 +19,7 @@ import { ensureSyntaxTree } from "@codemirror/language";
 import { EditorSelection, EditorState } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { errorText } from "../../../../../host/errors";
+import { shortText } from "../../../../../rules/short-text";
 import { pickFromList } from "../../../../../ui/dialogs";
 import { openedFrom } from "../../../line-breaks";
 import { markdownSupport } from "../grammar";
@@ -139,7 +140,7 @@ export function syncCandidates(state: EditorState, blocks: readonly Block[]): Sy
       .replace(ID_AT_END, "")
       .trim();
     if (first === "") return;
-    out.push({ index, label: first.length > 80 ? `${first.slice(0, 79)}…` : first, detail: kindName(block) });
+    out.push({ index, label: shortText(first, 80), detail: kindName(block) });
   });
   return out;
 }

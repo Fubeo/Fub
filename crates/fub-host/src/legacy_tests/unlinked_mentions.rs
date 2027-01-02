@@ -180,4 +180,20 @@ fn the_mentions_filter_uses_the_search_syntax_and_reports_where_it_stops() {
         said.iter().any(|text| text.contains("carattere")),
         "il guasto sta accanto al campo: {said:?}"
     );
+
+    // Anche un filtro oltre i limiti dice che cosa fare, nella lingua dell'app.
+    let said = failures(&filter(&"parola ".repeat(3_000)));
+    assert!(
+        said.iter().any(|text| text.contains("troppo lungo")),
+        "{said:?}"
+    );
+    let many = (0..32)
+        .map(|n| format!("tag:t{n}"))
+        .collect::<Vec<_>>()
+        .join(" ");
+    let said = failures(&filter(&many));
+    assert!(
+        said.iter().any(|text| text.contains("troppe condizioni")),
+        "{said:?}"
+    );
 }

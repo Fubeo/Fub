@@ -33,6 +33,11 @@ pub fn catalog() -> Vec<StringCatalog> {
                 FILTER_INVALID_JSON,
                 "Il filtro JSON non si legge dal carattere {at}: {reason}",
             )
+            .with(FILTER_TOO_LONG, "Il filtro è troppo lungo: accorcialo.")
+            .with(
+                FILTER_TOO_MANY,
+                "Il filtro ha troppe condizioni: togline qualcuna.",
+            )
             .with(
                 MENTION_CHANGED,
                 "La menzione è cambiata: il pannello si aggiorna.",
@@ -146,6 +151,11 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(
                 FILTER_INVALID_JSON,
                 "The JSON filter cannot be read from character {at}: {reason}",
+            )
+            .with(FILTER_TOO_LONG, "The filter is too long: shorten it.")
+            .with(
+                FILTER_TOO_MANY,
+                "The filter has too many conditions: remove some.",
             )
             .with(
                 MENTION_CHANGED,

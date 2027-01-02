@@ -8,6 +8,7 @@
 
 import type { Note, NoteKind } from "./diagram";
 import type { Count } from "./index";
+import { shortText } from "../../../rules/short-text";
 import { plural, t, type ImportKey as Key } from "./strings";
 
 /// Le due frasi di ogni genere, nell'ordine del rapporto. È un `Record`
@@ -51,7 +52,7 @@ export function noteText(note: Note): string {
   const sentence = plural(note.count, one, other);
   const sample = note.sample.trim();
   if (!SAMPLED.has(note.kind) || sample === "") return sentence;
-  const shown = sample.length > SAMPLE_LENGTH ? `${sample.slice(0, SAMPLE_LENGTH - 1)}…` : sample;
+  const shown = shortText(sample, SAMPLE_LENGTH);
   return `${sentence} ${t("draw.import.note.sample", { sample: shown })}`;
 }
 
