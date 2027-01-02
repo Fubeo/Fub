@@ -307,8 +307,9 @@ export function calendarGrid(
   nowBtn.textContent = t("calendario.oggi");
   setTooltip(nowBtn, t("calendario.tornaOggi"));
   lifetime.listen(nowBtn, "click", () => {
-    if (monthsAway(payload.today, payload) === 0) options.onSelect?.(payload.today, true);
-    else options.onMove?.({ dir: -1, iso: payload.today });
+    const away = monthsAway(payload.today, payload);
+    if (away === 0) options.onSelect?.(payload.today, true);
+    else options.onMove?.({ dir: Math.sign(away), iso: payload.today });
     onAction(payload.today_action, []);
   });
   head.append(nowBtn);

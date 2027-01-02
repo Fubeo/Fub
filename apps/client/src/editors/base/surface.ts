@@ -270,6 +270,9 @@ export function mountBaseSurface(
   // Per proprietà, quante note il filtro non ha letto come date (IMP-511).
   let notDates: Record<string, number> = {};
   let displayed = VISIBLE_STEP;
+  // La vista di cui `displayed` conta le note: una rilettura per una nota
+  // salvata lascia mostrate quelle chieste con «Mostra altri».
+  let displayedView: string | null = null;
   let error: string | null = null;
   let generation = 0;
   // Il piano va riletto (il testo è cambiato) e nessuna ricarica l'ha ancora
@@ -581,7 +584,8 @@ export function mountBaseSurface(
       kindCache = new Map();
       summaries = result.summaries;
       notDates = result.notDates;
-      displayed = VISIBLE_STEP;
+      if (displayedView !== nextPlan.view) displayed = VISIBLE_STEP;
+      displayedView = nextPlan.view;
       error = null;
       draw();
       pushModel();

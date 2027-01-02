@@ -231,4 +231,19 @@ describe("Base, la vista Mappa", () => {
       await vi.waitFor(() => expect(host.querySelectorAll(".base-map-marker").length).toBe(250));
     } finally { done(); }
   });
+
+  it("dopo «Mostra altri» una nota salvata non riporta la mappa alle prime mille", async () => {
+    pins = Array.from({ length: 1200 }, (_, index) => ({ doc: `n${index}.md`, values: { lat: number(index / 20), lon: number(0) } }));
+    const { host, done } = mount([], vi.fn(async () => PNG));
+    const markers = () => host.querySelectorAll(".base-map-marker");
+    try {
+      await vi.waitFor(() => expect(markers().length).toBe(1000));
+      [...host.querySelectorAll<HTMLButtonElement>(".base-body > button")].find((each) => each.textContent?.includes("1200"))!.click();
+      expect(markers().length).toBe(1200);
+      const before = markers()[0];
+      forwardNotice({ event: { type: "document_changed", id: "n0.md", changes: { aspects: ["frontmatter"], properties: ["lat"], tags_added: [], tags_removed: [] } }, origin: { actor: { kind: "kernel" }, batch: null } });
+      await vi.waitFor(() => expect(markers()[0]).not.toBe(before));
+      expect(markers().length).toBe(1200);
+    } finally { done(); }
+  });
 });
