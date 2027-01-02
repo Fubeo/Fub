@@ -150,10 +150,13 @@ export function bootDocumentWindow(series: SeriesFallback): void {
     );
     link.title = detail;
   };
+  /// La finestra ha mostrato un testo: da lì in poi ha qualcosa da tenere.
+  let bootstrapped = false;
   /// Qualcosa è rimasto in sospeso: il motivo sta sotto la testata, a parole, e
-  /// la regione viva lo annuncia. È lo stesso testo della finestra di sempre.
+  /// la regione viva lo annuncia. Prima del primo testo la finestra non ha
+  /// niente di suo da tenere: dice soltanto come riavere la nota.
   const hold = (reason: string): void => {
-    const text = t("windows.local_error", { reason });
+    const text = bootstrapped ? t("windows.local_error", { reason }) : t("windows.never_shown");
     state.dataset.kind = "error";
     state.textContent = text;
     say("held", text);
@@ -206,7 +209,6 @@ export function bootDocumentWindow(series: SeriesFallback): void {
     theme: light,
   });
   editor.setReadOnly(true);
-  let bootstrapped = false;
 
   // «Scarta» in due tempi, come la conferma della finestra principale ma
   // dentro la pagina (questa finestra non ha i dialoghi di sistema): la prima

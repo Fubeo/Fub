@@ -55,7 +55,7 @@ import { openExport } from "./document-controller-export";
 import { synchronize, focusedVisiblyIn, mountsWithoutText } from "./document-controller-draw";
 import { openDocument, openWikilink, openFigure } from "./document-controller-open";
 import { theme, noteReference, selectedMode, markMode, reveal, followRenameInModes } from "./document-controller-modes";
-import { heldReadOnly } from "./document-controller-save";
+import { heldReadOnly, heldWhy } from "./document-controller-save";
 import { followWidthSteps, unfollowWidthSteps } from "../ui/width-steps";
 
 /// Gli allegati depositati entrano nel documento come rimandi: come si
@@ -90,7 +90,7 @@ export function mountDocumentAttachments(r: Pane, doc: string): void {
   const takes = (): boolean => !life.closed && r.surface === surface && !heldReadOnly(doc);
   const accept = (files: readonly File[]) => {
     if (!takes()) {
-      fail(new Error("The document is read-only or no longer open"));
+      fail(new Error(heldWhy(doc) ?? t("document.attachment_note_closed")));
       return;
     }
     void attachmentDeposit(doc).then((target) => {

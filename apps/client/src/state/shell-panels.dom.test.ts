@@ -72,6 +72,8 @@ describe("i segnalibri passano dal registro dei pannelli", () => {
 
     const bookmarks = registeredPanels().find((panel) => panel.id === "shell:bookmarks");
     expect(bookmarks?.placement).toBe("left_sidebar");
+    // Il nome si legge nell'avviso di un pannello rotto: viene dal catalogo.
+    expect(bookmarks?.title).toBe("bookmarks.title");
     // La rinomina invecchia i segnalibri per maschera dichiarata, non per
     // un'iscrizione privata al bus.
     expect(bookmarks?.refresh.kinds).toEqual(["document_renamed"]);

@@ -55,6 +55,7 @@ export const IT_TELEFONO = {
 "tabmenu.pinned": "Appuntata",
 "tabmenu.stack": "Pila {stack}",
 "document.attachment_failed": "Deposito dell'allegato non riuscito: {reason}",
+"document.attachment_note_closed": "la nota non è più aperta in questo riquadro. Riaprila e trascina di nuovo il file",
 "document.link_drop_failed": "Il collegamento alla nota non è entrato nel documento: {reason}",
 "document.attachments_refused": "Questi file non sono entrati nel vault: {names}",
 "document.attachments_skipped": "La nota non prende più allegati: questi file non sono entrati nel vault: {names}",

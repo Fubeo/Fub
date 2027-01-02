@@ -283,6 +283,32 @@ describe("i file trascinati in una nota", () => {
     }
   });
 
+  it.each(["it-IT", "en-US"])("una nota ferma dice perché il file non entra, in %s", async (language) => {
+    const { t } = await import("../i18n/strings");
+    const { lend, unlend } = await import("./lend");
+    vi.spyOn(navigator, "language", "get").mockReturnValue(language);
+    const { r, said, written, drop, settle } = await pane();
+    try {
+      lend("Home.md", "Fogli");
+      drop([new File(["1"], "uno.png")]);
+      await settle();
+      unlend("Home.md");
+      r.surface = { insertReferences: () => true };
+      drop([new File(["1"], "uno.png")]);
+      await settle();
+      expect(written).toEqual([]);
+      expect(said).toEqual([
+        t("document.attachment_failed", { reason: t("lend.notice", { app: "Fogli" }) }),
+        t("document.attachment_failed", { reason: t("document.attachment_note_closed") }),
+      ]);
+    } finally {
+      unlend("Home.md");
+      r.disposeAttachments?.();
+      r.editorEl.remove();
+      vi.restoreAllMocks();
+    }
+  });
+
   it("chiusa la nota a metà, chi resta fuori dal vault non è detto «senza collegamento»", async () => {
     const { t } = await import("../i18n/strings");
     const { r, said, written, drop, settle } = await pane();
