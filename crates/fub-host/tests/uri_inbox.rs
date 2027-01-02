@@ -367,3 +367,88 @@ fn una_nota_univoca_ha_l_estensione_delle_note_nuove_o_la_sua() {
         "{chosen}"
     );
 }
+
+/// Un collegamento rifiutato dice perché nella lingua di chi guarda, col nome
+/// del parametro e senza i codici che servono agli script.
+#[test]
+fn un_collegamento_rifiutato_dice_perche_nella_lingua_dell_app() {
+    let lungo = "a".repeat(2000);
+    let casi = [
+        ("fub://open?note=a.md&note=b.md".to_string(), "note"),
+        ("fub://open?nota=a.md".into(), "nota"),
+        ("fub://open?note=..%2Fa.md".into(), "note"),
+        ("fub://capture?title=T&markdown=x&nonce=%20".into(), "nonce"),
+        (format!("fub://open?note={lungo}"), "note"),
+        ("fub://exec?cmd=rm".into(), "exec"),
+        ("fub://open/altro?note=a.md".into(), "fub://"),
+        ("fub://daily?date=31-01-2027".into(), "date"),
+        ("fub://daily?date=2027-02-30".into(), "date"),
+        ("fub://search".into(), "folder"),
+        ("fub://new?title=%0A".into(), "title"),
+        ("fub://capture?title=T&markdown=x&v=2".into(), "v"),
+        ("fub://capture?title=T&markdown=x&mode=altro".into(), "mode"),
+        (
+            "fub://capture?title=T&markdown=x&properties=%5B1%5D".into(),
+            "JSON",
+        ),
+        (
+            "fub://capture?title=T&markdown=x&source_url=ftp%3A%2F%2Fa.it".into(),
+            "source_url",
+        ),
+        (
+            "fub://capture?title=T&markdown=x&success_callback=https%3A%2F%2Fa.it".into(),
+            "success_callback",
+        ),
+    ];
+    let host = Host::without_watcher();
+    let mut dette = Vec::new();
+    for lingua in ["it", "en"] {
+        host.system_locale().publish(fub_abi::locale::Locale {
+            language: lingua.into(),
+            ..Default::default()
+        });
+        let mut frasi = Vec::new();
+        for (uri, nome) in &casi {
+            host.receive_uri(uri);
+            let taken = pending(&host);
+            let action = &taken["actions"][0];
+            let Some(frase) = action["error"].as_str().map(str::to_string) else {
+                panic!("{uri}: {taken}");
+            };
+            assert!(frase.contains(nome), "{uri}: {frase}");
+            for tecnico in ["bad_args", "host.link", "`"] {
+                assert!(!frase.contains(tecnico), "{uri}: {frase}");
+            }
+            let PluginError::BadArgs(rifiuto) = apply(&host, uri, InvokeMode::DryRun).unwrap_err()
+            else {
+                panic!("{uri}");
+            };
+            let detto = format!("{rifiuto:?}");
+            assert!(
+                !detto.contains("bad_args") && !detto.contains('`'),
+                "{detto}"
+            );
+            frasi.push(frase);
+        }
+        dette.push(frasi);
+    }
+    for (it, en) in dette[0].iter().zip(&dette[1]) {
+        assert_ne!(it, en, "la stessa frase nelle due lingue");
+    }
+}
+
+/// Anche la cattura chiesta dall'app passa da quelle ragioni.
+#[test]
+fn una_cattura_rifiutata_dice_perche_senza_codici() {
+    let (_dir, _root, host) = vault("Diario");
+    let payload =
+        json!({ "v": 1, "title": "a\nb", "markdown": "x", "target": { "mode": "create" } })
+            .to_string();
+    let args = json!({ "payload_json": payload });
+    let errore = host
+        .invoke_user_command(None, "capture.apply", args, InvokeMode::DryRun)
+        .unwrap_err();
+    let detto = errore.to_string();
+    assert!(detto.contains("«title»"), "{detto}");
+    assert!(!detto.contains('`'), "{detto}");
+}
