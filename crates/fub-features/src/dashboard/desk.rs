@@ -622,10 +622,11 @@ pub(super) fn action(
             let today_days = today(host);
             let (y, m) = shown_month(host, today_days);
             let cur = y * 12 + (m as i64 - 1);
+            let step = crate::calendar_grid::month_step(&action.payload);
             let next = if action.action.0 == A_MONTH_PREV {
-                cur - 1
+                cur - step
             } else {
-                cur + 1
+                cur + step
             };
             host.set_view_state(DESK_MONTH_KEY, Some(json!(next)))?;
         }

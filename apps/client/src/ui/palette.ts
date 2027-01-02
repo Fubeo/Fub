@@ -37,6 +37,7 @@ import { enterSurface, exitSurface } from "./motion";
 import { placeActions } from "../kit/dialog-order";
 import { commandMemory, type PaletteHistory, rememberCommand, toggleFavorite } from "../state/command-memory";
 import { setCommandSpecs, vaultVisit } from "../state/store";
+import { undoFailed } from "../state/undo-failed";
 import { openVaultRoot, undoLastOperation, vaultArg } from "../state/vault";
 import { invokeSlash, slashArgs, slashCandidates, slashContextDoc } from "../state/slash";
 import { openLifetime, type Lifetime, type Teardown } from "./lifetime";
@@ -1388,7 +1389,7 @@ export async function deliverOutcome(
           label: t("app.undo"),
           hint: undo.label,
           run: () => undoLastOperation(visit, undo).catch((error: unknown) =>
-            host.notify(t("commands.undo_failed", { reason: errorText(error) }), "guasto")),
+            host.notify(undoFailed("commands.undo_failed", undo, error), "guasto")),
         }
         : undefined,
     );

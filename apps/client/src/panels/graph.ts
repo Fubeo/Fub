@@ -6,6 +6,7 @@ import type { GrafoChart, GraphLayout } from "../grafo/chart";
 import { loadConf } from "../grafo/config";
 import { attachGraphGestures } from "../grafo/gestures";
 import type { NodeMeta } from "../grafo/paint/types";
+import { pathNoteRemoved, pathNoteRenamed } from "../grafo/path";
 import { createPathView, type PathView } from "../grafo/path-view";
 import { readGraphPayload } from "../grafo/payload";
 import { errorText } from "../host/errors";
@@ -78,12 +79,14 @@ function activated(doc: string | null): void {
 
 function documentRenamed({ from, to }: { from: string; to: string }): void {
   for (const [saved, current] of seeds) if (current === from) seeds.set(saved, to);
+  pathNoteRenamed(from, to);
   if (lastDocument !== from) return;
   lastDocument = to;
   for (const sync of scopeBars) sync();
 }
 
 function documentRemoved({ id }: { id: string }): void {
+  pathNoteRemoved(id);
   if (lastDocument !== id) return;
   lastDocument = null;
   for (const sync of scopeBars) sync();
@@ -323,9 +326,18 @@ function renderGraph(host: HTMLElement, payload: unknown, onAction: OnAction): (
     openNoteById(node.id, beside);
   };
 
+  // Il segno si sposta sui bottoni che ci sono: rifarli a un clic cominciato su
+  // uno di loro (il fuoco lascia il grafo) perderebbe il clic.
+  const markFocused = (): void => {
+    const focused = chart?.focusedNode() ?? null;
+    for (const btn of listItems.querySelectorAll<HTMLElement>(".graph-list-open")) {
+      if (focused !== null && btn.dataset.node === focused) btn.setAttribute("aria-current", "true");
+      else btn.removeAttribute("aria-current");
+    }
+  };
+
   const drawList = (): void => {
     const nodes = data.nodes;
-    const focused = chart?.focusedNode() ?? null;
     const pages = Math.max(1, Math.ceil(nodes.length / PAGE_SIZE));
     if (listPage >= pages) listPage = pages - 1;
     const start = listPage * PAGE_SIZE;
@@ -348,8 +360,8 @@ function renderGraph(host: HTMLElement, payload: unknown, onAction: OnAction): (
       btn.className = "graph-list-open";
       const label = data.tags.has(id) ? id : pageName(id);
       btn.textContent = label;
+      btn.dataset.node = id;
       btn.setAttribute("aria-label", t("grafo.list.open", { doc: label }));
-      if (focused === id) btn.setAttribute("aria-current", "true");
       btn.addEventListener("click", (ev) => {
         if (data.tags.has(id)) {
           act(OPEN, { [TAG]: id.slice(1) });
@@ -365,6 +377,7 @@ function renderGraph(host: HTMLElement, payload: unknown, onAction: OnAction): (
       frag.append(li);
     }
     listItems.replaceChildren(frag);
+    markFocused();
 
     if (pages > 1) {
       const prevBtn = doc.createElement("button");
@@ -469,7 +482,15 @@ function renderGraph(host: HTMLElement, payload: unknown, onAction: OnAction): (
             select: () => live?.sync(),
             pins: () => live?.sync(),
             pick: (node, beside) => openNode(node, beside),
-            focus: () => drawList(),
+            focus: (id) => {
+              const at = id === null ? -1 : data.nodes.indexOf(id);
+              const page = Math.floor(at / PAGE_SIZE);
+              if (at < 0 || page === listPage) markFocused();
+              else {
+                listPage = page;
+                drawList();
+              }
+            },
           },
         });
         chart = created;

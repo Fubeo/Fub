@@ -201,6 +201,37 @@ describe("la cornice della Tabella", () => {
     expect(frame.menu().filter((entry) => !entry.disabled).map((entry) => entry.id)).toEqual(["table.copy"]);
   });
 
+  it("dove Tab non può aggiungere una riga il fuoco esce dalla tabella", () => {
+    const tab = (shiftKey = false) => {
+      const event = new KeyboardEvent("keydown", { key: "Tab", shiftKey, bubbles: true, cancelable: true });
+      document.querySelector(".tb-grid")!.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    const reading = mount(ROWS, { readOnly: true });
+    reading.frame.focus({ row: 2, column: 0 });
+    expect(tab()).toBe(true);
+    expect(reading.frame.active).toEqual({ row: 2, column: 1 });
+    // Il tasto resta al browser, e chi ospita la griglia non lo prende.
+    const outside = vi.fn();
+    document.body.addEventListener("keydown", outside, { once: true });
+    expect(tab()).toBe(false);
+    expect(outside).not.toHaveBeenCalled();
+    document.body.removeEventListener("keydown", outside);
+    expect(reading.frame.active).toEqual({ row: 2, column: 1 });
+    reading.frame.focus({ row: 0, column: 0 });
+    expect(tab(true)).toBe(false);
+    reading.frame.destroy();
+    reading.grid.remove();
+
+    // Dove si scrive resta nella tabella, e in fondo aggiunge una riga.
+    const { frame, edits } = mount(ROWS);
+    frame.focus({ row: 0, column: 0 });
+    expect(tab(true)).toBe(true);
+    frame.focus({ row: 2, column: 1 });
+    expect(tab()).toBe(true);
+    expect(edits).toHaveLength(1);
+  });
+
   it("riempie la serie verso il basso e verso sinistra", () => {
     const { frame, rows } = mount([["N", "M"], ["1", "a"], ["2", "b"], ["", ""], ["", ""]]);
     expect(frame.fill({ r0: 1, c0: 0, r1: 2, c1: 0 }, { r0: 1, c0: 0, r1: 4, c1: 0 })).toBe(true);

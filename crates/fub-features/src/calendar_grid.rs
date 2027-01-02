@@ -34,6 +34,16 @@ pub(crate) struct GridActions<'a> {
     pub(crate) today: &'a str,
 }
 
+/// Di quanti mesi un gesto gira il calendario: uno, o quanti ne dice il
+/// payload (`months`) quando PagSu e PagGiù partono da un giorno di un altro
+/// mese. Il tetto c'è perché il numero arriva dall'interfaccia.
+pub(crate) fn month_step(payload: &Value) -> i64 {
+    payload
+        .get("months")
+        .and_then(Value::as_i64)
+        .map_or(1, |months| months.clamp(1, 12))
+}
+
 #[derive(Debug, Clone)]
 pub(crate) struct DayNote {
     pub(crate) doc: String,

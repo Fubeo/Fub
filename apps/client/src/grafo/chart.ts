@@ -354,7 +354,16 @@ export function createGrafoChart(options: GrafoChartOptions): GrafoChart {
     doKick(0);
   }
 
+  let toldFocus: string | null = null;
+
   function refreshSay(): void {
+    // Chi sposta il fuoco fra i nodi (le frecce, Esc, il clic sul vuoto) passa
+    // sempre di qui: la frase e il segno nell'elenco dicono la stessa nota.
+    const focus = s.meta[s.focus]?.id ?? null;
+    if (focus !== toldFocus) {
+      toldFocus = focus;
+      events.focus(focus);
+    }
     const i = s.hover >= 0 ? s.hover : s.focus;
     events.say(i >= 0 && s.meta[i] ? formatNodeSays(s, i, payload) : "");
   }
@@ -632,7 +641,6 @@ export function createGrafoChart(options: GrafoChartOptions): GrafoChart {
         s.follow = false;
         s.to = { x: s.w.x[i]!, y: s.w.y[i]!, k: Math.max(s.cam.k, 1) };
       }
-      events.focus(i >= 0 ? s.meta[i]!.id : null);
       refreshSay();
       doKick(0);
     },

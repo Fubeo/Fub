@@ -21,6 +21,7 @@
 import { confirm } from "../platform/confirm";
 import { openVaultRoot, vaultVisit } from "../state/store";
 import type { Undo } from "../host/contract";
+import { undoFailed } from "../state/undo-failed";
 import { refreshDocuments, trashesToSystem, trashNote, undoLastOperation } from "../state/vault";
 import { pageName } from "../rules/organizer";
 import { closeDocument, isOpen } from "../state/document-controller-open";
@@ -131,7 +132,7 @@ export async function trashOrThrow(id: string): Promise<void> {
       ? {
         label: t("app.undo"),
         run: () => undoLastOperation(visit, undone).catch((error: unknown) => {
-          notify(t("trash.undo_failed", { reason: errorText(error) }), "guasto");
+          notify(undoFailed("trash.undo_failed", undone, error, pageName(id)), "guasto");
         }),
       }
       : undefined,

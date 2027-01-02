@@ -364,14 +364,14 @@ Questo confine deve restare stabile:
 
 Il Canvas occupa una superficie separata dallo stato testuale e dall'elenco
 delle note. L'elenco si apre con mouse o tastiera, mostra 50 note per pagina e
-scorre nel proprio spazio, senza intercettare i gesti del grafo. L'inquadratura
-iniziale attende che la superficie abbia dimensioni valide, poi segue il grafo
-mentre si distende; smette al primo gesto dell'utente sulla vista o quando la
-simulazione si spegne, e un riscaldo successivo non la riprende. Finché
-nessun gesto l'ha spostata, l'inquadratura si rifà anche quando la superficie
-cambia misura (la legenda che compare, un pannello che si apre o si chiude),
-così la vista dipende solo dalla misura finale; dopo un gesto, un cambio di
-larghezza la scala in proporzione e uno di altezza la lascia com'è.
+scorre nel proprio spazio, senza intercettare i gesti del grafo; il segno del
+nodo corrente segue anche frecce e pagine. L'inquadratura iniziale attende che
+la superficie abbia dimensioni valide, poi segue il grafo mentre si distende;
+smette al primo gesto dell'utente sulla vista o quando la simulazione si spegne,
+e un riscaldo successivo non la riprende. Finché nessun gesto l'ha spostata,
+l'inquadratura si rifà anche quando la superficie cambia misura (la legenda che
+compare, un pannello che si apre o chiude), così dipende solo dalla misura
+finale; dopo un gesto, un cambio di larghezza la scala e uno di altezza no.
 
 Tornando alla linguetta del grafo nello stesso vault, o rifacendo la vista dalla
 barra, ogni nota riparte da dov'era e quelle fissate restano fissate; un nodo
@@ -391,7 +391,7 @@ I nodi scalano con lo zoom e le etichette hanno una memoria di lato e opacità p
 
 Il ritmo dei fotogrammi segue `appearance.frame-rate` tramite `createFramePacer`, tenendo fisso il passo della fisica. La configurazione del grafo sta nella preferenza locale v3 (`fub.graph.conf.v3`), migrata automaticamente dalla v2.
 
-La **strada più corta** fra due note si calcola dall'indice (`neighbors` senza badare al verso, ricostruita su `via` nell'ordine del kernel) e si accende dalla palette (`Grafo: strada verso…`), dal grafo locale (linea di metro con «Mostra nel grafo») o con Maiusc+clic / Maiusc+Invio su un nodo del grafo grande: spegne gli altri nodi, anima gli archi da A a B, inquadra il percorso e mostra la pillola in alto con i passi e il tasto per toglierla (`Esc`).
+La **strada più corta** fra due note si calcola dall'indice (`neighbors` senza badare al verso, ricostruita su `via` nell'ordine del kernel) e si accende dalla palette (`Grafo: strada verso…`), dal grafo locale (linea di metro con «Mostra nel grafo») o con Maiusc+clic / Maiusc+Invio su un nodo del grafo grande: spegne gli altri nodi, anima gli archi da A a B, inquadra il percorso e mostra la pillola in alto con i passi e il tasto per toglierla (`Esc`). Se una sua nota cambia nome la strada la segue; se una sua nota viene eliminata, la strada si toglie.
 
 ## Proprietà nella nota
 

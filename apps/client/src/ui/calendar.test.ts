@@ -438,6 +438,30 @@ describe("il calendario montato come lo monta l'app", () => {
     expect(asked()).toEqual(["calendar.next"]);
   });
 
+  it("PagGiù e PagSu contano dal giorno col fuoco, anche se è di un altro mese", async () => {
+    // Dicembre finisce di giovedì: nella sua ultima settimana c'è il 3 gennaio.
+    await show(wholeMonth(2026, 12));
+    cell("2026-12-30").click();
+    press("End");
+    expect(document.activeElement).toBe(cell("2027-01-03"));
+    press("PageUp");
+    expect(chosen()).toBe("2026-12-03");
+    expect(asked()).toEqual([]);
+
+    cell("2026-12-30").click();
+    press("End");
+    press("PageDown");
+    expect(onAction).toHaveBeenCalledWith(act("calendar.next", { months: 2 }), []);
+    await show(wholeMonth(2027, 2));
+    expect(chosen()).toBe("2027-02-03");
+    expect(document.activeElement).toBe(cell("2027-02-03"));
+
+    onAction.mockClear();
+    cell("2027-02-10").click();
+    press("PageUp");
+    expect(onAction).toHaveBeenCalledWith(act("calendar.prev"), []);
+  });
+
   it("«Oggi» nel mese mostrato sceglie oggi e ci mette il fuoco", async () => {
     await show(wholeMonth(2026, 11));
     cell("2026-11-20").click();

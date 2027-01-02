@@ -20,7 +20,7 @@ import { t } from "../i18n/strings";
 import { Lifetime } from "../ui/lifetime";
 import { createGrafoChart } from "./chart";
 import { loadConf } from "./config";
-import { clearPath, currentPath, setPath } from "./path";
+import { clearPath, currentPath, pathNoteRenamed, setPath } from "./path";
 import { readGraphPayload } from "./payload";
 import { createPathView } from "./path-view";
 
@@ -212,6 +212,64 @@ describe("grafo/path-view (Piano 5 T20)", () => {
 
     life2.close();
     stage2.remove();
+  });
+
+  it("una nota rinominata resta accesa sul disegno di prima, col nome nuovo e senza muovere l'inquadratura", () => {
+    const life = new Lifetime();
+    const stage = document.createElement("div");
+    document.body.append(stage);
+    const chart = makeChart(
+      ["a.md", "b.md", "c.md"],
+      [
+        { from: "a.md", to: "b.md" },
+        { from: "b.md", to: "c.md" },
+      ],
+    );
+    const switchToAllScope = vi.fn();
+    const view = createPathView({
+      stage,
+      chart,
+      isLocalScope: () => true,
+      switchToAllScope,
+      seedNote: () => "a.md",
+      lifetime: life,
+    });
+    chart.setPath(view.layer);
+    setPath({ from: "a.md", to: "c.md", ids: ["a.md", "b.md", "c.md"], dirs: ["→", "→"], root: "" });
+    // Chi guarda ha spostato il grafo: la rinomina non lo riporta sulla strada.
+    chart.state().follow = false;
+
+    pathNoteRenamed("b.md", "Beta.md");
+    pathNoteRenamed("Beta.md", "Seconda.md");
+    expect(stage.querySelector(".gp-t")?.textContent).toBe("a → Seconda → c");
+    expect(view.layer.ix()?.ix).toEqual([0, 1, 2]);
+    expect(view.layer.frame).toBe(true);
+    expect(chart.state().follow).toBe(false);
+    expect(switchToAllScope).not.toHaveBeenCalled();
+    expect(notifyMock).not.toHaveBeenCalled();
+
+    life.close();
+    stage.remove();
+  });
+
+  it("Maiusc+clic su una nota rinominata da quando il grafo è disegnato cerca il nome nuovo", async () => {
+    neighbors.mockResolvedValue({ items: [{ doc: "Beta.md", via: "a.md", depth: 1 }], offset: 0, total: 1 });
+    const life = new Lifetime();
+    const stage = document.createElement("div");
+    const chart = makeChart(["a.md", "b.md"], [{ from: "a.md", to: "b.md" }]);
+    const view = createPathView({
+      stage,
+      chart,
+      isLocalScope: () => false,
+      switchToAllScope: vi.fn(),
+      seedNote: () => "a.md",
+      lifetime: life,
+    });
+    pathNoteRenamed("b.md", "Beta.md");
+    view.pathTo(1);
+    await vi.waitFor(() => expect(currentPath()?.ids).toEqual(["a.md", "Beta.md"]));
+    expect(stage.querySelector(".gp-pill")).not.toBeNull();
+    life.close();
   });
 
   it("una strada mai disegnata, accesa prima di creare la vista in locale, chiede tutto una sola volta", () => {
