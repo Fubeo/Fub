@@ -146,6 +146,15 @@ describe("rebaseStaleChange", () => {
     expect(rebaseStaleChange("uno due treX", staleChange("uno due tre", "uno due treY"))).toBeNull();
   });
 
+  it("restituisce null se il testo fuso non si legge, e un testo che si legge lo tiene", () => {
+    // Tutte e due hanno aggiunto lo stesso attributo, in due punti diversi.
+    const change = staleChange('<svg a="1" b="2">', '<svg a="1" b="2" c="3">');
+    const reads = (text: string): boolean => text.split(" c=").length <= 2;
+    expect(rebaseStaleChange('<svg c="3" a="1" b="2">', change)?.text).toBe('<svg c="3" a="1" b="2" c="3">');
+    expect(rebaseStaleChange('<svg c="3" a="1" b="2">', change, reads)).toBeNull();
+    expect(rebaseStaleChange('<svg a="9" b="2">', change, reads)?.text).toBe('<svg a="9" b="2" c="3">');
+  });
+
   it("restituisce null se l'operazione non si inverte sul testo della superficie", () => {
     const change = { text: "abc", operation: operationFromText("xyz", "xyzw") };
     expect(rebaseStaleChange("abc", change)).toBeNull();

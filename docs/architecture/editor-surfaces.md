@@ -244,6 +244,12 @@ preimmagine e testo obiettivo. Un'operazione stantia, malformata o incoerente
 lascia invariato il buffer e riallinea la superficie sorgente col testo
 autorevole.
 
+Prima di arrendersi, il pannello e la porta delle schede ribasano sul testo
+autorevole la modifica di una superficie rimasta indietro (`rebaseStaleChange`).
+Il testo fuso entra solo se la superficie sa leggerlo (`reads` del suo buffer: lo
+dichiarano disegno e lavagna): due modifiche lontane fra loro possono comporre un
+SVG o un JSON rotto, e allora resta il testo autorevole.
+
 Quando la validazione riesce, la sessione aggiorna una volta testo e dirty,
 pianifica salvataggio e bozza e diffonde l'operazione alle superfici sottoscritte
 tranne la sorgente. Una sostituzione autorevole — ricarica pulita, conflitto

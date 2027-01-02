@@ -270,6 +270,7 @@ function lazily(
         if (surface !== null) return surface.buffer?.syncDoc(update);
         text = typeof update === "string" ? update : update.text;
       },
+      reads: (next) => surface?.buffer?.reads?.(next) ?? true,
       getDoc: () => surface?.buffer?.getDoc() ?? text ?? "",
       pendingText: () => surface?.buffer?.pendingText?.() ?? null,
       commitPending: () => surface?.buffer?.commitPending?.(),

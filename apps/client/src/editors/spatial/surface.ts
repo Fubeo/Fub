@@ -1290,6 +1290,9 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
         text = next;
         show(open(next), false);
       },
+      // Due modifiche lontane fra loro possono comporre un testo che non si
+      // legge (un attributo scritto due volte nella radice): quello non entra.
+      reads: (next) => open(next).kind !== "unreadable" && wholeTextError(next) === null,
       getDoc: () => text,
       // Senza `pendingText`: il testo che si scrive è nel motore, e per la bozza
       // vale l'ultimo disegno accettato. Per questo una ricarica chiede sempre.

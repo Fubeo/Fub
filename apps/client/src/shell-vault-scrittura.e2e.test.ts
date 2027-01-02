@@ -630,6 +630,17 @@ describe("undo locale tra riquadri", () => {
     );
     await settle();
     expect(editorTexts()).toEqual([`${initial} [A]`, `${initial} [A]`]);
+
+    // Un testo fuso che la superficie non sa leggere non entra: resta quello
+    // della sessione, in tutti e due i riquadri.
+    const end = views[1]!.state.doc.length;
+    views[1]!.dispatch({ changes: { from: end - " [A]".length, to: end }, userEvent: "sync" });
+    const { panes } = await import("./state/document-controller-state");
+    const buffers = [...panes.values()].map((pane) => pane.surface!.buffer!);
+    for (const buffer of buffers) Object.assign(buffer, { reads: () => false });
+    views[1]!.dispatch({ changes: { from: 0, insert: "[C] " } });
+    await settle();
+    expect(editorTexts()).toEqual([`${initial} [A]`, `${initial} [A]`]);
   });
 });
 

@@ -835,7 +835,7 @@ export function createCardEditorPort(deps: CardEditorDeps): CardEditorHub {
         // La superficie era indietro: la battuta si ribasa sul testo
         // autorevole, come in un riquadro; se non regge vince il testo
         // autorevole.
-        const rebased = rebaseStaleChange(outcome.text, change);
+        const rebased = rebaseStaleChange(outcome.text, change, (text) => editor.surface.buffer?.reads?.(text) ?? true);
         if (rebased && sessions.acceptSurfaceChange(doc, surfaceId, rebased).kind === "accepted") {
           sync(editor, { kind: "operation", text: rebased.text, operation: rebased.catchUp });
         } else {

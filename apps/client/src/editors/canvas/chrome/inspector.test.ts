@@ -1005,6 +1005,16 @@ describe("il testo scritto e non confermato (T59)", () => {
     expect(doc().edges[0]!.label).toBe("uno");
   });
 
+  it("la superficie dice se un testo fuso si legge ancora come lavagna", () => {
+    const parent = document.createElement("div");
+    document.body.append(parent);
+    const surface = mountCanvasSurface("canvas", { paneId: "p", documentId: "board.canvas", parent }, { onChange: () => {}, onSelectionChange: () => {} });
+    surface.buffer!.setDoc(source());
+    expect(surface.buffer!.reads!(source())).toBe(true);
+    expect(surface.buffer!.reads!('{"nodes":[,{}],"edges":[]}')).toBe(false);
+    surface.destroy();
+  });
+
   it("la scheda scelta tolta da fuori: ciò che si scriveva si dice perso", async () => {
     const { inspector, notices, doc } = editing([card("a"), card("b")], [], { nodes: ["a"], edges: [] });
     const host = partOf(inspector, CARD_PANEL_ID);

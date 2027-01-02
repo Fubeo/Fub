@@ -810,7 +810,8 @@ export function written(paneId: string, change: EditorChange, from?: string): vo
   if (!doc) return;
   const outcome = documentSessions.acceptSurfaceChange(doc, paneId, change);
   if (outcome.kind !== "realigned") return;
-  const rebased = rebaseStaleChange(outcome.text, change);
+  const buffer = source?.surface?.buffer;
+  const rebased = rebaseStaleChange(outcome.text, change, (text) => buffer?.reads?.(text) ?? true);
   if (rebased && documentSessions.acceptSurfaceChange(doc, paneId, rebased).kind === "accepted") {
     if (source?.shown?.k === "doc" && source.shown.doc === doc) {
       source.surface?.buffer?.syncDoc({ text: rebased.text, operation: rebased.catchUp });
