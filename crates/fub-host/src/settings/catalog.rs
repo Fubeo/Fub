@@ -763,7 +763,9 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         super::catalog_snapshot::snapshot_it(it),
     ));
     it = super::catalog_documenti::documenti_it(super::catalog_diagnostica::diagnostica_it(it));
-    it = super::subgroups::subgroups_it(super::catalog_componenti::componenti_it(it));
+    it = super::subgroups::subgroups_it(super::catalog_componenti::componenti_it(
+        super::catalog_automation::automation_it(it),
+    ));
 
     let mut en = StringCatalog::new("en")
         .with(C_GROUP_COMPONENTS, "Components")
@@ -1476,7 +1478,9 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         super::catalog_snapshot::snapshot_en(en),
     ));
     en = super::catalog_documenti::documenti_en(super::catalog_diagnostica::diagnostica_en(en));
-    en = super::subgroups::subgroups_en(super::catalog_componenti::componenti_en(en));
+    en = super::subgroups::subgroups_en(super::catalog_componenti::componenti_en(
+        super::catalog_automation::automation_en(en),
+    ));
 
     // `trash.os` legge il campo «Documento» anche scritto per nome.
     let (it, en) = crate::doc_names::speaking(crate::doc_names::CORE_KEYS, it, en);

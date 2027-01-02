@@ -11,6 +11,7 @@
 //! source_url http/https <=2048, folder/note relativi senza `..`/assoluti/drive,
 //! envelope {nonce univoco, origin `clipper-extension`}, framing NM max 2MiB.
 
+use fub_abi::text::{Arg, Text};
 use serde::{Deserialize, Serialize};
 
 mod callback;
@@ -52,10 +53,13 @@ impl AutomationKind {
 
 /// Errore di validazione/autorizzazione: specie + frase. La frase non contiene
 /// mai segreti: chi chiama redact prima di loggare.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct AutomationError {
     kind: AutomationKind,
     message: String,
+    /// La stessa ragione come chiave del catalogo, per chi guarda l'app:
+    /// `message` è per chi scrive lo script.
+    reason: Option<Text>,
 }
 
 impl AutomationError {
@@ -63,7 +67,13 @@ impl AutomationError {
         AutomationError {
             kind,
             message: message.into(),
+            reason: None,
         }
+    }
+    /// La ragione da mostrare nell'app, dal catalogo del core.
+    fn because(mut self, key: &str, args: Vec<Arg>) -> Self {
+        self.reason = Some(Text::message(key, args));
+        self
     }
     pub fn bad_args(message: impl Into<String>) -> Self {
         Self::new(AutomationKind::BadArgs, message)
@@ -89,9 +99,29 @@ impl AutomationError {
     pub fn message(&self) -> &str {
         &self.message
     }
+    /// Nell'app una callback è sempre un rifiuto: conta dire quali parametri
+    /// togliere, non che cos'ha l'indirizzo.
+    pub(crate) fn callback_refused(self) -> Self {
+        self.because("host.link.callback", vec![])
+    }
+    /// La ragione nella lingua di chi guarda l'app; senza una chiave resta
+    /// la frase tecnica.
+    pub(crate) fn said(&self, host: &crate::Host, vault: Option<&str>) -> String {
+        match host.localized_error(vault, self.shown()).message() {
+            Text::Literal(said) => said.clone(),
+            Text::Message(_) => self.message.clone(),
+        }
+    }
+    /// Come [`Self::to_plugin_error`], con la ragione del catalogo.
+    pub(crate) fn shown(&self) -> fub_abi::PluginError {
+        let text = self.reason.clone();
+        self.carrying(text.unwrap_or_else(|| self.message.clone().into()))
+    }
     /// Traduzione sul confine host: le cinque specie restano distinguibili.
     pub fn to_plugin_error(&self) -> fub_abi::PluginError {
-        let text: fub_abi::text::Text = self.message.clone().into();
+        self.carrying(self.message.clone().into())
+    }
+    fn carrying(&self, text: Text) -> fub_abi::PluginError {
         match self.kind {
             AutomationKind::BadArgs => fub_abi::PluginError::BadArgs(text),
             AutomationKind::Unavailable => fub_abi::PluginError::Unserved(text),
@@ -170,7 +200,14 @@ impl CaptureMode {
             "daily" => Ok(CaptureMode::Daily),
             other => Err(AutomationError::bad_args(format!(
                 "`mode` deve essere create|append|prepend|daily, non `{other}`"
-            ))),
+            ))
+            .because(
+                "host.link.only",
+                vec![
+                    Arg::text("what", "mode"),
+                    Arg::text("value", "create, append, prepend, daily"),
+                ],
+            )),
         }
     }
 }
@@ -277,19 +314,27 @@ fn has_control(s: &str) -> bool {
 
 fn validate_vault_field(vault: &str) -> Result<(), AutomationError> {
     if vault.trim().is_empty() {
-        return Err(AutomationError::bad_args("`vault` vuoto"));
+        return Err(AutomationError::bad_args("`vault` vuoto")
+            .because("host.link.empty", vec![Arg::text("what", "vault")]));
     }
     if vault.len() > 1024 {
-        return Err(AutomationError::bad_args("`vault` oltre 1024 byte"));
+        return Err(
+            AutomationError::bad_args("`vault` oltre 1024 byte").because(
+                "host.link.too_long_bytes",
+                vec![Arg::text("what", "vault"), Arg::int("max", 1024)],
+            ),
+        );
     }
     if contains_nul(vault) || has_control(vault) {
-        return Err(AutomationError::bad_args(
-            "`vault` con caratteri di controllo",
-        ));
+        return Err(
+            AutomationError::bad_args("`vault` con caratteri di controllo")
+                .because("host.link.bad_chars", vec![Arg::text("what", "vault")]),
+        );
     }
     for seg in vault.replace('\\', "/").split('/') {
         if seg == ".." {
-            return Err(AutomationError::bad_args("`vault` non risale (`..`)"));
+            return Err(AutomationError::bad_args("`vault` non risale (`..`)")
+                .because("host.link.outside", vec![Arg::text("what", "vault")]));
         }
     }
     Ok(())
@@ -304,22 +349,28 @@ pub(crate) fn validate_target_path(
     is_new: bool,
 ) -> Result<(), AutomationError> {
     if value.trim().is_empty() {
-        return Err(AutomationError::bad_args(format!("`{field}` vuoto")));
+        return Err(AutomationError::bad_args(format!("`{field}` vuoto"))
+            .because("host.link.empty", vec![Arg::text("what", field)]));
     }
     if value.len() > 1024 {
-        return Err(AutomationError::bad_args(format!(
-            "`{field}` oltre 1024 byte"
-        )));
+        return Err(
+            AutomationError::bad_args(format!("`{field}` oltre 1024 byte")).because(
+                "host.link.too_long_bytes",
+                vec![Arg::text("what", field), Arg::int("max", 1024)],
+            ),
+        );
     }
     if contains_nul(value) {
-        return Err(AutomationError::bad_args(format!("`{field}` con NUL")));
+        return Err(AutomationError::bad_args(format!("`{field}` con NUL"))
+            .because("host.link.bad_chars", vec![Arg::text("what", field)]));
     }
     // Recinto esterno+tolleranza identici al contratto: `\` -> `/`, via
     // `from_outside`, poi `check`. Per i nomi nuovi (create/daily) la
     // portabilità stretta, per gli esistenti il solo recinto+macchina.
     let clean = fub_abi::rules::path_policy::from_outside(value);
     if clean.is_empty() {
-        return Err(AutomationError::bad_args(format!("`{field}` vuoto")));
+        return Err(AutomationError::bad_args(format!("`{field}` vuoto"))
+            .because("host.link.empty", vec![Arg::text("what", field)]));
     }
     // Rifiuto esplicito di assoluti/drive/`..`: `from_outside` spoglia le
     // barre iniziali per cortesia, ma `C:` e `..` restano visibili a `check`.
@@ -334,6 +385,7 @@ pub(crate) fn validate_target_path(
     };
     fub_abi::rules::path_policy::check(&clean, naming).map_err(|why| {
         AutomationError::bad_args(format!("`{field}` non nomina dentro il vault: {why}"))
+            .because("host.link.outside", vec![Arg::text("what", field)])
     })?;
     Ok(())
 }
@@ -368,15 +420,22 @@ pub fn validate_envelope(envelope: &CaptureEnvelope) -> Result<(), AutomationErr
 /// non vuoto, al più 256 caratteri, senza controlli.
 fn validate_nonce(nonce: &str) -> Result<(), AutomationError> {
     if nonce.trim().is_empty() {
-        return Err(AutomationError::bad_args("`nonce` vuoto"));
+        return Err(AutomationError::bad_args("`nonce` vuoto")
+            .because("host.link.empty", vec![Arg::text("what", "nonce")]));
     }
     if nonce.chars().count() > NONCE_MAX_CHARS {
-        return Err(AutomationError::bad_args("`nonce` oltre 256 caratteri"));
+        return Err(
+            AutomationError::bad_args("`nonce` oltre 256 caratteri").because(
+                "host.link.too_long_chars",
+                vec![Arg::text("what", "nonce"), Arg::int("max", 256)],
+            ),
+        );
     }
     if has_control(nonce) || contains_nul(nonce) {
-        return Err(AutomationError::bad_args(
-            "`nonce` con caratteri di controllo",
-        ));
+        return Err(
+            AutomationError::bad_args("`nonce` con caratteri di controllo")
+                .because("host.link.bad_chars", vec![Arg::text("what", "nonce")]),
+        );
     }
     Ok(())
 }
@@ -387,9 +446,15 @@ fn validate_nonce(nonce: &str) -> Result<(), AutomationError> {
 /// clipper, perché un valore diverso è un errore di chi costruisce la cattura.
 fn validate_origin(origin: &str) -> Result<(), AutomationError> {
     if origin != CLIPPER_ORIGIN {
-        return Err(AutomationError::bad_args(format!(
-            "`origin` deve essere `{CLIPPER_ORIGIN}`"
-        )));
+        return Err(
+            AutomationError::bad_args(format!("`origin` deve essere `{CLIPPER_ORIGIN}`")).because(
+                "host.link.only",
+                vec![
+                    Arg::text("what", "origin"),
+                    Arg::text("value", CLIPPER_ORIGIN),
+                ],
+            ),
+        );
     }
     Ok(())
 }
@@ -401,23 +466,31 @@ fn validate_properties(
 ) -> Result<(), AutomationError> {
     for key in props.keys() {
         if key.trim().is_empty() {
-            return Err(AutomationError::bad_args("`properties` con chiave vuota"));
+            return Err(AutomationError::bad_args("`properties` con chiave vuota")
+                .because("host.link.properties", vec![]));
         }
         if key.len() > 128 {
-            return Err(AutomationError::bad_args(
-                "`properties` con chiave oltre 128 byte",
-            ));
+            return Err(
+                AutomationError::bad_args("`properties` con chiave oltre 128 byte")
+                    .because("host.link.properties", vec![]),
+            );
         }
         if has_control(key) {
-            return Err(AutomationError::bad_args(
-                "`properties` con chiave di controllo",
-            ));
+            return Err(
+                AutomationError::bad_args("`properties` con chiave di controllo")
+                    .because("host.link.properties", vec![]),
+            );
         }
     }
     let encoded = serde_json::to_string(props)
         .map_err(|e| AutomationError::bad_args(format!("`properties` non serializzabili: {e}")))?;
     if encoded.len() > PROPERTIES_MAX_BYTES {
-        return Err(AutomationError::bad_args("`properties` oltre 64KiB"));
+        return Err(
+            AutomationError::bad_args("`properties` oltre 64KiB").because(
+                "host.link.too_large",
+                vec![Arg::text("what", "properties"), Arg::text("size", "64 KiB")],
+            ),
+        );
     }
     Ok(())
 }
@@ -432,10 +505,14 @@ pub fn validate_capture_v1(payload: &CapturePayloadV1) -> Result<(), AutomationE
     }
     validate_title(&payload.title)?;
     if payload.markdown.trim().is_empty() {
-        return Err(AutomationError::bad_args("`markdown` vuoto"));
+        return Err(AutomationError::bad_args("`markdown` vuoto")
+            .because("host.link.empty", vec![Arg::text("what", "markdown")]));
     }
     if payload.markdown.len() > MARKDOWN_MAX_BYTES {
-        return Err(AutomationError::bad_args("`markdown` oltre 1MiB"));
+        return Err(AutomationError::bad_args("`markdown` oltre 1MiB").because(
+            "host.link.too_large",
+            vec![Arg::text("what", "markdown"), Arg::text("size", "1 MiB")],
+        ));
     }
     if let Some(url) = &payload.source_url {
         validate_source_url(url)?;
@@ -467,7 +544,8 @@ pub fn validate_capture_v1(payload: &CapturePayloadV1) -> Result<(), AutomationE
             {
                 return Err(AutomationError::bad_args(
                     "`target.note` richiesta per append/prepend",
-                ));
+                )
+                .because("host.link.note_needed", vec![]));
             }
         }
         CaptureMode::Create | CaptureMode::Daily => {}
@@ -480,13 +558,20 @@ pub fn validate_capture_v1(payload: &CapturePayloadV1) -> Result<(), AutomationE
 /// controllo, perché diventa la riga `# {title}` del documento.
 pub(crate) fn validate_title(title: &str) -> Result<(), AutomationError> {
     if title.trim().is_empty() {
-        return Err(AutomationError::bad_args("`title` vuoto"));
+        return Err(AutomationError::bad_args("`title` vuoto")
+            .because("host.link.empty", vec![Arg::text("what", "title")]));
     }
     if title.chars().count() > TITLE_MAX_CHARS {
-        return Err(AutomationError::bad_args("`title` oltre 512 caratteri"));
+        return Err(
+            AutomationError::bad_args("`title` oltre 512 caratteri").because(
+                "host.link.too_long_chars",
+                vec![Arg::text("what", "title"), Arg::int("max", 512)],
+            ),
+        );
     }
     if has_control(title) {
-        return Err(AutomationError::bad_args("`title` con a-capo o controllo"));
+        return Err(AutomationError::bad_args("`title` con a-capo o controllo")
+            .because("host.link.bad_chars", vec![Arg::text("what", "title")]));
     }
     Ok(())
 }
@@ -496,27 +581,37 @@ pub(crate) fn validate_title(title: &str) -> Result<(), AutomationError> {
 /// condiviso.
 pub fn validate_source_url(url: &str) -> Result<(), AutomationError> {
     if url.trim().is_empty() {
-        return Err(AutomationError::bad_args("`source_url` vuota"));
+        return Err(AutomationError::bad_args("`source_url` vuota")
+            .because("host.link.empty", vec![Arg::text("what", "source_url")]));
     }
     if url.len() > SOURCE_URL_MAX_BYTES {
-        return Err(AutomationError::bad_args("`source_url` oltre 2048 byte"));
+        return Err(
+            AutomationError::bad_args("`source_url` oltre 2048 byte").because(
+                "host.link.too_long_bytes",
+                vec![Arg::text("what", "source_url"), Arg::int("max", 2048)],
+            ),
+        );
     }
     if has_control(url) || contains_nul(url) || url.contains(' ') {
-        return Err(AutomationError::bad_args(
-            "`source_url` con spazi/controllo",
-        ));
+        return Err(
+            AutomationError::bad_args("`source_url` con spazi/controllo")
+                .because("host.link.web_address", vec![]),
+        );
     }
     let lower = url.to_ascii_lowercase();
     if !(lower.starts_with("http://") || lower.starts_with("https://")) {
-        return Err(AutomationError::bad_args("`source_url` solo http/https"));
+        return Err(AutomationError::bad_args("`source_url` solo http/https")
+            .because("host.link.web_address", vec![]));
     }
     let after = url.split_once("://").map(|(_, after)| after).unwrap_or("");
     let host = after.split(['/', '?', '#']).next().unwrap_or("");
     if host.is_empty() {
-        return Err(AutomationError::bad_args("`source_url` senza host"));
+        return Err(AutomationError::bad_args("`source_url` senza host")
+            .because("host.link.web_address", vec![]));
     }
     if host.contains('@') {
-        return Err(AutomationError::bad_args("`source_url` senza credenziali"));
+        return Err(AutomationError::bad_args("`source_url` senza credenziali")
+            .because("host.link.web_address", vec![]));
     }
     Ok(())
 }
@@ -815,21 +910,27 @@ fn parse_query_pairs(query: &str) -> Result<Vec<(String, String)>, AutomationErr
         };
         let key = decode_param(raw_key).trim().to_string();
         if key.is_empty() {
-            return Err(AutomationError::bad_args("parametro senza nome"));
+            return Err(AutomationError::bad_args("parametro senza nome")
+                .because("host.link.unnamed", vec![]));
         }
         if !seen.insert(key.clone()) {
-            return Err(AutomationError::bad_args(format!(
-                "parametro `{key}` duplicato"
-            )));
+            return Err(
+                AutomationError::bad_args(format!("parametro `{key}` duplicato"))
+                    .because("host.link.twice", vec![Arg::text("what", &*key)]),
+            );
         }
         if key.len() > 128 {
-            return Err(AutomationError::bad_args("nome parametro oltre 128 byte"));
+            return Err(AutomationError::bad_args("nome parametro oltre 128 byte")
+                .because("host.link.unnamed", vec![]));
         }
         let value = decode_param(raw_value);
         if value.len() > MARKDOWN_MAX_BYTES {
-            return Err(AutomationError::bad_args(format!(
-                "parametro `{key}` oltre 1MiB"
-            )));
+            return Err(
+                AutomationError::bad_args(format!("parametro `{key}` oltre 1MiB")).because(
+                    "host.link.too_large",
+                    vec![Arg::text("what", &*key), Arg::text("size", "1 MiB")],
+                ),
+            );
         }
         out.push((key, value));
     }
@@ -850,28 +951,40 @@ fn ensure_no_traversal(field: &str, value: &str, is_new: bool) -> Result<(), Aut
 
 fn validate_heading(value: &str) -> Result<(), AutomationError> {
     if value.trim().is_empty() {
-        return Err(AutomationError::bad_args("`heading` vuoto"));
+        return Err(AutomationError::bad_args("`heading` vuoto")
+            .because("host.link.empty", vec![Arg::text("what", "heading")]));
     }
     if value.len() > 1024 {
-        return Err(AutomationError::bad_args("`heading` oltre 1024 byte"));
+        return Err(
+            AutomationError::bad_args("`heading` oltre 1024 byte").because(
+                "host.link.too_long_bytes",
+                vec![Arg::text("what", "heading"), Arg::int("max", 1024)],
+            ),
+        );
     }
     if contains_nul(value) || has_control(value) {
-        return Err(AutomationError::bad_args("`heading` con controllo"));
+        return Err(AutomationError::bad_args("`heading` con controllo")
+            .because("host.link.bad_chars", vec![Arg::text("what", "heading")]));
     }
     Ok(())
 }
 
 fn validate_block(value: &str) -> Result<(), AutomationError> {
     if value.trim().is_empty() {
-        return Err(AutomationError::bad_args("`block` vuoto"));
+        return Err(AutomationError::bad_args("`block` vuoto")
+            .because("host.link.empty", vec![Arg::text("what", "block")]));
     }
     if value.len() > 256 {
-        return Err(AutomationError::bad_args("`block` oltre 256 byte"));
+        return Err(AutomationError::bad_args("`block` oltre 256 byte").because(
+            "host.link.too_long_bytes",
+            vec![Arg::text("what", "block"), Arg::int("max", 256)],
+        ));
     }
     if value.contains(['#', '?', '&', '/']) || contains_nul(value) || has_control(value) {
-        return Err(AutomationError::bad_args(
-            "`block` con caratteri non ammessi",
-        ));
+        return Err(
+            AutomationError::bad_args("`block` con caratteri non ammessi")
+                .because("host.link.bad_chars", vec![Arg::text("what", "block")]),
+        );
     }
     Ok(())
 }
@@ -879,19 +992,22 @@ fn validate_block(value: &str) -> Result<(), AutomationError> {
 fn validate_date(value: &str) -> Result<(), AutomationError> {
     let parts: Vec<&str> = value.split('-').collect();
     if parts.len() != 3 || parts[0].len() != 4 || parts[1].len() != 2 || parts[2].len() != 2 {
-        return Err(AutomationError::bad_args("`date` deve essere YYYY-MM-DD"));
+        return Err(AutomationError::bad_args("`date` deve essere YYYY-MM-DD")
+            .because("host.link.date", vec![]));
     }
-    let year: u32 = parts[0]
-        .parse()
-        .map_err(|_| AutomationError::bad_args("`date` anno non numerico"))?;
-    let month: u32 = parts[1]
-        .parse()
-        .map_err(|_| AutomationError::bad_args("`date` mese non numerico"))?;
-    let day: u32 = parts[2]
-        .parse()
-        .map_err(|_| AutomationError::bad_args("`date` giorno non numerico"))?;
+    let year: u32 = parts[0].parse().map_err(|_| {
+        AutomationError::bad_args("`date` anno non numerico").because("host.link.date", vec![])
+    })?;
+    let month: u32 = parts[1].parse().map_err(|_| {
+        AutomationError::bad_args("`date` mese non numerico").because("host.link.date", vec![])
+    })?;
+    let day: u32 = parts[2].parse().map_err(|_| {
+        AutomationError::bad_args("`date` giorno non numerico").because("host.link.date", vec![])
+    })?;
     if !(1970..=2100).contains(&year) || !(1..=12).contains(&month) || !(1..=31).contains(&day) {
-        return Err(AutomationError::bad_args("`date` fuori intervallo"));
+        return Err(
+            AutomationError::bad_args("`date` fuori intervallo").because("host.link.date", vec![])
+        );
     }
     // Giorni per mese con bisestile: il confine che nessuno prova.
     let leap = year.is_multiple_of(4) && (!year.is_multiple_of(100) || year.is_multiple_of(400));
@@ -902,7 +1018,8 @@ fn validate_date(value: &str) -> Result<(), AutomationError> {
         _ => 31,
     };
     if day > max_day {
-        return Err(AutomationError::bad_args("`date` giorno inesistente"));
+        return Err(AutomationError::bad_args("`date` giorno inesistente")
+            .because("host.link.date", vec![]));
     }
     Ok(())
 }
@@ -911,10 +1028,14 @@ fn validate_date(value: &str) -> Result<(), AutomationError> {
 /// Rifiuta traversal, azioni ignote e operazioni privilegiate implicite.
 pub fn parse_fub_uri(raw: &str) -> Result<FubUri, AutomationError> {
     if raw.len() > URI_MAX_BYTES {
-        return Err(AutomationError::bad_args("URI oltre 2MiB"));
+        return Err(AutomationError::bad_args("URI oltre 2MiB").because(
+            "host.link.too_large",
+            vec![Arg::text("what", "fub://…"), Arg::text("size", "2 MiB")],
+        ));
     }
     if contains_nul(raw) || has_control(raw) {
-        return Err(AutomationError::bad_args("URI con controllo"));
+        return Err(AutomationError::bad_args("URI con controllo")
+            .because("host.link.bad_chars", vec![Arg::text("what", "fub://…")]));
     }
     let rest = raw
         .strip_prefix("fub://")
@@ -925,12 +1046,15 @@ pub fn parse_fub_uri(raw: &str) -> Result<FubUri, AutomationError> {
     };
     // L'azione è l'authority: `fub://open`, mai `fub:///open` né path.
     if action_part.is_empty() {
-        return Err(AutomationError::bad_args("azione assente"));
+        return Err(
+            AutomationError::bad_args("azione assente").because("host.link.no_action", vec![])
+        );
     }
     if action_part.contains('/') || action_part.contains('#') {
-        return Err(AutomationError::bad_args(
-            "l'azione è l'authority, senza path",
-        ));
+        return Err(
+            AutomationError::bad_args("l'azione è l'authority, senza path")
+                .because("host.link.no_action", vec![]),
+        );
     }
     let action = action_part.trim().to_ascii_lowercase();
     let pairs = parse_query_pairs(query_part.unwrap_or(""))?;
@@ -963,14 +1087,22 @@ pub fn parse_fub_uri(raw: &str) -> Result<FubUri, AutomationError> {
         _ => {
             return Err(AutomationError::bad_args(format!(
                 "azione sconosciuta `{action}` (open|new|daily|unique|search|capture)"
-            )))
+            ))
+            .because(
+                "host.link.unknown_action",
+                vec![Arg::text("action", &*action)],
+            ))
         }
     };
     for (key, _) in &pairs {
         if !known.contains(&key.as_str()) {
             return Err(AutomationError::bad_args(format!(
                 "parametro `{key}` non dichiarato per `{action}`"
-            )));
+            ))
+            .because(
+                "host.link.unknown_param",
+                vec![Arg::text("what", &**key), Arg::text("action", &*action)],
+            ));
         }
     }
     // Vault comune: stesso recinto ovunque.
@@ -995,12 +1127,14 @@ pub fn parse_fub_uri(raw: &str) -> Result<FubUri, AutomationError> {
             }
             if let Some(s) = &split {
                 if s.len() > 64 || s.trim().is_empty() || has_control(s) {
-                    return Err(AutomationError::bad_args("`split` non valido"));
+                    return Err(AutomationError::bad_args("`split` non valido")
+                        .because("host.link.value", vec![Arg::text("what", "split")]));
                 }
             }
             if let Some(w) = &window {
                 if w.len() > 64 || w.trim().is_empty() || has_control(w) {
-                    return Err(AutomationError::bad_args("`window` non valido"));
+                    return Err(AutomationError::bad_args("`window` non valido")
+                        .because("host.link.value", vec![Arg::text("what", "window")]));
                 }
             }
             Ok(FubUri::Open {
@@ -1056,7 +1190,8 @@ pub fn parse_fub_uri(raw: &str) -> Result<FubUri, AutomationError> {
             }
             if let Some(p) = &prefix {
                 if p.trim().is_empty() || p.len() > 128 || has_control(p) || p.contains('/') {
-                    return Err(AutomationError::bad_args("`prefix` non valido"));
+                    return Err(AutomationError::bad_args("`prefix` non valido")
+                        .because("host.link.value", vec![Arg::text("what", "prefix")]));
                 }
             }
             Ok(FubUri::Unique {
@@ -1070,13 +1205,15 @@ pub fn parse_fub_uri(raw: &str) -> Result<FubUri, AutomationError> {
             let tag = lookup(&pairs, "tag");
             let folder = lookup(&pairs, "folder");
             if q.is_none() && tag.is_none() && folder.is_none() {
-                return Err(AutomationError::bad_args(
-                    "`search` vuole almeno q|tag|folder",
-                ));
+                return Err(
+                    AutomationError::bad_args("`search` vuole almeno q|tag|folder")
+                        .because("host.link.search_empty", vec![]),
+                );
             }
             if let Some(query) = &q {
                 if query.len() > 1024 || has_control(query) {
-                    return Err(AutomationError::bad_args("`q` non valida"));
+                    return Err(AutomationError::bad_args("`q` non valida")
+                        .because("host.link.value", vec![Arg::text("what", "q")]));
                 }
             }
             if let Some(t) = &tag {
@@ -1085,7 +1222,8 @@ pub fn parse_fub_uri(raw: &str) -> Result<FubUri, AutomationError> {
                     || t.contains(['#', ' ', '\t', '\n'])
                     || has_control(t)
                 {
-                    return Err(AutomationError::bad_args("`tag` non valido"));
+                    return Err(AutomationError::bad_args("`tag` non valido")
+                        .because("host.link.value", vec![Arg::text("what", "tag")]));
                 }
             }
             if let Some(f) = &folder {
@@ -1112,7 +1250,8 @@ pub fn parse_fub_uri(raw: &str) -> Result<FubUri, AutomationError> {
             }
             if let Some(m) = &markdown {
                 if m.trim().is_empty() || m.len() > MARKDOWN_MAX_BYTES {
-                    return Err(AutomationError::bad_args("`markdown` non valido"));
+                    return Err(AutomationError::bad_args("`markdown` non valido")
+                        .because("host.link.value", vec![Arg::text("what", "markdown")]));
                 }
             }
             if let Some(u) = &source_url {
@@ -1127,9 +1266,12 @@ pub fn parse_fub_uri(raw: &str) -> Result<FubUri, AutomationError> {
             }
             if let Some(v) = lookup(&pairs, "v") {
                 if v != CAPTURE_V1.to_string() {
-                    return Err(AutomationError::bad_args(format!(
-                        "`v` deve essere {CAPTURE_V1}"
-                    )));
+                    return Err(
+                        AutomationError::bad_args(format!("`v` deve essere {CAPTURE_V1}")).because(
+                            "host.link.only",
+                            vec![Arg::text("what", "v"), Arg::text("value", "1")],
+                        ),
+                    );
                 }
             }
             let nonce = lookup(&pairs, "nonce");
@@ -1141,18 +1283,25 @@ pub fn parse_fub_uri(raw: &str) -> Result<FubUri, AutomationError> {
             }
             if let Some(ts) = lookup(&pairs, "timestamp_ms") {
                 if !matches!(ts.parse::<u64>(), Ok(ms) if ms > 0) {
-                    return Err(AutomationError::bad_args("`timestamp_ms` non valido"));
+                    return Err(AutomationError::bad_args("`timestamp_ms` non valido")
+                        .because("host.link.value", vec![Arg::text("what", "timestamp_ms")]));
                 }
             }
             let properties = match lookup(&pairs, "properties") {
                 None => None,
                 Some(text) => {
                     if text.len() > PROPERTIES_MAX_BYTES {
-                        return Err(AutomationError::bad_args("`properties` oltre 64KiB"));
+                        return Err(
+                            AutomationError::bad_args("`properties` oltre 64KiB").because(
+                                "host.link.too_large",
+                                vec![Arg::text("what", "properties"), Arg::text("size", "64 KiB")],
+                            ),
+                        );
                     }
                     let props: serde_json::Map<String, serde_json::Value> =
                         serde_json::from_str(&text).map_err(|_| {
                             AutomationError::bad_args("`properties` non è un oggetto JSON")
+                                .because("host.link.properties", vec![])
                         })?;
                     validate_properties(&props)?;
                     Some(props)

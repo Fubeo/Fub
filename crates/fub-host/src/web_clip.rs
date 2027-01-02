@@ -241,7 +241,7 @@ pub(crate) fn invoke(
     validate_capture_v1(&payload).map_err(|why| {
         PluginError::BadArgs(Text::message(
             "host.web.clip.refused",
-            vec![Arg::text("why", why.to_string())],
+            vec![Arg::text("why", why.said(host, vault))],
         ))
     })?;
     let doc = crate::capture::apply(host, vault, &payload, None)?;
