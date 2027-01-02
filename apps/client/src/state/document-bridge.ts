@@ -546,8 +546,8 @@ async function attach(doc: string, vault: string, profileFor: ProfileFor, left: 
     return { request, handle: {
       channel: request.channel, surfaceId: request.surfaceId, doc: () => owner.id,
       freeze: () => {
-        if (!scoped()) return Promise.reject(new Error("Finestra non connessa alla sessione"));
-        if (endpoint.drain) return Promise.reject(new Error("Drain già in corso"));
+        if (!scoped()) return Promise.reject(new Error(t("windows.error.session_changed")));
+        if (endpoint.drain) return Promise.reject(new Error(t("windows.error.already_closing")));
         const token = unique();
         endpoint.late = null;
         return new Promise<void>((resolve, reject) => {
@@ -577,7 +577,7 @@ async function attach(doc: string, vault: string, profileFor: ProfileFor, left: 
       dispose: () => {
         if (disposed) return Promise.resolve();
         if (disposing) return disposing;
-        if (endpoint.drain) return Promise.reject(new Error("Drain in corso: impossibile rilasciare la sessione"));
+        if (endpoint.drain) return Promise.reject(new Error(t("windows.error.already_closing")));
         disposing = (async () => {
           releaseLease();
           // Si rilascia soltanto la propria sessione, sotto il suo nome di

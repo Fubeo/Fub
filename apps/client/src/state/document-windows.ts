@@ -570,7 +570,7 @@ async function abandonHung(entry: WindowEntry): Promise<void> {
       return;
     }
     if (!sameOwner(entry)) throw new Error(t("windows.error.changed_draining"));
-    if (!await saveConfirmed(entry)) throw new Error(t("windows.error.save_unconfirmed_doc", { doc: docOf(entry) }));
+    if (!await saveConfirmed(entry)) throw new Error(t("windows.error.save_unconfirmed"));
     await nativeClose(entry);
     return;
   }
@@ -696,13 +696,13 @@ export async function drainDocumentWindows(scope: "vault" | "app" = "vault"): Pr
     for (const entry of live) {
       if (saved.has(entry.owner)) continue;
       at = entry;
-      if (!await saveConfirmed(entry)) throw new Error(t("windows.error.save_unconfirmed_doc", { doc: docOf(entry) }));
+      if (!await saveConfirmed(entry)) throw new Error(t("windows.error.save_unconfirmed"));
       saved.add(entry.owner);
     }
     // A save may complete while a different local surface edits the same document.
     for (const entry of live) if (!ownerGone(entry) && (!sameOwner(entry) || documentSessions.isDirty(docOf(entry)))) {
       at = entry;
-      throw new Error(t("windows.error.changed_draining_doc", { doc: docOf(entry) }));
+      throw new Error(t("windows.error.changed_draining"));
     }
     for (const entry of frozen) await nativeClose(at = entry);
     for (const entry of hung) await abandonHung(at = entry);
