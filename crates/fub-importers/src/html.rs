@@ -17,8 +17,9 @@ use fub_abi::traits::HostApi;
 use fub_abi::transfer::{ImportProvider, ImportReport, ImportRequest, ImportSource, NoteLevel};
 use fub_abi::PluginError;
 
-use crate::common::{bad_args, content_hash_hex, resolve_destination, write_doc};
+use crate::common::{content_hash_hex, resolve_destination, write_doc};
 use crate::notes;
+use crate::source_errors::{self as errors, bad, bad_file, limit_mib};
 
 mod blocks;
 mod entities;
@@ -855,7 +856,7 @@ pub fn html_to_markdown(html: &str, opts: &ClipOptions) -> (String, Vec<ClipAsse
 
 pub fn clip_html(html: &str, opts: &ClipOptions) -> Result<ClipResult, PluginError> {
     if html.len() > MAX_INPUT {
-        return Err(bad_args("html exceeds 2 MiB"));
+        return Err(bad(errors::PAGE_TOO_BIG, vec![limit_mib(MAX_INPUT as u64)]));
     }
     let (body, mut assets, mut notes) = html_to_markdown(html, opts);
     let _ = &mut assets;
@@ -890,7 +891,7 @@ pub fn clip_html(html: &str, opts: &ClipOptions) -> Result<ClipResult, PluginErr
     let marker = "\n\n…[truncated to fit the 1 MiB capture limit]";
     let room = CAPTURE_LIMIT.saturating_sub(head.len());
     if room < marker.len() {
-        return Err(bad_args("frontmatter exceeds capture limit"));
+        return Err(bad(errors::PAGE_ADDRESS, Vec::new()));
     }
     let mut tail = if body.is_empty() {
         "(empty capture)".to_string()
@@ -952,22 +953,23 @@ impl ImportProvider for HtmlImport {
         request: &ImportRequest,
         host: &mut dyn HostApi,
     ) -> Result<ImportReport, PluginError> {
-        let big = |n| {
-            bad_args(format!(
-                "`{}` is {n} bytes (max 2 MiB of HTML)",
-                source.name
-            ))
+        let big = || {
+            let limit = limit_mib(MAX_INPUT as u64);
+            bad(
+                errors::FILE_TOO_BIG,
+                vec![errors::file(&source.name), limit],
+            )
         };
         if source.len() > MAX_INPUT as u64 {
-            return Err(big(source.len()));
+            return Err(big());
         }
         let (html, encoding) = crate::text::read(source, host, true)?;
         if html.len() > MAX_INPUT {
-            return Err(big(html.len() as u64));
+            return Err(big());
         }
         let stem = source
             .stem()
-            .ok_or_else(|| bad_args(format!("`{}` gives no usable document name", source.name)))?;
+            .ok_or_else(|| bad_file(errors::NAME_UNUSABLE, &source.name))?;
         let mut report = ImportReport::new(request.mode);
         report.log.extend(encoding);
         let wanted = request.destination(&format!("{stem}.md"));
@@ -1402,9 +1404,7 @@ mod tests {
             ..ClipOptions::default()
         };
         let err = clip_html("<p>ciao</p>", &opts).unwrap_err();
-        assert!(err
-            .to_string()
-            .contains("frontmatter exceeds capture limit"));
+        assert!(err.to_string().contains(errors::PAGE_ADDRESS));
     }
 
     #[test]
@@ -1438,7 +1438,8 @@ mod tests {
         let err = HtmlImport
             .import(&source, &ImportRequest::apply(), &mut host)
             .expect_err("rifiutato oltre MAX_INPUT");
-        assert!(matches!(err, PluginError::BadArgs(_)) && err.to_string().contains("max 2 MiB"));
+        assert!(matches!(err, PluginError::BadArgs(_)));
+        assert!(crate::notes::failed(&err).message.contains("max 2 MiB"));
     }
 
     #[test]

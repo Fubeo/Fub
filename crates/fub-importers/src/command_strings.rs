@@ -523,11 +523,13 @@ pub(crate) fn about_doc(key: &str, doc: impl std::fmt::Display) -> Text {
     Text::message(key, vec![Arg::text("doc", doc.to_string())])
 }
 
-/// Il catalogo dei comandi, una voce per lingua.
+/// Il catalogo dei comandi, una voce per lingua. Porta anche gli errori dei
+/// trasferimenti ([`crate::source_errors`]): un comando o un lavoro che si
+/// ferma ne dà uno, e l'host lo risolve con questo catalogo.
 pub fn catalog() -> Vec<StringCatalog> {
     let mut it = StringCatalog::new("it");
     let mut en = StringCatalog::new("en");
-    for (key, italian, english) in PHRASES {
+    for (key, italian, english) in PHRASES.iter().chain(crate::source_errors::PHRASES) {
         it = it.with(*key, *italian);
         en = en.with(*key, *english);
     }

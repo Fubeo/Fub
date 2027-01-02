@@ -39,6 +39,7 @@ use crate::common::{
     yaml_key, MAX_CSV_ROWS, MAX_DOCS_PER_IMPORT,
 };
 use crate::notes;
+use crate::source_errors::{self as errors, bad, bad_file};
 
 /// Riassunto di un import con la tabulazione scelta da chi importa.
 const SUMMARY_FORCED_TAB: &str = "transfer.csv.summary_forced_tab";
@@ -121,7 +122,7 @@ fn media_base(media: Option<&str>) -> Option<&str> {
 fn sniff_delimiter(text: &str) -> u8 {
     let mut best = (0u8, 1usize, b',');
     for delim in DELIMITERS {
-        let Ok(records) = parse_records(text, delim, SNIFFED_RECORDS) else {
+        let Some(records) = parse_records(text, delim, SNIFFED_RECORDS) else {
             continue;
         };
         let mut widths = records
@@ -160,12 +161,8 @@ fn declared_delimiter(text: &str) -> Option<(u8, &str)> {
 
 /// Minimal RFC-4180 reader: quotes, doubled quotes, embedded newlines.
 /// Returns the first `limit` logical records with their 1-based starting line
-/// numbers.
-fn parse_records(
-    text: &str,
-    delim: u8,
-    limit: usize,
-) -> Result<Vec<(usize, Vec<String>)>, PluginError> {
+/// numbers; `None` when a quoted field never closes.
+fn parse_records(text: &str, delim: u8, limit: usize) -> Option<Vec<(usize, Vec<String>)>> {
     let mut out: Vec<(usize, Vec<String>)> = Vec::new();
     let mut field = String::new();
     let mut row: Vec<String> = Vec::new();
@@ -215,13 +212,13 @@ fn parse_records(
         }
     }
     if in_quotes {
-        return Err(bad_args("CSV ends inside a quoted field"));
+        return None;
     }
     if !field.is_empty() || !row.is_empty() {
         row.push(field);
         out.push((start_line, row));
     }
-    Ok(out)
+    Some(out)
 }
 
 fn infer_scalar(raw: &str) -> (String, bool) {
@@ -242,7 +239,12 @@ pub struct CsvTable {
     pub lines: Vec<usize>,
 }
 
-pub fn parse_table(text: &str, forced_delim: Option<u8>) -> Result<CsvTable, PluginError> {
+/// The table in `text`; errors name the file as `name`.
+pub fn parse_table(
+    text: &str,
+    name: &str,
+    forced_delim: Option<u8>,
+) -> Result<CsvTable, PluginError> {
     // Excel's «CSV UTF-8» opens with a byte order mark: it is not part of the
     // first column's name, and it would hide the quotes around it.
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
@@ -253,26 +255,32 @@ pub fn parse_table(text: &str, forced_delim: Option<u8>) -> Result<CsvTable, Plu
     let delim = forced_delim
         .or(declared)
         .unwrap_or_else(|| sniff_delimiter(text));
-    let mut records = parse_records(text, delim, usize::MAX)?;
+    let mut records =
+        parse_records(text, delim, usize::MAX).ok_or_else(|| bad_file(errors::CSV_QUOTE, name))?;
     for (line, _) in &mut records {
         *line += skipped;
     }
     if records.is_empty() {
-        return Err(bad_args("CSV source has no rows"));
+        return Err(bad_file(errors::NOTHING_TO_IMPORT, name));
     }
     let headers: Vec<String> = records[0].1.iter().map(|h| h.trim().to_string()).collect();
     if headers.iter().all(|h| h.is_empty()) {
-        return Err(bad_args("CSV header row is empty"));
+        return Err(bad_file(errors::CSV_HEADER, name));
     }
     let width = headers.len().max(1);
     let mut rows = Vec::new();
     let mut lines = Vec::new();
     for (ln, mut rec) in records.into_iter().skip(1) {
         if rec.len() > width {
-            return Err(bad_args(format!(
-                "CSV row at line {ln} has {} cells but header has {width}",
-                rec.len()
-            )));
+            return Err(bad(
+                errors::CSV_WIDTH,
+                vec![
+                    errors::file(name),
+                    notes::count("line", ln),
+                    notes::count("cells", rec.len()),
+                    notes::count("width", width),
+                ],
+            ));
         }
         if rec.iter().all(|c| c.trim().is_empty()) {
             continue;
@@ -281,7 +289,10 @@ pub fn parse_table(text: &str, forced_delim: Option<u8>) -> Result<CsvTable, Plu
         rows.push(rec);
         lines.push(ln);
         if rows.len() > MAX_CSV_ROWS {
-            return Err(bad_args(format!("CSV exceeds {MAX_CSV_ROWS} rows")));
+            return Err(bad(
+                errors::CSV_TOO_LONG,
+                vec![errors::file(name), errors::limit(MAX_CSV_ROWS)],
+            ));
         }
     }
     Ok(CsvTable {
@@ -458,7 +469,7 @@ impl ImportProvider for CsvImport {
                 None
             }
         });
-        let table = parse_table(&text, forced)?;
+        let table = parse_table(&text, &source.name, forced)?;
         let mut report = ImportReport::new(request.mode);
         report.log.extend(encoding);
         let stem_base = source
@@ -572,10 +583,8 @@ impl ExportProvider for CsvExport {
                     continue;
                 }
             };
-            if source.len() > 32 * 1024 * 1024 {
-                return Err(bad_args(format!(
-                    "`{doc}` exceeds the 32 MiB CSV row limit"
-                )));
+            if source.len() > MAX_EXPORTED_DOC {
+                return Err(too_big(doc));
             }
             readable += 1;
             let (fm, _) = match note_parts(host, doc, &source) {
@@ -596,9 +605,7 @@ impl ExportProvider for CsvExport {
             }
         }
         if readable == 0 {
-            return Err(bad_args(
-                "none of the selected documents could be read as CSV input",
-            ));
+            return Err(bad(errors::EXPORT_NOTHING_READ, Vec::new()));
         }
         let mut header = vec!["doc".to_string(), "body".to_string()];
         header.extend(keys.iter().cloned());
@@ -635,10 +642,8 @@ impl ExportProvider for CsvExport {
                     continue;
                 }
             };
-            if source.len() > 32 * 1024 * 1024 {
-                return Err(bad_args(format!(
-                    "`{doc}` exceeds the 32 MiB CSV row limit"
-                )));
+            if source.len() > MAX_EXPORTED_DOC {
+                return Err(too_big(doc));
             }
             // Un errore qui è già nel resoconto, dal primo giro.
             let (fm, body) = note_parts(host, doc, &source)
@@ -702,6 +707,19 @@ fn csv_line(cells: &[impl AsRef<str>]) -> String {
     line
 }
 
+/// Una nota più grande di così non entra in una riga del CSV.
+const MAX_EXPORTED_DOC: usize = 32 * 1024 * 1024;
+
+fn too_big(doc: &DocId) -> PluginError {
+    bad(
+        errors::EXPORT_DOC_TOO_BIG,
+        vec![
+            Arg::text("doc", doc.as_str()),
+            errors::limit_mib(MAX_EXPORTED_DOC as u64),
+        ],
+    )
+}
+
 /// Le proprietà e il corpo di una nota **come li legge il suo formato**: il
 /// frontmatter è quello del modello
 /// ([`read_model`](fub_abi::traits::VaultRead::read_model), il parse YAML del
@@ -726,9 +744,10 @@ fn note_parts<'a>(
         Ok(None) => Ok((model.frontmatter.0, source)),
         // Il modello non viene da questo testo: il file è cambiato fra le due
         // letture, e tagliare a quello span taglierebbe a caso.
-        Err(_) => Err(PluginError::Internal(
-            format!("`{doc}` changed while it was being exported").into(),
-        )),
+        Err(_) => Err(PluginError::Internal(errors::said(
+            errors::EXPORT_DOC_CHANGED,
+            vec![Arg::text("doc", doc.as_str())],
+        ))),
     }
 }
 
@@ -759,7 +778,7 @@ mod tests {
     // IMP-712: una colonna con spazi o accenti è una proprietà come le altre;
     // la chiave prende le virgolette solo quando YAML le chiede.
     fn columns(text: &str) -> (u8, Vec<String>, Vec<Vec<String>>) {
-        let table = parse_table(text, None).expect("the CSV reads");
+        let table = parse_table(text, "a.csv", None).expect("the CSV reads");
         (table.delimiter, table.headers, table.rows)
     }
 
@@ -795,7 +814,8 @@ mod tests {
 
     #[test]
     fn the_first_line_of_excel_names_the_delimiter() {
-        let table = parse_table("\u{feff}sep=;\r\nNome;Voto\r\nAda;9,5\r\n", None).unwrap();
+        let table =
+            parse_table("\u{feff}sep=;\r\nNome;Voto\r\nAda;9,5\r\n", "a.csv", None).unwrap();
         assert_eq!(table.delimiter, b';');
         assert_eq!(table.headers, ["Nome", "Voto"]);
         assert_eq!(table.lines, [3]);
@@ -823,7 +843,7 @@ mod tests {
 
     /// Le righe di un CSV esportato, cella per cella (virgolette CSV tolte).
     fn csv_rows(text: &str) -> Vec<Vec<String>> {
-        let table = parse_table(text, Some(b',')).unwrap();
+        let table = parse_table(text, "a.csv", Some(b',')).unwrap();
         let mut rows = vec![table.headers];
         rows.extend(table.rows);
         rows

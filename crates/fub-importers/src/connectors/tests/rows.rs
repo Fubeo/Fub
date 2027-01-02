@@ -84,7 +84,8 @@ fn a_row_that_does_not_read_keeps_its_properties_and_the_others_go_on() {
     assert!(
         said(&report)
             .iter()
-            .any(|m| m.contains("Cena") && m.contains("403")),
+            .any(|m| m.contains("Cena") && m.contains("could not be read"))
+            && said(&report).iter().any(|m| m.contains("HTTP 403")),
         "{:?}",
         said(&report)
     );

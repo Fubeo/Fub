@@ -394,7 +394,7 @@ impl Layout {
             let Some(text) = content(&database.csv) else {
                 continue;
             };
-            let table = match parse_table(text, None) {
+            let table = match parse_table(text, last(&database.csv), None) {
                 Ok(table) => table,
                 Err(error) => {
                     database.error = Some(error);
@@ -490,10 +490,13 @@ impl Layout {
             return Some(DatabaseEntry {
                 notes: Vec::new(),
                 info: Vec::new(),
-                warnings: vec![notes::message(
-                    notes::NOTION_DATABASE_FAILED,
-                    vec![Arg::text("name", shown), notes::reason(error)],
-                )],
+                warnings: vec![
+                    notes::message(
+                        notes::NOTION_DATABASE_FAILED,
+                        vec![Arg::text("name", shown)],
+                    ),
+                    notes::failure(error),
+                ],
             });
         }
         let Some(table) = &database.table else {
@@ -1161,7 +1164,7 @@ mod tests {
          Sprint 5,\"November 30, 2026 9:00 AM → 5:00 PM\",,\"December 4, 2026\",\"2026-10-01\"\n";
 
     fn sprint_rows() -> (CsvTable, Vec<Kind>) {
-        let table = parse_table(SPRINTS, None).expect("the CSV reads");
+        let table = parse_table(SPRINTS, "a.csv", None).expect("the CSV reads");
         let kinds = (0..table.headers.len())
             .map(|column| column_kind(table.rows.iter().map(|row| row[column].as_str())))
             .collect();
@@ -1201,7 +1204,7 @@ mod tests {
         );
         // Una colonna di testo con una sola data ISO scritta a mano non si
         // segnala: non era una data di Notion.
-        let table = parse_table("Nome,Nota\na,2026-10-02\nb,ciao\n", None).expect("reads");
+        let table = parse_table("Nome,Nota\na,2026-10-02\nb,ciao\n", "a.csv", None).expect("reads");
         let kinds = vec![Kind::Text, Kind::Text];
         assert!(mixed_date_columns(&table, &kinds).is_empty());
     }

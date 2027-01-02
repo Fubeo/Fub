@@ -49,6 +49,7 @@ use fub_abi::PluginError;
 use self::addresses::Files;
 use crate::common::bad_args;
 use crate::notes;
+use crate::source_errors as errors;
 
 mod addresses;
 
@@ -167,12 +168,13 @@ impl ExportProvider for HtmlExport {
         }
         let docs = request.selection.resolve(host)?;
         if docs.is_empty() {
-            return Err(bad_args("niente di scelto: l'HTML sarebbe vuoto"));
+            return Err(errors::bad(errors::EXPORT_NOTHING_CHOSEN, Vec::new()));
         }
         if docs.len() > MAX_DOCUMENTS {
-            return Err(bad_args(format!(
-                "più di {MAX_DOCUMENTS} note: esportane meno alla volta"
-            )));
+            return Err(errors::bad(
+                errors::EXPORT_TOO_MANY,
+                vec![errors::limit(MAX_DOCUMENTS)],
+            ));
         }
         let with_comments = request.flag(OPTION_COMMENTS, false);
         let mut report = ExportReport::default();
@@ -191,7 +193,7 @@ impl ExportProvider for HtmlExport {
                         notes::warning(NOT_RENDERED, vec![notes::reason(&error)])
                             .about(doc.to_string()),
                     );
-                    first_refused.get_or_insert_with(|| error.to_string());
+                    first_refused.get_or_insert_with(|| error.message().to_string());
                     continue;
                 }
             };
@@ -208,12 +210,13 @@ impl ExportProvider for HtmlExport {
         if report.artifacts.is_empty() {
             // La ragione della prima che non si è resa: con una nota sola è
             // l'unica, e un «non si rende» senza perché non aiuta nessuno.
-            let why = first_refused
-                .map(|error| format!(": {error}"))
-                .unwrap_or_default();
-            return Err(bad_args(format!(
-                "nessuna delle note scelte si rende in HTML{why}"
-            )));
+            return Err(match first_refused {
+                Some(why) => errors::bad(
+                    errors::EXPORT_NOTHING_RENDERED_WHY,
+                    vec![Arg::text("detail", why)],
+                ),
+                None => errors::bad(errors::EXPORT_NOTHING_RENDERED, Vec::new()),
+            });
         }
         Ok(report)
     }

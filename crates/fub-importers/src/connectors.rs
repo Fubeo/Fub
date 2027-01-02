@@ -39,12 +39,11 @@ use fub_abi::PluginError;
 use fub_abi::model::DocId;
 use fub_abi::rules::path::resolution_key;
 
-use crate::common::{
-    bad_args, is_cancelled, resolve_destination, title_file_stem, write_asset, write_doc,
-};
+use crate::common::{is_cancelled, resolve_destination, title_file_stem, write_asset, write_doc};
 use crate::notes;
 use crate::notion;
 use crate::notion_api_properties::{front_matter_lines, link_values, PropertyReport};
+use crate::source_errors::{self as errors, bad};
 
 /// Un 429 del connettore: il giro aspetta `{wait}` secondi e riprova (`{attempt}` di `{retries}`).
 const RATE_LIMITED: &str = "transfer.connector.rate_limited";
@@ -72,7 +71,7 @@ const ROW_FORMULA_KEPT: &str = "transfer.connector.row_formula_kept";
 const ROW_ROLLUP_KEPT: &str = "transfer.connector.row_rollup_kept";
 /// Una riga Notion di cui non si è letto il contenuto: `{title}`, `{reason}`.
 const ROW_CONTENT_FAILED: &str = "transfer.connector.row_content_failed";
-/// Una relazione di cui Notion ha dato solo le prime voci: `{title}`, `{property}`, `{reason}`.
+/// Una relazione di cui Notion ha dato solo le prime voci: `{title}`, `{property}`; il perché è la riga dopo.
 const RELATION_CUT: &str = "transfer.connector.relation_cut";
 /// Il tetto dei blocchi di un database: `{count}` righe senza il contenuto.
 const ROWS_WITHOUT_CONTENT: &str = "transfer.connector.rows_without_content";
@@ -141,13 +140,13 @@ pub(crate) const PHRASES: &[crate::notes::Phrase] = &[
     ),
     (
         ROW_CONTENT_FAILED,
-        "Riga «{title}»: il contenuto della pagina non è stato letto ({reason}); la nota ha solo le proprietà",
-        "row `{title}`: the page content could not be read ({reason}); the note only has the properties",
+        "Riga «{title}»: il contenuto della pagina non è stato letto; la nota ha solo le proprietà",
+        "row `{title}`: the page content could not be read; the note only has the properties",
     ),
     (
         RELATION_CUT,
-        "Riga «{title}»: della relazione «{property}» sono entrate solo le prime voci ({reason})",
-        "row `{title}`: only the first entries of the relation `{property}` came in ({reason})",
+        "Riga «{title}»: della relazione «{property}» sono entrate solo le prime voci",
+        "row `{title}`: only the first entries of the relation `{property}` came in",
     ),
     (
         ROWS_WITHOUT_CONTENT,
@@ -206,16 +205,15 @@ pub(crate) fn auth_token(
                 return Ok(v);
             }
         }
-        return Err(bad_args(format!(
-            "{owner}: `options.token_env={name}` is set but empty in this environment"
-        )));
+        return Err(bad(
+            errors::API_EMPTY_VARIABLE,
+            vec![errors::file(name), errors::service(owner)],
+        ));
     }
     if let Some(saved) = secrets.token(owner) {
         return Ok(saved);
     }
-    Err(bad_args(format!(
-        "{owner}: missing credential: save a token for `{owner}` on this machine, or set `options.token_env` naming an injected secret"
-    )))
+    Err(bad(errors::API_NO_TOKEN, vec![errors::service(owner)]))
 }
 
 pub(crate) fn fetch_json(
@@ -260,7 +258,14 @@ fn try_fetch_json(
             FetchError::Other(if is_cancelled(&e) {
                 e
             } else {
-                PluginError::Io(format!("{owner}: network failure for `{entry}`: {e}").into())
+                PluginError::Io(errors::said(
+                    errors::API_NETWORK,
+                    vec![
+                        errors::service(owner),
+                        Arg::text("entry", entry),
+                        Arg::text("detail", e.message().to_string()),
+                    ],
+                ))
             })
         })?;
         if resp.status == 429 && attempt <= MAX_RATE_RETRIES {
@@ -285,31 +290,16 @@ fn try_fetch_json(
             continue;
         }
         if !(200..300).contains(&resp.status) {
-            let hint = match resp.status {
-                401 | 403 => " (credential rejected; supply a fresh authorized token)",
-                404 => " (check the source id)",
-                _ => "",
-            };
-            // Authentication failures may echo secrets. No response body from
-            // those calls enters a report or persisted staging manifest.
-            let detail = if matches!(resp.status, 401 | 403) {
-                String::new()
-            } else {
-                let body = String::from_utf8_lossy(&resp.body);
-                format!(": {}", body.chars().take(500).collect::<String>())
-            };
             return Err(FetchError::Status(
                 resp.status,
-                bad_args(format!(
-                    "{owner}: HTTP {} for `{entry}`{hint}{detail}",
-                    resp.status
-                )),
+                errors::refused(owner, resp.status, entry, &resp.body),
             ));
         }
-        let value: serde_json::Value = serde_json::from_slice(&resp.body).map_err(|e| {
-            FetchError::Other(bad_args(format!(
-                "{owner}: response for `{entry}` is not JSON: {e}"
-            )))
+        let value: serde_json::Value = serde_json::from_slice(&resp.body).map_err(|_| {
+            FetchError::Other(bad(
+                errors::API_UNREADABLE,
+                vec![errors::service(owner), Arg::text("entry", entry)],
+            ))
         })?;
         return Ok((resp.status, value));
     }
@@ -355,9 +345,7 @@ impl NotionApiImport {
             .and_then(|v| v.as_str())
             .filter(|s| !s.is_empty())
             .map(str::to_string)
-            .ok_or_else(|| {
-                bad_args("notion: set `options.page_id` (or `options.database_id` for a database)")
-            })
+            .ok_or_else(|| bad(errors::NOTION_NO_PAGE, Vec::new()))
     }
 }
 
@@ -484,7 +472,10 @@ fn fetch_tree(
         {
             *budget += 1;
             if *budget > crate::common::MAX_ENTRIES {
-                return Err(bad_args("Notion page exceeds 10000 blocks"));
+                return Err(bad(
+                    errors::NOTION_TOO_MANY_BLOCKS,
+                    vec![errors::limit(crate::common::MAX_ENTRIES)],
+                ));
             }
             if block.get("has_children").and_then(|v| v.as_bool()) == Some(true) {
                 let child = block.get("id").and_then(|v| v.as_str()).map(str::to_string);
@@ -728,10 +719,10 @@ fn write_pages(
     report: &mut ImportReport,
 ) -> Result<(), PluginError> {
     if roots.iter().map(NotionPage::count).sum::<usize>() > crate::common::MAX_DOCS_PER_IMPORT {
-        return Err(bad_args(format!(
-            "Notion page tree exceeds {} pages",
-            crate::common::MAX_DOCS_PER_IMPORT
-        )));
+        return Err(bad(
+            errors::NOTION_TOO_MANY_PAGES,
+            vec![errors::limit(crate::common::MAX_DOCS_PER_IMPORT)],
+        ));
     }
     let mut placed = Vec::new();
     let mut names = std::collections::HashSet::from([resolution_key(FOLDER_PAGE)]);
@@ -1105,12 +1096,10 @@ impl RowContent {
                     return Err(e);
                 }
                 log.push(
-                    notes::warning(
-                        ROW_CONTENT_FAILED,
-                        vec![Arg::text("title", title), notes::reason(&e)],
-                    )
-                    .about(row.to_string()),
+                    notes::warning(ROW_CONTENT_FAILED, vec![Arg::text("title", title)])
+                        .about(row.to_string()),
                 );
+                log.push(notes::failed(&e).about(row.to_string()));
                 Ok(Vec::new())
             }
         }
@@ -1139,17 +1128,19 @@ fn whole_relations(
         match relation_items(net, token, &page, &id, log) {
             Ok(items) => prop["relation"] = serde_json::Value::Array(items),
             Err(e) if is_cancelled(&e) => return Err(e),
-            Err(e) => log.push(
-                notes::warning(
-                    RELATION_CUT,
-                    vec![
-                        Arg::text("title", title),
-                        Arg::text("property", name.as_str()),
-                        notes::reason(&e),
-                    ],
-                )
-                .about(page.clone()),
-            ),
+            Err(e) => {
+                log.push(
+                    notes::warning(
+                        RELATION_CUT,
+                        vec![
+                            Arg::text("title", title),
+                            Arg::text("property", name.as_str()),
+                        ],
+                    )
+                    .about(page.clone()),
+                );
+                log.push(notes::failed(&e).about(page.clone()));
+            }
         }
     }
     Ok(())

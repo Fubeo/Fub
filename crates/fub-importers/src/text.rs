@@ -12,8 +12,8 @@ use fub_abi::traits::TransferRead;
 use fub_abi::transfer::{ImportSource, TransferNote};
 use fub_abi::PluginError;
 
-use crate::common::bad_args;
 use crate::notes;
+use crate::source_errors::{self as errors, bad_file};
 
 /// Il file diceva la sua codifica (`{encoding}`), e il testo è stato convertito.
 const DECODED: &str = "transfer.text.decoded";
@@ -45,7 +45,7 @@ pub(crate) fn read(
     markup: bool,
 ) -> Result<(String, Option<TransferNote>), PluginError> {
     let (text, note) = decode(source.read_all(host)?, markup)
-        .ok_or_else(|| bad_args(format!("`{}` is not a text file", source.name)))?;
+        .ok_or_else(|| bad_file(errors::NOT_TEXT, &source.name))?;
     Ok((text, note.map(|note| note.about(source.name.clone()))))
 }
 

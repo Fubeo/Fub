@@ -34,7 +34,10 @@ fn only_the_404_status_falls_back_to_the_database() {
     let error = NotionApiImport::default()
         .import(&source, &notion_request(), &mut host)
         .unwrap_err();
-    assert!(error.to_string().contains("HTTP 502"), "{error}");
+    assert!(
+        notes::failed(&error).message.contains("HTTP 502"),
+        "{error}"
+    );
     assert_eq!(host.network_requests().len(), 1, "no second call");
 
     let mut host = MemoryHost::new()
@@ -265,7 +268,7 @@ fn the_saved_token_reaches_the_header_and_its_absence_fails_closed() {
         .import(&source, &request, &mut host)
         .unwrap_err();
     assert!(matches!(error, PluginError::BadArgs(_)), "{error}");
-    assert!(error.to_string().contains("save a token"), "{error}");
+    assert!(error.to_string().contains(errors::API_NO_TOKEN), "{error}");
     assert!(
         host.network_requests().is_empty(),
         "nessuna chiamata senza token"
@@ -280,7 +283,7 @@ fn the_saved_token_reaches_the_header_and_its_absence_fails_closed() {
     .import(&source, &request, &mut MemoryHost::new())
     .unwrap_err();
     assert!(
-        error.to_string().contains("airtable"),
+        error.to_string().contains("service=Airtable"),
         "il token di Notion non vale per Airtable: {error}"
     );
 }

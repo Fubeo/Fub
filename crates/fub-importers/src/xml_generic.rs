@@ -14,8 +14,9 @@ use fub_abi::traits::HostApi;
 use fub_abi::transfer::{ImportProvider, ImportReport, ImportRequest, ImportSource};
 use fub_abi::PluginError;
 
-use crate::common::{bad_args, resolve_destination, write_doc};
+use crate::common::{resolve_destination, write_doc};
 use crate::notes;
+use crate::source_errors::{self as errors, bad_file};
 use crate::xml_helper::{self, OpenTag, TreeSink};
 
 /// Un OPML senza elementi `outline`: il file è stato appiattito in modo generico.
@@ -65,10 +66,9 @@ pub(crate) fn flatten(
     report: &mut ImportReport,
 ) -> Result<String, PluginError> {
     let mut sink = TreeSink::default();
-    xml_helper::parse_str(text, &mut sink)
-        .map_err(|e| bad_args(format!("`{source_name}`: {e}")))?;
+    xml_helper::parse_str(text, source_name, &mut sink)?;
     if sink.lines.is_empty() && !sink.truncated {
-        return Err(bad_args(format!("`{source_name}`: no text content found")));
+        return Err(bad_file(errors::NOTHING_TO_IMPORT, source_name));
     }
     if sink.truncated {
         report
@@ -280,7 +280,7 @@ pub(crate) fn opml_to_markdown(
     report: &mut ImportReport,
 ) -> Result<String, PluginError> {
     let mut c = OutlineCollector::default();
-    xml_helper::parse_str(text, &mut c).map_err(|e| bad_args(format!("`{source_name}`: {e}")))?;
+    xml_helper::parse_str(text, source_name, &mut c)?;
     if c.outlines == 0 {
         // No outlines: fall back to the generic flattening, reported.
         let body = flatten(text, source_name, about, report)?;

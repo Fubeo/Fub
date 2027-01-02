@@ -45,6 +45,7 @@ use std::collections::HashSet;
 use fub_abi::edit::Revision;
 use fub_abi::locale::Locale;
 use fub_abi::model::DocId;
+use fub_abi::text::Arg;
 use fub_abi::traits::{DataRead, HostApi};
 use fub_abi::transfer::{
     ImportMode, ImportOutcome, ImportProvider, ImportReport, ImportSource, ImportedDocument,
@@ -55,6 +56,7 @@ use fub_abi::PluginError;
 use crate::command_strings as strings;
 use crate::common::{bad_args, content_hash_hex, MAX_MANIFEST_BYTES, MAX_TOTAL_UNCOMPRESSED};
 use crate::receipts::{self, Proof};
+use crate::source_errors as errors;
 use crate::template::{Importer, StagingManifest};
 
 const JOURNAL_SCHEMA: u32 = 1;
@@ -108,7 +110,7 @@ fn save(job: &str, journal: &Journal, host: &mut dyn HostApi) -> Result<(), Plug
     let raw = serde_json::to_vec(journal)
         .map_err(|e| bad_args(format!("commit journal cannot be serialized: {e}")))?;
     if raw.len() > MAX_JOURNAL_BYTES {
-        return Err(bad_args("commit journal exceeds 16 MiB"));
+        return Err(errors::bad(errors::JOURNAL_TOO_BIG, Vec::new()));
     }
     host.data_write(&journal_path(job), &raw)
 }
@@ -117,31 +119,30 @@ fn load(job: &str, host: &dyn DataRead) -> Result<Option<Journal>, PluginError> 
     StagingManifest::validate_job(job)?;
     let Some(raw) = host.data_read(&journal_path(job))? else {
         if host.data_read(&receipt_path(job))?.is_some() {
-            return Err(PluginError::Conflict(
-                format!("job `{job}` has a receipt without its preimage journal").into(),
-            ));
+            return Err(PluginError::Conflict(errors::said(
+                errors::JOURNAL_DAMAGED,
+                Vec::new(),
+            )));
         }
         return Ok(None);
     };
     if raw.len() > MAX_JOURNAL_BYTES {
-        return Err(bad_args("commit journal exceeds 16 MiB"));
+        return Err(errors::bad(errors::JOURNAL_DAMAGED, Vec::new()));
     }
     let mut journal: Journal = serde_json::from_slice(&raw)
-        .map_err(|e| bad_args(format!("commit journal unreadable: {e}")))?;
+        .map_err(|_| errors::bad(errors::JOURNAL_DAMAGED, Vec::new()))?;
     if journal.schema != JOURNAL_SCHEMA {
-        return Err(bad_args(format!(
-            "unsupported commit journal schema {}",
-            journal.schema
-        )));
+        return Err(errors::bad(errors::JOURNAL_DAMAGED, Vec::new()));
     }
     if let Some(receipt) = host.data_read(&receipt_path(job))? {
         // A torn receipt never destroys the immutable preimage journal.
         if receipt.len() <= MAX_JOURNAL_BYTES {
             if let Ok(saved) = serde_json::from_slice::<Journal>(&receipt) {
                 if saved.schema != JOURNAL_SCHEMA || saved.source_sha != journal.source_sha {
-                    return Err(PluginError::Conflict(
-                        "commit receipt has a different schema or source".into(),
-                    ));
+                    return Err(PluginError::Conflict(errors::said(
+                        errors::JOURNAL_DAMAGED,
+                        Vec::new(),
+                    )));
                 }
                 journal = saved;
             }
@@ -154,7 +155,7 @@ fn save_receipt(job: &str, journal: &Journal, host: &mut dyn HostApi) -> Result<
     let raw = serde_json::to_vec(journal)
         .map_err(|e| bad_args(format!("commit receipt cannot be serialized: {e}")))?;
     if raw.len() > MAX_JOURNAL_BYTES {
-        return Err(bad_args("commit receipt exceeds 16 MiB"));
+        return Err(errors::bad(errors::JOURNAL_TOO_BIG, Vec::new()));
     }
     host.data_write(&receipt_path(job), &raw)
 }
@@ -188,9 +189,10 @@ fn stable_read(
             Err(error) => return Err(error),
         }
     }
-    Err(PluginError::Conflict(
-        format!("`{doc}` keeps changing; no stable read").into(),
-    ))
+    Err(PluginError::Conflict(errors::said(
+        errors::DOC_UNSTABLE,
+        vec![Arg::text("doc", doc.as_str())],
+    )))
 }
 
 pub fn status(job: &str, host: &dyn DataRead) -> Result<&'static str, PluginError> {
@@ -229,19 +231,18 @@ fn commit_with(
 ) -> Result<ImportReport, PluginError> {
     let manifest = StagingManifest::load(job, host)?;
     if manifest.schema != 2 {
-        return Err(bad_args(
-            "legacy staging manifest has no request; prepare the source again",
-        ));
+        return Err(errors::bad(errors::PREVIEW_DAMAGED, Vec::new()));
     }
     let request = manifest
         .request
         .as_ref()
-        .ok_or_else(|| bad_args("staged import has no request"))?;
+        .ok_or_else(|| errors::bad(errors::PREVIEW_DAMAGED, Vec::new()))?;
     if let Some(journal) = load(job, host)? {
         if journal.source_sha != manifest.source_sha {
-            return Err(PluginError::Conflict(
-                "staging and commit journal name different sources".into(),
-            ));
+            return Err(PluginError::Conflict(errors::said(
+                errors::JOURNAL_DAMAGED,
+                Vec::new(),
+            )));
         }
         return journal.committed.ok_or_else(|| {
             PluginError::Conflict(strings::named(strings::ERR_INTERRUPTED, manifest.label()))
@@ -255,7 +256,7 @@ fn commit_with(
     };
     importer
         .check(&source)
-        .map_err(|_| bad_args("staged source no longer matches its importer"))?;
+        .map_err(|_| errors::bad_file(errors::NO_IMPORTER, &manifest.source_name))?;
     let mut dry = request.clone();
     dry.mode = ImportMode::Preview;
     let current_plan = importer.import(&source, &dry, host)?;
@@ -285,10 +286,7 @@ fn commit_with(
             _ => continue,
         };
         if !seen.insert(document.doc.clone()) {
-            return Err(bad_args(format!(
-                "plan targets `{}` more than once",
-                document.doc
-            )));
+            return Err(errors::bad_doc(errors::DOC_TWICE, document.doc.as_str()));
         }
         let (before, before_revision) = match stable_read(host, &document.doc)? {
             Some((bytes, revision)) => (Some(bytes), Some(revision)),
@@ -305,8 +303,9 @@ fn commit_with(
         }
         total = total.saturating_add(before.as_ref().map_or(0, |b| b.len() as u64));
         if total > MAX_TOTAL_UNCOMPRESSED {
-            return Err(bad_args(
-                "preimages exceed the 256 MiB backup limit; no targets changed",
+            return Err(errors::bad(
+                errors::BACKUP_TOO_BIG,
+                vec![errors::limit_mib(MAX_TOTAL_UNCOMPRESSED)],
             ));
         }
         let before_sha = before.as_ref().map(|b| content_hash_hex(b));
@@ -555,7 +554,7 @@ fn add_off_plan(
 /// di chi guarda ([`HostApi::user_locale`]): l'ultima strada prima della
 /// chiave nuda.
 fn needs_recovery(label: &str, reason: &PluginError, locale: &Locale) -> PluginError {
-    use fub_abi::text::{Arg, Strings, Text};
+    use fub_abi::text::{Strings, Text};
     let message = reason.message();
     if let Some(found) = message.as_message() {
         let whole = match found.key.as_str() {
@@ -671,11 +670,12 @@ pub fn rollback(job: &str, host: &mut dyn HostApi) -> Result<(), PluginError> {
         if matches!(step, Undo::Revert(_)) && entry.existed {
             let original = host
                 .data_read(&backup_path(job, index))?
-                .ok_or_else(|| bad_args(format!("preimage for `{}` is missing", entry.doc)))?;
+                .ok_or_else(|| errors::bad_doc(errors::BACKUP_LOST, entry.doc.as_str()))?;
             if entry.before_sha.as_deref() != Some(content_hash_hex(&original).as_str()) {
-                return Err(PluginError::Conflict(
-                    format!("preimage for `{}` is corrupt", entry.doc).into(),
-                ));
+                return Err(PluginError::Conflict(errors::said(
+                    errors::BACKUP_LOST,
+                    vec![Arg::text("doc", entry.doc.as_str())],
+                )));
             }
         }
         undo.push(step);
@@ -687,7 +687,7 @@ pub fn rollback(job: &str, host: &mut dyn HostApi) -> Result<(), PluginError> {
         if entry.existed {
             let original = host
                 .data_read(&backup_path(job, index))?
-                .ok_or_else(|| bad_args(format!("preimage for `{}` is missing", entry.doc)))?;
+                .ok_or_else(|| errors::bad_doc(errors::BACKUP_LOST, entry.doc.as_str()))?;
             host.write_document_bytes(&entry.doc, &original, Some(revision.clone()))?;
         } else {
             host.trash_document_if(&entry.doc, revision)?;

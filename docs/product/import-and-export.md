@@ -93,8 +93,13 @@ degli importer e gli avvisi del rapporto arrivano nella lingua dell'interfaccia
 come chiavi con argomenti e ripiego inglese (`TransferNote::text` e `message`).
 Lo stesso vale per gli avvisi degli export di note, fogli, disegni e annotazioni
 dei PDF, che si leggono nel centro attività; quelli dei documenti Word e ODT
-restano in inglese, e così i dettagli tecnici dentro una frase. Le frasi stanno
-accanto a chi le dice (`crates/fub-importers/src/notes.rs` e i singoli importer,
+restano in inglese. Un file che non si importa dice il suo nome, il motivo e che
+cosa fare, con la stessa frase nell'errore del lavoro, nel rapporto e accanto
+alla voce rimasta fuori; ogni voce rimasta fuori da un archivio ha il suo avviso.
+Restano com'erano i dettagli che vengono da fuori (un guasto del disco, la
+risposta di un servizio) e gli errori di chi chiama i comandi con una richiesta
+scritta male. Le frasi stanno accanto a chi le dice
+(`crates/fub-importers/src/notes.rs`, `source_errors.rs` e i singoli importer,
 `crates/fub-format-markdown`, `crates/fub-format-xlsx/src/export/phrases.rs`,
 `crates/fub-features/src/draw/phrases.rs`), e il client le compone con
 `apps/client/src/ui/transfer-notes.generated.json` (ripiego inglese se una

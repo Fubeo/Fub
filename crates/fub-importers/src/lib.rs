@@ -70,6 +70,7 @@ mod outline;
 pub mod pipeline;
 mod prose;
 pub mod receipts;
+mod source_errors;
 mod tar;
 pub mod template;
 mod text;
